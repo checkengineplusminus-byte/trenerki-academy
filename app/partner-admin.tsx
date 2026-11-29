@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react';
-import {ScrollView,View,Text,TextInput,Pressable,ActivityIndicator,Platform} from 'react-native';
+import {ScrollView,View,Text,TextInput,Pressable,ActivityIndicator,Platform,useWindowDimensions} from 'react-native';
 import {useRouter} from 'expo-router';
 import {supabase} from '../src/supabase';
 type Totals={pending_grosze:number;approved_grosze:number;in_process_grosze:number;transferred_grosze:number;needs_review_grosze:number;total_sales:number};
@@ -18,6 +18,8 @@ function Btn({text,onPress,disabled=false,secondary=false}:{text:string;onPress:
 }
 export default function AffiliateAdmin(){
  const router=useRouter();
+ const {width}=useWindowDimensions();
+ const desktop=width>=1000;
  const [busy,setBusy]=useState(true),[working,setWorking]=useState(''),[error,setError]=useState('');
  const [partners,setPartners]=useState<Partner[]>([]),[config,setConfig]=useState<Config|null>(null);
  const [month,setMonth]=useState(new Date().toISOString().slice(0,7)),[monthly,setMonthly]=useState<Row[]>([]);
@@ -79,11 +81,11 @@ export default function AffiliateAdmin(){
  const search=partnerSearch.trim().toLocaleLowerCase('pl');
  const shownPartners=partners.filter(p=>!search||[p.legal_name,p.email||'',p.code,String(p.short_id||''),p.company_tax_id||''].join(' ').toLocaleLowerCase('pl').includes(search));
  const companyCount=partners.filter(p=>p.partner_type==='company').length, privateCount=partners.filter(p=>p.partner_type==='individual').length;
- return <ScrollView style={{flex:1,backgroundColor:pale}} contentContainerStyle={{padding:23,paddingBottom:100}}>
-  <View style={{width:'100%',maxWidth:1100,alignSelf:'center',gap:18}}>
-   <Pressable onPress={()=>router.replace('/admin')} accessibilityRole="link"><Text style={{color:ink,fontWeight:'800'}}>← Panel administratora</Text></Pressable>
-   <Text style={{fontSize:12,fontWeight:'900',letterSpacing:2,color:'#66836b'}}>ADMIN · AFILIACJA</Text>
-   <Text accessibilityRole="header" style={{fontSize:34,fontWeight:'900',color:ink}}>Partnerzy, e-maile i prowizje</Text>
+ return <ScrollView style={{flex:1,backgroundColor:pale}} contentContainerStyle={{padding:desktop?32:14,paddingBottom:100}}>
+  <View style={{width:'100%',maxWidth:1720,alignSelf:'center',gap:18}}>
+   <View style={{backgroundColor:ink,borderRadius:12,padding:16,flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:12}}><Pressable onPress={()=>router.replace('/admin')} accessibilityRole="link"><Text style={{color:'white',fontWeight:'800'}}>← Panel administratora</Text></Pressable><Text style={{color:'#E2C17B',fontWeight:'800'}}>TRENERKI / PARTNERZY</Text></View>
+   <Text style={{fontSize:12,fontWeight:'900',letterSpacing:2,color:'#A1762D'}}>ADMIN · AFILIACJA</Text>
+   <Text accessibilityRole="header" style={{fontSize:desktop?34:27,fontWeight:'800',color:ink}}>Partnerzy, e-maile i prowizje</Text>
    {!!error&&<View style={{padding:14,borderRadius:11,backgroundColor:'#fae9e4'}}><Text style={{color:'#923c29'}}>{error}</Text></View>}
    {busy?<ActivityIndicator size="large" color={ink}/>:<>
     <View style={{padding:17,backgroundColor:'#fff',borderRadius:14,borderWidth:1,borderColor:'#DEE6EF',gap:7}}>
@@ -107,7 +109,7 @@ export default function AffiliateAdmin(){
      <Btn text={working==='month'?'Wczytuję…':'Pokaż miesiąc'} onPress={()=>void refreshMonth()} disabled={!!working}/>
      {Platform.OS==='web'&&<Btn text="Pobierz zestawienie CSV dla księgowej" secondary onPress={download}/>}
      {monthly.filter(r=>r.sales>0||r.commission_grosze>0).length===0?<Text style={{color:muted}}>Brak naliczeń w wybranym miesiącu.</Text>:
-      monthly.filter(r=>r.sales>0||r.commission_grosze>0).map(r=><View key={r.code} style={{padding:12,borderWidth:1,borderColor:'#edf2e8',borderRadius:10,gap:5}}>
+      monthly.filter(r=>r.sales>0||r.commission_grosze>0).map(r=><View key={r.code} style={{padding:12,borderWidth:1,borderColor:'#DCE4ED',borderRadius:10,gap:5}}>
        <Text style={{fontWeight:'800',color:ink}}>{r.legal_name} · {r.code}</Text>
        <Text style={{color:'#A1762D'}}>Link: {r.short_id?'trenerki.com/'+r.short_id:'numer oczekuje'}</Text>
        <Text selectable style={{color:muted}}>E-mail: {r.email||'brak'}</Text>
@@ -131,7 +133,7 @@ export default function AffiliateAdmin(){
        <Text style={{color:muted}}>Prowizje zatwierdzone: {money(p.totals?.approved_grosze)} · Wymagają kontroli: {money(p.totals?.needs_review_grosze)}</Text>
        <Text style={{color:(p.totals?.approved_grosze||0)>=(config?.payout_min_grosze||30000)?'#A1762D':'#795d37',fontWeight:'800'}}>Próg {money(config?.payout_min_grosze||30000)}: {(p.totals?.approved_grosze||0)>=(config?.payout_min_grosze||30000)?'osiągnięty — kontrola faktury/PIT przed wypłatą':'jeszcze nieosiągnięty — saldo przechodzi dalej'}</Text>
        {p.status==='active'&&<View style={{flexDirection:'row',gap:10,flexWrap:'wrap'}}>
-        <Pressable onPress={()=>{setTaxTarget(p.partner_id);setSuspending('')}}><Text style={{color:'#245d3a',textDecorationLine:'underline'}}>Dokumenty podatkowe</Text></Pressable>
+        <Pressable onPress={()=>{setTaxTarget(p.partner_id);setSuspending('')}}><Text style={{color:'#264B70',textDecorationLine:'underline'}}>Dokumenty podatkowe</Text></Pressable>
         <Pressable onPress={()=>{setSuspending(p.partner_id);setTaxTarget('')}}><Text style={{color:'#95532a',textDecorationLine:'underline'}}>Zawieś partnera</Text></Pressable>
        </View>}
        {taxTarget===p.partner_id&&<View style={{backgroundColor:'#F3F6FA',padding:13,borderRadius:10,gap:11}}>
