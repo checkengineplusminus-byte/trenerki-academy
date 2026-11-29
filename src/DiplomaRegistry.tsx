@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { diplomaAction, downloadDiploma, type DiplomaLanguage, type DiplomaMail, type RegistryEntry } from './diplomaApi';
 
-const ink = '#183b2c';
-const muted = '#52705a';
+const ink = '#14263B';
+const muted = '#607287';
 const labels: Record<DiplomaMail['status'], string> = {
   pending: 'W kolejce do wysłania',
   sending: 'Wysyłanie',
@@ -119,24 +119,24 @@ export default function DiplomaRegistry() {
     } finally { setBusy(false); }
   }
   const button = (label: string, action: () => void) => <Pressable accessibilityRole="button" disabled={busy}
-    onPress={action} style={{ backgroundColor: '#eaf2e6', padding: 12, borderRadius: 10, opacity: busy ? 0.55 : 1 }}>
+    onPress={action} style={{ backgroundColor: '#EEF3F8', padding: 12, borderRadius: 10, opacity: busy ? 0.55 : 1 }}>
     <Text style={{ color: ink, fontWeight: '800' }}>{label}</Text>
   </Pressable>;
 
-  return <View style={{ padding: 19, backgroundColor: 'white', borderColor: '#dfe9dc', borderWidth: 1, borderRadius: 16, gap: 13 }}>
+  return <View style={{ padding: 19, backgroundColor: 'white', borderColor: '#DCE4ED', borderWidth: 1, borderRadius: 16, gap: 13 }}>
     <Text style={{ color: ink, fontWeight: '900', fontSize: 21 }}>Rejestr dyplomów</Text>
     <Text style={{ color: muted, lineHeight: 22 }}>Wyszukaj dokument po numerze. Ponowna wysyłka trafia na potwierdzony adres zapisany na koncie uczestnika.</Text>
     <TextInput value={number} onChangeText={setNumber} maxLength={30} autoCapitalize="characters"
       placeholder="Numer dyplomu, np. TRE-00000001" accessibilityLabel="Numer dyplomu"
       onSubmitEditing={() => { if (!busy) void load(number); }}
-      style={{ padding: 12, borderWidth: 1, borderColor: '#c5d7c2', color: ink, borderRadius: 9 }} />
+      style={{ padding: 12, borderWidth: 1, borderColor: '#C6D3E2', color: ink, borderRadius: 9 }} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {button('Szukaj', () => void load(number))}
       {button('Pokaż najnowsze', () => { setNumber(''); void load(); })}
     </View>
     {notice ? <Text accessibilityLiveRegion="polite" style={{ color: ink, lineHeight: 22 }}>{notice}</Text> : null}
     {!items.length ? <Text style={{ color: muted }}>{busy ? 'Wczytuję rejestr…' : 'Brak dokumentów w tym widoku.'}</Text> : null}
-    {items.map(item => <View key={item.id} style={{ borderTopWidth: 1, borderColor: '#e1e8dd', paddingTop: 11, gap: 7 }}>
+    {items.map(item => <View key={item.id} style={{ borderTopWidth: 1, borderColor: '#DCE4ED', paddingTop: 11, gap: 7 }}>
       <Text style={{ color: ink, fontWeight: '900' }}>{item.certificate_no} · {item.holder_name}</Text>
       <Text style={{ color: muted }}>{item.title_pl}</Text>
       <Text style={{ color: muted }}>{new Date(item.issued_at).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw' })} · {deliveryLabel(item)}</Text>
