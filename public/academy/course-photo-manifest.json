@@ -3,9 +3,9 @@
   "courses": {
     "zaufany-wolontariusz": {
       "file": "zaufany-wolontariusz.webp",
-      "alt": "Plansza przedmiotowa. Paczka z darami oraz lista przekazania.",
+      "alt": "Kamizelka wolontariusza oraz produkty spożywcze przygotowane do przekazania potrzebującym",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse"
     },
     "ciesla-przygotowanie-czeladnicze": {
       "file": "ciesla-przygotowanie-czeladnicze.webp",
