@@ -101,11 +101,11 @@ export function downloadLedgerXlsx(report:LedgerReport){
  const summary:Sheet={name:'Podsumowanie',rows:[],heights:{1:34,2:24,5:26,8:26},
   widths:[19,20,20,20,20,21,22,20,18],merge:['A1:I1','A2:I2','A5:I5','A7:I7','A'+(12+totals.length)+':I'+(12+totals.length)],
   landscape:true};
- summary.rows.push(pad([c('TRENERKI  /  '+title,2)],9));
- summary.rows.push(pad([c('Stripe + Saldeo   ·   '+periodName(report.period)+'   ·   Europe/Warsaw',1)],9));
+ summary.rows.push(pad([c('TRENERKI.COM  /  '+title,2)],9));
+ summary.rows.push(pad([c('trenerki.com · Stripe + rejestr Saldeo · '+periodName(report.period)+'   ·   Europe/Warsaw',1)],9));
  summary.rows.push([]);
  summary.rows.push(pad([c('Sprzedawca',3),c('TRENERKI sp. z o.o.  |  NIP 5272961874'),
-  c('Wygenerowano',3),c(new Date(report.generated_at||Date.now()).toLocaleString('pl-PL'))],9));
+  c('Wygenerowano',3),c(report.generated_at?new Date(report.generated_at).toLocaleString('pl-PL',{timeZone:'Europe/Warsaw'}):'Brak znacznika źródłowego')],9));
  summary.rows.push(pad([c('PODSUMOWANIE OPERACJI — KWOTY W WALUTACH ŹRÓDŁOWYCH',3)],9));
  summary.rows.push([]);
  summary.rows.push(pad([c('Kwoty sprzedaży i opłat są odrębnymi kategoriami. Wypłat nie dodaje się do przychodu.',9)],9));
@@ -133,7 +133,7 @@ export function downloadLedgerXlsx(report:LedgerReport){
  const details:Sheet={name:'Transakcje',rows:[],heights:{1:32,2:24,4:24,5:36},
    widths:[24,22,39,35,12,12,19,18,19,21,28,20,40,34,42,42,22],merge:['A1:Q1','A2:Q2','A4:Q4'],
    landscape:true,freeze:5,filter:'A5:Q'+Math.max(5,5+report.rows.length)};
- details.rows.push(pad([c('TRENERKI  /  REJESTR OPERACJI',2)],17));
+ details.rows.push(pad([c('TRENERKI.COM  /  REJESTR OPERACJI',2)],17));
  details.rows.push(pad([c(periodName(report.period)+'   |   '+report.rows.length+' operacji   |   Strefa czasu: Europe/Warsaw',1)],17));
  details.rows.push([]);
  details.rows.push(pad([c('Kwota po opłacie Stripe ≠ sprzedaż netto VAT. Dokumenty źródłowe w Saldeo/KSeF.',9)],17));
@@ -148,7 +148,7 @@ export function downloadLedgerXlsx(report:LedgerReport){
   details.rows.push(cells);
  });
  const info:Sheet={name:'Objaśnienia',rows:[],heights:{1:34,2:25},widths:[30,94],merge:['A1:B1','A2:B2'],landscape:false};
- info.rows.push([c('TRENERKI  /  OBJAŚNIENIA',2)]);
+ info.rows.push([c('TRENERKI.COM  /  OBJAŚNIENIA',2)]);
  info.rows.push([c('Zakres i zasady interpretacji raportu',1)]);
  for(const [label,value] of [
   ['Sprzedaż brutto','Kwota zapłacona przez klienta; bez potrącania prowizji Stripe.'],
