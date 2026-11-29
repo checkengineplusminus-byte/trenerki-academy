@@ -82,7 +82,35 @@ function initializeAcademyMobileMenu() {
     if (window.innerWidth > 1070 && menu.open) menu.open = false;
   }, {passive:true});
 }
+
+async function refreshPublicCoursePrice(){
+ const match=location.pathname.match(/^\/academy\/kursy\/([a-z0-9-]+)\.html$/);
+ const slug=match?.[1]||(location.pathname==='/academy/ksiegowosc-od-podstaw.html'?'ksiegowosc-od-podstaw':null);
+ if(!slug)return;
+ const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const base='https://kcvvixcjuwglfvdpypzs.supabase.co/rest/v1/';
+ const headers={apikey:'sb_publishable_wpRp2JuWNW_WcjZdWXwIRQ_HfCPlxrj',accept:'application/json'};
+ const get=async path=>{const res=await fetch(base+path,{headers,cache:'no-store'});if(!res.ok)throw Error('price lookup');return res.json();};
+ try{
+  const [courses,discounts]=await Promise.all([get('ta_courses?select=price_grosze&published=eq.true&slug=eq.'+encodeURIComponent(slug)),get('ta_daily_discounts?select=percent&day=eq.'+day)]);
+  const list=courses[0]?.price_grosze,percent=Number(discounts[0]?.percent??0);
+  if(!Number.isInteger(list)||list<0||!Number.isInteger(percent)||percent<0||percent>80)return;
+  const current=list>0?Math.max(200,Math.round(list*(100-percent)/100)):0;
+  const fmt=n=>(n/100).toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2})+' zł';
+  const targets=[...document.querySelectorAll('main .price, main .info > span')].filter(el=>el.classList.contains('price')||el.dataset.liveCoursePrice||/^Cena katalogowa:/.test(el.textContent));
+  for(const el of targets){
+   el.dataset.liveCoursePrice='true';el.replaceChildren();
+   if(current<list){const old=document.createElement('del');old.textContent=fmt(list);old.style.cssText='font-size:.72em;opacity:.75;margin-right:.4em';el.append(old);}
+   const value=document.createElement('strong');value.textContent=current===0?'Bezpłatnie':fmt(current);el.append(value);
+   if(current<list){const badge=document.createElement('small');badge.textContent=' −'+percent+'%';badge.style.cssText='font-size:12px;background:#F4D991;color:#14263B;border-radius:5px;padding:4px 6px;margin-left:6px';el.append(badge);}
+  }
+ }catch(e){console.warn('TRENERKI course price refresh failed',e);}
+}
+
 function initializeAcademyNavigation() {
+  void refreshPublicCoursePrice();
+  setInterval(()=>{if(!document.hidden)void refreshPublicCoursePrice();},60000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshPublicCoursePrice();});
   initializeAcademyShortcuts();
   initializeAcademyMobileMenu();
 }
