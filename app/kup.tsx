@@ -154,7 +154,7 @@ export default function Purchase(){
      <Text style={{fontSize:26,fontWeight:'900',color:ink}}>{item.title_pl}</Text>
      <CourseReleaseNotice slug={slug}/>
      <Text style={{fontSize:15,color:muted,lineHeight:24}}>{item.description_pl}</Text>
-     <Text style={{fontSize:27,fontWeight:'900',color:ink}}>{item.price_grosze===0?'GRATIS':price}</Text>
+     <Text style={{fontSize:27,fontWeight:'900',color:ink}}>{item.price_grosze===0?'GRATIS':quoted!==null?pln(quoted):'Sprawdzam cenę…'}</Text>
      
     </View>
     {!!preview&&<>
@@ -184,7 +184,8 @@ export default function Purchase(){
     <View style={{backgroundColor:'white',borderRadius:19,borderWidth:1,borderColor:'#DCE4ED',padding:24,gap:12}}>
      <Text style={{fontSize:22,fontWeight:'900',color:ink}}>Twój wybór</Text>
      <Text style={{color:muted}}>Zalogowano: {email}</Text>
-     <Text style={{fontSize:23,fontWeight:'900',color:ink}}>Cena katalogowa: {item.price_grosze===0?'0 zł':price}</Text>
+     <Text style={{fontSize:23,fontWeight:'900',color:ink,textDecorationLine:quoted!==null&&quoted<item.price_grosze?'line-through':'none'}}>Cena katalogowa: {item.price_grosze===0?'0 zł':price}</Text>
+     {quoted!==null&&quoted<item.price_grosze&&<Text style={{fontSize:26,fontWeight:'900',color:ink}}>Cena promocyjna: {pln(quoted)}</Text>}
      {item.price_grosze>0&&!owned&&quoted===null&&<Pressable accessibilityRole="button" disabled={quoteLoading} onPress={()=>void loadQuote()}>
       <Text style={{color:ink,fontWeight:'800'}}>{quoteLoading?'Pobieram cenę…':'Pobierz aktualną cenę'}</Text>
      </Pressable>}
