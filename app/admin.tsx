@@ -406,8 +406,9 @@ export default function AdminPage(){
   }catch(e:any){setMessage(e?.message||'Nie udało się wysłać wiadomości.');}
   finally{setWorking('')}
  }
+ const symbols:Record<string,string>={sales:'▥',accounting:'▤',orders:'▣',users:'♙',giveaway:'◇','credit-card':'▱',discount:'%',gifts:'✦',quality:'✓',feedback:'⚑',diplomas:'▧',support:'?',Użytkownicy:'♙',Kursy:'▤','Aktywne dostępy':'✓','Kupione kursy':'▣','Sprzedaż':'↗','Sprzedane karty':'▱'};
  const count=(label:string,val:any)=><View style={{backgroundColor:'white',borderWidth:1,borderColor:'#D5DFEA',borderRadius:14,padding:16,minWidth:140,flexGrow:1}}>
-  <Text style={{fontSize:13,color:muted,marginBottom:6}}>{label}</Text><Text style={{fontSize:28,color:ink,fontWeight:'900'}}>{val??'—'}</Text>
+  <View style={{backgroundColor:'#FDF4E1',width:36,height:36,borderRadius:9,alignItems:'center',justifyContent:'center',marginBottom:10}}><Text style={{fontSize:22,color:ink}}>{symbols[label]||'▤'}</Text></View><Text style={{fontSize:13,color:muted,marginBottom:6}}>{label}</Text><Text style={{fontSize:28,color:ink,fontWeight:'900'}}>{val??'—'}</Text>
  </View>;
  if(!authorized)return <View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:'#F4F6FA',padding:25,gap:14}}>
   {accessState==='checking'&&<ActivityIndicator size="large" color={ink}/>}
@@ -423,16 +424,17 @@ export default function AdminPage(){
    <Text style={{color:'#B8C5D5',fontSize:12,marginBottom:8}}>CENTRUM ZARZĄDZANIA</Text>
    {sections.map(section=><View key={section.title} style={{gap:4,marginBottom:8}}>
     <Text style={{color:'#B8C5D5',fontSize:10,letterSpacing:1.2,fontWeight:'800',marginBottom:5}}>{section.title}</Text>
-    {section.items.map(([key,label])=><Pressable key={key} accessibilityRole="button" accessibilityState={{selected:tab===key}} onPress={()=>{setTab(key);setNavOpen(false)}} style={{paddingVertical:11,paddingHorizontal:12,borderRadius:8,backgroundColor:tab===key?'#31475F':'transparent',borderLeftWidth:3,borderLeftColor:tab===key?'#E2C17B':'transparent'}}><Text style={{color:tab===key?'white':'#D8E2EE',fontWeight:tab===key?'800':'500'}}>{label}</Text></Pressable>)}
+    {section.items.map(([key,label])=><Pressable key={key} accessibilityRole="button" accessibilityState={{selected:tab===key}} onPress={()=>{setTab(key);setNavOpen(false)}} style={{paddingVertical:11,paddingHorizontal:12,borderRadius:8,backgroundColor:tab===key?'#31475F':'transparent',borderLeftWidth:3,borderLeftColor:tab===key?'#E2C17B':'transparent'}}><Text style={{color:tab===key?'white':'#D8E2EE',fontWeight:tab===key?'800':'500'}}>{symbols[key]||'▤'}  {label}</Text></Pressable>)}
    </View>)}
-   <Pressable accessibilityRole="button" onPress={()=>router.push('/partner-admin')} style={{padding:12,borderWidth:1,borderColor:'#52677E',borderRadius:8}}><Text style={{color:'#E2C17B',fontWeight:'800'}}>Rozliczenia partnerów ↗</Text></Pressable>
+   <Pressable accessibilityRole="button" onPress={()=>router.push('/partner-admin')} style={{padding:12,borderWidth:1,borderColor:'#52677E',borderRadius:8}}><Text style={{color:'#E2C17B',fontWeight:'800'}}>♙  Rozliczenia partnerów ↗</Text></Pressable>
    <Pressable onPress={()=>router.replace('/')} style={{padding:12}}><Text style={{color:'#D8E2EE'}}>← Strona główna</Text></Pressable>
    <Pressable accessibilityRole="button" onPress={logout} style={{padding:12}}><Text style={{color:'#D8E2EE'}}>Wyloguj się</Text></Pressable>
   </ScrollView>}
   <ScrollView style={{flex:1,minWidth:0}} contentContainerStyle={{padding:desktop?32:14,paddingBottom:80}}>
   <View style={{maxWidth:1720,alignSelf:'center',width:'100%',gap:18}}>
    <Text style={{fontSize:12,fontWeight:'800',color:'#A1762D',letterSpacing:1.4}}>ADMINISTRACJA / TRENERKI ACADEMY</Text>
-   <Text style={{fontSize:desktop?34:27,color:ink,fontWeight:'800'}}>Panel administratora</Text>
+   <Text style={{fontSize:desktop?34:27,color:ink,fontWeight:'800'}}>{sections.flatMap(x=>x.items).find(x=>x[0]===tab)?.[1]||'Panel administratora'}</Text>
+   <Text style={{color:muted}}>trenerki.com · Centrum zarządzania platformą</Text>
    {busy&&<ActivityIndicator/>}
    {!!error&&<Text style={{backgroundColor:'#ffefdf',padding:16,borderRadius:12,color:'#8c462c'}}>{error}</Text>}
    {!!stats&&<>
@@ -447,6 +449,13 @@ export default function AdminPage(){
     {tab==='accounting'&&<View style={card}>
      <Text style={{fontSize:22,fontWeight:'900',color:ink,marginBottom:8}}>Rozliczenia sprzedaży</Text>
      <Text style={{color:muted,lineHeight:21,marginBottom:12}}>Sprzedaż, opłaty, dokumenty i wypłaty. Dane z rachunku Stripe są aktualizowane przy pobraniu raportu.</Text>
+     <View style={{backgroundColor:'#F4F6FA',borderRadius:12,padding:14,gap:7,marginBottom:16}}>
+      <Text style={{color:ink,fontWeight:'800'}}>Platforma: trenerki.com · TRENERKI Academy</Text>
+      <Text style={{color:muted}}>Zakres danych: operacje konta Stripe oraz rejestr dokumentów platformy (Saldeo). Operacje nieprzypisane do kursu wymagają weryfikacji.</Text>
+      <Text style={{color:ink}}>Okres pobranego raportu: {accountReport?periodName(accountReport.period):'Nie pobrano'}</Text>
+      <Text style={{color:muted}}>Wygenerowano w źródle: {accountReport?.generated_at?new Date(accountReport.generated_at).toLocaleString('pl-PL',{timeZone:'Europe/Warsaw'}):'Brak potwierdzonej daty'} · Europe/Warsaw</Text>
+      <Text style={{color:accountError?'#a52626':ink,fontWeight:'800'}}>Status: {accountBusy?'Pobieranie':accountError?'Błąd pobrania':!accountReport?'Oczekuje na pobranie':accountReport.period!==accountPeriod?'Wybrano inny okres — odśwież dane':accountReport.warnings?.length?'Pobrano z uwagami':'Pobrano raport'}</Text>
+     </View>
      <Text style={{fontWeight:'800',color:ink}}>Okres rozliczenia</Text>
      <View style={{flexDirection:'row',gap:8,flexWrap:'wrap',marginTop:8}}>
       <Pressable accessibilityRole="button" onPress={()=>{const p=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit'}).format(new Date()).slice(0,7);setAccountPeriod(p);void loadAccounting(p)}} style={{padding:10,borderRadius:9,backgroundColor:pale}}><Text style={{color:ink,fontWeight:'800'}}>Bieżący miesiąc</Text></Pressable>
