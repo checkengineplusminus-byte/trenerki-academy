@@ -3,7 +3,7 @@ import {ActivityIndicator,Pressable,Text,TextInput,View} from 'react-native';
 import {supabase} from '../supabase';
 import {safeContact,type Contact} from './directory';
 
-const ink='#183b2c';
+const ink='#14263B';
 const fields=[
  ['name','Nazwa instytucji',160],['phone','Numer telefonu (jeśli dotyczy)',24],
  ['url','Adres strony HTTPS',350],['description','Zakres pomocy',600],['hours','Godziny działania',280]
@@ -48,22 +48,22 @@ export default function ContactEditor(){
   }catch{setNotice('Zapis się nie powiódł. Spróbuj ponownie.');}
   finally{setSaving(false)}
  }
- return <View style={{gap:12,padding:18,borderRadius:14,borderWidth:1,borderColor:'#d6e4d2',backgroundColor:'white'}}>
+ return <View style={{gap:12,padding:18,borderRadius:14,borderWidth:1,borderColor:'#DCE4ED',backgroundColor:'white'}}>
   <Text accessibilityRole="header" style={{fontWeight:'900',fontSize:21,color:ink}}>Kontakty pomocowe</Text>
   <Text style={{color:ink,lineHeight:21}}>Przed zapisaniem porównaj dane z oficjalną stroną instytucji. Numer alarmowy 112 jest stałym elementem strony pomocy.</Text>
   {loading&&<ActivityIndicator color={ink}/>}
   <View style={{flexDirection:'row',flexWrap:'wrap',gap:7}}>
-   {rows.map(row=><Pressable key={row.id} disabled={saving} accessibilityRole="button" accessibilityState={{selected:selected===row.id}} onPress={()=>edit(row)} style={{minHeight:44,justifyContent:'center',padding:9,borderRadius:8,backgroundColor:selected===row.id?'#d7ead3':'#eff5ed'}}>
+   {rows.map(row=><Pressable key={row.id} disabled={saving} accessibilityRole="button" accessibilityState={{selected:selected===row.id}} onPress={()=>edit(row)} style={{minHeight:44,justifyContent:'center',padding:9,borderRadius:8,backgroundColor:selected===row.id?'#EEF3F8':'#F7F9FC'}}>
     <Text style={{color:ink,fontWeight:'700'}}>{row.name}</Text></Pressable>)}
   </View>
   {!!draft&&<>
    {fields.map(([key,label,maxLength])=><View key={key} style={{gap:4}}>
     <Text style={{color:ink,fontWeight:'700'}}>{label}</Text>
     <TextInput editable={!saving} accessibilityLabel={label} autoCapitalize="none" value={draft[key]||''} maxLength={maxLength} multiline={key==='description'||key==='hours'}
-     onChangeText={value=>setDraft(old=>old&&({...old,[key]:value}))} style={{color:ink,borderWidth:1,borderColor:'#a9bea8',padding:10,borderRadius:7,minHeight:44}}/>
+     onChangeText={value=>setDraft(old=>old&&({...old,[key]:value}))} style={{color:ink,borderWidth:1,borderColor:'#A9B9CC',padding:10,borderRadius:7,minHeight:44}}/>
    </View>)}
    <Text style={{color:ink,fontWeight:'700'}}>Kolejność</Text>
-   <TextInput editable={!saving} accessibilityLabel="Kolejność" keyboardType="number-pad" maxLength={5} value={order} onChangeText={setOrder} style={{color:ink,borderWidth:1,borderColor:'#a9bea8',padding:10,borderRadius:7}}/>
+   <TextInput editable={!saving} accessibilityLabel="Kolejność" keyboardType="number-pad" maxLength={5} value={order} onChangeText={setOrder} style={{color:ink,borderWidth:1,borderColor:'#A9B9CC',padding:10,borderRadius:7}}/>
    <Pressable disabled={saving} accessibilityRole="button" onPress={()=>void save()} style={{backgroundColor:ink,padding:12,borderRadius:8,minHeight:44}}>
     <Text style={{color:'white',fontWeight:'800'}}>{saving?'Zapisuję…':'Zapisz kontakt'}</Text></Pressable>
   </>}
