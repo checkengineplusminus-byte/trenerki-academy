@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {ScrollView,View,Text,TextInput,Pressable,ActivityIndicator,Platform,Share,Linking} from 'react-native';
+import {ScrollView,View,Text,TextInput,Pressable,ActivityIndicator,Platform,Share,Linking,useWindowDimensions} from 'react-native';
 import {useRouter} from 'expo-router';
 import {FunctionsHttpError} from '@supabase/supabase-js';
 import {supabase} from '../src/supabase';
@@ -12,7 +12,7 @@ import {formatGiftCode} from '../src/giftCode';
 import {downloadLedgerPdf,downloadLedgerXlsx} from '../src/accounting/reportDownloads';
 import {periodName,localDateTime,formatAmount,productName,buyerName,operationLabel} from '../src/accounting/reportModel';
 
-const ink='#183b2c',muted='#5b7663',pale='#e9f3dc';
+const ink='#14263B',muted='#607287',pale='#EEF3F8';
 type Student={id:string,email:string,created_at:string,confirmed:boolean,last_sign_in_at?:string|null};
 type Course={slug:string,title_pl:string,price_grosze:number};
 type Draft={id:string,course_slug:string,recipient_email:string,amount_grosze:number,doc_status:string,created_at:string,sent_at?:string|null};
@@ -38,9 +38,12 @@ type SalesAnalytics={
 const money=(grosze:number)=>((Number(grosze)||0)/100).toLocaleString('pl-PL',{style:'currency',currency:'PLN',maximumFractionDigits:2,minimumFractionDigits:2}) .replace(/\u00a0/g,' ');
 
 const formatDate=(s?:string|null)=>s?new Date(s).toLocaleDateString('pl-PL'):'—';
-const card={padding:20,borderWidth:1,borderColor:'#e0eadb',backgroundColor:'white',borderRadius:16} as const;
+const card={padding:20,borderWidth:1,borderColor:'#D5DFEA',backgroundColor:'white',borderRadius:16} as const;
 export default function AdminPage(){
  const router=useRouter();
+ const {width}=useWindowDimensions();
+ const desktop=width>=1000;
+ const [navOpen,setNavOpen]=useState(false);
  const [authorized,setAuthorized]=useState(false);
  const [ownerId,setOwnerId]=useState('');
  const [accessState,setAccessState]=useState<'checking'|'denied'|'error'|'granted'>('checking');
@@ -194,7 +197,7 @@ export default function AdminPage(){
  }
  const promoActive=(item:PromoCard)=>item.status==='issued'&&Date.parse(item.expires_at)>Date.now();
  const promoCardStatus=(item:PromoCard)=>({redeemed:'Odebrana',cancelled:'Anulowana',refund_review:'W trakcie rozliczenia zwrotu',pending:'Oczekuje na wystawienie'}[item.status]||(promoActive(item)?'Ważna do '+formatDate(item.expires_at):'Termin ważności minął'));
- const promoCardRow=(item:PromoCard,index:number)=><View key={item.id} style={{borderWidth:1,borderColor:'#d5e2cd',borderRadius:12,padding:13,backgroundColor:'white',gap:9}}>
+ const promoCardRow=(item:PromoCard,index:number)=><View key={item.id} style={{borderWidth:1,borderColor:'#D5DFEA',borderRadius:12,padding:13,backgroundColor:'white',gap:9}}>
   <View style={{flexDirection:'row',justifyContent:'space-between',gap:8,flexWrap:'wrap'}}>
    <Text style={{color:ink,fontWeight:'900',fontSize:16}}>Karta {index+1} · {money(item.amount_grosze)}</Text>
    <Text style={{color:muted,fontSize:12}}>{promoCardStatus(item)}</Text>
@@ -366,7 +369,7 @@ export default function AdminPage(){
     format(x.net_grosze,x.currency),x.document?.document_number||'—',x.source
    ].map(y=>'<td>'+esc(y)+'</td>').join('')+'</tr>').join('');
   const summary=row?'':accountReport.summary.map(x=>'<tr><td>'+esc(x.currency+' / '+x.category)+'</td><td>'+x.count+'</td><td>'+esc(format(x.gross_grosze,x.currency))+'</td><td>'+esc(format(x.fee_grosze,x.currency))+'</td><td>'+esc(format(x.net_grosze,x.currency))+'</td></tr>').join('');
-  const html='<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>'+esc(head+' — '+heading)+'</title><style>@page{size:A4 landscape;margin:15mm}body{font:12px Arial,sans-serif;color:#172e22;margin:0}h1{font-size:21px;margin:0 0 6px}h2{font-size:15px;margin:22px 0 8px}.meta{color:#526456;padding-bottom:15px;border-bottom:1px solid #bacbbd}.table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1px solid #d8e2d7;text-align:left;padding:8px 5px;vertical-align:top;overflow-wrap:anywhere}th{background:#eef3ec}tr{break-inside:avoid}footer{margin-top:18px;font-size:10px;color:#506455}</style></head><body><h1>'+esc(head)+'</h1><div class="meta">TRENERKI sp. z o.o. · NIP 5272961874 · '+esc(heading)+' · Wygenerowano '+esc(new Date().toLocaleString('pl-PL'))+'</div>'+
+  const html='<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>'+esc(head+' — '+heading)+'</title><style>@page{size:A4 landscape;margin:15mm}body{font:12px Arial,sans-serif;color:#14263B;margin:0}h1{font-size:21px;margin:0 0 6px}h2{font-size:15px;margin:22px 0 8px}.meta{color:#607287;padding-bottom:15px;border-bottom:1px solid #D5DFEA}.table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1px solid #D5DFEA;text-align:left;padding:8px 5px;vertical-align:top;overflow-wrap:anywhere}th{background:#F4F6FA}tr{break-inside:avoid}footer{margin-top:18px;font-size:10px;color:#607287}</style></head><body><h1>'+esc(head)+'</h1><div class="meta">TRENERKI sp. z o.o. · NIP 5272961874 · '+esc(heading)+' · Wygenerowano '+esc(new Date().toLocaleString('pl-PL'))+'</div>'+
    (row?'':'<h2>Podsumowanie według walut i rodzajów</h2><table class="table"><thead><tr><th>Waluta / rodzaj</th><th>Operacje</th><th>Kwota</th><th>Opłaty</th><th>Po opłatach</th></tr></thead><tbody>'+summary+'</tbody></table>')+
    '<h2>'+esc(row?'Szczegóły transakcji':'Rejestr operacji')+'</h2><table class="table"><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+tr+'</tbody></table><footer>Raport pomocniczy do uzgodnienia z Saldeo. Nie jest fakturą VAT ani paragonem. Wypłata Stripe nie stanowi odrębnej sprzedaży. Dla rozliczeń podatkowych wymagane są właściwe dokumenty źródłowe.</footer></body></html>';
   const w=window.open('','_blank');
@@ -403,33 +406,33 @@ export default function AdminPage(){
   }catch(e:any){setMessage(e?.message||'Nie udało się wysłać wiadomości.');}
   finally{setWorking('')}
  }
- const count=(label:string,val:any)=><View style={{backgroundColor:'white',borderWidth:1,borderColor:'#dce8d7',borderRadius:14,padding:16,minWidth:140,flexGrow:1}}>
+ const count=(label:string,val:any)=><View style={{backgroundColor:'white',borderWidth:1,borderColor:'#D5DFEA',borderRadius:14,padding:16,minWidth:140,flexGrow:1}}>
   <Text style={{fontSize:13,color:muted,marginBottom:6}}>{label}</Text><Text style={{fontSize:28,color:ink,fontWeight:'900'}}>{val??'—'}</Text>
  </View>;
- if(!authorized)return <View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:'#fcfcf7',padding:25,gap:14}}>
+ if(!authorized)return <View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:'#F4F6FA',padding:25,gap:14}}>
   {accessState==='checking'&&<ActivityIndicator size="large" color={ink}/>}
   <Text style={{color:ink,fontWeight:'900',fontSize:20,textAlign:'center'}}>{accessState==='checking'?'Sprawdzam dostęp Staff…':accessState==='error'?'Nie udało się zweryfikować sesji':'Panel tylko dla właściciela TRENERKI'}</Text>
   {accessState==='error'&&<Pressable accessibilityRole="button" onPress={()=>setAccessAttempt(v=>v+1)} style={{backgroundColor:ink,padding:14,borderRadius:11}}><Text style={{color:'white',fontWeight:'900'}}>Spróbuj ponownie</Text></Pressable>}
-  {accessState!=='checking'&&<Pressable accessibilityRole="button" onPress={()=>router.replace('/konto')} style={{backgroundColor:'#e6f1dc',padding:14,borderRadius:11}}><Text style={{color:ink,fontWeight:'800'}}>Otwórz moje konto / zaloguj się</Text></Pressable>}
+  {accessState!=='checking'&&<Pressable accessibilityRole="button" onPress={()=>router.replace('/konto')} style={{backgroundColor:'#D5DFEA',padding:14,borderRadius:11}}><Text style={{color:ink,fontWeight:'800'}}>Otwórz moje konto / zaloguj się</Text></Pressable>}
  </View>;
- return <ScrollView style={{backgroundColor:'#fcfcf7',flex:1}} contentContainerStyle={{padding:22,paddingBottom:80}}>
-  <View style={{maxWidth:1050,alignSelf:'center',width:'100%',gap:18}}>
-   <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
-    <Pressable onPress={()=>router.replace('/')}><Text style={{color:ink,fontWeight:'800'}}>← TRENERKI Academy</Text></Pressable>
-    <Pressable accessibilityRole="button" onPress={logout} style={{backgroundColor:'#e4eee0',borderRadius:10,paddingVertical:10,paddingHorizontal:14}}><Text style={{color:ink,fontWeight:'800'}}>Wyloguj się</Text></Pressable>
-   </View>
-   <Text style={{fontSize:12,fontWeight:'800',color:'#72906d',letterSpacing:1.8}}>ADMINISTRACJA · TRENERKI ACADEMY</Text>
-   <Text style={{fontSize:36,color:ink,fontWeight:'900'}}>Panel administratora</Text>
-   <View style={{flexDirection:'row',flexWrap:'wrap',gap:10}}>
-    <Pressable accessibilityRole="button" onPress={()=>setTab('accounting')} style={{backgroundColor:ink,padding:16,borderRadius:12,flexGrow:1,minWidth:230}}>
-     <Text style={{color:'white',fontWeight:'900',fontSize:17}}>Rozliczenia sprzedaży</Text>
-     <Text style={{color:'#dcefdc',fontSize:13,marginTop:4}}>Raport Stripe · dokumenty Saldeo · przelewy</Text>
-    </Pressable>
-    <Pressable accessibilityRole="button" onPress={()=>router.push('/partner-admin')} style={{backgroundColor:'#eaf1e7',padding:16,borderRadius:12,flexGrow:1,minWidth:230}}>
-     <Text style={{color:ink,fontWeight:'900',fontSize:17}}>Rozliczenia partnerów</Text>
-     <Text style={{color:muted,fontSize:13,marginTop:4}}>Prowizja 10% · próg 500 zł · zamknięcie roku</Text>
-    </Pressable>
-   </View>
+ const sections=[{title:'FINANSE',items:[['sales','Statystyki sprzedaży'],['accounting','Rozliczenia / Saldeo'],['orders','Zamówienia']]},{title:'KLIENCI I PROMOCJE',items:[['users','Użytkownicy'],['giveaway','Kursy gratis'],['credit-card','Karty podarunkowe'],['discount','Rabaty'],['gifts','Prezenty']]},{title:'AKADEMIA',items:[['quality','Jakość kursów'],['feedback','Zgłoszenia'],['diplomas','Dyplomy'],['support','Kontakty pomocowe']]}] as const;
+ return <View style={{flex:1,backgroundColor:'#F4F6FA',flexDirection:desktop?'row':'column'}}>
+  {!desktop&&<Pressable accessibilityRole="button" accessibilityState={{expanded:navOpen}} onPress={()=>setNavOpen(v=>!v)} style={{backgroundColor:ink,padding:16,flexDirection:'row',justifyContent:'space-between'}}><Text style={{color:'white',fontWeight:'800'}}>TRENERKI / Administracja</Text><Text style={{color:'#E2C17B'}}>{navOpen?'Zamknij menu':'Menu ☰'}</Text></Pressable>}
+  {(desktop||navOpen)&&<ScrollView style={{backgroundColor:ink,flexGrow:0,flexShrink:0,width:desktop?252:'100%',maxHeight:desktop?undefined:340}} contentContainerStyle={{padding:18,gap:12}}>
+   <Text style={{color:'#E2C17B',fontSize:20,fontWeight:'900'}}>TRENERKI</Text>
+   <Text style={{color:'#B8C5D5',fontSize:12,marginBottom:8}}>CENTRUM ZARZĄDZANIA</Text>
+   {sections.map(section=><View key={section.title} style={{gap:4,marginBottom:8}}>
+    <Text style={{color:'#B8C5D5',fontSize:10,letterSpacing:1.2,fontWeight:'800',marginBottom:5}}>{section.title}</Text>
+    {section.items.map(([key,label])=><Pressable key={key} accessibilityRole="button" accessibilityState={{selected:tab===key}} onPress={()=>{setTab(key);setNavOpen(false)}} style={{paddingVertical:11,paddingHorizontal:12,borderRadius:8,backgroundColor:tab===key?'#31475F':'transparent',borderLeftWidth:3,borderLeftColor:tab===key?'#E2C17B':'transparent'}}><Text style={{color:tab===key?'white':'#D8E2EE',fontWeight:tab===key?'800':'500'}}>{label}</Text></Pressable>)}
+   </View>)}
+   <Pressable accessibilityRole="button" onPress={()=>router.push('/partner-admin')} style={{padding:12,borderWidth:1,borderColor:'#52677E',borderRadius:8}}><Text style={{color:'#E2C17B',fontWeight:'800'}}>Rozliczenia partnerów ↗</Text></Pressable>
+   <Pressable onPress={()=>router.replace('/')} style={{padding:12}}><Text style={{color:'#D8E2EE'}}>← Strona główna</Text></Pressable>
+   <Pressable accessibilityRole="button" onPress={logout} style={{padding:12}}><Text style={{color:'#D8E2EE'}}>Wyloguj się</Text></Pressable>
+  </ScrollView>}
+  <ScrollView style={{flex:1,minWidth:0}} contentContainerStyle={{padding:desktop?32:14,paddingBottom:80}}>
+  <View style={{maxWidth:1720,alignSelf:'center',width:'100%',gap:18}}>
+   <Text style={{fontSize:12,fontWeight:'800',color:'#A1762D',letterSpacing:1.4}}>ADMINISTRACJA / TRENERKI ACADEMY</Text>
+   <Text style={{fontSize:desktop?34:27,color:ink,fontWeight:'800'}}>Panel administratora</Text>
    {busy&&<ActivityIndicator/>}
    {!!error&&<Text style={{backgroundColor:'#ffefdf',padding:16,borderRadius:12,color:'#8c462c'}}>{error}</Text>}
    {!!stats&&<>
@@ -441,13 +444,6 @@ export default function AdminPage(){
      {count('Sprzedaż',analytics?money(analytics.totals.revenue_grosze):'—')}
      {count('Sprzedane karty',analytics?.totals.gifts??'—')}
     </View>
-    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:5}}>
-     {([['giveaway','Kursy gratis'],['credit-card','Karty podarunkowe'],['discount','Rabaty'],['sales','Statystyki sprzedaży'],['accounting','Rozliczenia / Saldeo'],['users','Użytkownicy'],['gifts','Prezenty'],['quality','Jakość kursów'],['feedback','Zgłoszenia'],['diplomas','Dyplomy'],['support','Kontakty pomocowe']] as const).map(([key,label])=>
-      <Pressable key={key} onPress={()=>setTab(key)} style={{padding:12,borderRadius:11,backgroundColor:tab===key?ink:pale}}>
-       <Text style={{fontWeight:'800',color:tab===key?'white':ink}}>{label}</Text>
-      </Pressable>
-     )}
-    </View>
     {tab==='accounting'&&<View style={card}>
      <Text style={{fontSize:22,fontWeight:'900',color:ink,marginBottom:8}}>Rozliczenia sprzedaży</Text>
      <Text style={{color:muted,lineHeight:21,marginBottom:12}}>Sprzedaż, opłaty, dokumenty i wypłaty. Dane z rachunku Stripe są aktualizowane przy pobraniu raportu.</Text>
@@ -456,12 +452,12 @@ export default function AdminPage(){
       <Pressable accessibilityRole="button" onPress={()=>{const p=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit'}).format(new Date()).slice(0,7);setAccountPeriod(p);void loadAccounting(p)}} style={{padding:10,borderRadius:9,backgroundColor:pale}}><Text style={{color:ink,fontWeight:'800'}}>Bieżący miesiąc</Text></Pressable>
       <Pressable accessibilityRole="button" onPress={()=>{const p=accountPeriod.slice(0,4);setAccountPeriod(p);void loadAccounting(p)}} style={{padding:10,borderRadius:9,backgroundColor:pale}}><Text style={{color:ink,fontWeight:'800'}}>Cały rok</Text></Pressable>
      </View>
-     <TextInput accessibilityLabel="Okres rozliczenia Stripe" value={accountPeriod} onChangeText={setAccountPeriod} autoCapitalize="none" placeholder="2026-11" style={{padding:12,borderWidth:1,borderColor:'#ccdcca',borderRadius:9,marginTop:7,marginBottom:12,color:ink}}/>
+     <TextInput accessibilityLabel="Okres rozliczenia Stripe" value={accountPeriod} onChangeText={setAccountPeriod} autoCapitalize="none" placeholder="2026-11" style={{padding:12,borderWidth:1,borderColor:'#D5DFEA',borderRadius:9,marginTop:7,marginBottom:12,color:ink}}/>
      <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>
       <Pressable accessibilityRole="button" disabled={accountBusy} onPress={()=>void loadAccounting()} style={{padding:13,backgroundColor:ink,borderRadius:10}}>
        <Text style={{color:'white',fontWeight:'900'}}>{accountBusy?'Pobieram…':'Odśwież dane'}</Text>
       </Pressable>
-      <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL('https://saldeo.brainshare.pl/')} style={{padding:13,backgroundColor:'#edf2e9',borderRadius:10,borderWidth:1,borderColor:'#d7e1d2'}}>
+      <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL('https://saldeo.brainshare.pl/')} style={{padding:13,backgroundColor:'#F4F6FA',borderRadius:10,borderWidth:1,borderColor:'#D5DFEA'}}>
        <Text style={{color:ink,fontWeight:'900'}}>Otwórz SaldeoSMART</Text>
       </Pressable>
       {!!accountReport&&<Pressable accessibilityRole="button" onPress={()=>{try{void downloadLedgerPdf(accountReport).catch((e:any)=>setAccountError(String(e?.message||e)))}catch(e:any){setAccountError(String(e?.message||e))}}} style={{padding:13,backgroundColor:ink,borderRadius:10}}>
@@ -492,11 +488,11 @@ export default function AdminPage(){
         <Text style={{fontSize:20,fontWeight:'900',color:ink}}>Podsumowanie — {periodName(accountReport.period)}</Text>
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:10}}>
          {([['Sprzedaż brutto',amount(gross)],['Zwroty',amount(returns)],['Opłaty Stripe',amount(fees)],['Wypłaty zlecone',amount(bank)]] as const).map(([label,value])=>
-          <View key={label} style={{padding:14,backgroundColor:'#f4f7f1',borderRadius:12,minWidth:190,flexGrow:1,gap:5}}>
+          <View key={label} style={{padding:14,backgroundColor:'#F4F6FA',borderRadius:12,minWidth:190,flexGrow:1,gap:5}}>
            <Text style={{fontSize:13,color:muted}}>{label}</Text><Text style={{fontSize:22,fontWeight:'900',color:ink}}>{value}</Text>
           </View>)}
         </View>
-        <View style={{padding:15,borderRadius:12,backgroundColor:missing?'#fff4dd':'#eef6e9',gap:4}}>
+        <View style={{padding:15,borderRadius:12,backgroundColor:missing?'#fff4dd':'#F4F6FA',gap:4}}>
          <Text style={{fontWeight:'900',color:ink}}>{missing?missing+' płatności wymaga sprawdzenia dokumentu':'Brak niepowiązanych sprzedaży w tym zestawieniu'}</Text>
          <Text style={{color:muted,fontSize:13}}>Status rejestru dokumentów; faktury i ewidencję prowadzimy w Saldeo.</Text>
         </View>
@@ -519,7 +515,7 @@ export default function AdminPage(){
        <Text style={{color:muted,fontSize:13}}>Każda pozycja zawiera zakup, datę, kwotę i powiązanie z dokumentem księgowym.</Text>
       </View>
       {safeAccountingRows.filter(x=>x.category==='charge').slice(0,accountVisible).map(x=><View key={x.id}
-       style={{marginTop:9,padding:16,borderWidth:1,borderColor:'#DFE9DE',borderRadius:12,backgroundColor:'#FAFCF9',gap:8}}>
+       style={{marginTop:9,padding:16,borderWidth:1,borderColor:'#D5DFEA',borderRadius:12,backgroundColor:'#F4F6FA',gap:8}}>
        <View style={{flexDirection:'row',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}>
         <Text style={{color:ink,fontWeight:'900',fontSize:15,flexShrink:1}}>{productName(x)}</Text>
         <Text style={{color:ink,fontWeight:'900',fontSize:18}}>{formatAmount(x.gross_grosze,x.currency)}</Text>
@@ -539,17 +535,17 @@ export default function AdminPage(){
         <Pressable accessibilityRole="button" onPress={()=>{try{downloadLedgerXlsx({...accountReport,rows:[x],scope:'transaction'})}catch(e:any){setAccountError(String(e?.message||e))}}} style={{paddingVertical:10,paddingHorizontal:14,backgroundColor:pale,borderRadius:9}}>
          <Text style={{color:ink,fontWeight:'800'}}>Excel transakcji</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={()=>startAccountingEdit(x)} style={{paddingVertical:10,paddingHorizontal:14,backgroundColor:'#F1F4ED',borderRadius:9,borderWidth:1,borderColor:'#D5E0D2'}}>
+        <Pressable accessibilityRole="button" onPress={()=>startAccountingEdit(x)} style={{paddingVertical:10,paddingHorizontal:14,backgroundColor:'#F4F6FA',borderRadius:9,borderWidth:1,borderColor:'#D5DFEA'}}>
          <Text style={{color:ink,fontWeight:'800'}}>Dokument w Saldeo</Text>
         </Pressable>
        </View>
        {accountShowTechnical&&<Text style={{color:muted,fontSize:11}}>Stripe: {x.source} · {x.id} · PI: {x.payment_intent_id||'—'} · {operationLabel(x.category)}</Text>}
       </View>)}
-      {safeAccountingRows.filter(x=>x.category==='charge').length>accountVisible&&<Pressable accessibilityRole="button" onPress={()=>setAccountVisible(v=>v+40)} style={{padding:12,backgroundColor:'#EAF3E6',borderRadius:9,marginTop:10}}>
+      {safeAccountingRows.filter(x=>x.category==='charge').length>accountVisible&&<Pressable accessibilityRole="button" onPress={()=>setAccountVisible(v=>v+40)} style={{padding:12,backgroundColor:'#D5DFEA',borderRadius:9,marginTop:10}}>
        <Text style={{color:ink,textAlign:'center',fontWeight:'800'}}>Pokaż kolejne 40 transakcji</Text>
       </Pressable>}
       {!safeAccountingRows.some(x=>x.category==='charge')&&<Text style={{color:muted,marginTop:10}}>W wybranym okresie nie ma operacji sprzedaży.</Text>}
-      {!!accountEditSource&&<View style={{marginTop:18,padding:15,borderWidth:1,borderColor:'#bbd4bb',borderRadius:12,gap:9}}>
+      {!!accountEditSource&&<View style={{marginTop:18,padding:15,borderWidth:1,borderColor:'#D5DFEA',borderRadius:12,gap:9}}>
        <Text style={{fontWeight:'900',fontSize:17,color:ink}}>Dokument sprzedaży</Text>
        <Text style={{color:muted,fontSize:12,lineHeight:18}}>Powiąż transakcję z fakturą lub ewidencją sprzedaży w Saldeo. Zapis nie wystawia nowej faktury.</Text>
        <Text style={{fontWeight:'800',color:ink}}>1. Rodzaj dokumentu</Text>
@@ -564,15 +560,15 @@ export default function AdminPage(){
        <View style={{flexDirection:'row',gap:6,flexWrap:'wrap'}}>
         {([['review','Sprawdź'],['pl_23','PL 23%'],['exempt','Zwolnienie'],['reverse_charge','Reverse charge'],['oss','OSS'],['outside_scope','Poza PL']] as const).map(([value,label])=><Pressable key={value} onPress={()=>setAccountTax(value)} style={{padding:9,borderRadius:8,backgroundColor:accountTax===value?ink:pale}}><Text style={{color:accountTax===value?'white':ink}}>{label}</Text></Pressable>)}
        </View>
-       <TextInput value={accountDocNumber} onChangeText={setAccountDocNumber} placeholder="Numer faktury w Saldeo / ewidencji" accessibilityLabel="Numer dokumentu Saldeo" style={{borderWidth:1,borderColor:'#ccdcca',borderRadius:9,padding:12,color:ink}}/>
-       <TextInput value={accountKsef} onChangeText={setAccountKsef} placeholder="Numer KSeF (jeśli jest)" accessibilityLabel="Numer KSeF" style={{borderWidth:1,borderColor:'#ccdcca',borderRadius:9,padding:12,color:ink}}/>
-       <TextInput value={accountNotes} onChangeText={setAccountNotes} placeholder="Notatka księgowa, bez danych osobowych" accessibilityLabel="Notatka rozliczenia" style={{borderWidth:1,borderColor:'#ccdcca',borderRadius:9,padding:12,color:ink}}/>
+       <TextInput value={accountDocNumber} onChangeText={setAccountDocNumber} placeholder="Numer faktury w Saldeo / ewidencji" accessibilityLabel="Numer dokumentu Saldeo" style={{borderWidth:1,borderColor:'#D5DFEA',borderRadius:9,padding:12,color:ink}}/>
+       <TextInput value={accountKsef} onChangeText={setAccountKsef} placeholder="Numer KSeF (jeśli jest)" accessibilityLabel="Numer KSeF" style={{borderWidth:1,borderColor:'#D5DFEA',borderRadius:9,padding:12,color:ink}}/>
+       <TextInput value={accountNotes} onChangeText={setAccountNotes} placeholder="Notatka księgowa, bez danych osobowych" accessibilityLabel="Notatka rozliczenia" style={{borderWidth:1,borderColor:'#D5DFEA',borderRadius:9,padding:12,color:ink}}/>
        <View style={{flexDirection:'row',gap:9,flexWrap:'wrap'}}>
         <Pressable disabled={accountSaving} onPress={()=>void saveAccountingDocument()} style={{padding:12,backgroundColor:ink,borderRadius:9}}><Text style={{color:'white',fontWeight:'900'}}>{accountSaving?'Zapisuję…':'Zapisz powiązanie'}</Text></Pressable>
         <Pressable onPress={()=>setAccountEditSource('')} style={{padding:12,backgroundColor:pale,borderRadius:9}}><Text style={{color:ink}}>Anuluj</Text></Pressable>
        </View>
       </View>}
-      <Pressable onPress={()=>setAccountShowTechnical(x=>!x)} accessibilityRole="button" style={{marginTop:16,padding:11,backgroundColor:'#f1f4ec',borderRadius:9}}>
+      <Pressable onPress={()=>setAccountShowTechnical(x=>!x)} accessibilityRole="button" style={{marginTop:16,padding:11,backgroundColor:'#F4F6FA',borderRadius:9}}>
        <Text style={{color:ink,fontWeight:'800'}}>{accountShowTechnical?'Ukryj szczegóły':'Szczegóły operacji Stripe'}</Text>
       </Pressable>
       {accountShowTechnical&&<View style={{gap:5,marginTop:8}}>
@@ -589,7 +585,7 @@ export default function AdminPage(){
      {!!analytics&&<>
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:10}}>
        {([['Dzisiaj',analytics.today],['W tym miesiącu',analytics.current_month],['W tym roku',analytics.current_year]] as const).map(([label,period])=>
-        <View key={label} style={{backgroundColor:'#f4f7f1',padding:15,borderRadius:12,flexGrow:1,minWidth:180,gap:6}}>
+        <View key={label} style={{backgroundColor:'#F4F6FA',padding:15,borderRadius:12,flexGrow:1,minWidth:180,gap:6}}>
          <Text style={{color:ink,fontWeight:'900',fontSize:17}}>{label}</Text>
          <Text style={{color:muted}}>Nowi użytkownicy: {period.new_users}</Text>
          <Text style={{color:muted}}>Kursy: {period.purchases} · Karty: {period.gifts??0}</Text>
@@ -602,14 +598,14 @@ export default function AdminPage(){
          <Text style={{color:salesInterval===key?'#fff':ink,fontWeight:'800'}}>{label}</Text>
         </Pressable>)}
       </View>
-      <View style={{flexDirection:'row',paddingVertical:11,borderBottomWidth:2,borderColor:'#d3e2d0',gap:4}}>
+      <View style={{flexDirection:'row',paddingVertical:11,borderBottomWidth:2,borderColor:'#D5DFEA',gap:4}}>
        <Text style={{flex:2,fontWeight:'900',color:ink}}>Okres</Text>
        <Text style={{flex:1,fontWeight:'900',color:ink,textAlign:'right'}}>Nowi</Text>
        <Text style={{flex:1,fontWeight:'900',color:ink,textAlign:'right'}}>Kursy / karty</Text>
        <Text style={{flex:2,fontWeight:'900',color:ink,textAlign:'right'}}>PLN</Text>
       </View>
       {[...analytics[salesInterval]].reverse().map(item=>
-       <View key={item.period} style={{flexDirection:'row',paddingVertical:10,borderBottomWidth:1,borderColor:'#edf1e9',gap:4}}>
+       <View key={item.period} style={{flexDirection:'row',paddingVertical:10,borderBottomWidth:1,borderColor:'#F4F6FA',gap:4}}>
         <Text style={{flex:2,color:ink,fontWeight:'700'}}>{item.period}</Text>
         <Text style={{flex:1,color:muted,textAlign:'right'}}>{item.new_users}</Text>
         <Text style={{flex:1,color:muted,textAlign:'right'}}>{item.purchases} / {item.gifts??0}</Text>
@@ -618,11 +614,11 @@ export default function AdminPage(){
       <Text style={{fontSize:18,fontWeight:'900',color:ink,marginTop:24,marginBottom:11}}>Ostatnie opłacone zamówienia</Text>
       {!analytics.orders.length&&<Text style={{color:muted}}>Nie ma jeszcze potwierdzonych zakupów.</Text>}
       {analytics.orders.slice(0,20).map((order,i)=>
-       <View key={order.course_slug+order.purchased_at+String(i)} style={{paddingVertical:11,borderBottomWidth:1,borderColor:'#edf1e9'}}>
+       <View key={order.course_slug+order.purchased_at+String(i)} style={{paddingVertical:11,borderBottomWidth:1,borderColor:'#F4F6FA'}}>
         <Text style={{color:ink,fontWeight:'800'}}>{order.course_slug} · {money(order.amount_grosze)}</Text>
         <Text style={{color:muted,fontSize:12}}>{new Date(order.purchased_at).toLocaleString('pl-PL',{timeZone:'Europe/Warsaw'})}</Text>
        </View>)}
-      {analytics.stripe_configuration&&<View style={{marginTop:20,padding:17,borderRadius:12,backgroundColor:'#f3f7ef',gap:9}}>
+      {analytics.stripe_configuration&&<View style={{marginTop:20,padding:17,borderRadius:12,backgroundColor:'#F4F6FA',gap:9}}>
        <Text style={{fontSize:18,fontWeight:'900',color:ink}}>Diagnostyka płatności i kart podarunkowych</Text>
        <Text style={{color:muted,lineHeight:20}}>Te cztery warunki muszą być spełnione, aby działały zakupy i prezenty. Statusy pokazują tylko obecność ustawień — nigdy kluczy.</Text>
        {[
@@ -641,8 +637,8 @@ export default function AdminPage(){
     </View>}
     {tab==='users'&&<View style={card}>
      <Text style={{fontSize:22,fontWeight:'900',color:ink,marginBottom:10}}>Lista kont</Text>
-     <TextInput placeholder="Szukaj po e-mailu" value={filter} onChangeText={setFilter} style={{borderWidth:1,borderColor:'#d5e3d1',borderRadius:10,padding:13,color:ink,marginBottom:15}}/>
-     {filteredStudents.map(u=><View key={u.id} style={{paddingVertical:13,borderBottomWidth:1,borderColor:'#e9f0e7',gap:5}}>
+     <TextInput placeholder="Szukaj po e-mailu" value={filter} onChangeText={setFilter} style={{borderWidth:1,borderColor:'#D5DFEA',borderRadius:10,padding:13,color:ink,marginBottom:15}}/>
+     {filteredStudents.map(u=><View key={u.id} style={{paddingVertical:13,borderBottomWidth:1,borderColor:'#D5DFEA',gap:5}}>
        <Text style={{fontWeight:'800',color:ink}}>{u.email||'Brak adresu e-mail'}</Text>
        <Text style={{fontSize:12,color:muted}}>Rejestracja: {formatDate(u.created_at)} · {u.confirmed?'E-mail potwierdzony':'E-mail niepotwierdzony'} · Ostatnie logowanie: {formatDate(u.last_sign_in_at)}</Text>
        <Pressable onPress={()=>{setSelectedStudent(u);setTab('drafts');}} style={{alignSelf:'flex-start',backgroundColor:pale,padding:11,borderRadius:9}}>
@@ -654,7 +650,7 @@ export default function AdminPage(){
     {tab==='orders'&&<View style={card}>
      <Text style={{fontSize:22,fontWeight:'900',color:ink,marginBottom:12}}>Próbne zamówienia</Text>
      <Text style={{fontSize:13,color:muted,marginBottom:12}}>Lista symulacji administratora. Każdy rekord ma faktycznie zapłacone 0 zł.</Text>
-     {(stats.orders||[]).map((o:any)=><View key={o.id} style={{paddingVertical:13,borderBottomWidth:1,borderColor:'#e8ece4'}}>
+     {(stats.orders||[]).map((o:any)=><View key={o.id} style={{paddingVertical:13,borderBottomWidth:1,borderColor:'#D5DFEA'}}>
       <Text style={{fontWeight:'800',color:ink}}>{o.course_slug}</Text>
       <Text style={{color:muted}}>Cena katalogowa {(o.list_price_grosze/100).toFixed(2)} zł · Zapłacono {o.actual_paid_grosze/100} zł</Text>
       <Text style={{color:muted,fontSize:12}}>{formatDate(o.created_at)} · DEMO</Text>
@@ -663,7 +659,7 @@ export default function AdminPage(){
     </View>}
     {tab==='gifts'&&<View style={card}>
      <Text style={{fontSize:22,fontWeight:'900',color:ink,marginBottom:12}}>Karty podarunkowe</Text>
-     {(stats.gifts||[]).map((g:any)=><View key={g.id} style={{paddingVertical:13,borderBottomWidth:1,borderColor:'#e8ece4'}}>
+     {(stats.gifts||[]).map((g:any)=><View key={g.id} style={{paddingVertical:13,borderBottomWidth:1,borderColor:'#D5DFEA'}}>
       <Text style={{fontWeight:'800',color:ink}}>{g.course_slug} · {g.mode==='stripe'?'STRIPE':g.mode==='demo'?'DEMO':'GRATIS'}</Text>
       <Text style={{color:muted}}>{g.status==='pending'?'Oczekuje na płatność':g.status==='redeemed'?'Wykorzystany':g.status==='issued'?'Do wykorzystania':'Anulowany'} · {g.recipient_email||'Bez przypisanego e-maila'}</Text>
       <Text style={{color:muted,fontSize:12}}>Wystawiono {formatDate(g.created_at)}</Text>
@@ -679,10 +675,10 @@ export default function AdminPage(){
      <Text style={{fontSize:13,color:muted,lineHeight:21,marginBottom:15}}>Wybierz konkretny dzień i procent rabatu dla wszystkich płatnych kursów. Cena zmieni się automatycznie o północy czasu polskiego, także przy zakupie w Stripe. Rabat nie obejmuje kart podarunkowych na kwotę, żeby nie można było kupić salda poniżej jego wartości.</Text>
      <Text style={{color:ink,fontSize:13,fontWeight:'800'}}>Dzień promocji (RRRR-MM-DD)</Text>
      <TextInput accessibilityLabel="Dzień rabatu w Polsce" value={discountDay} onChangeText={setDiscountDay} placeholder="2026-11-10" autoCapitalize="none"
-      style={{marginVertical:8,padding:13,borderWidth:1,borderColor:'#ccdcca',borderRadius:10,fontSize:15,color:ink}}/>
+      style={{marginVertical:8,padding:13,borderWidth:1,borderColor:'#D5DFEA',borderRadius:10,fontSize:15,color:ink}}/>
      <Text style={{color:ink,fontSize:13,fontWeight:'800',marginTop:8}}>Rabat (0–80%)</Text>
      <TextInput accessibilityLabel="Procent rabatu" value={discountPercent} onChangeText={setDiscountPercent} keyboardType="number-pad" placeholder="10"
-      style={{marginVertical:8,padding:13,borderWidth:1,borderColor:'#ccdcca',borderRadius:10,fontSize:15,color:ink}}/>
+      style={{marginVertical:8,padding:13,borderWidth:1,borderColor:'#D5DFEA',borderRadius:10,fontSize:15,color:ink}}/>
      <View style={{flexDirection:'row',gap:8,flexWrap:'wrap',marginVertical:7}}>
       {[0,10,15,20,30,50].map(n=><Pressable key={n} onPress={()=>setDiscountPercent(String(n))} style={{padding:11,borderRadius:10,backgroundColor:discountPercent===String(n)?ink:pale}}>
        <Text style={{fontWeight:'800',color:discountPercent===String(n)?'white':ink}}>{n===0?'Bez rabatu':n+'%'}</Text>
@@ -694,7 +690,7 @@ export default function AdminPage(){
      {!!discountError&&<Text style={{color:'#a52626',marginTop:9}}>{discountError}</Text>}
      <Text style={{color:ink,fontSize:16,fontWeight:'900',marginTop:22,marginBottom:9}}>Zaplanowane rabaty</Text>
      {!discountRows.length&&<Text style={{color:muted}}>Brak zaplanowanych rabatów.</Text>}
-     {discountRows.map(d=><Pressable key={d.day} onPress={()=>{setDiscountDay(d.day);setDiscountPercent(String(d.percent));}} style={{padding:12,borderTopWidth:1,borderColor:'#e5eddf',flexDirection:'row',justifyContent:'space-between'}}>
+     {discountRows.map(d=><Pressable key={d.day} onPress={()=>{setDiscountDay(d.day);setDiscountPercent(String(d.percent));}} style={{padding:12,borderTopWidth:1,borderColor:'#D5DFEA',flexDirection:'row',justifyContent:'space-between'}}>
       <Text style={{color:ink,fontSize:13,fontWeight:'700'}}>{d.day}</Text>
       <Text style={{color:d.percent>0?'#266b40':muted,fontWeight:'900'}}>{d.percent>0?'-'+d.percent+'%':'Brak rabatu'}</Text>
      </Pressable>)}
@@ -714,28 +710,28 @@ export default function AdminPage(){
        <Text style={{color:promoAmount===String(x)?'white':ink,fontWeight:'800'}}>{x} zł</Text>
       </Pressable>)}
      </View>
-     <TextInput accessibilityLabel="Wartość jednej karty w złotych" editable={!working} value={promoAmount} onChangeText={setPromoAmount} keyboardType="decimal-pad" placeholder="100" style={{padding:13,borderWidth:1,borderColor:'#cbdcc5',borderRadius:11,marginVertical:8,fontSize:15,color:ink}}/>
+     <TextInput accessibilityLabel="Wartość jednej karty w złotych" editable={!working} value={promoAmount} onChangeText={setPromoAmount} keyboardType="decimal-pad" placeholder="100" style={{padding:13,borderWidth:1,borderColor:'#D5DFEA',borderRadius:11,marginVertical:8,fontSize:15,color:ink}}/>
      <Text style={{fontSize:13,color:ink,fontWeight:'800',marginTop:4}}>Liczba kart (1–10)</Text>
      <View style={{flexDirection:'row',gap:8,marginVertical:8,alignItems:'center'}}>
       <Pressable accessibilityRole="button" accessibilityLabel="Zmniejsz liczbę kart" disabled={!!working||Number(promoQuantity)<=1} onPress={()=>setPromoQuantity(String(Math.max(1,(Number(promoQuantity)||1)-1)))} style={{backgroundColor:pale,padding:14,borderRadius:10,opacity:working||Number(promoQuantity)<=1?.5:1}}><Text style={{color:ink,fontWeight:'900',fontSize:17}}>−</Text></Pressable>
-      <TextInput accessibilityLabel="Liczba kart" editable={!working} value={promoQuantity} onChangeText={setPromoQuantity} keyboardType="number-pad" maxLength={2} style={{width:70,padding:13,borderWidth:1,borderColor:'#cbdcc5',borderRadius:11,fontSize:16,textAlign:'center',color:ink}}/>
+      <TextInput accessibilityLabel="Liczba kart" editable={!working} value={promoQuantity} onChangeText={setPromoQuantity} keyboardType="number-pad" maxLength={2} style={{width:70,padding:13,borderWidth:1,borderColor:'#D5DFEA',borderRadius:11,fontSize:16,textAlign:'center',color:ink}}/>
       <Pressable accessibilityRole="button" accessibilityLabel="Zwiększ liczbę kart" disabled={!!working||Number(promoQuantity)>=10} onPress={()=>setPromoQuantity(String(Math.min(10,(Number(promoQuantity)||0)+1)))} style={{backgroundColor:pale,padding:14,borderRadius:10,opacity:working||Number(promoQuantity)>=10?.5:1}}><Text style={{color:ink,fontWeight:'900',fontSize:17}}>+</Text></Pressable>
       <Text style={{color:muted,fontSize:12,flex:1,lineHeight:18}}>Osobny kod i PDF dla każdej osoby.</Text>
      </View>
-     <View style={{backgroundColor:'#f2f7ec',padding:14,borderRadius:11,marginBottom:17,gap:5}}>
+     <View style={{backgroundColor:'#F4F6FA',padding:14,borderRadius:11,marginBottom:17,gap:5}}>
       <Text style={{color:ink,fontSize:17,fontWeight:'900'}}>Łączna wartość: {money(promoTotal)}</Text>
       <Text style={{color:muted,fontSize:12,lineHeight:19}}>{Number.isInteger(promoPayload.quantity)&&promoPayload.quantity>=1&&promoPayload.quantity<=10?promoPayload.quantity:'—'} × {money(promoPayload.amount_grosze)} · 25–1 000 zł na kartę · limit 15 000 zł / 24 h</Text>
      </View>
      <Text style={{fontSize:13,color:ink,fontWeight:'800'}}>{promoTransferable?'E-mail do wysyłki karty':'E-mail obdarowanej osoby'}</Text>
-     <TextInput accessibilityLabel={promoTransferable?'E-mail do wysyłki kart PDF':'E-mail obdarowanej osoby'} editable={!working} value={promoEmail} onChangeText={setPromoEmail} keyboardType="email-address" autoCapitalize="none" placeholder="odbiorca@example.com" style={{padding:13,borderWidth:1,borderColor:'#cbdcc5',borderRadius:11,marginVertical:8,fontSize:15,color:ink}}/>
+     <TextInput accessibilityLabel={promoTransferable?'E-mail do wysyłki kart PDF':'E-mail obdarowanej osoby'} editable={!working} value={promoEmail} onChangeText={setPromoEmail} keyboardType="email-address" autoCapitalize="none" placeholder="odbiorca@example.com" style={{padding:13,borderWidth:1,borderColor:'#D5DFEA',borderRadius:11,marginVertical:8,fontSize:15,color:ink}}/>
      {promoTransferable&&<Text style={{color:muted,fontSize:12,lineHeight:19,marginBottom:4}}>Adres służy do wysyłki plików PDF. Osoba korzystająca z karty może mieć inne konto i inny e-mail.</Text>}
-     <TextInput accessibilityLabel="Dedykacja na kartach" editable={!working} value={promoMessage} onChangeText={setPromoMessage} multiline maxLength={300} placeholder="Dedykacja na każdej karcie (opcjonalnie)" style={{padding:13,borderWidth:1,borderColor:'#cbdcc5',borderRadius:11,minHeight:84,marginVertical:9,fontSize:15,color:ink,textAlignVertical:'top'}}/>
+     <TextInput accessibilityLabel="Dedykacja na kartach" editable={!working} value={promoMessage} onChangeText={setPromoMessage} multiline maxLength={300} placeholder="Dedykacja na każdej karcie (opcjonalnie)" style={{padding:13,borderWidth:1,borderColor:'#D5DFEA',borderRadius:11,minHeight:84,marginVertical:9,fontSize:15,color:ink,textAlignVertical:'top'}}/>
      <Pressable accessibilityRole="button" disabled={!!working||currentPromoIssued} onPress={issuePromo} style={{backgroundColor:ink,borderRadius:12,padding:16,opacity:working||currentPromoIssued?.5:1}}>
       <Text style={{color:'white',textAlign:'center',fontWeight:'900'}}>{working==='promo'?'Tworzę karty i pliki PDF…':currentPromoIssued?'Ten pakiet jest już wystawiony':'Wystaw i wyślij karty PDF'}</Text>
      </Pressable>
      <Text style={{fontSize:12,color:muted,lineHeight:19,marginTop:9}}>Karty promocyjne są bezpłatne dla odbiorcy. Ich wartość nie jest liczona jako sprzedaż Stripe. Po odebraniu kodu niewykorzystane saldo pozostaje na koncie.</Text>
      {!!promoError&&<Text accessibilityRole="alert" style={{color:'#a52626',paddingVertical:11}}>{promoError}</Text>}
-     {!!promoResult&&<View style={{backgroundColor:'#edf7e8',padding:15,borderRadius:12,marginTop:17,gap:11}}>
+     {!!promoResult&&<View style={{backgroundColor:'#F4F6FA',padding:15,borderRadius:12,marginTop:17,gap:11}}>
       <Text style={{fontWeight:'900',fontSize:19,color:ink}}>{promoResult.quantity===1?'Karta gotowa':'Karty gotowe'} · {money(promoResult.total_grosze)}</Text>
       <Text style={{fontSize:13,color:muted,lineHeight:21}}>{promoResult.email_sent?'Wiadomość z PDF-ami przyjęto do wysyłki na '+promoResult.recipient_email+'.':'Karty są zapisane. Wysyłka na '+promoResult.recipient_email+' nie została potwierdzona. Pobierz PDF lub ponów wysyłkę tych samych kart.'}</Text>
       {(promoResult.cards||[]).map(promoCardRow)}
@@ -745,14 +741,14 @@ export default function AdminPage(){
       <Pressable accessibilityRole="button" disabled={!!working} onPress={startNewPromo} style={{padding:10,alignSelf:'flex-start'}}><Text style={{color:ink,fontWeight:'800'}}>Nowy pakiet →</Text></Pressable>
      </View>}
      {!promoResult&&<Pressable accessibilityRole="button" disabled={!!working} onPress={startNewPromo} style={{paddingVertical:11,alignSelf:'flex-start'}}><Text style={{color:muted,fontSize:12,textDecorationLine:'underline'}}>Nowy pakiet — nowe kody</Text></Pressable>}
-     <View style={{marginTop:22,borderTopWidth:1,borderColor:'#e1e9db',paddingTop:15,gap:10}}>
+     <View style={{marginTop:22,borderTopWidth:1,borderColor:'#D5DFEA',paddingTop:15,gap:10}}>
       <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap'}}>
        <Pressable accessibilityRole="button" accessibilityState={{expanded:promoHistoryOpen}} onPress={()=>setPromoHistoryOpen(v=>!v)}><Text style={{fontSize:14,color:ink,fontWeight:'800'}}>Ostatnio wystawione pakiety {promoHistoryOpen?'↑':'↓'}</Text></Pressable>
        <Pressable accessibilityRole="button" disabled={promoHistoryBusy} onPress={()=>void loadPromoHistory()} style={{padding:7}}><Text style={{color:muted,fontSize:12,fontWeight:'800'}}>{promoHistoryBusy?'Wczytuję…':'Odśwież historię'}</Text></Pressable>
       </View>
       {!!promoHistoryError&&<Text accessibilityRole="alert" style={{fontSize:12,color:'#a52626'}}>{promoHistoryError}</Text>}
       {promoHistoryOpen&&!promoHistoryBusy&&!promoHistory.length&&!promoHistoryError&&<Text style={{fontSize:13,color:muted}}>Nie ma jeszcze wystawionych pakietów.</Text>}
-      {promoHistoryOpen&&promoHistory.map(batch=><View key={batch.id} style={{borderWidth:1,borderColor:'#e1e9db',borderRadius:11,padding:13,gap:10}}>
+      {promoHistoryOpen&&promoHistory.map(batch=><View key={batch.id} style={{borderWidth:1,borderColor:'#D5DFEA',borderRadius:11,padding:13,gap:10}}>
        <Pressable accessibilityRole="button" accessibilityState={{expanded:promoOpenBatch===batch.id}} onPress={()=>setPromoOpenBatch(v=>v===batch.id?'':batch.id)} style={{gap:5}}>
         <Text style={{fontSize:13,color:ink,fontWeight:'800'}}>{batch.quantity} × {money(batch.amount_grosze)} · {formatDate(batch.created_at)}</Text>
         <Text style={{fontSize:12,color:muted}}>{batch.recipient_email}</Text>
@@ -781,34 +777,34 @@ export default function AdminPage(){
      </View>
      <Text style={{color:ink,fontSize:13,fontWeight:'800'}}>{giftCompany?'E-mail opiekuna firmy':giftTransferable?'E-mail do wysyłki karty':'E-mail obdarowanej osoby'}</Text>
      <TextInput accessibilityLabel={giftCompany?'E-mail opiekuna firmy':giftTransferable?'E-mail do wysyłki kart kursów':'E-mail obdarowanej osoby'} editable={!working} placeholder={giftCompany?'np. szkolenia@firma.pl':'np. odbiorca@example.com'} value={giftEmail} onChangeText={setGiftEmail}
-      autoCapitalize="none" keyboardType="email-address" style={{padding:13,borderWidth:1,borderColor:'#cbdcc5',borderRadius:11,backgroundColor:'white',color:ink,fontSize:15,marginTop:7,marginBottom:7}}/>
+      autoCapitalize="none" keyboardType="email-address" style={{padding:13,borderWidth:1,borderColor:'#D5DFEA',borderRadius:11,backgroundColor:'white',color:ink,fontSize:15,marginTop:7,marginBottom:7}}/>
      <Text style={{color:muted,fontSize:12,lineHeight:19,marginBottom:14}}>{giftCompany?'Firma otrzyma prywatny panel, w którym przydzieli kursy na adresy pracowników. Po przydziale kartę PDF można pobrać w panelu firmy.':giftTransferable?'Fundacja otrzyma oddzielne karty PDF. Może je wydrukować i przekazać innym osobom. Każdy kod może odebrać jedna osoba na swoim potwierdzonym koncie.':'Kody będą przypisane do adresu odbiorcy. Otrzyma on karty PDF z nazwami wybranych kursów.'}</Text>
      {giftTransferable&&<Text style={{color:muted,fontSize:12,lineHeight:19,marginBottom:14}}>Podany e-mail służy do wysyłki plików PDF. Obdarowana osoba może odebrać kurs na koncie z innym adresem e-mail.</Text>}
-     {!giftCompany&&<TextInput accessibilityLabel="Dedykacja na kartach kursów" editable={!working} value={giftDedication} onChangeText={setGiftDedication} multiline maxLength={300} placeholder="Dedykacja na kartach kursów (opcjonalnie)" style={{padding:13,borderWidth:1,borderColor:'#cbdcc5',borderRadius:11,minHeight:76,marginBottom:14,fontSize:14,color:ink,textAlignVertical:'top'}}/>}
+     {!giftCompany&&<TextInput accessibilityLabel="Dedykacja na kartach kursów" editable={!working} value={giftDedication} onChangeText={setGiftDedication} multiline maxLength={300} placeholder="Dedykacja na kartach kursów (opcjonalnie)" style={{padding:13,borderWidth:1,borderColor:'#D5DFEA',borderRadius:11,minHeight:76,marginBottom:14,fontSize:14,color:ink,textAlignVertical:'top'}}/>}
      {giftCompany&&<View style={{gap:7,marginBottom:14}}>
       <Text style={{color:ink,fontSize:13,fontWeight:'800'}}>Nazwa firmy (opcjonalnie)</Text>
       <TextInput placeholder="Np. Firma ABC" value={giftCompanyName} onChangeText={setGiftCompanyName}
-       style={{padding:13,borderWidth:1,borderColor:'#cbdcc5',borderRadius:11,fontSize:15,backgroundColor:'white',color:ink}}/>
+       style={{padding:13,borderWidth:1,borderColor:'#D5DFEA',borderRadius:11,fontSize:15,backgroundColor:'white',color:ink}}/>
      </View>}
      <Text style={{color:ink,fontSize:16,fontWeight:'900',marginBottom:9}}>Wybierz kursy ({giftTotal}/10 kodów)</Text>
-     {!!selectedGifts.length&&<View style={{gap:5,marginBottom:13,backgroundColor:'#f3f8f0',padding:12,borderRadius:10}}>
+     {!!selectedGifts.length&&<View style={{gap:5,marginBottom:13,backgroundColor:'#F4F6FA',padding:12,borderRadius:10}}>
       {selectedGifts.map(c=><Text key={c.slug} style={{fontSize:12,color:ink}}>{giftQty[c.slug]} × {c.title_pl}</Text>)}
      </View>}
      <TextInput placeholder="Znajdź kurs po nazwie…" value={giftSearch} onChangeText={setGiftSearch}
-      style={{padding:12,borderWidth:1,borderColor:'#d5e3d1',borderRadius:10,color:ink,marginBottom:10}}/>
+      style={{padding:12,borderWidth:1,borderColor:'#D5DFEA',borderRadius:10,color:ink,marginBottom:10}}/>
      <View style={{gap:6}}>
-      {courses.filter(c=>c.title_pl.toLocaleLowerCase('pl').includes(giftSearch.toLocaleLowerCase('pl').trim())).slice(0,giftSearch.trim()?80:25).map(c=><View key={c.slug} style={{borderBottomWidth:1,borderColor:'#edf1e9',paddingVertical:9,flexDirection:'row',gap:8,alignItems:'center'}}>
+      {courses.filter(c=>c.title_pl.toLocaleLowerCase('pl').includes(giftSearch.toLocaleLowerCase('pl').trim())).slice(0,giftSearch.trim()?80:25).map(c=><View key={c.slug} style={{borderBottomWidth:1,borderColor:'#F4F6FA',paddingVertical:9,flexDirection:'row',gap:8,alignItems:'center'}}>
         <Pressable accessibilityRole="checkbox" accessibilityState={{checked:(giftQty[c.slug]||0)>0}} onPress={()=>adjustGiftQuantity(c.slug,(giftQty[c.slug]||0)>0?-(giftQty[c.slug]||0):1)} style={{flex:1,flexDirection:'row',gap:9,alignItems:'center',paddingVertical:7}}>
-         <View style={{width:22,height:22,borderRadius:6,borderWidth:2,borderColor:(giftQty[c.slug]||0)>0?'#29663b':'#afc5ae',backgroundColor:(giftQty[c.slug]||0)>0?'#29663b':'white',justifyContent:'center',alignItems:'center'}}>
+         <View style={{width:22,height:22,borderRadius:6,borderWidth:2,borderColor:(giftQty[c.slug]||0)>0?'#29663b':'#D5DFEA',backgroundColor:(giftQty[c.slug]||0)>0?'#29663b':'white',justifyContent:'center',alignItems:'center'}}>
           {(giftQty[c.slug]||0)>0&&<Text style={{color:'white',fontWeight:'900'}}>✓</Text>}
          </View>
          <Text style={{flex:1,fontSize:13,color:ink,fontWeight:(giftQty[c.slug]||0)>0?'900':'600'}}>{c.title_pl}</Text>
         </Pressable>
        <Pressable accessibilityRole="button" accessibilityLabel={'Usuń jeden kod: '+c.title_pl} onPress={()=>adjustGiftQuantity(c.slug,-1)}
-        style={{padding:9,backgroundColor:'#e6eee0',borderRadius:9}}><Text style={{color:ink,fontWeight:'900'}}>−</Text></Pressable>
+        style={{padding:9,backgroundColor:'#D5DFEA',borderRadius:9}}><Text style={{color:ink,fontWeight:'900'}}>−</Text></Pressable>
        <Text style={{fontSize:14,fontWeight:'900',color:ink,minWidth:18,textAlign:'center'}}>{giftQty[c.slug]||0}</Text>
        <Pressable accessibilityRole="button" accessibilityLabel={'Dodaj jeden kod: '+c.title_pl} disabled={giftTotal>=10} onPress={()=>adjustGiftQuantity(c.slug,1)}
-        style={{padding:9,backgroundColor:'#e6eee0',borderRadius:9,opacity:giftTotal>=10?.5:1}}><Text style={{color:ink,fontWeight:'900'}}>+</Text></Pressable>
+        style={{padding:9,backgroundColor:'#D5DFEA',borderRadius:9,opacity:giftTotal>=10?.5:1}}><Text style={{color:ink,fontWeight:'900'}}>+</Text></Pressable>
       </View>)}
      </View>
      <Text style={{color:muted,fontSize:12,marginTop:11}}>Kliknij nazwę kursu, aby go zaznaczyć. Użyj + i −, jeśli chcesz wysłać więcej niż jeden kod tego samego kursu.</Text>
@@ -817,15 +813,15 @@ export default function AdminPage(){
       <Text style={{color:'white',textAlign:'center',fontWeight:'900'}}>{working==='admin-gifts'?'Tworzę pakiet…':'Wyślij prezent — '+giftTotal+' '+(giftTotal===1?'kurs':'kursów')}</Text>
      </Pressable>
      {!!giftError&&<Text style={{color:'#a52626',padding:11}}>{giftError}</Text>}
-     {!!giftCompanyPanel&&<View style={{backgroundColor:'#ecf6e8',borderRadius:12,padding:16,gap:9,marginTop:14}}>
+     {!!giftCompanyPanel&&<View style={{backgroundColor:'#F4F6FA',borderRadius:12,padding:16,gap:9,marginTop:14}}>
       <Text style={{fontSize:17,fontWeight:'900',color:ink}}>Firma ma swój panel</Text>
       <Text style={{fontSize:13,lineHeight:21,color:muted}}>Opiekun firmy loguje się swoim e-mailem i przekazuje kursy pracownikom. Pracownicy mają osobne konta.</Text>
       <Text selectable style={{color:'#286d49',fontSize:14,fontWeight:'800'}}>{giftCompanyPanel}</Text>
      </View>}
-     {!!issuedGifts.length&&<View style={{padding:14,backgroundColor:'#eff7e9',marginTop:15,borderRadius:11,gap:10}}>
+     {!!issuedGifts.length&&<View style={{padding:14,backgroundColor:'#F4F6FA',marginTop:15,borderRadius:11,gap:10}}>
       <Text style={{color:ink,fontSize:18,fontWeight:'900'}}>Pakiet gotowy — {issuedGifts.length} kodów</Text>
       <Text style={{fontSize:12,color:muted}}>{giftSent?'Wiadomość z kartami PDF przyjęto do wysyłki.':'Pobierz karty PDF do wydruku albo skopiuj linki i przekaż je odbiorcy.'}</Text>
-      {issuedGifts.map((g,i)=><View key={g.code} style={{borderBottomWidth:1,borderColor:'#d0e4ca',paddingBottom:9}}>
+      {issuedGifts.map((g,i)=><View key={g.code} style={{borderBottomWidth:1,borderColor:'#D5DFEA',paddingBottom:9}}>
        <Text style={{color:ink,fontSize:13,fontWeight:'800'}}>{i+1}. {g.title_pl}</Text>
        <Text selectable style={{color:ink,fontSize:12,lineHeight:19,marginTop:5}}>{formatGiftCode(g.code)}</Text>
        <Text selectable style={{color:'#245b3a',fontSize:12,marginTop:4}}>{g.link}</Text>
@@ -845,7 +841,7 @@ export default function AdminPage(){
     {tab==='quality'&&<View style={card}>
      <Text style={{fontSize:22,fontWeight:'900',color:ink,marginBottom:10}}>Spójność materiałów</Text>
      <Text style={{color:muted,lineHeight:23,marginBottom:15}}>Status dotyczy weryfikacji redakcyjnej. Kursy robocze służą do testów, nie do płatnej sprzedaży. Każda lekcja musi respektować wspólne zasady bezpieczeństwa, zakres kompetencji i rzeczywiste możliwości platformy.</Text>
-     {courses.map(c=>{const review=reviews.find(v=>v.course_slug===c.slug);return <View key={c.slug} style={{paddingVertical:12,borderBottomWidth:1,borderColor:'#edf1e9',gap:5}}>
+     {courses.map(c=>{const review=reviews.find(v=>v.course_slug===c.slug);return <View key={c.slug} style={{paddingVertical:12,borderBottomWidth:1,borderColor:'#F4F6FA',gap:5}}>
       <Text style={{fontWeight:'800',color:ink}}>{c.title_pl}</Text>
       <Text style={{color:review?.review_status==='approved'?'#377c51':'#866335',fontSize:12,fontWeight:'700'}}>{review?.review_status==='approved'?'Zatwierdzony':review?.review_status==='review_needed'?'Wymaga sprawdzenia':'Wersja robocza'}</Text>
      </View>})}
@@ -858,15 +854,15 @@ export default function AdminPage(){
      </View>}
      {!selectedStudent&&<View style={{gap:6,marginBottom:12}}>
       <Text style={{color:muted}}>Wybierz odbiorcę:</Text>
-      {students.slice(0,20).map(u=><Pressable key={u.id} onPress={()=>setSelectedStudent(u)} style={{backgroundColor:'#f4f7f1',padding:10,borderRadius:9}}>
+      {students.slice(0,20).map(u=><Pressable key={u.id} onPress={()=>setSelectedStudent(u)} style={{backgroundColor:'#F4F6FA',padding:10,borderRadius:9}}>
        <Text style={{color:ink}}>{u.email}</Text>
       </Pressable>)}
      </View>}
      {!!selectedStudent&&<View style={{gap:8}}>
       <Text style={{color:muted,fontWeight:'800'}}>Wybierz kurs do zestawienia:</Text>
-      <TextInput placeholder="Filtruj kursy" value={filter} onChangeText={setFilter} style={{borderWidth:1,borderColor:'#d5e3d1',borderRadius:10,padding:12,color:ink}}/>
+      <TextInput placeholder="Filtruj kursy" value={filter} onChangeText={setFilter} style={{borderWidth:1,borderColor:'#D5DFEA',borderRadius:10,padding:12,color:ink}}/>
       <View style={{maxHeight:220,overflow:'hidden',gap:5}}>
-       {courses.filter(c=>c.title_pl.toLowerCase().includes(filter.trim().toLowerCase())).slice(0,10).map(c=><Pressable key={c.slug} onPress={()=>setSelectedCourse(c)} style={{padding:10,backgroundColor:selectedCourse?.slug===c.slug?pale:'#f7f9f5',borderRadius:9}}>
+       {courses.filter(c=>c.title_pl.toLowerCase().includes(filter.trim().toLowerCase())).slice(0,10).map(c=><Pressable key={c.slug} onPress={()=>setSelectedCourse(c)} style={{padding:10,backgroundColor:selectedCourse?.slug===c.slug?pale:'#F4F6FA',borderRadius:9}}>
         <Text style={{fontWeight:selectedCourse?.slug===c.slug?'900':'500',color:ink}}>{c.title_pl} — {(c.price_grosze/100).toFixed(0)} zł</Text>
        </Pressable>)}
       </View>
@@ -875,7 +871,7 @@ export default function AdminPage(){
       </Pressable>
      </View>}
      <Text style={{fontWeight:'900',color:ink,fontSize:18,marginTop:25,marginBottom:8}}>Wcześniejsze dokumenty</Text>
-     {(stats.invoice_drafts||[]).map((d:Draft)=><View key={d.id} style={{paddingVertical:12,borderBottomWidth:1,borderColor:'#e8ece4',gap:6}}>
+     {(stats.invoice_drafts||[]).map((d:Draft)=><View key={d.id} style={{paddingVertical:12,borderBottomWidth:1,borderColor:'#D5DFEA',gap:6}}>
       <Text style={{fontWeight:'800',color:ink}}>{d.recipient_email} · {d.course_slug}</Text>
       <Text style={{color:muted,fontSize:12}}>Kwota katalogowa: {(d.amount_grosze/100).toFixed(2)} zł · Dokument pokazowy / NIE FAKTURA · {formatDate(d.created_at)}</Text>
       {d.doc_status==='draft'?<Pressable disabled={!!working} onPress={()=>sendDraft(d.id)} style={{alignSelf:'flex-start',backgroundColor:pale,padding:11,borderRadius:9}}>
@@ -891,4 +887,5 @@ export default function AdminPage(){
    </Pressable>
   </View>
  </ScrollView>
+ </View>
 }
