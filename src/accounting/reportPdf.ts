@@ -36,7 +36,7 @@ function singleContent(report:LedgerReport){
  const isPaid=r.category==='charge';
  const banner={table:{widths:['*'],body:[[{stack:[
   {text:'KARTA TRANSAKCJI',fontSize:23,bold:true,color:white,margin:[17,13,0,3]},
-  {text:'TRENERKI  /  ROZLICZENIA STRIPE + SALDEO',fontSize:8.5,color:'#D2E8D6',margin:[17,0,0,12]}
+  {text:'TRENERKI.COM  /  ROZLICZENIA STRIPE + SALDEO',fontSize:8.5,color:'#E2C17B',margin:[17,0,0,12]}
  ]}]]},layout:{fillColor:()=>green,hLineWidth:()=>0,vLineWidth:()=>0}};
  const amounts={columns:[
   box(formatAmount(r.gross_grosze,r.currency),'Kwota operacji'),
@@ -146,12 +146,12 @@ export function buildPdfDefinition(report:LedgerReport){
   pageSize:'A4',pageOrientation:single?'portrait':'landscape',
   pageMargins:single?[38,35,38,37]:[27,28,27,34],
   info:{title:'TRENERKI - '+(single?'karta transakcji':periodName(report.period)),
-   author:'TRENERKI sp. z o.o.',subject:'Zestawienie pomocnicze operacji Stripe i dokumentów Saldeo',
+   author:'TRENERKI sp. z o.o.',subject:'trenerki.com — operacje konta Stripe i rejestr dokumentów Saldeo',
    keywords:'TRENERKI Stripe Saldeo rozliczenie'},
   defaultStyle:{font:'Roboto',fontSize:9,color:ink,lineHeight:1.16},
   styles:{section:{fontSize:11,bold:true,color:forest}},
   footer:(p:number,n:number)=>({columns:[
-   {text:'TRENERKI sp. z o.o. · Raport pomocniczy Stripe / Saldeo',fontSize:7.3,color:muted},
+   {text:'trenerki.com · Raport pomocniczy Stripe / Saldeo',fontSize:7.3,color:muted},
    {text:'Wygenerowano '+generated+'  ·  Strona '+p+' / '+n,fontSize:7.3,color:muted,alignment:'right'}
   ],margin:single?[38,9,38,0]:[27,9,27,0]}),
   content:single?singleContent(report):reportContent(report)
