@@ -55,7 +55,8 @@ function AccountLayout(){
  const pathname=usePathname();
  const {width}=useWindowDimensions();
  const learningRoutes=['/ksiegowosc','/program-ksiegowosci','/temat-ksiegowosci','/sciezka-ksiegowosci','/biuro-ksiegowe','/dane-biura','/formularze-ksiegowego','/majatek-ksiegowy','/slownik-ksiegowego'];
- const hideAccountFooter=width<760&&(pathname==='/konto'||learningRoutes.includes(pathname));
+ const adminRoute=pathname==='/admin'||pathname==='/partner-admin';
+ const hideAccountFooter=adminRoute||width<760&&(pathname==='/konto'||learningRoutes.includes(pathname));
  const [ready,setReady]=useState(false);
  const [signedIn,setSignedIn]=useState(false);
  useEffect(()=>{
@@ -78,7 +79,7 @@ function AccountLayout(){
  // all personal/paid lesson data. A transient guard=false must not send learners
  // to / (which redirects to the public catalog).
  return <View style={{flex:1}}>
-  {Platform.OS==='web'&&pathname!=='/'&&<AcademyDesktopNav signedIn={signedIn}/>}
+  {Platform.OS==='web'&&pathname!=='/'&&!adminRoute&&<AcademyDesktopNav signedIn={signedIn}/>}
   <View style={{flex:1}}><Stack screenOptions={{headerShown:false}}>
   <Stack.Screen name="index"/>
   <Stack.Screen name="konto"/>
