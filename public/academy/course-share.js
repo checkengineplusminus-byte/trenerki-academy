@@ -9,19 +9,13 @@ const academySections = [
 ];
 
 const accountingRelease = Object.freeze({
-  title:'Kurs w trakcie dopracowania',
-  summary:'Wydanie w trakcie dopracowania. Dokument po egzaminie: wzór testowy.',
-  body:'Kupujesz dostęp do bieżącego wydania materiałów. Po zaliczeniu egzaminu w tym wydaniu otrzymasz dokument oznaczony jako „wzór testowy”.'
+  title:'Dokument ukończenia',
+  summary:'',
+  body:'Dokument po zdaniu egzaminu ma obecnie oznaczenie „wzór testowy”.'
 });
 function courseRelease(slug){return slug==='ksiegowosc-od-podstaw'?accountingRelease:null;}
-function courseReleaseMarkup(slug){
-  const release=courseRelease(slug);
-  return release?'<aside class="ta-release-notice" data-course-release="'+slug+'" role="note"><strong>'+release.title+'</strong><p>'+release.body+'</p></aside>':'';
-}
-function courseReleaseSummaryMarkup(slug){
-  const release=courseRelease(slug);
-  return release?'<p class="ta-release-summary" data-course-release="'+slug+'" role="note">'+release.summary+'</p>':'';
-}
+function courseReleaseMarkup(slug){return ''; }
+function courseReleaseSummaryMarkup(slug){return ''; }
 
 // Only these static labels and destinations are inserted into the header.
 function academyMenuMarkup(signedIn,pathname='') {
