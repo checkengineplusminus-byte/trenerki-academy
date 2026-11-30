@@ -1,0 +1,1041 @@
+{
+  "source": "Osiem zrzutów AutoCAD LT użytkownika, 30.11.2026. Układ zależy od wersji i workspace. Annotate opisano dodatkowo bez zrzutu. Drobne nieczytelne symbole oznaczono do sprawdzenia dymkiem.",
+  "scale": {
+    "heading": "Za duże litery i liczby? Najpierw skala adnotacji",
+    "steps": [
+      "Zaznacz tekst lub wymiar i w Ctrl+1 sprawdź Annotative.",
+      "W Model Space kliknij 1:25 na pasku statusu. Aby zmniejszyć tekst annotative w modelu, spróbuj 1:25 zamiast 1:50, jeżeli ta skala jest przypisana. Nie skaluj całego budynku.",
+      "Przy wysokości na papierze 2,5 mm i modelu w mm: 1:25 daje 62,5 mm wysokości w modelu, 1:50 daje 125 mm. Przy wydruku w odpowiedniej skali tekst ma 2,5 mm.",
+      "Jeśli opis zniknął, sprawdź Annotation Visibility i przypisane skale (OBJECTSCALE). AutoScale może dodać bieżącą skalę wielu obiektom; używaj świadomie.",
+      "Dla Annotative = No sprawdź Text height w Properties/STYLE lub DIMSTYLE (wysokość i skalowanie wymiarów). Dopasuj skalę PLOT lub rzutni i sprawdź zapisany PDF."
+    ],
+    "source": "https://help.autodesk.com/cloudhelp/2026/ENU/AutoCAD-LT-DidYouKnow/files/GUID-C33D5B68-5A3F-4AF6-9AFB-F74DAB8B6722.htm"
+  },
+  "tabs": [
+    {
+      "tab": "Home",
+      "groups": [
+        {
+          "name": "Draw",
+          "buttons": [
+            {
+              "name": "Line",
+              "command": "LINE",
+              "description": "Rysuje osobny odcinek między dwoma punktami, np. oś balustrady."
+            },
+            {
+              "name": "Polyline",
+              "command": "PLINE",
+              "description": "Tworzy jeden obiekt z połączonych segmentów, np. obrys pomieszczenia."
+            },
+            {
+              "name": "Circle",
+              "command": "CIRCLE",
+              "description": "Okrąg przez środek i promień lub inne opcje."
+            },
+            {
+              "name": "Arc",
+              "command": "ARC",
+              "description": "Łuk przez trzy punkty lub wariant z centrum."
+            },
+            {
+              "name": "Rectangle",
+              "command": "RECTANG",
+              "description": "Prostokąt z dwóch narożników, np. obrys otworu."
+            },
+            {
+              "name": "Ellipse",
+              "command": "ELLIPSE",
+              "description": "Elipsa określona osiami."
+            },
+            {
+              "name": "Hatch",
+              "command": "HATCH",
+              "description": "Wypełnienie zamkniętego pola wzorem, np. przekrój betonu."
+            }
+          ]
+        },
+        {
+          "name": "Modify",
+          "buttons": [
+            {
+              "name": "Move",
+              "command": "MOVE",
+              "description": "Przenosi zaznaczone elementy bez zmiany wymiarów."
+            },
+            {
+              "name": "Copy",
+              "command": "COPY",
+              "description": "Tworzy kopię w zadanej odległości."
+            },
+            {
+              "name": "Stretch",
+              "command": "STRETCH",
+              "description": "Rozciąga wybrane wierzchołki; użyj zaznaczenia przecinającego."
+            },
+            {
+              "name": "Rotate",
+              "command": "ROTATE",
+              "description": "Obraca wokół punktu bazowego."
+            },
+            {
+              "name": "Mirror",
+              "command": "MIRROR",
+              "description": "Odbija względem osi; wybierz, czy zostawić oryginał."
+            },
+            {
+              "name": "Scale",
+              "command": "SCALE",
+              "description": "Zmienia rzeczywistą wielkość geometrii. Nie służy do naprawy samych napisów."
+            },
+            {
+              "name": "Trim",
+              "command": "TRIM",
+              "description": "Przycina obiekt do granicy."
+            },
+            {
+              "name": "Fillet",
+              "command": "FILLET",
+              "description": "Zaokrągla narożnik promieniem; 0 łączy linie."
+            },
+            {
+              "name": "Array",
+              "command": "ARRAY",
+              "description": "Powiela w szyku prostokątnym, biegunowym lub po ścieżce."
+            },
+            {
+              "name": "Erase",
+              "command": "ERASE",
+              "description": "Usuwa zaznaczone obiekty."
+            },
+            {
+              "name": "Explode",
+              "command": "EXPLODE",
+              "description": "Rozbija obiekt złożony, może utracić jego właściwości."
+            },
+            {
+              "name": "Offset",
+              "command": "OFFSET",
+              "description": "Tworzy równoległą kopię w zadanej odległości."
+            }
+          ]
+        },
+        {
+          "name": "Annotation",
+          "buttons": [
+            {
+              "name": "Text",
+              "command": "MTEXT/TEXT",
+              "description": "Dodaje opis wielo- lub jednowierszowy."
+            },
+            {
+              "name": "Dimension",
+              "command": "DIM",
+              "description": "Wymiaruje obiekty."
+            },
+            {
+              "name": "Linear",
+              "command": "DIMLINEAR",
+              "description": "Wymiar poziomy lub pionowy; strzałka rozwija typy."
+            },
+            {
+              "name": "Leader",
+              "command": "MLEADER",
+              "description": "Opis ze strzałką wskazującą detal."
+            },
+            {
+              "name": "Table",
+              "command": "TABLE",
+              "description": "Tworzy tabelę, np. zestawienie elementów."
+            }
+          ]
+        },
+        {
+          "name": "Layers",
+          "buttons": [
+            {
+              "name": "Layer Properties",
+              "command": "LA",
+              "description": "Otwiera listę warstw: kolor, typ i grubość linii, widoczność, blokada, drukowanie."
+            },
+            {
+              "name": "Layer list",
+              "command": "CLAYER",
+              "description": "Wybiera warstwę bieżącą. Żarówka: widoczność, słońce/śnieżynka: zamrożenie, kłódka: blokada, próbka: kolor."
+            },
+            {
+              "name": "Layer Off / On",
+              "command": "LAYOFF/LAYON",
+              "description": "Wyłącza wskazaną warstwę lub włącza warstwy."
+            },
+            {
+              "name": "Layer Isolate / Unisolate",
+              "command": "LAYISO/LAYUNISO",
+              "description": "Tymczasowo izoluje warstwy i przywraca wcześniejszy stan."
+            },
+            {
+              "name": "Layer Freeze / Thaw",
+              "command": "LAYFRZ/LAYTHW",
+              "description": "Zamraża lub rozmraża warstwy."
+            },
+            {
+              "name": "Layer Lock / Unlock",
+              "command": "LAYLCK/LAYULK",
+              "description": "Chroni obiekty przed edycją i odblokowuje."
+            },
+            {
+              "name": "Make Current",
+              "command": "LAYMCUR",
+              "description": "Ustawia warstwę wskazanego obiektu jako bieżącą."
+            },
+            {
+              "name": "Match Layer",
+              "command": "LAYMCH",
+              "description": "Przypisuje obiekty do warstwy wzorca."
+            },
+            {
+              "name": "Layer Previous",
+              "command": "LAYERP",
+              "description": "Przywraca wcześniejszy stan właściwości warstw, nie cofa geometrii."
+            }
+          ]
+        },
+        {
+          "name": "Block",
+          "buttons": [
+            {
+              "name": "Insert",
+              "command": "INSERT",
+              "description": "Wstawia istniejący blok."
+            },
+            {
+              "name": "Create",
+              "command": "BLOCK",
+              "description": "Tworzy definicję bloku z obiektów i punktu bazowego."
+            },
+            {
+              "name": "Edit",
+              "command": "BEDIT",
+              "description": "Edytuje definicję bloku."
+            },
+            {
+              "name": "Edit Attributes",
+              "command": "EATTEDIT",
+              "description": "Zmienia dane wybranego wystąpienia, np. numer elementu."
+            }
+          ]
+        },
+        {
+          "name": "Properties",
+          "buttons": [
+            {
+              "name": "Match Properties",
+              "command": "MATCHPROP",
+              "description": "Kopiuje właściwości wskazanego wzorca."
+            },
+            {
+              "name": "Color",
+              "command": "CECOLOR",
+              "description": "Kolor obiektu; ByLayer dziedziczy warstwę, RGB oznacza True Color."
+            },
+            {
+              "name": "Lineweight",
+              "command": "CELWEIGHT",
+              "description": "Grubość linii; ByLayer dziedziczy warstwę."
+            },
+            {
+              "name": "Linetype",
+              "command": "CELTYPE",
+              "description": "Typ linii, np. Continuous lub Dashed."
+            }
+          ]
+        },
+        {
+          "name": "Groups",
+          "buttons": [
+            {
+              "name": "Group",
+              "command": "GROUP",
+              "description": "Grupuje obiekty dla łatwego zaznaczania."
+            },
+            {
+              "name": "Ungroup",
+              "command": "UNGROUP",
+              "description": "Rozłącza grupę, nie usuwa obiektów."
+            },
+            {
+              "name": "Group Edit",
+              "command": "GROUPEDIT",
+              "description": "Dodaje lub usuwa członków grupy."
+            },
+            {
+              "name": "Group Selection",
+              "command": "PICKSTYLE",
+              "description": "Przełącza wybieranie całej grupy."
+            }
+          ]
+        },
+        {
+          "name": "Utilities",
+          "buttons": [
+            {
+              "name": "Measure",
+              "command": "MEASUREGEOM",
+              "description": "Mierzy odległość, kąt, promień i pole."
+            },
+            {
+              "name": "ID Point",
+              "command": "ID",
+              "description": "Odczytuje współrzędne punktu."
+            },
+            {
+              "name": "Quick Select",
+              "command": "QSELECT",
+              "description": "Filtruje obiekty, np. wymiary na warstwie."
+            },
+            {
+              "name": "Quick Calculator",
+              "command": "QUICKCALC",
+              "description": "Kalkulator w programie."
+            }
+          ]
+        },
+        {
+          "name": "Clipboard",
+          "buttons": [
+            {
+              "name": "Paste",
+              "command": "PASTECLIP",
+              "description": "Wkleja elementy ze schowka; strzałka rozwija opcje."
+            },
+            {
+              "name": "Cut",
+              "command": "CUTCLIP",
+              "description": "Wycina zaznaczenie do schowka."
+            },
+            {
+              "name": "Copy",
+              "command": "COPYCLIP",
+              "description": "Kopiuje do schowka; nie mylić z COPY."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tab": "Insert",
+      "groups": [
+        {
+          "name": "Block",
+          "buttons": [
+            {
+              "name": "Insert",
+              "command": "INSERT",
+              "description": "Wstawia blok."
+            },
+            {
+              "name": "Edit Attribute",
+              "command": "EATTEDIT",
+              "description": "Edytuje atrybuty wystąpienia bloku."
+            },
+            {
+              "name": "Retain Attribute Display",
+              "command": "ATTDISP",
+              "description": "Steruje widocznością atrybutów."
+            }
+          ]
+        },
+        {
+          "name": "Block Definition",
+          "buttons": [
+            {
+              "name": "Create Block",
+              "command": "BLOCK",
+              "description": "Tworzy definicję bloku."
+            },
+            {
+              "name": "Define Attributes",
+              "command": "ATTDEF",
+              "description": "Definiuje pole danych, np. numer."
+            },
+            {
+              "name": "Manage Attributes",
+              "command": "BATTMAN",
+              "description": "Zarządza definicjami atrybutów."
+            },
+            {
+              "name": "Block Editor",
+              "command": "BEDIT",
+              "description": "Edytuje definicję, nie tylko pojedynczą kopię."
+            }
+          ]
+        },
+        {
+          "name": "Reference",
+          "buttons": [
+            {
+              "name": "Attach",
+              "command": "ATTACH",
+              "description": "Dołącza DWG, obraz, podkład PDF lub DWF zależnie od typu."
+            },
+            {
+              "name": "Clip",
+              "command": "XCLIP/PDFCLIP",
+              "description": "Ogranicza widoczną część odnośnika bez usuwania źródła."
+            },
+            {
+              "name": "Adjust",
+              "command": "PDFADJUST/IMAGEADJUST",
+              "description": "Reguluje wygląd podkładu."
+            },
+            {
+              "name": "Underlay Layers",
+              "command": "ULAYERS",
+              "description": "Steruje dostępnymi warstwami podkładu."
+            },
+            {
+              "name": "Frames vary",
+              "command": "FRAME",
+              "description": "Ustawienia widoczności ramek odnośników."
+            },
+            {
+              "name": "Snap to Underlays ON",
+              "command": "PDFOSNAP",
+              "description": "Przyciąganie do dostępnych punktów wektorowych podkładu."
+            }
+          ]
+        },
+        {
+          "name": "Import",
+          "buttons": [
+            {
+              "name": "PDF Import",
+              "command": "PDFIMPORT",
+              "description": "Importuje geometrię i tekst wektorowy PDF; skan nie staje się automatycznie wektorami."
+            },
+            {
+              "name": "Recognize SHX Text",
+              "command": "PDFSHXTEXT",
+              "description": "Próbuje rozpoznać tekst SHX zaimportowany jako geometria."
+            },
+            {
+              "name": "Recognition Settings",
+              "command": "menu rozpoznawania",
+              "description": "Ustawia czcionki i parametry rozpoznawania SHX."
+            },
+            {
+              "name": "Combine Text",
+              "command": "TXT2MTXT",
+              "description": "Łączy teksty w wielowierszowy; sprawdź kolejność."
+            }
+          ]
+        },
+        {
+          "name": "Data",
+          "buttons": [
+            {
+              "name": "Field",
+              "command": "FIELD",
+              "description": "Wstawia pole związane z danymi rysunku."
+            },
+            {
+              "name": "Update Fields",
+              "command": "UPDATEFIELD",
+              "description": "Odświeża wartości pól."
+            },
+            {
+              "name": "OLE Object",
+              "command": "INSERTOBJ",
+              "description": "Wstawia lub łączy obiekt OLE."
+            },
+            {
+              "name": "Hyperlink",
+              "command": "HYPERLINK",
+              "description": "Dodaje odnośnik do obiektu."
+            }
+          ]
+        },
+        {
+          "name": "Linking & Extraction",
+          "buttons": [
+            {
+              "name": "Data Link",
+              "command": "DATALINK",
+              "description": "Zarządza połączeniem z tabelą danych."
+            },
+            {
+              "name": "Download from Source",
+              "command": "DATALINKUPDATE",
+              "description": "Odświeża tabelę DWG z jej źródła."
+            },
+            {
+              "name": "Upload to Source",
+              "command": "DATALINKUPDATE",
+              "description": "Zapisuje dane do źródła, jeżeli połączenie pozwala."
+            }
+          ]
+        },
+        {
+          "name": "Location",
+          "buttons": [
+            {
+              "name": "Set Location",
+              "command": "GEOGRAPHICLOCATION",
+              "description": "Przypisuje położenie geograficzne, nie przesuwa zwyczajnie geometrii."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tab": "Annotate",
+      "groups": [
+        {
+          "name": "Uzupełnienie — brak screena tej karty",
+          "buttons": [
+            {
+              "name": "Text",
+              "command": "TEXT/MTEXT",
+              "description": "Wstawia napis."
+            },
+            {
+              "name": "Text Style",
+              "command": "STYLE",
+              "description": "Ustawia czcionkę i domyślną wysokość."
+            },
+            {
+              "name": "Dimension",
+              "command": "DIM",
+              "description": "Wstawia wymiar."
+            },
+            {
+              "name": "Dimension Style",
+              "command": "DIMSTYLE",
+              "description": "Ustawia jednostki, strzałki, tekst i skalę wymiarowania."
+            },
+            {
+              "name": "Multileader",
+              "command": "MLEADER",
+              "description": "Opis z odnośnikiem."
+            },
+            {
+              "name": "Multileader Style",
+              "command": "MLEADERSTYLE",
+              "description": "Ustawia wygląd odnośnika."
+            },
+            {
+              "name": "Table",
+              "command": "TABLE",
+              "description": "Tworzy tabelę."
+            },
+            {
+              "name": "Annotation Scale",
+              "command": "CANNOSCALE",
+              "description": "Zmienia reprezentację obiektów annotative, nie geometrię."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tab": "Parametric",
+      "groups": [
+        {
+          "name": "Geometric",
+          "buttons": [
+            {
+              "name": "Show/Hide",
+              "command": "CONSTRAINTBAR",
+              "description": "Pokazuje lub ukrywa znaczniki więzów wybranych obiektów."
+            },
+            {
+              "name": "Show All",
+              "command": "CONSTRAINTBAR",
+              "description": "Pokazuje wszystkie znaczniki więzów geometrycznych."
+            },
+            {
+              "name": "Hide All",
+              "command": "CONSTRAINTBAR",
+              "description": "Ukrywa znaczniki, ale nie usuwa więzów."
+            }
+          ]
+        },
+        {
+          "name": "Dimensional",
+          "buttons": [
+            {
+              "name": "Show/Hide",
+              "command": "menu więzów wymiarowych",
+              "description": "Steruje widocznością więzów wymiarowych."
+            },
+            {
+              "name": "Show All",
+              "command": "menu Dimensional",
+              "description": "Pokazuje dostępne oznaczenia więzów wymiarowych."
+            },
+            {
+              "name": "Hide All",
+              "command": "menu Dimensional",
+              "description": "Ukrywa oznaczenia bez usunięcia zależności."
+            }
+          ]
+        },
+        {
+          "name": "Manage",
+          "buttons": [
+            {
+              "name": "Delete Constraints",
+              "command": "DELCONSTRAINT",
+              "description": "Usuwa więzy wybranych obiektów."
+            },
+            {
+              "name": "Parameters Manager",
+              "command": "PARAMETERS",
+              "description": "Wyświetla parametry i zależności w zakresie danej edycji; LT ma ograniczenia."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tab": "View",
+      "groups": [
+        {
+          "name": "Viewport Tools",
+          "buttons": [
+            {
+              "name": "UCS Icon",
+              "command": "UCSICON",
+              "description": "Pokazuje lub ukrywa ikonę osi układu współrzędnych."
+            },
+            {
+              "name": "Navigation Bar",
+              "command": "NAVBAR",
+              "description": "Pasek nawigacji, np. Pan i Zoom."
+            }
+          ]
+        },
+        {
+          "name": "Named Views",
+          "buttons": [
+            {
+              "name": "View list",
+              "command": "VIEW",
+              "description": "Przywraca zapisany widok."
+            },
+            {
+              "name": "New View",
+              "command": "VIEW",
+              "description": "Zapisuje aktualny widok pod nazwą."
+            },
+            {
+              "name": "View Manager",
+              "command": "VIEW",
+              "description": "Zarządza zapisanymi widokami."
+            }
+          ]
+        },
+        {
+          "name": "Model Viewports",
+          "buttons": [
+            {
+              "name": "Viewport Configuration",
+              "command": "VPORTS",
+              "description": "Dzieli Model na kilka widoków."
+            },
+            {
+              "name": "Named",
+              "command": "VPORTS",
+              "description": "Wybiera lub zapisuje konfigurację widoków."
+            },
+            {
+              "name": "Join",
+              "command": "VPORTS",
+              "description": "Łączy sąsiadujące widoki modelu."
+            },
+            {
+              "name": "Restore",
+              "command": "VPORTS",
+              "description": "Przywraca zapisaną konfigurację."
+            }
+          ]
+        },
+        {
+          "name": "Review / History",
+          "buttons": [
+            {
+              "name": "DWG Compare",
+              "command": "COMPARE",
+              "description": "Porównuje dwa DWG, wizualizuje różnice."
+            },
+            {
+              "name": "Activity Insights",
+              "command": "ACTIVITYINSIGHTS",
+              "description": "Pokazuje dostępne informacje o aktywności; zależy od edycji i zapisu."
+            }
+          ]
+        },
+        {
+          "name": "Palettes",
+          "buttons": [
+            {
+              "name": "Tool Palettes",
+              "command": "TOOLPALETTES / Ctrl+3",
+              "description": "Biblioteki narzędzi i bloków."
+            },
+            {
+              "name": "Properties",
+              "command": "PROPERTIES / Ctrl+1",
+              "description": "Typ i właściwości zaznaczenia, np. warstwa i adnotacyjność."
+            },
+            {
+              "name": "Blocks",
+              "command": "BLOCKSPALETTE",
+              "description": "Paleta dostępnych bloków."
+            },
+            {
+              "name": "Count",
+              "command": "COUNT",
+              "description": "Zlicza wystąpienia obiektów lub bloków."
+            },
+            {
+              "name": "Sheet Set Manager",
+              "command": "SHEETSET",
+              "description": "Zarządza zestawem arkuszy, zależnie od wersji."
+            },
+            {
+              "name": "Dodatkowe małe ikony palet",
+              "command": "sprawdź dymek",
+              "description": "Zrzut nie pozwala pewnie odczytać każdej ikonki; najedź kursorem."
+            }
+          ]
+        },
+        {
+          "name": "Interface",
+          "buttons": [
+            {
+              "name": "Switch Windows",
+              "command": "menu",
+              "description": "Przełącza otwarte DWG."
+            },
+            {
+              "name": "File Tabs",
+              "command": "FILETAB / FILETABCLOSE",
+              "description": "Pokazuje lub ukrywa zakładki plików."
+            },
+            {
+              "name": "Layout Tabs",
+              "command": "LAYOUTTAB",
+              "description": "Pokazuje lub ukrywa Model i Layout."
+            },
+            {
+              "name": "Tile Horizontally",
+              "command": "menu",
+              "description": "Układa okna poziomo."
+            },
+            {
+              "name": "Tile Vertically",
+              "command": "menu",
+              "description": "Układa okna pionowo."
+            },
+            {
+              "name": "Cascade",
+              "command": "menu",
+              "description": "Układa okna kaskadowo."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tab": "Manage",
+      "groups": [
+        {
+          "name": "Customization",
+          "buttons": [
+            {
+              "name": "User Interface",
+              "command": "CUI",
+              "description": "Konfiguruje menu, polecenia i skróty."
+            },
+            {
+              "name": "Tool Palettes",
+              "command": "TOOLPALETTES / menu",
+              "description": "Konfiguruje palety narzędzi."
+            },
+            {
+              "name": "Import",
+              "command": "menu personalizacji",
+              "description": "Importuje ustawienia w zakresie danej wersji."
+            },
+            {
+              "name": "Export",
+              "command": "menu personalizacji",
+              "description": "Eksportuje ustawienia; zachowaj kopię."
+            },
+            {
+              "name": "Edit Aliases",
+              "command": "acadlt.pgp / menu",
+              "description": "Zmienia aliasy poleceń tekstowych, nie skróty klawiszowe."
+            }
+          ]
+        },
+        {
+          "name": "Applications",
+          "buttons": [
+            {
+              "name": "Load Application",
+              "command": "APPLOAD",
+              "description": "Ładuje aplikacje obsługiwane przez wersję; LT ma ograniczenia."
+            },
+            {
+              "name": "Run Script",
+              "command": "SCRIPT",
+              "description": "Uruchamia sekwencję poleceń SCR. Najpierw test na kopii."
+            }
+          ]
+        },
+        {
+          "name": "Cleanup",
+          "buttons": [
+            {
+              "name": "Find Non-Purgeable Items",
+              "command": "PURGE",
+              "description": "Pokazuje przyczyny, dla których definicji nie można usunąć."
+            },
+            {
+              "name": "Purge",
+              "command": "PURGE",
+              "description": "Usuwa nieużywane definicje, np. warstwy lub bloki."
+            },
+            {
+              "name": "Overkill",
+              "command": "OVERKILL",
+              "description": "Usuwa lub scala powtarzającą się geometrię według tolerancji."
+            },
+            {
+              "name": "Audit",
+              "command": "AUDIT",
+              "description": "Sprawdza spójność DWG, może naprawić błędy. Zachowaj kopię."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tab": "Output",
+      "groups": [
+        {
+          "name": "Plot",
+          "buttons": [
+            {
+              "name": "Plot",
+              "command": "PLOT / Ctrl+P",
+              "description": "Drukuje pojedynczy arkusz lub Window do PDF."
+            },
+            {
+              "name": "Batch Plot",
+              "command": "PUBLISH",
+              "description": "Publikuje wiele arkuszy."
+            },
+            {
+              "name": "Preview",
+              "command": "PREVIEW",
+              "description": "Podgląd wydruku; sprawdź również gotowy PDF."
+            },
+            {
+              "name": "Page Setup Manager",
+              "command": "PAGESETUP",
+              "description": "Zapisuje papier, skalę, obszar i sterownik."
+            },
+            {
+              "name": "View Details",
+              "command": "menu Plot",
+              "description": "Szczegóły zadań drukowania i publikacji."
+            },
+            {
+              "name": "Plotter Manager",
+              "command": "PLOTTERMANAGER",
+              "description": "Zarządza konfiguracjami sterowników PC3."
+            }
+          ]
+        },
+        {
+          "name": "Export to DWF/PDF",
+          "buttons": [
+            {
+              "name": "Export",
+              "command": "EXPORT / EXPORTPDF",
+              "description": "Eksport do formatu DWF/DWFx/PDF zależnie od menu."
+            },
+            {
+              "name": "Export: Display",
+              "command": "menu",
+              "description": "Eksport zakresu widocznego na ekranie."
+            },
+            {
+              "name": "Page Setup: Current",
+              "command": "menu",
+              "description": "Wybór bieżących lub zapisanych ustawień strony."
+            },
+            {
+              "name": "Małe ikony eksportu",
+              "command": "sprawdź dymek",
+              "description": "Szybkie akcje DWF/PDF i opcje; pełna nazwa zależy od wersji."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tab": "Collaborate",
+      "groups": [
+        {
+          "name": "Share",
+          "buttons": [
+            {
+              "name": "Share Drawing",
+              "command": "SHARE",
+              "description": "Udostępnia kopię lub link w dostępnym zakresie; sprawdź uprawnienia."
+            },
+            {
+              "name": "Shared Views",
+              "command": "SHAREDVIEWS",
+              "description": "Udostępnia widok do komentarzy bez przekazywania edytowalnego DWG."
+            }
+          ]
+        },
+        {
+          "name": "Autodesk Docs",
+          "buttons": [
+            {
+              "name": "Push to Autodesk Docs",
+              "command": "menu",
+              "description": "Przesyła dostępne arkusze do projektu Autodesk Docs; wymaga dostępu."
+            }
+          ]
+        },
+        {
+          "name": "Traces",
+          "buttons": [
+            {
+              "name": "Traces Palette",
+              "command": "TRACE",
+              "description": "Zarządza śladami/komentarzami obok oryginalnego rysunku."
+            }
+          ]
+        },
+        {
+          "name": "Compare",
+          "buttons": [
+            {
+              "name": "DWG Compare",
+              "command": "COMPARE",
+              "description": "Porównuje rewizje i pokazuje zmiany, nie zatwierdza ich automatycznie."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tab": "Status Bar",
+      "groups": [
+        {
+          "name": "Pasek od lewej do prawej",
+          "buttons": [
+            {
+              "name": "MODEL",
+              "command": "MODEL/PAPER",
+              "description": "Przestrzeń modelu lub papieru zależnie od kontekstu."
+            },
+            {
+              "name": "Grid",
+              "command": "F7",
+              "description": "Siatka pomocnicza, nie drukuje się jako geometria."
+            },
+            {
+              "name": "Snap",
+              "command": "F9",
+              "description": "Skok kursora po siatce; strzałka rozwija ustawienia."
+            },
+            {
+              "name": "Ortho",
+              "command": "F8",
+              "description": "Ogranicza kierunek do poziomu lub pionu."
+            },
+            {
+              "name": "Polar Tracking",
+              "command": "F10",
+              "description": "Prowadzi kursor po wybranych kątach."
+            },
+            {
+              "name": "Isometric Drafting",
+              "command": "ISODRAFT / F5",
+              "description": "Przełącza płaszczyznę izometryczną 2D."
+            },
+            {
+              "name": "Object Snap Tracking",
+              "command": "F11",
+              "description": "Śledzi kierunki od punktów OSNAP."
+            },
+            {
+              "name": "Object Snap",
+              "command": "F3",
+              "description": "Przyciąga do końców, środków i przecięć; strzałka wybiera tryb."
+            },
+            {
+              "name": "Annotation Visibility",
+              "command": "ANNOALLVISIBLE",
+              "description": "Pokazuje wszystkie skale adnotacji lub tylko pasujące do bieżącej."
+            },
+            {
+              "name": "AutoScale",
+              "command": "ANNOAUTOSCALE",
+              "description": "Automatycznie dodaje bieżącą skalę do adnotacji przy zmianie; używaj ostrożnie."
+            },
+            {
+              "name": "Annotation Scale",
+              "command": "CANNOSCALE",
+              "description": "Wybiera skalę adnotacji; na screenie 1:25."
+            },
+            {
+              "name": "Workspace Switching",
+              "command": "WSCURRENT",
+              "description": "Wybiera przestrzeń roboczą, jeśli dostępna."
+            },
+            {
+              "name": "Przycisk plus",
+              "command": "sprawdź dymek",
+              "description": "Ikona związana z ustawieniami zależnymi od wersji; odczytaj nazwę."
+            },
+            {
+              "name": "Selection Cycling",
+              "command": "SELECTIONCYCLING / Ctrl+W",
+              "description": "Pomaga wybrać nakładające się obiekty."
+            },
+            {
+              "name": "Ikona powiadomienia DWG",
+              "command": "sprawdź dymek",
+              "description": "Dokładna funkcja niepewna przy rozdzielczości screena."
+            },
+            {
+              "name": "Plot status",
+              "command": "dymek",
+              "description": "Pokazuje status wydruku/publikacji."
+            },
+            {
+              "name": "Clean Screen",
+              "command": "Ctrl+0",
+              "description": "Ukrywa zbędne elementy interfejsu i przywraca je."
+            },
+            {
+              "name": "Customization",
+              "command": "menu ☰",
+              "description": "Wybiera przełączniki widoczne na pasku."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
