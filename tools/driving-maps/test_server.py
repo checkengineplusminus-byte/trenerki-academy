@@ -27,6 +27,14 @@ class Maps(unittest.TestCase):
         self.assertEqual({e["osm_way_id"] for e in ways},{100})
         self.assertTrue(any(e["type"]=="relation" for e in data["elements"]))
         self.assertTrue(any(e.get("tags",{}).get("traffic_sign")=="PL:B-20" for e in data["elements"]))
+    def test_fuel_stations(self):
+        m.save_station(self.db,"n80",52.001,19,{"amenity":"fuel","name":"Test station","fuel:diesel":"yes"})
+        m.save_station(self.db,"w81",53,20,{"amenity":"fuel","name":"Far station"})
+        m.save_station(self.db,"n80",52.001,19,{"amenity":"fuel","name":"Test station"})
+        data=m.graph(self.db,52,19,500)
+        self.assertEqual(len(data["stations"]),1)
+        self.assertEqual(data["stations"][0]["id"],"n80")
+        self.assertEqual(data["stations"][0]["tags"]["fuel:diesel"],"yes")
     def test_bounds(self):
         self.assertTrue(m.in_poland(52,19))
         self.assertFalse(m.in_poland(float("nan"),19))
