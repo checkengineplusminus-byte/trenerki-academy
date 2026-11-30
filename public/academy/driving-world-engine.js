@@ -76,7 +76,7 @@ function worldEngine(){
  const R=rules(),F=journey(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
  const SIZE=100000,WORLD_VERSION=3;
  const roads=[],nodes=[],stations=[],crossings=[],signs=[],hazards=[],keys=new Map(),raw=[];
- const towns=[];const townNames=["Brzeziny","Nowe Łąki","Wierzbica","Sosnowe Pole","Różanów","Zielone Wzgórza","Dębowy Las","Jasny Brzeg","Kalinów","Zacisze","Kamienne Łąki","Borki"];
+ const towns=[],roundabouts=[],parkingAreas=[];const townNames=["Brzeziny","Nowe Łąki","Wierzbica","Sosnowe Pole","Różanów","Zielone Wzgórza","Dębowy Las","Jasny Brzeg","Kalinów","Zacisze","Kamienne Łąki","Borki"];
  let ti=0;for(const y of [22000,50000,78000])for(const x of [14000,38000,62000,86000])towns.push({id:ti,name:townNames[ti++],x,y,left:x-1000,right:x+1000,top:y-600,bottom:y+600});
  const townAt=(x,y)=>towns.find(t=>x>=t.left&&x<=t.right&&y>=t.top&&y<=t.bottom)||null;
  const urban=(x,y)=>!!townAt(x,y);
@@ -90,7 +90,7 @@ function worldEngine(){
  const xs=[1000,14000,38000,62000,86000,99000],ys=[8000,22000,36000,50000,64000,78000,92000,99000];
  const ruralNames=["Droga Północna","Droga Leśna","Droga Jeziorna","Droga Dolinna","Droga Polna","Droga Wzgórz","Droga Łąkowa","Obwodnica Południowa"];
  ys.forEach((y,i)=>H(ruralNames[i],y,xs));
- xs.forEach((x,i)=>V(i===0?"Obwodnica Zachodnia":i===xs.length-1?"Obwodnica Wschodnia":"Droga Regionalna "+i,x,i===0||i===xs.length-1?[1000,4000,...ys]:ys));
+ xs.forEach((x,i)=>V(i===0?"Obwodnica Zachodnia":i===xs.length-1?"Obwodnica Wschodnia":"Droga Regionalna "+i,x,i===0||i===xs.length-1?[1000,4000,...ys]:ys.slice(0,-1)));
  H("Droga Nadleśna",4000,xs);H("Obwodnica Północna",1000,xs);for(const x of xs.slice(1,-1))V("Droga do lasu",x,[1000,4000]);
  const names=["Zachodnia","Kwiatowa","Szkolna","Parkowa","Ratuszowa","Główna","Ogrodowa","Rynkowa","Kolejowa","Sportowa","Wschodnia"];
  for(const t of towns){
@@ -99,6 +99,19 @@ function worldEngine(){
   for(let i=0;i<cy.length;i++){if(i===3)continue;H("ul. "+["Północna","Dworcowa","Szkolna","Główna","Lipowa","Słoneczna","Południowa"][i],cy[i],cx,{slow:i===2});}
   // Separate one-way connecting alleys, not a one-way whole city.
   line("ul. Jednokierunkowa",[[t.x-800,t.y+400],[t.x-700,t.y+480],[t.x-600,t.y+400]],{oneway:true,localOneWay:true,width:4.5,limit:30});
+  // A three-approach roundabout, with a continuous anticlockwise carriageway.
+  const rr=14,rx=t.x+1280,ry=t.y+200,ring=[];
+  for(let i=0;i<=16;i++){const a=Math.PI-i*Math.PI/8;ring.push([rx+Math.cos(a)*rr,ry+Math.sin(a)*rr]);}
+  line("Rondo "+t.name,ring,{roundabout:true,oneway:true,width:5.5,limit:30});
+  line("ul. Rondo Zachód",[[t.right,t.y+200],ring[0]],{limit:30,width:8});
+  line("ul. Rondo Północ",[ring[12],[rx,t.y]],{limit:30,width:8});
+  line("ul. Rondo Południe",[ring[4],[rx,t.y+400],[t.right,t.y+400]],{limit:30,width:8});
+  roundabouts.push({x:rx,y:ry,r:rr,id:t.id});
+  line("ul. Ślepa",[[t.x-800,t.y-600],[t.x-800,t.y-690],[t.x-720,t.y-690]],{deadend:true,width:6,limit:20});
+  line("Parking "+t.name,[[t.x-200,t.y-600],[t.x-200,t.y-650],[t.x-150,t.y-650],[t.x-150,t.y-675],[t.x-200,t.y-675],[t.x-200,t.y-650]],{parking:true,width:8,limit:20});
+  parkingAreas.push({x:t.x-175,y:t.y-660,name:t.name});
+  // A locally closed construction shortcut. The ordinary grid stays available.
+  line("Roboty drogowe",[[t.x+600,t.y+200],[t.x+700,t.y+260],[t.x+800,t.y+200]],{works:true,width:6,limit:20,closed:true});
   // Authored underpasses/narrow bridges with matching restrictions and a legal alternative route.
   line("ul. Pod Mostem",[[t.x+400,t.y+400],[t.x+500,t.y+480],[t.x+600,t.y+400]],{underpass:true,width:6,limit:30,maxheight:"3"});
   line("Most Lokalny",[[t.x-400,t.y-400],[t.x-300,t.y-480],[t.x-200,t.y-400]],{bridge:true,width:5.6,limit:30,maxweight:"7"});
@@ -123,6 +136,21 @@ function worldEngine(){
  line("Zjazd A1",[[97000,east],[98000,7000],[99000,8000]],{ramp:true,oneway:true,width:4.5});
  line("Wjazd A1",[[99000,4000],[98000,5000],[97000,west]],{ramp:true,oneway:true,width:4.5});
  line("Zjazd A1",[[3000,west],[2000,5000],[1000,4000]],{ramp:true,oneway:true,width:4.5});
+ // An independent expressway along the southern perimeter. Approaches do not
+ // cross its through carriageways at grade; local roads bypass either end.
+ const sy=96014,sn=95986;
+ H("S7 · droga ekspresowa",sy,eastXs,{expressway:true,oneway:true,width:8});
+ H("S7 · droga ekspresowa",sn,[...eastXs].reverse(),{expressway:true,oneway:true,width:8});
+ for(const x of interchanges){
+  line("Zjazd S7",[[x-650,sy],[x-240,97500],[x,99000]],{expressRamp:true,ramp:true,oneway:true,width:4.5});
+  line("Wjazd S7",[[x,99000],[x+240,97500],[x+650,sy]],{expressRamp:true,ramp:true,oneway:true,width:4.5});
+  line("Zjazd S7",[[x+650,sn],[x+240,94000],[x,92000]],{expressRamp:true,ramp:true,oneway:true,width:4.5});
+  line("Wjazd S7",[[x,92000],[x-240,94000],[x-650,sn]],{expressRamp:true,ramp:true,oneway:true,width:4.5});
+ }
+ line("Wjazd S7",[[1000,99000],[2000,97800],[3000,sy]],{expressRamp:true,ramp:true,oneway:true,width:4.5});
+ line("Zjazd S7",[[97000,sy],[98000,97800],[99000,99000]],{expressRamp:true,ramp:true,oneway:true,width:4.5});
+ line("Wjazd S7",[[99000,92000],[98000,93800],[97000,sn]],{expressRamp:true,ramp:true,oneway:true,width:4.5});
+ line("Zjazd S7",[[3000,sn],[2000,93800],[1000,92000]],{expressRamp:true,ramp:true,oneway:true,width:4.5});
  function station(x,y,vertical,n){
   const p=vertical?[[x,y+20],[x+18,y+20],[x+18,y-20],[x,y-20]]:[[x-20,y],[x-20,y+18],[x+20,y+18],[x+20,y]];
   line("Stacja paliw "+n,p,{station:true,width:8});stations.push({x:vertical?x+18:x,y:vertical?y:y+18,n});
@@ -152,26 +180,31 @@ function worldEngine(){
   const at=t=>node(s.a[0]+(s.b[0]-s.a[0])*t,s.a[1]+(s.b[1]-s.a[1])*t);
   for(let j=1;j<ts.length;j++){
    const A=at(ts[j-1]),B=at(ts[j]),dx=B.x-A.x,dy=B.y-A.y,len=Math.hypot(dx,dy),key=[A.id,B.id].sort((a,b)=>a-b).join(":");if(len<.1||seen.has(key))continue;seen.add(key);
-   const o=s.o,u=urban((A.x+B.x)/2,(A.y+B.y)/2)&&!o.motorway&&!o.ramp,tag={highway:o.motorway?"motorway":o.ramp?"motorway_link":o.station?"service":u?"residential":"secondary",training_zone:u?"urban":"rural"};
+   const o=s.o,u=urban((A.x+B.x)/2,(A.y+B.y)/2)&&!o.motorway&&!o.expressway&&!o.ramp,tag={highway:o.motorway?"motorway":o.expressway?"trunk":o.expressRamp?"trunk_link":o.ramp?"motorway_link":o.station||o.parking?"service":u?"residential":"secondary",training_zone:u?"urban":"rural"};if(o.expressway||o.expressRamp){tag.ref="S7";tag.training_divided="yes";}if(o.roundabout)tag.junction="roundabout";if(o.closed)tag.access="no";
    if(o.oneway)tag.oneway="yes";if(o.ramp)tag.maxspeed="70";if(o.station)tag.maxspeed="20";if(o.slow&&u)tag.maxspeed="30";if(o.truckBan&&u)tag.hgv="no";if(o.limit)tag.maxspeed=String(o.limit);for(const k of ["maxheight","maxweight","maxwidth"])if(o[k])tag[k]=o[k];
-   const r={id:roads.length,A,B,dx:dx/len,dy:dy/len,len,a:Math.atan2(dy,dx),width:o.width||9,name:s.name,tag,urban:u,oneway:!!o.oneway,motorway:!!o.motorway,ramp:!!o.ramp,station:!!o.station,feature:o};roads.push(r);A.edges.push(r);B.edges.push(r);
+   const r={id:roads.length,A,B,dx:dx/len,dy:dy/len,len,a:Math.atan2(dy,dx),width:o.width||9,name:s.name,tag,urban:u,oneway:!!o.oneway,motorway:!!o.motorway,expressway:!!o.expressway,ramp:!!o.ramp,station:!!o.station,feature:o};roads.push(r);A.edges.push(r);B.edges.push(r);
   }
  });
- for(const n of nodes){if(n.edges.filter(r=>!r.station&&!r.motorway&&!r.ramp).length>=3){const k=(Math.round(n.x/200)+Math.round(n.y/200))%4;n.type=urban(n.x,n.y)?(k===0?"light":k===1?"stop":k===2?"yield":"equal"):"yield";}}
+ for(const n of nodes){if(n.edges.some(r=>r.feature.roundabout)){n.type="roundabout";continue;}if(n.edges.filter(r=>!r.station&&!r.motorway&&!r.expressway&&!r.ramp&&!r.feature.parking&&!r.feature.deadend&&!r.feature.works).length>=3){const k=(Math.round(n.x/200)+Math.round(n.y/200))%4;n.type=urban(n.x,n.y)?(k===0?"light":k===1?"stop":k===2?"yield":"equal"):"yield";}}
  const CELL=256,roadCells=new Map();
  function indexItem(map,item,keys){for(const k of keys){if(!map.has(k))map.set(k,[]);map.get(k).push(item);}}
  for(const r of roads)indexItem(roadCells,r,boundsKeys(Math.min(r.A.x,r.B.x)-20,Math.min(r.A.y,r.B.y)-20,Math.max(r.A.x,r.B.x)+20,Math.max(r.A.y,r.B.y)+20,CELL));
  function around(map,x,y,d){return [...new Set(boundsKeys(x-d,y-d,x+d,y+d,CELL).flatMap(k=>map.get(k)||[]))];}
  const roadsNear=(x,y,d=180)=>around(roadCells,x,y,d);
  function direct(r,dir){return {r,dir,from:dir===1?r.A:r.B,to:dir===1?r.B:r.A,a:ang(r.a+(dir===1?0:Math.PI))};}
- function lane(r,dir,d,offset){const u=dir===1?d:r.len-d,o=offset===undefined?(r.ramp?0:r.width*.25):offset;return {x:r.A.x+r.dx*u-r.dy*o*dir,y:r.A.y+r.dy*u+r.dx*o*dir};}
- function rule(r,dir){const n=direct(r,dir).to;if(!n.type||r.station||r.motorway||r.ramp)return null;if(n.type==="light"||n.type==="equal")return n.type;if(Math.abs(r.dy)>.7)return n.type;return null;}
+ function lane(r,dir,d,offset){const u=dir===1?d:r.len-d,o=offset===undefined?(r.ramp||r.feature.roundabout?0:r.width*.25):offset;return {x:r.A.x+r.dx*u-r.dy*o*dir,y:r.A.y+r.dy*u+r.dx*o*dir};}
+ function rule(r,dir){const n=direct(r,dir).to;if(!n.type||r.station||r.motorway||r.expressway||r.ramp||r.feature.roundabout)return null;if(n.type==="roundabout")return "yield";if(n.type==="light"||n.type==="equal")return n.type;if(Math.abs(r.dy)>.7)return n.type;return null;}
  function addSign(r,dir,d,code,value){const p=lane(r,dir,clamp(d,0,r.len),r.width/2+1.7);signs.push({...p,code,value,r,dir,distance:clamp(d,0,r.len)});}
  for(const r of roads)for(const dir of r.oneway?[1]:[1,-1]){
   const n=direct(r,dir),pr=n.from.edges.filter(x=>x!==r),q=rule(r,dir),fromTown=townAt(n.from.x,n.from.y),toTown=townAt(n.to.x,n.to.y);
   if(q==="stop"||q==="yield"||q==="light")addSign(r,dir,r.len-8,q==="stop"?"B-20":q==="yield"?"A-7":"S-1",n.to.id);
   if(q==="equal"&&r.len>35)addSign(r,dir,r.len-27,"A-5",n.to.id);
-  if(n.to.type&&(n.to.type==="stop"||n.to.type==="yield")&&q===null&&!r.motorway&&!r.ramp&&!r.station&&r.len>30)addSign(r,dir,r.len-10,"D-1");
+    if(n.to.type&&(n.to.type==="stop"||n.to.type==="yield")&&q===null&&!r.motorway&&!r.expressway&&!r.ramp&&!r.station&&r.len>30){addSign(r,dir,Math.min(18,r.len-10),"D-1");if(!r.urban&&r.len>350)addSign(r,dir,r.len-180,"A-6a");}
+  if(q==="equal"&&Math.abs(r.dx)>.7&&pr.some(x=>Math.abs(x.dx)>.7&&(direct(x,x.B===n.from?1:-1).from.type==="stop"||direct(x,x.B===n.from?1:-1).from.type==="yield")))addSign(r,dir,r.len-15,"D-2");
+  if(n.to.type==="roundabout"&&!r.feature.roundabout&&r.len>15){addSign(r,dir,r.len-9,"C-12");if(r.len>65)addSign(r,dir,r.len-45,"A-8");}
+  if(r.feature.deadend&&pr.some(x=>!x.feature.deadend))addSign(r,dir,4,"D-4a");
+  if(r.feature.parking&&pr.some(x=>!x.feature.parking))addSign(r,dir,5,"D-18");
+  if(r.feature.works&&pr.some(x=>!x.feature.works)){addSign(r,dir,5,"B-1");for(const approach of pr.filter(x=>x.len>40&&!x.feature.works)){const ad=approach.B===n.from?1:-1;addSign(approach,ad,approach.len-25,"A-14");}}
   if(pr.some(x=>x.urban!==r.urban)&&!r.station&&!r.motorway&&!r.ramp){
    const t=fromTown||toTown||towns.reduce((a,b)=>Math.hypot(b.x-n.from.x,b.y-n.from.y)<Math.hypot(a.x-n.from.x,a.y-n.from.y)?b:a);
    addSign(r,dir,5,r.urban?"D-42":"D-43");addSign(r,dir,11,r.urban?"E-17a":"E-18a",t.name);
@@ -180,6 +213,8 @@ function worldEngine(){
   if(r.tag.hgv==="no"&&pr.some(x=>x.tag.hgv!=="no"))addSign(r,dir,20,"B-5");
   if(r.ramp&&r.name==="Wjazd A1"&&pr.some(x=>!x.ramp&&!x.motorway))addSign(r,dir,7,"D-9");
   if(r.ramp&&r.name==="Zjazd A1"&&pr.some(x=>x.motorway))addSign(r,dir,7,"D-10");
+  if(r.feature.expressRamp&&r.name==="Wjazd S7"&&pr.some(x=>!x.ramp&&!x.expressway))addSign(r,dir,7,"D-7");
+  if(r.feature.expressRamp&&r.name==="Zjazd S7"&&pr.some(x=>x.expressway))addSign(r,dir,7,"D-8");
   if(r.station&&pr.some(x=>!x.station))addSign(r,dir,4,"D-23");
   if(r.feature.localOneWay&&pr.some(x=>!x.feature.localOneWay))addSign(r,dir,5,"D-3");
   for(const [key,code] of [["maxheight","B-16"],["maxweight","B-18"],["maxwidth","B-15"]])if(r.tag[key]&&pr.some(x=>x.tag[key]!==r.tag[key]))addSign(r,dir,6,code,r.tag[key]);
@@ -221,7 +256,7 @@ function worldEngine(){
  function traffic(g,dt){
   g.traffic=g.traffic.filter(n=>{const p=npcPoint(n);return Math.hypot(p.x-g.x,p.y-g.y)<220;});
   if(g.traffic.length<8&&Math.floor(g.t*2)!==Math.floor((g.t-dt)*2)){
-   for(const r of roadsNear(g.x,g.y,150)){if(g.traffic.length>=8)break;const p=projection(r,g.x,g.y);if(p.dist>105||r.station||r.len<25)continue;
+   for(const r of roadsNear(g.x,g.y,150)){if(g.traffic.length>=8)break;const p=projection(r,g.x,g.y);if(p.dist>105||r.station||r.feature.closed||r.feature.parking||r.len<25)continue;
     const dir=r.oneway?1:((r.id+Math.floor(g.t))%2?1:-1),d=clamp((dir===1?p.u:r.len-p.u)+((r.id%2)?70:-70),8,r.len-8),n={road:r.id,dir,d,v:0,wait:0,color:["#e5b452","#8cb9d6","#d6dbdf","#b66c68"][r.id%4]},pos=npcPoint(n);
     if(Math.hypot(pos.x-g.x,pos.y-g.y)>40&&Math.hypot(pos.x-g.x,pos.y-g.y)<140&&!g.traffic.some(a=>Math.hypot(npcPoint(a).x-pos.x,npcPoint(a).y-pos.y)<14))g.traffic.push(n);
    }
@@ -229,14 +264,14 @@ function worldEngine(){
   const people=nearby(g).map(c=>ped(c,g.t));
   for(const n of g.traffic){
    const r=roads[n.road],q=direct(r,n.dir),p=npcPoint(n),left=r.len-n.d,kind=rule(r,n.dir);
-   let target=(r.motorway?95:r.ramp?45:r.urban?35:65)/3.6;if(r.tag.maxspeed)target=Math.min(target,+r.tag.maxspeed/3.6);
+   let target=(r.motorway?105:r.expressway?95:r.ramp?45:r.urban?35:65)/3.6;if(r.tag.maxspeed)target=Math.min(target,+r.tag.maxspeed/3.6);
    const red=kind==="light"&&light(q.to,g.t,r)!=="green",wait=(kind==="stop"||kind==="yield"||kind==="equal")&&n.wait<.9;
    if(left<30&&(red||wait))target=Math.min(target,Math.sqrt(Math.max(0,7*(left-7))));
    if(wait&&!red&&left<=7.3&&n.v<.2)n.wait+=dt;
    function ahead(other){const dx=other.x-p.x,dy=other.y-p.y,a=(dx*r.dx+dy*r.dy)*n.dir,b=Math.abs(-dx*r.dy+dy*r.dx);if(a>0&&b<2.5)target=Math.min(target,Math.sqrt(Math.max(0,6*(a-5))));}
    ahead(g);for(const o of g.traffic)if(o!==n)ahead(npcPoint(o));for(const p of people)if(p.crossing)ahead(p);
    n.v=target>n.v?Math.min(target,n.v+1.5*dt):Math.max(target,n.v-4*dt);n.d+=n.v*dt;
-   if(n.d>=r.len){const next=q.to.edges.flatMap(x=>x===r?[]:x.A===q.to?[direct(x,1)]:!x.oneway?[direct(x,-1)]:[]).filter(x=>!x.r.station).sort((a,b)=>Math.abs(ang(a.a-q.a))-Math.abs(ang(b.a-q.a)))[0];
+   if(n.d>=r.len){const next=q.to.edges.flatMap(x=>x===r?[]:x.A===q.to?[direct(x,1)]:!x.oneway?[direct(x,-1)]:[]).filter(x=>!x.r.station&&!x.r.feature.closed&&!x.r.feature.parking).sort((a,b)=>Math.abs(ang(a.a-q.a))-Math.abs(ang(b.a-q.a)))[0];
     if(next){n.road=next.r.id;n.dir=next.dir;n.d=0;n.wait=0;}else if(!r.oneway){n.dir=-n.dir;n.d=0;n.wait=0;}else{n.d=r.len;n.v=0;}
    }
   }
@@ -288,7 +323,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang};
+ return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
