@@ -58,3 +58,6 @@ if(terser){
  fs.writeFileSync(enginePath,'/* © 2026 TRENERKI */\n'+code);
 }
 console.log('Driving world ready: authored map; no external maps requested.');
+
+// Preserve old links, but never ship the obsolete network-dependent map game.
+fs.writeFileSync(path.join(academy,'driving-poland.html'),'<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=/academy/driving-world.html"><title>Driving Academy</title></head><body><a href="/academy/driving-world.html">Otwórz nową autorską mapę</a></body></html>');
