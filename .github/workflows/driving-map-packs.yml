@@ -113,3 +113,22 @@ jobs:
             git commit -m "Publish WORD city map packs"
           fi
           git push origin HEAD:refs/heads/driving-map-packs
+      - name: Notify Expo of new map data
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin refs/heads/main
+          git worktree add --detach "$RUNNER_TEMP/driving-notify" FETCH_HEAD
+          cd "$RUNNER_TEMP/driving-notify"
+          git config user.name 'trenerki-map-builder'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          MAP_DIR="$RUNNER_TEMP/driving-publish/maps" python3 - <<'PY'
+          import json, os, pathlib
+          manifest=json.loads((pathlib.Path(os.environ["MAP_DIR"])/"manifest.json").read_text())
+          pathlib.Path("tools/driving-maps/latest-release.json").write_text(json.dumps({"created_utc":manifest["created_utc"],"city_count":len(manifest["packs"]),"tile_count":sum(len(p["tiles"]) for p in manifest["packs"])},indent=2)+"\n")
+          PY
+          git add tools/driving-maps/latest-release.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh validated driving map release"
+            git push origin HEAD:main
+          fi
