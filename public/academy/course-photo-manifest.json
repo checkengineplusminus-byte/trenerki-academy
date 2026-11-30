@@ -80,15 +80,19 @@
     },
     "festyn": {
       "file": "festyn.webp",
-      "alt": "Plansza przedmiotowa. Stoisko oraz utarg.",
+      "alt": "Stoisko na wiejskim festynie, kasetka na utarg, produkty i namioty wystawców",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "petsitter": {
       "file": "petsitter.webp",
-      "alt": "Plansza przedmiotowa. Symbol kota oraz karta opieki.",
+      "alt": "Pies i kot w domowym otoczeniu z miskami, transporterem i akcesoriami do opieki",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "odbiory": {
       "file": "odbiory.webp",
@@ -105,9 +109,11 @@
     },
     "pasieka": {
       "file": "pasieka.webp",
-      "alt": "Plansza przedmiotowa. Ul oraz kalendarz pasieczny.",
+      "alt": "Drewniane ule, ramka z plastrem miodu, podkurzacz i rękawice pszczelarskie",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "koordynator": {
       "file": "koordynator.webp",
@@ -121,9 +127,11 @@
     },
     "opieka-seniorzy": {
       "file": "opieka-seniorzy.webp",
-      "alt": "Plansza przedmiotowa. Kalendarz wizyt oraz plan dnia.",
+      "alt": "Fotel, balkonik, ciśnieniomierz, organizer leków i notatnik w domowym pokoju seniora",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "wsparcie-adhd": {
       "file": "wsparcie-adhd.webp",
@@ -132,9 +140,11 @@
     },
     "poznaj-siebie": {
       "file": "poznaj-siebie.webp",
-      "alt": "Plansza przedmiotowa. Karta refleksji oraz stopnie celu.",
+      "alt": "Otwarty dziennik, pióro i lustro na słonecznym biurku do osobistej refleksji",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "mocny-charakter": {
       "file": "mocny-charakter.webp",
