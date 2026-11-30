@@ -56,19 +56,19 @@
     },
     "bdo": {
       "file": "bdo.webp",
-      "alt": "Karton, waga, skaner i pojemniki do segregowania materiałów opakowaniowych",
+      "alt": "Waga platformowa, dokumentacja ewidencji, skaner oraz segregowane odpady opakowaniowe w magazynie",
       "iconBundle": 1,
       "origin": "generated_inhouse",
-      "width": 817,
-      "height": 460
+      "width": 1600,
+      "height": 900
     },
     "dostepne-pdf": {
       "file": "dostepne-pdf.webp",
-      "alt": "Komputer z dokumentem cyfrowym, słuchawkami i klawiaturą na biurku",
+      "alt": "Laptop z dokumentem PDF i panelem kontroli dostępności, klawiatura oraz wydruk na biurku",
       "iconBundle": 1,
       "origin": "generated_inhouse",
-      "width": 819,
-      "height": 461
+      "width": 1600,
+      "height": 900
     },
     "kgw": {
       "file": "kgw.webp",
