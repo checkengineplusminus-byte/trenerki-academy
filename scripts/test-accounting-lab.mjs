@@ -2624,3 +2624,13 @@ test('S06: reimport rejects already ambiguous stored bank IDs even when one row 
   assert.equal(result.errors.length,1);assert.match(result.errors[0].message,/powtórzony/);
  }
 });
+
+test('Rozrachunki: zduplikowane ID wyciągu lub faktury nie pozwala wybrać przypadkowego źródła',()=>{
+ const m={id:'MATCH-UNIQUE',bank_id:'B-IN',invoice_id:'sale',amount_cents:100};
+ for(const key of ['bank','invoices']){
+  const s=matchFixture();s[key].push({...s[key][0]});
+  assert.throws(()=>withInvoiceBankMatch(s,m),/niejednoznaczny/);
+  assert.equal(inspectInvoiceBankMatches({...s,matches:[m]})[0].code,'invalid_invoice_payment_match');
+ }
+ assert.equal(withInvoiceBankMatch(matchFixture(),m).matches.length,1);
+});
