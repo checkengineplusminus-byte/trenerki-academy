@@ -203,6 +203,9 @@ for(const mobile of [false,true]){
   await training.getByRole('button',{name:'Rozpocznij zadanie tej lekcji'}).click();
   await send('LINE');await send('0,0');await send('1000,0');await send('');
   await training.getByRole('button',{name:'Sprawdź moje ćwiczenie'}).click();
+  await training.getByTestId('cad-exercise-feedback').getByText(/Jeszcze nie/).waitFor();
+  await send('DIST');await send('0,0');await send('1000,0');await send('ZOOM E');
+  await training.getByRole('button',{name:'Sprawdź moje ćwiczenie'}).click();
   await training.getByTestId('cad-exercise-feedback').getByText(/Zaliczone ćwiczenie geometrii/).waitFor();
   console.log('✓ '+(mobile?'mobile':'desktop')+' AutoCAD: genuine A3 viewport-scale dropdown 1:100 → 1:50 and numerically validated lesson exercise');
   // New workshop assistance: independent lines with exact endpoints become one closed contour.
@@ -226,6 +229,7 @@ for(const mobile of [false,true]){
   await cad.getByRole('button',{name:'Otwórz przykładowy PDF'}).click();
   await cad.getByTestId('cad-pdf-underlay').waitFor({timeout:30000});
   await cad.getByRole('button',{name:'Skaluj PDF według wymiaru'}).click();
+  await cad.getByTestId('cad-canvas').scrollIntoViewIfNeeded();
   const pdf=await cad.getByTestId('cad-pdf-underlay').boundingBox();
   assert(pdf&&pdf.width>30&&pdf.height>30);
   const tapPdf=async(x,y)=>mobile?page.touchscreen.tap(x,y):page.mouse.click(x,y);

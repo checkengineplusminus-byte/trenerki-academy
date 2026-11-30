@@ -38,25 +38,21 @@ test('30 fully documented CAD lessons have more than an A4 page of actually auth
  }
  assert.equal(headings.size,30);
 });
-test('every one of the 30 workshop pages has a unique task with typed commands and numeric criteria',()=>{
- const titles=new Set();
+test('all 30 workshops contain distinct practical sequences and assess the stated outcome',()=>{
+ const titles=new Set();let criteria=0;
  for(let i=0;i<30;i++){
   const item=tasks.assignments[i];
-  assert.equal(item.lesson_no,i);
-  assert(item.title.length>20&&item.task.length>100,'Too shallow workshop task '+(i+1));
-  assert(item.expected.length>65,'Missing numeric result guidance '+(i+1));
-  assert(item.typing.length===3,'Interactive sequence required '+(i+1));
-  assert(['line','rect','circle'].includes(item.targetKind));
-  titles.add(item.task);
+  assert.equal(item.lesson_no,i);assert(item.title.length>20&&item.task.length>40);
+  assert(item.steps.length>=3&&item.steps.every(s=>s.length>25),'Missing concrete steps in '+(i+1));
+  assert(item.checks.length>=3,'Missing outcome checks in '+(i+1));
+  assert(item.checks.some(c=>c.kind)&&item.checks.some(c=>c.event),'Must check both geometry and actions in '+(i+1));
+  assert(item.checks.every(c=>c.label&&(!!c.kind!==!!c.event)),'Invalid criterion in '+(i+1));
+  criteria+=item.checks.length;titles.add(item.task);
  }
- assert.equal(titles.size,30);
- const learn=read('app/nauka.tsx');
- assert(learn.includes("slug==='autocad-skroty'&&<CadWorkspace key={'autocad-workshop-'+module}"));
- assert(!learn.includes("slug==='autocad-skroty'&&cadWorkshopLessons.has(module)&&<CadWorkspace"));
+ assert.equal(titles.size,30);assert(criteria>=130);
+ const learn=read('app/nauka.tsx');assert(learn.includes("slug==='autocad-skroty'&&<CadWorkspace key={'autocad-workshop-'+module}"));
  const web=read('src/CadWorkspace.web.tsx');
- for(const value of ['testID="cad-assigned-exercise"','Sprawdź moje ćwiczenie','Rozpocznij zadanie tej lekcji',
-  'currentAssignment.typing','originalShapes.some','paperLengthMm(5000,layoutScale)'])
-  assert(web.includes(value),'No checked task or numeric geometry requirement: '+value);
+ for(const value of ['testID="cad-assigned-exercise"','Sprawdź moje ćwiczenie','Rozpocznij zadanie tej lekcji','currentAssignment.steps','evaluateCadExercise','paperLengthMm(5000,layoutScale)'])assert(web.includes(value),value);
 });
 test('all supplied AutoCAD shortcut and alias rows are in an auditable source appendix',()=>{
  assert(uploaded.sourceRowCount>=222);

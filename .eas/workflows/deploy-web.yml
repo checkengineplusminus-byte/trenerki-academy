@@ -25,6 +25,8 @@ jobs:
           run: node --test scripts/test-course-progress.mjs
         - name: Verify exam never accepts obsolete lesson completions
           run: node --test scripts/test-exam-readiness.mjs
+        - name: Verify all 30 CAD exercises and their geometric and action criteria
+          run: node --experimental-strip-types --test scripts/test-cad-exercise-v4.mjs
         - name: Audit complete AutoCAD manual, 30 simulator exercises and source commands
           run: node --experimental-strip-types --test scripts/test-autocad-full-manual-v3.mjs
         - name: Verify non-repeating AutoCAD teaching and universal restart

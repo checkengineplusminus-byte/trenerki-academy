@@ -5,15 +5,16 @@ import {copyCadSelection,mergeCadSelection,selectCadWindow,transformCadSelection
 import {polarTracking,objectSnapTracking} from './CadTracking';
 import statusReference from '../content/autocad-status-controls-2026.json';
 import assignments from '../content/autocad-practice-assignments-v3.json';
-import {layoutViewportCamera,paperLengthMm} from './CadScale';
+import {layoutViewportCamera,paperLengthMm,paperWindow} from './CadScale';
+import {evaluateCadExercise,cadArea,cadPerimeter,countCadDuplicates,type ExerciseCheck} from './CadExercise';
 import CadCanvas,{type SceneObject,type CadPdfUnderlay} from './CadCanvas.web';
 import CadPdfLoader,{type CadPdfPage} from './CadPdfLoader.web';
 import useLabKeys from './useLabKeys';
 import {LabButton,LabGroup,labStyles} from './LabControls';
 import {add,arcData,cadCoordinates,cadNumber,contains,distance,dot,fitDrawing,isClosed,multiply,nearEdge,offsetShape,readCadPoint,
- screenPoint,snapPoint,subtract,transformShape,trimLine,worldPoint,zoomCamera,joinCadLines,traceCadLines,cadDirection,directCadDistance,cadReferenceFactor,cadRectangleCorner,type CadShape,type Camera,type Point,type Size,type CadSnapMode} from './CadGeometry';
+ screenPoint,snapPoint,subtract,transformShape,trimLine,worldPoint,zoomCamera,joinCadLines,traceCadLines,dimensionGeometry,cadDirection,directCadDistance,cadReferenceFactor,cadRectangleCorner,type CadShape,type Camera,type Point,type Size,type CadSnapMode} from './CadGeometry';
 
-type Tool='select'|'line'|'poly'|'rect'|'circle'|'arc'|'hatch'|'move'|'copy'|'rotate'|'scale'|'mirror'|'offset'|'trim'|'dist'|'dimlinear'|'dimaligned';
+type Tool='select'|'line'|'poly'|'rect'|'circle'|'arc'|'hatch'|'move'|'copy'|'rotate'|'scale'|'mirror'|'offset'|'trim'|'dist'|'id'|'dimlinear'|'dimaligned';
 type Session={tool:Tool;points:Point[];target?:number;selecting?:boolean;amount?:number;diameter?:boolean;boundaries?:number[];mirrorAxis?:[Point,Point];reference?:{start?:Point;length?:number;newStart?:Point;pickNew?:boolean};rectSize?:{width?:number;height?:number}};
 type Layer={id:number;name:string;color:string;visible:boolean};
 type Drawing={shapes:CadShape[];layers:Layer[];currentLayer:number};
@@ -28,7 +29,7 @@ const tools:Record<Exclude<Tool,'select'>,{name:string;label:string;aliases:stri
  move:{name:'MOVE',label:'Przesuń',aliases:['M']},copy:{name:'COPY',label:'Kopiuj',aliases:['CO','CP']},
  rotate:{name:'ROTATE',label:'Obróć',aliases:['RO']},scale:{name:'SCALE',label:'Skaluj',aliases:['SC']},
  mirror:{name:'MIRROR',label:'Lustro',aliases:['MI']},offset:{name:'OFFSET',label:'Odsuń',aliases:['O']},
- trim:{name:'TRIM',label:'Przytnij',aliases:['TR']},dist:{name:'DIST',label:'Zmierz odległość',aliases:['DI']},
+ trim:{name:'TRIM',label:'Przytnij',aliases:['TR']},dist:{name:'DIST',label:'Zmierz odległość',aliases:['DI']},id:{name:'ID',label:'Współrzędne punktu',aliases:[]},
  dimlinear:{name:'DIMLINEAR',label:'Wymiar liniowy',aliases:['DLI']},dimaligned:{name:'DIMALIGNED',label:'Wymiar równoległy',aliases:['DAL']},
 };
 const aliasMap=Object.fromEntries(Object.entries(tools).flatMap(([tool,t])=>[t.name,...t.aliases].map(name=>[name,tool as Tool])));
@@ -46,6 +47,7 @@ const promptFor=(s:Session)=>{
  if(s.tool==='hatch')return 'Wskaż wnętrze zamkniętego obrysu i zatwierdź Enterem.';
  if(s.tool==='offset')return s.amount===undefined?'Podaj odległość odsunięcia.':s.target===undefined?'Wskaż linię lub okrąg.':'Wskaż stronę odsunięcia.';
  if(s.tool==='trim')return 'Wskaż fragment odcinka do usunięcia. Przecinające krawędzie wyznaczą cięcie.';
+ if(s.tool==='id')return 'Wskaż punkt, aby odczytać współrzędne X,Y.';
  if(s.tool==='dist')return n?'Wskaż drugi punkt pomiaru.':'Wskaż pierwszy punkt pomiaru.';
  if(s.tool==='dimlinear'||s.tool==='dimaligned')return ['Wskaż początek pierwszej linii pomocniczej.','Wskaż drugi punkt wymiaru.','Wskaż położenie linii wymiarowej.'][n]??'Wskaż punkt.';
  if(s.selecting)return 'Wskaż obiekt i zatwierdź wybór Enterem.';
@@ -87,6 +89,9 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
  const [scaleLocked,setScaleLocked]=useState(false);
  const [customScaleInput,setCustomScaleInput]=useState('');
  const [runAssignment,setRunAssignment]=useState(false);
+ const [exerciseEvents,setExerciseEvents]=useState<string[]>([]),[checked,setChecked]=useState(false),[propertiesOpen,setPropertiesOpen]=useState(false),[layersOpen,setLayersOpen]=useState(false);
+ const [angleLock,setAngleLock]=useState<number|null>(null),[angleInput,setAngleInput]=useState('');
+ const dynamicRef=useRef<HTMLInputElement>(null),angleRef=useRef<HTMLInputElement>(null),pointerAnchor=useRef<Point|undefined>(undefined);
  const [assignmentBaseline,setAssignmentBaseline]=useState('');
  const [workshopLoaded,setWorkshopLoaded]=useState(false);
  const [assignmentFeedback,setAssignmentFeedback]=useState('');
@@ -114,7 +119,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
  const baseTolerance=view.unitsPerPixel*(screenWidth<650?14:8);
  const currentLayer=drawing.layers.find(l=>l.id===drawing.currentLayer)!;
  useEffect(()=>{
-  setRunAssignment(false);setAssignmentBaseline('');setAssignmentFeedback('');
+  setRunAssignment(false);setAssignmentBaseline('');setAssignmentFeedback('');setExerciseEvents([]);setChecked(false);
   if(typeof localStorage!=='undefined'){
    try{
     const data=JSON.parse(localStorage.getItem(localDrawingKey)||'null');
@@ -137,38 +142,39 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
  },[workshopLoaded,localDrawingKey,drawing.shapes,drawing.layers,drawing.currentLayer]);
 
  function tell(text:string){setMessage(text);setLog(old=>[...old.slice(-13),text]);}
+ function mark(event:string){if(runAssignment)setExerciseEvents(old=>old.includes(event)?old:[...old,event]);}
+ const exerciseChecks=currentAssignment.checks as ExerciseCheck[];
+ let originalShapes:CadShape[]=[];try{originalShapes=JSON.parse(assignmentBaseline)||[];}catch{}
+ const exerciseResults=runAssignment?evaluateCadExercise(exerciseChecks,originalShapes,drawing.shapes,drawing.layers,exerciseEvents):[];
  function checkAssignment(){
-  if(!runAssignment){setAssignmentFeedback('Najpierw rozpocznij zadanie tej lekcji. Twojego wcześniejszego rysunku nie usuwamy.');return;}
-  const now=JSON.stringify(drawing.shapes);
-  if(now===assignmentBaseline){setAssignmentFeedback('Brak nowej operacji w rysunku. Wpisz polecenie i utwórz lub zmodyfikuj obiekt, a potem sprawdź ponownie.');return;}
-  const kind=currentAssignment.targetKind;
-  let originalShapes:CadShape[]=[];
-  try{originalShapes=JSON.parse(assignmentBaseline);}catch{}
-  const changed=drawing.shapes.filter(shape=>shape.kind===kind&&
-    !originalShapes.some(old=>old.id===shape.id&&JSON.stringify(old)===JSON.stringify(shape)));
-  if(!changed.length){
-   setAssignmentFeedback('Jeszcze nie: to ćwiczenie wymaga nowego lub poprawionego obiektu '+kind.toUpperCase()+'. Wróć do instrukcji i sprawdź polecenie '+currentAssignment.focusCommand+'.');
-   return;
-  }
-  const p0=readCadPoint(currentAssignment.typing[1]);
-  const p1=p0?readCadPoint(currentAssignment.typing[2],p0):undefined;
-  if(!p0||!p1){setAssignmentFeedback('Sprawdź składnię punktów ćwiczenia i spróbuj ponownie.');return;}
-  const expected=distance(p0,p1);
-  const ok=changed.some(shape=>{
-   const [a,b]=shape.points;
-   if(!a||!b)return false;
-   if(kind==='line')return Math.abs(distance(a,b)-expected)<=1;
-   if(kind==='circle')return Math.abs(distance(a,b)-expected)<=1;
-   if(kind==='rect')return Math.abs(Math.abs(a.x-b.x)-Math.abs(p0.x-p1.x))<=1&&
-    Math.abs(Math.abs(a.y-b.y)-Math.abs(p0.y-p1.y))<=1;
-   return false;
-  });
-  if(!ok){
-   setAssignmentFeedback('Nie zgadza się wymiar. Oczekiwano '+(kind==='rect'?Math.abs(p0.x-p1.x)+' × '+Math.abs(p0.y-p1.y)+' mm':Math.round(expected)+' mm')+
-    '. Sprawdź współrzędne końcowe, promień lub wymiary poprzez DIST i Properties.');
-   return;
-  }
-  setAssignmentFeedback('Zaliczone ćwiczenie geometrii: nowy obiekt '+kind.toUpperCase()+' ma prawidłowy rozmiar. Zweryfikuj jeszcze kontekst: '+currentAssignment.expected);
+  if(!runAssignment){setAssignmentFeedback('Najpierw rozpocznij zadanie tej lekcji. Wcześniejsze obiekty nie są usuwane.');return;}
+  setChecked(true);const missing=exerciseResults.filter(r=>!r.passed);
+  setAssignmentFeedback(missing.length?'Jeszcze nie: '+(exerciseResults.length-missing.length)+'/'+exerciseResults.length+' kryteriów. Brakuje: '+missing.map(r=>r.label).join('; ')+'.':'Zaliczone ćwiczenie geometrii i czynności w warsztacie: '+exerciseResults.length+'/'+exerciseResults.length+'. '+(currentAssignment.desktopOnly.length?'Pozostałe polecenia wykonaj w Autodesk — patrz niżej.':'Sprawdź rezultat przed przejściem dalej.'));
+ }
+ function setLayerVisible(id:number,show:boolean){
+  const item=drawing.layers.find(l=>l.id===id);if(!item||item.visible===show)return;
+  record({...drawing,layers:drawing.layers.map(l=>l.id===id?{...l,visible:show}:l)});
+  if(!show){setSelectedIds(ids=>ids.filter(x=>!drawing.shapes.some(s=>s.id===x&&s.layer===id)));if(chosen?.layer===id)setSelected(undefined);}
+  mark('layer-'+(show?'on':'off')+':'+item.name.toLocaleLowerCase('pl'));tell('Warstwa '+item.name+': '+(show?'widoczna.':'ukryta.'));
+ }
+ function showProperties(){setPropertiesOpen(true);if(chosen)mark('properties');else tell('Properties: zaznacz obiekt, aby odczytać parametry.');}
+ function measureArea(){
+  if(!chosen){tell('AREA: zaznacz jeden zamknięty obrys.');return;}
+  const area=cadArea(chosen);if(area===undefined){tell('AREA: obrys musi być zamknięty.');return;}
+  mark('area:'+cadNumber(area));tell('AREA: '+cadNumber(area)+' mm² · '+cadNumber(area/1e6)+' m² · obwód '+cadNumber(cadPerimeter(chosen)??0)+' mm.');
+ }
+ function countGeometry(){const r=countCadDuplicates(visible);mark('count');if(r.duplicates)mark('duplicate');tell('COUNT: '+r.total+' obiektów · '+r.unique+' różnych położeń i kształtów · duplikaty: '+r.duplicates+'.');}
+ function changeLayoutScale(n:number){if(scaleLocked){tell('Odblokuj rzutnię przed zmianą skali.');return;}setLayoutScale(n);setScaleMenuOpen(false);mark('layout:'+n);tell('Podgląd A3 · skala rzutni 1:'+n+'.');}
+ function printSheet(){
+  if(!layout){setTab('output');tell('PLOT: najpierw wybierz Layout, ustaw skalę rzutni, następnie Drukuj arkusz.');return;}
+  const svg=document.querySelector('[data-testid="cad-workspace"] svg[data-testid="cad-canvas"]') as SVGSVGElement|null;
+  if(!svg){tell('Nie odnaleziono podglądu arkusza.');return;}
+  const win=window.open('','_blank');if(!win){tell('Przeglądarka zablokowała nowe okno. Zezwól na wyskakujące okno wydruku.');return;}
+  const paper=paperWindow(size),copy=svg.cloneNode(true) as SVGSVGElement;
+  copy.setAttribute('viewBox',[paper.x,paper.y,paper.width,paper.height].join(' '));copy.setAttribute('width','420mm');copy.setAttribute('height','297mm');copy.setAttribute('style','display:block;width:420mm;height:297mm;');
+  win.document.title='TRENERKI · arkusz CAD A3';const css=win.document.createElement('style');css.textContent='@page{size:A3 landscape;margin:0}html,body{margin:0;background:#e0e6ea}svg{display:block;background:white}@media print{button{display:none}html,body{background:white}}';win.document.head.appendChild(css);
+  const b=win.document.createElement('button');b.textContent='Drukuj / Zapisz jako PDF (A3, rzeczywisty rozmiar 100%)';b.style.cssText='margin:12px;padding:12px';b.onclick=()=>win.print();win.document.body.append(b,win.document.importNode(copy,true));
+  mark('plot');tell('PLOT: otwarto arkusz A3. Wybierz Zapisz jako PDF, rzeczywisty rozmiar 100%. Zweryfikuj PDF poza warsztatem.');
  }
  function record(next:Drawing){setHistory(old=>[...old.slice(-79),drawing]);setFuture([]);setDrawing(next);}
  function updateShapes(shapes:CadShape[]){record({...drawing,shapes});}
@@ -194,9 +200,9 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   const stored=storeShape({kind:'line',points:[a,b]});
   return stored===undefined?undefined:{id:stored,joined:0};
  }
- function resetSession(){setSession(idle);setInput('');directionCursor.current=null;}
+ function resetSession(){setSession(idle);setInput('');setAngleLock(null);setAngleInput('');directionCursor.current=null;}
  function loadPdf(page:CadPdfPage){
-  const next:CadPdfUnderlay={...page,origin:{x:0,y:0},opacity:.78,factor:1};setUnderlay(next);setPdfCalibration('idle');setPdfPoints([]);setPdfKnown('');setPdfResult('Podkład wczytany w nominalnym rozmiarze strony. Skalę modelu trzeba skalibrować.');setLayout(false);setPan(false);resetSession();setCamera(fitDrawing([pdfOutline(next)],size));tell('PDFATTACH: '+page.name+' · strona '+page.page+'/'+page.count+'. Wybierz kalibrację.');
+  const next:CadPdfUnderlay={...page,origin:{x:0,y:0},opacity:.78,factor:1};setUnderlay(next);mark('pdf-load');setPdfCalibration('idle');setPdfPoints([]);setPdfKnown('');setPdfResult('Podkład wczytany w nominalnym rozmiarze strony. Skalę modelu trzeba skalibrować.');setLayout(false);setPan(false);resetSession();setCamera(fitDrawing([pdfOutline(next)],size));tell('PDFATTACH: '+page.name+' · strona '+page.page+'/'+page.count+'. Wybierz kalibrację.');
  }
  function startPdfCalibration(){
   if(!underlay)return;if(layout||tool!=='select'){tell('Wróć do Model i zakończ bieżące polecenie przed kalibracją PDF.');return;}
@@ -216,12 +222,13 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   const origin=add(pdfPoints[0],multiply(subtract(underlay.origin,pdfPoints[0]),factor));
   const next={...underlay,origin,width:underlay.width*factor,height:underlay.height*factor,factor:underlay.factor*factor};
   if(!inRange(origin)||!inRange({x:origin.x+next.width,y:origin.y+next.height})){setPdfResult('Skala przekracza zakres warsztatu. Sprawdź jednostki.');return;}
-  setUnderlay(next);setPdfPoints([pdfPoints[0],add(pdfPoints[0],multiply(subtract(pdfPoints[1],pdfPoints[0]),factor))]);setPdfCalibration('idle');setCamera(fitDrawing([pdfOutline(next)],size));setPdfResult('Skala zastosowana: '+cadNumber(known)+' / '+cadNumber(measured)+' = '+cadNumber(factor)+'. Podkład zmieniony, geometria CAD bez zmian. Zweryfikuj drugi niezależny wymiar przez DIST.');tell('PDF: kalibracja na '+cadNumber(known)+' mm.');
+  setUnderlay(next);mark('pdf-cal:'+cadNumber(known));setPdfPoints([pdfPoints[0],add(pdfPoints[0],multiply(subtract(pdfPoints[1],pdfPoints[0]),factor))]);setPdfCalibration('idle');setCamera(fitDrawing([pdfOutline(next)],size));setPdfResult('Skala zastosowana: '+cadNumber(known)+' / '+cadNumber(measured)+' = '+cadNumber(factor)+'. Podkład zmieniony, geometria CAD bez zmian. Zweryfikuj drugi niezależny wymiar przez DIST.');tell('PDF: kalibracja na '+cadNumber(known)+' mm.');
  }
  function start(next:Tool){
   if(pdfCalibration!=='idle'){setPdfCalibration('idle');setPdfPoints([]);}
   if(layout){tell('Otwórz Model, aby edytować rysunek.');return;}
-  setPan(false);setInput('');directionCursor.current=null;directionRef.current=0;setTypedDirection(0);
+  setPan(false);setInput('');setAngleLock(null);setAngleInput('');directionCursor.current=null;directionRef.current=0;setTypedDirection(0);
+  if(screenWidth>=650)requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('[data-testid="cad-command"]')?.focus({preventScroll:true}));
   const firstSelected=visible.find(shape=>selectedVisible.includes(shape.id))??chosen;
   const selecting=modify.has(next)&&!firstSelected;
   setSession({tool:next,points:[],target:modify.has(next)?firstSelected?.id:undefined,selecting});
@@ -233,11 +240,11 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   const previous=history.at(-1);
   if(!previous){tell('Historia rysunku jest pusta.');return;}
   setFuture(old=>[drawing,...old]);setHistory(history.slice(0,-1));setDrawing(previous);setSelected(undefined);setSelectedIds([]);resetSession();
-  tell('Cofnięto ostatnią zmianę rysunku.');
+  mark('undo');tell('Cofnięto ostatnią zmianę rysunku.');
  }
  function redo(){
   if(!future.length)return;
-  setHistory(old=>[...old,drawing]);setDrawing(future[0]);setFuture(future.slice(1));setSelected(undefined);setSelectedIds([]);resetSession();tell('Ponowiono zmianę rysunku.');
+  setHistory(old=>[...old,drawing]);setDrawing(future[0]);setFuture(future.slice(1));setSelected(undefined);setSelectedIds([]);resetSession();mark('redo');tell('Ponowiono zmianę rysunku.');
  }
  function endPolyline(close:boolean){
   if(points.length<2){resetSession();return;}
@@ -255,7 +262,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   nextId.current=result.nextId;
   updateShapes(result.shapes);
   setSelectedIds(result.ids);setSelected(result.ids.at(-1));resetSession();
-  tell('MIRROR: odbito '+ids.length+' '+countObjects(ids.length)+'. '+(eraseSource?'Oryginały usunięte.':'Oryginały zachowane.'));
+  mark('mirror');tell('MIRROR: odbito '+ids.length+' '+countObjects(ids.length)+'. '+(eraseSource?'Oryginały usunięte.':'Oryginały zachowane.'));
  }
  function performScale(factor:number){
   if(!first||!target||!Number.isFinite(factor)||factor<=0){tell('SCALE: wybierz obiekt, bazę i dodatni współczynnik.');return;}
@@ -263,13 +270,13 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   const updated=transformCadSelection(drawing.shapes,ids,p=>add(first,multiply(subtract(p,first),factor)));
   if(!updated.filter(shape=>ids.includes(shape.id)).every(shape=>shape.points.every(inRange))){tell('Obiekt wychodzi poza bezpieczny zakres współrzędnych.');return;}
   updateShapes(updated);setSelectedIds(ids);setSelected(ids.at(-1));resetSession();
-  tell('SCALE: przeskalowano '+ids.length+' '+countObjects(ids.length)+' ×'+cadNumber(factor)+'.');
+  mark('scale');tell('SCALE: przeskalowano '+ids.length+' '+countObjects(ids.length)+' ×'+cadNumber(factor)+'.');return true;
  }
  function scaleByReference(known:number){
   const measured=session.reference?.length;
   const factor=measured===undefined?undefined:cadReferenceFactor(measured,known);
   if(factor===undefined){tell('Reference: obie długości muszą być dodatnie. Sprawdź jednostki.');return;}
-  performScale(factor);
+  if(performScale(factor))mark('reference');
  }
  function performRotate(degrees:number){
   if(!first||!Number.isFinite(degrees))return;
@@ -280,13 +287,13 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
    tell('ROTATE: część obiektów wyszłaby poza bezpieczny zakres współrzędnych.');return;
   }
   updateShapes(updated);setSelectedIds(ids);setSelected(ids.at(-1));resetSession();
-  tell('ROTATE: obrócono '+ids.length+' '+countObjects(ids.length)+' o '+cadNumber(degrees)+'° względem '+cadCoordinates(first)+'.');
+  mark('rotate');tell('ROTATE: obrócono '+ids.length+' '+countObjects(ids.length)+' o '+cadNumber(degrees)+'° względem '+cadCoordinates(first)+'.');
  }
  function finish(close=false){
   if(session.mirrorAxis){performMirror(false);return;}
   if(tool==='hatch'){
    if(!session.boundaries?.length){resetSession();return;}
-   updateShapes(drawing.shapes.map(s=>session.boundaries?.includes(s.id)?{...s,fill:pattern}:s));resetSession();tell('Zastosowano wypełnienie.');return;
+   updateShapes(drawing.shapes.map(s=>session.boundaries?.includes(s.id)?{...s,fill:pattern}:s));resetSession();mark('hatch');tell('Zastosowano wypełnienie.');return;
   }
   if(session.selecting){
    const candidate=selectedVisible[0]??target?.id;
@@ -307,6 +314,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   resetSession();
  }
  function cancel(){
+  if(tool!=='select')mark('cancel:'+tool);
   if(tool==='poly'&&points.length>=2){endPolyline(false);return;}
   if(tool==='select'){setSelected(undefined);setSelectedIds([]);}
   resetSession();setPan(false);tell('Anulowano polecenie lub wyczyszczono zaznaczenie.');
@@ -372,7 +380,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   if(!connected){tell('JOIN: wybierz jeden ciąg odcinków LINE na tej samej warstwie. Szczeliny, rozgałęzienia i rozłączne zaznaczenie nie są łączone. Włącz F3 → Koniec.');return;}
   updateShapes([...drawing.shapes.filter(s=>!connected.sourceIds.includes(s.id)),connected.joined]);
   setSelected(connected.joined.id);setSelectedIds([connected.joined.id]);resetSession();
-  tell('JOIN: połączono '+connected.sourceIds.length+' odcinki w '+(connected.joined.closed?'zamkniętą':'otwartą')+' polilinię. Możesz przesunąć ją przez MOVE.');
+  mark('join');tell('JOIN: połączono '+connected.sourceIds.length+' odcinki w '+(connected.joined.closed?'zamkniętą':'otwartą')+' polilinię. Możesz przesunąć ją przez MOVE.');
  }
  function erase(){
   if(layout)return;
@@ -411,7 +419,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   resetSession();tell(text);
  }
  function accept(point:Point){
-  directionCursor.current=null;
+  directionCursor.current=null;setAngleLock(null);setAngleInput('');
   setLast(point);
   setSession({...session,points:[...points,point]});
  }
@@ -481,8 +489,9 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
    }else tell('Najpierw wpisz oba wymiary prostokąta.');
    return;
   }
+  if(tool==='id'){mark('id:'+cadNumber(point.x)+','+cadNumber(point.y));setLast(point);resetSession();tell('ID: X = '+cadNumber(point.x)+' · Y = '+cadNumber(point.y)+' · Z = 0');return;}
   if(!first){accept(point);return;}
-  if(distance(point,latest!)<1e-8){tell('Wybierz punkt różny od poprzedniego.');return;}
+  if(tool!=='copy'&&distance(point,latest!)<1e-8){tell('Wybierz punkt różny od poprzedniego.');return;}
   if(tool==='line'){
    const result=storeLine(latest!,point);
    if(result?.joined){setLast(point);resetSession();tell('AUTO JOIN: '+result.joined+' linii → 1 zamknięta polilinia. Kliknij jedną krawędź, MOVE przesunie wszystko, HATCH wypełni środek.');}
@@ -502,7 +511,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
    if(!arcData([first,latest!,point])){tell('Wybierz trzeci punkt poza prostą dwóch poprzednich punktów.');return;}
    if(storeShape({kind:'arc',points:[first,latest!,point]})){setLast(point);resetSession();tell('Utworzono łuk przez trzy punkty.');}
   }else if(tool==='dist'){
-   setLast(point);resetSession();tell('Odległość '+cadNumber(distance(first,point))+' · ΔX '+cadNumber(point.x-first.x)+' · ΔY '+cadNumber(point.y-first.y));
+   setLast(point);resetSession();mark('dist:'+cadNumber(distance(first,point)));tell('Odległość '+cadNumber(distance(first,point))+' · ΔX '+cadNumber(point.x-first.x)+' · ΔY '+cadNumber(point.y-first.y));
   }else if(tool==='dimlinear'||tool==='dimaligned'){
    if(storeShape({kind:'dimension',points:[...points,point],aligned:tool==='dimaligned'})){resetSession();tell('Dodano wymiar do rysunku.');}
   }else if(target&&(tool==='move'||tool==='copy')){
@@ -521,7 +530,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
     setSelectedIds(ids);setSelected(ids.at(-1));
    }
    setLast(point);resetSession();
-   tell((tool==='copy'?'Skopiowano ':'Przesunięto ')+ids.length+' '+countObjects(ids.length)+' o '+cadCoordinates(delta)+'.');
+   mark(tool);tell((tool==='copy'?'Skopiowano ':'Przesunięto ')+ids.length+' '+countObjects(ids.length)+' o '+cadCoordinates(delta)+'.');
   }else if(target&&tool==='rotate'){
    const angle=Math.atan2(point.y-first.y,point.x-first.x)*180/Math.PI;
    performRotate(angle);
@@ -531,16 +540,16 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
    tell('MIRROR: usunąć obiekty źródłowe? [Tak/Nie] <Nie>. Enter zachowuje oryginały.');
   }
  }
- function zoom(factor:number,at:Point={x:size.width/2,y:size.height/2}){setCamera(old=>zoomCamera(old??view,size,factor,at));}
- function shift(delta:Point){setCamera(old=>{const c=old??view;return {...c,center:add(c.center,{x:-delta.x*c.unitsPerPixel,y:delta.y*c.unitsPerPixel})};});}
- function fit(){setCamera(fitDrawing(fittedObjects,size));tell('Dopasowano widok do zasięgu widocznych obiektów.');}
+ function zoom(factor:number,at:Point={x:size.width/2,y:size.height/2}){mark('zoom');setCamera(old=>zoomCamera(old??view,size,factor,at));}
+ function shift(delta:Point){if(delta.x||delta.y)mark('pan');setCamera(old=>{const c=old??view;return {...c,center:add(c.center,{x:-delta.x*c.unitsPerPixel,y:delta.y*c.unitsPerPixel})};});}
+ function fit(){mark('zoom');setCamera(fitDrawing(fittedObjects,size));tell('Dopasowano widok do zasięgu widocznych obiektów.');}
  function flags(command:string){
   switch(command){
    case 'F3':setOsnap(v=>!v);return true;
-   case 'F7':setGrid(v=>!v);return true;
-   case 'F8':setOrtho(v=>!v);setPolar(false);return true;
+   case 'F7':mark('F7');setGrid(v=>!v);return true;
+   case 'F8':mark('F8');setOrtho(v=>!v);setPolar(false);return true;
    case 'F9':setSnapGrid(v=>!v);return true;
-   case 'F10':setPolar(v=>!v);setOrtho(false);return true;
+   case 'F10':mark('F10');setPolar(v=>!v);setOrtho(false);return true;
    case 'F11':setOtrack(v=>!v);return true;
    case 'F12':setDynamic(v=>!v);return true;
    case 'F2':setExpandLog(v=>!v);return true;
@@ -576,7 +585,14 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   if(command==='SELECT'){setSession({tool:'select',points:[]});tell('Wybieraj obiekty pojedynczo lub oknem.');return;}
   if(['E','ERASE','DELETE'].includes(command)){erase();return;}
   if(['JOIN','J','PEDIT'].includes(command)){join();return;}
-  if(['LA','LAYER'].includes(command)){setTab('home');setPanel('layers');return;}
+  if(['LA','LAYER'].includes(command)){setTab('home');setPanel('layers');setLayersOpen(true);return;}
+  if(['PROPERTIES','PR','CTRL+1'].includes(command)){showProperties();return;}
+  if(['AREA','AA'].includes(command)){measureArea();return;}
+  if(command==='COUNT'){countGeometry();return;}
+  if(['PLOT','PRINT','CTRL+P'].includes(command)){printSheet();return;}
+  if(['REGEN','REGENALL'].includes(command)){tell('Odświeżono widok geometrii.');return;}
+  if(command==='MODEL'){setLayout(false);setPan(false);mark('model');return;}
+  if(command==='LAYOUT'){cancel();setLayout(true);setPan(false);mark('layout');return;}
   if(['ZOOM','Z','ZOOM E','ZOOM EXTENTS','ZE'].includes(command)){fit();return;}
   if(['PAN','P'].includes(command)&&!(command==='P'&&session.reference)){setPan(v=>!v);tell('Przesuń widok przez przeciągnięcie.');return;}
   if(!command){finish();return;}
@@ -602,7 +618,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   if(latest&&!session.selecting&&!session.reference&&!session.rectSize&&Number.isFinite(number)&&['line','poly','move','copy','dist','mirror','dimlinear','dimaligned'].includes(tool)){
    if(number<=0){tell('Podaj dodatnią długość w mm.');return;}
    const current=directionCursor.current;
-   const angle=current?cadDirection(latest,current,ortho,polar?polarStep:0):undefined;
+   const angle=angleLock??(current?cadDirection(latest,current,ortho,polar?polarStep:0):undefined);
    const point=directCadDistance(latest,number,angle??directionRef.current);
    if(point){pick(point);return;}
    tell('Długość wykracza poza zakres ćwiczenia.');return;
@@ -621,7 +637,14 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   if(flags(event.key))return true;
   if(event.key==='Escape'){if(pdfCalibration!=='idle'){setPdfCalibration('idle');setPdfPoints([]);setPdfResult('Kalibracja anulowana.');}else cancel();return true;}
   const tag=(event.target as Element).tagName.toUpperCase();
+  if((event.ctrlKey||event.metaKey)&&event.key==='1'){showProperties();return true;}
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='p'){printSheet();return true;}
   if((event.ctrlKey||event.metaKey)&&event.key==='0'){setCleanScreen(v=>!v);return true;}
+  if(tag==='INPUT'&&(event.target as Element).closest('[data-testid="cad-command"], [data-testid="cad-dynamic-input"]')){
+   if(event.key==='Tab'&&!event.shiftKey&&dynamic&&latest&&angleRef.current&&event.target!==angleRef.current){angleRef.current.focus();angleRef.current.select();return true;}
+   if(!input&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){undo();return true;}
+   if(!input&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='y'){redo();return true;}
+  }
   if(tag==='INPUT'||tag==='TEXTAREA'||(event.target as HTMLElement).isContentEditable)return false;
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='a'){selectAll();return true;}
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='w'){setSelectionCycling(v=>!v);return true;}
@@ -632,7 +655,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   if(canvasFocused||tool!=='select'){
    if((canvasFocused||!(event.target as Element).closest('[role="button"],button'))&&(event.key==='Enter'||event.key===' ')){finish();return true;}
    if(!event.ctrlKey&&!event.altKey&&!event.metaKey&&event.key.length===1&&event.key!==' '){
-    setInput(event.key);commandRef.current?.focus();return true;
+    setInput(event.key);if(dynamic&&latest&&dynamicRef.current){dynamicRef.current.focus();}else commandRef.current?.focus();return true;
    }
   }
   return false;
@@ -646,8 +669,9 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   setNewLayer(false);setLayerName('');tell('Utworzono i aktywowano warstwę '+name+'.');
  }
  const candidate=pointer&&!layout&&!pan?atPointer(pointer):undefined;
- const numericPreview=latest&&!session.reference&&!session.rectSize&&['line','poly','move','copy','dist','mirror'].includes(tool)&&scalar(input.trim())>0?directCadDistance(latest,scalar(input.trim()),directionRef.current):undefined;
- const cursorPoint=numericPreview??candidate?.point;
+ const numericPreview=latest&&!session.reference&&!session.rectSize&&['line','poly','move','copy','dist','mirror'].includes(tool)&&scalar(input.trim())>0?directCadDistance(latest,scalar(input.trim()),angleLock??directionRef.current):undefined;
+ const lockedPoint=angleLock!==null&&latest&&candidate?directCadDistance(latest,distance(latest,candidate.point),angleLock):undefined;
+ const cursorPoint=numericPreview??lockedPoint??candidate?.point;
  const pointerWorld=pointer&&!layout&&!pan?worldPoint(pointer,view,size):undefined;
  const hitId=pointerWorld&&(tool==='select'||session.selecting)?nearestCadObjects(visible,pointerWorld,baseTolerance)[0]?.id:undefined;
  const snapLine=cursorPoint&&candidate?.label==='Koniec'?visible.find(x=>x.kind==='line'&&x.layer===drawing.currentLayer&&x.points.some(p=>distance(p,cursorPoint)<=1e-5)):undefined;
@@ -677,7 +701,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
    accessibilityLabel={tools[t].label+' · '+tools[t].name} accessibilityState={{selected:tool===t}} onPress={()=>start(t)}
    style={{minWidth:65,maxWidth:76,alignItems:'center',justifyContent:'center',paddingHorizontal:5,paddingVertical:8,
     borderRadius:3,backgroundColor:tool===t?'#506d80':'transparent',gap:4,minHeight:64}}>
-   <CadRibbonIcon tool={t} size={28}/>
+   <CadRibbonIcon tool={t==='id'?'dist':t} size={28}/>
    <Text style={{color:'#e9f0f5',fontSize:10,fontWeight:'700',textAlign:'center'}}>{tools[t].name}</Text>
   </Pressable>;
  const extraRibbonButton=(name:string,toolIcon:'join'|'erase'|'text'|'layer'|'select'|'zoom'|'pan',
@@ -692,7 +716,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
  const statusButtons:{id:string;icon:string;name:string;active:boolean;onPress:()=>void;extra?:boolean}[]=[
   {id:'grid',icon:'▦',name:'Siatka · F7',active:grid,onPress:()=>flags('F7')},
   {id:'snap',icon:'⌗',name:'Skok siatki 50 · F9',active:snapGrid,onPress:()=>flags('F9')},
-  {id:'ortho',icon:'⊥',name:'ORTHO · F8',active:ortho,onPress:()=>{setOrtho(v=>!v);setPolar(false);}},
+  {id:'ortho',icon:'⊥',name:'ORTHO · F8',active:ortho,onPress:()=>flags('F8')},
   {id:'polar',icon:'◠',name:'POLAR · F10',active:polar,onPress:()=>flags('F10')},
   {id:'osnap',icon:'⊙',name:'OSNAP · F3',active:osnap,onPress:()=>flags('F3')},
   {id:'otrack',icon:'↗',name:'OTRACK · F11',active:otrack,onPress:()=>flags('F11')},
@@ -712,12 +736,14 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   <View testID="cad-assigned-exercise" style={{backgroundColor:'#f1f6ec',borderRadius:11,padding:14,gap:9}}>
    <Text style={{color:'#2e6340',fontWeight:'900',fontSize:15}}>Zadanie lekcji {Number(lessonNo??0)+1}/30: {currentAssignment.title.replace('Zadanie w pracowni: ','')}</Text>
    <Text style={{color:'#365849',fontSize:14,lineHeight:22}}>{currentAssignment.task}</Text>
-   <Text style={{color:'#2e6340',fontWeight:'900'}}>Wpisz po kolei</Text>
-   <Text style={{color:'#365849',fontSize:14,lineHeight:22}}>{currentAssignment.typing.join(' → ')} → Enter (koniec polecenia)</Text>
-   <Text style={{color:'#536b55',fontSize:12,lineHeight:20}}>Wymagany obiekt: {currentAssignment.targetKind.toUpperCase()}. {currentAssignment.verification}</Text>
+   <Text style={{color:'#2e6340',fontWeight:'900'}}>Wykonaj kolejno — każdy wpis zakończ Enterem</Text>
+   {currentAssignment.steps.map((step,n)=><Text key={n} style={{color:'#365849',fontSize:14,lineHeight:22}}>{n+1}. {step}</Text>)}
+   <Text style={{color:'#536b55',fontSize:12,lineHeight:20}}>{currentAssignment.verification}</Text>
+   {exerciseChecks.map((c,n)=><Text key={n} style={{color:exerciseResults[n]?.passed?'#23664d':checked?'#a34a27':'#536b55',fontSize:13,lineHeight:20}}>{exerciseResults[n]?.passed?'✓':checked?'✗':'○'} {c.label}</Text>)}
+   {currentAssignment.desktopOnly.length>0&&<Text style={{color:'#805923',fontSize:12,lineHeight:20}}>Dodatkowa praktyka w Autodesk (niezaliczana automatycznie): {currentAssignment.desktopOnly.join(', ')}.</Text>}
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
     <LabButton label="Rozpocznij zadanie tej lekcji" onPress={()=>{
-     setRunAssignment(true);setAssignmentBaseline(JSON.stringify(drawing.shapes));setAssignmentFeedback('Gotowe: wykonaj ćwiczenie na rysunku. Poprzednich obiektów nie usuwamy.');
+     setRunAssignment(true);setAssignmentBaseline(JSON.stringify(drawing.shapes));setExerciseEvents([]);setChecked(false);setAssignmentFeedback('Gotowe: wykonaj wszystkie kroki. Poprzednich obiektów nie usuwamy.');
     }}/>
     <LabButton label="Sprawdź moje ćwiczenie" onPress={checkAssignment}/>
    </View>
@@ -773,6 +799,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
        <Text style={{color:'white',fontSize:10}}>{layer.name}</Text>
       </Pressable>)}
      </View>
+     <LabButton label="Layer Properties · LA" onPress={()=>setLayersOpen(v=>!v)}/>
      <Text style={ribbonCaption}>Layers / Warstwy</Text>
     </View>
     <View style={{...ribbonPanel,borderRightWidth:0}}>
@@ -795,8 +822,13 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
     {tab==='insert'&&<View style={{gap:8}}><Text style={{fontSize:13,color:'#395569',lineHeight:21}}>Insert / Wstaw: PDFATTACH — podkład PDF działa w warsztacie. PDFIMPORT w Autodesk przekształca wybraną geometrię wektorową w obiekty CAD; skanu nie zamieni automatycznie na linie. BLOCK, INSERT i XREF ćwicz także w oryginalnym AutoCAD.</Text><LabButton label="PDFATTACH · Wczytaj PDF" onPress={()=>{setPdfPanelOpen(true);setTab('insert');}}/></View>}
     {tab==='parametric'&&<Text style={{fontSize:13,color:'#395569',lineHeight:21}}>Parametric / Parametryczne: wiązania geometryczne, równoległość, styczność oraz ograniczenia wymiarowe. Ćwiczenia są w Bibliotece AutoCAD.</Text>}
     {tab==='manage'&&<Text style={{fontSize:13,color:'#395569',lineHeight:21}}>Manage / Zarządzaj: CUI, aliasy z acad.pgp, standardy CAD i personalizacja. Korzystaj z Biblioteki AutoCAD oraz programu desktopowego.</Text>}
-    {tab==='output'&&<Text style={{fontSize:13,color:'#395569',lineHeight:21}}>Output / Wydruk: PLOT, PUBLISH, EXPORTPDF, PAGESETUP. W modelu rysuj w 1:1, skalę ustawiaj w rzutni arkusza.</Text>}
+    {tab==='output'&&<View style={{gap:7}}><Text style={{fontSize:13,color:'#395569',lineHeight:21}}>Output / Wydruk: ustaw Layout, skalę, następnie PLOT. Warsztat otwiera arkusz A3 do drukowania w przeglądarce; pełne CTB i PUBLISH ćwicz w Autodesk.</Text><LabButton label="Otwórz Layout" onPress={()=>{cancel();setLayout(true);setPan(false);mark('layout');}}/><LabButton label="PLOT · Drukuj arkusz" onPress={printSheet}/></View>}
    </View>}
+  </View>}
+  {layersOpen&&!cleanScreen&&<View testID="cad-layer-manager" style={{padding:12,backgroundColor:'#eef3f6',borderRadius:9,gap:9}}>
+   <Text style={labStyles.heading}>Layer Properties Manager — warstwy</Text><Text style={labStyles.body}>Kliknij nazwę, aby ustawić bieżącą warstwę. Ukrycie nie usuwa geometrii.</Text>
+   {drawing.layers.map(l=><View key={l.id} style={{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'}}><View style={{width:15,height:15,backgroundColor:l.color,borderWidth:1,borderColor:'#627482'}}/><LabButton label={l.name+(drawing.currentLayer===l.id?' · bieżąca':'')} selected={drawing.currentLayer===l.id} onPress={()=>setDrawing({...drawing,currentLayer:l.id})}/><LabButton label={(l.visible?'Ukryj ':'Pokaż ')+l.name} onPress={()=>setLayerVisible(l.id,!l.visible)}/></View>)}
+   <View style={labStyles.row}><TextInput accessibilityLabel="Nazwa nowej warstwy" value={layerName} onChangeText={setLayerName} placeholder="np. Detale" style={[labStyles.input,{flex:1,minWidth:120}]}/><LabButton label="Utwórz warstwę" onPress={addLayer}/><LabButton label="Zamknij warstwy" onPress={()=>setLayersOpen(false)}/></View>
   </View>}
   {tab==='annotate'&&!cleanScreen&&<View style={{backgroundColor:'#f1f6f8',padding:12,borderRadius:9,gap:10}}>
    <LabGroup label="Dimensions / Wymiary i pomiary">{(['dimlinear','dimaligned','dist'] as const).map(t=><LabButton key={t} label={tools[t].label+' · '+tools[t].name} selected={tool===t} onPress={()=>start(t)}/>)}</LabGroup>
@@ -843,6 +875,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
     <LabButton label="Zaznacz połączone" disabled={layout||chosen?.kind!=='line'} onPress={selectConnected}/>
     <LabButton label="Połącz obrys · JOIN" disabled={layout||!selectedVisible.length} onPress={join}/>
     <LabButton label="Wyczyść zaznaczenie · Esc" disabled={!selectedVisible.length} onPress={clearSelection}/>
+    <LabButton label="Properties · Ctrl+1" onPress={showProperties}/><LabButton label="AREA · Pole" onPress={measureArea}/><LabButton label="COUNT · Licznik" onPress={countGeometry}/><LabButton label="ID · Punkt" onPress={()=>start('id')}/>
     <LabButton label="Przesuń zaznaczone · MOVE" disabled={layout||!selectedVisible.length} onPress={()=>start('move')}/>
     <LabButton label="Kopiuj zaznaczone · COPY" disabled={layout||!selectedVisible.length} onPress={()=>start('copy')}/>
    </View>
@@ -868,20 +901,25 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
     {pdfCalibration!=='idle'&&<LabButton label="Anuluj kalibrację" onPress={()=>{setPdfCalibration('idle');setPdfPoints([]);setPdfResult('Kalibracja anulowana.');}}/>}
    </View>}
   </View>
-  <View style={{height:screenWidth<640?320:450,borderRadius:8,overflow:'hidden',backgroundColor:'#172530'}}
+  <View style={{height:screenWidth<640?320:450,borderRadius:8,overflow:'hidden',backgroundColor:'#172530',position:'relative'}}
    onLayout={event=>{const {width,height}=event.nativeEvent.layout;setSize({width,height});}}>
    <CadCanvas size={size} camera={layout?layoutCamera:view} objects={[...objects,...drawingPreview]} grid={grid} pan={pan} layout={layout} selecting={pdfCalibration==='idle'&&(tool==='select'||!!session.selecting)} lineweight={lineweight} transparency={transparency}
     cursor={pointer} snap={!numericPreview&&candidate?.label&&candidate.point?screenPoint(candidate.point,view,size):undefined} snapLabel={candidate?.label} joinReady={joinReady} annotationScale={annotationScale} underlay={underlay} calibration={pdfPoints}
     prompt={dynamic&&tool!=='select'&&cursorPoint?(joinReady?'Domknij obrys · ':candidate?.label?candidate.label+' · ':'')+(latest&&['line','poly','move','copy','dist','mirror'].includes(tool)?cadNumber(distance(latest,cursorPoint))+' mm · '+cadNumber(cadDirection(latest,cursorPoint)??0)+'°':cadCoordinates(cursorPoint)):undefined}
-    onMove={p=>{if(p&&latest){const world=worldPoint(p,view,size),a=cadDirection(latest,world,ortho,polar?polarStep:0);if(a!==undefined){directionCursor.current=world;directionRef.current=a;setTypedDirection(a);}}setPointer(p);}} onPick={(p,remove)=>{if(pdfCalibration!=='idle'){pickPdfPoint(worldPoint(p,view,size));return;}pick(tool==='select'||session.selecting||tool==='hatch'||tool==='trim'?worldPoint(p,view,size):atPointer(p).point,remove);}}
+    onMove={p=>{if(p)pointerAnchor.current=p;if(p&&latest&&angleLock===null){const world=worldPoint(p,view,size),a=cadDirection(latest,world,ortho,polar?polarStep:0);if(a!==undefined){directionCursor.current=world;directionRef.current=a;setTypedDirection(a);}}setPointer(p);}} onPick={(p,remove)=>{if(pdfCalibration!=='idle'){pickPdfPoint(worldPoint(p,view,size));return;}if(tool==='select'||session.selecting||tool==='hatch'||tool==='trim'){pick(worldPoint(p,view,size),remove);return;}const hit=atPointer(p);if(['Koniec','Środek odcinka','Środek','Środek łuku','Przecięcie','Kwadrant','Najbliższy','Węzeł','Środek geometryczny'].includes(hit.label))mark('snap');pick(angleLock!==null&&latest?directCadDistance(latest,distance(latest,hit.point),angleLock)??hit.point:hit.point,remove);}}
     onObjectTap={selectOneById} onWindowSelect={selectWindow}
     onPan={shift} onZoom={zoom} onFinish={()=>finish()}/>
+   {screenWidth>=650&&dynamic&&!layout&&!pan&&latest&&!session.reference&&!session.rectSize&&!session.selecting&&['line','poly','move','copy','dist'].includes(tool)&&<div data-testid="cad-dynamic-input" style={{position:'absolute',left:Math.max(5,Math.min(size.width-208,(pointerAnchor.current?.x??size.width/2)>size.width-225?(pointerAnchor.current?.x??size.width/2)-210:(pointerAnchor.current?.x??size.width/2)+16)),top:Math.max(5,Math.min(size.height-44,(pointerAnchor.current?.y??size.height/2)>size.height-55?(pointerAnchor.current?.y??size.height/2)-45:(pointerAnchor.current?.y??size.height/2)+14)),display:'flex',gap:4,background:'#203648',padding:4,borderRadius:4,color:'#e8f3f8',fontSize:11,alignItems:'center'}}>
+    <input ref={dynamicRef} aria-label="Długość przy kursorze (mm)" inputMode="decimal" value={input} placeholder={cursorPoint?cadNumber(distance(latest,cursorPoint)):'mm'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();runCommand(input);}else if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();angleRef.current?.focus();angleRef.current?.select();}}} style={{width:92,background:'#fff',color:'#122936',border:'1px solid #6da6cc',padding:'5px 3px',fontSize:12}}/> mm
+    <input ref={angleRef} aria-label="Kąt przy kursorze (stopnie)" inputMode="decimal" value={angleInput} placeholder={cadNumber(angleLock??typedDirection)} onChange={e=>{setAngleInput(e.target.value);const a=scalar(e.target.value);if(Number.isFinite(a)){setAngleLock(a);directionRef.current=a;directionCursor.current=null;setTypedDirection(a);}else setAngleLock(null);}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(input.trim())runCommand(input);else dynamicRef.current?.focus();}}} style={{width:60,background:angleLock!==null?'#dcf5b6':'#fff',color:'#122936',border:'1px solid #6da6cc',padding:'5px 3px',fontSize:12}}/> °
+   </div>}
   </View>
   {latest&&!session.selecting&&!session.reference&&['line','poly','move','copy','dist','mirror'].includes(tool)&&<View testID="cad-direct-distance" style={{backgroundColor:'#e6eff1',padding:10,borderRadius:8,gap:7}}>
    <Text style={{fontSize:14,fontWeight:'900',color:'#203c4b'}}>Długość w mm · kierunek {cadNumber(typedDirection)}°</Text>
    <Text style={{fontSize:12,color:'#385b64',lineHeight:19}}>Najedź kursorem w wybranym kierunku i wpisz samą liczbę, np. 1500, Enter. Na telefonie wybierz strzałkę, a następnie wpisz długość w wierszu poleceń.</Text>
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:7}}>{([['→',0],['↑',90],['←',180],['↓',-90]] as const).map(([label,a])=><LabButton key={a} label={label+' '+a+'°'} selected={Math.abs(typedDirection-a)<.01} onPress={()=>{directionCursor.current=null;directionRef.current=a;setTypedDirection(a);commandRef.current?.focus();}}/>)}<LabButton label="Wpisz długość" onPress={()=>commandRef.current?.focus()}/></View>
   </View>}
+  {propertiesOpen&&<View testID="cad-properties" style={{padding:12,backgroundColor:'#edf3f7',borderRadius:9,gap:7}}><Text style={labStyles.heading}>Properties — {chosen?chosen.kind==='poly'?'Polyline':chosen.kind==='rect'?'Closed rectangle':chosen.kind==='dimension'?'Dimension':chosen.kind.toUpperCase():'brak wyboru'}</Text>{chosen?<><Text style={labStyles.body}>Warstwa: {drawing.layers.find(l=>l.id===chosen.layer)?.name} · ID: {chosen.id} · punkt 1: {cadCoordinates(chosen.points[0])} · punkt 2: {cadCoordinates(chosen.points[1])}</Text><Text style={labStyles.body}>{chosen.kind==='dimension'?'Wartość wymiaru: '+dimensionGeometry(chosen).label+' mm':chosen.kind==='circle'?'Promień '+cadNumber(distance(chosen.points[0],chosen.points[1]))+' mm; średnica '+cadNumber(2*distance(chosen.points[0],chosen.points[1]))+' mm':chosen.kind==='rect'?'Szerokość '+cadNumber(Math.abs(chosen.points[1].x-chosen.points[0].x))+' mm; wysokość '+cadNumber(Math.abs(chosen.points[1].y-chosen.points[0].y))+' mm':'Długość/obwód: '+cadNumber(cadPerimeter(chosen)??distance(chosen.points[0],chosen.points[1]))+' mm'}</Text>{cadArea(chosen)!==undefined&&<Text style={labStyles.body}>Pole: {cadNumber(cadArea(chosen)!)} mm² · obrys zamknięty</Text>}<LabButton label="Potwierdź odczyt właściwości" onPress={()=>{mark('properties');tell('Odczytano właściwości obiektu '+chosen.id+'.');}}/></>:<Text style={labStyles.body}>Kliknij krawędź obiektu.</Text>}<LabButton label="Zamknij Properties" onPress={()=>setPropertiesOpen(false)}/></View>}
   {joinReady&&<Text testID="cad-join-ready" style={{color:'#23664d',fontWeight:'900',fontSize:13}}>Znaleziono zamknięty obrys — kliknij, aby połączyć linie w jedną polilinię.</Text>}
   <View style={labStyles.row}>
    <LabButton label="Dopasuj widok" onPress={fit}/>
@@ -893,7 +931,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
    <Text style={labStyles.body}>Model pozostaje 1:1. Zaznacz rzutnię w Layout, wybierz Standard Scale we właściwościach lub z dolnego paska. W tym warsztacie masz podgląd A3: skala wpływa na wielkość geometrii na papierze, ale nie zmienia współrzędnych modelu.</Text>
    <View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:9}}>
     <LabButton label={'Skala rzutni · 1:'+layoutScale+' ▾'} onPress={()=>setScaleMenuOpen(v=>!v)}/>
-    <LabButton label={'Blokada rzutni · '+(scaleLocked?'Zablokowana':'Odblokowana')} selected={scaleLocked} onPress={()=>setScaleLocked(v=>!v)}/>
+    <LabButton label={'Blokada rzutni · '+(scaleLocked?'Zablokowana':'Odblokowana')} selected={scaleLocked} onPress={()=>{if(!scaleLocked)mark('layout-lock');setScaleLocked(v=>!v);}}/>
     <LabButton label={'Skala anotacji · 1:'+annotationScale+' ▾'} onPress={()=>{setAnnotationMenuOpen(v=>!v);setStatusInfo('annotation');}}/>
    </View>
    {scaleMenuOpen&&<View testID="cad-viewport-scale-menu" style={{padding:13,borderRadius:9,backgroundColor:'#e8eef2',borderWidth:1,borderColor:'#aebfcb',gap:10}}>
@@ -901,7 +939,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
     <Text style={{fontSize:12,lineHeight:19,color:'#3f5867'}}>W oryginalnym AutoCAD dostępne są też niestandardowe skale poprzez SCALELISTEDIT i pole Custom Scale. Warianty zależą od jednostek szablonu DWG.</Text>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:7}}>
      {standardScales.map(scale=><LabButton key={scale} label={'1:'+scale} selected={layoutScale===scale} onPress={()=>{
-      if(scaleLocked){tell('Odblokuj rzutnię przed zmianą skali.');return;}setLayoutScale(scale);setScaleMenuOpen(false);tell('Podgląd A3 · skala rzutni 1:'+scale+'.');}}/>)}
+      changeLayoutScale(scale);}}/>)}
     </View>
     <Text style={{fontWeight:'900',color:'#294554'}}>Custom Scale — własny mianownik 1:N</Text>
     <View style={{flexDirection:'row',gap:9,alignItems:'center'}}>
@@ -910,11 +948,12 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
      <LabButton label="Zastosuj skalę niestandardową" onPress={()=>{
       const ratio=Number(customScaleInput.replace(',','.'));
       if(!Number.isFinite(ratio)||ratio<1||ratio>5000){tell('Podaj mianownik skali 1:N w zakresie 1 do 5000.');return;}
-      if(scaleLocked){tell('Odblokuj rzutnię przed zmianą skali.');return;}setLayoutScale(ratio);setScaleMenuOpen(false);
+      changeLayoutScale(ratio);
      }}/>
     </View>
    </View>}
-   <LabGroup label="Szybkie przykłady skali">{[20,25,50,100,200].map(scale=><LabButton key={scale} label={'1:'+scale} selected={layoutScale===scale} onPress={()=>{if(scaleLocked){tell('Odblokuj rzutnię przed zmianą skali.');return;}setLayoutScale(scale);}}/>)}</LabGroup>
+   <LabGroup label="Szybkie przykłady skali">{[20,25,50,100,200].map(scale=><LabButton key={scale} label={'1:'+scale} selected={layoutScale===scale} onPress={()=>{changeLayoutScale(scale);}}/>)}</LabGroup>
+   <LabButton label="PLOT · Drukuj arkusz" onPress={printSheet}/>
    <Text style={{fontWeight:'800',color:'#315b43'}}>Przy 1:{layoutScale} odcinek 5000 mm w modelu ma {paperLengthMm(5000,layoutScale).toLocaleString('pl-PL')} mm na papierze.</Text>
    <Text style={{fontSize:12,lineHeight:19,color:'#607a69'}}>SCALE zmienia rozmiar obiektów; Viewport Scale zmienia prezentację w rzutni; Annotation Scale steruje wielkością opisów. W modelu 5000 mm nadal pozostaje 5000 mm. Blokada rzutni jest tu ćwiczeniem ustawienia — nie blokuje pliku DWG producenta.</Text>
   </View>}
@@ -953,7 +992,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
     <View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:4,backgroundColor:'#1b2431',gap:2}}>
      {([['Model',false],['Layout 1 / Arkusz',true]] as const).map(([label,isPaper])=><Pressable key={label}
       accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected:layout===isPaper}}
-      onPress={()=>{if(isPaper){cancel();setLayout(true);setPointer(undefined);}else setLayout(false);setStatusInfo('model');}}
+      onPress={()=>{if(isPaper){cancel();setLayout(true);setPan(false);setPointer(undefined);mark('layout');}else{setLayout(false);setPan(false);mark('model');}setStatusInfo('model');}}
       style={{backgroundColor:layout===isPaper?'#317cb0':'transparent',paddingHorizontal:8,paddingVertical:10,borderRadius:3}}>
       <Text style={{color:'white',fontSize:11,fontWeight:'800'}}>{isPaper?'LAYOUT':'MODEL'}</Text>
      </Pressable>)}
@@ -986,7 +1025,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   {annotationMenuOpen&&<View testID="cad-annotation-scale-control" style={{padding:12,borderRadius:9,backgroundColor:'#e8eef2',gap:9}}>
    <Text style={{fontSize:15,fontWeight:'900',color:'#294554'}}>Skala adnotacji 1:{annotationScale} — niezależna od geometrii i rzutni</Text>
    <Text style={{fontSize:13,lineHeight:21,color:'#3f5867'}}>Zmień 1:50 na 1:25, jeśli napis jest za duży w modelu. Warsztat symuluje tekst wymiarowy 2,5 mm na papierze; w AutoCAD dotyczy to obiektów Annotative z przypisaną skalą.</Text>
-   <View style={{flexDirection:'row',flexWrap:'wrap',gap:7}}>{standardScales.map(n=><LabButton key={n} label={'Adnotacje 1:'+n} selected={annotationScale===n} onPress={()=>{setAnnotationScale(n);tell('Skala adnotacji 1:'+n+'. Wysokość reprezentacji: '+cadNumber(2.5*n)+' mm. Geometria bez zmian.');}}/>)}</View>
+   <View style={{flexDirection:'row',flexWrap:'wrap',gap:7}}>{standardScales.map(n=><LabButton key={n} label={'Adnotacje 1:'+n} selected={annotationScale===n} onPress={()=>{setAnnotationScale(n);mark('annotation:'+n);tell('Skala adnotacji 1:'+n+'. Wysokość reprezentacji: '+cadNumber(2.5*n)+' mm. Geometria bez zmian.');}}/>)}</View>
    <Text style={{color:'#315b43',fontWeight:'800'}}>Wysokość reprezentacji w modelu: {cadNumber(2.5*annotationScale)} mm</Text>
    <LabButton label="Zamknij ustawienia adnotacji" onPress={()=>setAnnotationMenuOpen(false)}/>
   </View>}

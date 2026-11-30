@@ -85,7 +85,16 @@ jobs:
         run: node scripts/generate-affiliate-short-pages.mjs
       - name: Export public site
         run: npx expo export --platform web --output-dir /tmp/trenerki-browser
+      - name: Test CAD geometry, lesson criteria and standalone desktop/mobile AutoCAD flow
+        run: |
+          node --experimental-strip-types --test scripts/test-cad-exercise-v4.mjs scripts/test-autocad-full-manual-v3.mjs scripts/test-cad-restored.mjs scripts/test-cad-multiselect.mjs
+          python3 -m http.server 8787 --directory /tmp/trenerki-browser >/tmp/trenerki-cad-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          sleep 2
+          node scripts/autocad-course-browser.mjs http://127.0.0.1:8787
       - name: Check desktop and mobile browser experience
+        if: always()
         run: |
           node scripts/gift-card-ui-state.test.mjs
           node --test scripts/test-account-feedback.mjs
@@ -108,7 +117,6 @@ jobs:
           node scripts/pricing-browser.mjs http://127.0.0.1:8787
           node scripts/seo-structure-test.mjs /tmp/trenerki-browser
           node scripts/learning-browser.mjs http://127.0.0.1:8787
-          node scripts/autocad-course-browser.mjs http://127.0.0.1:8787
           node scripts/company-browser.mjs http://127.0.0.1:8787
           node scripts/test-affiliate-short-browser.mjs http://127.0.0.1:8787
           node scripts/gift-card-browser.mjs http://127.0.0.1:8787
