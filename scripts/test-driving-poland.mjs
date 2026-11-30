@@ -81,3 +81,19 @@ assert.ok((await app.staticRoads({lat,lon},"krakow")).elements.length);
 await assert.rejects(()=>app.staticRoads({lat:55,lon},"krakow"),/Koniec/);
 await app.showPacks();assert.equal(doc.getElementById("exam-cities").children.length,89);assert.equal(app.cityMatches("Elk")[0].name,"Ełk");assert.equal(app.cityMatches("Hrubieszów")[0].examStatus,"pending_verification");assert.equal(app.cityMatches("Zakopane").length,0);
 console.log("PASS: static city pack search, loading, coverage and selection (synthetic fixture).");
+
+ // Simulate reopening the journey on another device. The browser-reported
+ // practice state must never be used by the verified rewards ledger.
+const sent=[];const parent={postMessage(message){sent.push(message)}};
+const listeners={};const child={parent,location:{origin:"https://example.invalid"},addEventListener(type,fn){listeners[type]=fn;}};
+const accountApp=new Function("document","window","location","fetch","matchMedia","requestAnimationFrame","URL","AbortSignal","setInterval","clearInterval",source)(doc,child,{href:"https://example.invalid/academy/driving-poland.html"},fakeFetch,()=>({matches:true}),()=>{},FakeURL,{timeout:()=>undefined},()=>0,()=>{});
+const checkpoint={version:1,bank:1200,roundPoints:45,vehicle:6,demo:true,longPractice:false,reservePractice:false,edge:{a:1,b:2,way:100},position:{x:0,y:340},game:{d:20,t:24,dist:10000,score:95,fuel:43,gameLost:0,earned:50,refuels:0,gameWon:false,tow:false,events:[{msg:"Test penalty",roadPenalty:5}]},zoomLevel:2};
+assert.ok(sent.some(m=>m.type==="trenerki-driving-ready"));
+await accountApp.restoreAccount(checkpoint);
+assert.equal(accountApp.get().bank,1200);assert.equal(accountApp.get().state.dist,10000);assert.equal(accountApp.get().state.fuel,43);
+assert.equal(F.points(accountApp.get().state),45);assert.equal(accountApp.get().state.d,20);
+accountApp.saveAccount();
+const stored=sent.find(m=>m.type==="trenerki-driving-save").snapshot;
+assert.equal(stored.bank,1200);assert.equal(stored.roundPoints,45);assert.equal(stored.game.fuel,43);
+assert.equal(stored.game.v,0);
+console.log("PASS: authenticated-frame checkpoint restores distance, fuel, deductions and practice points.");
