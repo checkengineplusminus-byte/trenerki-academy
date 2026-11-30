@@ -9,9 +9,9 @@ const academySections = [
 ];
 
 const accountingRelease = Object.freeze({
-  title:'Kurs w trakcie dopracowania',
-  summary:'Wydanie w trakcie dopracowania. Dokument po egzaminie: wzór testowy.',
-  body:'Kupujesz dostęp do bieżącego wydania materiałów. Po zaliczeniu egzaminu w tym wydaniu otrzymasz dokument oznaczony jako „wzór testowy”.'
+  title:'Sprzedaż kursu czasowo wstrzymana',
+  summary:'Kurs w przygotowaniu do pełnego wydania. Zakup niedostępny.',
+  body:'Uzupełniamy materiały i sprawdzamy ćwiczenia oraz egzamin. Zakup będzie możliwy po zakończeniu weryfikacji. Możesz wypróbować bezpłatną lekcję.'
 });
 function courseRelease(slug){return slug==='ksiegowosc-od-podstaw'?accountingRelease:null;}
 function courseReleaseMarkup(slug){
