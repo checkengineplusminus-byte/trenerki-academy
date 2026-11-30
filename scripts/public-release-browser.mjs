@@ -79,16 +79,16 @@ for(const [engine,width,height,touch] of profiles){
   assert(await page.locator('#anielka-question').isVisible(),'Search remains usable while viewing a course');
   await page.goto(origin+'/academy/index.html');await page.locator('#course-cards .course-card').first().waitFor();
   const card=page.locator('[data-course-id="'+accounting+'"]');
-  const disclosure=card.locator('[data-course-release]');await disclosure.waitFor();assert.match(await disclosure.innerText(),/wzór testowy/);
+  assert.equal(await card.locator('[data-course-release]').count(),0);
   await card.getByRole('link',{name:'Zobacz program →',exact:true}).click();await menu();
-  const firstNotice=page.locator('.hero [data-course-release]');assert.match(await firstNotice.innerText(),/wzór testowy/);
+  assert.equal(await page.locator('[data-course-release]').count(),0);
   assert.equal(await page.getByRole('link',{name:'Kup kurs',exact:true}).getAttribute('href'),'/kup?course='+accounting,'Paid access stays paid');
   await page.getByText('Tak, kwota przelewu zgadza się z sumą faktur.',{exact:true}).click();
   await page.getByText('Sprawdź drugą odpowiedź.',{exact:false}).waitFor();
   await page.getByText('Mam przypuszczenie. Sprawdzę, za co przyszedł przelew.',{exact:true}).click();
   await page.getByText('Bank umie dodawać, ale intencji klienta jeszcze nie czyta.',{exact:false}).waitFor();
   await page.goto(origin+'/academy/kategorie/biznes-i-praca.html');await menu();
-  const category=page.locator('main a[href="/academy/ksiegowosc-od-podstaw.html"]');assert.match(await category.innerText(),/wzór testowy/);
+  const category=page.locator('main a[href="/academy/ksiegowosc-od-podstaw.html"]');assert.equal(await category.locator('[data-course-release]').count(),0);
   await page.goto(origin+'/academy/kursy/autocad-skroty.html');await menu();
   assert.equal(await page.locator('[data-course-release]').count(),0,'Other courses must not receive the accounting notice');
   await page.goto(origin+'/kup?course='+accounting);await page.getByTestId('course-release-notice').waitFor();await menu();
@@ -111,7 +111,7 @@ const browser=await chromium.launch({headless:true,...(process.env.TRENERKI_TEST
 const context=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844}}),page=await context.newPage();
 try{
  await page.goto(origin+'/academy/ksiegowosc-od-podstaw.html');
- assert.match(await page.locator('.hero [data-course-release]').innerText(),/wzór testowy/);
+ assert.equal(await page.locator('[data-course-release]').count(),0);
  const nav=page.locator('[data-academy-shortcuts]');await nav.locator('summary').click();
  assert(await nav.getByRole('link',{name:'Moje kursy',exact:true}).isVisible());
  assert.equal(await nav.getByRole('link',{name:'Kursy',exact:true}).getAttribute('href'),'/academy/index.html#kursy');
