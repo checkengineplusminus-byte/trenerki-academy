@@ -1278,7 +1278,7 @@ test('Jeden okres: dodatkowe faktury późniejszego miesiąca rozpoczynają nowy
 
 
 import {taxCloseTrainingAudit,withScenarioBankPosting} from '../src/accounting/tax-close-training.js';
-import {inspectScenarioInvoiceBridge,withScenarioInvoiceLink} from '../src/accounting/scenario-invoice-bridge.js';
+import {inspectScenarioInvoiceBridge,withScenarioInvoiceLink,withScenarioInvoicePosting,scenarioInvoiceModelLines} from '../src/accounting/scenario-invoice-bridge.js';
 import {inspectScenarioCorrectionBridge,withScenarioCorrectionJournal} from '../src/accounting/scenario-correction-bridge.js';
 test('Zamknięcie szkoleniowe: sumy VAT z istniejącego miesiąca, bez wysyłki KSeF/JPK/UPO',()=>{
  const state=fullScenario();
@@ -2487,6 +2487,8 @@ test('D01–D36: source records preserve independent work, no double posting, re
  const recorded=withOtherSourceRecord(posted,manifest,'D02',{note:'To potwierdzenie bez nowej operacji gospodarczej.'});
  assert.equal(recorded.journals.length,1);
  assert.equal(inspectOtherSourceLedger(recorded,manifest).recorded,2);
+ assert.equal(inspectScenarioUnlinkedSources(recorded?manifest:null,recorded).passed,true);
+ assert.equal(inspectScenarioUnlinkedSources(manifest,recorded).recorded_other_sources,2);
  const j=posted.journals[0];
  const reversed={...recorded,journals:[j,{id:'R1',status:'posted',reversal_of:j.id,lines:j.lines.map(l=>({...l,debit:l.credit,credit:l.debit}))}]};
  assert.equal(inspectOtherSourceLedger(reversed,manifest).recorded,1);
@@ -2495,4 +2497,37 @@ test('D01–D36: source records preserve independent work, no double posting, re
  const linked=withOtherSourceRecord(existing,manifest,'D01',{journalId:'OTHER1'});
  assert.equal(linked.journals.length,1);
  assert.equal(inspectOtherSourceLedger(linked,manifest).recorded,1);
+});
+
+test('Model: zakup zapasu i faktura rozliczająca zaliczkę używają własnych dekretów',()=>{
+ const manifest={id:'core-v3-firma-demo-2026-01-v1',month:'2026-01',
+ tax_model:'exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending',
+ documents:Array.from({length:36},(_,i)=>({id:'D'+String(i+1).padStart(2,'0'),date:'2026-01-01',
+ title:'Fikcyjny dowód '+(i+1),kind:i===0?'purchase':i===1?'sale':'formal',
+ amount_pln:i===0?100:i===1?200:0,fictional:true,source_verification:'training_only'}))};
+ const purchase=[{account:'300',debit_cents:10000,credit_cents:0},{account:'202',debit_cents:0,credit_cents:10000}];
+ const sale=[{account:'201',debit_cents:20000,credit_cents:0},{account:'700',debit_cents:0,credit_cents:20000},
+ {account:'840',debit_cents:5000,credit_cents:0},{account:'201',debit_cents:0,credit_cents:5000}];
+ manifest.journal_practice_v1={version:1,currency:'PLN',accounts:{300:'Zapasy',202:'Dostawcy',201:'Klienci',700:'Sprzedaż',840:'Zaliczki'},
+ entries:Object.fromEntries(manifest.documents.map(d=>[d.id,{lines:d.id==='D01'?purchase:d.id==='D02'?sale:[],explanation:'Wyłącznie fikcyjny dowód szkoleniowy.'}]))};
+ const invoice=(doc,id,tax_code='NP')=>invoiceTotals({id,kind:doc.kind,status:'issued',number:'CW/'+id,date:doc.date,due:doc.date,
+ party:'Fikcyjny kontrahent',seller:'Fikcyjna spółka',lines:[{label:'Ćwiczenie',qty_milli:1000,unit_cents:doc.amount_pln*100,tax_code}]});
+ let state={...EMPTY(),invoices:[invoice(manifest.documents[0],'I1'),invoice(manifest.documents[1],'I2')]};
+ state=withScenarioInvoiceLink(state,manifest,'D01','I1');
+ state=withScenarioInvoiceLink(state,manifest,'D02','I2');
+ assert.throws(()=>withScenarioInvoicePosting(state,manifest,'D01'),/samodzielnie/);
+ state=withScenarioAnswer(state,manifest,'D01','purchase');state=withJournalAttempt(state,manifest,'D01',purchase);
+ state=withScenarioAnswer(state,manifest,'D02','sale');state=withJournalAttempt(state,manifest,'D02',sale);
+ const before=JSON.stringify(state);
+ let posted=withScenarioInvoicePosting(state,manifest,'D01');
+ posted=withScenarioInvoicePosting(posted,manifest,'D02');
+ assert.equal(JSON.stringify(state),before);
+ assert.equal(posted.journals[0].lines[0].account,'300');
+ assert.equal(posted.journals[1].lines.length,4);
+ assert.equal(inspectScenarioInvoiceBridge(posted,manifest,'2026-01').passed,true);
+ assert.equal(scenarioInvoiceModelLines(posted,manifest,posted.invoices[1]).length,4);
+ assert.throws(()=>withScenarioInvoicePosting(posted,manifest,'D01'),/aktywny dekret/);
+ const wrong=structuredClone(posted);
+ wrong.journals[0].lines[0].account='400';
+ assert.equal(inspectScenarioInvoiceBridge(wrong,manifest,'2026-01').passed,false);
 });
