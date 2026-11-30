@@ -123,6 +123,7 @@ function graph(){
 (function browser(){
  const R=rules(),G=graph(),F=journey(),$=id=>document.getElementById(id),cv=$("map"),ctx=cv.getContext("2d");
  let net=G.training(true),startNet=net,demo=true,place="Miasteczko szkoleniowe (fikcyjne)",state,run=false,last=0,mode=matchMedia("(pointer:fine)").matches?"pc":"touch",held=new Map(),choice=0,sign=0,signAt=0,limitShow=true,origin=null,loaded=null,stream=false,streamBusy=false,epoch=0,found=[],nextRetry=0,activePack=null,packManifest=null,packPending=null,packTiles=new Map(),zoomLevel=1,reservePractice=false,longPractice=false,towAt=null;
+ const embedded=typeof window.parent!=="undefined"&&window.parent!==window;let accountReady=!embedded,restoring=false,bank=0;
  const veh=()=>R.vehicles[Number($("vehicle").value)||0],name=e=>e.t.name||e.t.ref||"Droga bez nazwy",angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
  R.vehicles.forEach((v,i)=>{const o=document.createElement("option");o.value=i;o.textContent=v.cat+" — "+v.label;$("vehicle").append(o)});$("vehicle").value=String(R.vehicles.findIndex(v=>v.cat==="B"));
  function reset(start){run=false;held.clear();sign=0;choice=0;towAt=null;const v=veh(),valid=net.edges.filter(e=>!R.access(e.t,v,e.rev)?.code);
@@ -161,7 +162,7 @@ function graph(){
  s.v=Math.max(0,Math.min(v.top/3.6,s.v+(brake?-5.5:gas?acc:mode==="touch"?-3.5:-.55)*dt));
  R.assess(s,s.v*3.6,R.speedLimit(s.e.t,v,s.e.rev),dt);
  let d=Math.min(s.v*dt,F.available(s));while(d>1e-8&&run){const left=Math.max(0,s.e.len-s.d);if(d<left){s.d+=d;F.advance(s,d);break;}F.advance(s,left);d-=left;s.d=s.e.len;if(F.available(s)<1e-6||!nextRoad())break;}
- const result=F.outcome(s);if(result){run=false;held.clear();s.v=0;s.braking=true;sign=0;$("go").textContent="Od nowa";if(result==="tow"){towAt=null;$("status").textContent="Brak paliwa. Laweta w drodze. Kurs niezaliczony.";}else $("status").textContent="Wygrana! Uzyskano "+F.points(s)+" punktów gry.";}
+ const result=F.outcome(s);if(result){run=false;held.clear();s.v=0;s.braking=true;sign=0;$("go").textContent="Od nowa";if(result==="tow"){towAt=null;$("status").textContent="Brak paliwa. Laweta w drodze. Kurs niezaliczony.";}else{bank+=F.points(s);$("status").textContent="Wygrana! Uzyskano "+F.points(s)+" punktów gry.";}saveAccount();}
  
  }
  function render(){
@@ -223,7 +224,7 @@ function graph(){
   return list.reduce((best,f)=>{const d=Math.hypot(p.x-f.x,p.y-f.y);return !best||d<best.d?{f,d}:best;},null);
  }
  function nearStation(){const n=nearestStation();return state&&state.e.t.highway==="service"&&n&&n.d<=45?n.f:null;}
- function restart(){epoch++;streamBusy=false;net=startNet;loaded=origin?{x:0,y:0}:null;nextRetry=0;reset();}
+ function restart(){if(!accountReady)return;epoch++;streamBusy=false;net=startNet;loaded=origin?{x:0,y:0}:null;nextRetry=0;reset();saveAccount();}
  function toggle(d){sign=sign===d?0:d;signAt=state?.t||0;render()}
  function selectTurn(d){choice=d;render()}
  function down(key,id,m){if(key==="left"||key==="right"){selectTurn(key==="left"?-1:1);return;}if(key==="sl"||key==="sr"){toggle(key==="sl"?-1:1);return;}mode=m;held.set(id,key);}
@@ -231,9 +232,9 @@ function graph(){
  const map={ArrowUp:"gas",ArrowLeft:"left",ArrowRight:"right",Space:"brake",KeyZ:"sl",KeyX:"sr"};
  document.addEventListener("keydown",e=>{if(!run||["INPUT","SELECT","TEXTAREA"].includes(e.target.tagName)||!map[e.code])return;e.preventDefault();if(!e.repeat)down(map[e.code],e.code,"pc")});document.addEventListener("keyup",e=>up(e.code));
  document.querySelectorAll("[data-key]").forEach(b=>{b.addEventListener("touchstart",e=>{e.preventDefault();for(const t of e.changedTouches)down(b.dataset.key,"t"+t.identifier,"touch")},{passive:false});for(const type of ["touchend","touchcancel"])b.addEventListener(type,e=>{e.preventDefault();for(const t of e.changedTouches)up("t"+t.identifier)},{passive:false});b.addEventListener("pointerdown",e=>{if(e.pointerType==="touch")return;e.preventDefault();b.setPointerCapture(e.pointerId);down(b.dataset.key,"p"+e.pointerId,"touch")});for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>up("p"+e.pointerId));});
- $("go").onclick=()=>{if(state){if(state.tow||state.gameWon){restart();return;}run=!run;held.clear();$("go").textContent=run?"Pauza":"Wznów";$("go").blur();}};$("reset").onclick=restart;$("vehicle").onchange=restart;$("zoom").onchange=e=>{zoomLevel=Number(e.target.value);render();};$("tank").onclick=()=>{if(!state)return;if(F.refuel(state,nearStation(),state.v<=.05)){$("status").textContent="Zatankowano do 50 l. Koszt 10 pkt gry.";render();}};$("exam").onchange=e=>{limitShow=!e.target.checked;render()};function practice(long,reserve){activePack=null;epoch++;stream=false;streamBusy=false;origin=null;loaded=null;net=G.training(true);startNet=net;demo=true;longPractice=long;reservePractice=reserve;place="Miasteczko szkoleniowe (fikcyjne)";reset();}
+ $("go").onclick=()=>{if(accountReady&&state){if(state.tow||state.gameWon){restart();return;}run=!run;held.clear();$("go").textContent=run?"Pauza":"Wznów";$("go").blur();if(!run)saveAccount();}};$("reset").onclick=restart;$("vehicle").onchange=restart;$("zoom").onchange=e=>{zoomLevel=Number(e.target.value);render();};$("tank").onclick=()=>{if(!state)return;if(F.refuel(state,nearStation(),state.v<=.05)){$("status").textContent="Zatankowano do 50 l. Koszt 10 pkt gry.";render();saveAccount();}};$("exam").onchange=e=>{limitShow=!e.target.checked;render()};function practice(long,reserve){if(!accountReady)return;activePack=null;epoch++;stream=false;streamBusy=false;origin=null;loaded=null;net=G.training(true);startNet=net;demo=true;longPractice=long;reservePractice=reserve;place="Miasteczko szkoleniowe (fikcyjne)";reset();saveAccount();}
  $("demo").onclick=()=>practice(false,false);$("long-demo").onclick=()=>practice(true,false);$("reserve-demo").onclick=()=>practice(false,true);
- function pause(){run=false;held.clear();$("go").textContent="Wznów"}window.addEventListener("blur",pause);document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
+ function pause(){run=false;held.clear();$("go").textContent="Wznów"}window.addEventListener("blur",()=>{pause();saveAccount()});document.addEventListener("visibilitychange",()=>{if(document.hidden){pause();saveAccount()}});
  function frame(t){if(last&&run){let rem=Math.min(.15,(t-last)/1000);while(rem>0){const d=Math.min(.025,rem);tick(d);rem-=d;}render();maybeStream()}last=t;if(state?.tow){if(towAt===null)towAt=t;render();}requestAnimationFrame(frame)}
  // Self-hosted API: no automatic traffic to shared public OSM services.
  const EXAM_CITIES=[{"id":"boleslawiec","name":"Bolesławiec","region":"dolnoslaskie","examStatus":"listed"},{"id":"glogow","name":"Głogów","region":"dolnoslaskie","examStatus":"listed"},{"id":"jelenia-gora","name":"Jelenia Góra","region":"dolnoslaskie","examStatus":"listed"},{"id":"klodzko","name":"Kłodzko","region":"dolnoslaskie","examStatus":"listed"},{"id":"legnica","name":"Legnica","region":"dolnoslaskie","examStatus":"listed"},{"id":"luban","name":"Lubań","region":"dolnoslaskie","examStatus":"listed"},{"id":"lubin","name":"Lubin","region":"dolnoslaskie","examStatus":"listed"},{"id":"milicz","name":"Milicz","region":"dolnoslaskie","examStatus":"listed"},{"id":"olesnica","name":"Oleśnica","region":"dolnoslaskie","examStatus":"listed"},{"id":"olawa","name":"Oława","region":"dolnoslaskie","examStatus":"listed"},{"id":"swidnica","name":"Świdnica","region":"dolnoslaskie","examStatus":"listed"},{"id":"walbrzych","name":"Wałbrzych","region":"dolnoslaskie","examStatus":"listed"},{"id":"wroclaw","name":"Wrocław","region":"dolnoslaskie","examStatus":"listed"},{"id":"bydgoszcz","name":"Bydgoszcz","region":"kujawsko-pomorskie","examStatus":"listed"},{"id":"grudziadz","name":"Grudziądz","region":"kujawsko-pomorskie","examStatus":"listed"},{"id":"inowroclaw","name":"Inowrocław","region":"kujawsko-pomorskie","examStatus":"listed"},{"id":"torun","name":"Toruń","region":"kujawsko-pomorskie","examStatus":"listed"},{"id":"wloclawek","name":"Włocławek","region":"kujawsko-pomorskie","examStatus":"listed"},{"id":"biala-podlaska","name":"Biała Podlaska","region":"lubelskie","examStatus":"listed"},{"id":"bilgoraj","name":"Biłgoraj","region":"lubelskie","examStatus":"listed"},{"id":"chelm","name":"Chełm","region":"lubelskie","examStatus":"listed"},{"id":"hrubieszow","name":"Hrubieszów","region":"lubelskie","examStatus":"pending_verification"},{"id":"krasnik","name":"Kraśnik","region":"lubelskie","examStatus":"listed"},{"id":"lublin","name":"Lublin","region":"lubelskie","examStatus":"listed"},{"id":"lukow","name":"Łuków","region":"lubelskie","examStatus":"listed"},{"id":"pulawy","name":"Puławy","region":"lubelskie","examStatus":"listed"},{"id":"zamosc","name":"Zamość","region":"lubelskie","examStatus":"listed"},{"id":"gorzow-wielkopolski","name":"Gorzów Wielkopolski","region":"lubuskie","examStatus":"listed"},{"id":"zielona-gora","name":"Zielona Góra","region":"lubuskie","examStatus":"listed"},{"id":"kutno","name":"Kutno","region":"lodzkie","examStatus":"listed"},{"id":"lodz","name":"Łódź","region":"lodzkie","examStatus":"listed"},{"id":"piotrkow-trybunalski","name":"Piotrków Trybunalski","region":"lodzkie","examStatus":"listed"},{"id":"sieradz","name":"Sieradz","region":"lodzkie","examStatus":"listed"},{"id":"skierniewice","name":"Skierniewice","region":"lodzkie","examStatus":"listed"},{"id":"krakow","name":"Kraków","region":"malopolskie","examStatus":"listed"},{"id":"nowy-sacz","name":"Nowy Sącz","region":"malopolskie","examStatus":"listed"},{"id":"nowy-targ","name":"Nowy Targ","region":"malopolskie","examStatus":"listed"},{"id":"oswiecim","name":"Oświęcim","region":"malopolskie","examStatus":"listed"},{"id":"tarnow","name":"Tarnów","region":"malopolskie","examStatus":"listed"},{"id":"ciechanow","name":"Ciechanów","region":"mazowieckie","examStatus":"listed"},{"id":"garwolin","name":"Garwolin","region":"mazowieckie","examStatus":"listed"},{"id":"grojec","name":"Grójec","region":"mazowieckie","examStatus":"listed"},{"id":"kozienice","name":"Kozienice","region":"mazowieckie","examStatus":"listed"},{"id":"mlawa","name":"Mława","region":"mazowieckie","examStatus":"listed"},{"id":"ostroleka","name":"Ostrołęka","region":"mazowieckie","examStatus":"listed"},{"id":"plock","name":"Płock","region":"mazowieckie","examStatus":"listed"},{"id":"radom","name":"Radom","region":"mazowieckie","examStatus":"listed"},{"id":"siedlce","name":"Siedlce","region":"mazowieckie","examStatus":"listed"},{"id":"sochaczew","name":"Sochaczew","region":"mazowieckie","examStatus":"listed"},{"id":"warszawa","name":"Warszawa","region":"mazowieckie","examStatus":"listed"},{"id":"kedzierzyn-kozle","name":"Kędzierzyn-Koźle","region":"opolskie","examStatus":"listed"},{"id":"nysa","name":"Nysa","region":"opolskie","examStatus":"listed"},{"id":"opole","name":"Opole","region":"opolskie","examStatus":"listed"},{"id":"krosno","name":"Krosno","region":"podkarpackie","examStatus":"listed"},{"id":"przemysl","name":"Przemyśl","region":"podkarpackie","examStatus":"listed"},{"id":"rzeszow","name":"Rzeszów","region":"podkarpackie","examStatus":"listed"},{"id":"tarnobrzeg","name":"Tarnobrzeg","region":"podkarpackie","examStatus":"listed"},{"id":"bialystok","name":"Białystok","region":"podlaskie","examStatus":"listed"},{"id":"bielsk-podlaski","name":"Bielsk Podlaski","region":"podlaskie","examStatus":"listed"},{"id":"grajewo","name":"Grajewo","region":"podlaskie","examStatus":"listed"},{"id":"lomza","name":"Łomża","region":"podlaskie","examStatus":"listed"},{"id":"suwalki","name":"Suwałki","region":"podlaskie","examStatus":"listed"},{"id":"chojnice","name":"Chojnice","region":"pomorskie","examStatus":"listed"},{"id":"gdansk","name":"Gdańsk","region":"pomorskie","examStatus":"listed"},{"id":"gdynia","name":"Gdynia","region":"pomorskie","examStatus":"listed"},{"id":"slupsk","name":"Słupsk","region":"pomorskie","examStatus":"listed"},{"id":"bielsko-biala","name":"Bielsko-Biała","region":"slaskie","examStatus":"listed"},{"id":"bytom","name":"Bytom","region":"slaskie","examStatus":"listed"},{"id":"czestochowa","name":"Częstochowa","region":"slaskie","examStatus":"listed"},{"id":"dabrowa-gornicza","name":"Dąbrowa Górnicza","region":"slaskie","examStatus":"listed"},{"id":"jastrzebie-zdroj","name":"Jastrzębie-Zdrój","region":"slaskie","examStatus":"listed"},{"id":"katowice","name":"Katowice","region":"slaskie","examStatus":"listed"},{"id":"rybnik","name":"Rybnik","region":"slaskie","examStatus":"listed"},{"id":"tychy","name":"Tychy","region":"slaskie","examStatus":"listed"},{"id":"zawiercie","name":"Zawiercie","region":"slaskie","examStatus":"listed"},{"id":"kielce","name":"Kielce","region":"swietokrzyskie","examStatus":"listed"},{"id":"ostrowiec-swietokrzyski","name":"Ostrowiec Świętokrzyski","region":"swietokrzyskie","examStatus":"listed"},{"id":"elblag","name":"Elbląg","region":"warminsko-mazurskie","examStatus":"listed"},{"id":"elk","name":"Ełk","region":"warminsko-mazurskie","examStatus":"listed"},{"id":"olsztyn","name":"Olsztyn","region":"warminsko-mazurskie","examStatus":"listed"},{"id":"kalisz","name":"Kalisz","region":"wielkopolskie","examStatus":"listed"},{"id":"konin","name":"Konin","region":"wielkopolskie","examStatus":"listed"},{"id":"leszno","name":"Leszno","region":"wielkopolskie","examStatus":"listed"},{"id":"pila","name":"Piła","region":"wielkopolskie","examStatus":"listed"},{"id":"poznan","name":"Poznań","region":"wielkopolskie","examStatus":"listed"},{"id":"barlinek","name":"Barlinek","region":"zachodniopomorskie","examStatus":"listed"},{"id":"koszalin","name":"Koszalin","region":"zachodniopomorskie","examStatus":"listed"},{"id":"szczecin","name":"Szczecin","region":"zachodniopomorskie","examStatus":"listed"},{"id":"szczecinek","name":"Szczecinek","region":"zachodniopomorskie","examStatus":"listed"}];
@@ -307,6 +308,7 @@ function graph(){
   finally{if(version===epoch)streamBusy=false;}
  }
  $("search").onclick=async()=>{
+  if(!accountReady)return;
   const q=$("query").value.trim();if(q.length<2){$("status").textContent="Wpisz miasto, w którym zdajesz prawo jazdy.";return;}
   const matching=cityMatches(q);
   if(!matching.length){$("status").textContent="Nie znaleziono miasta w katalogu egzaminacyjnym WORD.";return;}
@@ -329,12 +331,68 @@ function graph(){
  };
  $("query").addEventListener("keydown",e=>{if(e.key==="Enter")$("search").click()});
  $("load-found").onclick=async()=>{
+  if(!accountReady)return;
   const f=found[Number($("found").value)];if(!f)return;const lat=Number(f.lat),lon=Number(f.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
   const version=++epoch;pause();const previousPack=activePack;activePack=f.pack||null;$("load-found").disabled=true;$("status").textContent="Wczytuję prawdziwe drogi…";
-  try{const item=await fetchRoads(lat,lon);if(version!==epoch)return;const n=G.build(item,lat,lon);if(!n.edges.length)throw Error("Brak dróg.");origin={lat,lon};net=n;startNet=n;demo=false;reservePractice=false;longPractice=false;place=f.display_name+(f.examStatus==="pending_verification"?" · status egzaminowania wymaga potwierdzenia":" · jazda po wycinku miasta");stream=true;streamBusy=false;loaded={x:0,y:0};nextRetry=0;reset();}
+  try{const item=await fetchRoads(lat,lon);if(version!==epoch)return;const n=G.build(item,lat,lon);if(!n.edges.length)throw Error("Brak dróg.");origin={lat,lon};net=n;startNet=n;demo=false;reservePractice=false;longPractice=false;place=f.display_name+(f.examStatus==="pending_verification"?" · status egzaminowania wymaga potwierdzenia":" · jazda po wycinku miasta");stream=true;streamBusy=false;loaded={x:0,y:0};nextRetry=0;reset();saveAccount();}
   catch(e){if(version===epoch){activePack=previousPack;$("status").textContent="Nie wczytano mapy: "+e.message;}}
   finally{$("load-found").disabled=false;}
  };
  $("import").onchange=async e=>{try{const f=e.target.files[0];if(!f)return;const obj=JSON.parse(await f.text()),nodes=obj.elements.filter(n=>n.type==="node");if(!nodes.length)throw Error("Brak węzłów.");const n=G.build(obj,$("lat").value?Number($("lat").value):nodes[0].lat,$("lon").value?Number($("lon").value):nodes[0].lon);if(!n.edges.length)throw Error("Brak dróg z pełną geometrią.");activePack=null;epoch++;stream=false;streamBusy=false;origin=null;loaded=null;net=n;startNet=n;demo=false;reservePractice=false;longPractice=false;place="Zaimportowana mapa OSM";reset();}catch(err){$("status").textContent="Import nieudany: "+err.message;}};
- reset();void showPacks();requestAnimationFrame(frame);
+ function saveAccount(){
+  if(!embedded||!accountReady||!state||restoring||(!demo&&!origin))return;
+  const s=state;const {e,event,...rest}=s;
+  // Preserve deductions from old incidents even when the displayed event history is capped.
+  const events=s.events.slice(-60),oldPenalty=s.events.slice(0,Math.max(0,s.events.length-60)).reduce((n,e)=>n+(Number(e.roadPenalty)||0),0);
+  const data={...rest,events,v:0,event:null,gameLost:s.gameLost+oldPenalty};
+  const checkpoint={version:1,bank,roundPoints:s.gameWon||s.tow?0:F.points(s),vehicle:Number($("vehicle").value),demo,longPractice,reservePractice,activePack,place,origin,edge:{a:e.a.id,b:e.b.id,way:e.way},position:point(),game:data,zoomLevel};
+  window.parent.postMessage({type:"trenerki-driving-save",mode:"journey",snapshot:checkpoint},window.location.origin);
+ }
+ async function restoreAccount(s){
+  if(restoring||accountReady)return;restoring=true;pause();
+  try{
+   if(s?.version===1&&s.game){
+    const number=(n,lo,hi,fallback=lo)=>Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):fallback;
+    bank=Math.floor(number(s.bank,0,1e9,0));
+    const index=Math.floor(number(s.vehicle,0,R.vehicles.length-1,R.vehicles.findIndex(v=>v.cat==="B")));$("vehicle").value=String(index);
+    demo=s.demo===true;longPractice=!!s.longPractice;reservePractice=!!s.reservePractice;activePack=null;origin=null;stream=false;
+    if(demo){net=G.training(true);startNet=net;loaded=null;place="Miasteczko szkoleniowe (fikcyjne)";}
+    else{
+     if(!s.origin||!Number.isFinite(s.origin.lat)||!Number.isFinite(s.origin.lon)||s.origin.lat<48.9||s.origin.lat>55.1||s.origin.lon<13.8||s.origin.lon>24.3)throw Error("Nieprawidłowy zapis mapy.");
+     origin={lat:s.origin.lat,lon:s.origin.lon};activePack=EXAM_CITIES.some(c=>c.id===s.activePack)?s.activePack:null;const p=s.position;
+     if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))throw Error("Brak zapisanej pozycji.");
+     const coord=ll(p);startNet=G.build(await fetchRoads(origin.lat,origin.lon),origin.lat,origin.lon);net=G.build(await fetchRoads(coord.lat,coord.lon),origin.lat,origin.lon);loaded={x:p.x,y:p.y};stream=true;
+     place=typeof s.place==="string"?s.place.slice(0,150):"Zapisana mapa OSM";
+    }
+    const e=net.edges.find(e=>e.a.id===s.edge?.a&&e.b.id===s.edge?.b&&e.way===s.edge?.way&&!R.access(e.t,veh(),e.rev)?.code);
+    if(!e)throw Error("Zapisany odcinek nie jest dostępny w aktualnej mapie.");
+    reset(e);const g=s.game;
+    state.d=number(g.d,0,e.len);state.t=number(g.t,0,1e8);state.dist=number(g.dist,0,1e9);state.score=number(g.score,0,100,100);
+    state.fuel=number(g.fuel,0,50,50);state.gameLost=number(g.gameLost,0,1e9);state.earned=number(g.earned,0,1e9);state.refuels=number(g.refuels,0,1e6);
+    state.gameWon=g.gameWon===true;state.tow=g.tow===true;state.v=0;state.braking=true;
+    state.events=Array.isArray(g.events)?g.events.filter(x=>x&&typeof x.msg==="string").slice(-60).map(x=>({msg:x.msg.slice(0,200),roadPenalty:number(x.roadPenalty,0,1000)})):[];
+    zoomLevel=number(s.zoomLevel,0,2,1);zoomLevel=Math.floor(zoomLevel);$("zoom").value=String(zoomLevel);
+    $("go").textContent=state.tow||state.gameWon?"Od nowa":"Wznów";
+   }
+   accountReady=true;for(const id of ["go","search","vehicle","reset","demo","long-demo","reserve-demo"]){$(id).disabled=false;}
+   $("status").textContent=s?.version===1?"Wczytano zapisaną jazdę · "+place:place;render();
+  }catch(e){
+   $("status").textContent="Nie udało się odtworzyć jazdy: "+e.message+" Zapis na koncie zachowano. Odśwież stronę.";
+   // Fail closed: do not overwrite the previous saved journey on a failed map restore.
+  }finally{restoring=false;}
+ }
+ reset();void showPacks();
+ if(embedded){
+  for(const id of ["go","search","vehicle","reset","demo","long-demo","reserve-demo"]){$(id).disabled=true;}
+  $("status").textContent="Wczytuję jazdę z konta…";
+  window.addEventListener("message",e=>{
+   if(e.origin!==window.location.origin||e.source!==window.parent||e.data?.mode!=="journey")return;
+   if(e.data.type==="trenerki-driving-restore")void restoreAccount(e.data.snapshot);
+   if(e.data.type==="trenerki-driving-save-now"){pause();saveAccount();}
+  });
+  const readyMessage=()=>window.parent.postMessage({type:"trenerki-driving-ready",mode:"journey"},window.location.origin);
+  readyMessage();const handshake=setInterval(()=>{if(accountReady)clearInterval(handshake);else if(!restoring)readyMessage()},1500);
+  setInterval(()=>{if(run)saveAccount()},10000);
+ }
+ requestAnimationFrame(frame);
 })();</script></body></html>
