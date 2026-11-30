@@ -9,6 +9,7 @@ jobs:
     environment: production
     params:
       prod: true
+      source_maps: false
     hooks:
       after_install_node_modules:
         - name: Prepare same-origin PDF rendering assets for CAD workshop
@@ -91,3 +92,7 @@ jobs:
           run: node --test scripts/test-accounting-lab-navigation.mjs
         - name: Sprawdz kolejnosc nauki i zachowanie postepow
           run: node --test scripts/test-accounting-study-path.mjs
+        - name: Verify driving simulator before production packaging
+          run: node scripts/test-driving-poland.mjs && node scripts/test-driving.mjs
+        - name: Package driving maps and compact game scripts for release
+          run: node scripts/prepare-driving-release.mjs
