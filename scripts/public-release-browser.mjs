@@ -37,7 +37,6 @@ for(const [engine,width,height,touch] of profiles){
   const table=url.pathname.split('/').at(-1);
   if(table==='ta_courses'){
    if(!url.searchParams.get('slug'))return reply([],503);
-   if(state.slug===accounting)return reply([]);
    return reply([{slug:state.slug,title_pl:state.slug===accounting?'Księgowość od podstaw':'AI bez tajemnic',description_pl:'Fikcyjny opis do próby formularza.',category_pl:'Próba',price_grosze:state.slug===accounting?99900:3999}]);
   }
   if(table==='ta_course_previews')return reply([]);
@@ -48,7 +47,7 @@ for(const [engine,width,height,touch] of profiles){
    state.creditCalls++;return reply({ok:true,available_grosze:0});
   }
   if(table==='ta-create-checkout'){
-   state.checkoutCalls++;assert.equal(req.postDataJSON().course_slug,other);
+   state.checkoutCalls++;assert.equal(req.postDataJSON().course_slug,accounting);
    return reply({error:'payments_not_configured'},503);
   }
   if(table==='ta-academy')return reply({ok:true,is_admin:false});
@@ -80,32 +79,30 @@ for(const [engine,width,height,touch] of profiles){
   assert(await page.locator('#anielka-question').isVisible(),'Search remains usable while viewing a course');
   await page.goto(origin+'/academy/index.html');await page.locator('#course-cards .course-card').first().waitFor();
   const card=page.locator('[data-course-id="'+accounting+'"]');
-  const disclosure=card.locator('[data-course-release]');await disclosure.waitFor();assert.match(await disclosure.innerText(),/Zakup niedostępny|zakup niedostępny|Sprzedaż kursu czasowo wstrzymana/);
+  const disclosure=card.locator('[data-course-release]');await disclosure.waitFor();assert.match(await disclosure.innerText(),/wzór testowy/);
   await card.getByRole('link',{name:'Zobacz program →',exact:true}).click();await menu();
-  const firstNotice=page.locator('.hero [data-course-release]');assert.match(await firstNotice.innerText(),/Zakup niedostępny|zakup niedostępny|Sprzedaż kursu czasowo wstrzymana/);
-  assert.equal(await page.locator('a[href="/kup?course='+accounting+'"]').count(),0,'Unavailable accounting course has no purchase links');
-  assert.equal(await page.locator('[data-accounting-purchase-paused][aria-disabled="true"]').count(),2);
+  const firstNotice=page.locator('.hero [data-course-release]');assert.match(await firstNotice.innerText(),/wzór testowy/);
+  assert.equal(await page.getByRole('link',{name:'Kup kurs',exact:true}).getAttribute('href'),'/kup?course='+accounting,'Paid access stays paid');
   await page.getByText('Tak, kwota przelewu zgadza się z sumą faktur.',{exact:true}).click();
   await page.getByText('Sprawdź drugą odpowiedź.',{exact:false}).waitFor();
   await page.getByText('Mam przypuszczenie. Sprawdzę, za co przyszedł przelew.',{exact:true}).click();
   await page.getByText('Bank umie dodawać, ale intencji klienta jeszcze nie czyta.',{exact:false}).waitFor();
   await page.goto(origin+'/academy/kategorie/biznes-i-praca.html');await menu();
-  const category=page.locator('main a[href="/academy/ksiegowosc-od-podstaw.html"]');assert.match(await category.innerText(),/Zakup niedostępny|zakup niedostępny|Sprzedaż kursu czasowo wstrzymana/);
+  const category=page.locator('main a[href="/academy/ksiegowosc-od-podstaw.html"]');assert.match(await category.innerText(),/wzór testowy/);
   await page.goto(origin+'/academy/kursy/autocad-skroty.html');await menu();
   assert.equal(await page.locator('[data-course-release]').count(),0,'Other courses must not receive the accounting notice');
-  await page.goto(origin+'/kup?course='+accounting);
-  await page.getByText('Sprzedaż kursu księgowości jest czasowo wstrzymana. Nie można dokonać płatności.',{exact:true}).waitFor();await menu();
-  assert.equal(await page.getByRole('button',{name:'Przejdź do płatności Stripe →',exact:true}).count(),0);
-  assert.equal(state.checkoutCalls,0);
-  state.slug=other;await page.goto(origin+'/kup?course='+other);await page.getByText('Cena katalogowa:',{exact:false}).waitFor();await menu();
-  assert.equal(await page.getByTestId('course-release-notice').count(),0,'Do not mislabel unrelated courses as provisional');
+  await page.goto(origin+'/kup?course='+accounting);await page.getByTestId('course-release-notice').waitFor();await menu();
+  assert.match(await page.getByTestId('course-release-notice').innerText(),/wzór testowy/);
   const pay=page.getByRole('button',{name:'Przejdź do płatności Stripe →',exact:true});assert.equal(await pay.isEnabled(),false);
-  const consent=page.getByRole('checkbox');assert.equal(await consent.count(),2);
+  const consent=page.getByRole('checkbox');assert.equal(await consent.count(),2,'No added consent or hidden acceptance requirement');
   await consent.nth(0).click();await consent.nth(1).click();assert(await pay.isEnabled());
   await pay.click();await page.getByRole('alert').waitFor();
   const message=await page.getByRole('alert').innerText();assert.match(message,/Nie pobrano pieniędzy/);assert.doesNotMatch(message,/konfiguracj|cztery|LIVE|klucz/);
+  assert.equal(state.checkoutCalls,1);assert.equal(await page.getByTestId('course-release-notice').count(),1);
+  state.slug=other;await page.goto(origin+'/kup?course='+other);await page.getByText('Cena katalogowa:',{exact:false}).waitFor();await menu();
+  assert.equal(await page.getByTestId('course-release-notice').count(),0,'Do not mislabel unrelated courses as provisional');
   assert.deepEqual(errors,[]);assert.equal(state.checkoutCalls,1);checks++;
-  console.log('✓ '+engine+' '+width+'×'+height+': shared menu, unique search, paused accounting sale, working mini-lesson, normal other-course checkout and safe payment error');
+  console.log('✓ '+engine+' '+width+'×'+height+': shared menu, unique search, paid offer, working mini-lesson, release notice before payment and safe payment error');
  }catch(error){console.error(engine,width,page.url());console.error(await page.evaluate(()=>[...document.querySelectorAll('body *')].filter(el=>el.getBoundingClientRect().right>innerWidth+3).slice(0,12).map(el=>({tag:el.tagName,class:el.className,right:el.getBoundingClientRect().right}))));await page.screenshot({path:'/tmp/trenerki-public-release-'+engine+'-'+width+'-error.png',fullPage:true}).catch(()=>{});throw error;}
  finally{await context.close();await browser.close();}
 }
@@ -114,7 +111,7 @@ const browser=await chromium.launch({headless:true,...(process.env.TRENERKI_TEST
 const context=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844}}),page=await context.newPage();
 try{
  await page.goto(origin+'/academy/ksiegowosc-od-podstaw.html');
- assert.match(await page.locator('.hero [data-course-release]').innerText(),/Zakup niedostępny|zakup niedostępny|Sprzedaż kursu czasowo wstrzymana/);
+ assert.match(await page.locator('.hero [data-course-release]').innerText(),/wzór testowy/);
  const nav=page.locator('[data-academy-shortcuts]');await nav.locator('summary').click();
  assert(await nav.getByRole('link',{name:'Moje kursy',exact:true}).isVisible());
  assert.equal(await nav.getByRole('link',{name:'Kursy',exact:true}).getAttribute('href'),'/academy/index.html#kursy');
