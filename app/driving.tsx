@@ -60,6 +60,7 @@ export default function DrivingAccount(){
   };
   window.addEventListener('message',listener);return()=>window.removeEventListener('message',listener);
  },[uid,mode,loading]);
+ function restoreFrame(){if(Platform.OS==='web'&&uid&&!loading)frame.current?.contentWindow?.postMessage({type:'trenerki-driving-restore',mode,snapshot:savedRef.current[mode]},window.location.origin);}
  function save(){if(Platform.OS==='web')frame.current?.contentWindow?.postMessage({type:'trenerki-driving-save-now',mode},window.location.origin);}
  async function changeMode(next:Mode){if(next===mode)return;save();await new Promise(r=>setTimeout(r,250));await pending.current;setMode(next);}
  async function redeem(){
@@ -88,6 +89,6 @@ export default function DrivingAccount(){
    <span role="status" style={{color:'#c2d3df',flexBasis:'100%'}}>{status} · Nagrody tylko za jazdy zweryfikowane przez serwer. W pilotażu punkty treningowe nie są wymienialne.</span>
    {balance>=cost&&<div style={{flexBasis:'100%',display:'flex',gap:6,flexWrap:'wrap'}}><select aria-label="Wybierz darmowy kurs" value={course} onChange={e=>setCourse(e.target.value)}><option value="">Wybierz dowolny płatny kurs</option>{courses.map(c=><option key={c.slug} value={c.slug}>{c.title_pl}</option>)}</select><button disabled={!course||busy} onClick={()=>void redeem()}>Odbierz za 10 000 pkt</button></div>}
   </div>
-  <iframe key={uid+'-'+mode} ref={frame} title="Symulator Driving Academy" src={modePath(mode)+'?account=1'} style={{flex:1,minHeight:0,width:'100%',border:0,background:'#14212d'}} allow="fullscreen"/>
+  <iframe key={uid+'-'+mode} ref={frame} onLoad={restoreFrame} title="Symulator Driving Academy" src={modePath(mode)+'?account=1'} style={{flex:1,minHeight:0,width:'100%',border:0,background:'#14212d'}} allow="fullscreen"/>
  </div>;
 }
