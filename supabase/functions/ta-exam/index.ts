@@ -2,7 +2,7 @@ import {createClient} from 'npm:@supabase/supabase-js@2.86.0';
 import {examAttemptWindow,maxExamQuestions,nextChoice,questionKey,type Choice} from './selection.ts';
 import {examReadiness} from './readiness.mjs';
 import {selectCourseExamBank,examPhaseChoices} from './course-bank.mjs';
-import {accountingExamReadiness,accountingExamBank} from './accounting.mjs';
+import {accountingExamReadiness,accountingAssessmentBank} from './accounting.mjs';
 
 const origins=new Set(['https://trenerki.com','https://www.trenerki.com','https://trenerki-academy.expo.app','https://trenerki.academy','https://www.trenerki.academy']);
 const trim=(v:unknown,n=200)=>typeof v==='string'?v.trim().slice(0,n):'';
@@ -56,7 +56,9 @@ Deno.serve(async(req:Request)=>{
  ]);
  if(enrollmentResult.error||previewResult.error||certResult.error)return json({error:'db_unavailable'},503);
  const enrollment=enrollmentResult.data?.[0],existingCert=certResult.data;
- const requireReal=enrollment?.status==='active'&&previewResult.data?.review_status==='approved';
+ // A TRENERKI accounting diploma attests completion of the educational programme,
+ // not external professional accreditation. Keep editorial review separate.
+ const requireReal=enrollment?.status==='active'&&(slug==='ksiegowosc-od-podstaw'||previewResult.data?.review_status==='approved');
  if(!enrollment&&!existingCert)return json({error:'course_not_owned'},403);
  async function issue(sessionId:string,feedback?:string){
   const {data:certificate,error}=await db.rpc('ta_issue_diploma',{p_user:user!.id,p_session:sessionId});
@@ -113,7 +115,7 @@ Deno.serve(async(req:Request)=>{
    ?[{lesson_no:moduleNo,advanced:moduleNo>=advancedModuleStart,question,question_options:options,correct_option:correct,expected_answer:trim(row.explanation,1100)}]
    :[];
  });
- const legacyBank=accounting?accountingExamBank(lessons):choiceBank(lessons as Lesson[]);
+ const legacyBank=accounting?accountingAssessmentBank():choiceBank(lessons as Lesson[]);
  // Never discard the other 30–63 course lessons just because eight authored
  // exam questions exist. Combine both banks, removing duplicate question stems.
  const seenPrompts=new Set<string>();
@@ -126,7 +128,7 @@ Deno.serve(async(req:Request)=>{
  let {data:session,error:se}=await db.from('ta_exam_sessions').select('*')
  .eq('user_id',user.id).eq('course_slug',slug).eq('status','in_progress').order('created_at',{ascending:false}).limit(1).maybeSingle();
  if(se)return json({error:'db_unavailable'},503);
- if(session&&new Date(session.expires_at).getTime()<Date.now()){
+ if(session&&(new Date(session.expires_at).getTime()<Date.now()||(accounting&&requireReal&&session.is_demo))){
   await db.from('ta_exam_sessions').update({status:'failed',phase:'failed',updated_at:new Date().toISOString()}).eq('id',session.id).eq('status','in_progress');
   session=null;
  }
