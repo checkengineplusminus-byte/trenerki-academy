@@ -19,9 +19,13 @@ function ownAttempt(state,scenario,doc){
     !checkJournalAttempt(scenario,doc.id,a).correct)return null;
  return ownLines(a);
 }
+function eligibleJournal(state,j){
+ if(j.source_type==='manual')return !j.scenario_correction_ref;
+ if(j.source_type==='invoice')return !Object.values(state?.scenario_invoice_links_v1?.links||{}).includes(j.source_id);
+ return false;
+}
 function compatible(state,doc,lines){
- return livePostings(state).filter(j=>j.date===doc.date&&signature(j.lines)===signature(lines)&&
-   (j.source_type==='manual'||j.source_type==='invoice'));
+ return livePostings(state).filter(j=>j.date===doc.date&&signature(j.lines)===signature(lines)&&eligibleJournal(state,j));
 }
 export function inspectOtherSourceLedger(state,rawScenario){
  const scenario=readScenario(rawScenario),saved=records(state,scenario),used=new Set();
@@ -39,7 +43,7 @@ export function inspectOtherSourceLedger(state,rawScenario){
      const j=live.find(j=>j.id===record.journal_id);
      const competing=live.filter(j=>j.source_id===doc.id||j.scenario_other_ref?.doc_id===doc.id);
      if(j&&j.date===doc.date&&signature(j.lines)===signature(attempt)&&
-       ['manual','invoice'].includes(j.source_type)&&competing.every(x=>x.id===j.id)){
+       eligibleJournal(state,j)&&competing.every(x=>x.id===j.id)){
        status='recorded_journal';used.add(j.id);
      }
     }
