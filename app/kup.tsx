@@ -43,8 +43,7 @@ export default function Purchase(){
     supabase.from('ta_course_previews').select('curiosity,scenario,outcome_1,outcome_2,outcome_3,module_titles,editorial_note').eq('course_slug',slug).maybeSingle(),
     supabase.from('ta_enrollments').select('id,status').eq('course_slug',slug).eq('user_id',user.id).eq('status','active').gt('expires_at',new Date().toISOString()).limit(1),
    ]);
-   if(courseResult.error)throw courseResult.error;
-   if(!courseResult.data)throw new Error(accountingCourse?'Sprzedaż kursu księgowości jest czasowo wstrzymana. Nie można dokonać płatności.':'Nie odnaleziono kursu.');
+   if(courseResult.error||!courseResult.data)throw courseResult.error||new Error('Nie odnaleziono kursu.');
    if(previewResult.error)throw previewResult.error;
    if(active){
     setItem(courseResult.data);setPreview(previewResult.data);setEmail(user.email||'');
