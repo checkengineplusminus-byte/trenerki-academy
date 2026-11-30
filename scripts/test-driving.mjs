@@ -54,3 +54,19 @@ for(let i=0;i<E.S.length;i++){
  console.log(E.S[i].name+': '+g.score+'/100');
 }
 console.log('Driving Academy: regression checks and six complete drives passed.');
+
+// Separate control modes: keyboard coasts, touch automatically brakes.
+{
+ const g=E.fresh(0);g.mode='keyboard';g.v=100;E.step(g,{},.05);
+ assert.ok(Math.abs(g.v-99.55)<1e-8&&!g.braking);
+ E.step(g,{gas:true,brake:true},.05);assert.ok(g.braking&&g.v<97);
+}
+{
+ const g=E.fresh(0);g.mode='touch';g.v=100;E.step(g,{},.05);
+ assert.ok(Math.abs(g.v-97.9)<1e-8&&g.braking);
+}
+{
+ const g=E.fresh(4);g.mode='keyboard';E.step(g,{gas:true},.05);const v=g.v;
+ E.signal(g,1);E.step(g,{gas:true,right:true},.05);
+ assert.ok(g.v>v&&g.indicator===1&&E.blink(g));
+}
