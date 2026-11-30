@@ -19,13 +19,18 @@ function ownAttempt(state,scenario,doc){
     !checkJournalAttempt(scenario,doc.id,a).correct)return null;
  return ownLines(a);
 }
-function eligibleJournal(state,j){
- if(j.source_type==='manual')return !j.scenario_correction_ref;
+function eligibleJournal(state,j,doc){
+ // A journal bearing another source ID is never a free candidate even
+ // if the saved source-record map has been lost or edited.
+ const declared=j.scenario_other_ref;
+ if(declared&&(declared.doc_id!==doc.id||declared.kind!==doc.kind))return false;
+ if(j.source_type==='manual')return !j.scenario_correction_ref&&
+  (!/^D(?:0[1-9]|[12][0-9]|3[0-6])$/.test(j.source_id||'')||j.source_id===doc.id);
  if(j.source_type==='invoice')return !Object.values(state?.scenario_invoice_links_v1?.links||{}).includes(j.source_id);
  return false;
 }
 function compatible(state,doc,lines){
- return livePostings(state).filter(j=>j.date===doc.date&&signature(j.lines)===signature(lines)&&eligibleJournal(state,j));
+ return livePostings(state).filter(j=>j.date===doc.date&&signature(j.lines)===signature(lines)&&eligibleJournal(state,j,doc));
 }
 export function inspectOtherSourceLedger(state,rawScenario){
  const scenario=readScenario(rawScenario),saved=records(state,scenario),used=new Set();
@@ -43,7 +48,7 @@ export function inspectOtherSourceLedger(state,rawScenario){
      const j=live.find(j=>j.id===record.journal_id);
      const competing=live.filter(j=>j.source_id===doc.id||j.scenario_other_ref?.doc_id===doc.id);
      if(j&&j.date===doc.date&&signature(j.lines)===signature(attempt)&&
-       eligibleJournal(state,j)&&competing.every(x=>x.id===j.id)){
+       eligibleJournal(state,j,doc)&&competing.every(x=>x.id===j.id)){
        status='recorded_journal';used.add(j.id);
      }
     }
