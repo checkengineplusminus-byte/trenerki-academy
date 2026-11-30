@@ -2531,3 +2531,96 @@ test('Model: zakup zapasu i faktura rozliczająca zaliczkę używają własnych 
  wrong.journals[0].lines[0].account='400';
  assert.equal(inspectScenarioInvoiceBridge(wrong,manifest,'2026-01').passed,false);
 });
+
+
+test('S02: duplicate persisted invoice ID cannot supply a model invoice or its correction',()=>{
+ const {manifest,state,original}=syntheticCorrectionFixture();
+ const invoice=state.invoices.find(i=>i.id===state.scenario_invoice_links_v1.links[original.id]);
+ assert.ok(inspectScenarioInvoiceBridge(state,manifest,'2026-01').verified_doc_ids.includes(original.id));
+ const broken={...state,invoices:[...state.invoices,{...invoice}]};
+ assert.throws(()=>withScenarioInvoiceLink(broken,manifest,original.id,invoice.id));
+ assert.ok(!inspectScenarioInvoiceBridge(broken,manifest,'2026-01').verified_doc_ids.includes(original.id));
+ assert.throws(()=>withScenarioCorrectionJournal(broken,manifest,'D22'),/correction_original_invoice_not_verified/);
+});
+
+test('S03: model D13 needs the exact active D11 bank source before applying an advance',()=>{
+ const scenario={id:'core-v3-firma-demo-2026-01-v1',month:'2026-01',
+  tax_model:'exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending',
+  documents:Array.from({length:36},(_,i)=>({id:'D'+String(i+1).padStart(2,'0'),date:'2026-01-01',
+   title:'Fikcyjny dokument '+(i+1),kind:i===10?'bank_in':i===12?'sale':'formal',
+   amount_pln:i===10?25:i===12?100:0,fictional:true,source_verification:'training_only'}))};
+ const advance=[{account:'130',debit_cents:2500,credit_cents:0},{account:'840',debit_cents:0,credit_cents:2500}];
+ const sale=[{account:'201',debit_cents:10000,credit_cents:0},{account:'700',debit_cents:0,credit_cents:10000},
+  {account:'840',debit_cents:2500,credit_cents:0},{account:'201',debit_cents:0,credit_cents:2500}];
+ scenario.journal_practice_v1={version:1,currency:'PLN',accounts:{130:'Bank',840:'Zaliczki',201:'Klienci',700:'Przychód'},
+  entries:Object.fromEntries(scenario.documents.map(d=>[d.id,{lines:d.id==='D11'?advance:d.id==='D13'?sale:[],explanation:'Fikcyjny wzorzec do testu jednostkowego.'}]))};
+ const invoice=invoiceTotals({id:'TEST-ADV-SALE',kind:'sale',status:'issued',number:'CW/ADV',date:'2026-01-01',
+  lines:[{label:'Usługa szkoleniowa',qty_milli:1000,unit_cents:10000,tax_code:'NP'}]});
+ let state={...EMPTY(),invoices:[invoice]};
+ state=withScenarioInvoiceLink(state,scenario,'D13',invoice.id);
+ for(const [id,kind,lines] of [['D11','bank_in',advance],['D13','sale',sale]]){
+  state=withScenarioAnswer(state,scenario,id,kind);
+  state=withJournalAttempt(state,scenario,id,lines);
+ }
+ assert.throws(()=>withScenarioInvoicePosting(state,scenario,'D13'),/zaliczkę D11/);
+ state={...state,bank:[{id:'D11',date:'2026-01-01',amount_cents:2500,description:'Fikcyjna zaliczka'}]};
+ assert.throws(()=>withScenarioInvoicePosting(state,scenario,'D13'),/zaliczkę D11/);
+ state=withScenarioBankPosting(state,scenario,'D11');
+ const posted=withScenarioInvoicePosting(state,scenario,'D13');
+ assert.equal(inspectScenarioInvoiceBridge(posted,scenario,'2026-01').passed,true);
+ const j=state.journals[0];
+ const reversed={...posted,journals:[...posted.journals,{id:'REV-ADV',status:'posted',reversal_of:j.id,date:j.date,
+  lines:j.lines.map(l=>({...l,debit:l.credit,credit:l.debit}))}]};
+ assert.equal(inspectScenarioInvoiceBridge(reversed,scenario,'2026-01').passed,false);
+ assert.ok(inspectScenarioInvoiceBridge(reversed,scenario,'2026-01').issues.some(i=>i.code==='scenario_invoice_advance_source_missing_or_mismatch'));
+ const wrong=structuredClone(posted);wrong.journals[0].lines[1].account='201';
+ assert.equal(inspectScenarioInvoiceBridge(wrong,scenario,'2026-01').passed,false);
+});
+
+test('S04: storno korekty pozwala ponownie zapisać poprawną próbę bez usunięcia historii',()=>{
+ const {manifest,state}=syntheticCorrectionFixture();
+ const first=withScenarioCorrectionJournal(state,manifest,'D22'),j=first.journals.at(-1);
+ const reversed={...first,journals:[...first.journals,{id:'REV-RETRY-CORR',status:'posted',date:j.date,
+  source_type:'manual',source_id:'',reversal_of:j.id,lines:j.lines.map(l=>({...l,debit:l.credit,credit:l.debit}))}]};
+ assert.equal(inspectScenarioCorrectionBridge(reversed,manifest,'2026-01').passed,false);
+ const retried=withScenarioCorrectionJournal(reversed,manifest,'D22');
+ assert.notEqual(retried.journals.at(-1).id,j.id);
+ assert.equal(retried.journals.length,reversed.journals.length+1);
+ assert.deepEqual(retried.journals.slice(0,-1),reversed.journals);
+ assert.equal(inspectScenarioCorrectionBridge(retried,manifest,'2026-01').passed,true);
+ assert.throws(()=>withScenarioCorrectionJournal(retried,manifest,'D22'),/już zapis/);
+});
+
+test('S04: same date and amounts do not permit reusing a journal assigned to another Dxx',()=>{
+ const manifest={id:'core-v3-firma-demo-2026-01-v1',month:'2026-01',
+  documents:Array.from({length:36},(_,i)=>({id:'D'+String(i+1).padStart(2,'0'),date:'2026-01-01',
+   title:'Fikcyjny dokument '+(i+1),kind:i<2?'warehouse':'formal',amount_pln:i<2?100:0,fictional:true,source_verification:'training_only'}))};
+ const lines=[{account:'310',debit_cents:10000,credit_cents:0},{account:'300',debit_cents:0,credit_cents:10000}];
+ manifest.journal_practice_v1={version:1,currency:'PLN',accounts:{310:'Materiały',300:'Zakup',130:'Bank'},
+  entries:Object.fromEntries(manifest.documents.map(d=>[d.id,{lines:d.kind==='warehouse'?lines:[],explanation:'Fikcyjny wzorzec do testu jednostkowego.'}]))};
+ let state=EMPTY();
+ for(const id of ['D01','D02']){
+  state=withScenarioAnswer(state,manifest,id,'warehouse');state=withJournalAttempt(state,manifest,id,lines);
+ }
+ state=withOtherSourceRecord(state,manifest,'D01');
+ const j=state.journals[0];
+ const lost={...state};delete lost.scenario_other_sources_v1;
+ assert.throws(()=>withOtherSourceRecord(lost,manifest,'D02',{journalId:j.id}),/zgodny, aktywny dekret/);
+ const forged={...lost,scenario_other_sources_v1:{scenario_id:manifest.id,records:{D02:{doc_id:'D02',kind:'warehouse',date:j.date,mode:'journal',journal_id:j.id}}}};
+ assert.equal(inspectOtherSourceLedger(forged,manifest).rows.find(r=>r.doc_id==='D02').status,'needs_source');
+ const own=withOtherSourceRecord(lost,manifest,'D02');
+ assert.equal(own.journals.length,2);
+ assert.notEqual(own.journals[1].id,j.id);
+});
+
+test('S06: reimport rejects already ambiguous stored bank IDs even when one row matches',()=>{
+ const input='id;data;kwota;opis\nD01;2026-01-01;12,00;Fikcyjny przelew\n';
+ const rows=parseBankCSV(input).rows;
+ assert.equal(rows.length,1);
+ assert.equal(parseBankCSV(input,rows).skipped,1);
+ for(const old of [[rows[0],{...rows[0]}],[{...rows[0],amount_cents:1},rows[0]]]){
+  const result=parseBankCSV(input,old);
+  assert.equal(result.rows.length,0);assert.equal(result.skipped,0);
+  assert.equal(result.errors.length,1);assert.match(result.errors[0].message,/powtórzony/);
+ }
+});
