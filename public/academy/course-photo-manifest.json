@@ -48,9 +48,11 @@
     },
     "gpsr": {
       "file": "gpsr.webp",
-      "alt": "Plansza przedmiotowa. Kontrola produktu oraz opakowanie.",
+      "alt": "Ceramiczny kubek, suwmiarka, opakowania oraz lista kontroli bezpieczeństwa produktu",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "bdo": {
       "file": "bdo.webp",
@@ -66,9 +68,11 @@
     },
     "kgw": {
       "file": "kgw.webp",
-      "alt": "Plansza przedmiotowa. Fundusze koła oraz dokument.",
+      "alt": "Wiejski dom kultury, przetwory, dokumentacja rozliczeń i kalkulator na drewnianym stole",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "festyn": {
       "file": "festyn.webp",
