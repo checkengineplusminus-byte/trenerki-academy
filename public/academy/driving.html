@@ -1,6 +1,6 @@
 <!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Trenerki Driving Academy — plac szkoleniowy</title><style>
 *{box-sizing:border-box}body{margin:0;background:#101a25;color:#eaf0f4;font:15px system-ui,sans-serif}main{max-width:1150px;margin:auto;padding:16px}header{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:21px;margin:0}h2{font-size:18px;margin:0 0 6px}p{margin:6px 0;line-height:1.5}small,.muted{font-size:12px;color:#b6c7d2}a{color:#f4cc7b}select,button{font:inherit;color:#eef4f8;background:#253747;border:1px solid #486070;border-radius:9px;min-height:44px;padding:8px 12px}button{cursor:pointer;touch-action:none;user-select:none}button.held,button[aria-pressed=true]{background:#bb9144;color:#121c26}select{width:100%;margin:12px 0}.layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:12px}.panel{background:#192837;border:1px solid #304458;border-radius:12px;padding:12px}.hud{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}.hud div{background:#263a4a;padding:8px;border-radius:8px}.hud span{display:block;font-size:21px;font-variant-numeric:tabular-nums}canvas{display:block;width:100%;aspect-ratio:5/4;max-height:60vh;object-fit:contain;background:#68976e;border-radius:8px}.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,.8fr);grid-template-rows:58px 48px;gap:7px;margin-top:10px;touch-action:none}.controls button{min-width:0;min-height:44px;padding:6px 3px;font-size:14px;font-weight:700;touch-action:none}.controls .gas{grid-row:1/3;background:#28594a;border-color:#559c7b;font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}.controls .gas small{font-size:11px;color:#d7e9de;font-weight:400}.controls .gas.held{background:#6dce90;color:#12271c}.controls .gas.held small{color:#12271c}.controls .turn-signal{color:#ffae3b;border-color:#b97b2c;background:#382d20}.controls .turn-signal[aria-pressed=true]{color:#ffb640;background:#58401f;border-color:#df982e}.controls .turn-signal.flash{color:#221608;background:#ffae32;border-color:#ffd492;box-shadow:0 0 14px #ffad3666}.brake-state{margin-top:7px;font-size:12px;color:#b6c7d2}.brake-state.active{color:#ff8179}.actions button[data-control=reverse]{touch-action:none}.actions{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.actions button:first-child{background:#d4ad63;color:#15232b}.feedback{min-height:65px;padding:9px;background:#233849;border-radius:9px}#events{padding-left:21px;margin:8px 0;font-size:13px;line-height:1.5}#events li{margin-bottom:7px;color:#ffd2c6}#result{color:#f4cd80;font-size:18px;margin:8px 0}footer{margin-top:12px;font-size:12px;color:#aebdcb;line-height:1.5}@media(max-width:720px){main{padding:9px}.layout{display:flex;flex-direction:column}.hud span{font-size:19px}canvas{max-height:46vh}.controls button{min-height:46px}.panel{padding:9px}}
-</style></head><body><main><header><div><small>TRENERKI ACADEMY / KATEGORIA B</small><h1>Driving Academy</h1></div><small id="completed"></small></header><select id="levels" aria-label="Wybierz ćwiczenie"></select><div class="layout"><section class="panel"><div class="hud"><div><small>Punkty</small><span id="score">100</span></div><div><small>km/h</small><span id="kmh">0</span></div><div><small>Limit km/h</small><span id="limit">50</span></div><div><small>Czas</small><span id="clock">0 s</span></div></div><canvas id="map" width="1000" height="800" aria-label="Wirtualna mapa szkoleniowa 2D"></canvas><div class="controls" aria-label="Sterowanie dwoma kciukami"><button class="gas" data-control="gas" aria-label="Przytrzymaj gaz, puść aby zahamować">▲ GAZ<small>Puść = hamuj</small></button><button data-control="left" aria-label="Skręć w lewo">← LEWO</button><button data-control="right" aria-label="Skręć w prawo">PRAWO →</button><button id="leftsignal" class="turn-signal" aria-label="Lewy kierunkowskaz" aria-pressed="false">◀ KIER.</button><button id="rightsignal" class="turn-signal" aria-label="Prawy kierunkowskaz" aria-pressed="false">KIER. ▶</button></div><div id="brake-state" class="brake-state">● STOP — puść gaz, aby hamować</div><div class="actions"><button id="start">Rozpocznij jazdę</button><button data-control="reverse">R Cofanie</button><button id="reset">Od nowa</button><button id="next">Następny poziom</button></div><small>Lewy kciuk: gaz. Prawy: skręt i kierunkowskazy. Kierunkowskaz włączasz i wyłączasz dotknięciem. Komputer: WASD lub strzałki, Q/E kierunkowskazy, R cofanie. S/↓ hamowanie awaryjne.</small></section><aside class="panel"><small>INSTRUKTOR / ZADANIE</small><h2 id="title"></h2><p id="task"></p><div class="feedback"><small>Podstawa prawna ćwiczenia</small><p id="law"></p></div><div id="result" aria-live="polite"></div><h2 style="margin-top:18px">Błędy podczas jazdy</h2><p class="muted">Start: 100 pkt. Zaliczenie: minimum 80 i brak błędów krytycznych. Każdy typ błędu jest w tej wersji naliczany raz na ćwiczenie. Ocena prędkości ma techniczną tolerancję 1 km/h i 0,5 s, nie jest to prawne przyzwolenie na przekraczanie limitu.</p><ul id="events" aria-live="polite"></ul></aside></div><footer>Wersja pilotażowa 0.3 · autorska fikcyjna mapa, uproszczona fizyka i szkoleniowa punktacja. Nie jest oficjalnym egzaminem WORD. Nie zastępuje kursu i jazd z instruktorem. Źródła: <a href="https://eli.gov.pl/eli/DU/1997/602/ogl">Prawo o ruchu drogowym</a> · <a href="https://eli.gov.pl/eli/DU/2019/2310/ogl">znaki i sygnały</a>. Weryfikacja instruktorska przed użyciem jako pełnego kursu. Wyniki zapisują się lokalnie w przeglądarce.</footer></main><script>function makeEngine(){
+</style></head><body><main><header><div><small>TRENERKI ACADEMY / KATEGORIA B</small><h1>Driving Academy</h1></div><small id="completed"></small></header><select id="levels" aria-label="Wybierz ćwiczenie"></select><div class="layout"><section class="panel"><div class="hud"><div><small>Punkty</small><span id="score">100</span></div><div><small>km/h</small><span id="kmh">0</span></div><div><small>Limit km/h</small><span id="limit">50</span></div><div><small>Czas</small><span id="clock">0 s</span></div></div><canvas id="map" width="1000" height="800" aria-label="Wirtualna mapa szkoleniowa 2D"></canvas><div class="controls" aria-label="Sterowanie dwoma kciukami"><button class="gas" data-control="gas" aria-label="Przytrzymaj gaz, puść aby zahamować">▲ GAZ<small>Puść = hamuj</small></button><button data-control="left" aria-label="Skręć w lewo">← LEWO</button><button data-control="right" aria-label="Skręć w prawo">PRAWO →</button><button id="leftsignal" class="turn-signal" aria-label="Lewy kierunkowskaz" aria-pressed="false">◀ KIER.</button><button id="rightsignal" class="turn-signal" aria-label="Prawy kierunkowskaz" aria-pressed="false">KIER. ▶</button></div><div id="brake-state" class="brake-state">● STOP — puść gaz, aby hamować</div><div class="actions"><button id="start">Rozpocznij jazdę</button><button data-control="reverse">R Cofanie</button><button id="reset">Od nowa</button><button id="next">Następny poziom</button></div><small>Lewy kciuk: gaz. Prawy: skręt i kierunkowskazy. Kierunkowskaz włączasz i wyłączasz dotknięciem. Komputer: WASD lub strzałki, Q/E kierunkowskazy, R cofanie. S/↓ hamowanie awaryjne.</small></section><aside class="panel"><small>INSTRUKTOR / ZADANIE</small><h2 id="title"></h2><p id="task"></p><div class="feedback"><small>Podstawa prawna ćwiczenia</small><p id="law"></p></div><div id="result" aria-live="polite"></div><h2 style="margin-top:18px">Błędy podczas jazdy</h2><p class="muted">Start: 100 pkt. Zaliczenie: minimum 80 i brak błędów krytycznych. Każdy typ błędu jest w tej wersji naliczany raz na ćwiczenie. Ocena prędkości ma techniczną tolerancję 1 km/h i 0,5 s, nie jest to prawne przyzwolenie na przekraczanie limitu.</p><ul id="events" aria-live="polite"></ul></aside></div><footer>Wersja pilotażowa 0.4 · autorska fikcyjna mapa, uproszczona fizyka i szkoleniowa punktacja. Nie jest oficjalnym egzaminem WORD. Nie zastępuje kursu i jazd z instruktorem. Źródła: <a href="https://eli.gov.pl/eli/DU/1997/602/ogl">Prawo o ruchu drogowym</a> · <a href="https://eli.gov.pl/eli/DU/2019/2310/ogl">znaki i sygnały</a>. Weryfikacja instruktorska przed użyciem jako pełnego kursu. Wyniki zapisują się lokalnie w przeglądarce.</footer></main><script>function makeEngine(){
  const S=[
   {id:"stop",name:"STOP",task:"Jedź prosto. Zatrzymaj pojazd przed linią P-12, upewnij się, że droga jest wolna, następnie rusz.",limit:50,law:"§ 21 rozporządzenia o znakach i sygnałach drogowych"},
   {id:"lights",name:"Sygnalizacja S-1",task:"Jedź prosto. Obserwuj światła, zatrzymaj się na czerwonym i rusz dopiero na zielonym.",limit:50,law:"§ 95 rozporządzenia o znakach i sygnałach drogowych"},
@@ -15,11 +15,48 @@
  const light=t=>t%30<8?"red":t%30<9?"redyellow":t%30<24?"green":t%30<27?"yellow":"red";
  const front=g=>({x:g.x+15*Math.cos(g.a),y:g.y+15*Math.sin(g.a)});
  const road=(x,y)=> (x>=455&&x<=545)||(y>=280&&y<=370);
- function fresh(i){return {i,x:523,y:730,a:-Math.PI/2,v:0,t:0,score:100,critical:false,done:false,pass:false,events:[],flags:{},indicator:0,signalAt:null,braking:false,stopped:false,entered:false,turnChecked:false,over:0,wrong:0,actorTime:null,actor:null,yellowOK:false,prevLight:light(0),dist:0};}
+ function fresh(i){const g={i,x:523,y:730,a:-Math.PI/2,v:0,t:0,score:100,critical:false,done:false,pass:false,events:[],flags:{},indicator:0,signalAt:null,braking:false,stopped:false,entered:false,turnChecked:false,over:0,wrong:0,actorTime:null,actor:null,traffic:[],yellowOK:false,prevLight:light(0),dist:0};g.actor=actors(g);g.traffic=ambient(g);return g;}
  function fault(g,key,points,msg,law,critical=false){if(g.flags[key])return;g.flags[key]=true;g.score=Math.max(0,g.score-points);g.critical||=critical;g.events.push({key,points,msg,law,t:g.t});}
  function signal(g,dir){if(g.done)return;g.indicator=g.indicator===dir?0:dir;g.signalAt=g.indicator?g.t:null;}
  function finish(g){g.done=true;g.pass=g.score>=80&&!g.critical&&g.entered;g.v=0;g.braking=true;}
- function actors(g){const id=S[g.i].id;if(!["ped","priority"].includes(id))return null;if(g.actorTime===null&&g.y<600)g.actorTime=g.t;const t=g.actorTime===null?0:g.t-g.actorTime;return id==="ped"?{x:565-32*t,y:404,active:g.actorTime!==null&&t<4.3,ped:true}:{x:780-82*t,y:302,active:g.actorTime!==null&&t<7.1,ped:false};}
+ function actors(g){
+  const id=S[g.i].id;
+  if(id==="ped"){
+   // The pedestrian approaches on the sidewalk, then crosses when the learner is nearby.
+   if(g.actorTime===null&&g.y<570)g.actorTime=g.t;
+   const t=g.actorTime===null?-1:Math.max(0,g.t-g.actorTime);
+   const x=t<0?Math.max(559,603-16*g.t):Math.max(427,559-22*t);
+   return {x,y:404,active:true,ped:true,entering:t>=0&&x>545,crossing:t>=0&&x>=444&&x<=559,walking:x>427&&(t>=0||x>559)};
+  }
+  if(id==="priority"||id==="stop"){
+   if(g.actorTime===null&&g.y<550)g.actorTime=g.t;
+   const t=g.actorTime===null?-1:Math.max(0,g.t-g.actorTime);
+   return {x:t<0?Math.max(665,790-28*g.t):Math.max(-30,665-72*t),y:302,active:true,ped:false,a:Math.PI, color:"#e6b348",moving:t>=0||g.t<4.47};
+  }
+  if(id==="lights"){
+   // Cross traffic enters only in the opening part of the opposing red phase.
+   const cycle=Math.floor(g.t/30),t=g.t-cycle*30;
+   const x=t<=7?Math.max(120,800-98*t):120;
+   return {x,y:302,active:true,ped:false,a:Math.PI,color:"#e6b348",moving:t<7};
+  }
+  return null;
+ }
+ function ambient(g){
+  const t=g.t, id=S[g.i].id;
+  const sideWalk=(x,y,dir,offset)=>{const p=(t*13+offset)%320;return {x,y:y+dir*(p<=160?p:320-p),ped:true,active:true,walking:true,color:"#a8b9e1"};};
+  const out=[sideWalk(444,545,1,24),sideWalk(556,145,1,42)];
+  // Opposite-direction vehicle stays on its own lane. It stops at the north signal when needed.
+  let y=g.traffic[2]?.y??70, dt=Math.max(0,t-(g.traffic[2]?.at??t));
+  const stopNorth=id==="lights"&&light(t)!=="green"&&y<265;
+  const stopPed=id==="ped"&&g.actor?.crossing&&y<380;
+  const stopLine=stopNorth?223:stopPed?362:Infinity;
+  y=Math.min(850,y+47*dt);
+  if(Number.isFinite(stopLine)&&g.traffic[2]?.y<=stopLine)y=Math.min(y,stopLine);
+  if(y>820)y=-30;
+  out.push({x:477,y,a:Math.PI/2,ped:false,active:true,color:"#77b9df",at:t});
+
+  return out;
+ }
  function blink(g){return g.indicator!==0&&g.signalAt!==null&&((Math.max(0,g.t-g.signalAt)%0.8)<0.4);}
  function step(g,k,dt){
   if(g.done)return;dt=clamp(dt,0,.05);const s=S[g.i],f0=front(g),oldA=g.a;g.t+=dt;
@@ -37,7 +74,7 @@
   const steer=(k.right?1:0)-(k.left?1:0);
   if(Math.abs(g.v)>.2)g.a+=steer*Math.sign(g.v)*Math.min(1.7,Math.abs(g.v)/33)*dt;
   g.x+=Math.cos(g.a)*g.v*dt;g.y+=Math.sin(g.a)*g.v*dt;g.dist+=Math.abs(g.v)*dt/scale;
-  g.actor=actors(g);const f=front(g),kmh=speed(g);
+  g.actor=actors(g);g.traffic=ambient(g);const f=front(g),kmh=speed(g);
   if(kmh>s.limit+1)g.over+=dt;else g.over=0;
   if(g.over>.5)fault(g,"speed",5,"Przekroczenie ograniczenia "+s.limit+" km/h. Zwolnij do dopuszczalnej prędkości.","B-33 / art. 19–20 PoRD");
   const wrongNorth=g.y>390||g.y<260;const wrongEast=g.x>560&&g.y>=280&&g.y<325&&Math.cos(g.a)>.6; if(g.v>10&&((wrongNorth&&g.x>=455&&g.x<499&&Math.sin(g.a)<-.6)||wrongEast))g.wrong+=dt;else g.wrong=0;if(g.wrong>.6)fault(g,"wronglane",25,"Jazda lewą stroną jezdni w tym ćwiczeniu. Wróć na prawy pas.","Art. 16 ust. 1 i 4 PoRD",true);
@@ -51,20 +88,19 @@
    g.entered=true;
    if(s.id==="stop"&&!g.stopped)fault(g,"stop",20,"Nie zatrzymałeś pojazdu przed linią STOP. Samo zwolnienie nie wystarcza.",s.law,true);
    if(s.id==="lights"&&(phase==="red"||phase==="redyellow"||(phase==="yellow"&&!g.yellowOK)))fault(g,"light",30,"Wjazd przy sygnale zabraniającym wjazdu. Zatrzymaj się przed linią.",s.law,true);
-   if(s.id==="ped"&&g.actor?.active&&g.actor.x>454&&g.actor.x<570)fault(g,"ped",40,"Wjazd na przejście w czasie tego ćwiczenia, gdy pieszy wchodzi lub przechodzi. Ustąp mu pierwszeństwa.",s.law,true);
+   if(s.id==="ped"&&g.actor?.crossing)fault(g,"ped",40,"Wjazd na przejście w czasie tego ćwiczenia, gdy pieszy wchodzi lub przechodzi. Ustąp mu pierwszeństwa.",s.law,true);
    
   }
-  if(s.id==="priority"&&g.actor?.active&&f.y<325&&g.y+15>280&&g.actor.x>g.x-20){
-   const arrival=(g.actor.x-g.x-25)/82,clear=(g.y+15-280)/Math.max(10,-Math.sin(g.a)*g.v);
+  if((s.id==="priority"||s.id==="stop")&&g.actor?.active&&f.y<325&&g.y+15>280&&g.actor.x>g.x-20){
+   const arrival=(g.actor.x-g.x-25)/72,clear=(g.y+15-280)/Math.max(10,-Math.sin(g.a)*g.v);
    if(arrival<clear+.35)fault(g,"priority",25,"Wjazd w strefę konfliktu z pojazdem z prawej. W tym ćwiczeniu jego tor został zablokowany. Poczekaj, aż przejedzie.",s.law,true);
   }
   if(s.id==="turn"&&!g.turnChecked&&g.y<395&&g.y>275&&g.a>-.9&&oldA<=-.9){
    g.turnChecked=true;
    if(g.indicator!==1||g.signalAt===null||g.t-g.signalAt<.7)fault(g,"indicator",5,"Skręt bez odpowiednio wczesnego prawego kierunkowskazu.",s.law);
   }
-  if(g.actor?.active&&Math.hypot(g.x-g.actor.x,g.y-g.actor.y)<(g.actor.ped?17:27)){
-   fault(g,"collision",100,g.actor.ped?"Doszło do kontaktu z pieszym.":"Doszło do kolizji z samochodem.","Ocena szkoleniowa: bezpieczeństwo",true);finish(g);return;
-  }
+  const collision=[g.actor,...g.traffic].find(a=>a?.active&&Math.hypot(g.x-a.x,g.y-a.y)<(a.ped?17:23));
+  if(collision){fault(g,"collision",100,collision.ped?"Doszło do kontaktu z pieszym.":"Doszło do kolizji z samochodem.","Ocena szkoleniowa: bezpieczeństwo",true);finish(g);return;}
   if(s.id==="turn"&&g.x>910&&g.y>=325&&g.y<=370&&g.turnChecked){finish(g);return;}
   if(s.id!=="turn"&&g.y<65&&g.x>=500&&g.x<=545){finish(g);return;}
   if((s.id==="turn"&&g.y<65)||(s.id!=="turn"&&g.x>910)){fault(g,"route",25,"Wybrano niewłaściwy kierunek przejazdu.","Ocena szkoleniowa: wykonanie zadania",true);finish(g);}
@@ -73,10 +109,13 @@
 }
 (function browser(){
  const E=makeEngine(),$=id=>document.getElementById(id),c=$("map"),ctx=c.getContext("2d");
- let g=E.fresh(0),keys={},running=false,last=0,progress={},persist=true;
+ let g=E.fresh(0),keys={},running=false,last=0,progress={},persist=true;const held=new Map();
  try{progress=JSON.parse(localStorage.getItem("trenerki-driving-02")||"{}")||{}}catch(e){persist=false;}
  function store(){try{localStorage.setItem("trenerki-driving-02",JSON.stringify(progress))}catch(e){persist=false;}}
- function clearControls(){keys={};document.querySelectorAll("[data-control].held").forEach(b=>b.classList.remove("held"));}
+ function rebuildKeys(){keys={};for(const key of held.values())keys[key]=true;document.querySelectorAll("[data-control]").forEach(b=>b.classList.toggle("held",!!keys[b.dataset.control]));}
+ function hold(id,key){if(!running)return;held.set(id,key);rebuildKeys();}
+ function release(id){held.delete(id);rebuildKeys();}
+ function clearControls(){held.clear();rebuildKeys();}
  function select(i){g=E.fresh(i);clearControls();running=false;last=0;$("title").textContent=E.S[i].name;$("task").textContent=E.S[i].task;$("law").textContent=E.S[i].law;$("events").replaceChildren();$("start").textContent="Rozpocznij jazdę";$("result").textContent="";$("levels").value=String(i);update();draw();}
  function start(){if(g.done){select(g.i);}running=!running;clearControls();$("start").textContent=running?"Pauza":"Wznów jazdę";}
  function update(){
@@ -112,14 +151,36 @@
   if(s.limit===30)sign(566,760,"30");
   txt("ul. Szkoleniowa",610,757,14,"#213a32");txt("ul. Praktyczna",175,258,14,"#213a32");
   if(s.id==="turn"){rect(904,326,26,44,"#418b69");txt("META",917,319,13);}else{rect(501,45,43,28,"#418b69");txt("META",523,40,13);}
-  if(g.actor?.active){if(g.actor.ped){ctx.fillStyle="#ffd9ae";ctx.beginPath();ctx.arc(g.actor.x,g.actor.y,5,0,Math.PI*2);ctx.fill();line(g.actor.x,g.actor.y+5,g.actor.x,g.actor.y+13,"#304e90",7);}else car(g.actor.x,g.actor.y,Math.PI,"#e6b348");}
+  for(const a of [...g.traffic,g.actor].filter(a=>a?.active)){
+   if(a.ped){
+    const important=a===g.actor;
+    if(important){ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(a.x,a.y,15,0,Math.PI*2);ctx.stroke();}
+    const stride=a.walking?Math.sin(g.t*9)*4:0;
+    line(a.x-3,a.y+3,a.x-4+stride,a.y+12,"#172735",4);
+    line(a.x+3,a.y+3,a.x+4-stride,a.y+12,"#172735",4);
+    rect(a.x-5,a.y-3,10,10,important?"#ff923d":"#5894c6");ctx.fillStyle="#ffe0b5";ctx.beginPath();ctx.arc(a.x,a.y-7,5.5,0,Math.PI*2);ctx.fill();
+    if(important){rect(a.x-30,a.y-36,60,17,"#172735");txt("PIESZY",a.x,a.y-23,13);}
+   }else{car(a.x,a.y,a.a??Math.PI,a.color??"#e6b348");if(a===g.actor&&a.x>=20&&a.x<=980){rect(a.x-36,a.y-31,72,17,"#172735");txt("POJAZD",a.x,a.y-18,13);}}
+  }
   car(g.x,g.y,g.a,"#f0f5fa",true);
  }
  const keymap={ArrowUp:"gas",w:"gas",ArrowDown:"brake",s:"brake",ArrowLeft:"left",a:"left",ArrowRight:"right",d:"right",r:"reverse"};
- document.addEventListener("keydown",e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;if(keymap[k]&&e.target.tagName!=="SELECT"&&running){e.preventDefault();keys[keymap[k]]=true;}if(!e.repeat&&running&&e.target.tagName!=="SELECT"){if(k==="q")E.signal(g,-1);if(k==="e")E.signal(g,1);}});
- document.addEventListener("keyup",e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;if(keymap[k])keys[keymap[k]]=false});
- document.querySelectorAll("[data-control]").forEach(b=>{const k=b.dataset.control;b.addEventListener("pointerdown",e=>{if(!running)return;e.preventDefault();b.setPointerCapture(e.pointerId);keys[k]=true;b.classList.add("held")});for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,()=>{keys[k]=false;b.classList.remove("held")});});
- $("leftsignal").onclick=()=>{E.signal(g,-1);update();draw();};$("rightsignal").onclick=()=>{E.signal(g,1);update();draw();};$("start").onclick=start;$("reset").onclick=()=>select(g.i);$("levels").onchange=e=>select(Number(e.target.value));$("next").onclick=()=>select((g.i+1)%E.S.length);
+ document.addEventListener("keydown",e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;if(keymap[k]&&e.target.tagName!=="SELECT"&&running){e.preventDefault();hold("key:"+k,keymap[k]);}if(!e.repeat&&running&&e.target.tagName!=="SELECT"){if(k==="q")E.signal(g,-1);if(k==="e")E.signal(g,1);}});
+ document.addEventListener("keyup",e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;if(keymap[k])release("key:"+k);});
+ document.querySelectorAll("[data-control]").forEach(b=>{
+  const key=b.dataset.control;
+  b.addEventListener("touchstart",e=>{e.preventDefault();for(const t of e.changedTouches)hold("touch:"+t.identifier,key);},{passive:false});
+  for(const type of ["touchend","touchcancel"])b.addEventListener(type,e=>{e.preventDefault();for(const t of e.changedTouches)release("touch:"+t.identifier);},{passive:false});
+  b.addEventListener("pointerdown",e=>{if(e.pointerType==="touch")return;e.preventDefault();if(!running)return;b.setPointerCapture(e.pointerId);hold("ptr:"+e.pointerId,key);});
+  for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>{if(e.pointerType!=="touch")release("ptr:"+e.pointerId);});
+ });
+ for(const [id,dir] of [["leftsignal",-1],["rightsignal",1]]){
+  const b=$(id),toggle=()=>{E.signal(g,dir);update();draw();};
+  b.addEventListener("touchstart",e=>{e.preventDefault();if(running)toggle();},{passive:false});
+  b.addEventListener("pointerdown",e=>{if(e.pointerType==="touch")return;e.preventDefault();if(running)toggle();});
+  b.addEventListener("keydown",e=>{if((e.key===" "||e.key==="Enter")&&!e.repeat){e.preventDefault();if(running)toggle();}});
+ }
+ $("start").onclick=start;$("reset").onclick=()=>select(g.i);$("levels").onchange=e=>select(Number(e.target.value));$("next").onclick=()=>select((g.i+1)%E.S.length);
  function pause(){clearControls();if(running){running=false;$("start").textContent="Wznów jazdę";}}
  window.addEventListener("blur",pause);document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
  function frame(t){if(running&&last){let left=Math.min(.15,(t-last)/1000);while(left>0){const d=Math.min(.025,left);E.step(g,keys,d);left-=d;}update();}last=t;draw();requestAnimationFrame(frame);}
