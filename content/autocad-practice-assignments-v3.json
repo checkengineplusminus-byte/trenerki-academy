@@ -118,7 +118,7 @@
         "500,0"
       ],
       "task": "Porównaj geometrię modelu z widokiem dokumentu. LINE → 0,0 → 500,0 → Enter.",
-      "expected": "Odcinek 500 mm; Skala rzutni 1:25. Zawartość każdej wersji musi odpowiadać tej samej rewizji.",
+      "expected": "Odcinek 500 mm; rzutnia 1:25; pomiar po powrocie do Model 500 mm. W Autodesk osobno porównaj zapis DWG, DXF i PDF.",
       "commonMistake": "Nigdy nie podmieniaj wyłącznie końcówki .PDF na .DWG. Zapisz dane ponownie właściwą funkcją i otwórz wynik innym programem do kontroli.",
       "verification": "Kontrola rzeczywistej geometrii i wykonanych czynności, nie tylko rozmiaru pojedynczego obiektu.",
       "targetKind": "line",
@@ -132,7 +132,7 @@
       "maxMinutes": 15,
       "steps": [
         "LINE → 0,0 → 500,0 → Enter.",
-        "Otwórz Layout i ustaw skalę 1:25. Zobacz, że model pozostaje 500 mm.",
+        "Otwórz Layout i ustaw skalę 1:25. Wróć do Model i zmierz odcinek komendą DIST: 0,0 → 500,0.",
         "W Autodesk zapisz DWG jako rewizja A, eksportuj PDF i DXF; otwórz każdy plik."
       ],
       "checks": [
@@ -145,6 +145,10 @@
         {
           "event": "layout:25",
           "label": "Skala rzutni 1:25"
+        },
+        {
+          "event": "dist:500",
+          "label": "Pomiar po zmianie skali: 500 mm"
         }
       ]
     },
@@ -171,7 +175,7 @@
       "maxMinutes": 15,
       "steps": [
         "LINE → 0,0. Wskaż kierunek w prawo, wpisz 4000 i Enter, potem pusty Enter.",
-        "DIST → 0,0 → 4000,0.",
+        "Uruchom DIST → 0,0 → 4000,0. Sprawdź odczyt: dokładnie 4000 mm.",
         "Odczytaj długość i jednostkę w Properties."
       ],
       "checks": [
