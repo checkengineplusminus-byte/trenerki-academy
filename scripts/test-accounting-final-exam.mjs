@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {accountingExamReadiness,accountingExamBank} from '../supabase/functions/ta-exam/accounting.mjs';
+import {accountingExamReadiness,accountingExamBank,accountingAssessmentBank} from '../supabase/functions/ta-exam/accounting.mjs';
 import {examPhaseChoices} from '../supabase/functions/ta-exam/course-bank.mjs';
 import {SCENARIO_ID,withScenarioAnswer,withBankExercise,withJournalAttempt} from '../src/accounting/simulator-core.js';
 
@@ -86,4 +86,21 @@ test('practice questions span new sections and final questions come from the fin
  for(const phase of ['final','extra']){
   assert(examPhaseChoices('ksiegowosc-od-podstaw',bank,[],phase).every(row=>row.lesson_no>=90));
  }
+});
+
+test('Independent assessment covers ten sections, 138 unique prompts and 30 final choices',()=>{
+ const bank=accountingAssessmentBank();
+ assert.equal(bank.length,138);assert.equal(new Set(bank.map(q=>q.question)).size,138);
+ assert.equal(bank.filter(q=>q.advanced).length,30);
+ for(let section=0;section<10;section++)assert(bank.filter(q=>Math.floor(q.lesson_no/10)===section).length>=12);
+ for(const q of bank){
+  assert.equal(q.question_options.length,4);
+  assert.equal(new Set(q.question_options).size,4);
+  assert(q.expected_answer.startsWith(q.question_options[q.correct_option]));
+ }
+ const practiced=new Set(accountingExamBank(materials).map(q=>q.question));
+ assert(bank.every(q=>!practiced.has(q.question)));
+ const h=[{lesson_no:2},{lesson_no:12}];
+ assert(examPhaseChoices('ksiegowosc-od-podstaw',bank,h,'practice').every(q=>q.lesson_no>=20));
+ for(const phase of ['final','extra'])assert(examPhaseChoices('ksiegowosc-od-podstaw',bank,[],phase).every(q=>q.advanced));
 });
