@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {readCadPoint,joinCadLines,traceCadLines,snapPoint,fitDrawing,worldPoint,screenPoint} from '../src/CadGeometry.ts';
+import {readCadPoint,joinCadLines,traceCadLines,snapPoint,cadDirection,directCadDistance,cadReferenceFactor,cadRectangleCorner,fitDrawing,worldPoint,screenPoint} from '../src/CadGeometry.ts';
 const line=(id,a,b,layer=0)=>({id,kind:'line',points:[a,b],layer});
 const p=(x,y)=>({x,y});
 test('LINE accepts actual millimetre coordinates and negative/relative points',()=>{
@@ -73,4 +73,46 @@ test('never silently weld gaps, branch, unrelated selected geometry or bow-tie p
 test('endpoint snap returns exact coordinates and wins over nearest edge',()=>{
  const result=snapPoint(p(98,1),[line(1,p(0,0),p(100,0))],5,['endpoint','nearest']);
  assert.deepEqual(result,{point:p(100,0),label:'Koniec'});
+});
+
+test('direct distance entry preserves exact 1500 mm in any direction and ORTHO/POLAR',()=>{
+ const base=p(100,200);
+ assert.equal(cadDirection(base,p(110,202),true),0);
+ assert.equal(cadDirection(base,p(102,210),true),90);
+ assert.equal(cadDirection(base,p(90,198),true),-180);
+ assert.equal(cadDirection(p(0,0),p(10,9.5),false,45),45);
+ assert.deepEqual(directCadDistance(base,1500,0),p(1600,200));
+ assert.deepEqual(directCadDistance(base,1500,90),p(100,1700));
+ assert.deepEqual(directCadDistance(base,1500,180),p(-1400,200));
+ assert.deepEqual(directCadDistance(base,1500,-90),p(100,-1300));
+ const diagonal=directCadDistance(base,1500,37);
+ assert(Math.abs(Math.hypot(diagonal.x-base.x,diagonal.y-base.y)-1500)<1e-8);
+ assert.equal(directCadDistance(base,0,0),undefined);
+ assert.equal(directCadDistance(base,-100,0),undefined);
+ assert.equal(directCadDistance(base,Infinity,0),undefined);
+ assert.equal(cadDirection(base,base),undefined);
+});
+test('rectangle exact dimensions in four quadrants and reference scale calibration',()=>{
+ assert.deepEqual(cadRectangleCorner(p(0,0),4000,3000,p(10,10)),p(4000,3000));
+ assert.deepEqual(cadRectangleCorner(p(0,0),4000,3000,p(-10,10)),p(-4000,3000));
+ assert.deepEqual(cadRectangleCorner(p(0,0),4000,3000,p(-10,-10)),p(-4000,-3000));
+ assert.deepEqual(cadRectangleCorner(p(0,0),4000,3000,p(10,-10)),p(4000,-3000));
+ assert.equal(cadRectangleCorner(p(0,0),0,3000,p(10,10)),undefined);
+ assert.equal(cadReferenceFactor(80,4000),50);
+ assert.equal(cadReferenceFactor(4000,80),.02);
+ assert.equal(cadReferenceFactor(0,4000),undefined);
+ assert.equal(cadReferenceFactor(80,-1),undefined);
+ const base=p(80,10),other=p(160,10),factor=cadReferenceFactor(80,4000);
+ assert.equal(Math.hypot((other.x-base.x)*factor,(other.y-base.y)*factor),4000);
+});
+test('web simulator integrates numeric entry, Reference, PDF underlay, local-only rendering',()=>{
+ const web=awaitRead('src/CadWorkspace.web.tsx'),canvas=awaitRead('src/CadCanvas.web.tsx'),loader=awaitRead('src/CadPdfLoader.web.tsx'),renderer=awaitRead('public/academy/cad-pdf-render.mjs');
+ for(const token of ['directCadDistance(latest,number','cad-direct-distance','scaleByReference','cadReferenceFactor','Wymiary · D','cad-pdf-training','cad-pdf-known-length','PDFATTACH','layers:drawing.layers,currentLayer:drawing.currentLayer'])assert(web.includes(token),token);
+ assert(canvas.includes('cad-pdf-underlay')&&canvas.includes('cad-pdf-calibration-points'));
+ assert(loader.includes('type="file"')&&loader.includes('practicePdf()'));
+ assert(renderer.includes('file.arrayBuffer()')&&renderer.includes('enableScripting:false')&&renderer.includes('isEvalSupported:false'));
+ assert(!renderer.includes('fetch('));
+ const pkg=JSON.parse(awaitRead('package.json'));
+ assert.equal(pkg.dependencies['pdfjs-dist'],'6.5.438');
+ assert(pkg.scripts.postinstall.includes('prepare-cad-pdf-assets'));
 });

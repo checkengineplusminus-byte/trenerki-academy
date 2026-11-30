@@ -21,12 +21,12 @@
             {
               "name": "Line",
               "command": "LINE",
-              "description": "Kliknij Line albo wpisz L i Enter. Wskaż początek i koniec. Wpisując 0,0, a następnie @1000,0, otrzymasz odcinek 1000 mm. Kolejny klik tworzy osobny odcinek. F3 z trybem Endpoint pozwala idealnie trafić w koniec; bez niego pozornie stykające się linie mogą mieć szczelinę. Enter kończy polecenie. Do jednego obrysu wybierz PLINE albo połącz odcinki przez JOIN/PEDIT."
+              "description": "Kliknij Line albo wpisz L i Enter. Wskaż początek i koniec. Wpisując 0,0, a następnie @1000,0, otrzymasz odcinek 1000 mm. Kolejny klik tworzy osobny odcinek. F3 z trybem Endpoint pozwala idealnie trafić w koniec; bez niego pozornie stykające się linie mogą mieć szczelinę. Enter kończy polecenie. Do jednego obrysu wybierz PLINE albo połącz odcinki przez JOIN/PEDIT. Wybierz pierwszy punkt, najedź w wybranym kierunku, wpisz samą długość (np. 1500), Enter. F8 blokuje poziom/pion. W warsztacie można też wybrać strzałkę kierunku. Nie wpisuj współrzędnych, jeśli chcesz jedynie długości."
             },
             {
               "name": "Polyline",
               "command": "PLINE",
-              "description": "Wpisz PL i Enter. Wskaż kolejne wierzchołki, np. 0,0 → 1000,0 → 500,800. Wpisz C (Close), aby zamknąć trójkąt. Kliknięcie dowolnego boku zaznacza całość. LINE tworzy osobne segmenty, PLINE jeden obiekt. Zamknięty obrys nadaje się do HATCH."
+              "description": "Wpisz PL i Enter. Wskaż kolejne wierzchołki, np. 0,0 → 1000,0 → 500,800. Wpisz C (Close), aby zamknąć trójkąt. Kliknięcie dowolnego boku zaznacza całość. LINE tworzy osobne segmenty, PLINE jeden obiekt. Zamknięty obrys nadaje się do HATCH. Wybierz pierwszy punkt, najedź w wybranym kierunku, wpisz samą długość (np. 1500), Enter. F8 blokuje poziom/pion. W warsztacie można też wybrać strzałkę kierunku. Nie wpisuj współrzędnych, jeśli chcesz jedynie długości."
             },
             {
               "name": "Circle",
@@ -86,7 +86,7 @@
             {
               "name": "Scale",
               "command": "SCALE",
-              "description": "Zaznacz obiekt, wpisz SC, wskaż bazę i współczynnik. 2 podwaja wszystkie długości, 0.5 zmniejsza je o połowę. To zmienia geometrię i wartości wymiarów; nie używaj tej funkcji do poprawienia wielkości napisów ani dopasowania arkusza. Do tego służy skala adnotacji lub rzutni."
+              "description": "Zaznacz obiekt, wpisz SC, wskaż bazę i współczynnik. 2 podwaja wszystkie długości, 0.5 zmniejsza je o połowę. To zmienia geometrię i wartości wymiarów; nie używaj tej funkcji do poprawienia wielkości napisów ani dopasowania arkusza. Do tego służy skala adnotacji lub rzutni. Do dopasowania PDF lub obcego rysunku użyj opcji R (Reference): punkt bazowy → dwa końce znanego odcinka → rzeczywista długość w mm. Kontrola DIST na drugim wymiarze."
             },
             {
               "name": "Trim",
@@ -376,7 +376,7 @@
             {
               "name": "Attach",
               "command": "ATTACH",
-              "description": "Dołącza DWG, obraz, podkład PDF lub DWF zależnie od typu."
+              "description": "Dołącza DWG, obraz, podkład PDF lub DWF zależnie od typu. W lekcji 16 znajdziesz szczegółowe wczytywanie PDF, a w lekcji 25 kalibrację według znanego wymiaru. Warsztat przyjmuje podkład rastrowy, nie konwertuje go do wektorowego DWG."
             },
             {
               "name": "Clip",
@@ -411,7 +411,7 @@
             {
               "name": "PDF Import",
               "command": "PDFIMPORT",
-              "description": "Importuje geometrię i tekst wektorowy PDF; skan nie staje się automatycznie wektorami."
+              "description": "Importuje geometrię i tekst wektorowy PDF; skan nie staje się automatycznie wektorami. W lekcji 16 znajdziesz szczegółowe wczytywanie PDF, a w lekcji 25 kalibrację według znanego wymiaru. Warsztat przyjmuje podkład rastrowy, nie konwertuje go do wektorowego DWG."
             },
             {
               "name": "Recognize SHX Text",

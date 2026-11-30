@@ -11,6 +11,8 @@ jobs:
       prod: true
     hooks:
       after_install_node_modules:
+        - name: Prepare same-origin PDF rendering assets for CAD workshop
+          run: node scripts/prepare-cad-pdf-assets.mjs
         - name: Generate numeric affiliate URLs for static Expo Hosting
           run: node scripts/generate-affiliate-short-pages.mjs
         - name: Test numeric affiliate landing pages

@@ -667,7 +667,7 @@
     {
       "lesson_no": 5,
       "title": "Linia, polilinia i okrąg",
-      "estimatedWords": 964,
+      "estimatedWords": 1152,
       "sections": [
         {
           "heading": "Na czym polega zadanie?",
@@ -701,6 +701,31 @@
               "instruction": "Wybierz gotową polilinię i użyj _MOVE; porównaj jej wymiary przed i po przesunięciu.",
               "why": "Odbierz efekt niezależnie: porównaj geometrię, nazwę obiektu i jego pomiar. Jeżeli polecenie nie dotyczy geometrii, sprawdź zawartość lub stan pliku wynikowego, a nie tylko komunikat potwierdzający.",
               "check": "Wynik kontroli: masz dowód liczbowy lub dokument potwierdzający poprawność."
+            }
+          ]
+        },
+        {
+          "heading": "Rysowanie na konkretny wymiar — bez klikania na oko",
+          "walk": [
+            {
+              "instruction": "Kliknij LINE albo wpisz L i Enter. Wskaż pierwszy punkt.",
+              "why": "Pierwszy punkt wyznacza początek odcinka. Możesz kliknąć na rysunku albo wpisać współrzędne 0,0.",
+              "check": "Aktywny prompt prosi o następny punkt."
+            },
+            {
+              "instruction": "Włącz ORTHO (F8). Przesuń mysz w prawo, nie klikaj. Wpisz 1500 i Enter.",
+              "why": "Direct Distance Entry używa kierunku kursora, ale długość pochodzi z wpisanej liczby. W modelu milimetrowym odcinek ma dokładnie 1500 mm. Bez ORTHO można wybrać dowolny kąt.",
+              "check": "W warsztacie podgląd pokazuje długość i kąt. Na telefonie wybierz strzałkę kierunku i wpisz 1500 w wierszu poleceń."
+            },
+            {
+              "instruction": "Przesuń kursor w górę, wpisz 800 i Enter. Zakończ polecenie Enterem lub Esc.",
+              "why": "LINE może kontynuować od ostatniego punktu. Otrzymujesz dwa odcinki o wymiarach 1500 i 800 mm. Aby zbudować jeden obiekt, użyj PLINE lub JOIN.",
+              "check": "Zmierz oba odcinki przez DIST z OSNAP Endpoint (F3). Długość wpisana nie jest przybliżeniem."
+            },
+            {
+              "instruction": "Wpisz @1500<45, aby narysować skośny odcinek od poprzedniego punktu.",
+              "why": "Zapis polarny określa długość oraz kąt w stopniach bez potrzeby ustawiania kursora. @1500,0 oznacza z kolei przesunięcie w osi X o 1500 mm.",
+              "check": "Sprawdź odległość i kierunek. Nie myl wartości X,Y z odległością. Używaj kropki jako separatora dziesiętnego w poleceniach z tego kursu."
             }
           ]
         },
@@ -1327,7 +1352,7 @@
     {
       "lesson_no": 10,
       "title": "LINE, PLINE, RECTANG i CIRCLE",
-      "estimatedWords": 974,
+      "estimatedWords": 1081,
       "sections": [
         {
           "heading": "Na czym polega zadanie?",
@@ -1361,6 +1386,26 @@
               "instruction": "Dla okręgu o średnicy 600 mm sprawdź promień 300 mm i nie pomyl pytania o promień z pytaniem o średnicę.",
               "why": "Odbierz efekt niezależnie: porównaj geometrię, nazwę obiektu i jego pomiar. Jeżeli polecenie nie dotyczy geometrii, sprawdź zawartość lub stan pliku wynikowego, a nie tylko komunikat potwierdzający.",
               "check": "Wynik kontroli: masz dowód liczbowy lub dokument potwierdzający poprawność."
+            }
+          ]
+        },
+        {
+          "heading": "Wymiary prostokąta i okręgu bez zgadywania",
+          "walk": [
+            {
+              "instruction": "RECTANG → pierwszy narożnik → @4000,3000 → Enter.",
+              "why": "Powstaje prostokąt o długości 4000 i szerokości 3000 mm. Nie jest potrzebne przybliżanie kursora do konkretnego piksela.",
+              "check": "DIST: 4000 i 3000 mm; pole wynosi 12 m²."
+            },
+            {
+              "instruction": "Alternatywnie RECTANG → pierwszy narożnik → D (Dimensions) → 4000 → 3000 → kliknij stronę.",
+              "why": "Podajesz obie długości, potem jedynie kierunek narożnika. W warsztacie działają oba sposoby.",
+              "check": "Narożnik w wybranej ćwiartce; długości pozostają dokładne."
+            },
+            {
+              "instruction": "CIRCLE → środek → 250 lub D → 500.",
+              "why": "Pierwsza wersja oznacza promień 250, druga średnicę 500. Oba warianty tworzą ten sam rozmiar.",
+              "check": "Promień 250 mm, średnica 500 mm. Nie wpisuj 500 jako promienia, jeśli otrzymałeś średnicę z projektu."
             }
           ]
         },
@@ -1987,7 +2032,7 @@
     {
       "lesson_no": 15,
       "title": "Bloki, INSERT i XREF",
-      "estimatedWords": 950,
+      "estimatedWords": 1139,
       "sections": [
         {
           "heading": "Na czym polega zadanie?",
@@ -2021,6 +2066,31 @@
               "instruction": "Dołącz plik podklad.dwg jako XREF, a potem sprawdź ścieżkę zależności w menedżerze.",
               "why": "Odbierz efekt niezależnie: porównaj geometrię, nazwę obiektu i jego pomiar. Jeżeli polecenie nie dotyczy geometrii, sprawdź zawartość lub stan pliku wynikowego, a nie tylko komunikat potwierdzający.",
               "check": "Wynik kontroli: masz dowód liczbowy lub dokument potwierdzający poprawność."
+            }
+          ]
+        },
+        {
+          "heading": "Praktyczny smaczek: wczytaj PDF jako podkład do rysunku",
+          "walk": [
+            {
+              "instruction": "Otwórz Model, przejdź do Insert → Reference → Attach albo wpisz PDFATTACH.",
+              "why": "PDFATTACH dołącza zewnętrzny PDF, nie zamienia go na edytowalną geometrię. Wybierz właściwą stronę i sprawdź rewizję projektu.",
+              "check": "Wskaż plik, stronę, punkt wstawienia (np. 0,0), skalę początkową 1 i obrót 0."
+            },
+            {
+              "instruction": "Sprawdź, czy PDF jest wektorowy, czy stanowi zeskanowany obraz. Włącz odpowiednie przyciąganie PDFOSNAP w Autodesk.",
+              "why": "Wektorowy podkład może zawierać dostępne punkty. Skan trzeba mierzyć ostrożnie i porównać z opisanymi wymiarami; nie gwarantuje idealnej geometrii.",
+              "check": "Nie zakładaj, że linia widoczna w PDF ma już właściwy wymiar w modelu."
+            },
+            {
+              "instruction": "Jeśli potrzebujesz edytowalnej geometrii, wybierz Insert → PDF Import (PDFIMPORT) i opcje importu.",
+              "why": "W oryginalnym AutoCAD funkcja może przekształcić wektory, wypełnienia i niektóre teksty na obiekty. Nie jest OCR ani automatycznym odtworzeniem DWG ze skanu.",
+              "check": "Porównaj wynik z oryginałem, sprawdź warstwy, teksty, odcinki i skalę. Zachowaj kopię pliku."
+            },
+            {
+              "instruction": "W warsztacie TRENERKI wybierz PDFATTACH → Otwórz przykładowy PDF lub wybierz własny plik do 20 MB.",
+              "why": "Strona jest renderowana lokalnie do obrazu i wstawiona pod geometrię. Plik nie jest wysyłany na serwer i nie jest zapisywany po odświeżeniu strony.",
+              "check": "Możesz regulować widoczność, zmienić stronę i kalibrować skalę. Warsztat nie wykonuje wektorowego PDFIMPORT."
             }
           ]
         },
@@ -3219,7 +3289,7 @@
     {
       "lesson_no": 24,
       "title": "Zaawansowane: skala arkusza",
-      "estimatedWords": 976,
+      "estimatedWords": 1172,
       "sections": [
         {
           "heading": "Na czym polega zadanie?",
@@ -3253,6 +3323,31 @@
               "instruction": "Eksportuj PDF i sprawdź miarką albo narzędziem pomiaru wynik: 100 mm oraz 50 mm.",
               "why": "Odbierz efekt niezależnie: porównaj geometrię, nazwę obiektu i jego pomiar. Jeżeli polecenie nie dotyczy geometrii, sprawdź zawartość lub stan pliku wynikowego, a nie tylko komunikat potwierdzający.",
               "check": "Wynik kontroli: masz dowód liczbowy lub dokument potwierdzający poprawność."
+            }
+          ]
+        },
+        {
+          "heading": "Skalowanie PDF na podstawie wymiaru — SCALE Reference",
+          "walk": [
+            {
+              "instruction": "Załącz PDF. Odszukaj pewny wymiar, np. 4000 mm między dwiema krawędziami.",
+              "why": "Skala zapisana na arkuszu może być nieaktualna po wydruku, skanowaniu lub eksporcie. Wybierz możliwie długi, jednoznacznie opisany odcinek.",
+              "check": "W Model Space jednostka = mm. DIST pokazuje przykładowo 80 mm zamiast 4000."
+            },
+            {
+              "instruction": "Zaznacz tylko podkład. Wpisz SCALE, potwierdź wybór, wskaż punkt bazowy, wpisz R (Reference).",
+              "why": "Punkt bazowy pozostanie na miejscu. Skalowanie z odniesieniem pozwala podać starą i nową długość bez ręcznego dzielenia.",
+              "check": "AutoCAD pyta o długość odniesienia. Wskaż pierwszy i drugi koniec odcinka."
+            },
+            {
+              "instruction": "Wpisz 4000 jako New length i Enter.",
+              "why": "Program mnoży rozmiar przez stosunek nowej długości do starej. Przy 80 → 4000 współczynnik wynosi 50. Nie wpisuj 1:50 jako współczynnika SCALE.",
+              "check": "DIST między tymi punktami powinien wskazywać 4000 mm. Zweryfikuj jeszcze drugi wymiar, np. wysokość 3000 mm."
+            },
+            {
+              "instruction": "W symulatorze wybierz Skaluj PDF według wymiaru → kliknij dwa końce → wpisz 4000 → Zastosuj skalę PDF.",
+              "why": "Kalibracja zmienia położenie i rozmiar wyłącznie podkładu względem pierwszego wskazanego punktu. Istniejące obiekty CAD nie są skalowane. Możesz też ćwiczyć SCALE → R na zwykłych narysowanych obiektach.",
+              "check": "Zobacz współczynnik i zmierz niezależny wymiar. Jeżeli wyniki nie są zgodne, nie używaj podkładu do dokładnych pomiarów; poproś o DWG lub potwierdzenie wymiarów."
             }
           ]
         },

@@ -2,15 +2,16 @@ import React,{useEffect,useId,useRef,useState} from 'react';
 import {paperWindow} from './CadScale';
 import {dimensionGeometry,distance,outline,screenPoint,type CadShape,type Camera,type Point,type Size} from './CadGeometry';
 
+export type CadPdfUnderlay={src:string;origin:Point;width:number;height:number;opacity:number;name:string;page:number;count:number;factor:number};
 export type SceneObject={shape:CadShape;color:string;selected?:boolean;preview?:boolean;hovered?:boolean};
 type Props={
  size:Size;camera:Camera;objects:SceneObject[];grid:boolean;pan:boolean;layout:boolean;selecting?:boolean;lineweight?:boolean;transparency?:boolean;
- cursor?:Point;snap?:Point;prompt?:string;snapLabel?:string;joinReady?:boolean;annotationScale?:number;
+ cursor?:Point;snap?:Point;prompt?:string;snapLabel?:string;joinReady?:boolean;annotationScale?:number;underlay?:CadPdfUnderlay;calibration?:Point[];
  onMove:(point?:Point)=>void;onPick:(point:Point,shift?:boolean)=>void;onObjectTap?:(id:number,remove:boolean,location:Point)=>void;onWindowSelect?:(start:Point,end:Point,remove:boolean)=>void;onPan:(delta:Point)=>void;
  onZoom:(factor:number,at:Point)=>void;onFinish:()=>void;
 };
 
-export default function CadCanvas({size,camera,objects,grid,pan,layout,selecting=false,lineweight=false,transparency=false,cursor,snap,prompt,snapLabel,joinReady=false,annotationScale=50,onMove,onPick,onObjectTap,onWindowSelect,onPan,onZoom,onFinish}:Props){
+export default function CadCanvas({size,camera,objects,grid,pan,layout,selecting=false,lineweight=false,transparency=false,cursor,snap,prompt,snapLabel,joinReady=false,annotationScale=50,underlay,calibration=[],onMove,onPick,onObjectTap,onWindowSelect,onPan,onZoom,onFinish}:Props){
  const surface=useRef<SVGSVGElement>(null);
  const drag=useRef<{id:number;point:Point}|null>(null);
  const selectionDrag=useRef<{id:number;start:Point;end:Point;remove:boolean}|null>(null);
@@ -136,7 +137,14 @@ export default function CadCanvas({size,camera,objects,grid,pan,layout,selecting
    {origin.y>=0&&origin.y<=h&&line({x:0,y:origin.y},{x:w,y:origin.y})}
    {origin.x>=0&&origin.x<=w&&line({x:origin.x,y:0},{x:origin.x,y:h})}
   </g>}
-  <g clipPath={layout?'url(#'+paperClip+')':undefined}>{objects.map(object)}</g>
+  <g clipPath={layout?'url(#'+paperClip+')':undefined}>
+   {underlay&&(()=>{const topLeft=project({x:underlay.origin.x,y:underlay.origin.y+underlay.height});return <image data-testid="cad-pdf-underlay" x={topLeft.x} y={topLeft.y} width={underlay.width/camera.unitsPerPixel} height={underlay.height/camera.unitsPerPixel} href={underlay.src} opacity={underlay.opacity} preserveAspectRatio="none" pointerEvents="none"/>;})()}
+   {objects.map(object)}
+  </g>
+  {!layout&&calibration.length>0&&<g pointerEvents="none" stroke="#f7c559" fill="none" strokeWidth="2" data-testid="cad-pdf-calibration-points">
+   {calibration.length===2&&line(project(calibration[0]),project(calibration[1]),{strokeDasharray:'6 4'})}
+   {calibration.map((p,i)=>{const q=project(p);return <g key={i}><circle cx={q.x} cy={q.y} r="5"/><text x={q.x+8} y={q.y-7} fill="#f7c559" stroke="none" fontSize="12">{i+1}</text></g>;})}
+  </g>}
   {!layout&&<g pointerEvents="none" data-testid="cad-selection-grips">{objects.filter(o=>o.selected&&!o.preview&&['line','poly','rect'].includes(o.shape.kind)).flatMap(({shape})=>outline(shape).map((point,i)=>{const p=project(point);return <rect key={shape.id+'-'+i} x={p.x-3.5} y={p.y-3.5} width="7" height="7" fill="#62baff" stroke="#152b42" strokeWidth="1"/>;}))}</g>}
   {selectionWindow&&!layout&&(()=>{
    const a=selectionWindow.start,b=selectionWindow.end,crossing=b.x<a.x;

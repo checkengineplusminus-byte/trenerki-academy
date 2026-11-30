@@ -22,6 +22,33 @@ export const screenPoint=(p:Point,camera:Camera,size:Size):Point=>({
  y:size.height/2-(p.y-camera.center.y)/camera.unitsPerPixel,
 });
 
+/** Direct distance entry: exact length in the chosen direction, independently of OSNAP. */
+export function cadDirection(from:Point,to:Point,ortho=false,polarStep=0):number|undefined{
+ const dx=to.x-from.x,dy=to.y-from.y;
+ if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.hypot(dx,dy)<1e-8)return;
+ const degrees=Math.atan2(dy,dx)*180/Math.PI;
+ if(ortho)return Math.round(degrees/90)*90;
+ if(polarStep>0&&polarStep<=180){const snapped=Math.round(degrees/polarStep)*polarStep;if(Math.abs(degrees-snapped)<=5)return snapped;}
+ return degrees;
+}
+export function directCadDistance(from:Point,length:number,degrees:number):Point|undefined{
+ if(!Number.isFinite(length)||length<=0||!Number.isFinite(degrees))return;
+ const angle=degrees*Math.PI/180;
+ const clean=(n:number)=>Math.abs(n)<1e-12?0:n;
+ const point={x:from.x+length*clean(Math.cos(angle)),y:from.y+length*clean(Math.sin(angle))};
+ return [point.x,point.y].every(n=>Number.isFinite(n)&&Math.abs(n)<=1e9)?point:undefined;
+}
+/** Scale from a measured reference segment, preserving the chosen base point. */
+export function cadReferenceFactor(measured:number,known:number):number|undefined{
+ if(!Number.isFinite(measured)||!Number.isFinite(known)||measured<=1e-8||known<=0)return;
+ const ratio=known/measured;
+ if(Number.isFinite(ratio)&&ratio>=1e-8&&ratio<=1e8)return ratio;
+}
+export function cadRectangleCorner(base:Point,width:number,height:number,toward:Point):Point|undefined{
+ if(![width,height].every(n=>Number.isFinite(n)&&n>0))return;
+ const p={x:base.x+(toward.x<base.x?-width:width),y:base.y+(toward.y<base.y?-height:height)};
+ return [p.x,p.y].every(n=>Number.isFinite(n)&&Math.abs(n)<=1e9)?p:undefined;
+}
 export function zoomCamera(camera:Camera,size:Size,factor:number,anchor:Point){
  const unitsPerPixel=Math.max(0.00001,Math.min(1e7,camera.unitsPerPixel*factor));
  const fixed=worldPoint(anchor,camera,size);

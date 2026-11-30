@@ -1,0 +1,13 @@
+import {copyFileSync,cpSync,existsSync,mkdirSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {join} from 'node:path';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const pkg=join(root,'node_modules','pdfjs-dist');
+const out=join(root,'public','academy','vendor','pdfjs');
+const build=['legacy/build','build'].map(p=>join(pkg,p)).find(p=>existsSync(join(p,'pdf.mjs'))&&existsSync(join(p,'pdf.worker.mjs')));
+if(!build)throw new Error('Missing installed PDF.js build. Run npm install.');
+mkdirSync(out,{recursive:true});
+for(const f of ['pdf.mjs','pdf.worker.mjs','pdf.sandbox.mjs','pdf.renderer.mjs','pdf.image_decoders.mjs'])if(existsSync(join(build,f)))copyFileSync(join(build,f),join(out,f));
+for(const d of ['cmaps','standard_fonts','wasm','iccs','image_decoders'])if(existsSync(join(pkg,d)))cpSync(join(pkg,d),join(out,d),{recursive:true,force:true});
+if(existsSync(join(pkg,'LICENSE')))copyFileSync(join(pkg,'LICENSE'),join(out,'LICENSE'));
+console.log('Self-hosted CAD PDF renderer prepared.');
