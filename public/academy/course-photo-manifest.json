@@ -206,9 +206,11 @@
     },
     "swiety-mikolaj": {
       "file": "swiety-mikolaj.webp",
-      "alt": "Czerwona czapka świętego Mikołaja i świąteczna latarnia w ciepłym świetle",
+      "alt": "Świąteczna czapka, prezent i latarnia w ciepłym świetle",
       "iconBundle": 3,
-      "origin": "generated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1599,
+      "height": 900
     },
     "lepszy-tata": {
       "file": "lepszy-tata.webp",
