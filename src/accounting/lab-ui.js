@@ -1,6 +1,6 @@
 import {ACCOUNTS,EMPTY,uid,money,decimal,cents,scaled,invoiceTotals,expectedInvoiceLines,journalTotals,balanceReport,inspect,reverseJournal,parseBankCSV,BANK_TEMPLATE,escapeHTML as e,invoiceHTML} from './lab-core.js';
 import {normalizeLabTab} from './lab-navigation.js';
-import {CLASS_KINDS,readScenario,readScenarioAnswers,checkScenarioAnswer,withScenarioAnswer,scenarioSummary,readBankExercise,withBankExercise,checkBankExercise,readJournalPractice,readJournalAttempts,withJournalAttempt,checkJournalAttempt,journalPracticeSummary,journalClosingPreview,auditMonthWorkflow,inspectReferenceMonth,scenarioBankCSV} from './simulator-core.js';
+import {CLASS_KINDS,readScenario,readScenarioAnswers,checkScenarioAnswer,withScenarioAnswer,scenarioSummary,readBankExercise,withBankExercise,checkBankExercise,readJournalPractice,readJournalAttempts,withJournalAttempt,checkJournalAttempt,journalPracticeSummary,journalClosingPreview,auditMonthWorkflow,auditIntegratedMonth,inspectReferenceMonth,scenarioBankCSV} from './simulator-core.js';
 import {PERSONNEL_IDS,PERSONNEL_FLAGS,readPersonnelCases,withPersonnelCase,personnelDraftReview} from './personnel-practice.js';
 import {PAYROLL_FIELDS,readPayrollPractices,withPayrollPractice,payrollReview,payrollPeriodSummary,payrollBankMatch,bankRowAvailableForInvoice,payrollJournalPreview,payrollJournalDraft,payrollLifecycleChecklist} from './payroll-practice.js';
 import {withInvoiceBankMatch} from './invoice-match.js';
@@ -378,7 +378,7 @@ export function mountLab(root,db,initialTab='start'){
    '<p class="'+(result.model_reconciled?'notice':'error')+'">'+e(result.model_reconciled?
     'Wszystkie 36 decyzji i liczby są zgodne z fikcyjnym modelem. To nie jest jeszcze zatwierdzony wynik księgowy ani egzamin końcowy.':
     'Wykryto różnice. Wróć do błędnych dokumentów i popraw konta, strony lub kwoty. Równe sumy Wn/Ma nie gwarantują prawidłowego rozrachunku.')+'</p>'+
-   '<p class="muted">Pełny cykl nadal wymaga niezależnego odbioru, testu dwóch kont, kontroli prawnej, początkującego kursanta i odtworzenia backupu.</p></section>';
+   '<p class="muted">Po uzgodnieniu prób sprawdź, czy wszystkie dokumenty mają osobne źródła w dzienniku Twojej firmy. Przejdź do kontroli końcowej poniżej.</p></section>';
  }
 
  function integratedAuditScreen(){
@@ -386,22 +386,30 @@ export function mountLab(root,db,initialTab='start'){
    let audit;
    try{audit=auditMonthWorkflow(scenario,ws.state);}catch{return '<section class="card"><h2>Etap 5 · Kontrola przekrojowa</h2><p class="error">Brak kompletnych danych ćwiczeniowych. Pozostałe etapy nadal są dostępne.</p></section>';}
    const sourceOK=audit.reference_integrity==='passed';
+   const canonical=scenario.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending';
+   let integrated=null;
+   if(canonical){try{integrated=auditIntegratedMonth(scenario,ws.state);}catch{integrated=null;}}
    const rows=[
     ...audit.checks.map(x=>'<tr><td>'+e(x.label)+'</td><td>'+(x.passed?'Zgodne':'Wymaga pracy')+'</td><td>'+e(x.detail)+'</td></tr>'),
+    ...(canonical?['<tr><td>Źródła i aktywne zapisy w dzienniku</td><td>'+(integrated?.complete?'Zgodne':'Wymaga pracy')+'</td><td>'+e((integrated?.documents_verified||0)+'/36 dokumentów · '+(integrated?.postings_verified||0)+'/'+(integrated?.postings_total||29)+' dekretów')+'</td></tr>']:[]),
     '<tr><td>Integralność wzorca D01–D36</td><td>'+(sourceOK?'Zweryfikowany technicznie':'Zablokowany')+
     '</td><td>'+e(sourceOK?'Dokumenty źródłowe, konto bankowe 130 i uzgodnienia wzorca są spójne w modelu. Nie jest to przegląd podatkowy ani E2E.':
      'Wykryto '+audit.reference_issues.length+' niespójności wzorca. To nie jest błąd kursanta; zgłoś problem i zachowaj swoje próby.')+'</td></tr>'
    ];
+   const complete=canonical?integrated?.complete===true:audit.training_consistent;
+   const missing=integrated?.records?.filter(x=>!x.passed).map(x=>x.doc_id)||[];
+   const extra=integrated?.issues?.some(x=>!x.doc_id);
+   const sourceHelp=canonical&&!complete?'<p class="muted">'+e(missing.length?'Uzupełnij źródła dokumentów: '+missing.join(', ')+'.':extra?'Sprawdź dodatkowe zapisy lub wiersze bankowe w tym miesiącu. Do D01–D36 użyj osobnej firmy ćwiczeniowej.':'Ukończ klasyfikację, dekrety i kontrolę banku.')+'</p>':'';
    return '<section class="card"><span class="pill">ETAP 5 · KONTROLA PRZEKROJOWA</span><h2>Czy wszystkie etapy pokazują ten sam miesiąc?</h2>'+
     '<p>Sprawdzamy razem: klasyfikację, przepływy bankowe, dekrety Wn/Ma, zgodność banku z dziennikiem i próbne zamknięcie. Równe strony Wn/Ma nie oznaczają jeszcze poprawnych dokumentów ani zgodności z wyciągiem.</p>'+
     table(['Kontrola','Stan','Co sprawdzić'],rows)+
-    '<p class="'+(audit.training_consistent?'notice':'error')+'">'+e(audit.training_consistent?
-      'Wewnętrzne etapy są zgodne ('+audit.passed+'/'+audit.total+'). To wyłącznie wynik szkoleniowy, nie ukończenie księgowości ani zatwierdzony egzamin.':
+    '<p class="'+(complete?'notice':'error')+'">'+e(complete?
+      'Miesiąc D01–D36 zaliczony. Dokumenty, aktywne dekrety, bank i bilans są uzgodnione. Po ukończeniu pozostałych tematów możesz przejść do egzaminu.':
       (audit.reference_integrity==='blocked'?
        'Wzorcowy miesiąc zawiera niespójności i nie może być zaliczony. To problem materiału, nie Twoich odpowiedzi; zgłoś go do TRENERKI. Próby pozostają zapisane.':
        'Zgodnych etapów: '+audit.passed+'/'+audit.total+'. Popraw wskazane różnice przed oceną całości.'))+'</p>'+
-    (audit.training_consistent?'<div class="actions">'+button('sim-month-report','Pobierz i wydrukuj raport miesiąca (HTML)')+'</div>':'')+
-    '<p class="small muted">Etapy korzystają z osobno zapisanych prób, nie zatwierdzają operacji w rzeczywistym dzienniku. E2E dwóch kont: niewykonany. Odbiór księgowo-prawny: oczekuje. Niezależny test odtworzenia backupu: niewykonany. Bez wysyłki do urzędu, KSeF czy banku.</p></section>';
+    sourceHelp+(complete?'<div class="actions">'+button('sim-month-report','Pobierz i wydrukuj raport miesiąca (HTML)')+'<a href="/program-ksiegowosci">Wróć do programu i egzaminu →</a></div>':'')+
+    '<p class="small muted">Zaliczenie dotyczy fikcyjnego miesiąca firmy. Nie wysyłamy danych do urzędu, KSeF ani banku.</p></section>';
  }
 
 
