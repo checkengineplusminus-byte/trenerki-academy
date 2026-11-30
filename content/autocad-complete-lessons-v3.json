@@ -2251,7 +2251,7 @@
     {
       "lesson_no": 17,
       "title": "Bezpieczny zapis i wydruk",
-      "estimatedWords": 949,
+      "estimatedWords": 1348,
       "sections": [
         {
           "heading": "Na czym polega zadanie?",
@@ -2286,6 +2286,50 @@
               "why": "Odbierz efekt niezależnie: porównaj geometrię, nazwę obiektu i jego pomiar. Jeżeli polecenie nie dotyczy geometrii, sprawdź zawartość lub stan pliku wynikowego, a nie tylko komunikat potwierdzający.",
               "check": "Wynik kontroli: masz dowód liczbowy lub dokument potwierdzający poprawność."
             }
+          ]
+        },
+        {
+          "heading": "PLOT w przestrzeni Model — prawdziwy przypadek z budowy",
+          "walk": [
+            {
+              "instruction": "Ctrl+P → Continue to plot a single sheet",
+              "why": "Gdy otwartych jest kilka rysunków lub arkuszy, AutoCAD może zaproponować Batch Plot (Publish). Wybierz pojedynczy arkusz, jeśli potrzebujesz tylko jednego fragmentu.",
+              "check": "Otwiera się okno Plot – Model."
+            },
+            {
+              "instruction": "Printer/plotter: DWG To PDF.pc3; Paper size: A4, A3 lub A1; Portrait albo Landscape.",
+              "why": "Dopasuj format i orientację do kształtu wybranego fragmentu. Pionowy przekrój budynku zwykle lepiej wykorzystuje Portrait.",
+              "check": "Podgląd papieru ma właściwą orientację."
+            },
+            {
+              "instruction": "What to plot: Window → kliknij Window → zaznacz dwa przeciwległe narożniki.",
+              "why": "Dzięki temu nie drukujesz przypadkowo całego rozległego modelu.",
+              "check": "Po powrocie do PLOT zaznacz Center the plot."
+            },
+            {
+              "instruction": "Fit to paper dla wydruku poglądowego albo skala 1:50/1:100 dla rysunku technicznego.",
+              "why": "Jeśli jednostką modelu jest mm, 1 mm = 50 units oznacza 1:50. Dopasowanie do papieru nie gwarantuje skali. monochrome.ctb to typowy styl czarno-biały dla CTB, lecz True Color może pozostać kolorowy.",
+              "check": "Nie odczytuj wymiarów linijką z PDF Fit to paper."
+            },
+            {
+              "instruction": "Preview → OK → zapisz PDF → otwórz go w osobnym czytniku.",
+              "why": "Podgląd AutoCAD może wyglądać inaczej niż gotowy plik. Przy ostrzeżeniu Plot Scale Confirm o różnicy skal kliknij Continue tylko świadomie i sprawdź adnotacje.",
+              "check": "Sprawdź zakres, liczby, teksty i rewizję w gotowym PDF."
+            }
+          ]
+        },
+        {
+          "heading": "Prawdziwa awaria podglądu: czarne tło i białe prostokąty",
+          "paragraphs": [
+            "W przypadku z budowy początkowy podgląd pokazywał czarny ekran z pojedynczą linią. Po poprawie zakresu pojawił się przekrój, ale liczby zastępowały białe prostokąty. W modelu liczby były widoczne: przykładowy Rotated Dimension znajdował się na warstwie K_ANNOTATION.",
+            "Najważniejszy test: zapisano PDF i otwarto go poza AutoCAD-em. W pliku pojawiły się czytelne liczby i wymiary. Nie ustalono, które z wcześniejszych ustawień odpowiadało za różnicę, więc nie przypisuj rozwiązania jednej komendzie. Nie naprawiaj rysunku, zanim nie sprawdzisz, czy problem występuje także w PDF.",
+            "Jeżeli plik również jest nieczytelny, sprawdź najpierw Window, skalę adnotacji, LA (kolumna Plot — ikona drukarki) i Ctrl+1 na wybranym wymiarze. QTEXTMODE=0 i REGENALL pomagają wykluczyć tryb uproszczonego tekstu; ANNOALLVISIBLE=1 dotyczy diagnostyki widoczności adnotacji na ekranie, a nie gwarancji ich wydruku. Sprawdź też alternatywny sterownik AutoCAD PDF (High Quality Print).pc3 i opcje PDF. TEXTTOFRONT zmienia kolejność rysowania — stosuj na kopii tylko przy rzeczywistym problemie zasłaniania."
+          ]
+        },
+        {
+          "heading": "Ćwiczenie dodatkowe — dwa PDF-y z jednego przekroju",
+          "paragraphs": [
+            "Na własnym ćwiczeniowym DWG przygotuj dwa PDF-y tego samego obszaru: Fit to paper oraz 1:50 przy jednostkach modelu w mm, jeżeli format pomieści rysunek. Otwórz oba poza AutoCAD-em i porównaj co najmniej trzy wymiary oraz teksty. Odcinek 2600 mm w skali 1:50 powinien na papierze mieć 52 mm przy druku w rzeczywistym rozmiarze. Zapisz użyte ustawienia przez Page setup → Add."
           ]
         },
         {
