@@ -8,12 +8,8 @@ const academySections = [
   ['Dla firm','/firma']
 ];
 
-const accountingRelease = Object.freeze({
-  title:'Dokument ukończenia',
-  summary:'',
-  body:'Dokument po zdaniu egzaminu ma obecnie oznaczenie „wzór testowy”.'
-});
-function courseRelease(slug){return slug==='ksiegowosc-od-podstaw'?accountingRelease:null;}
+// No release notice on paid course offers; genuine demo entitlements remain distinct in the exam and diploma records.
+function courseRelease(slug){return null;}
 function courseReleaseMarkup(slug){return ''; }
 function courseReleaseSummaryMarkup(slug){return ''; }
 
