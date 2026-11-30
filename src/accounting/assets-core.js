@@ -11,7 +11,9 @@ export function monthEnd(period){monthIndex(period);const [y,m]=period.split('-'
 export function assetDate(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||Number.isNaN(Date.parse(v+'T00:00:00Z'))||new Date(v+'T00:00:00Z').toISOString().slice(0,10)!==v)fail('Nieprawidłowa data.');monthIndex(v.slice(0,7));return v;}
 export const activeJournals=s=>(s.journals||[]).filter(j=>j.status==='posted'&&!j.reversal_of&&!s.journals.some(r=>r.status==='posted'&&r.reversal_of===j.id));
 export function assetFacts(a,s){
- const invoice=s.invoices.find(i=>i.id===a.invoice_id&&i.kind==='purchase'&&i.status==='issued');
+ const sources=s.invoices.filter(i=>i?.id===a.invoice_id);
+ const invoice=sources.length===1&&sources[0].kind==='purchase'&&sources[0].status==='issued'?sources[0]:null;
+ if(sources.length>1)fail('Identyfikator dokumentu zakupu jest niejednoznaczny. Wyjaśnij powielone źródło.');
  if(!invoice)fail('Wybierz zapisany dokument zakupu. Jeden dokument przypisujemy do jednego składnika w tym wariancie.');
  const net=integer(invoice.net_cents,1,1000000000000),tax=integer(invoice.tax_cents,0,1000000000000);
  if(integer(invoice.gross_cents,1,1000000000000)!==net+tax)fail('Kwoty dokumentu nie są zgodne.');
@@ -79,19 +81,29 @@ export function validateAssets(s,previous=null){
  if(new Set(liveAssets.map(a=>a.invoice_id)).size!==liveAssets.length)fail('Dokument zakupu ma już aktywną kartę.');
  return s;
 }
+function freshJournalId(s,id){if(typeof id!=='string'||!id.trim()||id.length>128||s.journals.some(j=>j?.id===id))fail('Identyfikator nowego dekretu musi być niepusty i niepowtarzalny, także po stornie.');}
 const journal=(id,a,action,date,lines)=>({id,status:'posted',date,memo:`${action==='acquire'?'Przyjęcie':action==='depreciation'?'Amortyzacja':'Likwidacja'}: ${a.inventory_no}`,source_type:action==='acquire'?'invoice':'manual',source_id:action==='acquire'?a.invoice_id:'',asset_id:a.id,asset_action:action,lines});
-export function planAcquisition(s,card,journalId){const a=normalizeAsset(card,s,'active');if(activeJournals(s).some(j=>j.source_type==='invoice'&&j.source_id===a.invoice_id))fail('Zakup ma już księgowanie. Sprawdź je i zastosuj storno, zanim ujmiesz środek trwały.');const j=journal(journalId,a,'acquire',a.in_service_date,acquisitionLines(a,s));const next={...s,assets:[...(s.assets||[]).filter(x=>x.id!==a.id),a],journals:[...s.journals,j]};validateAssets(next,s);return {state:next,journal:j};}
-export function planDepreciation(s,id,journalId){const a=s.assets?.find(a=>a.id===id&&a.status==='active');if(!a)fail('Brak przyjętej karty.');const pos=assetPosition(a,s);if(!pos.acquisition||pos.disposal)fail('Nie amortyzujemy przed przyjęciem lub po likwidacji.');const nextPeriod=schedule(a,s)[pos.depreciations.length];if(!nextPeriod)fail('Zakończono harmonogram amortyzacji.');const j={...journal(journalId,a,'depreciation',nextPeriod.date,[{account:'401',debit:nextPeriod.amount_cents,credit:0},{account:'071',debit:0,credit:nextPeriod.amount_cents}]),asset_period:nextPeriod.period};const next={...s,journals:[...s.journals,j]};validateAssets(next,s);return {state:next,journal:j};}
+export function planAcquisition(s,card,journalId){freshJournalId(s,journalId);const a=normalizeAsset(card,s,'active');if(activeJournals(s).some(j=>j.source_type==='invoice'&&j.source_id===a.invoice_id))fail('Zakup ma już księgowanie. Sprawdź je i zastosuj storno, zanim ujmiesz środek trwały.');const j=journal(journalId,a,'acquire',a.in_service_date,acquisitionLines(a,s));const next={...s,assets:[...(s.assets||[]).filter(x=>x.id!==a.id),a],journals:[...s.journals,j]};validateAssets(next,s);return {state:next,journal:j};}
+export function planDepreciation(s,id,journalId){freshJournalId(s,journalId);const a=s.assets?.find(a=>a.id===id&&a.status==='active');if(!a)fail('Brak przyjętej karty.');const pos=assetPosition(a,s);if(!pos.acquisition||pos.disposal)fail('Nie amortyzujemy przed przyjęciem lub po likwidacji.');const nextPeriod=schedule(a,s)[pos.depreciations.length];if(!nextPeriod)fail('Zakończono harmonogram amortyzacji.');const j={...journal(journalId,a,'depreciation',nextPeriod.date,[{account:'401',debit:nextPeriod.amount_cents,credit:0},{account:'071',debit:0,credit:nextPeriod.amount_cents}]),asset_period:nextPeriod.period};const next={...s,journals:[...s.journals,j]};validateAssets(next,s);return {state:next,journal:j};}
 /** Sprzedaż w modelu wymaga jednej wystawionej i osobno zaksięgowanej faktury.
  * Faktura rozlicza przychód/VAT, a ten zapis WYŁĄCZNIE wartość księgową.
  * Daty muszą być równe w tym wariancie edukacyjnym; bez rozstrzygania prawa podatkowego.
  */
 export function validatedAssetSaleInvoice(s,a,invoiceId,date){
- const invoice=(s.invoices||[]).find(i=>i.id===invoiceId);
+ const sources=(s.invoices||[]).filter(i=>i?.id===invoiceId);
+ if(sources.length>1)fail('Identyfikator dokumentu sprzedaży jest niejednoznaczny.');
+ const invoice=sources[0];
  if(!invoice||invoice.kind!=='sale'||invoice.status!=='issued')fail('Wybierz wystawioną fakturę sprzedaży składnika.');
  if(assetDate(date)!==invoice.date)fail('W tym ćwiczeniu data wyksięgowania musi być datą faktury sprzedaży.');
- if(!Array.isArray(invoice.lines)||invoice.lines.length!==1||!String(invoice.lines[0].label||'').includes(a.inventory_no))
-  fail('Faktura sprzedaży musi mieć jedną pozycję z numerem inwentarzowym sprzedawanego składnika.');
+ const line=Array.isArray(invoice.lines)&&invoice.lines.length===1?invoice.lines[0]:null;
+ const label=String(line?.label||''),number=a.inventory_no;
+ const exactNumber=typeof number==='string'&&number.length>0&&label.split(number).some((part,i,parts)=>{
+  if(i===parts.length-1)return false;
+  const before=part.slice(-1),after=parts[i+1].slice(0,1);
+  return !/[\p{L}\p{N}_/-]/u.test(before)&&!/[\p{L}\p{N}_/-]/u.test(after);
+ });
+ if(!line||line.qty_milli!==1000||!exactNumber)
+  fail('Faktura sprzedaży musi zawierać dokładnie jedną sztukę i pełny numer inwentarzowy sprzedawanego składnika.');
  const net=invoice.net_cents,tax=invoice.tax_cents,gross=invoice.gross_cents;
  const recalculated=invoiceTotals(invoice);
  if(recalculated.net_cents!==net||recalculated.tax_cents!==tax||recalculated.gross_cents!==gross)
@@ -100,7 +112,7 @@ export function validatedAssetSaleInvoice(s,a,invoiceId,date){
   fail('Kwoty faktury sprzedaży są niespójne.');
  const expected=[{account:'201',debit:gross,credit:0},{account:'700',debit:0,credit:net},...(tax?[{account:'222',debit:0,credit:tax}]:[])];
  const journals=activeJournals(s).filter(j=>j.source_type==='invoice'&&j.source_id===invoiceId);
- if(journals.length!==1||!linesEqual(journals[0].lines,expected))
+ if(journals.length!==1||journals[0].date!==invoice.date||!linesEqual(journals[0].lines,expected))
   fail('Najpierw zaksięguj dokładnie raz fakturę sprzedaży w biurze. Nie księguj przychodu ani VAT po raz drugi w kartotece.');
  if(activeJournals(s).some(j=>j.asset_action==='dispose'&&j.asset_id!==a.id&&j.source_id===invoiceId))
   fail('Ta faktura została już powiązana ze sprzedażą innej karty.');
@@ -117,7 +129,7 @@ export function planSale(s,id,saleInvoiceId,date,journalId){
  validateAssets(next,s);
  return {state:next,journal:disposal,saleInvoiceId:sale.id};
 }
-export function planDisposal(s,id,date,journalId){const a=s.assets?.find(a=>a.id===id&&a.status==='active');if(!a)fail('Brak karty.');const p=assetPosition(a,s);if(!p.acquisition||p.disposal)fail('Składnik nie jest aktywny albo został zlikwidowany.');const j=journal(journalId,a,'dispose',assetDate(date),[...(p.accumulated?[{account:'071',debit:p.accumulated,credit:0}]:[]),...(p.cost-p.accumulated?[{account:'761',debit:p.cost-p.accumulated,credit:0}]:[]),{account:'010',debit:0,credit:p.cost}]);const next={...s,journals:[...s.journals,j]};validateAssets(next,s);return {state:next,journal:j};}
+export function planDisposal(s,id,date,journalId){freshJournalId(s,journalId);const a=s.assets?.find(a=>a.id===id&&a.status==='active');if(!a)fail('Brak karty.');const p=assetPosition(a,s);if(!p.acquisition||p.disposal)fail('Składnik nie jest aktywny albo został zlikwidowany.');const j=journal(journalId,a,'dispose',assetDate(date),[...(p.accumulated?[{account:'071',debit:p.accumulated,credit:0}]:[]),...(p.cost-p.accumulated?[{account:'761',debit:p.cost-p.accumulated,credit:0}]:[]),{account:'010',debit:0,credit:p.cost}]);const next={...s,journals:[...s.journals,j]};validateAssets(next,s);return {state:next,journal:j};}
 export function assetsControl(s){const issues=[];const add=(code,text,id='assets')=>issues.push({code,title:'Kontrola majątku',text,entity:'asset',id,severity:'uwaga'});try{validateAssets(s,s);}catch(e){add('asset_invariant',e.message);}
  const posted=s.journals.filter(j=>j.status==='posted'),sum=account=>posted.flatMap(j=>j.lines).filter(l=>l.account===account).reduce((n,l)=>n+l.debit-l.credit,0);
  let cost=0,acc=0;
