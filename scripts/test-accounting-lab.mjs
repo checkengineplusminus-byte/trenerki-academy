@@ -1277,7 +1277,7 @@ test('Jeden okres: dodatkowe faktury późniejszego miesiąca rozpoczynają nowy
 });
 
 
-import {taxCloseTrainingAudit} from '../src/accounting/tax-close-training.js';
+import {taxCloseTrainingAudit,withScenarioBankPosting} from '../src/accounting/tax-close-training.js';
 import {inspectScenarioInvoiceBridge,withScenarioInvoiceLink} from '../src/accounting/scenario-invoice-bridge.js';
 import {inspectScenarioCorrectionBridge,withScenarioCorrectionJournal} from '../src/accounting/scenario-correction-bridge.js';
 test('Zamknięcie szkoleniowe: sumy VAT z istniejącego miesiąca, bez wysyłki KSeF/JPK/UPO',()=>{
@@ -2424,4 +2424,40 @@ test('D01–D36: brak lub błędny manifest oznacza NO_GO, bez domyślnych zalic
  assert.equal(inspectScenarioUnlinkedSources(null).passed,false);
  assert.equal(inspectScenarioUnlinkedSources({scenario:{id:'wrong',documents:[]}}).status,'manifest_invalid');
  assert.equal(taxCloseTrainingAudit(EMPTY()).checks.find(x=>x.key==='scenario_other_source_links').passed,false);
+});
+
+test('Model D01–D36: brakujące konta nie psują bilansu, koszty finansowe obniżają wynik',()=>{
+ const s=EMPTY();
+ s.journals=[{id:'account-check',status:'posted',source_type:'manual',date:'2026-01-01',lines:[
+  {account:'751',debit:20000,credit:0},{account:'130',debit:0,credit:20000},
+  {account:'010',debit:100000,credit:0},{account:'202',debit:0,credit:100000},
+  {account:'400',debit:30000,credit:0},{account:'070',debit:0,credit:10000},{account:'079',debit:0,credit:20000},
+  {account:'310',debit:50000,credit:0},{account:'300',debit:0,credit:50000},
+  {account:'130',debit:100000,credit:0},{account:'240',debit:0,credit:100000},
+  {account:'130',debit:50000,credit:0},{account:'840',debit:0,credit:50000}
+ ]}];
+ const result=balanceReport(s);
+ assert.equal(result.debit,result.credit);
+ assert.equal(result.profit,-50000);
+ assert.equal(result.assetCarrying,70000);
+});
+test('D01–D36: transfer własnego poprawnego dekretu bankowego wymaga zgodnego CSV i blokuje duplikat',()=>{
+ const manifest={id:'core-v3-firma-demo-2026-01-v1',month:'2026-01',documents:Array.from({length:36},(_,i)=>({
+ id:'D'+String(i+1).padStart(2,'0'),date:'2026-01-01',title:'Fikcyjny dowód '+(i+1),
+ kind:i===0?'bank_in':'formal',amount_pln:i===0?100:0,fictional:true,source_verification:'training_only'}))};
+ const lines=[{account:'130',debit_cents:10000,credit_cents:0},{account:'240',debit_cents:0,credit_cents:10000}];
+ manifest.journal_practice_v1={version:1,currency:'PLN',accounts:{130:'Bank',240:'Pożyczka',800:'Kapitał'},
+ entries:Object.fromEntries(manifest.documents.map(d=>[d.id,{lines:d.id==='D01'?lines:[],explanation:'Wyłącznie fikcyjny dowód szkoleniowy.'}]))};
+ const state={...EMPTY(),bank:[{id:'D01',date:'2026-01-01',amount_cents:10000,description:'Wpływ szkoleniowy'}],
+ simulator_attempts_v1:{scenario_id:manifest.id,answers:{D01:'bank_in'}},
+ simulator_journal_attempts_v1:{scenario_id:manifest.id,entries:{D01:{lines,tries:1}}}};
+ const before=JSON.stringify(state);
+ const posted=withScenarioBankPosting(state,manifest,'D01');
+ assert.equal(JSON.stringify(state),before);
+ assert.equal(posted.journals.length,1);
+ assert.equal(posted.journals[0].source_id,'D01');
+ assert.equal(posted.journals[0].lines[1].account,'240');
+ assert.throws(()=>withScenarioBankPosting(posted,manifest,'D01'),/aktywny dekret/);
+ assert.throws(()=>withScenarioBankPosting({...state,bank:[]},manifest,'D01'),/CSV/);
+ assert.throws(()=>withScenarioBankPosting({...state,simulator_journal_attempts_v1:null},manifest,'D01'),/samodzielnie/);
 });
