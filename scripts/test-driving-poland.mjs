@@ -4,7 +4,7 @@ const html=fs.readFileSync(new URL("../public/academy/driving-poland.html",impor
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 
 const start=script.indexOf("\n(function browser"),pure=script.slice(0,start);
-const {R,G}=new Function(pure+"\nreturn {R:rules(),G:graph()};")();
+const {R,G,F}=new Function(pure+"\nreturn {R:rules(),G:graph(),F:journey()};")();
 const B=R.vehicles.find(v=>v.cat==="B"),AM=R.vehicles[0],C=R.vehicles.find(v=>v.cat==="C");
 assert.equal(R.speedLimit({highway:"motorway"},B),140);
 assert.equal(R.speedLimit({highway:"motorway"},C),80);
@@ -24,10 +24,47 @@ const calls=[];const lat=52,lon=19;
 function fixture(){const nodes=Array.from({length:7},(_,i)=>({type:"node",id:i+1,lat:lat+i*200/111320,lon,tags:{}}));const ways=Array.from({length:6},(_,i)=>({type:"way",id:i+100,osm_way_id:1000,nodes:[i+1,i+2],tags:{name:"Synthetic test street",highway:"residential",maxspeed:"50"}}));return {elements:[...nodes,...ways]};}
 const fakeFetch=async(url)=>{calls.push(url.pathname);return {ok:true,json:async()=>url.pathname.endsWith("/search")?[{display_name:"TEST ONLY",lat,lon}]:fixture()};};
 class FakeURL{constructor(path,base){this.protocol="https:";this.pathname=path.startsWith("/")?path:base.pathname+path;this.searchParams={set(){}}}}
-const source=pure+"\nreturn "+script.slice(start+1).replace("reset();requestAnimationFrame(frame);","reset();return {get:()=>({state,net,stream,loaded,origin}),maybeStream,nextRoad,reset};");
+const source=pure+"\nreturn "+script.slice(start+1).replace("reset();requestAnimationFrame(frame);","reset();return {get:()=>({state,net,stream,loaded,origin}),maybeStream,nextRoad,reset,nearStation,tick,render};");
 const app=new Function("document","window","location","fetch","matchMedia","requestAnimationFrame","URL","AbortSignal",source)(doc,{addEventListener(){}},{href:"https://example.invalid/academy/driving-poland.html"},fakeFetch,()=>({matches:true}),()=>{},FakeURL,{timeout:()=>undefined});
 doc.getElementById("query").value="Test, street";await doc.getElementById("search").onclick();assert.equal(doc.getElementById("found").hidden,false,doc.getElementById("status").textContent);
 await doc.getElementById("load-found").onclick();assert.ok(app.get().stream,doc.getElementById("status").textContent);assert.equal(app.get().state.e.t.name,"Synthetic test street");
 const state=app.get().state;state.score=85;state.dist=400;state.e=app.get().net.edges.find(e=>e.a.id===3&&e.b.id===4);state.d=25;state.v=20;
 await app.maybeStream();assert.equal(app.get().state.score,85);assert.equal(app.get().state.dist,400);assert.equal(app.get().state.v,20);assert.equal(app.get().state.e.a.id,3);assert.equal(app.get().state.d,25);assert.ok(calls.filter(x=>x.endsWith("/roads")).length>=2);
 console.log("PASS: category rules, speeding, search selection, and map continuation without reset.");
+
+const make=(v=B,reserve=false)=>({...F.fresh(v,reserve),dist:0,events:[]});
+const j=make();
+assert.equal(j.fuel,50);
+F.advance(j,10000);assert.equal(j.earned,50);
+F.advance(j,40000);assert.equal(j.earned,350);
+F.advance(j,50000);assert.equal(j.earned,1200);
+assert.equal(F.outcome(j),"win");
+const reserve=make(B,true);assert.equal(F.range(reserve),60);
+F.advance(reserve,59000);assert.equal(F.range(reserve),1);
+assert.equal(F.refuel(reserve,{},false),false);
+assert.equal(F.refuel(reserve,null,true),false);
+assert.equal(F.refuel(reserve,{},true),true);assert.equal(reserve.fuel,50);
+assert.equal(reserve.gameLost,10);assert.equal(reserve.refuels,1);
+assert.equal(F.refuel(reserve,{},true),false);
+const failure=make(B,true);
+F.advance(failure,70000);assert.ok(Math.abs(failure.dist-60000)<1e-6);
+assert.equal(F.outcome(failure),"tow");assert.equal(failure.gameLost,100);
+F.outcome(failure);assert.equal(failure.gameLost,100);
+const penalties=make();
+F.advance(penalties,10000);
+for(let i=0;i<30;i++)R.assess(penalties,76,50,.025);
+assert.equal(F.points(penalties),35);
+assert.ok(G.training(true).stations.length===5);
+doc.getElementById("reserve-demo").onclick();
+assert.equal(F.range(app.get().state),60);
+assert.ok(doc.getElementById("tank").disabled);
+const ns=app.get().state, station=app.get().net.stations[0];
+ns.e=app.get().net.edges.find(e=>e.t.highway==="service"&&Math.hypot(e.a.x-station.x,e.a.y-station.y)<1);
+ns.d=0;ns.v=0;app.render();
+assert.ok(app.nearStation());assert.equal(doc.getElementById("tank").disabled,false);
+doc.getElementById("tank").onclick();assert.equal(ns.fuel,50);assert.equal(ns.gameLost,10);
+doc.getElementById("long-demo").onclick();
+assert.equal(app.get().state.e.t.name,"Droga treningowa długodystansowa");
+assert.equal(app.get().state.fuel,50);
+for(const z of [0,1,2])doc.getElementById("zoom").onchange({target:{value:String(z)}});
+console.log("PASS: fuel, reserve, station-only refuelling, deductions, towing, victory, mileage and all zoom modes.");
