@@ -28,11 +28,19 @@ def schema(db):
     CREATE TABLE IF NOT EXISTS restriction_ways(way INTEGER NOT NULL,rid INTEGER NOT NULL,PRIMARY KEY(way,rid));
     CREATE INDEX IF NOT EXISTS segments_a ON segments(a);
     CREATE INDEX IF NOT EXISTS segments_b ON segments(b);
+    CREATE TABLE IF NOT EXISTS fuel_stations(id INTEGER PRIMARY KEY,osm_id TEXT NOT NULL UNIQUE,lat REAL NOT NULL,lon REAL NOT NULL,tags TEXT NOT NULL);
+    CREATE VIRTUAL TABLE IF NOT EXISTS fuel_bounds USING rtree(id,min_lon,max_lon,min_lat,max_lat);
     """)
 def road_tags(tags):
     return {k:v for k,v in tags if k in ATTRS or k.startswith(("maxspeed:","access:","oneway:","vehicle:","motor_vehicle:","motorcar:","motorcycle:","moped:","hgv:","bus:","agricultural:","maxweight:","maxheight:","maxwidth:","maxaxleload:","maxlength:","traffic_sign:"))}
 def node_tags(tags):
     return {k:v for k,v in tags if k in ("traffic_sign","traffic_sign:forward","traffic_sign:backward","highway","crossing","crossing:signals","barrier","place","name")}
+def fuel_tags(tags):
+    return {k:v for k,v in tags if k in ("amenity","name","brand","operator","access","opening_hours") or k.startswith("fuel:")}
+def save_station(db,osm_id,lat,lon,tags):
+    db.execute("INSERT OR IGNORE INTO fuel_stations(osm_id,lat,lon,tags) VALUES(?,?,?,?)",(osm_id,lat,lon,json.dumps(fuel_tags(tags),ensure_ascii=False)))
+    row=db.execute("SELECT id FROM fuel_stations WHERE osm_id=?",(osm_id,)).fetchone()
+    db.execute("INSERT OR REPLACE INTO fuel_bounds VALUES(?,?,?,?,?)",(row[0],lon,lon,lat,lat))
 def bounds(lat,lon,r):
     dy=r/111320.;dx=r/(111320.*max(.1,math.cos(math.radians(lat))))
     return lon-dx,lon+dx,lat-dy,lat+dy
@@ -65,7 +73,11 @@ def graph(db,lat,lon,r):
         part=seq[i:i+700]
         for rid,tags,members in db.execute("SELECT id,tags,members FROM restrictions WHERE id IN ("+",".join("?"*len(part))+")",part):
             rels.append(dict(type="relation",id=rid,tags=json.loads(tags),members=json.loads(members)))
-    return {"elements":nodes+ways+rels,"attribution":CREDITS,"source":"Geofabrik / OpenStreetMap","radius":r}
+    stations=[]
+    for osm_id,la,lo,tags in db.execute("""SELECT f.osm_id,f.lat,f.lon,f.tags FROM fuel_bounds b JOIN fuel_stations f ON f.id=b.id
+        WHERE b.max_lon>=? AND b.min_lon<=? AND b.max_lat>=? AND b.min_lat<=? LIMIT 501""",(x1,x2,y1,y2)):
+        stations.append(dict(id=osm_id,lat=la,lon=lo,tags=json.loads(tags)))
+    return {"elements":nodes+ways+rels,"stations":stations[:500],"attribution":CREDITS,"source":"Geofabrik / OpenStreetMap","radius":r}
 def lookup(db,q):
     q=q.strip()
     if len(q)<2 or len(q)>120:return []
@@ -98,11 +110,18 @@ def import_pbf(src,target):
         def node(self,n):
             if not n.location.valid():return
             t=node_tags(n.tags);la,lo=n.location.lat,n.location.lon
+            if n.tags.get("amenity")=="fuel":save_station(db,"n"+str(n.id),la,lo,n.tags)
             if t.get("place") in ("city","town","village","hamlet","suburb") and t.get("name"):
                 db.execute("INSERT OR REPLACE INTO places VALUES(?,?,?,?,?,?)",(n.id,t["name"],normalize(t["name"]),la,lo,t["place"]))
             if t.get("traffic_sign") or t.get("highway") or t.get("barrier"):
                 db.execute("INSERT OR REPLACE INTO nodes VALUES(?,?,?,?)",(n.id,la,lo,json.dumps(t,ensure_ascii=False)))
         def way(self,w):
+            if w.tags.get("amenity")=="fuel":
+                coords=[(n.location.lat,n.location.lon) for n in w.nodes if n.location.valid()]
+                if coords:
+                    # Approximate centre of the mapped station outline, not the location of a roadside sign.
+                    if len(coords)>1 and coords[0]==coords[-1]:coords=coords[:-1]
+                    save_station(db,"w"+str(w.id),sum(a for a,b in coords)/len(coords),sum(b for a,b in coords)/len(coords),w.tags)
             if w.tags.get("highway") not in HIGHWAYS:return
             points=[(n.ref,n.location.lat,n.location.lon) for n in w.nodes if n.location.valid()]
             # Broken geometries must not be bridged across missing OSM nodes.
