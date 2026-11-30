@@ -65,7 +65,8 @@ function graph(){
   const lat=52,lon=19,c=Math.cos(lat*Math.PI/180);
   const elements=coords.map(([x,y],i)=>({type:"node",id:i+1,lat:lat-y/111320,lon:lon+x/(111320*c)}));
   const ways=[
-   [[1,2,3],{name:"ul. Szkoleniowa",highway:"residential",training_zone:"urban"}],
+   [[1,2],{name:"Droga do Miasteczka",highway:"secondary",training_zone:"rural"}],
+   [[2,3],{name:"ul. Szkoleniowa",highway:"residential",training_zone:"urban"}],
    [[3,4],{name:"ul. Rynek",highway:"residential",training_zone:"urban",hgv:"no",training_sign:"B-5"}],
    [[4,11,12],{name:"ul. Leśna",highway:"residential",training_zone:"urban"}],
    [[3,9,10],{name:"ul. Mostowa",highway:"secondary",training_zone:"urban",maxheight:"3",training_sign:"B-16"}],
