@@ -3,9 +3,11 @@
   "courses": {
     "zaufany-wolontariusz": {
       "file": "zaufany-wolontariusz.webp",
-      "alt": "Kamizelka wolontariusza oraz produkty spożywcze przygotowane do przekazania potrzebującym",
+      "alt": "Otwarta paczka z żywnością, kamizelka odblaskowa i rękawice w magazynie pomocy",
       "iconBundle": 5,
-      "origin": "generated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "ciesla-przygotowanie-czeladnicze": {
       "file": "ciesla-przygotowanie-czeladnicze.webp",
