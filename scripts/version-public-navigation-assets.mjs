@@ -66,7 +66,7 @@ for(const path of htmlFiles(root)){
   const notice=courseReleaseMarkup('ksiegowosc-od-podstaw');
   result=result.replace(/<aside class="ta-release-notice"[^>]*>[\s\S]*?<\/aside>/g,'');
   result=result.replace('<div class="row"><strong class="price">',notice+'<div class="row"><strong class="price">');
-  result=result.replace(/(<div class="buy">[\s\S]*?)(<span class="btn" aria-disabled="true" data-accounting-purchase-paused>)/,(_,start,button)=>start+notice+button);
+  result=result.replace('<a class="btn" href="/kup?course=ksiegowosc-od-podstaw">Kup kurs online',notice+'<a class="btn" href="/kup?course=ksiegowosc-od-podstaw">Kup kurs online');
  }
  if(path.includes('/kategorie/')){
   const release=courseRelease('ksiegowosc-od-podstaw');
