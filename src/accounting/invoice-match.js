@@ -17,8 +17,11 @@ export function checkInvoiceBankMatch(state,match){
   throw new Error('Podaj istniejący przelew, wystawioną fakturę i dodatnią kwotę rozliczenia.');
  if(state.matches.some(x=>x?.id===match.id))
   throw new Error('To przypisanie już istnieje. Nie zapisuj go ponownie.');
- const bank=state.bank.find(x=>x?.id===match.bank_id);
- const invoice=state.invoices.find(x=>x?.id===match.invoice_id);
+ const bankRows=state.bank.filter(x=>x?.id===match.bank_id);
+ const invoiceRows=state.invoices.filter(x=>x?.id===match.invoice_id);
+ if(bankRows.length>1||invoiceRows.length>1)
+  throw new Error('Identyfikator przelewu lub faktury jest niejednoznaczny. Wyjaśnij duplikat źródła przed rozliczeniem.');
+ const bank=bankRows[0],invoice=invoiceRows[0];
  if(!bank||!invoice||invoice.status!=='issued'||!['sale','purchase'].includes(invoice.kind))
   throw new Error('Wybierz istniejący przelew i wystawioną fakturę sprzedaży lub zakupu.');
  if(!Number.isSafeInteger(bank.amount_cents)||bank.amount_cents===0||
