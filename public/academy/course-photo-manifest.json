@@ -56,15 +56,19 @@
     },
     "bdo": {
       "file": "bdo.webp",
-      "alt": "Plansza przedmiotowa. Opakowanie oraz ewidencja.",
+      "alt": "Karton, waga, skaner i pojemniki do segregowania materiałów opakowaniowych",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 817,
+      "height": 460
     },
     "dostepne-pdf": {
       "file": "dostepne-pdf.webp",
-      "alt": "Plansza przedmiotowa. Dokument źródłowy oraz podgląd ekranowy.",
+      "alt": "Komputer z dokumentem cyfrowym, słuchawkami i klawiaturą na biurku",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 819,
+      "height": 461
     },
     "kgw": {
       "file": "kgw.webp",
