@@ -5,7 +5,7 @@
  */
 import {escapeHTML} from './lab-core-base.js';
 import {readScenario,readScenarioAnswers,readJournalAttempts,readBankExercise,
- checkBankExercise,scenarioSummary,journalClosingPreview,auditMonthWorkflow,CLASS_KINDS} from './simulator-core.js';
+ checkBankExercise,scenarioSummary,journalClosingPreview,auditMonthWorkflow,auditIntegratedMonth,CLASS_KINDS} from './simulator-core.js';
 
 const e=escapeHTML;
 const currency=n=>(n/100).toLocaleString('pl-PL',{
@@ -14,13 +14,14 @@ const currency=n=>(n/100).toLocaleString('pl-PL',{
 export function monthTrainingReportHTML(rawScenario,state){
  const scenario=readScenario(rawScenario);
  const audit=auditMonthWorkflow(scenario,state);
- if(!audit.training_consistent||audit.reference_integrity!=='passed')
+ const integrated=scenario.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending'?auditIntegratedMonth(scenario,state):null;
+ if(!audit.training_consistent||audit.reference_integrity!=='passed'||(integrated&&!integrated.complete))
   throw new Error('Raport można pobrać dopiero po rozwiązaniu i uzgodnieniu wszystkich 36 dokumentów.');
  const answers=readScenarioAnswers(state);
  const attempts=readJournalAttempts(state,scenario);
  const bank=checkBankExercise(scenario,readBankExercise(state));
  const cash=scenarioSummary(scenario);
- const closing=journalClosingPreview(scenario,attempts);
+ const closing=integrated?integrated.closing:journalClosingPreview(scenario,attempts);
  const savedAt=new Date().toISOString().replace('T',' ').slice(0,16)+' UTC';
  const rows=scenario.documents.map(doc=>{
   const lines=attempts[doc.id]?.lines||[];
@@ -51,6 +52,7 @@ export function monthTrainingReportHTML(rawScenario,state){
   '<p>Sprawdzenie wewnętrzne: ',audit.passed,'/',audit.total,
   ' zgodnych etapów. Integralność wzorca: ',e(audit.reference_integrity),
   '. Jest to wyłącznie rezultat ćwiczenia na fikcyjnym modelu.</p>',
+  integrated?'<h2>Zaliczenie miesiąca</h2><p>Zweryfikowano '+integrated.documents_verified+'/'+integrated.documents_total+' dokumentów i '+integrated.postings_verified+'/'+integrated.postings_total+' aktywnych dekretów. Źródła, dziennik, bank i bilans są uzgodnione.</p>':'',
   '<h2>Uzgodnienie banku</h2><p>Wpływy: ',e(currency(cash.bankIn*100)),
   ' · Wypływy: ',e(currency(cash.bankOut*100)),
   ' · Zmiana rachunku: ',e(currency(cash.bankNet*100)),
@@ -65,8 +67,7 @@ export function monthTrainingReportHTML(rawScenario,state){
   '<table><thead><tr><th>ID</th><th>Data</th><th>Dokument</th><th>Rozpoznanie</th>',
   '<th>Własny dekret Wn/Ma</th></tr></thead><tbody>',rows,'</tbody></table>',
   '<p><small>Wszystkie dane są fikcyjne. Nie wykonano wysyłek do KSeF, JPK, banku ani urzędu.',
-  ' Ten raport nie zastępuje opinii księgowego, sprawdzenia prawa, testu dwóch kont',
-  ' ani niezależnego odtworzenia kopii zapasowej.</small></p>',
+  ' Ten raport potwierdza wykonanie modelowego miesiąca w ramach nauki; nie zastępuje profesjonalnej opinii księgowej ani rozliczenia rzeczywistej firmy.</small></p>',
   '</body></html>'
  ].join('');
 }
