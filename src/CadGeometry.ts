@@ -179,15 +179,16 @@ export function snapPoint(point:Point,shapes:CadShape[],tolerance:number,
    }
    continue;
   }
-  if(enabled.has('endpoint')&&shape.kind!=='dimension')for(const p of vertices)check(p,'Koniec');
+  if(enabled.has('endpoint')&&shape.kind!=='dimension')for(const p of shape.kind==='arc'?[shape.points[0],shape.points[2]]:vertices)check(p,'Koniec');
   if(enabled.has('node')&&shape.kind==='dimension')for(const p of shape.points)check(p,'Węzeł');
   if(enabled.has('geometric')&&isClosed(shape)&&vertices.length>=3){
    const centroid=vertices.reduce((sum,p)=>add(sum,p),{x:0,y:0});
    check(multiply(centroid,1/vertices.length),'Środek geometryczny');
   }
+  if(shape.kind==='arc'){const arc=arcData(shape.points);if(arc){if(enabled.has('center'))check(arc.center,'Środek');if(enabled.has('midpoint')){const angle=arc.origin+arc.sweep/2;check({x:arc.center.x+arc.radius*Math.cos(angle),y:arc.center.y+arc.radius*Math.sin(angle)},'Środek łuku');}}}
   for(const [a,b] of edges(shape)){
    segments.push([a,b]);
-   if(enabled.has('midpoint'))check(multiply(add(a,b),.5),'Środek odcinka');
+   if(enabled.has('midpoint')&&shape.kind!=='arc')check(multiply(add(a,b),.5),'Środek odcinka');
    if(enabled.has('nearest'))check(addProjection(a,b),'Najbliższy');
   }
  }
@@ -203,7 +204,8 @@ export function snapPoint(point:Point,shapes:CadShape[],tolerance:number,
    if(t>=0&&t<=1&&u>=0&&u<=1)check(add(a,multiply(v,t)),'Przecięcie');
   }
  }
- hits.sort((a,b)=>a.d-b.d);
+ // Prefer a true geometric snap over NEAREST within the same aperture.
+ hits.sort((a,b)=>(a.label==='Najbliższy'?1:0)-(b.label==='Najbliższy'?1:0)||a.d-b.d);
  return hits.length?{point:hits[0].point,label:hits[0].label}:undefined;
 }
 
@@ -249,34 +251,77 @@ export function trimLine(target:CadShape,cutters:CadShape[],picked:Point):CadSha
  return parts;
 }
 
-/**
- * Educational equivalent of joining touching LINE segments into a polyline.
- * Non-collinear touching segments remain separate until JOIN/PEDIT is used.
- * The selected segment, when available, anchors the connected chain.
- */
-export function joinCadLines(shapes:CadShape[],preferredId?:number):
- {joined:CadShape;sourceIds:number[]}|undefined{
- const lines=shapes.filter(s=>s.kind==='line'&&s.points.length===2&&distance(s.points[0],s.points[1])>1e-8);
- const seed=lines.find(s=>s.id===preferredId)??lines[0];
- if(!seed)return;
- const chain=[...seed.points],sourceIds=[seed.id],used=new Set([seed.id]);
- const eps=1e-5;
- let added=true;
- while(added){
-  added=false;
-  for(const candidate of lines){
-   if(used.has(candidate.id)||candidate.layer!==seed.layer)continue;
-   const [a,b]=candidate.points,head=chain[0],tail=chain[chain.length-1];
-   if(distance(a,tail)<eps){chain.push(b);}
-   else if(distance(b,tail)<eps){chain.push(a);}
-   else if(distance(a,head)<eps){chain.unshift(b);}
-   else if(distance(b,head)<eps){chain.unshift(a);}
-   else continue;
-   used.add(candidate.id);sourceIds.push(candidate.id);added=true;break;
+export type CadTrace={sourceIds:number[];points:Point[];closed:boolean;valid:boolean;simple:boolean};
+/** Trace a connected endpoint component, without joining branches or changing the drawing. */
+export function traceCadLines(shapes:CadShape[], preferredId?:number, allowedIds?:number[]):CadTrace|undefined {
+ const eps=1e-5, same=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y)<=eps;
+ const eligible=shapes.filter(s=>s.kind==='line'&&s.points.length===2&&!same(s.points[0],s.points[1])&&(!allowedIds||allowedIds.includes(s.id)));
+ const seed=preferredId===undefined?eligible[0]:eligible.find(s=>s.id===preferredId);
+ if(!seed)return undefined;
+ const nodes:{point:Point;links:number[]}[]=[],links:{a:number;b:number;shape:CadShape}[]=[],buckets=new Map<string,number[]>();
+ function node(p:Point){
+  const x=Math.floor(p.x/eps),y=Math.floor(p.y/eps);
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+   for(const i of buckets.get((x+dx)+','+(y+dy))??[])if(same(nodes[i].point,p))return i;
+  }
+  const i=nodes.length,key=x+','+y;
+  nodes.push({point:p,links:[]});buckets.set(key,[...(buckets.get(key)??[]),i]);return i;
+ }
+ for(const s of eligible){
+  if(s.layer!==seed.layer)continue;
+  const a=node(s.points[0]),b=node(s.points[1]);
+  if(a===b)continue;
+  const index=links.length;links.push({a,b,shape:s});nodes[a].links.push(index);nodes[b].links.push(index);
+ }
+ const seedIndex=links.findIndex(l=>l.shape.id===seed.id);
+ if(seedIndex<0)return undefined;
+ const queue=[seedIndex],seen=new Set<number>(),componentNodes=new Set<number>();
+ while(queue.length){
+  const k=queue.pop();if(k===undefined||seen.has(k))continue;
+  seen.add(k);const e=links[k];
+  for(const i of [e.a,e.b]){componentNodes.add(i);for(const j of nodes[i].links)if(!seen.has(j))queue.push(j);}
+ }
+ const sourceIds=[...seen].map(i=>links[i].shape.id);
+ const invalid=()=>({sourceIds,points:[],closed:false,valid:false,simple:false});
+ if([...componentNodes].some(i=>nodes[i].links.length>2))return invalid();
+ const ends=[...componentNodes].filter(i=>nodes[i].links.length===1);
+ if(ends.length!==0&&ends.length!==2)return invalid();
+ const start=ends[0]??links[seedIndex].a,visited=new Set<number>(),points=[nodes[start].point];
+ let current=start;
+ while(visited.size<seen.size){
+  const next=nodes[current].links.find(i=>!visited.has(i));
+  if(next===undefined)return invalid();
+  visited.add(next);const e=links[next];current=e.a===current?e.b:e.a;points.push(nodes[current].point);
+ }
+ const closed=current===start;
+ if(closed)points.pop();
+ if(closed&&points.length<3)return invalid();
+ // Only auto-join simple, nonzero-area closed polygons. Crossing, overlapping
+ // or collinear edges are not silently converted into a closed shape.
+ let simple=true;
+ if(closed){
+  const cross=(a:Point,b:Point,c:Point)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+  const within=(a:Point,b:Point,c:Point)=>Math.min(a.x,b.x)-eps<=c.x&&c.x<=Math.max(a.x,b.x)+eps&&Math.min(a.y,b.y)-eps<=c.y&&c.y<=Math.max(a.y,b.y)+eps;
+  const side=(a:Point,b:Point,c:Point)=>Math.sign(Math.abs(cross(a,b,c))<=eps*Math.max(1,Math.hypot(b.x-a.x,b.y-a.y))?0:cross(a,b,c));
+  const intersects=(a:Point,b:Point,c:Point,d:Point)=>{const p=side(a,b,c),q=side(a,b,d),r=side(c,d,a),s=side(c,d,b);return p*q<0&&r*s<0||p===0&&within(a,b,c)||q===0&&within(a,b,d)||r===0&&within(c,d,a)||s===0&&within(c,d,b);};
+  const o=points[0];let area=0;
+  for(let i=1;i<points.length-1;i++)area+=cross(o,points[i],points[i+1]);
+  simple=Math.abs(area)>eps*eps;
+  for(let i=0;simple&&i<points.length;i++)for(let j=i+2;j<points.length;j++){
+   if(i===0&&j===points.length-1)continue;
+   if(intersects(points[i],points[(i+1)%points.length],points[j],points[(j+1)%points.length])){simple=false;break;}
   }
  }
- if(sourceIds.length<2)return;
- const closed=chain.length>=4&&distance(chain[0],chain[chain.length-1])<eps;
- if(closed)chain.pop();
- return {joined:{...seed,kind:'poly',closed,points:chain},sourceIds};
+ return {sourceIds,points,closed,valid:true,simple};
+}
+
+/** LINE is normally separate in Autodesk. Explicit JOIN converts a valid chain to a polyline. */
+export function joinCadLines(shapes:CadShape[],preferredId?:number,allowedIds?:number[]):
+ {joined:CadShape;sourceIds:number[]}|undefined{
+ const traced=traceCadLines(shapes,preferredId,allowedIds);
+ if(!traced||!traced.valid||traced.sourceIds.length<2||traced.closed&&!traced.simple)return;
+ if(allowedIds&&traced.sourceIds.length!==new Set(allowedIds).size)return;
+ const seed=shapes.find(s=>s.id===(preferredId??traced.sourceIds[0]));
+ if(!seed)return;
+ return {joined:{...seed,kind:'poly',closed:traced.closed,points:traced.points},sourceIds:traced.sourceIds};
 }

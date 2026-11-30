@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {readCadPoint,joinCadLines,fitDrawing,worldPoint,screenPoint} from '../src/CadGeometry.ts';
+import {readCadPoint,joinCadLines,traceCadLines,snapPoint,fitDrawing,worldPoint,screenPoint} from '../src/CadGeometry.ts';
 const line=(id,a,b,layer=0)=>({id,kind:'line',points:[a,b],layer});
 const p=(x,y)=>({x,y});
 test('LINE accepts actual millimetre coordinates and negative/relative points',()=>{
@@ -52,3 +52,25 @@ test('UI reconnects CAD workshop only to relevant lessons, independently of chec
 function awaitRead(path){
  return readFileSync(new URL('../'+path,import.meta.url),'utf8');
 }
+
+test('new auto-join topology: reversed segments, same-layer closed triangle',()=>{
+ const triangle=[line(1,p(0,0),p(1000,0)),line(2,p(500,800),p(1000,0)),line(3,p(500,800),p(0,0))];
+ const traced=traceCadLines(triangle,3);
+ assert(traced.valid&&traced.closed&&traced.simple);
+ const joined=joinCadLines(triangle,3);
+ assert.equal(joined.joined.points.length,3);
+ assert.equal(joined.joined.id,3);
+});
+test('never silently weld gaps, branch, unrelated selected geometry or bow-tie polygon',()=>{
+ const triangle=[line(1,p(0,0),p(100,0)),line(2,p(100,0),p(40,60)),line(3,p(40,60),p(0,0))];
+ assert.equal(joinCadLines([...triangle,line(4,p(100,0),p(140,20))],3),undefined);
+ assert.equal(joinCadLines([...triangle,line(4,p(200,0),p(300,0))],3,[1,2,3,4]),undefined);
+ assert.equal(joinCadLines(triangle,999),undefined);
+ assert.equal(joinCadLines([triangle[0],line(2,p(100.1,0),p(40,60)),triangle[2]],3).joined.closed,false);
+ const crossing=[line(1,p(0,0),p(100,100)),line(2,p(100,100),p(0,100)),line(3,p(0,100),p(100,0)),line(4,p(100,0),p(0,0))];
+ assert.equal(joinCadLines(crossing,4),undefined);
+});
+test('endpoint snap returns exact coordinates and wins over nearest edge',()=>{
+ const result=snapPoint(p(98,1),[line(1,p(0,0),p(100,0))],5,['endpoint','nearest']);
+ assert.deepEqual(result,{point:p(100,0),label:'Koniec'});
+});

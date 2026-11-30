@@ -83,6 +83,7 @@ for(const mobile of [false,true]){
   await cad.waitFor();
   const cmd=cad.getByTestId('cad-command');
   const send=async (line)=>{await cmd.fill(line);await cad.getByRole('button',{name:'Enter ↵'}).click();};
+  await cad.getByTestId('cad-auto-close').click(); // Explicitly test standard Autodesk-style LINE then JOIN.
   await send('LINE');await send('0,0');await send('1000,0');await send('500,800');await send('CLOSE');
   await cad.getByTestId('cad-summary').filter({hasText:'Obiekty: 3'}).waitFor();
   await send('JOIN');
@@ -204,6 +205,17 @@ for(const mobile of [false,true]){
   await training.getByRole('button',{name:'Sprawdź moje ćwiczenie'}).click();
   await training.getByTestId('cad-exercise-feedback').getByText(/Zaliczone ćwiczenie geometrii/).waitFor();
   console.log('✓ '+(mobile?'mobile':'desktop')+' AutoCAD: genuine A3 viewport-scale dropdown 1:100 → 1:50 and numerically validated lesson exercise');
+  // New workshop assistance: independent lines with exact endpoints become one closed contour.
+  await cad.getByTestId('cad-auto-close').click();
+  const beforeAuto=Number((await cad.getByTestId('cad-summary').innerText()).match(/Obiekty: (\d+)/)[1]);
+  await send('LINE');await send('20000,20000');await send('21000,20000');await send('');
+  await send('LINE');await send('21000,20000');await send('20500,20800');await send('');
+  await send('LINE');await send('20500,20800');await send('20000,20000');
+  await cad.getByText(/AUTO JOIN: 3 linii/).waitFor();
+  await cad.getByTestId('cad-summary').filter({hasText:'Obiekty: '+(beforeAuto+1)+' ·'}).waitFor();
+  await send('MOVE');await send('20000,20000');await send('@500,0');
+  await cad.getByText(/Przesunięto 1 obiekt o 500, 0/).waitFor();
+  console.log('✓ '+(mobile?'mobile':'desktop')+' AutoCAD: separate LINE commands → AUTO JOIN → MOVE whole contour');
   const handbook=page.getByTestId('autocad-reference-guide');
   await handbook.getByRole('button',{name:/Biblioteka AutoCAD:/}).click();
   await handbook.getByRole('button',{name:'Całe menu'}).click();

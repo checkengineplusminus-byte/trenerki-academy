@@ -10,7 +10,7 @@ import CadCanvas,{type SceneObject} from './CadCanvas.web';
 import useLabKeys from './useLabKeys';
 import {LabButton,LabGroup,labStyles} from './LabControls';
 import {add,arcData,cadCoordinates,cadNumber,contains,distance,dot,fitDrawing,isClosed,multiply,nearEdge,offsetShape,readCadPoint,
- screenPoint,snapPoint,subtract,transformShape,trimLine,worldPoint,zoomCamera,joinCadLines,type CadShape,type Camera,type Point,type Size,type CadSnapMode} from './CadGeometry';
+ screenPoint,snapPoint,subtract,transformShape,trimLine,worldPoint,zoomCamera,joinCadLines,traceCadLines,type CadShape,type Camera,type Point,type Size,type CadSnapMode} from './CadGeometry';
 
 type Tool='select'|'line'|'poly'|'rect'|'circle'|'arc'|'hatch'|'move'|'copy'|'rotate'|'scale'|'mirror'|'offset'|'trim'|'dist'|'dimlinear'|'dimaligned';
 type Session={tool:Tool;points:Point[];target?:number;selecting?:boolean;amount?:number;diameter?:boolean;boundaries?:number[];mirrorAxis?:[Point,Point]};
@@ -64,8 +64,9 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
  const [session,setSession]=useState<Session>(idle),[selected,setSelected]=useState<number>(),[selectedIds,setSelectedIds]=useState<number[]>([]),[last,setLast]=useState<Point>();
  const [pointer,setPointer]=useState<Point>(),[input,setInput]=useState(''),[lastCommand,setLastCommand]=useState<Tool>();
  const [message,setMessage]=useState('Gotowy. Wpisz polecenie lub użyj wstążki.'),[log,setLog]=useState<string[]>([]);
- const [grid,setGrid]=useState(true),[ortho,setOrtho]=useState(false),[osnap,setOsnap]=useState(false),[snapGrid,setSnapGrid]=useState(false),[dynamic,setDynamic]=useState(true);
+ const [grid,setGrid]=useState(true),[ortho,setOrtho]=useState(false),[osnap,setOsnap]=useState(true),[snapGrid,setSnapGrid]=useState(false),[dynamic,setDynamic]=useState(true);
  const [selectionHold,setSelectionHold]=useState(false);
+ const [autoClose,setAutoClose]=useState(true),[connectionGuide,setConnectionGuide]=useState(false),[annotationMenuOpen,setAnnotationMenuOpen]=useState(false);
  const [polar,setPolar]=useState(false),[polarStep,setPolarStep]=useState(45),[otrack,setOtrack]=useState(false);
  const [lineweight,setLineweight]=useState(false),[transparency,setTransparency]=useState(false),[selectionCycling,setSelectionCycling]=useState(false);
  const [statusCustom,setStatusCustom]=useState(false),[statusInfo,setStatusInfo]=useState(''),[cleanScreen,setCleanScreen]=useState(false);
@@ -167,6 +168,20 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   updateShapes([...drawing.shapes,{...shape,id,layer}]);setSelected(id);setSelectedIds([id]);
   return id;
  }
+ // Only a newly drawn LINE completing a simple same-layer loop is automatically merged.
+ function storeLine(a:Point,b:Point){
+  const layer=drawing.currentLayer,id=nextId.current;
+  if(autoClose&&currentLayer.visible&&inRange(a)&&inRange(b)&&distance(a,b)>1e-8){
+   const added:CadShape={id,kind:'line',points:[a,b],layer};
+   const joined=joinCadLines([...visible,added],id);
+   if(joined?.joined.closed){
+    nextId.current++;updateShapes([...drawing.shapes.filter(x=>!joined.sourceIds.includes(x.id)),joined.joined]);
+    setSelected(id);setSelectedIds([id]);return {id,joined:joined.sourceIds.length};
+   }
+  }
+  const stored=storeShape({kind:'line',points:[a,b]});
+  return stored===undefined?undefined:{id:stored,joined:0};
+ }
  function resetSession(){setSession(idle);setInput('');}
  function start(next:Tool){
   if(layout){tell('Otwórz Model, aby edytować rysunek.');return;}
@@ -190,7 +205,9 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
  }
  function endPolyline(close:boolean){
   if(points.length<2){resetSession();return;}
-  const id=storeShape({kind:'poly',points,closed:close});
+  const repeated=points.length>3&&distance(points[0],points.at(-1)!)<=1e-5;
+  const vertices=repeated?points.slice(0,-1):points;
+  const id=storeShape({kind:'poly',points:vertices,closed:(close||repeated)&&vertices.length>=3});
   if(id){resetSession();tell(close?'Zamknięto polilinię.':'Zakończono polilinię.');}
  }
  function performMirror(eraseSource:boolean){
@@ -230,8 +247,11 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   if(close&&points.length<3){tell('Do zamknięcia wskaż co najmniej trzy różne punkty.');return;}
   if(tool==='poly'){endPolyline(close);return;}
   if(tool==='line'){
-   if(close&&!storeShape({kind:'line',points:[latest!,first]}))return;
-   resetSession();tell(close?'Dodano odcinek zamykający.':'Zakończono polecenie LINE.');return;
+   if(close&&distance(latest!,first)>1e-5){
+    const result=storeLine(latest!,first);if(!result)return;
+    resetSession();tell(result.joined?'AUTO JOIN: '+result.joined+' linii → 1 zamknięta polilinia. Kliknij jedną krawędź lub użyj MOVE.':'Dodano odcinek zamykający. LINE pozostają osobne; użyj JOIN.');return;
+   }
+   resetSession();tell('Zakończono polecenie LINE.');return;
   }
   if(tool==='select'&&lastCommand){start(lastCommand);return;}
   resetSession();
@@ -288,10 +308,18 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   if(session.selecting&&ids.length)setSession({...session,target:ids[0],selecting:false});
   tell((result.direction==='window'?'Okno: całkowicie objęte':'Przecięcie: objęte lub dotknięte')+' · '+result.ids.length+' obiektów. Łącznie zaznaczono '+ids.length+'.');
  }
+ function selectConnected(){
+  if(layout||selected===undefined){tell('Kliknij krawędź łańcucha w Modelu.');return;}
+  const trace=traceCadLines(visible,selected);
+  if(!trace?.valid){tell('Nie znaleziono prostego łańcucha LINE. Rozgałęzienia wybieraj osobno.');return;}
+  setSelectedIds(trace.sourceIds);setSelected(selected);tell('Zaznaczono cały łańcuch: '+trace.sourceIds.length+' odcinków. JOIN łączy je w jeden obiekt.');
+ }
  function join(){
   if(layout){tell('Połącz obiekty w przestrzeni Model.');return;}
-  const connected=joinCadLines(visible,selected);
-  if(!connected){tell('JOIN: wybierz co najmniej dwa połączone odcinki LINE na jednej warstwie.');return;}
+  if(selected===undefined){tell('JOIN: kliknij jedną krawędź połączonego łańcucha albo zaznacz kilka linii, potem JOIN.');return;}
+  if(chosen?.kind==='poly'&&chosen.closed&&selectedVisible.length===1){tell('Ten zamknięty obrys jest już jedną polilinią. Użyj MOVE lub HATCH.');return;}
+  const connected=selectedVisible.length>1?joinCadLines(visible,selected,selectedVisible):joinCadLines(visible,selected);
+  if(!connected){tell('JOIN: wybierz jeden ciąg odcinków LINE na tej samej warstwie. Szczeliny, rozgałęzienia i rozłączne zaznaczenie nie są łączone. Włącz F3 → Koniec.');return;}
   updateShapes([...drawing.shapes.filter(s=>!connected.sourceIds.includes(s.id)),connected.joined]);
   setSelected(connected.joined.id);setSelectedIds([connected.joined.id]);resetSession();
   tell('JOIN: połączono '+connected.sourceIds.length+' odcinki w '+(connected.joined.closed?'zamkniętą':'otwartą')+' polilinię. Możesz przesunąć ją przez MOVE.');
@@ -305,7 +333,8 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
  }
  function atPointer(pixel:Point){
   const raw=worldPoint(pixel,view,size);
-  const snapped=osnap?snapPoint(raw,visible,baseTolerance,snapModes):undefined;
+  const snapShapes:CadShape[]=tool==='poly'&&points.length>=2?[...visible,{id:-1,kind:'poly',points,layer:drawing.currentLayer}]:visible;
+  const snapped=osnap&&tool!=='select'&&!session.selecting?snapPoint(raw,snapShapes,baseTolerance,snapModes):undefined;
   if(snapped){if(otrack)polarAnchor.current=snapped.point;return snapped;}
   if(otrack&&osnap&&polarAnchor.current){
    const projected=objectSnapTracking(raw,polarAnchor.current,baseTolerance);
@@ -341,7 +370,8 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   const ordered=[...visible].reverse();
   if(tool==='select'||session.selecting||(tool==='offset'&&session.target===undefined)||tool==='trim'){
    if(tool==='offset'&&session.amount===undefined){tell(prompt);return;}
-   const hit=ordered.find(s=>nearEdge(s,point,baseTolerance))??ordered.find(s=>s.fill&&contains(s,point));
+   const closest=nearestCadObjects(visible,point,baseTolerance)[0];
+   const hit=(closest?visible.find(s=>s.id===closest.id):undefined)??ordered.find(s=>s.fill&&contains(s,point));
    if(!hit){
     if(tool==='select'&&!selectionHold){setSelected(undefined);setSelectedIds([]);}
     tell('Wskaż krawędź obiektu lub zaznacz obiekty oknem.');return;
@@ -384,7 +414,11 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   if(!first){accept(point);return;}
   if(distance(point,latest!)<1e-8){tell('Wybierz punkt różny od poprzedniego.');return;}
   if(tool==='line'){
-   if(storeShape({kind:'line',points:[latest!,point]})){accept(point);tell('Odcinek · długość '+cadNumber(distance(latest!,point)));}
+   const result=storeLine(latest!,point);
+   if(result?.joined){setLast(point);resetSession();tell('AUTO JOIN: '+result.joined+' linii → 1 zamknięta polilinia. Kliknij jedną krawędź, MOVE przesunie wszystko, HATCH wypełni środek.');}
+   else if(result){accept(point);tell('Odcinek · długość '+cadNumber(distance(latest!,point))+' mm');}
+  }else if(tool==='poly'&&autoClose&&points.length>=3&&distance(point,first)<=1e-5){
+   endPolyline(true);
   }else if(tool==='poly'||(tool==='arc'&&points.length===1)||((tool==='dimlinear'||tool==='dimaligned')&&points.length===1)){
    accept(point);
   }else if(tool==='rect'){
@@ -466,6 +500,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   if(['CTRL+Y','REDO'].includes(command)){redo();return;}
   if(['CTRL+W','SELECTIONCYCLING'].includes(command)){setSelectionCycling(v=>!v);tell('Przełączono wybór nakładających się obiektów.');return;}
   if(['ALL','CTRL+A','SELECTALL'].includes(command)){selectAll();return;}
+  if(command==='SELECTCHAIN'){selectConnected();return;}
   if(['DESELECT','CLEARSELECTION'].includes(command)){clearSelection();return;}
   if(command==='SELECT'){setSession({tool:'select',points:[]});tell('Wybieraj obiekty pojedynczo lub oknem.');return;}
   if(['E','ERASE','DELETE'].includes(command)){erase();return;}
@@ -531,6 +566,15 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
  }
  const candidate=pointer&&!layout&&!pan?atPointer(pointer):undefined;
  const cursorPoint=candidate?.point;
+ const pointerWorld=pointer&&!layout&&!pan?worldPoint(pointer,view,size):undefined;
+ const hitId=pointerWorld&&(tool==='select'||session.selecting)?nearestCadObjects(visible,pointerWorld,baseTolerance)[0]?.id:undefined;
+ const snapLine=cursorPoint&&candidate?.label==='Koniec'?visible.find(x=>x.kind==='line'&&x.layer===drawing.currentLayer&&x.points.some(p=>distance(p,cursorPoint)<=1e-5)):undefined;
+ const hoverId=hitId??snapLine?.id;
+ const hoverTrace=hoverId===undefined?undefined:traceCadLines(visible,hoverId);
+ const wouldJoin=autoClose&&tool==='line'&&latest&&cursorPoint&&candidate?.label==='Koniec'&&distance(latest,cursorPoint)>1e-5?
+  joinCadLines([...visible,{id:-1,kind:'line',points:[latest,cursorPoint],layer:drawing.currentLayer}],-1):undefined;
+ const joinReady=!!wouldJoin?.joined.closed;
+ const hoverIds=new Set(joinReady?wouldJoin!.sourceIds:hoverTrace?.valid?hoverTrace.sourceIds:hoverId===undefined?[]:[hoverId]);
  const drawingPreview:SceneObject[]=[];
  const draft=(kind:CadShape['kind'],vertices:Point[],aligned?:boolean)=>{
   if(vertices.length>1&&distance(vertices[0],vertices[1])>1e-8)drawingPreview.push({shape:{id:0,kind,points:vertices,layer:currentLayer.id,aligned},color:currentLayer.color,preview:true});
@@ -545,7 +589,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
  }
  const objects:SceneObject[]=visible.map(shape=>({
   shape:session.boundaries?.includes(shape.id)?{...shape,fill:pattern}:shape,
-  color:drawing.layers.find(l=>l.id===shape.layer)!.color,selected:!layout&&selectedVisible.includes(shape.id),
+  color:drawing.layers.find(l=>l.id===shape.layer)!.color,selected:!layout&&selectedVisible.includes(shape.id),hovered:!layout&&hoverIds.has(shape.id),
  }));
  const ribbonButton=(t:Exclude<Tool,'select'>)=><Pressable key={t} accessibilityRole="button"
    accessibilityLabel={tools[t].label+' · '+tools[t].name} accessibilityState={{selected:tool===t}} onPress={()=>start(t)}
@@ -576,8 +620,8 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   {id:'cycle',icon:'⧉',name:'Selection Cycling · Ctrl+W',active:selectionCycling,onPress:()=>setSelectionCycling(v=>!v),extra:true},
   {id:'lwt',icon:'≡',name:'LWT · Grubość linii',active:lineweight,onPress:()=>setLineweight(v=>!v),extra:true},
   {id:'trans',icon:'◫',name:'Transparency · Przezroczystość',active:transparency,onPress:()=>setTransparency(v=>!v),extra:true},
-  {id:'annotation',icon:'1:'+annotationScale,name:'Skala anotacji · 1:'+annotationScale,active:layout,
-   onPress:()=>{setLayout(true);setSession(idle);setScaleMenuOpen(v=>!v);},extra:true},
+  {id:'annotation',icon:'1:'+annotationScale,name:'Skala anotacji · 1:'+annotationScale,active:annotationMenuOpen,
+   onPress:()=>setAnnotationMenuOpen(v=>!v),extra:true},
   {id:'clean',icon:'⛶',name:'Czysty ekran · Ctrl+0',active:cleanScreen,onPress:()=>setCleanScreen(v=>!v),extra:true},
  ];
  const activeStatus=statusReference.items.find(item=>item.id===statusInfo);
@@ -692,11 +736,30 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
    <LabButton label="Linie ukośne" selected={pattern==='hatch'} onPress={()=>setPattern('hatch')}/>
    <LabButton label="Pełne · SOLID" selected={pattern==='solid'} onPress={()=>setPattern('solid')}/>
   </LabGroup>}
+  <View testID="cad-connection-training" style={{backgroundColor:'#e6eff1',padding:11,borderRadius:10,gap:8,marginBottom:8}}>
+   <Text style={{fontSize:15,fontWeight:'900',color:'#203c4b'}}>Łączenie linii — zobacz efekt na rysunku</Text>
+   <View style={{flexDirection:'row',flexWrap:'wrap',gap:7}}>
+    <LabButton testID="cad-auto-close" label={'Auto JOIN obrysów · '+(autoClose?'WŁ.':'WYŁ.')} selected={autoClose} onPress={()=>{setAutoClose(v=>!v);tell(autoClose?'Auto JOIN wyłączony. LINE pozostają osobne — wybierz JOIN.':'Auto JOIN włączony. Prosty zamknięty obrys stanie się polilinią.');}}/>
+    <LabButton label="Przyciąganie OSNAP" selected={osnap} onPress={()=>flags('F3')}/>
+    <LabButton label={connectionGuide?'Zwiń instrukcję':'Jak połączyć 3 linie?'} selected={connectionGuide} onPress={()=>setConnectionGuide(v=>!v)}/>
+   </View>
+   <Text style={{fontSize:12,lineHeight:19,color:'#385b64'}}>Zielony kwadrat = dokładny koniec (OSNAP). Jasne podświetlenie = połączone odcinki. Auto JOIN tworzy 1 polilinię po domknięciu prostego obrysu — to pomoc naszego warsztatu, nie domyślne zachowanie LINE w Autodesk.</Text>
+   {connectionGuide&&<View style={{backgroundColor:'white',padding:12,borderRadius:8,gap:7}}>
+    <Text style={{fontWeight:'900',color:'#203c4b'}}>Praktyka: trójkąt, trzy boki, jeden obiekt</Text>
+    <Text style={{color:'#385b64',lineHeight:22}}>1. Włącz OSNAP i Auto JOIN. Wybierz LINE lub wpisz L i Enter. Kliknij pierwszy punkt, drugi, trzeci. Najedź na pierwszy punkt. Poczekaj na zielony kwadrat i informację o domknięciu, następnie kliknij.</Text>
+    <Text style={{color:'#385b64',lineHeight:22}}>2. Klawiaturą: LINE → 0,0 → 1000,0 → 500,800 → 0,0. Po każdym wpisie naciśnij Enter. Sprawdź licznik: jeden obiekt. ZOOM E dopasuje widok.</Text>
+    <Text style={{color:'#385b64',lineHeight:22}}>3. Kliknij jeden bok. Wszystkie boki są zaznaczone. MOVE: wskaż punkt bazowy i docelowy. HATCH: kliknij wnętrze, następnie Enter. Całość reaguje jako jeden obrys.</Text>
+    <Text style={{color:'#385b64',lineHeight:22}}>4. Tryb jak w AutoCAD: wyłącz Auto JOIN i powtórz. Powstaną trzy osobne obiekty LINE. Kliknij bok, wybierz Zaznacz połączone, następnie JOIN. Linie muszą mieć wspólne końce i być na jednej warstwie. Szczeliny, skrzyżowania i rozgałęzienia nie są automatycznie sklejane.</Text>
+    <Text style={{color:'#385b64',lineHeight:22}}>PLINE od początku tworzy jeden obiekt. CLOSE zamyka obrys. Ctrl+Z cofa ostatnią zmianę. Nie używaj SCALE do łączenia końców.</Text>
+   </View>}
+  </View>
   <View style={{backgroundColor:'#e6eff1',padding:11,borderRadius:10,gap:7,marginBottom:8}}>
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:7,alignItems:'center'}}>
     <LabButton testID="cad-hold-selection" label={selectionHold?'Przytrzymaj zaznaczenie · WŁ.':'Przytrzymaj zaznaczenie · WYŁ.'}
       selected={selectionHold} disabled={layout} onPress={()=>{setSelectionHold(v=>!v);tell('Tryb podtrzymania wyboru: '+(!selectionHold?'włączony.':'wyłączony.'));}}/>
     <LabButton label="Zaznacz wszystko · Ctrl+A" disabled={layout||!visible.length} onPress={selectAll}/>
+    <LabButton label="Zaznacz połączone" disabled={layout||chosen?.kind!=='line'} onPress={selectConnected}/>
+    <LabButton label="Połącz obrys · JOIN" disabled={layout||!selectedVisible.length} onPress={join}/>
     <LabButton label="Wyczyść zaznaczenie · Esc" disabled={!selectedVisible.length} onPress={clearSelection}/>
     <LabButton label="Przesuń zaznaczone · MOVE" disabled={layout||!selectedVisible.length} onPress={()=>start('move')}/>
     <LabButton label="Kopiuj zaznaczone · COPY" disabled={layout||!selectedVisible.length} onPress={()=>start('copy')}/>
@@ -708,12 +771,13 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
   <View style={{height:screenWidth<640?270:385,borderRadius:8,overflow:'hidden',backgroundColor:'#172530'}}
    onLayout={event=>{const {width,height}=event.nativeEvent.layout;setSize({width,height});}}>
    <CadCanvas size={size} camera={layout?layoutCamera:view} objects={[...objects,...drawingPreview]} grid={grid} pan={pan} layout={layout} selecting={tool==='select'||!!session.selecting} lineweight={lineweight} transparency={transparency}
-    cursor={pointer} snap={candidate?.label&&cursorPoint?screenPoint(cursorPoint,view,size):undefined}
-    prompt={dynamic&&tool!=='select'&&cursorPoint?(candidate?.label?candidate.label+' · ':'')+cadCoordinates(cursorPoint):undefined}
+    cursor={pointer} snap={candidate?.label&&cursorPoint?screenPoint(cursorPoint,view,size):undefined} snapLabel={candidate?.label} joinReady={joinReady} annotationScale={annotationScale}
+    prompt={dynamic&&tool!=='select'&&cursorPoint?(joinReady?'Domknij obrys · ':candidate?.label?candidate.label+' · ':'')+cadCoordinates(cursorPoint):undefined}
     onMove={setPointer} onPick={(p,remove)=>pick(tool==='select'||session.selecting||tool==='hatch'||tool==='trim'?worldPoint(p,view,size):atPointer(p).point,remove)}
     onObjectTap={selectOneById} onWindowSelect={selectWindow}
     onPan={shift} onZoom={zoom} onFinish={()=>finish()}/>
   </View>
+  {joinReady&&<Text testID="cad-join-ready" style={{color:'#23664d',fontWeight:'900',fontSize:13}}>Znaleziono zamknięty obrys — kliknij, aby połączyć linie w jedną polilinię.</Text>}
   <View style={labStyles.row}>
    <LabButton label="Dopasuj widok" onPress={fit}/>
    <LabButton label="Cofnij · Ctrl+Z" disabled={!history.length} onPress={undo}/>
@@ -732,7 +796,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
     <Text style={{fontSize:12,lineHeight:19,color:'#3f5867'}}>W oryginalnym AutoCAD dostępne są też niestandardowe skale poprzez SCALELISTEDIT i pole Custom Scale. Warianty zależą od jednostek szablonu DWG.</Text>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:7}}>
      {standardScales.map(scale=><LabButton key={scale} label={'1:'+scale} selected={layoutScale===scale} onPress={()=>{
-      setLayoutScale(scale);setAnnotationScale(scale);setScaleMenuOpen(false);tell('Podgląd A3 · skala rzutni 1:'+scale+'.');}}/>)}
+      if(scaleLocked){tell('Odblokuj rzutnię przed zmianą skali.');return;}setLayoutScale(scale);setScaleMenuOpen(false);tell('Podgląd A3 · skala rzutni 1:'+scale+'.');}}/>)}
     </View>
     <Text style={{fontWeight:'900',color:'#294554'}}>Custom Scale — własny mianownik 1:N</Text>
     <View style={{flexDirection:'row',gap:9,alignItems:'center'}}>
@@ -741,11 +805,11 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
      <LabButton label="Zastosuj skalę niestandardową" onPress={()=>{
       const ratio=Number(customScaleInput.replace(',','.'));
       if(!Number.isFinite(ratio)||ratio<1||ratio>5000){tell('Podaj mianownik skali 1:N w zakresie 1 do 5000.');return;}
-      setLayoutScale(ratio);setAnnotationScale(ratio);setScaleMenuOpen(false);
+      if(scaleLocked){tell('Odblokuj rzutnię przed zmianą skali.');return;}setLayoutScale(ratio);setScaleMenuOpen(false);
      }}/>
     </View>
    </View>}
-   <LabGroup label="Szybkie przykłady skali">{[20,25,50,100,200].map(scale=><LabButton key={scale} label={'1:'+scale} selected={layoutScale===scale} onPress={()=>{setLayoutScale(scale);setAnnotationScale(scale);}}/>)}</LabGroup>
+   <LabGroup label="Szybkie przykłady skali">{[20,25,50,100,200].map(scale=><LabButton key={scale} label={'1:'+scale} selected={layoutScale===scale} onPress={()=>{if(scaleLocked){tell('Odblokuj rzutnię przed zmianą skali.');return;}setLayoutScale(scale);}}/>)}</LabGroup>
    <Text style={{fontWeight:'800',color:'#315b43'}}>Przy 1:{layoutScale} odcinek 5000 mm w modelu ma {paperLengthMm(5000,layoutScale).toLocaleString('pl-PL')} mm na papierze.</Text>
    <Text style={{fontSize:12,lineHeight:19,color:'#607a69'}}>SCALE zmienia rozmiar obiektów; Viewport Scale zmienia prezentację w rzutni; Annotation Scale steruje wielkością opisów. W modelu 5000 mm nadal pozostaje 5000 mm. Blokada rzutni jest tu ćwiczeniem ustawienia — nie blokuje pliku DWG producenta.</Text>
   </View>}
@@ -812,6 +876,13 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
     <Text style={{color:'#c9d7e3',fontSize:10}}>Wskazówka: pojedynczy lewy klik wybiera obiekt • Przeciągnij, aby zaznaczyć oknem • F7/F9/F3/F8/F10/F11/F12 zmieniają tryb pracy • ⇄ przewiń przyciski</Text>
    </View>
   </View>
+  {annotationMenuOpen&&<View testID="cad-annotation-scale-control" style={{padding:12,borderRadius:9,backgroundColor:'#e8eef2',gap:9}}>
+   <Text style={{fontSize:15,fontWeight:'900',color:'#294554'}}>Skala adnotacji 1:{annotationScale} — niezależna od geometrii i rzutni</Text>
+   <Text style={{fontSize:13,lineHeight:21,color:'#3f5867'}}>Zmień 1:50 na 1:25, jeśli napis jest za duży w modelu. Warsztat symuluje tekst wymiarowy 2,5 mm na papierze; w AutoCAD dotyczy to obiektów Annotative z przypisaną skalą.</Text>
+   <View style={{flexDirection:'row',flexWrap:'wrap',gap:7}}>{standardScales.map(n=><LabButton key={n} label={'Adnotacje 1:'+n} selected={annotationScale===n} onPress={()=>{setAnnotationScale(n);tell('Skala adnotacji 1:'+n+'. Wysokość reprezentacji: '+cadNumber(2.5*n)+' mm. Geometria bez zmian.');}}/>)}</View>
+   <Text style={{color:'#315b43',fontWeight:'800'}}>Wysokość reprezentacji w modelu: {cadNumber(2.5*annotationScale)} mm</Text>
+   <LabButton label="Zamknij ustawienia adnotacji" onPress={()=>setAnnotationMenuOpen(false)}/>
+  </View>}
   {statusCustom&&<View testID="cad-status-customize-panel" style={{backgroundColor:'#ebf2f7',padding:13,borderRadius:9,gap:9}}>
    <Text style={{color:'#234456',fontSize:15,fontWeight:'900'}}>Dostosowanie paska stanu</Text>
    <Text style={{color:'#435e6f',fontSize:13,lineHeight:21}}>W oryginalnym AutoCAD możesz włączyć lub ukryć poszczególne ikony. Tutaj pokazujemy wszystkie ważne ustawienia 2D i uczciwie oznaczamy narzędzia wymagające Autodesk.</Text>

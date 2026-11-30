@@ -21,17 +21,17 @@
             {
               "name": "Line",
               "command": "LINE",
-              "description": "Rysuje osobny odcinek między dwoma punktami, np. oś balustrady."
+              "description": "Kliknij Line albo wpisz L i Enter. Wskaż początek i koniec. Wpisując 0,0, a następnie @1000,0, otrzymasz odcinek 1000 mm. Kolejny klik tworzy osobny odcinek. F3 z trybem Endpoint pozwala idealnie trafić w koniec; bez niego pozornie stykające się linie mogą mieć szczelinę. Enter kończy polecenie. Do jednego obrysu wybierz PLINE albo połącz odcinki przez JOIN/PEDIT."
             },
             {
               "name": "Polyline",
               "command": "PLINE",
-              "description": "Tworzy jeden obiekt z połączonych segmentów, np. obrys pomieszczenia."
+              "description": "Wpisz PL i Enter. Wskaż kolejne wierzchołki, np. 0,0 → 1000,0 → 500,800. Wpisz C (Close), aby zamknąć trójkąt. Kliknięcie dowolnego boku zaznacza całość. LINE tworzy osobne segmenty, PLINE jeden obiekt. Zamknięty obrys nadaje się do HATCH."
             },
             {
               "name": "Circle",
               "command": "CIRCLE",
-              "description": "Okrąg przez środek i promień lub inne opcje."
+              "description": "Wpisz C, wskaż środek i podaj promień, np. 250 mm. Jeśli znasz średnicę 500 mm, wybierz Diameter i podaj 500. Nie myl promienia ze średnicą. Włącz OSNAP Center, aby precyzyjnie narysować obiekt od środka istniejącego okręgu."
             },
             {
               "name": "Arc",
@@ -41,7 +41,7 @@
             {
               "name": "Rectangle",
               "command": "RECTANG",
-              "description": "Prostokąt z dwóch narożników, np. obrys otworu."
+              "description": "Wpisz REC, wskaż pierwszy narożnik, potem drugi; wpisz np. 0,0 → @4000,3000. Powstanie jeden zamknięty obrys o wymiarach 4 × 3 m w modelu milimetrowym. Kliknięcie boku zaznacza cały prostokąt. Przed wydrukiem sprawdź rzeczywiste długości przez DIST."
             },
             {
               "name": "Ellipse",
@@ -51,7 +51,7 @@
             {
               "name": "Hatch",
               "command": "HATCH",
-              "description": "Wypełnienie zamkniętego pola wzorem, np. przekrój betonu."
+              "description": "Uruchom HATCH, wybierz wzór lub SOLID i wskaż punkt wewnątrz zamkniętego obszaru. Jeśli kreskowanie wylewa się poza obrys albo go nie znajduje, sprawdź szczeliny, końce linii i zamknięcie polilinii. Przy betonie dobierz wzór i skalę kreskowania do skali wydruku."
             }
           ]
         },
@@ -61,12 +61,12 @@
             {
               "name": "Move",
               "command": "MOVE",
-              "description": "Przenosi zaznaczone elementy bez zmiany wymiarów."
+              "description": "Zaznacz obiekty, wpisz M, Enter, następnie wskaż punkt bazowy i punkt docelowy. Przykład: bazą jest narożnik 0,0, cel @500,0 — wszystko przesunie się o 500 mm w prawo bez zmiany długości. Gdy przesuwa się tylko jeden bok, pozostałe nie były zaznaczone lub nie stanowią jednej polilinii."
             },
             {
               "name": "Copy",
               "command": "COPY",
-              "description": "Tworzy kopię w zadanej odległości."
+              "description": "Zaznacz detal, wpisz CO, wskaż punkt bazowy i miejsce kopii. Wpisz @1200,0, aby powielić element o 1200 mm. Enter kończy kopiowanie. Oryginał pozostaje, w przeciwieństwie do MOVE. Sprawdź, czy nie powstały nałożone duplikaty."
             },
             {
               "name": "Stretch",
@@ -76,22 +76,22 @@
             {
               "name": "Rotate",
               "command": "ROTATE",
-              "description": "Obraca wokół punktu bazowego."
+              "description": "Zaznacz detal, wpisz RO, wybierz punkt obrotu i wpisz 90. W standardowym układzie XY dodatni kąt oznacza obrót przeciwnie do ruchu wskazówek zegara. Jeśli obiekt obraca się w niewłaściwym miejscu, cofnij i wybierz właściwy punkt bazowy przez F3."
             },
             {
               "name": "Mirror",
               "command": "MIRROR",
-              "description": "Odbija względem osi; wybierz, czy zostawić oryginał."
+              "description": "Zaznacz obiekt i uruchom MI. Wskaż dwa punkty osi odbicia. Pytanie Erase source objects? rozstrzyga, czy zachować oryginał. Wybierz No, aby uzyskać drugi symetryczny detal. Dla opisów tekstowych sprawdź ustawienie MIRRTEXT."
             },
             {
               "name": "Scale",
               "command": "SCALE",
-              "description": "Zmienia rzeczywistą wielkość geometrii. Nie służy do naprawy samych napisów."
+              "description": "Zaznacz obiekt, wpisz SC, wskaż bazę i współczynnik. 2 podwaja wszystkie długości, 0.5 zmniejsza je o połowę. To zmienia geometrię i wartości wymiarów; nie używaj tej funkcji do poprawienia wielkości napisów ani dopasowania arkusza. Do tego służy skala adnotacji lub rzutni."
             },
             {
               "name": "Trim",
               "command": "TRIM",
-              "description": "Przycina obiekt do granicy."
+              "description": "Wpisz TR, wskaż krawędzie tnące zależnie od trybu komendy i kliknij fragment przeznaczony do usunięcia. Przykład: usuń wystający koniec linii poza ścianą. Gdy klikniesz po niewłaściwej stronie przecięcia, zniknie fragment, który chciałeś zachować — użyj Ctrl+Z."
             },
             {
               "name": "Fillet",
@@ -116,7 +116,7 @@
             {
               "name": "Offset",
               "command": "OFFSET",
-              "description": "Tworzy równoległą kopię w zadanej odległości."
+              "description": "Wpisz O, podaj odległość, np. 150, wskaż linię i stronę nowego obiektu. Uzyskasz równoległy odcinek odsunięty o 150 mm, np. drugą krawędź ściany. Dla okręgu odsunięcie zmieni promień. Przed wyborem strony sprawdź podgląd."
             }
           ]
         },
@@ -131,12 +131,12 @@
             {
               "name": "Dimension",
               "command": "DIM",
-              "description": "Wymiaruje obiekty."
+              "description": "Wskaż dwa punkty wymiaru przez OSNAP, następnie określ położenie opisu. Wymiar powinien wynikać z geometrii, a nie z ręcznie wpisanego tekstu. DIMSTYLE pozwala ustawić strzałki, wysokość tekstu i jednostki. Jeżeli napis jest za duży, sprawdź adnotacyjność przed zmianą modelu."
             },
             {
               "name": "Linear",
               "command": "DIMLINEAR",
-              "description": "Wymiar poziomy lub pionowy; strzałka rozwija typy."
+              "description": "Wpisz DLI, wskaż początek i koniec mierzonej odległości, potem przeciągnij wymiar w poziomie lub pionie. Funkcja pokazuje składową X albo Y, a nie zawsze pełną długość skośnej linii. Dla linii ukośnej użyj DIMALIGNED."
             },
             {
               "name": "Leader",
@@ -156,7 +156,7 @@
             {
               "name": "Layer Properties",
               "command": "LA",
-              "description": "Otwiera listę warstw: kolor, typ i grubość linii, widoczność, blokada, drukowanie."
+              "description": "Wpisz LA. Utwórz warstwy np. Obrys, Wymiary i Osie, nadaj kolor oraz typ linii i przypisz obiekty do właściwej warstwy. Żarówka ukrywa obiekty, zamrożenie wpływa na regenerację, kłódka chroni przed edycją, a ikona drukarki steruje wydrukiem. Wyłączenie widoczności nie oznacza usunięcia obiektu."
             },
             {
               "name": "Layer list",
@@ -506,7 +506,7 @@
             {
               "name": "Dimension",
               "command": "DIM",
-              "description": "Wstawia wymiar."
+              "description": "Wskaż dwa punkty wymiaru przez OSNAP, następnie określ położenie opisu. Wymiar powinien wynikać z geometrii, a nie z ręcznie wpisanego tekstu. DIMSTYLE pozwala ustawić strzałki, wysokość tekstu i jednostki. Jeżeli napis jest za duży, sprawdź adnotacyjność przed zmianą modelu."
             },
             {
               "name": "Dimension Style",
@@ -531,7 +531,7 @@
             {
               "name": "Annotation Scale",
               "command": "CANNOSCALE",
-              "description": "Zmienia reprezentację obiektów annotative, nie geometrię."
+              "description": "Kliknij listę 1:25 na pasku stanu. Przy modelu w mm tekst annotative o wysokości wydruku 2,5 mm ma 62,5 mm przy 1:25 i 125 mm przy 1:50. Jeśli opis jest za duży w Modelu, zmień mianownik na mniejszy i sprawdź przypisaną skalę obiektu (Ctrl+1 → Annotative; OBJECTSCALE). To nie zmienia wymiaru budynku. Tekst nieadnotacyjny wymaga ustawienia wysokości lub stylu."
             }
           ]
         }
@@ -686,7 +686,7 @@
             {
               "name": "Properties",
               "command": "PROPERTIES / Ctrl+1",
-              "description": "Typ i właściwości zaznaczenia, np. warstwa i adnotacyjność."
+              "description": "Zaznacz konkretny obiekt i naciśnij Ctrl+1. Sprawdź jego typ (LINE, Polyline, Rotated Dimension), warstwę, kolor, długość i inne pola zależnie od typu. Jeśli po kliknięciu boku widać Polyline i całość się podświetla, obrys jest jednym obiektem. Properties pozwala zmienić właściwości bez przerysowywania."
             },
             {
               "name": "Blocks",
@@ -831,7 +831,7 @@
             {
               "name": "Plot",
               "command": "PLOT / Ctrl+P",
-              "description": "Drukuje pojedynczy arkusz lub Window do PDF."
+              "description": "Naciśnij Ctrl+P. Wybierz DWG To PDF.pc3, rozmiar papieru i Window, wskaż dwa narożniki wydruku, zaznacz Center the plot i dobierz skalę. Fit to paper nie gwarantuje skali technicznej. Kliknij Preview, OK, zapisz PDF i otwórz gotowy plik poza AutoCAD-em. Pełna instrukcja ze screenami jest w lekcji 18."
             },
             {
               "name": "Batch Plot",
@@ -961,7 +961,7 @@
             {
               "name": "Ortho",
               "command": "F8",
-              "description": "Ogranicza kierunek do poziomu lub pionu."
+              "description": "Naciśnij F8, rozpocznij LINE i poruszaj kursorem. ORTHO ograniczy kierunek do poziomu lub pionu względem aktualnego UCS. Jeśli potrzebujesz skosu, wyłącz F8 lub użyj odpowiednich współrzędnych. Nie myl z OSNAP, który przyciąga do punktów istniejącej geometrii."
             },
             {
               "name": "Polar Tracking",
@@ -981,7 +981,7 @@
             {
               "name": "Object Snap",
               "command": "F3",
-              "description": "Przyciąga do końców, środków i przecięć; strzałka wybiera tryb."
+              "description": "Włącz OSNAP klawiszem F3. W menu ustaw Endpoint i Midpoint. Przy końcu linii zielony kwadrat oznacza, że AutoCAD użyje dokładnych współrzędnych tego punktu, a nie miejsca w pobliżu kursora. Dwa odcinki mogą wyglądać na połączone, ale bez snap pozostaje szczelina. F3 nie zamienia linii w polilinię: do tego służy JOIN."
             },
             {
               "name": "Annotation Visibility",
@@ -996,7 +996,7 @@
             {
               "name": "Annotation Scale",
               "command": "CANNOSCALE",
-              "description": "Wybiera skalę adnotacji; na screenie 1:25."
+              "description": "Kliknij listę 1:25 na pasku stanu. Przy modelu w mm tekst annotative o wysokości wydruku 2,5 mm ma 62,5 mm przy 1:25 i 125 mm przy 1:50. Jeśli opis jest za duży w Modelu, zmień mianownik na mniejszy i sprawdź przypisaną skalę obiektu (Ctrl+1 → Annotative; OBJECTSCALE). To nie zmienia wymiaru budynku. Tekst nieadnotacyjny wymaga ustawienia wysokości lub stylu."
             },
             {
               "name": "Workspace Switching",
