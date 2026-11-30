@@ -258,7 +258,9 @@ test('Księgowość: zwykła oferta w katalogu i kategoria Biznes i praca',()=>{
  assert.doesNotMatch(category,/Księgowość od podstaw — Encyklopedia/);
  assert.match(page,/CIEKAWOSTKA/);
  assert.match(page,/100 tematów/);
- assert.match(page,/Kup kurs online/);
+ assert.match(page,/Zakup niedostępny/);
+ assert.equal((page.match(/data-accounting-purchase-paused>/g)||[]).length,2);
+ assert.doesNotMatch(page,/href="\/kup\?course=ksiegowosc-od-podstaw"/);
  assert.doesNotMatch(page,/wczesny dostęp|wersja rozwojowa|w trakcie recenzji/i);
 });
 
