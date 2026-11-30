@@ -12,7 +12,7 @@
  function access(t,v,rev=false){
   const type=roadType(t);
   if((type!=="ordinary"||t.motorroad==="yes")&&["moped","quad","agricultural"].includes(v.type))return {code:"road",reason:"Ten pojazd nie może wjechać na tę drogę.",law:"Art. 2 pkt 3–4 PoRD"};
-  if((t.oneway==="yes"||t.oneway==="1"||t.junction==="roundabout"&&t.oneway!=="no")&&rev||t.oneway==="-1"&&!rev)return {code:"oneway",reason:"Wjazd pod prąd.",law:"Oznakowanie drogi jednokierunkowej"};
+  if((t.oneway==="yes"||t.oneway==="1"||(t.junction==="roundabout"||t.highway==="motorway")&&t.oneway!=="no"&&t.oneway!=="-1")&&rev||t.oneway==="-1"&&!rev)return {code:"oneway",reason:"Wjazd pod prąd.",law:"Oznakowanie drogi jednokierunkowej"};
   if(Object.keys(t).some(k=>k.endsWith(":conditional")&&(/access|vehicle|hgv|bus|moped|motorcar|motorcycle|agricultural|maxweight|maxheight|maxwidth|oneway/.test(k))))return {unknown:true,reason:"Ograniczenie warunkowe — wymagane sprawdzenie oznakowania."};
   const keys=[v.type,...(v.type==="quad"?["motorcar"]:[]),"motor_vehicle","vehicle","access"];
   const key=keys.find(k=>t[k]!==undefined);
@@ -26,6 +26,7 @@
   const dir=rev?"backward":"forward",type=roadType(t),z=t["zone:traffic"]||t["source:maxspeed"]||t["maxspeed:type"]||"";
   const raw=t["maxspeed:"+v.type+":"+dir]??t["maxspeed:"+v.type]??t["maxspeed:"+dir]??t.maxspeed;
   let posted=num(raw);
+  if(t.highway?.endsWith("_link")&&posted===null&&!t.training_zone)return null;
   const urban=z==="PL:urban"||t.training_zone==="urban",rural=z==="PL:rural"||t.training_zone==="rural",living=t.highway==="living_street";
   const divided=t.training_divided==="yes"||t.dual_carriageway==="yes"||t.oneway==="yes"&&type==="expressway"&&Number(t.lanes)>=2;
   const light=["motorcar","motorcycle"].includes(v.type)&&!v.trailer;
@@ -116,11 +117,32 @@ function graph(){
  for(const r of unique){road(r.a,r.b,"#414b53",R.roadType(r.t)==="motorway"?24:12);const mid=screen({x:(r.a.x+r.b.x)/2,y:(r.a.y+r.b.y)/2});if(mid.x>0&&mid.x<W&&mid.y>0&&mid.y<H){ctx.fillStyle="#20332c";ctx.font="12px system-ui";ctx.fillText(name(r).slice(0,30),mid.x+6,mid.y-10);}}
  const n=candidate();if(n)road(n.e.a,n.e.b,"#e7c66a",3);
  // Show only explicit training signs or OSM nodes carrying sign data; never invent real sign positions.
- function plate(p,label,kind){const a=screen(p);if(a.x<-50||a.x>W+50||a.y<-30||a.y>H+30)return;ctx.fillStyle=kind==="motorway"?"#155ca7":kind==="town"?"#168247":"#fff";ctx.strokeStyle=kind==="ban"?"#c62f36":"#fff";ctx.lineWidth=kind==="ban"?3:1;ctx.fillRect(a.x+9,a.y-26,kind==="ban"?45:95,22);ctx.strokeRect(a.x+9,a.y-26,kind==="ban"?45:95,22);ctx.fillStyle=kind==="ban"?"#252b30":"#fff";ctx.font="11px system-ui";ctx.fillText(label,a.x+12,a.y-11);}
+ function plate(p,label,kind,offset=0){
+  const a=screen(p);if(a.x<-100||a.x>W+50||a.y<-60||a.y>H+60)return;ctx.save();ctx.translate(a.x+18,a.y-27+offset);
+  const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
+  const line=(x1,y1,x2,y2,c,w)=>{ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();};
+  function wheel(x,y){ctx.fillStyle="#1c252b";ctx.beginPath();ctx.arc(x,y,2.7,0,Math.PI*2);ctx.fill();}
+  if(label==="B-5"||label==="B-16"){
+   ctx.fillStyle="#fff";ctx.strokeStyle="#cc2935";ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,17,0,Math.PI*2);ctx.fill();ctx.stroke();
+   if(label==="B-5"){rect(-11,-7,14,11,"#20262c");rect(3,-3,8,7,"#20262c");rect(6,-4,3,4,"#20262c");wheel(-7,6);wheel(7,6);}
+   else{ctx.fillStyle="#20262c";ctx.font="bold 10px system-ui";ctx.textAlign="center";ctx.fillText("3 m",0,3);line(0,-12,0,-6,"#20262c",1.5);line(0,6,0,12,"#20262c",1.5);}
+  }else if(label==="D-9"){
+   rect(-20,-19,40,38,"#1556a0");ctx.strokeStyle="#fff";ctx.lineWidth=1;ctx.strokeRect(-18,-17,36,34);
+   line(-11,13,-4,-13,"#fff",3);line(11,13,4,-13,"#fff",3);line(-15,-3,15,-3,"#fff",3);line(0,13,0,4,"#fff",2);line(0,0,0,-13,"#fff",2);
+  }else if(label==="D-42"||label==="D-43"){
+   rect(-29,-15,58,30,"#fff");ctx.strokeStyle="#20262c";ctx.lineWidth=1;ctx.strokeRect(-28,-14,56,28);
+   rect(-23,3,46,7,"#252b30");rect(-22,-5,11,9,"#252b30");rect(-8,-10,12,15,"#252b30");rect(7,-3,12,8,"#252b30");
+   if(label==="D-43")line(-25,12,25,-12,"#c92b35",3);
+  }else if(label==="E-17a"||label==="E-18a"){
+   rect(-48,-15,96,30,"#187d40");ctx.strokeStyle="#fff";ctx.lineWidth=1;ctx.strokeRect(-46,-13,92,26);ctx.fillStyle="#fff";ctx.font="bold 11px system-ui";ctx.textAlign="center";ctx.fillText("Miasteczko",0,4);
+   if(label==="E-18a")line(-44,11,44,-11,"#c92b35",3);
+  }else{rect(-25,-10,95,20,"#fff");ctx.strokeStyle="#344752";ctx.strokeRect(-25,-10,95,20);ctx.fillStyle="#263643";ctx.font="10px system-ui";ctx.fillText(label,-21,4);}
+  ctx.restore();
+ }
  if(demo){
- for(const r of unique){if(r.t.training_sign&&r.t!==undefined&&!(net.edges.some(p=>!p.rev&&p.b.id===r.a.id&&p.t===r.t)))plate(r.a,r.t.training_sign,r.t.training_sign==="D-9"?"motorway":r.t.training_sign.startsWith("D-43")?"town":"ban");}
- plate(net.nodes[0],"Miasteczko E-17a","town");plate(net.nodes[1],"D-42","town");
- }else for(const p of net.nodes){if(p.tags.traffic_sign)plate(p,String(p.tags.traffic_sign).slice(0,16),"ban");if(p.tags.place&&p.tags.name)plate(p,p.tags.name,"town");}
+ for(const r of unique){if(r.t.training_sign&&!(net.edges.some(p=>!p.rev&&p.b.id===r.a.id&&p.t===r.t))){if(r.t.training_sign==="D-43 / E-18a"){plate(r.a,"D-43","town");plate(r.a,"E-18a","town",36);}else plate(r.a,r.t.training_sign,"sign",r.t.training_sign==="B-16"?40:0);}}
+ plate(net.nodes[0],"E-17a","town");plate(net.nodes[1],"D-42","town");
+ }else for(const p of net.nodes){if(p.tags.traffic_sign)plate(p,String(p.tags.traffic_sign).slice(0,16),"ban");if(p.tags.place&&p.tags.name)plate(p,p.tags.name,"label");}
  ctx.save();ctx.translate(W/2,H*.65);ctx.rotate(e.angle);const len=v.type==="moped"||v.type==="motorcycle"?18:v.type==="hgv"||v.type==="bus"?32:24;
  ctx.fillStyle="#14212c";ctx.fillRect(-len/2-1,-7,len+2,14);ctx.fillStyle="#f3f5f5";ctx.fillRect(-len/2,-6,len,12);ctx.fillStyle="#2369a9";ctx.fillRect(0,-5,6,10);if(s.braking){ctx.fillStyle="#ff3535";ctx.fillRect(-len/2,-6,4,4);ctx.fillRect(-len/2,2,4,4);}if(sign&&((s.t-signAt)%0.8)<.4){ctx.fillStyle="#ffab2e";const sy=sign<0?-7:4;ctx.fillRect(-len/2,sy,4,3);ctx.fillRect(len/2-4,sy,4,3);}ctx.restore();
  const lim=R.speedLimit(e.t,v,e.rev),kmh=Math.round(s.v*3.6);$("speed").textContent=kmh;$("limit").textContent=lim===null?"?":limitShow?lim:"—";$("score").textContent=s.score;$("street").textContent=name(e);$("distance").textContent=(s.dist/1000).toFixed(2)+" km";$("warning").textContent=lim===null?"Brak pewnego limitu w danych — nie odejmujemy punktów.":kmh>lim?"Przekroczenie o "+(kmh-lim)+" km/h":"Prędkość w normie";$("warning").style.color=lim!==null&&kmh>lim?"#ff8f80":"#b7cad6";
