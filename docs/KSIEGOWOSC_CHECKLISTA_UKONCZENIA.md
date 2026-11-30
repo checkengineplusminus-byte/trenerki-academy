@@ -265,6 +265,6 @@ Każdy pakiet: aktualne oficjalne źródło i wersja dla okresu, pełny wymagany
 |---|---|---|---|---|
 | 2026-11-30 | PLAN | Utworzono listę z bieżącego programu i manifestu; nie zaliczono punktów samym utworzeniem planu. | Odczyt bazy | Nie dotyczy |
 
-| 2026-11-30 23:20 | S02, S03, S04 (2), S06 | Pięć poprawek kodu: `fb7dbdf`, `4ed2e1b`, `42a3d48`, `29b124a`, `1a1fb31`; pięć testów regresji w `271d90ae7d65b49c1f3c5026ad16a4a54e96e05d`. | 5/5 testów w izolowanym JS na dokładnym kodzie commitu 1a1fb31; uproszczona niezależna fikcyjna konfiguracja korekty. Pełny Node/E2E jeszcze niepotwierdzony. | Expo pending; S05 pozostaje otwarty, kartoteka majątku niezmieniona. | 
+| 2026-11-30 23:20 | S02, S03, S04 (2), S06 | Pięć poprawek kodu: `fb7dbdf`, `4ed2e1b`, `42a3d48`, `29b124a`, `1a1fb31`; pięć testów regresji w `271d90ae7d65b49c1f3c5026ad16a4a54e96e05d`. | 5/5 testów w izolowanym JS na dokładnym kodzie commitu 1a1fb31; uproszczona niezależna fikcyjna konfiguracja korekty. Pełny Node/E2E jeszcze niepotwierdzony. | Expo SUCCESS dla 271d90a (5 poprawek i testy); późniejsze wzmocnienie audytu 1a1fb31 oczekuje na potwierdzenie. Publiczny adres nieczytelny przez dostępne narzędzie; brak autoryzowanego E2E. S05 nadal otwarty. | 
 
 **Licznik bieżący:** 0/200 punktów odebranych wg pełnych kryteriów; 5 częściowych poprawek technicznych zapisanych i przetestowanych lokalnie. Nie zaliczać częściowej poprawki jako całej pozycji.
