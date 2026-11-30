@@ -1,0 +1,264 @@
+# Księgowość od podstaw — checklista ukończenia kursu
+
+Wersja startowa: 30.11.2026. Zakres: **200 samodzielnych punktów odbioru**. Źródło spisu tematów, dokumentów i otwartego QA: bieżący Supabase TRENERKI Academy. Lista jest roboczym planem odbioru, nie certyfikatem gotowości.
+
+## Zasady pracy co godzinę
+
+- Odczytaj aktualny plik z main i bazę, sprawdź status wcześniejszych wdrożeń. Wybierz pięć niezależnych otwartych punktów, przede wszystkim P0; następnie P1. Dokończ działanie, nie tylko zapisz analizę.
+- Zaznacz `[x]` wyłącznie po spełnieniu kryterium odbioru i dopisz do punktu datę, SHA/identyfikator zmiany w bazie, wynik testu oraz status wdrożenia, jeśli dotyczy. Test syntetyczny nie zastępuje wymaganego testu rzeczywistej sesji. Przy częściowej naprawie pozostaw `[ ]` i zapisz dowód w dzienniku.
+- Jeżeli punkt jest zależny od niedostępnego eksperta, konta lub narzędzia, zapisz blokadę i wybierz kolejny wykonalny punkt. Nie fałszuj zaliczeń. Nie licz jednego commitu jako pięciu poprawek bez pięciu odrębnych rezultatów. Przy przeglądzie bez znalezionego błędu nie nazywaj go poprawką.
+- Aktualizuj licznik na podstawie pól `[x]`, zachowuj ID, nie resetuj postępu, nie usuwaj pozycji. Nowe wykryte braki dodawaj jako nowe ID z kryterium odbioru.
+- Cena katalogowa 999 PLN i status sprzedaży pozostają bez zmian. Nie dodawaj niepotrzebnych komunikatów, nie ukrywaj realnych ograniczeń produktu i nie obchodź wymagań egzaminu. Testy tylko na dedykowanych fikcyjnych danych, bez rzeczywistych wysyłek do urzędów, obciążeń kart ani ingerencji w konta klientów.
+- Publikuj przez istniejący proces Expo bezpieczne zweryfikowane zmiany. Nie ogłaszaj publikacji przed potwierdzeniem. Gdy wszystkie punkty zostaną spełnione, zakończ automatyzację.
+
+## Stan początkowy
+
+- 100 tematów istnieje, ale wszystkie wymagają recenzji według statusów bazy. Materiały i wcześniejsze poprawki nie są uznawane za nieistniejące: zero odhaczonych oznacza brak indywidualnie udokumentowanego odbioru według tej checklisty.
+- 36 dokumentów istnieje w chronionym manifeście scenariusza. Istniejące funkcje należy wykorzystać i sprawdzić; nie przebudowywać ich bez potrzeby.
+- Otwarte/zablokowane wpisy QA: 15. Patrz mapa na końcu. Nie zmieniaj statusu QA tylko dlatego, że utworzono plan.
+
+## A. 100 tematów — odbiór indywidualny
+
+Każdy temat Txxx: sprawdź i popraw wyjaśnienie od podstaw, przykłady, 8 ćwiczeń (liczby przelicz niezależnie, wybór i klucz sprawdź merytorycznie), samodzielność pytań, pracę domową z kryteriami, źródła i datę prawa w sprawach prawnych; powiązanie z praktyką, zapis i czytelność. Nie przepisuj bez powodu dobrego materiału. Zachowaj historię zmian. Recenzja eksperta jest odrębnym warunkiem odbioru końcowego.
+- [ ] `T001` P1 — Kto prowadzi księgi? JDG, spółka i organizacja pozarządowa
+- [ ] `T002` P1 — Od zdarzenia do księgi: dokument, daty, okres i chronologia
+- [ ] `T003` P1 — Aktywa, pasywa i równanie bilansowe na prostych przykładach
+- [ ] `T004` P1 — Przychód, wpływ, koszt, wydatek, dochód i wynik finansowy
+- [ ] `T005` P1 — Zasada podwójnego zapisu i strony Wn/Ma
+- [ ] `T006` P1 — Plan kont, konto analityczne, obroty i saldo
+- [ ] `T007` P1 — Dokumenty źródłowe, ich opis, obieg i archiwizacja
+- [ ] `T008` P1 — Matematyka księgowego: procenty, netto, brutto, marża i narzut
+- [ ] `T009` P1 — Kontrola wewnętrzna, uprawnienia, poufność i dokumentacja
+- [ ] `T010` P1 — Wykrywanie błędów, korekta zapisu i ślad audytowy
+- [ ] `T011` P1 — Faktura sprzedażowa: elementy, daty, strony i kontrola poprawności
+- [ ] `T012` P1 — KSeF: wystawianie, odbiór, identyfikatory, tryby i wyjątki
+- [ ] `T013` P1 — Faktura zaliczkowa, końcowa i rozliczenie otrzymanej zaliczki
+- [ ] `T014` P1 — Faktura korygująca, nota, anulowanie i odróżnienie duplikatu
+- [ ] `T015` P1 — Paragony, kasa fiskalna, raport dobowy i sprzedaż detaliczna
+- [ ] `T016` P1 — Dokumenty magazynowe PZ, WZ, MM, zwroty i przyjęcie towaru
+- [ ] `T017` P1 — Faktura zakupu, koszty, materiały i kontrola uprawnienia do odliczenia
+- [ ] `T018` P1 — Dowody zapłaty: przelewy, KP/KW, płatności kartą i gotówka
+- [ ] `T019` P1 — Wyciągi bankowe: import, uzgadnianie i rozliczanie płatności
+- [ ] `T020` P1 — Należności i zobowiązania: terminy, wezwania, kompensaty, przedpłaty
+- [ ] `T021` P1 — VAT: zakres opodatkowania, podatnik i podstawowe stawki
+- [ ] `T022` P1 — VAT: zwolnienie podmiotowe i przedmiotowe a niepodleganie
+- [ ] `T023` P1 — VAT naliczony i należny, proporcja, korekty i dokumenty
+- [ ] `T024` P1 — VAT-R, JPK_V7 i podstawowa procedura rozliczenia VAT
+- [ ] `T025` P1 — PIT działalności: skala, podatek liniowy, ryczałt — porównanie
+- [ ] `T026` P1 — KPiR, ewidencja przychodów i najważniejsze różnice zasad
+- [ ] `T027` P1 — PIT-28, PIT-36, PIT-36L i zaliczki osoby prowadzącej działalność
+- [ ] `T028` P1 — CIT: przychody, koszty, wynik podatkowy i obowiązki spółki
+- [ ] `T029` P1 — Terminy podatkowe, mikrorachunek, korekta, nadpłata i zaległość
+- [ ] `T030` P1 — Podatki majątkowe: PCC, spadki, darowizny i podatek od nieruchomości
+- [ ] `T031` P1 — Podstawy transakcji zagranicznych: kontrahent, kraj i dokument
+- [ ] `T032` P1 — WDT: wewnątrzwspólnotowa dostawa towarów i warunki rozliczenia
+- [ ] `T033` P1 — WNT: wewnątrzwspólnotowe nabycie towarów i kontrola faktury
+- [ ] `T034` P1 — Usługi transgraniczne: ustalanie miejsca świadczenia
+- [ ] `T035` P1 — Import usług i mechanizm odwrotnego obciążenia
+- [ ] `T036` P1 — Eksport towarów: dokumenty i potwierdzenie wywozu
+- [ ] `T037` P1 — Import towarów: odprawa celna, cło i podatek importowy
+- [ ] `T038` P1 — OSS i IOSS w e-commerce i sprzedaży konsumentom
+- [ ] `T039` P1 — Waluty i różnice kursowe od faktury do płatności
+- [ ] `T040` P1 — VAT-UE, Intrastat i ewidencja dokumentów międzynarodowych
+- [ ] `T041` P1 — Umowa o pracę, zlecenie i B2B: różnice i obowiązki
+- [ ] `T042` P1 — Przyjęcie pracownika, dane osobowe i akta pracownicze
+- [ ] `T043` P1 — Czas pracy, nadgodziny, urlopy i nieobecności
+- [ ] `T044` P1 — Lista płac: wynagrodzenie brutto, netto i koszt pracodawcy
+- [ ] `T045` P1 — Zaliczka PIT pracownika i podstawowe ulgi płacowe
+- [ ] `T046` P1 — Ubezpieczenia społeczne i zdrowotne, płatnik oraz składki ZUS
+- [ ] `T047` P1 — ZUS ZUA, ZZA, ZWUA, ZCNA i ZIUA — cel formularzy
+- [ ] `T048` P1 — ZUS DRA, RCA i RSA — raportowanie i korekty
+- [ ] `T049` P1 — PIT-11 i roczne dokumenty pracownika
+- [ ] `T050` P1 — Zakończenie zatrudnienia: rozliczenie, ekwiwalent i świadectwo
+- [ ] `T051` P1 — Dziennik księgowań i księga główna w pełnej rachunkowości
+- [ ] `T052` P1 — Zestawienie obrotów i sald oraz uzgodnienie ksiąg
+- [ ] `T053` P1 — Rozliczenia międzyokresowe, rezerwy i rozrachunki
+- [ ] `T054` P1 — Środki trwałe: zakup, OT, klasyfikacja i ewidencja
+- [ ] `T055` P1 — Amortyzacja bilansowa i podatkowa — różnice i obliczenia
+- [ ] `T056` P1 — Zapasy: FIFO, średnia ważona i wycena magazynu
+- [ ] `T057` P1 — Inwentaryzacja, niedobór, szkoda i rozliczenie różnicy
+- [ ] `T058` P1 — Odpisy aktualizujące, utrata wartości i strata okresu
+- [ ] `T059` P1 — Zamknięcie miesiąca i roku: uzgodnienia i korekty
+- [ ] `T060` P1 — Sprawozdanie: bilans, rachunek zysków i strat, cash flow, KRS/RDF
+- [ ] `T061` P1 — JDG w CEIDG: założenie, zmiana i zakończenie
+- [ ] `T062` P1 — Spółka z o.o. w KRS: reprezentacja, kapitał i pełne księgi
+- [ ] `T063` P1 — Fundacja i stowarzyszenie: cele, ewidencja i ograniczenia
+- [ ] `T064` P1 — NIP i REGON: nadanie, weryfikacja formalna i źródła danych
+- [ ] `T065` P1 — CRBR: beneficjent rzeczywisty i obowiązki zgłoszeniowe
+- [ ] `T066` P1 — NIP-8 i VAT-R: dane rejestrowe oraz zmiana informacji
+- [ ] `T067` P1 — Zmiana nazwy, adresu, zarządu i reprezentacji jednostki
+- [ ] `T068` P1 — Zmiana wspólników i akcjonariuszy: uchwały, rejestry i dokumenty
+- [ ] `T069` P1 — Sprzedaż istniejących udziałów i akcji a objęcie nowych
+- [ ] `T070` P1 — Sprzedaż przedsiębiorstwa i składników majątku, sukcesja dokumentacji
+- [ ] `T071` P1 — Sklep stacjonarny i internetowy: sprzedaż, zwroty, magazyn
+- [ ] `T072` P1 — Handel hurtowy: rabaty, reklamacje i wycena towarów
+- [ ] `T073` P1 — Produkcja: surowce, półprodukty, rozliczanie kosztów
+- [ ] `T074` P1 — Rolnictwo: przychody, gospodarstwo, dotacje i wydatki
+- [ ] `T075` P1 — Budownictwo: kontrakty, etapy, zaliczki, retencje i rozliczenie
+- [ ] `T076` P1 — Transport: paliwo, diety, pojazdy i zlecenia
+- [ ] `T077` P1 — Nieruchomości: najem, zakup, sprzedaż i ulga mieszkaniowa
+- [ ] `T078` P1 — Usługi profesjonalne: projekty, czas pracy i fakturowanie
+- [ ] `T079` P1 — NGO: darowizny, dotacje, budżet projektu i sprawozdawczość
+- [ ] `T080` P1 — Jednostki publiczne: szkoły, ochrona zdrowia, policja i kultura
+- [ ] `T081` P1 — YouTube i AdSense: przychód z platformy, prowizje, wypłata
+- [ ] `T082` P1 — Reklamy Meta/Facebook/Instagram i Google Ads: faktury i rozliczenie
+- [ ] `T083` P1 — Influencerzy: sponsoring, barter, świadczenia i dowody
+- [ ] `T084` P1 — Afiliacja i prowizje partnerskie: raporty i podatki
+- [ ] `T085` P1 — Kursy internetowe, licencje i subskrypcje: sprzedaż i zwroty
+- [ ] `T086` P1 — Bramki płatnicze, prowizje, chargeback i uzgadnianie wpłat
+- [ ] `T087` P1 — Kredyt, pożyczka i odsetki: raty i przepływy
+- [ ] `T088` P1 — Leasing operacyjny i finansowy: ewidencja, wykup, limity i sprzedaż samochodu
+- [ ] `T089` P1 — Faktoring: finansowanie faktur i rozliczenie cesji
+- [ ] `T090` P1 — Gwarancje, kaucje, retencje i zabezpieczenia umów — dokumenty, kwoty i zwroty
+- [ ] `T091` P1 — Excel księgowego: import CSV, sumy warunkowe, duplikaty i uzgodnienie banku
+- [ ] `T092` P1 — Tabele przestawne księgowego: źródło, filtry, odświeżanie i kontrola sum
+- [ ] `T093` P1 — Budżet i plan przepływów pieniężnych: wpływy, raty, płynność i opóźnienia
+- [ ] `T094` P1 — Rentowność, marża pokrycia i próg opłacalności — policz warianty przed decyzją
+- [ ] `T095` P1 — Kontroling: analiza plan–wykonanie, odchylenia projektów i raport dla zarządu
+- [ ] `T096` P1 — Symulator firmy — rejestracja, kapitał, umowa, zaliczka i pierwsza faktura
+- [ ] `T097` P1 — Symulator: zakupy, magazyn, bank, zaliczki i pierwsza lista płac
+- [ ] `T098` P1 — Symulator: środek trwały, RW, utrata wartości, pożyczka i wynik
+- [ ] `T099` P1 — Symulator: zamknięcie miesiąca, korekta, uzgodnienia i pakiet sprawozdawczy
+- [ ] `T100` P1 — Kontrola końcowa: etyka, audyt, dokumenty, majątek i sprawdzian praktyczny
+
+## B. 36 dokumentów — test źródła w symulatorze
+
+Każdy dowód ma własne ID, rzeczywistą operację albo uzasadniony brak operacji, dowód zapisu i odczytu w prywatnym biurze. Sam poprawny quiz nie zalicza tego punktu.
+
+- [ ] `D01` P0 — Fikcyjny wpis spółki do rejestru. Odbiór: zachować źródło i sprawdzić jego rolę oraz ewentualny brak samodzielnego księgowania
+- [ ] `D02` P0 — Uchwała o wniesieniu kapitału. Odbiór: zachować źródło i sprawdzić jego rolę oraz ewentualny brak samodzielnego księgowania
+- [ ] `D03` P0 — Wyciąg: wpływ kapitału od wspólnika. Odbiór: zaimportować zgodny wiersz CSV, powiązać źródło i prawidłowy dekret; wykryć duplikat
+- [ ] `D04` P0 — Faktura materiałów do magazynu. Odbiór: utworzyć własną fakturę i aktywny dekret zgodny z manifestem; sprawdzić rozrachunek
+- [ ] `D05` P0 — Faktura usługi dystrybucji do klientów. Odbiór: utworzyć własną fakturę i aktywny dekret zgodny z manifestem; sprawdzić rozrachunek
+- [ ] `D06` P0 — Faktura maszyny. Odbiór: powiązać dokument z kartoteką majątku i właściwym zapisem; uzgodnić wartość
+- [ ] `D07` P0 — Przyjęcie materiałów PZ. Odbiór: powiązać dokument z kartoteką magazynu, ilością/wartością i zapisem
+- [ ] `D08` P0 — Faktura najmu biura. Odbiór: utworzyć własną fakturę i aktywny dekret zgodny z manifestem; sprawdzić rozrachunek
+- [ ] `D09` P0 — Faktura podwykonawcy. Odbiór: utworzyć własną fakturę i aktywny dekret zgodny z manifestem; sprawdzić rozrachunek
+- [ ] `D10` P0 — Umowa z klientem, dwa etapy. Odbiór: powiązać warunki umowy z fakturami, etapami i zaliczką; sprawdzić decyzję Wn/Ma
+- [ ] `D11` P0 — Wyciąg: zaliczka klienta. Odbiór: zaimportować zgodny wiersz CSV, powiązać źródło i prawidłowy dekret; wykryć duplikat
+- [ ] `D12` P0 — Protokół etapu pierwszego. Odbiór: powiązać protokół z właściwym etapem i fakturą bez powtórzenia księgowania
+- [ ] `D13` P0 — Faktura etap 1, rozliczenie zaliczki. Odbiór: utworzyć fakturę, powiązać właściwy etap i rozliczenie oraz zweryfikować dekret i saldo
+- [ ] `D14` P0 — Protokół etapu drugiego. Odbiór: powiązać protokół z właściwym etapem i fakturą bez powtórzenia księgowania
+- [ ] `D15` P0 — Faktura etap 2. Odbiór: utworzyć fakturę, powiązać właściwy etap i rozliczenie oraz zweryfikować dekret i saldo
+- [ ] `D16` P0 — Korekta etapu 2. Odbiór: powiązać fakturę pierwotną, sprawdzić kwotę korekty, dekret oraz saldo
+- [ ] `D17` P0 — Wyciąg: wpłata do faktury etapu 1. Odbiór: zaimportować zgodny wiersz CSV, powiązać źródło i prawidłowy dekret; wykryć duplikat
+- [ ] `D18` P0 — Wyciąg: wpłata do faktury etapu 2. Odbiór: zaimportować zgodny wiersz CSV, powiązać źródło i prawidłowy dekret; wykryć duplikat
+- [ ] `D19` P0 — Wyciąg: zapłata dostawcy materiałów. Odbiór: zaimportować zgodny wiersz CSV, powiązać źródło i prawidłowy dekret; wykryć duplikat
+- [ ] `D20` P0 — Wyciąg: zapłata za dystrybucję. Odbiór: zaimportować zgodny wiersz CSV, powiązać źródło i prawidłowy dekret; wykryć duplikat
+- [ ] `D21` P0 — Wyciąg: zapłata za maszynę. Odbiór: zaimportować zgodny wiersz CSV, powiązać źródło i prawidłowy dekret; wykryć duplikat
+- [ ] `D22` P0 — Wyciąg: najem. Odbiór: zaimportować zgodny wiersz CSV, powiązać źródło i prawidłowy dekret; wykryć duplikat
+- [ ] `D23` P0 — Wyciąg: podwykonawca. Odbiór: zaimportować zgodny wiersz CSV, powiązać źródło i prawidłowy dekret; wykryć duplikat
+- [ ] `D24` P0 — Lista płac — kwota edukacyjna brutto. Odbiór: powiązać listę płac z kartoteką, dekretem i rozrachunkiem wypłaty
+- [ ] `D25` P0 — Wyciąg: przelew wynagrodzenia netto. Odbiór: zaimportować zgodny wiersz CSV, powiązać źródło i prawidłowy dekret; wykryć duplikat
+- [ ] `D26` P0 — Wyciąg: umowne rozliczenie potrąceń — bez stawek prawnych. Odbiór: zaimportować zgodny wiersz CSV, powiązać źródło i prawidłowy dekret; wykryć duplikat
+- [ ] `D27` P0 — RW — rozchód materiałów do zlecenia. Odbiór: powiązać dokument z kartoteką magazynu, ilością/wartością i zapisem
+- [ ] `D28` P0 — Odpis amortyzacyjny modelowy maszyny. Odbiór: powiązać dokument z kartoteką majątku i właściwym zapisem; uzgodnić wartość
+- [ ] `D29` P0 — Protokół utraty wartości maszyny. Odbiór: powiązać dokument z kartoteką majątku i właściwym zapisem; uzgodnić wartość
+- [ ] `D30` P0 — Polisa i przelew ubezpieczenia za jeden miesiąc. Odbiór: zaimportować zgodny wiersz CSV, powiązać źródło i prawidłowy dekret; wykryć duplikat
+- [ ] `D31` P0 — Wyciąg: wypłata pożyczki. Odbiór: zaimportować zgodny wiersz CSV, powiązać źródło i prawidłowy dekret; wykryć duplikat
+- [ ] `D32` P0 — Wyciąg: spłata kapitału pożyczki. Odbiór: zaimportować zgodny wiersz CSV, powiązać źródło i prawidłowy dekret; wykryć duplikat
+- [ ] `D33` P0 — Wyciąg: odsetki. Odbiór: zaimportować zgodny wiersz CSV, powiązać źródło i prawidłowy dekret; wykryć duplikat
+- [ ] `D34` P0 — Wyciąg: opłata bankowa. Odbiór: zaimportować zgodny wiersz CSV, powiązać źródło i prawidłowy dekret; wykryć duplikat
+- [ ] `D35` P0 — Potwierdzenie salda dostawcy. Odbiór: uzgodnić faktyczne saldo z księgą oraz dokumentem potwierdzającym
+- [ ] `D36` P0 — Zestawienie bilansowe miesiąca, model dydaktyczny. Odbiór: uzgodnić bilans, wynik, bank i wszystkie źródła miesiąca przed zaliczeniem
+
+## C. Integracja silnika i funkcji (24)
+
+- [ ] `S01` P0 — Ujednolicić model stycznia i powiązania między dokumentami, zamiast dwóch równoległych ćwiczeń. Odbiór: Weryfikacja manifestu i mapy zależności każdego D01–D36; żadnego zastępczego miesiąca; test brakującego źródła.
+- [ ] `S02` P0 — Doprowadzić most faktur zakupowych do zgodności z kontami rzeczywistego manifestu. Odbiór: Faktura materiałów nie jest kosztem usługi; test D04 z właściwą dekretacją, zły dekret odrzucony.
+- [ ] `S03` P0 — Rozliczyć zaliczkę i fakturę końcową w jednym modelu. Odbiór: D11 i D13 połączone; brak podwójnego przychodu, prawidłowe saldo należności; test korekty.
+- [ ] `S04` P0 — Sprawdzić rzeczywisty most pozostałych źródeł i podłączyć go do audytu miesiąca. Odbiór: Dane z dziennika, dokumentu i kartoteki zweryfikowane niezależnie, a nie sam quiz lub notatka; test storna i ponownego użycia źródła.
+- [ ] `S05` P0 — Ujednolicić kartotekę majątku z planem kont D01–D36. Odbiór: Zakup, umorzenie, utrata wartości, wartość bilansowa oraz brak podwójnego księgowania; test D06/D28/D29.
+- [ ] `S06` P0 — Zweryfikować wszystkie przelewy scenariusza i pełny eksport/import CSV. Odbiór: Zgodność ID, dat, kwot i dekretów, odrzucenie duplikatów i błędnego źródła; test storna.
+- [ ] `S07` P0 — Naprawić rozrachunki częściowe, zaliczki i korekty sald. Odbiór: Zgodne salda faktur i kont 201/202; możliwość niedopłaty i nadpłaty; brak podwójnego ujęcia.
+- [ ] `S08` P0 — Przywrócić pełny model magazynu w tym samym biurze. Odbiór: PZ, RW, WZ, MM, stan ilościowy i wartościowy, brak ujemnych stanów bez uzasadnienia, test FIFO/średniej ważonej.
+- [ ] `S09` P0 — Zintegrować listę płac z kartoteką i dziennikiem. Odbiór: Płaca brutto, netto, potrącenia i koszt; uzgodnienie z wypłatą i modelem D24–D26 bez udawania ustawowych stawek.
+- [ ] `S10` P1 — Dokończyć zatrudnienie, czas pracy i dokumentację pracownika. Odbiór: Dwie fikcyjne osoby, umowy, ewidencja czasu, nieobecności i potrzebne formularze; poprawne walidacje.
+- [ ] `S11` P1 — Dokończyć zakończenie zatrudnienia. Odbiór: Rozliczenie ostatniej płacy, urlopu, dokumentów i wyrejestrowania w ćwiczeniu; poprawne daty.
+- [ ] `S12` P1 — Rozwinąć kartotekę środków trwałych o wiele składników z jednej faktury. Odbiór: Suma wartości kart odpowiada źródłu, brak podwójnej kapitalizacji; test błędnego podziału.
+- [ ] `S13` P1 — Rozróżnić amortyzację bilansową i podatkową. Odbiór: Odrębne harmonogramy i uzasadnienia; aktualne oficjalne źródła, test początku i końca okresu.
+- [ ] `S14` P1 — Dodać przypadki ulepszenia, likwidacji i sprzedaży majątku. Odbiór: Dokumenty i wyksięgowania, wynik i przepływ; test pełnego cyklu.
+- [ ] `S15` P1 — Uzupełnić pojazdy, leasing i ograniczenia podatkowe. Odbiór: Aktualne na datę zasady, różne typy pojazdów i okresy; test rozliczenia faktury i wykupu.
+- [ ] `S16` P1 — Rozbudować scenariusz pożyczki, odsetek i opłat. Odbiór: Kapitał nie jest kosztem ani przychodem, koszty finansowe i saldo długu uzgodnione; test rat.
+- [ ] `S17` P1 — Dokończyć wariant straty, inwentaryzacji i niedoboru. Odbiór: Przyczyna, dokument, korekta, konsekwencje dla magazynu i wyniku; test ujemnego wyniku.
+- [ ] `S18` P1 — Dokończyć rejestr VAT dla zwykłych i nietypowych dokumentów. Odbiór: Zakup/sprzedaż, korekty, zwolnienie, proporcja i import usług, kontrola z dziennikiem; oddzielić model bez VAT.
+- [ ] `S19` P1 — Dodać praktyczne rozliczenie PIT/JDG i KPiR lub ryczałtu. Odbiór: Właściwa ewidencja, dochód/przychód, zaliczki oraz roczne uzgodnienie; zweryfikowane reguły dla roku.
+- [ ] `S20` P1 — Dodać praktyczne rozliczenie CIT i różnic bilansowo-podatkowych. Odbiór: Wynik podatkowy odrębny od bilansowego, źródła i kontrola sum; test wariantów.
+- [ ] `S21` P0 — Zamknąć cały fikcyjny miesiąc po wszystkich powiązaniach źródłowych. Odbiór: Zestawienie Wn/Ma, kontrola banku, rozrachunków, majątku, zapasów, wyniku i bilansu z manifestem; odmowa zaliczenia po usunięciu dowodu.
+- [ ] `S22` P1 — Zamknięcie roku i przeniesienie sald. Odbiór: Korekty, rozliczenia międzyokresowe, inwentaryzacja, wynik, BO następnego roku; test przejścia okresu.
+- [ ] `S23` P1 — Sprawozdania i raporty do pobrania. Odbiór: Bilans, RZiS, przepływy, zestawienie sald i źródła w spójnym modelu; poprawny eksport i druk.
+- [ ] `S24` P1 — Szkoleniowy pakiet KSeF/JPK/UPO i kontrola rozliczeń. Odbiór: Właściwe wersje schematów i walidacja plików ćwiczeniowych, jednoznacznie fikcyjny UPO; żadnych rzeczywistych wysyłek.
+
+## D. Formularze (16)
+
+Każdy pakiet: aktualne oficjalne źródło i wersja dla okresu, pełny wymagany zakres pól, instrukcja i poprawny wypełniony przykład, ćwiczenie, klucz, walidacja, zapis/odczyt/druk jeżeli funkcja istnieje; tylko model edukacyjny. Istniejące karty rozbudować, nie dublować.
+
+- [ ] `F01` P1 — VAT-R. Odbiór: Wszystkie aktualne strony/pola, rejestracja i aktualizacja, w tym brakujące strony 2–3.
+- [ ] `F02` P1 — JPK_V7M/JPK_V7K. Odbiór: Wersje właściwe dla okresu, pola ewidencji/deklaracji, korekty i walidacja pliku.
+- [ ] `F03` P1 — VAT-UE. Odbiór: Warianty transakcji i korekty oraz zgodność z rejestrem.
+- [ ] `F04` P1 — KSeF. Odbiór: Aktualna struktura faktury, korekty, identyfikatory, tryby i przykładowe potwierdzenia.
+- [ ] `F05` P1 — PIT-28. Odbiór: Aktualny wzór, przychód, stawki, odliczenia i kontrola sum.
+- [ ] `F06` P1 — PIT-36. Odbiór: Aktualny wzór, dochód, zaliczki, załączniki i kontrola sum.
+- [ ] `F07` P1 — PIT-36L. Odbiór: Aktualny wzór, dochód, zaliczki, załączniki i kontrola sum.
+- [ ] `F08` P1 — PIT-11 i dokumenty płatnika. Odbiór: Aktualne wzory, źródła przychodów, kwoty płatnika i uzgodnienie listy płac.
+- [ ] `F09` P1 — CIT-8 i potrzebne załączniki. Odbiór: Aktualny wzór, przejście od wyniku do podstawy, zaliczki i kontrola.
+- [ ] `F10` P1 — ZUS ZUA/ZZA/ZWUA. Odbiór: Aktualne wzory, daty i kody, zgłoszenie oraz wyrejestrowanie.
+- [ ] `F11` P1 — ZUS ZCNA/ZIUA. Odbiór: Aktualne wzory, komplet pól, zgłoszenie członka rodziny oraz poprawa identyfikatora.
+- [ ] `F12` P1 — ZUS DRA/RCA/RSA. Odbiór: Aktualne wzory, wszystkie sekcje, raporty miesięczne, korekta i uzgodnienie.
+- [ ] `F13` P1 — PCC-3, SD-Z2. Odbiór: Właściwe wersje, pola, terminy, przypadki wyjątków i fikcyjne wypełnienie.
+- [ ] `F14` P1 — CEIDG-1, NIP-8, REGON, CRBR. Odbiór: Aktualne oficjalne formularze/procedury, zmiana danych i kontrola reprezentacji.
+- [ ] `F15` P1 — PIT-38. Odbiór: Właściwy rok i wersja, koszty, przychody, przeniesienie strat i kontrola.
+- [ ] `F16` P1 — OSS/IOSS, Intrastat i dokumenty celne. Odbiór: Właściwy okres, przykłady danych, warunki raportowania i walidacja; bez wysyłki.
+
+## E. Testy i odbiór (24)
+
+- [ ] `Q01` P0 — Sprawdzić dostęp zwykłego kursanta do wszystkich 100 tematów. Odbiór: Autoryzowane konto, 100/100 rzeczywistych odczytów i poprawne RLS.
+- [ ] `Q02` P0 — Sprawdzić poprawność przejścia po zadaniach i pracy domowej. Odbiór: Błędna odpowiedź lub pusty szkic nie przepuszcza dalej; poprawne rozwiązanie zapisane i odczytane.
+- [ ] `Q03` P0 — Przetestować tematy 1, 2 i 4 w rzeczywistym biurze. Odbiór: Uczeń wykonuje zadania w interfejsie, wynik utrzymuje się po odświeżeniu.
+- [ ] `Q04` P0 — Przeprowadzić pełny praktyczny cykl D01–D36 na uprawnionym koncie. Odbiór: Rzeczywisty zapis przez RPC, wszystkie źródła, odczyt i zamknięcie bez ręcznego fałszowania postępu.
+- [ ] `Q05` P0 — Sprawdzić izolację dwóch dedykowanych kont. Odbiór: A nie odczyta ani nie nadpisze B; kontrola uprawnień w bazie i interfejsie.
+- [ ] `Q06` P0 — Sprawdzić wersjonowanie zapisu i konflikty dwóch sesji. Odbiór: Konflikt nie nadpisuje nowszej wersji; możliwość odzyskania szkicu.
+- [ ] `Q07` P0 — Przetestować pełną drogę egzaminu. Odbiór: Egzamin dostępny dopiero po wymaganych 100 tematach i praktyce; zdanie i niezdanie, zapis wyniku.
+- [ ] `Q08` P0 — Przetestować wydanie zwykłego autorskiego dyplomu. Odbiór: Dedykowany uprawniony test, prawidłowe dane, pobranie i wysyłka; bez fikcyjnego zaliczania rzeczywistego klienta.
+- [ ] `Q09` P1 — Sprawdzić powtarzalność egzaminu i bank pytań. Odbiór: Losowanie, brak powtarzania w jednej próbie, jednoznaczne opcje, brak wycieku klucza w API egzaminu.
+- [ ] `Q10` P1 — Sprawdzić formularze na dwóch kontach i konflikty zapisu. Odbiór: Poprawne wersje, zapis i odczyt, odrzucone nieuprawnione próby.
+- [ ] `Q11` P1 — Przetestować Anielkę: Google Ads/Meta/AdSense. Odbiór: Pięć przypadków z istniejącego QA; wyjaśnienia i źródła, rozpoznawanie niejednoznaczności.
+- [ ] `Q12` P1 — Przetestować Anielkę: majątek, płace, magazyn i zamknięcie. Odbiór: Rzeczywista odpowiedź na uprawnionej sesji, poprawna rachunkowość, bez samodzielnej zmiany danych.
+- [ ] `Q13` P1 — Sprawdzić mobilny czytnik wszystkich 10 działów. Odbiór: Telefon: dostępne przyciski, tekst, przewijanie, odpowiedzi i prace domowe; bez poziomego overflow.
+- [ ] `Q14` P1 — Sprawdzić mobilny symulator i formularze. Odbiór: Dotyk, klawiatura, tabele, eksport i obsługa błędów na małym ekranie.
+- [ ] `Q15` P1 — Sprawdzić na komputerze program, biuro, formularze i dyplom. Odbiór: Chrome/Edge i inna dostępna przeglądarka; brak błędów konsoli blokujących naukę.
+- [ ] `Q16` P1 — Sprawdzić bezpośrednie stare linki i Moje kursy. Odbiór: Wszystkie ścieżki prowadzą do aktualnego programu/tematu, bez zmiany innych kursów.
+- [ ] `Q17` P0 — Sprawdzić ofertę, koszyk, cenę i uprawnienia do nauki. Odbiór: Publiczna oferta i checkout są zgodne z rzeczywistą zawartością; cena katalogowa 999 PLN i sprzedaż pozostają aktywne; bez realnych obciążeń testowych.
+- [ ] `Q18` P1 — Sprawdzić potwierdzenia zamówienia, zwrot, fakturę i wiadomości. Odbiór: Sandbox/syntetyczne testy płatności i e-maili; trwałe potwierdzenie, brak duplikatów.
+- [ ] `Q19` P1 — Sprawdzić prywatność, retencję, eksport i usunięcie danych. Odbiór: Kontrole tylko na dedykowanych danych i uprawnieniach; bez naruszania kont klientów.
+- [ ] `Q20` P1 — Odtworzyć niezależną kopię bazy i materiałów. Odbiór: Test w osobnym bezpiecznym środowisku; odczyt i porównanie kontrolne, nie nadpisywać produkcji.
+- [ ] `Q21` P1 — Recenzja merytoryczna przez kompetentnego księgowego. Odbiór: Udokumentowana rzeczywista recenzja zakresu; korekta błędów i aktualizacja źródeł; nie podszywać się pod eksperta.
+- [ ] `Q22` P1 — Test nauki z początkującą osobą i odroczony sprawdzian. Odbiór: Rzeczywisty uczestnik, wyniki i poprawki materiałów; bez wymyślania opinii.
+- [ ] `Q23` P0 — Uruchomić komplet regresji i zweryfikować publiczne wdrożenie Expo. Odbiór: Zielone odpowiednie testy, status deployment success, kontrola strony publicznej i zalogowanej.
+- [ ] `Q24` P0 — Odbiór końcowy wszystkich punktów i zamknięcie QA. Odbiór: Wszystkie pozycje z dowodami, brak otwartych krytycznych usterek, raport i zatrzymanie automatyzacji po ukończeniu.
+
+## Mapa istniejących otwartych wpisów QA (nie liczyć ich drugi raz)
+
+- `launch-audit-promised-scope` — critical, open (stan startowy; sprawdzać aktualny stan w bazie).
+- `anielka-ads-real-question-e2e` — high, blocked (stan startowy; sprawdzać aktualny stan w bazie).
+- `assets-real-account-and-tax-scope` — high, open (stan startowy; sprawdzać aktualny stan w bazie).
+- `core-v3-new-program-real-session` — high, blocked (stan startowy; sprawdzać aktualny stan w bazie).
+- `core-v3-practice-1-2-4-runtime` — high, blocked (stan startowy; sprawdzać aktualny stan w bazie).
+- `forms-full-coverage-pending` — high, open (stan startowy; sprawdzać aktualny stan w bazie).
+- `forms-live-account-tests` — high, blocked (stan startowy; sprawdzać aktualny stan w bazie).
+- `launch-audit-curriculum-progression` — high, open (stan startowy; sprawdzać aktualny stan w bazie).
+- `launch-audit-independent-restore` — high, blocked (stan startowy; sprawdzać aktualny stan w bazie).
+- `launch-audit-learning-outcome` — high, blocked (stan startowy; sprawdzać aktualny stan w bazie).
+- `launch-audit-offer-legal-runtime` — high, open (stan startowy; sprawdzać aktualny stan w bazie).
+- `simulator-complete-lifecycle-pending` — high, open (stan startowy; sprawdzać aktualny stan w bazie).
+- `assets-coach-answer-verification` — medium, blocked (stan startowy; sprawdzać aktualny stan w bazie).
+- `identity-family-vat-visual-completion-pending` — medium, open (stan startowy; sprawdzać aktualny stan w bazie).
+- `launch-audit-legacy-direct-links` — medium, open (stan startowy; sprawdzać aktualny stan w bazie).
+
+## Dziennik uruchomień
+
+| Data | Punkty | Faktyczna poprawka / dowód | Test | Expo / blokada |
+|---|---|---|---|---|
+| 2026-11-30 | PLAN | Utworzono listę z bieżącego programu i manifestu; nie zaliczono punktów samym utworzeniem planu. | Odczyt bazy | Nie dotyczy |
+
+**Licznik startowy:** 0/200 punktów odebranych wg tej listy.
