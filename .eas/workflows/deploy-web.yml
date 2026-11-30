@@ -69,6 +69,8 @@ jobs:
           run: node scripts/test-anielka.mjs
         - name: Verify meaning and uniqueness of all 80 icons
           run: node scripts/test-course-icons.mjs
+        - name: Verify independent accounting final exam and source-based completion
+          run: node --test scripts/test-accounting-final-exam.mjs
         - name: Sprawdz obliczenia i import pracowni ksiegowej
           run: node --test scripts/test-accounting-lab.mjs
         - name: Sprawdz aplikacyjny pulpit, urzedowe druki i analize plikow Anielki
