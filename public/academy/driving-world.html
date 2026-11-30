@@ -36,7 +36,7 @@
    shared=s.shared===true;const num=(v,lo,hi,d=lo)=>typeof v==="number"&&Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d;
    const bank=num(s.bank,0,1e9),index=Math.floor(num(s.vehicle,0,E.R.vehicles.length-1,E.defaultVehicle));zoom=Math.floor(num(s.zoom,0,2,1));spawn=Object.hasOwn(names,s.spawn)?s.spawn:"city";
    g=E.fresh(index,false,spawn,bank);
-   if(s.world===2&&s.game&&E.locate(s.game.x,s.game.y,s.game.a,6)){
+   if(s.world===2&&s.game&&[s.game.x,s.game.y,s.game.a].every(Number.isFinite)&&s.game.x>=0&&s.game.x<=12000&&s.game.y>=0&&s.game.y<=12200){
     const a=s.game;for(const k of ["x","y","a","t","dist","score","fuel","earned","gameLost","refuels","signal","signalAt"])if(Number.isFinite(a[k]))g[k]=a[k];
     g.fuel=num(g.fuel,0,50);g.score=num(g.score,0,100);g.dist=num(g.dist,0,1e9);g.gameLost=num(g.gameLost,0,1e9);g.earned=num(g.earned,0,1e9);g.done=a.done===true;g.tow=a.tow===true;g.gameWon=a.gameWon===true;g.events=Array.isArray(a.events)?a.events.filter(e=>e&&typeof e.msg==="string").slice(-50).map(e=>({msg:e.msg.slice(0,180),roadPenalty:num(e.roadPenalty,0,1000)})):[];
     status("Wczytano zapisaną jazdę.");
@@ -114,13 +114,15 @@
  document.addEventListener("keydown",e=>{if(!running||!keymap[e.code]||["SELECT","INPUT"].includes(e.target.tagName))return;e.preventDefault();if(!e.repeat)input(keymap[e.code],e.code,"keyboard");});document.addEventListener("keyup",e=>held.delete(e.code));
  document.querySelectorAll("[data-key],[data-signal]").forEach(b=>{
   const k=b.dataset.key||(b.dataset.signal==="-1"?"sl":"sr");
-  b.addEventListener("pointerdown",e=>{e.preventDefault();b.setPointerCapture(e.pointerId);input(k,"p"+e.pointerId,"touch");b.classList.add("pressed");});
-  for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>{held.delete("p"+e.pointerId);b.classList.remove("pressed");});
+  b.addEventListener("touchstart",e=>{e.preventDefault();for(const t of e.changedTouches)input(k,"t"+t.identifier,"touch");b.classList.add("pressed");},{passive:false});
+  for(const type of ["touchend","touchcancel"])b.addEventListener(type,e=>{e.preventDefault();for(const t of e.changedTouches)held.delete("t"+t.identifier);b.classList.remove("pressed");},{passive:false});
+  b.addEventListener("pointerdown",e=>{if(e.pointerType==="touch")return;e.preventDefault();b.setPointerCapture(e.pointerId);input(k,"p"+e.pointerId,"touch");b.classList.add("pressed");});
+  for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>{if(e.pointerType==="touch")return;held.delete("p"+e.pointerId);b.classList.remove("pressed");});
  });
  $("go").onclick=begin;$("restart").onclick=()=>reset();$("endnew").onclick=()=>reset();$("vehicle").onchange=()=>reset();$("zoom").onclick=()=>{zoom=(zoom+1)%3;$("zoom").textContent="Zoom "+(zoom+1)+"/3";save();};$("spawn").onclick=()=>{const order=["city","country","highway"],next=order[(order.indexOf(spawn)+1)%3];if(next==="highway"&&E.R.access({highway:"motorway"},E.vehicle(g.index))?.code){status("Wybrany pojazd nie może wjechać na autostradę.");reset("city");return;}reset(next);};
  $("tank").onclick=()=>{if(E.refuel(g)){status("Zatankowano do 50 l · −10 pkt");save();}};
  $("share").onclick=async()=>{
-  if(!ready||sharing)return;sharing=true;const url="https://trenerki.com/academy/driving-academy.html",text="Spróbuj za darmo swoich sił w ruchu drogowym! TRENERKI Driving Academy";
+  if(!ready||sharing)return;sharing=true;const url="https://trenerki.com/academy/driving-academy.html",text="Spróbuj za darmo swoich sił w ruchu drogowym! TRENERKI Driving Academy 🚗";
   try{
    if(navigator.share)await navigator.share({title:"TRENERKI Driving Academy",text,url});
    else if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(text+" "+url);
