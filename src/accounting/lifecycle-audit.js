@@ -13,6 +13,7 @@ import {assetsControl,assetPosition,acquisitionLines} from './assets-core.js';
 import {inspectInvoiceBankMatches} from './invoice-match.js';
 import {gradeFinalPractice} from './final-practice.js';
 import {auditMonthWorkflow} from './simulator-core.js';
+import {scenarioInvoiceModelLines} from './scenario-invoice-bridge.js';
 
 const signature=lines=>lines.map(l=>l.account+':'+l.debit+':'+l.credit).sort().join('|');
 // Okres szkoleniowy wynika z miesiąca wystawienia zapisanych faktur.
@@ -58,7 +59,7 @@ export function auditCompanyLifecycle(state,scenario=null){
         a.id===entry.asset_id&&a.invoice_id===i.id&&a.status==='active');
        return !!a&&signature(entry.lines)===signature(acquisitionLines(a,s));
      }
-     return signature(entry.lines)===signature(expectedInvoiceLines(i));
+     return signature(entry.lines)===signature(scenarioInvoiceModelLines(s,scenario,i,entry)||expectedInvoiceLines(i));
    }catch{return false;}
  }
  const issued=invoices.filter(i=>i?.status==='issued'&&['purchase','sale'].includes(i.kind));
