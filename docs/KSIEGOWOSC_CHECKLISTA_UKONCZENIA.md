@@ -166,10 +166,14 @@ Każdy dowód ma własne ID, rzeczywistą operację albo uzasadniony brak operac
 
 - [ ] `S01` P0 — Ujednolicić model stycznia i powiązania między dokumentami, zamiast dwóch równoległych ćwiczeń. Odbiór: Weryfikacja manifestu i mapy zależności każdego D01–D36; żadnego zastępczego miesiąca; test brakującego źródła.
 - [ ] `S02` P0 — Doprowadzić most faktur zakupowych do zgodności z kontami rzeczywistego manifestu. Odbiór: Faktura materiałów nie jest kosztem usługi; test D04 z właściwą dekretacją, zły dekret odrzucony.
+  - Częściowo 30.11: odrzucenie niejednoznacznego ID faktury przy powiązaniu, księgowaniu, kontroli i korekcie (`fb7dbdf`). Test lokalny izolowany 1/1; pełny odbiór D04 i rozrachunku nadal do wykonania.
 - [ ] `S03` P0 — Rozliczyć zaliczkę i fakturę końcową w jednym modelu. Odbiór: D11 i D13 połączone; brak podwójnego przychodu, prawidłowe saldo należności; test korekty.
+  - Częściowo 30.11: D13 wymaga aktywnego, zgodnego zapisu i wiersza CSV zaliczki D11; storno zaliczki unieważnia zgodność (`fb7dbdf`). Test lokalny izolowany 1/1; pozostaje pełna kontrola salda należności i korekty D16.
 - [ ] `S04` P0 — Sprawdzić rzeczywisty most pozostałych źródeł i podłączyć go do audytu miesiąca. Odbiór: Dane z dziennika, dokumentu i kartoteki zweryfikowane niezależnie, a nie sam quiz lub notatka; test storna i ponownego użycia źródła.
+  - Częściowo 30.11: ponowne księgowanie korekty po stornie z zachowaniem historii (`4ed2e1b`); zakaz użycia dekretu oznaczonego innym Dxx także po utracie mapy (`42a3d48`, `1a1fb31`). Dwa testy lokalne izolowane 2/2; pełna integracja kartotek nadal otwarta.
 - [ ] `S05` P0 — Ujednolicić kartotekę majątku z planem kont D01–D36. Odbiór: Zakup, umorzenie, utrata wartości, wartość bilansowa oraz brak podwójnego księgowania; test D06/D28/D29.
 - [ ] `S06` P0 — Zweryfikować wszystkie przelewy scenariusza i pełny eksport/import CSV. Odbiór: Zgodność ID, dat, kwot i dekretów, odrzucenie duplikatów i błędnego źródła; test storna.
+  - Częściowo 30.11: import CSV odrzuca konflikt powtórzonego ID w zapisanym banku, zamiast uznać go za prawidłowo pominięty (`29b124a`). Test lokalny izolowany 1/1; pozostaje pełny cykl wszystkich źródeł.
 - [ ] `S07` P0 — Naprawić rozrachunki częściowe, zaliczki i korekty sald. Odbiór: Zgodne salda faktur i kont 201/202; możliwość niedopłaty i nadpłaty; brak podwójnego ujęcia.
 - [ ] `S08` P0 — Przywrócić pełny model magazynu w tym samym biurze. Odbiór: PZ, RW, WZ, MM, stan ilościowy i wartościowy, brak ujemnych stanów bez uzasadnienia, test FIFO/średniej ważonej.
 - [ ] `S09` P0 — Zintegrować listę płac z kartoteką i dziennikiem. Odbiór: Płaca brutto, netto, potrącenia i koszt; uzgodnienie z wypłatą i modelem D24–D26 bez udawania ustawowych stawek.
@@ -261,4 +265,6 @@ Każdy pakiet: aktualne oficjalne źródło i wersja dla okresu, pełny wymagany
 |---|---|---|---|---|
 | 2026-11-30 | PLAN | Utworzono listę z bieżącego programu i manifestu; nie zaliczono punktów samym utworzeniem planu. | Odczyt bazy | Nie dotyczy |
 
-**Licznik startowy:** 0/200 punktów odebranych wg tej listy.
+| 2026-11-30 23:20 | S02, S03, S04 (2), S06 | Pięć poprawek kodu: `fb7dbdf`, `4ed2e1b`, `42a3d48`, `29b124a`, `1a1fb31`; pięć testów regresji w `271d90ae7d65b49c1f3c5026ad16a4a54e96e05d`. | 5/5 testów w izolowanym JS na dokładnym kodzie commitu 1a1fb31; uproszczona niezależna fikcyjna konfiguracja korekty. Pełny Node/E2E jeszcze niepotwierdzony. | Expo pending; S05 pozostaje otwarty, kartoteka majątku niezmieniona. | 
+
+**Licznik bieżący:** 0/200 punktów odebranych wg pełnych kryteriów; 5 częściowych poprawek technicznych zapisanych i przetestowanych lokalnie. Nie zaliczać częściowej poprawki jako całej pozycji.
