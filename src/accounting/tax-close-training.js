@@ -6,7 +6,7 @@
  */
 import {invoiceTotals,expectedInvoiceLines,livePostings,validDate} from './lab-core-base.js';
 import {auditCompanyLifecycle} from './lifecycle-audit.js';
-import {readScenario,readJournalPractice} from './simulator-core.js';
+import {readScenario,readJournalPractice,readScenarioAnswers,checkScenarioAnswer,readJournalAttempts,checkJournalAttempt} from './simulator-core.js';
 import {acquisitionLines,assetFacts} from './assets-core.js';
 import {normalizeIdentity} from './identity-core.js';
 import {inspectScenarioInvoiceBridge} from './scenario-invoice-bridge.js';
@@ -75,6 +75,32 @@ export function inspectScenarioBankBridge(state,rawScenario,period){
  const passed=issues.length===0&&matched===docs.length;
  return {passed,status:passed?'verified_training_sources':'needs_work',
   matched,total:docs.length,issues};
+}
+
+/** Transfer only the learner's independently correct entry, never an answer key.
+ * The CSV row must already exist. This does not settle invoices or taxes. */
+export function withScenarioBankPosting(state,rawScenario,docId){
+ const scenario=readScenario(rawScenario);
+ const doc=scenario.documents.find(d=>d.id===docId&&['bank_in','bank_out'].includes(d.kind));
+ if(!doc||!Array.isArray(state?.bank)||!Array.isArray(state?.journals))
+  throw new Error('Wybierz dowód bankowy D01–D36 i otwórz własne biuro.');
+ const signed=(doc.kind==='bank_in'?1:-1)*doc.amount_pln*100;
+ const rows=state.bank.filter(b=>b?.id===doc.id);
+ if(!Number.isSafeInteger(signed)||signed===0||rows.length!==1||rows[0].date!==doc.date||rows[0].amount_cents!==signed)
+  throw new Error('Najpierw zaimportuj właściwy wiersz CSV: zgodne ID, data i kwota.');
+ const attempts=readJournalAttempts(state,scenario),answer=readScenarioAnswers(state)[doc.id];
+ if(!checkScenarioAnswer(doc,answer).correct||!checkJournalAttempt(scenario,doc.id,attempts[doc.id]).correct)
+  throw new Error('Najpierw samodzielnie poprawnie rozpoznaj i zadekretuj ten dowód w ćwiczeniu D01–D36.');
+ if(livePostings(state).some(j=>j.source_type==='bank'&&j.source_id===doc.id))
+  throw new Error('Istnieje aktywny dekret tego przelewu. Nie księguj dwukrotnie; w razie błędu wykonaj storno.');
+ const lines=attempts[doc.id].lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}));
+ const bankLines=lines.filter(l=>l.account==='130');
+ if(bankLines.length!==1||bankLines[0].debit!==Math.max(0,signed)||bankLines[0].credit!==Math.max(0,-signed))
+  throw new Error('Zapis Wn/Ma nie odpowiada operacji bankowej.');
+ let n=1,id='SC_BANK_'+doc.id+'_'+n;
+ while(state.journals.some(j=>j.id===id)){n++;id='SC_BANK_'+doc.id+'_'+n;}
+ return {...state,journals:[...state.journals,{id,status:'posted',source_type:'bank',source_id:doc.id,date:doc.date,
+  memo:'Dekret szkoleniowy '+doc.id+' z własnej poprawnej próby',lines}]};
 }
 
 const MONTH_CLOSE_GUIDANCE = Object.freeze([
@@ -207,7 +233,7 @@ export function taxCloseTrainingAudit(raw,scenario=null){
  const periodMovement=account=>total(periodPostings,j=>
   total(Array.isArray(j.lines)?j.lines:[],l=>l.account===account?l.debit-l.credit:0));
  const revenueCents=-periodMovement('700');
- const expenseCents=['400','401','404','761'].reduce((n,account)=>n+periodMovement(account),0);
+ const expenseCents=['400','401','404','751','761'].reduce((n,account)=>n+periodMovement(account),0);
  const resultCents=revenueCents-expenseCents;
  const cashInCents=total(bank,row=>Math.max(0,row.amount_cents));
  const cashOutCents=total(bank,row=>Math.max(0,-row.amount_cents));
@@ -229,7 +255,7 @@ export function taxCloseTrainingAudit(raw,scenario=null){
   bank_outflow_cents:financialEvidencePresent?cashOutCents:null,
   bank_net_movement_cents:financialEvidencePresent?cashInCents-cashOutCents:null,
   status:'incomplete_model', // ostateczna ocena dopiero po sprawdzeniu wszystkich mostów
-  explanation:'Wynik modelu: konto 700 minus 400/401/404/761. Przepływ banku: wpływy minus wypływy CSV. Brak zweryfikowanych źródeł oznacza BRAK DANYCH, nie zero. To NIE jest saldo otwarcia ani dochód podatkowy.'
+  explanation:'Wynik modelu: konto 700 minus 400/401/404/751/761. Przepływ banku: wpływy minus wypływy CSV. Brak zweryfikowanych źródeł oznacza BRAK DANYCH, nie zero. To NIE jest saldo otwarcia ani dochód podatkowy.'
  };
  // Spójny wykaz dokumentów źródłowych dla fikcyjnego zamknięcia i recenzji.
  // Numery zakupów od różnych dostawców mogą się powtarzać.
