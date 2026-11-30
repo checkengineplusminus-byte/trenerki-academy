@@ -404,7 +404,7 @@ export function mountLab(root,db,initialTab='start'){
     '<p>Sprawdzamy razem: klasyfikację, przepływy bankowe, dekrety Wn/Ma, zgodność banku z dziennikiem i próbne zamknięcie. Równe strony Wn/Ma nie oznaczają jeszcze poprawnych dokumentów ani zgodności z wyciągiem.</p>'+
     table(['Kontrola','Stan','Co sprawdzić'],rows)+
     '<p class="'+(complete?'notice':'error')+'">'+e(complete?
-      'Miesiąc D01–D36 zaliczony. Dokumenty, aktywne dekrety, bank i bilans są uzgodnione. Po ukończeniu pozostałych tematów możesz przejść do egzaminu.':
+      (canonical?'Miesiąc D01–D36 zaliczony. Dokumenty, aktywne dekrety, bank i bilans są uzgodnione. Po ukończeniu pozostałych tematów możesz przejść do egzaminu.':'Wewnętrzne etapy są zgodne ('+audit.passed+'/'+audit.total+'). Wynik dotyczy zapisanych prób szkoleniowych.'):
       (audit.reference_integrity==='blocked'?
        'Wzorcowy miesiąc zawiera niespójności i nie może być zaliczony. To problem materiału, nie Twoich odpowiedzi; zgłoś go do TRENERKI. Próby pozostają zapisane.':
        'Zgodnych etapów: '+audit.passed+'/'+audit.total+'. Popraw wskazane różnice przed oceną całości.'))+'</p>'+
