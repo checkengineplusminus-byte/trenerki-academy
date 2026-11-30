@@ -9,7 +9,7 @@ import {auditCompanyLifecycle} from './lifecycle-audit.js';
 import {readScenario,readJournalPractice,readScenarioAnswers,checkScenarioAnswer,readJournalAttempts,checkJournalAttempt} from './simulator-core.js';
 import {acquisitionLines,assetFacts} from './assets-core.js';
 import {normalizeIdentity} from './identity-core.js';
-import {inspectScenarioInvoiceBridge} from './scenario-invoice-bridge.js';
+import {inspectScenarioInvoiceBridge,scenarioInvoiceModelLines} from './scenario-invoice-bridge.js';
 import {inspectScenarioCorrectionBridge} from './scenario-correction-bridge.js';
 import {inspectScenarioUnlinkedSources} from './scenario-unlinked-sources.js';
 
@@ -162,7 +162,7 @@ export function taxCloseTrainingAudit(raw,scenario=null){
     review_notes.push('Zakup majątku '+(i.number||i.id)+': dekret 010/221/202 zgodny z kartą; odliczenie VAT wymaga recenzji.');
     continue;
    }
-   if(signature(j[0].lines)!==signature(expectedInvoiceLines(i))){
+   if(signature(j[0].lines)!==signature(scenarioInvoiceModelLines(state,scenario,i,j[0])||expectedInvoiceLines(i))){
     issues.push({code:'invoice_journal_mismatch',invoice:i.number||i.id});continue;
    }
    correctPostings++;
