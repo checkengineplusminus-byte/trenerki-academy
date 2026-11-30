@@ -39,7 +39,7 @@
    else return null;
   }
   if(v.type==="agricultural")limit=limit===null?null:Math.min(limit,40);
-  if(v.type==="moped")limit=limit===null?null:Math.min(limit,45);
+  if(v.type==="moped"||v.cat==="AM")limit=limit===null?null:Math.min(limit,45);
   return limit;
  }
  function assess(s,kmh,lim,dt){
@@ -93,7 +93,7 @@ function graph(){
  const rels=net.restrictions||[];
  for(const rel of rels){
   const m=rel.members||[],a=m.find(x=>x.role==="from"),b=m.find(x=>x.role==="to"),via=m.find(x=>x.role==="via");
-  if(!a||!b||!via||via.type!=="n"&&via.type!=="node"||via.ref!==from.b.id||a.ref!==from.way)continue;
+  if(!a||!b||!via||via.type!=="n"&&via.type!=="node"||via.ref!==from.b.id||a.ref!==from.way||Object.keys(rel.tags).some(k=>k.includes(":conditional")))continue;
   const except=(rel.tags.except||"").split(";");if(except.includes(v.type)||v.type==="bus"&&except.includes("psv"))continue;
   const type=rel.tags["restriction:"+v.type]||rel.tags.restriction||"";
   if(type.startsWith("no_")&&b.ref===to.way||type.startsWith("only_")&&b.ref!==to.way)return type;
@@ -104,7 +104,7 @@ function graph(){
  function candidate(){const a=options();if(!a.length)return null;if(choice<0){const left=a.filter(n=>n.turn<-.2);if(left.length)return left[0];}if(choice>0){const right=a.filter(n=>n.turn>.2);if(right.length)return right[right.length-1];}return a.reduce((b,n)=>Math.abs(n.turn)<Math.abs(b.turn)?n:b,a[0]);}
  function log(msg,p){state.score=Math.max(0,state.score-p);state.events.push({msg:msg+" · −"+p+" pkt"});}
  function nextRoad(){
- const n=candidate();if(!n){state.v=0;state.d=state.e.len;run=false;$("go").textContent="Start";$("status").textContent="Koniec wczytanego odcinka. Wybierz nowy start.";return false;}
+ const n=candidate();if(!n){state.v=0;state.d=state.e.len;run=false;$("go").textContent="Wznów";$("status").textContent=stream?"Koniec dostępnego fragmentu. Próbuję wczytać dalszą drogę.":"Koniec wczytanego odcinka. Wybierz nowy start.";if(stream)void maybeStream(true);return false;}
  const restriction=turnRestriction(state.e,n.e,veh());const access=restriction?{code:"turn",reason:"Zakaz wykonania tego manewru ("+restriction+").",law:"Ograniczenie skrętu z danych OSM"}:R.access(n.e.t,veh(),n.e.rev);
  if(access?.code){log(access.reason+" ("+access.law+")",30);state.v=0;state.d=state.e.len;run=false;choice=0;$("go").textContent="Wznów";$("status").textContent="Zakaz wjazdu — zatrzymano pojazd przed wjazdem. Wybierz inną drogę.";return false;}
  if(access?.unknown)$("status").textContent=access.reason;
@@ -180,9 +180,9 @@ function graph(){
  function point(){const s=state,ratio=Math.min(1,s.d/s.e.len);return {x:s.e.a.x+(s.e.b.x-s.e.a.x)*ratio,y:s.e.a.y+(s.e.b.y-s.e.a.y)*ratio};}
  function ll(p){return {lat:origin.lat-p.y/111320,lon:origin.lon+p.x/(111320*Math.cos(origin.lat*Math.PI/180))};}
  async function fetchRoads(lat,lon){for(const radius of [1200,800,500]){try{const d=await request("roads",{lat,lon,radius});if(!Array.isArray(d.elements)||!d.elements.length)throw Error("Brak dróg w pobliżu.");return d;}catch(e){if(radius===500)throw e;}}}
- async function maybeStream(){
+ async function maybeStream(force=false){
   if(!stream||streamBusy||!state||!origin||!loaded||Date.now()<nextRetry)return;
-  const p=point(),d=Math.hypot(p.x-loaded.x,p.y-loaded.y);if(d<350)return;
+  const p=point(),d=Math.hypot(p.x-loaded.x,p.y-loaded.y);if(d<350&&!force)return;
   streamBusy=true;const version=epoch;
   try{const coord=ll(p),item=await fetchRoads(coord.lat,coord.lon);if(version!==epoch||!stream)return;
    const n=G.build(item,origin.lat,origin.lon);
@@ -190,7 +190,7 @@ function graph(){
    const current=state.e;
    const replacement=n.edges.find(e=>e.way===current.way&&e.a.id===current.a.id&&e.b.id===current.b.id);
    if(!replacement)throw Error("Bieżąca droga poza nowym fragmentem.");
-   net=n;state.e=replacement;loaded=p;
+   net=n;state.e=replacement;loaded=p;if(force){$("status").textContent=options().length?"Dalsza droga wczytana. Wznów jazdę.":"Brak dalszej drogi w danych — wybierz inny start.";render();}
   }catch(e){if(version===epoch){nextRetry=Date.now()+5000;$("status").textContent="Nie udało się doczytać mapy. Ponowię próbę podczas jazdy.";}}
   finally{if(version===epoch)streamBusy=false;}
  }
@@ -198,7 +198,7 @@ function graph(){
   const q=$("query").value.trim();if(q.length<2){$("status").textContent="Wpisz miejscowość i opcjonalnie ulicę po przecinku.";return;}
   pause();$("search").disabled=true;$("status").textContent="Wyszukuję…";
   try{found=await request("search",{q});if(!Array.isArray(found)||!found.length)throw Error("Nie znaleziono miejscowości lub ulicy.");
-   $("found").replaceChildren(...found.map((f,i)=>{const o=document.createElement("option");o.value=i;o.textContent=f.display_name;return o;}));$("found").hidden=false;$("load-found").hidden=false;$("status").textContent="Wybierz dokładną lokalizację.";
+   $("found").replaceChildren(...found.map((f,i)=>{const o=document.createElement("option");o.value=i;o.textContent=f.display_name+" ("+Number(f.lat).toFixed(3)+", "+Number(f.lon).toFixed(3)+")";return o;}));$("found").hidden=false;$("load-found").hidden=false;$("status").textContent="Wybierz dokładną lokalizację.";
   }catch(e){$("found").hidden=true;$("load-found").hidden=true;$("status").textContent="Wyszukiwanie niedostępne: "+e.message+". Mapa nie została zmieniona.";}
   finally{$("search").disabled=false;}
  };
