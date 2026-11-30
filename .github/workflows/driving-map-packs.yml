@@ -1,36 +1,62 @@
-name: Build Driving map pilots
+name: Build Driving exam city maps
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - '.github/workflows/driving-map-packs.yml'
+      - 'public/academy/driving-exam-cities.json'
       - 'tools/driving-maps/build_city_packs.py'
       - 'tools/driving-maps/server.py'
-      - 'scripts/test-driving-poland.mjs'
 concurrency:
   group: driving-map-packs
   cancel-in-progress: false
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        region: [dolnoslaskie, kujawsko-pomorskie, lubelskie, lubuskie, lodzkie, malopolskie, mazowieckie, opolskie, podkarpackie, podlaskie, pomorskie, slaskie, swietokrzyskie, warminsko-mazurskie, wielkopolskie, zachodniopomorskie]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Install importer
+      - name: Install map importer
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y osmium-tool python3-venv
           python3 -m venv "$RUNNER_TEMP/driving-venv"
           "$RUNNER_TEMP/driving-venv/bin/pip" install 'osmium==4.1.1'
-      - name: Generate five real city packs
+      - name: Verify and generate actual regional data
+        env:
+          REGION: ${{ matrix.region }}
         run: |
           "$RUNNER_TEMP/driving-venv/bin/python" tools/driving-maps/test_server.py
-          "$RUNNER_TEMP/driving-venv/bin/python" tools/driving-maps/build_city_packs.py --out "$RUNNER_TEMP/driving-packs/maps" --cache "$RUNNER_TEMP/driving-downloads"
           node scripts/test-driving-poland.mjs
-      - name: Publish data-only branch
+          "$RUNNER_TEMP/driving-venv/bin/python" tools/driving-maps/build_city_packs.py --region "$REGION" --out "$RUNNER_TEMP/driving-packs" --cache "$RUNNER_TEMP/driving-downloads"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: driving-${{ matrix.region }}
+          path: ${{ runner.temp }}/driving-packs
+          retention-days: 1
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: driving-*
+          path: ${{ runner.temp }}/driving-regions
+      - name: Publish validated map packs and index
         shell: bash
         run: |
           set -euo pipefail
@@ -38,7 +64,7 @@ jobs:
           export GIT_AUTHOR_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
           export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME"
           export GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
-          # Preserve main and any existing data branch history. Never force-push.
+          cp public/academy/driving-exam-cities.json "$RUNNER_TEMP/exam-cities.json"
           if git ls-remote --exit-code --heads origin refs/heads/driving-map-packs >/dev/null; then
             git fetch origin refs/heads/driving-map-packs
             git worktree add --detach "$RUNNER_TEMP/driving-publish" FETCH_HEAD
@@ -46,11 +72,44 @@ jobs:
             git worktree add --detach "$RUNNER_TEMP/driving-publish" HEAD
             git -C "$RUNNER_TEMP/driving-publish" switch --orphan driving-map-packs
           fi
+          export MAP_DIR="$RUNNER_TEMP/driving-publish/maps"
+          export REGIONS_DIR="$RUNNER_TEMP/driving-regions"
+          python3 - <<'PY'
+          import json, os, pathlib, shutil, datetime
+          out=pathlib.Path(os.environ["MAP_DIR"])
+          out.mkdir(parents=True,exist_ok=True)
+          regions=pathlib.Path(os.environ["REGIONS_DIR"])
+          catalog=json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/"exam-cities.json").read_text())["cities"]
+          known={c["id"]:c for c in catalog}
+          manifests=list(regions.glob("driving-*/manifest.json"))
+          if not manifests:raise SystemExit("No regional packages were produced")
+          packs={}
+          old=out/"manifest.json"
+          if old.exists():
+              for p in json.loads(old.read_text()).get("packs",[]):
+                  if p["id"] in known and all((out/t["path"]).is_file() for t in p["tiles"]):
+                      packs[p["id"]]=p
+          count=0;failures=[]
+          for mf in manifests:
+              data=json.loads(mf.read_text())
+              failures.extend(data.get("failures",[]))
+              for p in data["packs"]:
+                  cid=p["id"]
+                  if cid not in known or not p["tiles"]:continue
+                  if not all(t["path"].startswith(cid+"/") and (mf.parent/t["path"]).is_file() for t in p["tiles"]):raise ValueError(cid)
+                  dest=out/cid
+                  if dest.exists():shutil.rmtree(dest)
+                  shutil.copytree(mf.parent/cid,dest)
+                  packs[cid]=p;count+=1
+              shutil.copyfile(mf.parent/"LICENSE.txt",out/"LICENSE.txt")
+          if not count:raise SystemExit("No newly validated city packs")
+          result={"version":1,"created_utc":datetime.datetime.now(datetime.timezone.utc).isoformat(),"source":"Geofabrik / OpenStreetMap","attribution":"© OpenStreetMap contributors — ODbL 1.0","pilot":True,"packs":list(packs.values()),"pending":[c["id"] for c in catalog if c["id"] not in packs],"failures":failures}
+          old.write_text(json.dumps(result,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
+          print(f"Ready city packs: {len(packs)}/{len(catalog)}; newly generated: {count}")
+          PY
           cd "$RUNNER_TEMP/driving-publish"
-          mkdir -p maps
-          cp -a "$RUNNER_TEMP/driving-packs/maps/." maps/
           git add maps/
           if ! git diff --cached --quiet; then
-            git commit -m "Publish ODbL city map pilot packs"
+            git commit -m "Publish WORD city map packs"
           fi
           git push origin HEAD:refs/heads/driving-map-packs
