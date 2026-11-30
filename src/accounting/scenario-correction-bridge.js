@@ -57,11 +57,14 @@ export function withScenarioCorrectionJournal(state,rawScenario,docId){
  const source=checkSource(state,scenario,doc,periodOf(doc.date));
  if(!source.valid)
   throw new Error('Najpierw powiąż i zaksięguj fakturę pierwotną, następnie samodzielnie rozwiąż Wn/Ma korekty. Kod: '+source.code);
- if(state.journals.some(j=>j.id==='SC_CORR_'+doc.id||
-   j.source_id===doc.id&&j.source_type==='manual'))
-  throw new Error('Korekta ma już zapis w historii. Nie księguj jej drugi raz.');
+ if(livePostings(state).some(j=>j.source_id===doc.id&&j.source_type==='manual'))
+  throw new Error('Korekta ma już zapis aktywny. Nie księguj jej drugi raz.');
+ // Preserve the original and reversal. A new attempt is possible only
+ // after the active correction has been reversed.
+ let id='SC_CORR_'+doc.id,n=1;
+ while(state.journals.some(j=>j.id===id)){n++;id='SC_CORR_'+doc.id+'_'+n;}
  const lines=source.lines.map(l=>({...l}));
- const journal={id:'SC_CORR_'+doc.id,status:'posted',date:doc.date,
+ const journal={id,status:'posted',date:doc.date,
   source_type:'manual',source_id:doc.id,
   memo:'Korekta szkoleniowa '+doc.id+' — bez wysyłki urzędowej',
   scenario_correction_ref:{
