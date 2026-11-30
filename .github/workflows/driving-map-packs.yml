@@ -1,0 +1,54 @@
+name: Build Driving map pilots
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/driving-map-packs.yml'
+      - 'tools/driving-maps/build_city_packs.py'
+concurrency:
+  group: driving-map-packs
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install importer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y osmium-tool python3-venv
+          python3 -m venv "$RUNNER_TEMP/driving-venv"
+          "$RUNNER_TEMP/driving-venv/bin/pip" install 'osmium==4.1.1'
+      - name: Generate five real city packs
+        run: |
+          "$RUNNER_TEMP/driving-venv/bin/python" tools/driving-maps/test_server.py
+          "$RUNNER_TEMP/driving-venv/bin/python" tools/driving-maps/build_city_packs.py --out "$RUNNER_TEMP/driving-packs/maps" --cache "$RUNNER_TEMP/driving-downloads"
+          node scripts/test-driving-poland.mjs
+      - name: Publish data-only branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GIT_AUTHOR_NAME='trenerki-map-builder'
+          export GIT_AUTHOR_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME"
+          export GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          # Preserve main and any existing data branch history. Never force-push.
+          if git ls-remote --exit-code --heads origin refs/heads/driving-map-packs >/dev/null; then
+            git fetch origin refs/heads/driving-map-packs
+            git worktree add --detach "$RUNNER_TEMP/driving-publish" FETCH_HEAD
+          else
+            git worktree add --detach "$RUNNER_TEMP/driving-publish" HEAD
+            git -C "$RUNNER_TEMP/driving-publish" switch --orphan driving-map-packs
+          fi
+          cd "$RUNNER_TEMP/driving-publish"
+          mkdir -p maps
+          cp -a "$RUNNER_TEMP/driving-packs/maps/." maps/
+          git add maps/
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish ODbL city map pilot packs"
+          fi
+          git push origin HEAD:refs/heads/driving-map-packs
