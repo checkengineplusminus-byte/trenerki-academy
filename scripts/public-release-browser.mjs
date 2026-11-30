@@ -91,18 +91,18 @@ for(const [engine,width,height,touch] of profiles){
   const category=page.locator('main a[href="/academy/ksiegowosc-od-podstaw.html"]');assert.equal(await category.locator('[data-course-release]').count(),0);
   await page.goto(origin+'/academy/kursy/autocad-skroty.html');await menu();
   assert.equal(await page.locator('[data-course-release]').count(),0,'Other courses must not receive the accounting notice');
-  await page.goto(origin+'/kup?course='+accounting);await page.getByTestId('course-release-notice').waitFor();await menu();
-  assert.match(await page.getByTestId('course-release-notice').innerText(),/wzór testowy/);
+  await page.goto(origin+'/kup?course='+accounting);await page.getByText('Księgowość od podstaw',{exact:true}).waitFor();await menu();
+  assert.equal(await page.getByTestId('course-release-notice').count(),0);
   const pay=page.getByRole('button',{name:'Przejdź do płatności Stripe →',exact:true});assert.equal(await pay.isEnabled(),false);
   const consent=page.getByRole('checkbox');assert.equal(await consent.count(),2,'No added consent or hidden acceptance requirement');
   await consent.nth(0).click();await consent.nth(1).click();assert(await pay.isEnabled());
   await pay.click();await page.getByRole('alert').waitFor();
   const message=await page.getByRole('alert').innerText();assert.match(message,/Nie pobrano pieniędzy/);assert.doesNotMatch(message,/konfiguracj|cztery|LIVE|klucz/);
-  assert.equal(state.checkoutCalls,1);assert.equal(await page.getByTestId('course-release-notice').count(),1);
+  assert.equal(state.checkoutCalls,1);assert.equal(await page.getByTestId('course-release-notice').count(),0);
   state.slug=other;await page.goto(origin+'/kup?course='+other);await page.getByText('Cena katalogowa:',{exact:false}).waitFor();await menu();
   assert.equal(await page.getByTestId('course-release-notice').count(),0,'Do not mislabel unrelated courses as provisional');
   assert.deepEqual(errors,[]);assert.equal(state.checkoutCalls,1);checks++;
-  console.log('✓ '+engine+' '+width+'×'+height+': shared menu, unique search, paid offer, working mini-lesson, release notice before payment and safe payment error');
+  console.log('✓ '+engine+' '+width+'×'+height+': shared menu, unique search, paid offer, working mini-lesson, normal paid-course checkout and safe payment error');
  }catch(error){console.error(engine,width,page.url());console.error(await page.evaluate(()=>[...document.querySelectorAll('body *')].filter(el=>el.getBoundingClientRect().right>innerWidth+3).slice(0,12).map(el=>({tag:el.tagName,class:el.className,right:el.getBoundingClientRect().right}))));await page.screenshot({path:'/tmp/trenerki-public-release-'+engine+'-'+width+'-error.png',fullPage:true}).catch(()=>{});throw error;}
  finally{await context.close();await browser.close();}
 }
