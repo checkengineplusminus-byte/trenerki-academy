@@ -1,4 +1,4 @@
-<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trenerki Driving — Polska</title><style>*{box-sizing:border-box}body{margin:0;background:#14212d;color:#f0f5f8;font:15px system-ui}main{max-width:900px;margin:auto;padding:12px}h1{font-size:23px;margin:4px 0}small,p{line-height:1.5;color:#bed0da}input,select,button{background:#253848;color:white;border:1px solid #50687b;border-radius:8px;font:inherit;padding:10px;min-height:44px}input,select{width:100%}button{cursor:pointer;touch-action:none;user-select:none}.row{display:flex;gap:7px;align-items:center;margin:7px 0}.row>*{min-width:0}.hud{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.hud div{background:#243848;padding:8px;border-radius:8px;font-size:11px}.hud span{display:block;font-size:22px}canvas{width:100%;height:auto;display:block;border-radius:10px;margin:8px 0;background:#a7c09a}.controls{display:grid;grid-template-columns:1.05fr .8fr .8fr;grid-template-rows:54px 48px;gap:6px;touch-action:none}.gas{grid-row:1/3;background:#28594a}.sig{color:#ffae32;background:#3b2d20}.flash{background:#ffae32;color:#33220a}.info{padding:9px;background:#243848;border-radius:8px;margin:8px 0}details{margin:10px 0}a{color:#f6ce7e}#events{font-size:13px;color:#ffd1be}label{display:block;font-size:13px;margin:5px 0}input[type=checkbox]{width:auto;min-height:0}</style></head><body><main><small>TRENERKI DRIVING ACADEMY · 0.7 / PILOT MAPY</small><h1>Jazda po Polsce</h1><label for="vehicle">Kategoria i pojazd</label><select id="vehicle"></select><label for="query">Miejscowość i ulica startowa</label><div class="row"><input id="query" placeholder="np. Kraków, Wielicka"><button id="search">Szukaj</button></div><select id="found" aria-label="Wybierz znalezioną miejscowość lub ulicę" hidden></select><button id="load-found" hidden>Rozpocznij tutaj</button><button id="demo">Mapa szkoleniowa</button><details><summary>Konfiguracja map / import danych OSM</summary><p>Własny serwer Trenerki z danymi OpenStreetMap. Domyślnie: /api/driving-map/. Jeżeli backend działa na innej domenie, wpisz jego adres. Bez niego dostępna jest mapa szkoleniowa lub import pliku.</p><input id="map-api" placeholder="/api/driving-map/" aria-label="Adres serwera map"><label>Import pliku JSON Overpass (węzły i drogi)</label><input type="file" id="import" accept=".json,application/json"><div class="row"><input id="lat" type="number" step="any" placeholder="Szer. startowa"><input id="lon" type="number" step="any" placeholder="Dł. startowa"></div></details><p id="status" aria-live="polite"></p><label><input id="exam" type="checkbox"> Ukryj podpowiedź limitu (tryb egzaminacyjny)</label><div class="hud"><div>KM/H<span id="speed">0</span></div><div>LIMIT<span id="limit">50</span></div><div>PUNKTY<span id="score">100</span></div><div>DYSTANS<span id="distance">0</span></div></div><div class="info"><span id="street"></span><br><small id="warning"></small><br><small id="turn"></small></div><canvas id="map" width="760" height="540" aria-label="Mapa sieci dróg"></canvas><div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="sig" id="sl" data-key="sl">◀ Z</button><button class="sig" id="sr" data-key="sr">X ▶</button></div><div class="row"><button id="go">Start</button><button id="reset">Od nowa</button><button data-key="brake">Hamulec</button></div><p>PC: ↑ gaz, ←/→ wybór drogi na następnym skrzyżowaniu, spacja hamulec, Z/X kierunkowskazy. Telefon: gaz z lewej, po puszczeniu hamuje. W tym prototypie pojazd podąża po osi drogi; nie ma jeszcze pełnego sterowania pasami ani ruchu ulicznego.</p><ul id="events"></ul><p>Mapa szkoleniowa jest fikcyjna. W trybie importu drogi i nazwy pochodzą z OSM. Oznakowanie niepełne, niepewne limity nie są oceniane. Dane: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a>. Reguły: <a href="https://eli.gov.pl/eli/DU/1997/602/ogl">PoRD</a>, <a href="https://www.gov.pl/web/infrastruktura/kategorie-prawa-jazdy">kategorie</a>. Pilotaż, punktacja autorska. Nie zastępuje instruktora.</p></main><script>function rules(){
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trenerki Driving — Polska</title><style>*{box-sizing:border-box}body{margin:0;background:#14212d;color:#f0f5f8;font:15px system-ui}main{max-width:900px;margin:auto;padding:12px}h1{font-size:23px;margin:4px 0}small,p{line-height:1.5;color:#bed0da}input,select,button{background:#253848;color:white;border:1px solid #50687b;border-radius:8px;font:inherit;padding:10px;min-height:44px}input,select{width:100%}button{cursor:pointer;touch-action:none;user-select:none}.row{display:flex;gap:7px;align-items:center;margin:7px 0}.row>*{min-width:0}.hud{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.hud div{background:#243848;padding:8px;border-radius:8px;font-size:11px}.hud span{display:block;font-size:22px}canvas{width:100%;height:auto;display:block;border-radius:10px;margin:8px 0;background:#a7c09a}.controls{display:grid;grid-template-columns:1.05fr .8fr .8fr;grid-template-rows:54px 48px;gap:6px;touch-action:none}.gas{grid-row:1/3;background:#28594a}.sig{color:#ffae32;background:#3b2d20}.flash{background:#ffae32;color:#33220a}.info{padding:9px;background:#243848;border-radius:8px;margin:8px 0}details{margin:10px 0}a{color:#f6ce7e}#events{font-size:13px;color:#ffd1be}label{display:block;font-size:13px;margin:5px 0}input[type=checkbox]{width:auto;min-height:0}.fuel-panel{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;background:#203343;border:1px solid #40596b;border-radius:10px;padding:10px;margin:8px 0}.fuel-panel span{display:block;font-size:16px;font-variant-numeric:tabular-nums}.fuel-panel p,.fuel-panel button{grid-column:1/-1;margin:0}.fuel-panel #reserve{color:#ffc15e;font-size:17px;font-weight:700}.fuel-track{height:6px;border-radius:3px;background:#405260;margin-top:5px;overflow:hidden}.fuel-track div{height:100%;width:100%;background:#6bc995}.fuel-panel button:disabled{opacity:.5}button:disabled{cursor:default}[hidden]{display:none!important}@media(max-width:420px){.hud span{font-size:17px}.fuel-panel span{font-size:14px}.row button{font-size:12px}}</style></head><body><main><small>TRENERKI DRIVING ACADEMY · 0.8 / PILOT MAPY</small><h1>Jazda po Polsce</h1><label for="vehicle">Kategoria i pojazd</label><select id="vehicle"></select><label for="query">Miejscowość i ulica startowa</label><div class="row"><input id="query" placeholder="np. Kraków, Wielicka"><button id="search">Szukaj</button></div><select id="found" aria-label="Wybierz znalezioną miejscowość lub ulicę" hidden></select><button id="load-found" hidden>Rozpocznij tutaj</button><div class="row"><button id="demo">Mapa szkoleniowa</button><button id="long-demo">Długa trasa</button><button id="reserve-demo">Test rezerwy</button></div><details><summary>Konfiguracja map / import danych OSM</summary><p>Własny serwer Trenerki z danymi OpenStreetMap. Domyślnie: /api/driving-map/. Jeżeli backend działa na innej domenie, wpisz jego adres. Bez niego dostępna jest mapa szkoleniowa lub import pliku.</p><input id="map-api" placeholder="/api/driving-map/" aria-label="Adres serwera map"><label>Import pliku JSON Overpass (węzły i drogi)</label><input type="file" id="import" accept=".json,application/json"><div class="row"><input id="lat" type="number" step="any" placeholder="Szer. startowa"><input id="lon" type="number" step="any" placeholder="Dł. startowa"></div></details><p id="status" aria-live="polite"></p><label><input id="exam" type="checkbox"> Ukryj podpowiedź limitu (tryb egzaminacyjny)</label><div class="hud"><div>KM/H<span id="speed">0</span></div><div>LIMIT<span id="limit">50</span></div><div>PUNKTY GRY<span id="score">0 / 1000</span></div><div>DYSTANS<span id="distance">0</span></div></div><div class="info"><small id="quality"></small><br><small id="earned"></small></div><section class="fuel-panel" aria-label="Komputer pokładowy"><div><small>PALIWO</small><span id="fuel">50.0 / 50 l</span><div class="fuel-track"><div id="fuel-bar"></div></div></div><div><small>SPALANIE</small><span id="consumption"></span></div><div><small>ZASIĘG</small><span id="range"></span></div><p id="reserve" hidden role="status"></p><p id="station-info"></p><button id="tank" disabled>Tankuj do pełna · 10 pkt</button></section><div class="info"><span id="street"></span><br><small id="warning"></small><br><small id="turn"></small></div><label for="zoom">Przybliżenie mapy i oznakowania</label><select id="zoom"><option value="0">1 · Widok szeroki</option><option value="1" selected>2 · Normalny</option><option value="2">3 · Duże znaki i pojazdy</option></select><canvas id="map" width="760" height="540" aria-label="Mapa sieci dróg"></canvas><div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="sig" id="sl" data-key="sl">◀ Z</button><button class="sig" id="sr" data-key="sr">X ▶</button></div><div class="row"><button id="go">Start</button><button id="reset">Od nowa</button><button data-key="brake">Hamulec</button></div><p>PC: ↑ gaz, ←/→ wybór drogi na następnym skrzyżowaniu, spacja hamulec, Z/X kierunkowskazy. Telefon: gaz z lewej, po puszczeniu hamuje. W tym prototypie pojazd podąża po osi drogi; nie ma jeszcze pełnego sterowania pasami ani ruchu ulicznego.</p><p>Nagrody kumulują się: +50 pkt / 10 km, +100 pkt / 50 km, +500 pkt / 100 km. Cel: 1000 pkt netto. Błędy, tankowania i laweta odejmują punkty. Model szkoleniowy: każdy pojazd ma bak 50 l; spalanie zależy od typu pojazdu i przyczepy. Rezerwa = 60 km.</p><ul id="events"></ul><p>Mapa szkoleniowa jest fikcyjna. W trybie importu drogi i nazwy pochodzą z OSM. Oznakowanie niepełne, niepewne limity nie są oceniane. Ikona D-23 przy stacji OSM jest podpowiedzią gry, nie gwarancją rzeczywistego położenia znaku. Dane: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a>. Reguły: <a href="https://eli.gov.pl/eli/DU/1997/602/ogl">PoRD</a>, <a href="https://www.gov.pl/web/infrastruktura/kategorie-prawa-jazdy">kategorie</a>. Pilotaż, punktacja autorska. Nie zastępuje instruktora.</p></main><script>function rules(){
  const vehicles=[
  ["AM","Motorower","moped",.15,.7,1.2,45,false],["AM","Lekki czterokołowiec","quad",.45,1.5,1.5,45,false],
  ["A1","Motocykl 125 cm³","motorcycle",.16,.8,1.2,125,false],["A2","Motocykl do 35 kW","motorcycle",.2,.8,1.2,155,false],["A","Motocykl","motorcycle",.25,.8,1.2,180,false],
@@ -47,10 +47,29 @@
   s.clear=0;s.over=(s.over||0)+dt;if(s.over<=.5&&!s.event)return;
   if(!s.event||s.event.limit!==lim){s.event={limit:lim,peak:0,points:0};s.events.push(s.event);}
   const e=s.event;e.peak=Math.max(e.peak,Math.round(kmh));const delta=e.peak-lim,p=delta<=10?5:delta<=20?10:delta<=30?15:delta<=40?20:30;
-  s.score=Math.max(0,s.score-Math.max(0,p-e.points));e.points=Math.max(e.points,p);e.msg=e.peak+" km/h / limit "+lim+" km/h · przekroczenie o "+delta+" km/h · −"+e.points+" pkt";
+  s.score=Math.max(0,s.score-Math.max(0,p-e.points));e.points=Math.max(e.points,p);e.roadPenalty=e.points;e.msg=e.peak+" km/h / limit "+lim+" km/h · przekroczenie o "+delta+" km/h · −"+e.points+" pkt";
  }
  return {vehicles,roadType,access,speedLimit,assess};
 }
+function journey(){
+ const TANK=50,RESERVE=60,GOAL=1000,REFUEL_COST=10,TOW_COST=100;
+ function rate(v){const base={moped:2.5,quad:4,motorcycle:5,motorcar:7,hgv:28,bus:24,agricultural:30}[v.type]||7;return base*(v.trailer?1.2:1);}
+ function fresh(v,reserve=false){const consumption=rate(v);return {fuel:reserve?consumption*RESERVE/100:TANK,consumption,earned:0,gameLost:0,gameWon:false,tow:false,refuels:0};}
+ const available=s=>Math.max(0,s.fuel/s.consumption*100000);
+ const reserve=s=>available(s)<=RESERVE*1000+0.0001;
+ const range=s=>Math.max(0,Math.ceil(available(s)/1000-1e-8));
+ const points=s=>Math.max(0,s.earned-s.gameLost-s.events.reduce((n,e)=>n+(e.roadPenalty||0),0));
+ function advance(s,metres){const d=Math.min(Math.max(0,metres),available(s));s.dist+=d;s.fuel=Math.max(0,s.fuel-d*s.consumption/100000);
+  const km=s.dist/1000+1e-9;s.earned=Math.floor(km/10)*50+Math.floor(km/50)*100+Math.floor(km/100)*500;
+  return d;}
+ function refuel(s,station,stopped){if(s.tow||s.gameWon||!station||!stopped||s.fuel>=TANK-.01)return false;
+  s.fuel=TANK;s.refuels++;s.gameLost+=REFUEL_COST;s.events.push({msg:"Tankowanie do 50 l · −"+REFUEL_COST+" pkt gry"});return true;}
+ function outcome(s){if(s.tow)return "tow";if(s.gameWon)return "win";
+  if(s.fuel<1e-8){s.fuel=0;s.tow=true;s.gameLost+=TOW_COST;s.events.push({msg:"Brak paliwa. Laweta · −"+TOW_COST+" pkt gry. Rozpocznij kurs od nowa."});return "tow";}
+  if(points(s)>=GOAL){s.gameWon=true;s.events.push({msg:"Zwycięstwo! Osiągnięto 1000 pkt gry."});return "win";}return null;}
+ return {TANK,RESERVE,GOAL,REFUEL_COST,TOW_COST,rate,fresh,available,reserve,range,points,advance,refuel,outcome};
+}
+
 function graph(){
  function build(data,lat,lon){
   const byId=new Map(),edges=[],out=new Map(),cos=Math.cos(lat*Math.PI/180);
@@ -58,9 +77,13 @@ function graph(){
   for(const n of data.elements.filter(n=>n.type==="node"))byId.set(n.id,{...xy(n),id:n.id,tags:n.tags||{}});
   const add=(a,b,t,rev,way)=>{const A=byId.get(a),B=byId.get(b);if(!A||!B)return;const len=Math.hypot(B.x-A.x,B.y-A.y);if(len<.1)return;const e={a:A,b:B,t,rev,way,len,angle:Math.atan2(B.y-A.y,B.x-A.x)};edges.push(e);if(!out.has(a))out.set(a,[]);out.get(a).push(e);};
   for(const w of data.elements.filter(n=>n.type==="way"&&n.tags?.highway)){for(let j=1;j<w.nodes.length;j++){add(w.nodes[j-1],w.nodes[j],w.tags,false,w.osm_way_id??w.id);add(w.nodes[j],w.nodes[j-1],w.tags,true,w.osm_way_id??w.id);}}
-  const restrictions=data.elements.filter(e=>e.type==="relation"&&e.tags?.type==="restriction");return {edges,out,nodes:[...byId.values()],restrictions};
+  const restrictions=data.elements.filter(e=>e.type==="relation"&&e.tags?.type==="restriction");
+  const stations=new Map();
+  for(const n of byId.values())if(n.tags.amenity==="fuel")stations.set("n"+n.id,{...n,id:"n"+n.id});
+  for(const f of data.stations||[]){if(!Number.isFinite(f.lat)||!Number.isFinite(f.lon))continue;stations.set(String(f.id),{...xy(f),id:String(f.id),tags:f.tags||{}});}
+  return {edges,out,nodes:[...byId.values()],restrictions,stations:[...stations.values()]};
  }
- function training(){
+ function training(extended=false){
   const coords=[[0,360],[0,180],[0,0],[-180,0],[180,0],[380,0],[780,0],[1180,0],[0,-210],[0,-410],[-380,0],[-380,-210]];
   const lat=52,lon=19,c=Math.cos(lat*Math.PI/180);
   const elements=coords.map(([x,y],i)=>({type:"node",id:i+1,lat:lat-y/111320,lon:lon+x/(111320*c)}));
@@ -74,21 +97,39 @@ function graph(){
    [[5,6],{name:"Droga poza obszarem zabudowanym",highway:"secondary",training_zone:"rural",training_sign:"D-43 / E-18a"}],
    [[6,7,8],{ref:"A1 – ćwiczenie",highway:"motorway",oneway:"yes",training_sign:"D-9"}]
   ];
+  if(extended){
+   // A fictional station has a drivable forecourt and entry/exit, not a refill on the through road.
+   const add=(x,y,tags={})=>{const id=elements.length+1;elements.push({type:"node",id,lat:lat-y/111320,lon:lon+x/(111320*c),tags});return id;};
+   const station=add(65,180,{amenity:"fuel",name:"Stacja szkoleniowa", "fuel:octane_95":"yes","fuel:diesel":"yes"}),exit=add(65,80);
+   ways.push([[2,station,exit,3],{name:"Wjazd na stację",highway:"service",training_zone:"urban",maxspeed:"20",training_sign:"D-23"}]);
+   // Long practice loop. All categories have a legal ordinary-road route via the southern start.
+   const route=[1];let xx=0,yy=360;
+   for(const [dx,dy,count] of [[0,1000,30],[1000,0,30],[0,-1000,30],[-1000,0,30]]){
+    for(let i=0;i<count;i++){xx+=dx;yy+=dy;if(Math.abs(xx)<.01&&Math.abs(yy-360)<.01){route.push(1);continue;}route.push(add(xx,yy));}
+   }
+   ways.push([route,{name:"Droga treningowa długodystansowa",highway:"secondary",training_zone:"rural",maxspeed:"90"}]);
+   for(const index of [20,45,70,95]){
+    const a=route[index],b=route[index+1],A=elements.find(n=>n.id===a),B=elements.find(n=>n.id===b);
+    const ax=(A.lon-lon)*111320*c,ay=(lat-A.lat)*111320,bx=(B.lon-lon)*111320*c,by=(lat-B.lat)*111320,dx=bx-ax,dy=by-ay;
+    const sx=ax+dy*.06,sy=ay-dx*.06,f=add(sx,sy,{amenity:"fuel",name:"Stacja szkoleniowa "+index,"fuel:diesel":"yes","fuel:octane_95":"yes"}),q=add(bx+dy*.06,by-dx*.06);
+    ways.push([[a,f,q,b],{name:"Wjazd na stację",highway:"service",maxspeed:"20",training_zone:"rural",training_sign:"D-23"}]);
+   }
+  }
   ways.forEach(([nodes,tags],i)=>elements.push({type:"way",id:100+i,nodes,tags}));
   return build({elements},lat,lon);
  }
  return {build,training};
 }
 (function browser(){
- const R=rules(),G=graph(),$=id=>document.getElementById(id),cv=$("map"),ctx=cv.getContext("2d");
- let net=G.training(),demo=true,place="Miasteczko szkoleniowe (fikcyjne)",state,run=false,last=0,mode=matchMedia("(pointer:fine)").matches?"pc":"touch",held=new Map(),choice=0,sign=0,signAt=0,limitShow=true,origin=null,loaded=null,stream=false,streamBusy=false,epoch=0,found=[],nextRetry=0;
+ const R=rules(),G=graph(),F=journey(),$=id=>document.getElementById(id),cv=$("map"),ctx=cv.getContext("2d");
+ let net=G.training(true),startNet=net,demo=true,place="Miasteczko szkoleniowe (fikcyjne)",state,run=false,last=0,mode=matchMedia("(pointer:fine)").matches?"pc":"touch",held=new Map(),choice=0,sign=0,signAt=0,limitShow=true,origin=null,loaded=null,stream=false,streamBusy=false,epoch=0,found=[],nextRetry=0,zoomLevel=1,reservePractice=false,longPractice=false,towAt=null;
  const veh=()=>R.vehicles[Number($("vehicle").value)||0],name=e=>e.t.name||e.t.ref||"Droga bez nazwy",angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
  R.vehicles.forEach((v,i)=>{const o=document.createElement("option");o.value=i;o.textContent=v.cat+" — "+v.label;$("vehicle").append(o)});$("vehicle").value=String(R.vehicles.findIndex(v=>v.cat==="B"));
- function reset(start){run=false;held.clear();sign=0;choice=0;const v=veh(),valid=net.edges.filter(e=>!R.access(e.t,v,e.rev)?.code);
+ function reset(start){run=false;held.clear();sign=0;choice=0;towAt=null;const v=veh(),valid=net.edges.filter(e=>!R.access(e.t,v,e.rev)?.code);
  const projection=e=>{const dx=e.b.x-e.a.x,dy=e.b.y-e.a.y,t=Math.max(0,Math.min(.98,-(e.a.x*dx+e.a.y*dy)/(e.len*e.len)));return {d:t*e.len,err:Math.hypot(e.a.x+t*dx,e.a.y+t*dy)}};
- const e=start&&valid.includes(start)?start:demo?valid.find(e=>e.a.id===1&&e.b.id===2):valid.reduce((best,e)=>!best||projection(e).err<projection(best).err?e:best,null);
+ const e=start&&valid.includes(start)?start:demo?valid.find(e=>e.a.id===1&&(longPractice?e.t.name==="Droga treningowa długodystansowa":e.b.id===2)):valid.reduce((best,e)=>!best||projection(e).err<projection(best).err?e:best,null);
  if(!e){$("status").textContent="Brak dostępnej drogi dla tego pojazdu.";state=null;return;}
- state={e,d:demo?0:projection(e).d,v:0,t:0,score:100,events:[],event:null,over:0,clear:0,stop:false,braking:false,dist:0,lastSign:null};$("go").textContent="Start";$("status").textContent=place;render();}
+ state={e,d:demo?0:projection(e).d,v:0,t:0,score:100,events:[],event:null,over:0,clear:0,stop:false,braking:false,dist:0,lastSign:null,...F.fresh(v,demo&&reservePractice)};$("go").textContent="Start";$("status").textContent=place;render();}
  function turnRestriction(from,to,v){
  const rels=net.restrictions||[];
  for(const rel of rels){
@@ -102,7 +143,7 @@ function graph(){
  }
  function options(){if(!state)return[];const e=state.e,all=(net.out.get(e.b.id)||[]).filter(n=>n.b.id!==e.a.id);return all.map(n=>({e:n,turn:angle(n.angle-e.angle)})).sort((a,b)=>a.turn-b.turn);}
  function candidate(){const a=options();if(!a.length)return null;if(choice<0){const left=a.filter(n=>n.turn<-.2);if(left.length)return left[0];}if(choice>0){const right=a.filter(n=>n.turn>.2);if(right.length)return right[right.length-1];}return a.reduce((b,n)=>Math.abs(n.turn)<Math.abs(b.turn)?n:b,a[0]);}
- function log(msg,p){state.score=Math.max(0,state.score-p);state.events.push({msg:msg+" · −"+p+" pkt"});}
+ function log(msg,p){state.score=Math.max(0,state.score-p);state.events.push({msg:msg+" · −"+p+" pkt",roadPenalty:p});}
  function nextRoad(){
  const n=candidate();if(!n){state.v=0;state.d=state.e.len;run=false;$("go").textContent="Wznów";$("status").textContent=stream?"Koniec dostępnego fragmentu. Próbuję wczytać dalszą drogę.":"Koniec wczytanego odcinka. Wybierz nowy start.";if(stream)void maybeStream(true);return false;}
  const restriction=turnRestriction(state.e,n.e,veh());const access=restriction?{code:"turn",reason:"Zakaz wykonania tego manewru ("+restriction+").",law:"Ograniczenie skrętu z danych OSM"}:R.access(n.e.t,veh(),n.e.rev);
@@ -119,20 +160,22 @@ function graph(){
  const acc=v.type==="hgv"||v.type==="bus"?1.3:v.type==="agricultural"?1.1:2.1;
  s.v=Math.max(0,Math.min(v.top/3.6,s.v+(brake?-5.5:gas?acc:mode==="touch"?-3.5:-.55)*dt));
  R.assess(s,s.v*3.6,R.speedLimit(s.e.t,v,s.e.rev),dt);
- let d=s.v*dt;while(d>0&&run){const left=Math.max(0,s.e.len-s.d);if(d<left){s.d+=d;s.dist+=d;break;}s.dist+=left;d-=left;s.d=s.e.len;if(!nextRoad())break;}
+ let d=Math.min(s.v*dt,F.available(s));while(d>1e-8&&run){const left=Math.max(0,s.e.len-s.d);if(d<left){s.d+=d;F.advance(s,d);break;}F.advance(s,left);d-=left;s.d=s.e.len;if(F.available(s)<1e-6||!nextRoad())break;}
+ const result=F.outcome(s);if(result){run=false;held.clear();s.v=0;s.braking=true;sign=0;$("go").textContent="Od nowa";if(result==="tow"){towAt=null;$("status").textContent="Brak paliwa. Laweta w drodze. Kurs niezaliczony.";}else $("status").textContent="Wygrana! Uzyskano "+F.points(s)+" punktów gry.";}
+ 
  }
  function render(){
  if(!state)return;const s=state,e=s.e,v=veh(),ratio=Math.min(1,s.d/e.len),px=e.a.x+(e.b.x-e.a.x)*ratio,py=e.a.y+(e.b.y-e.a.y)*ratio;
- const W=cv.width,H=cv.height,zoom=1.4,screen=(p)=>({x:W/2+(p.x-px)*zoom,y:H*.65+(p.y-py)*zoom});
+ const W=cv.width,H=cv.height,zoom=[1,1.65,2.5][zoomLevel],screen=(p)=>({x:W/2+(p.x-px)*zoom,y:H*.65+(p.y-py)*zoom});
  ctx.fillStyle="#a7c09a";ctx.fillRect(0,0,W,H);
- function road(a,b,col,width){const A=screen(a),B=screen(b);ctx.strokeStyle=col;ctx.lineWidth=width;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);ctx.stroke();}
- const unique=net.edges.filter(e=>!e.rev&&Math.max(e.a.x,e.b.x)>px-W/1.4&&Math.min(e.a.x,e.b.x)<px+W/1.4&&Math.max(e.a.y,e.b.y)>py-H/1.4&&Math.min(e.a.y,e.b.y)<py+H/1.4);
+ function road(a,b,col,width){const A=screen(a),B=screen(b);ctx.strokeStyle=col;ctx.lineWidth=width*zoom/1.65;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);ctx.stroke();}
+ const unique=net.edges.filter(e=>!e.rev&&Math.max(e.a.x,e.b.x)>px-W/zoom&&Math.min(e.a.x,e.b.x)<px+W/zoom&&Math.max(e.a.y,e.b.y)>py-H/zoom&&Math.min(e.a.y,e.b.y)<py+H/zoom);
  for(const r of unique)road(r.a,r.b,"#c4c9bf",R.roadType(r.t)==="motorway"?30:18);
- for(const r of unique){road(r.a,r.b,"#414b53",R.roadType(r.t)==="motorway"?24:12);const mid=screen({x:(r.a.x+r.b.x)/2,y:(r.a.y+r.b.y)/2});if(mid.x>0&&mid.x<W&&mid.y>0&&mid.y<H){ctx.fillStyle="#20332c";ctx.font="12px system-ui";ctx.fillText(name(r).slice(0,30),mid.x+6,mid.y-10);}}
+ for(const r of unique){road(r.a,r.b,"#414b53",R.roadType(r.t)==="motorway"?24:12);const mid=screen({x:(r.a.x+r.b.x)/2,y:(r.a.y+r.b.y)/2});if(mid.x>0&&mid.x<W&&mid.y>0&&mid.y<H){ctx.fillStyle="#20332c";ctx.font=(zoomLevel===2?17:zoomLevel===1?14:12)+"px system-ui";ctx.fillText(name(r).slice(0,30),mid.x+6,mid.y-10);}}
  const n=candidate();if(n)road(n.e.a,n.e.b,"#e7c66a",3);
  // Show only explicit training signs or OSM nodes carrying sign data; never invent real sign positions.
  function plate(p,label,kind,offset=0){
-  const a=screen(p);if(a.x<-100||a.x>W+50||a.y<-60||a.y>H+60)return;ctx.save();ctx.translate(a.x+18,a.y-27+offset);
+  const a=screen(p);if(a.x<-100||a.x>W+50||a.y<-60||a.y>H+60)return;ctx.save();ctx.translate(a.x+18*zoom/1.65,a.y-27*zoom/1.65+offset*zoom/1.65);ctx.scale(zoom/1.65,zoom/1.65);
   const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
   const line=(x1,y1,x2,y2,c,w)=>{ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();};
   function wheel(x,y){ctx.fillStyle="#1c252b";ctx.beginPath();ctx.arc(x,y,2.7,0,Math.PI*2);ctx.fill();}
@@ -140,6 +183,10 @@ function graph(){
    ctx.fillStyle="#fff";ctx.strokeStyle="#cc2935";ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,17,0,Math.PI*2);ctx.fill();ctx.stroke();
    if(label==="B-5"){rect(-11,-7,14,11,"#20262c");rect(3,-3,8,7,"#20262c");rect(6,-4,3,4,"#20262c");wheel(-7,6);wheel(7,6);}
    else{ctx.fillStyle="#20262c";ctx.font="bold 10px system-ui";ctx.textAlign="center";ctx.fillText("3 m",0,3);line(0,-12,0,-6,"#20262c",1.5);line(0,6,0,12,"#20262c",1.5);}
+  }else if(label==="D-23"){
+   rect(-17,-21,34,42,"#1556a0");rect(-13,-17,26,29,"#fff");
+   rect(2,-13,9,18,"#27964d");rect(-10,-10,12,21,"#232b30");rect(-8,-8,8,6,"#fff");rect(-12,10,16,2,"#232b30");
+   line(2,-4,6,-4,"#232b30",2);line(6,-4,6,7,"#232b30",2);line(6,7,11,7,"#232b30",2);line(11,7,11,1,"#232b30",2);
   }else if(label==="D-9"){
    rect(-20,-19,40,38,"#1556a0");ctx.strokeStyle="#fff";ctx.lineWidth=1;ctx.strokeRect(-18,-17,36,34);
    line(-11,13,-4,-13,"#fff",3);line(11,13,4,-13,"#fff",3);line(-15,-3,15,-3,"#fff",3);line(0,13,0,4,"#fff",2);line(0,0,0,-13,"#fff",2);
@@ -156,14 +203,27 @@ function graph(){
  if(demo){
  for(const r of unique){if(r.t.training_sign&&!(net.edges.some(p=>!p.rev&&p.b.id===r.a.id&&p.t===r.t))){if(r.t.training_sign==="D-43 / E-18a"){plate(r.a,"D-43","town");plate(r.a,"E-18a","town",36);}else plate(r.a,r.t.training_sign,"sign",r.t.training_sign==="B-16"?40:0);}}
  plate(net.nodes[0],"E-17a","town");plate(net.nodes[1],"D-42","town");
- }else for(const p of net.nodes){if(p.tags.traffic_sign)plate(p,String(p.tags.traffic_sign).slice(0,16),"ban");if(p.tags.place&&p.tags.name)plate(p,p.tags.name,"label");}
- ctx.save();ctx.translate(W/2,H*.65);ctx.rotate(e.angle);const len=v.type==="moped"||v.type==="motorcycle"?18:v.type==="hgv"||v.type==="bus"?32:24;
+ }else for(const p of net.nodes){if(p.tags.traffic_sign){const code=String(p.tags.traffic_sign).match(/(?:PL:)?D-23(?![a-z])/);plate(p,code?"D-23":String(p.tags.traffic_sign).slice(0,16),"ban");}if(p.tags.place&&p.tags.name)plate(p,p.tags.name,"label");}
+ for(const f of net.stations){const a=screen(f);if(a.x<0||a.x>W||a.y<0||a.y>H)continue;plate(f,"D-23","station");ctx.fillStyle="#edf4e7";ctx.fillRect(a.x-5,a.y-5,10,10);ctx.fillStyle="#233b31";ctx.font=(zoomLevel===2?16:12)+"px system-ui";ctx.fillText((f.tags.name||f.tags.brand||"Stacja paliw").slice(0,32),a.x+8,a.y+12);}
+ ctx.save();ctx.translate(W/2,H*.65);ctx.scale(zoom/1.65,zoom/1.65);ctx.rotate(e.angle);const len=v.type==="moped"||v.type==="motorcycle"?18:v.type==="hgv"||v.type==="bus"?32:24;
  ctx.fillStyle="#14212c";ctx.fillRect(-len/2-1,-7,len+2,14);ctx.fillStyle="#f3f5f5";ctx.fillRect(-len/2,-6,len,12);ctx.fillStyle="#2369a9";ctx.fillRect(0,-5,6,10);if(s.braking){ctx.fillStyle="#ff3535";ctx.fillRect(-len/2,-6,4,4);ctx.fillRect(-len/2,2,4,4);}if(sign&&((s.t-signAt)%0.8)<.4){ctx.fillStyle="#ffab2e";const sy=sign<0?-7:4;ctx.fillRect(-len/2,sy,4,3);ctx.fillRect(len/2-4,sy,4,3);}ctx.restore();
- const lim=R.speedLimit(e.t,v,e.rev),kmh=Math.round(s.v*3.6);$("speed").textContent=kmh;$("limit").textContent=lim===null?"?":limitShow?lim:"—";$("score").textContent=s.score;$("street").textContent=name(e);$("distance").textContent=(s.dist/1000).toFixed(2)+" km";$("warning").textContent=lim===null?"Brak pewnego limitu w danych — nie odejmujemy punktów.":kmh>lim?"Przekroczenie o "+(kmh-lim)+" km/h":"Prędkość w normie";$("warning").style.color=lim!==null&&kmh>lim?"#ff8f80":"#b7cad6";
+ if(s.tow){const p=towAt===null?0:Math.min(1,Math.max(0,(last-towAt)/2200));ctx.save();ctx.translate(W/2-105*(1-p)-34,H*.65+24);ctx.fillStyle="#24313a";ctx.fillRect(-3,-9,45,18);ctx.fillStyle="#df932c";ctx.fillRect(0,-7,15,14);ctx.fillStyle="#b4c5cd";ctx.fillRect(16,-6,24,12);ctx.fillStyle="#ffd34d";ctx.fillRect(6,-10,5,3);ctx.fillStyle="#fff";ctx.font="bold 13px system-ui";ctx.fillText(p>=1?"LAWETA — koniec jazdy":"LAWETA",0,-15);ctx.restore();}
+ const lim=R.speedLimit(e.t,v,e.rev),kmh=Math.round(s.v*3.6);$("speed").textContent=kmh;$("limit").textContent=lim===null?"?":limitShow?lim:"—";$("score").textContent=F.points(s)+" / 1000";$("quality").textContent="Ocena przepisów: "+s.score+"/100";$("earned").textContent="Zdobyte: "+s.earned+" pkt · odjęte: "+(s.gameLost+s.events.reduce((n,e)=>n+(e.roadPenalty||0),0))+" pkt";
+ $("fuel").textContent=s.fuel.toFixed(1)+" / 50 l";$("fuel-bar").style.width=(s.fuel/F.TANK*100)+"%";$("consumption").textContent=s.consumption.toFixed(1)+" l/100 km";$("range").textContent=F.range(s)+" km";$("reserve").hidden=!F.reserve(s);$("reserve").textContent="⛽ REZERWA · pozostało "+F.range(s)+" km";$("fuel-bar").style.background=F.reserve(s)?"#f2a63c":"#6bc995";
+ const station=nearStation();$("tank").disabled=!station||s.v>.05||s.tow||s.gameWon||s.fuel>=49.99;
+ const nearest=nearestStation();$("station-info").textContent=station?"Jesteś na stacji. Zatrzymaj pojazd i zatankuj.":nearest?"⛽ "+(nearest.f.tags.name||nearest.f.tags.brand||"Stacja paliw")+" · "+Math.round(nearest.d)+" m w linii prostej":"Brak stacji w aktualnym fragmencie mapy.";
+ $("street").textContent=name(e);$("distance").textContent=(s.dist/1000).toFixed(2)+" km";$("warning").textContent=lim===null?"Brak pewnego limitu w danych — nie odejmujemy punktów.":kmh>lim?"Przekroczenie o "+(kmh-lim)+" km/h":"Prędkość w normie";$("warning").style.color=lim!==null&&kmh>lim?"#ff8f80":"#b7cad6";
  $("turn").textContent=n?"Następna droga: "+name(n.e)+(R.access(n.e.t,v,n.e.rev)?.code?" · ograniczenie wjazdu":""):"Koniec odcinka";
  for(const [id,dir] of [["sl",-1],["sr",1]]){$(id).classList.toggle("flash",sign===dir&&((s.t-signAt)%0.8)<.4);}
  const signature=s.events.map(q=>q.msg).join("|");if($("events").dataset.signature!==signature){$("events").dataset.signature=signature;$("events").replaceChildren(...s.events.slice().reverse().map(q=>{const p=document.createElement("li");p.textContent=q.msg;return p;}));}
  }
+ function nearestStation(){
+  if(!state)return null;const p=point(),v=veh(),diesel=["hgv","bus","agricultural"].includes(v.type);
+  const list=net.stations.filter(f=>diesel?f.tags["fuel:diesel"]!=="no":f.tags["fuel:octane_95"]!=="no");
+  return list.reduce((best,f)=>{const d=Math.hypot(p.x-f.x,p.y-f.y);return !best||d<best.d?{f,d}:best;},null);
+ }
+ function nearStation(){const n=nearestStation();return state&&state.e.t.highway==="service"&&n&&n.d<=45?n.f:null;}
+ function restart(){epoch++;streamBusy=false;net=startNet;loaded=origin?{x:0,y:0}:null;nextRetry=0;reset();}
  function toggle(d){sign=sign===d?0:d;signAt=state?.t||0;render()}
  function selectTurn(d){choice=d;render()}
  function down(key,id,m){if(key==="left"||key==="right"){selectTurn(key==="left"?-1:1);return;}if(key==="sl"||key==="sr"){toggle(key==="sl"?-1:1);return;}mode=m;held.set(id,key);}
@@ -171,9 +231,10 @@ function graph(){
  const map={ArrowUp:"gas",ArrowLeft:"left",ArrowRight:"right",Space:"brake",KeyZ:"sl",KeyX:"sr"};
  document.addEventListener("keydown",e=>{if(!run||["INPUT","SELECT","TEXTAREA"].includes(e.target.tagName)||!map[e.code])return;e.preventDefault();if(!e.repeat)down(map[e.code],e.code,"pc")});document.addEventListener("keyup",e=>up(e.code));
  document.querySelectorAll("[data-key]").forEach(b=>{b.addEventListener("touchstart",e=>{e.preventDefault();for(const t of e.changedTouches)down(b.dataset.key,"t"+t.identifier,"touch")},{passive:false});for(const type of ["touchend","touchcancel"])b.addEventListener(type,e=>{e.preventDefault();for(const t of e.changedTouches)up("t"+t.identifier)},{passive:false});b.addEventListener("pointerdown",e=>{if(e.pointerType==="touch")return;e.preventDefault();b.setPointerCapture(e.pointerId);down(b.dataset.key,"p"+e.pointerId,"touch")});for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>up("p"+e.pointerId));});
- $("go").onclick=()=>{if(state){run=!run;held.clear();$("go").textContent=run?"Pauza":"Wznów";$("go").blur();}};$("reset").onclick=()=>reset();$("vehicle").onchange=()=>reset();$("exam").onchange=e=>{limitShow=!e.target.checked;render()};$("demo").onclick=()=>{epoch++;stream=false;streamBusy=false;origin=null;loaded=null;net=G.training();demo=true;place="Miasteczko szkoleniowe (fikcyjne)";reset();};
+ $("go").onclick=()=>{if(state){if(state.tow||state.gameWon){restart();return;}run=!run;held.clear();$("go").textContent=run?"Pauza":"Wznów";$("go").blur();}};$("reset").onclick=restart;$("vehicle").onchange=restart;$("zoom").onchange=e=>{zoomLevel=Number(e.target.value);render();};$("tank").onclick=()=>{if(!state)return;if(F.refuel(state,nearStation(),state.v<=.05)){$("status").textContent="Zatankowano do 50 l. Koszt 10 pkt gry.";render();}};$("exam").onchange=e=>{limitShow=!e.target.checked;render()};function practice(long,reserve){epoch++;stream=false;streamBusy=false;origin=null;loaded=null;net=G.training(true);startNet=net;demo=true;longPractice=long;reservePractice=reserve;place="Miasteczko szkoleniowe (fikcyjne)";reset();}
+ $("demo").onclick=()=>practice(false,false);$("long-demo").onclick=()=>practice(true,false);$("reserve-demo").onclick=()=>practice(false,true);
  function pause(){run=false;held.clear();$("go").textContent="Wznów"}window.addEventListener("blur",pause);document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
- function frame(t){if(last&&run){let rem=Math.min(.15,(t-last)/1000);while(rem>0){const d=Math.min(.025,rem);tick(d);rem-=d;}render();maybeStream()}last=t;requestAnimationFrame(frame)}
+ function frame(t){if(last&&run){let rem=Math.min(.15,(t-last)/1000);while(rem>0){const d=Math.min(.025,rem);tick(d);rem-=d;}render();maybeStream()}last=t;if(state?.tow){if(towAt===null)towAt=t;render();}requestAnimationFrame(frame)}
  // Self-hosted API: no automatic traffic to shared public OSM services.
  const base=()=>{const url=new URL($("map-api").value.trim()||"/api/driving-map/",location.href);if(!["http:","https:"].includes(url.protocol))throw Error("Nieprawidłowy adres serwera.");if(!url.pathname.endsWith("/"))url.pathname+="/";return url;};
  const request=async(path,params)=>{const url=new URL(path,base());Object.entries(params).forEach(([k,v])=>url.searchParams.set(k,String(v)));const r=await fetch(url,{signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error("Serwer map: "+r.status);return r.json()};
@@ -206,10 +267,10 @@ function graph(){
  $("load-found").onclick=async()=>{
   const f=found[Number($("found").value)];if(!f)return;const lat=Number(f.lat),lon=Number(f.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
   const version=++epoch;pause();$("load-found").disabled=true;$("status").textContent="Wczytuję prawdziwe drogi…";
-  try{const item=await fetchRoads(lat,lon);if(version!==epoch)return;const n=G.build(item,lat,lon);if(!n.edges.length)throw Error("Brak dróg.");origin={lat,lon};net=n;demo=false;place=f.display_name;stream=true;streamBusy=false;loaded={x:0,y:0};nextRetry=0;reset();}
+  try{const item=await fetchRoads(lat,lon);if(version!==epoch)return;const n=G.build(item,lat,lon);if(!n.edges.length)throw Error("Brak dróg.");origin={lat,lon};net=n;startNet=n;demo=false;reservePractice=false;longPractice=false;place=f.display_name;stream=true;streamBusy=false;loaded={x:0,y:0};nextRetry=0;reset();}
   catch(e){if(version===epoch)$("status").textContent="Nie wczytano mapy: "+e.message;}
   finally{$("load-found").disabled=false;}
  };
- $("import").onchange=async e=>{try{const f=e.target.files[0];if(!f)return;const obj=JSON.parse(await f.text()),nodes=obj.elements.filter(n=>n.type==="node");if(!nodes.length)throw Error("Brak węzłów.");const n=G.build(obj,$("lat").value?Number($("lat").value):nodes[0].lat,$("lon").value?Number($("lon").value):nodes[0].lon);if(!n.edges.length)throw Error("Brak dróg z pełną geometrią.");epoch++;stream=false;streamBusy=false;origin=null;loaded=null;net=n;demo=false;place="Zaimportowana mapa OSM";reset();}catch(err){$("status").textContent="Import nieudany: "+err.message;}};
+ $("import").onchange=async e=>{try{const f=e.target.files[0];if(!f)return;const obj=JSON.parse(await f.text()),nodes=obj.elements.filter(n=>n.type==="node");if(!nodes.length)throw Error("Brak węzłów.");const n=G.build(obj,$("lat").value?Number($("lat").value):nodes[0].lat,$("lon").value?Number($("lon").value):nodes[0].lon);if(!n.edges.length)throw Error("Brak dróg z pełną geometrią.");epoch++;stream=false;streamBusy=false;origin=null;loaded=null;net=n;startNet=n;demo=false;reservePractice=false;longPractice=false;place="Zaimportowana mapa OSM";reset();}catch(err){$("status").textContent="Import nieudany: "+err.message;}};
  reset();requestAnimationFrame(frame);
 })();</script></body></html>
