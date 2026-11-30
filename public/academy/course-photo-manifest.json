@@ -19,9 +19,11 @@
     },
     "brygadzista": {
       "file": "brygadzista.webp",
-      "alt": "Plansza przedmiotowa. Kask oraz lista robót.",
+      "alt": "Żółty kask, radio, rękawice i plan robót na stanowisku budowlanym",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1200,
+      "height": 675
     },
     "kierownik-budowy": {
       "file": "kierownik-budowy.webp",
@@ -33,9 +35,11 @@
     },
     "lepszy-szef": {
       "file": "lepszy-szef.webp",
-      "alt": "Plansza przedmiotowa. Lista ustaleń oraz rozmowa zespołu.",
+      "alt": "Stół konferencyjny z laptopem, terminarzem i notatnikiem do planowania pracy zespołu",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1200,
+      "height": 675
     },
     "apartamenty": {
       "file": "apartamenty.webp",
@@ -80,9 +84,11 @@
     },
     "odbiory": {
       "file": "odbiory.webp",
-      "alt": "Plansza przedmiotowa. Zarys domu oraz protokół odbioru.",
+      "alt": "Laser krzyżowy, miernik i lista kontrolna podczas odbioru mieszkania",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1200,
+      "height": 675
     },
     "wspolnota": {
       "file": "wspolnota.webp",
