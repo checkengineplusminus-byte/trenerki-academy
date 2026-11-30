@@ -71,7 +71,7 @@ for(const path of htmlFiles(root)){
  if(path.includes('/kategorie/')){
   const release=courseRelease('ksiegowosc-od-podstaw');
   result=result.replace(/(<a href="\/academy\/ksiegowosc-od-podstaw\.html">)([\s\S]*?)(<\/a>)/g,(_,start,content,end)=>
-   start+content.replace(/<span data-course-release[^>]*>[\s\S]*?<\/span>/g,'')+'<span data-course-release="ksiegowosc-od-podstaw" class="ta-release-summary">'+release.summary+'</span>'+end);
+   start+content.replace(/<span data-course-release[^>]*>[\s\S]*?<\/span>/g,'')+(release?.summary?'<span data-course-release="ksiegowosc-od-podstaw" class="ta-release-summary">'+release.summary+'</span>':'')+end);
  }
  if(result!==original){writeFileSync(path,result);updated++;}
 }
