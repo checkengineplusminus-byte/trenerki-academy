@@ -2461,3 +2461,38 @@ test('D01–D36: transfer własnego poprawnego dekretu bankowego wymaga zgodnego
  assert.throws(()=>withScenarioBankPosting({...state,bank:[]},manifest,'D01'),/CSV/);
  assert.throws(()=>withScenarioBankPosting({...state,simulator_journal_attempts_v1:null},manifest,'D01'),/samodzielnie/);
 });
+
+import {inspectOtherSourceLedger,withOtherSourceRecord} from '../src/accounting/scenario-other-ledger.js';
+test('D01–D36: source records preserve independent work, no double posting, reversal invalidates trace',()=>{
+ const manifest={id:'core-v3-firma-demo-2026-01-v1',month:'2026-01',documents:Array.from({length:36},(_,i)=>({
+ id:'D'+String(i+1).padStart(2,'0'),date:'2026-01-01',title:'Fikcyjny dowód '+(i+1),
+ kind:i===0?'warehouse':i===1?'formal':'bank_in',amount_pln:i===1?0:100,fictional:true,source_verification:'training_only'}))};
+ const lines=[{account:'310',debit_cents:10000,credit_cents:0},{account:'300',debit_cents:0,credit_cents:10000}];
+ manifest.journal_practice_v1={version:1,currency:'PLN',accounts:{310:'Materiały',300:'Rozliczenie zakupu',130:'Bank'},
+ entries:Object.fromEntries(manifest.documents.map(d=>[d.id,{lines:d.id==='D01'?lines:[],explanation:'Wyłącznie fikcyjny dowód szkoleniowy.'}]))};
+ let state=EMPTY();
+ assert.throws(()=>withOtherSourceRecord(state,manifest,'D01'),/samodzielnie/);
+ state=withScenarioAnswer(state,manifest,'D01','warehouse');
+ state=withJournalAttempt(state,manifest,'D01',lines);
+ state=withScenarioAnswer(state,manifest,'D02','formal');
+ state=withJournalAttempt(state,manifest,'D02',[]);
+ const before=JSON.stringify(state);
+ const posted=withOtherSourceRecord(state,manifest,'D01');
+ assert.equal(JSON.stringify(state),before);
+ assert.equal(posted.journals.length,1);
+ assert.equal(posted.journals[0].source_id,'D01');
+ assert.equal(inspectOtherSourceLedger(posted,manifest).recorded,1);
+ assert.throws(()=>withOtherSourceRecord(posted,manifest,'D01'),/już/);
+ assert.throws(()=>withOtherSourceRecord(posted,manifest,'D02',{note:'Za krótko'}),/uzasadnienie/);
+ const recorded=withOtherSourceRecord(posted,manifest,'D02',{note:'To potwierdzenie bez nowej operacji gospodarczej.'});
+ assert.equal(recorded.journals.length,1);
+ assert.equal(inspectOtherSourceLedger(recorded,manifest).recorded,2);
+ const j=posted.journals[0];
+ const reversed={...recorded,journals:[j,{id:'R1',status:'posted',reversal_of:j.id,lines:j.lines.map(l=>({...l,debit:l.credit,credit:l.debit}))}]};
+ assert.equal(inspectOtherSourceLedger(reversed,manifest).recorded,1);
+ const existing={...state,journals:[{id:'OTHER1',date:'2026-01-01',status:'posted',source_type:'manual',source_id:'',lines:j.lines}]};
+ assert.throws(()=>withOtherSourceRecord(existing,manifest,'D01'),/Powiąż/);
+ const linked=withOtherSourceRecord(existing,manifest,'D01',{journalId:'OTHER1'});
+ assert.equal(linked.journals.length,1);
+ assert.equal(inspectOtherSourceLedger(linked,manifest).recorded,1);
+});
