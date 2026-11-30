@@ -1,13 +1,6 @@
-name: Build Driving exam city maps
+name: Legacy OSM city packs (manual archive only)
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/driving-map-packs.yml'
-      - 'public/academy/driving-exam-cities.json'
-      - 'tools/driving-maps/build_city_packs.py'
-      - 'tools/driving-maps/server.py'
 concurrency:
   group: driving-map-packs
   cancel-in-progress: false
