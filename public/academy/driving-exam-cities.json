@@ -1,0 +1,640 @@
+{
+  "version": 1,
+  "reviewDate": "2026-11-30",
+  "notes": "Katalog miejscowości, nie lista dostępnych terminów ani gwarancja egzaminowania we wszystkich kategoriach. Kilka lokalizacji w jednym mieście połączono. Status listed oznacza występowanie w zestawieniach, nie indywidualną weryfikację działalności.",
+  "sources": [
+    "https://latweprawko.pl/word",
+    "https://prawko.pl/lista-osrodkow-word/",
+    "https://cityon.pl/word",
+    "https://www.elk.pl/aktualnosci-wpis/9524/word-w-elku-otwarty",
+    "https://word.lomza.pl/",
+    "https://word.katowice.pl/przerwa-techniczna-w-systemie-rezerwacji-egzaminow/",
+    "https://www.word.lodz.pl.wordlodz.smarthost.pl/osrodek/delegatura-kutno"
+  ],
+  "cities": [
+    {
+      "id": "boleslawiec",
+      "name": "Bolesławiec",
+      "region": "dolnoslaskie",
+      "voivodeship": "dolnośląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "glogow",
+      "name": "Głogów",
+      "region": "dolnoslaskie",
+      "voivodeship": "dolnośląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "jelenia-gora",
+      "name": "Jelenia Góra",
+      "region": "dolnoslaskie",
+      "voivodeship": "dolnośląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "klodzko",
+      "name": "Kłodzko",
+      "region": "dolnoslaskie",
+      "voivodeship": "dolnośląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "legnica",
+      "name": "Legnica",
+      "region": "dolnoslaskie",
+      "voivodeship": "dolnośląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "luban",
+      "name": "Lubań",
+      "region": "dolnoslaskie",
+      "voivodeship": "dolnośląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "lubin",
+      "name": "Lubin",
+      "region": "dolnoslaskie",
+      "voivodeship": "dolnośląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "milicz",
+      "name": "Milicz",
+      "region": "dolnoslaskie",
+      "voivodeship": "dolnośląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "olesnica",
+      "name": "Oleśnica",
+      "region": "dolnoslaskie",
+      "voivodeship": "dolnośląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "olawa",
+      "name": "Oława",
+      "region": "dolnoslaskie",
+      "voivodeship": "dolnośląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "swidnica",
+      "name": "Świdnica",
+      "region": "dolnoslaskie",
+      "voivodeship": "dolnośląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "walbrzych",
+      "name": "Wałbrzych",
+      "region": "dolnoslaskie",
+      "voivodeship": "dolnośląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "wroclaw",
+      "name": "Wrocław",
+      "region": "dolnoslaskie",
+      "voivodeship": "dolnośląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "bydgoszcz",
+      "name": "Bydgoszcz",
+      "region": "kujawsko-pomorskie",
+      "voivodeship": "kujawsko-pomorskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "grudziadz",
+      "name": "Grudziądz",
+      "region": "kujawsko-pomorskie",
+      "voivodeship": "kujawsko-pomorskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "inowroclaw",
+      "name": "Inowrocław",
+      "region": "kujawsko-pomorskie",
+      "voivodeship": "kujawsko-pomorskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "torun",
+      "name": "Toruń",
+      "region": "kujawsko-pomorskie",
+      "voivodeship": "kujawsko-pomorskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "wloclawek",
+      "name": "Włocławek",
+      "region": "kujawsko-pomorskie",
+      "voivodeship": "kujawsko-pomorskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "biala-podlaska",
+      "name": "Biała Podlaska",
+      "region": "lubelskie",
+      "voivodeship": "lubelskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "bilgoraj",
+      "name": "Biłgoraj",
+      "region": "lubelskie",
+      "voivodeship": "lubelskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "chelm",
+      "name": "Chełm",
+      "region": "lubelskie",
+      "voivodeship": "lubelskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "hrubieszow",
+      "name": "Hrubieszów",
+      "region": "lubelskie",
+      "voivodeship": "lubelskie",
+      "examStatus": "pending_verification",
+      "note": "Uchwała 23.06.2025; rozpoczęcie egzaminowania wymaga potwierdzenia."
+    },
+    {
+      "id": "krasnik",
+      "name": "Kraśnik",
+      "region": "lubelskie",
+      "voivodeship": "lubelskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "lublin",
+      "name": "Lublin",
+      "region": "lubelskie",
+      "voivodeship": "lubelskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "lukow",
+      "name": "Łuków",
+      "region": "lubelskie",
+      "voivodeship": "lubelskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "pulawy",
+      "name": "Puławy",
+      "region": "lubelskie",
+      "voivodeship": "lubelskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "zamosc",
+      "name": "Zamość",
+      "region": "lubelskie",
+      "voivodeship": "lubelskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "gorzow-wielkopolski",
+      "name": "Gorzów Wielkopolski",
+      "region": "lubuskie",
+      "voivodeship": "lubuskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "zielona-gora",
+      "name": "Zielona Góra",
+      "region": "lubuskie",
+      "voivodeship": "lubuskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "kutno",
+      "name": "Kutno",
+      "region": "lodzkie",
+      "voivodeship": "łódzkie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "lodz",
+      "name": "Łódź",
+      "region": "lodzkie",
+      "voivodeship": "łódzkie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "piotrkow-trybunalski",
+      "name": "Piotrków Trybunalski",
+      "region": "lodzkie",
+      "voivodeship": "łódzkie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "sieradz",
+      "name": "Sieradz",
+      "region": "lodzkie",
+      "voivodeship": "łódzkie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "skierniewice",
+      "name": "Skierniewice",
+      "region": "lodzkie",
+      "voivodeship": "łódzkie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "krakow",
+      "name": "Kraków",
+      "region": "malopolskie",
+      "voivodeship": "małopolskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "nowy-sacz",
+      "name": "Nowy Sącz",
+      "region": "malopolskie",
+      "voivodeship": "małopolskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "nowy-targ",
+      "name": "Nowy Targ",
+      "region": "malopolskie",
+      "voivodeship": "małopolskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "oswiecim",
+      "name": "Oświęcim",
+      "region": "malopolskie",
+      "voivodeship": "małopolskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "tarnow",
+      "name": "Tarnów",
+      "region": "malopolskie",
+      "voivodeship": "małopolskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "ciechanow",
+      "name": "Ciechanów",
+      "region": "mazowieckie",
+      "voivodeship": "mazowieckie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "garwolin",
+      "name": "Garwolin",
+      "region": "mazowieckie",
+      "voivodeship": "mazowieckie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "grojec",
+      "name": "Grójec",
+      "region": "mazowieckie",
+      "voivodeship": "mazowieckie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "kozienice",
+      "name": "Kozienice",
+      "region": "mazowieckie",
+      "voivodeship": "mazowieckie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "mlawa",
+      "name": "Mława",
+      "region": "mazowieckie",
+      "voivodeship": "mazowieckie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "ostroleka",
+      "name": "Ostrołęka",
+      "region": "mazowieckie",
+      "voivodeship": "mazowieckie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "plock",
+      "name": "Płock",
+      "region": "mazowieckie",
+      "voivodeship": "mazowieckie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "radom",
+      "name": "Radom",
+      "region": "mazowieckie",
+      "voivodeship": "mazowieckie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "siedlce",
+      "name": "Siedlce",
+      "region": "mazowieckie",
+      "voivodeship": "mazowieckie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "sochaczew",
+      "name": "Sochaczew",
+      "region": "mazowieckie",
+      "voivodeship": "mazowieckie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "warszawa",
+      "name": "Warszawa",
+      "region": "mazowieckie",
+      "voivodeship": "mazowieckie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "kedzierzyn-kozle",
+      "name": "Kędzierzyn-Koźle",
+      "region": "opolskie",
+      "voivodeship": "opolskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "nysa",
+      "name": "Nysa",
+      "region": "opolskie",
+      "voivodeship": "opolskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "opole",
+      "name": "Opole",
+      "region": "opolskie",
+      "voivodeship": "opolskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "krosno",
+      "name": "Krosno",
+      "region": "podkarpackie",
+      "voivodeship": "podkarpackie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "przemysl",
+      "name": "Przemyśl",
+      "region": "podkarpackie",
+      "voivodeship": "podkarpackie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "rzeszow",
+      "name": "Rzeszów",
+      "region": "podkarpackie",
+      "voivodeship": "podkarpackie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "tarnobrzeg",
+      "name": "Tarnobrzeg",
+      "region": "podkarpackie",
+      "voivodeship": "podkarpackie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "bialystok",
+      "name": "Białystok",
+      "region": "podlaskie",
+      "voivodeship": "podlaskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "bielsk-podlaski",
+      "name": "Bielsk Podlaski",
+      "region": "podlaskie",
+      "voivodeship": "podlaskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "grajewo",
+      "name": "Grajewo",
+      "region": "podlaskie",
+      "voivodeship": "podlaskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "lomza",
+      "name": "Łomża",
+      "region": "podlaskie",
+      "voivodeship": "podlaskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "suwalki",
+      "name": "Suwałki",
+      "region": "podlaskie",
+      "voivodeship": "podlaskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "chojnice",
+      "name": "Chojnice",
+      "region": "pomorskie",
+      "voivodeship": "pomorskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "gdansk",
+      "name": "Gdańsk",
+      "region": "pomorskie",
+      "voivodeship": "pomorskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "gdynia",
+      "name": "Gdynia",
+      "region": "pomorskie",
+      "voivodeship": "pomorskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "slupsk",
+      "name": "Słupsk",
+      "region": "pomorskie",
+      "voivodeship": "pomorskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "bielsko-biala",
+      "name": "Bielsko-Biała",
+      "region": "slaskie",
+      "voivodeship": "śląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "bytom",
+      "name": "Bytom",
+      "region": "slaskie",
+      "voivodeship": "śląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "czestochowa",
+      "name": "Częstochowa",
+      "region": "slaskie",
+      "voivodeship": "śląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "dabrowa-gornicza",
+      "name": "Dąbrowa Górnicza",
+      "region": "slaskie",
+      "voivodeship": "śląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "jastrzebie-zdroj",
+      "name": "Jastrzębie-Zdrój",
+      "region": "slaskie",
+      "voivodeship": "śląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "katowice",
+      "name": "Katowice",
+      "region": "slaskie",
+      "voivodeship": "śląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "rybnik",
+      "name": "Rybnik",
+      "region": "slaskie",
+      "voivodeship": "śląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "tychy",
+      "name": "Tychy",
+      "region": "slaskie",
+      "voivodeship": "śląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "zawiercie",
+      "name": "Zawiercie",
+      "region": "slaskie",
+      "voivodeship": "śląskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "kielce",
+      "name": "Kielce",
+      "region": "swietokrzyskie",
+      "voivodeship": "świętokrzyskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "ostrowiec-swietokrzyski",
+      "name": "Ostrowiec Świętokrzyski",
+      "region": "swietokrzyskie",
+      "voivodeship": "świętokrzyskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "elblag",
+      "name": "Elbląg",
+      "region": "warminsko-mazurskie",
+      "voivodeship": "warmińsko-mazurskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "elk",
+      "name": "Ełk",
+      "region": "warminsko-mazurskie",
+      "voivodeship": "warmińsko-mazurskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "olsztyn",
+      "name": "Olsztyn",
+      "region": "warminsko-mazurskie",
+      "voivodeship": "warmińsko-mazurskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "kalisz",
+      "name": "Kalisz",
+      "region": "wielkopolskie",
+      "voivodeship": "wielkopolskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "konin",
+      "name": "Konin",
+      "region": "wielkopolskie",
+      "voivodeship": "wielkopolskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "leszno",
+      "name": "Leszno",
+      "region": "wielkopolskie",
+      "voivodeship": "wielkopolskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "pila",
+      "name": "Piła",
+      "region": "wielkopolskie",
+      "voivodeship": "wielkopolskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "poznan",
+      "name": "Poznań",
+      "region": "wielkopolskie",
+      "voivodeship": "wielkopolskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "barlinek",
+      "name": "Barlinek",
+      "region": "zachodniopomorskie",
+      "voivodeship": "zachodniopomorskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "koszalin",
+      "name": "Koszalin",
+      "region": "zachodniopomorskie",
+      "voivodeship": "zachodniopomorskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "szczecin",
+      "name": "Szczecin",
+      "region": "zachodniopomorskie",
+      "voivodeship": "zachodniopomorskie",
+      "examStatus": "listed"
+    },
+    {
+      "id": "szczecinek",
+      "name": "Szczecinek",
+      "region": "zachodniopomorskie",
+      "voivodeship": "zachodniopomorskie",
+      "examStatus": "listed"
+    }
+  ]
+}
