@@ -98,7 +98,11 @@ export function parseBankCSV(input,existing=[]){
  const rows=csvRows(text,delimiter);if(!rows.length||rows.length>1001)throw new Error('CSV musi mieć nagłówek i maksymalnie 1000 operacji.');
  const headers=rows.shift().map(x=>x.trim().toLowerCase()),required=['id','data','kwota','opis'];
  if(headers.length!==4||required.some(x=>!headers.includes(x)))throw new Error('Wymagane cztery kolumny: id;data;kwota;opis. Pobierz szablon i użyj danych fikcyjnych.');
- const accepted=[],errors=[],seen=new Map(),old=new Map(existing.map(b=>[b.id,b]));let skipped=0;
+ const accepted=[],errors=[],seen=new Map(),old=new Map(),ambiguous=new Set();let skipped=0;
+ for(const b of existing){
+  if(old.has(b.id))ambiguous.add(b.id);
+  else old.set(b.id,b);
+ }
  rows.forEach((cells,n)=>{try{
   if(cells.length!==4)throw new Error('Inna liczba kolumn niż w nagłówku.');
   const x=Object.fromEntries(headers.map((h,i)=>[h,cells[i].trim()]));
@@ -106,6 +110,7 @@ export function parseBankCSV(input,existing=[]){
   if(!validDate(x.data))throw new Error('Data musi być prawidłowa: RRRR-MM-DD.');
   const amount=cents(x.kwota);if(amount===0||x.opis.length>300)throw new Error('Kwota nie może być zerem; opis maksymalnie 300 znaków.');
   const item={id:x.id,date:x.data,amount_cents:amount,description:x.opis};
+  if(ambiguous.has(item.id))throw new Error('Ten identyfikator jest powtórzony w zapisanym wyciągu. Wyjaśnij konflikt przed importem.');
   const prev=seen.get(item.id)||old.get(item.id);
   if(prev){if(prev.date!==item.date||prev.amount_cents!==item.amount_cents||prev.description!==item.description)throw new Error('Ten identyfikator ma już inne dane.');skipped++;return;}
   seen.set(item.id,item);accepted.push(item);
