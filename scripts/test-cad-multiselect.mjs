@@ -54,6 +54,6 @@ test('course reference covers menu, scale, fonts, selection, OSNAP, function key
   assert(covered,'Missing '+name);
  }
  const web=readFileSync(new URL('../src/CadWorkspace.web.tsx',import.meta.url),'utf8');
- for(const key of ['onWindowSelect={selectWindow}','selecting={tool===','label="Zaznacz wszystko · Ctrl+A"','testID="cad-osnap-settings"','testID="cad-layout-scale"','testID="cad-font-preview"'])
+ for(const key of ['onWindowSelect={selectWindow}',"selecting={pdfCalibration==='idle'&&(tool==='select'||!!session.selecting)}",'label="Zaznacz wszystko · Ctrl+A"','testID="cad-osnap-settings"','testID="cad-layout-scale"','testID="cad-font-preview"'])
   assert(web.includes(key),'The real web studio does not expose '+key);
 });
