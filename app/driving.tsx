@@ -1,0 +1,93 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {Platform,View,Text,Pressable,ActivityIndicator,Linking} from 'react-native';
+import {useLocalSearchParams} from 'expo-router';
+import {supabase} from '../src/supabase';
+
+type Mode='journey'|'exercises';
+type Course={slug:string;title_pl:string;price_grosze:number};
+const ink='#173228';
+const modePath=(m:Mode)=>m==='journey'?'/academy/driving-poland.html':'/academy/driving.html';
+const cost=10000;
+export default function DrivingAccount(){
+ const {mode:requested}=useLocalSearchParams<{mode?:string}>();
+ const [mode,setMode]=useState<Mode>(requested==='exercises'?'exercises':'journey');
+ const [uid,setUid]=useState<string|null>(null),[ready,setReady]=useState(false),[loading,setLoading]=useState(true);
+ const [saved,setSaved]=useState<Record<Mode,any>>({journey:null,exercises:null}),[balance,setBalance]=useState(0),[status,setStatus]=useState(''),[courses,setCourses]=useState<Course[]>([]),[course,setCourse]=useState(''),[busy,setBusy]=useState(false);
+ const frame=useRef<HTMLIFrameElement|null>(null),stateRef=useRef({uid:null as string|null,mode:'journey' as Mode}),savedRef=useRef<Record<Mode,any>>({journey:null,exercises:null}),pending=useRef<Promise<unknown>>(Promise.resolve()),request=useRef<{course:string;id:string}|null>(null);
+ stateRef.current={uid,mode};
+ function go(url:string){if(Platform.OS==='web')window.location.assign(url);else void Linking.openURL('https://trenerki.com'+url);}
+ useEffect(()=>{
+  let live=true;
+  async function refresh(){try{const {data,error}=await supabase.auth.getUser();if(!live)return;setUid(error?null:data.user?.id||null);}catch{if(live)setUid(null);}finally{if(live)setReady(true)}}
+  void refresh();
+  const {data:{subscription}}=supabase.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){if(live){setUid(null);setReady(true);}}else if(event==='SIGNED_IN'||event==='INITIAL_SESSION')setTimeout(()=>{if(live)void refresh()},0)});
+  return()=>{live=false;subscription.unsubscribe()};
+ },[]);
+ useEffect(()=>{
+  let live=true;setLoading(true);setBalance(0);setCourse('');request.current=null;savedRef.current={journey:null,exercises:null};setSaved(savedRef.current);
+  if(!uid){setLoading(false);return;}
+  void(async()=>{
+   try{
+    const [progress,wallet,available]=await Promise.all([
+     supabase.from('ta_driving_progress').select('mode,snapshot').eq('user_id',uid),
+     supabase.from('ta_driving_wallets').select('balance').eq('user_id',uid).maybeSingle(),
+     supabase.from('ta_courses').select('slug,title_pl,price_grosze').eq('published',true).gt('price_grosze',0).order('title_pl').limit(500)
+    ]);
+    if(!live)return;
+    if(progress.error||wallet.error)throw Error('Nie udało się odczytać postępu.');
+    const next:Record<Mode,any>={journey:null,exercises:null};for(const row of progress.data||[])if(row.mode==='journey'||row.mode==='exercises')next[row.mode as Mode]=row.snapshot;
+    savedRef.current=next;setSaved(next);setBalance(Number(wallet.data?.balance||0));setCourses(available.error?[]:available.data||[]);setStatus('Postęp wczytany z konta.');
+    setLoading(false);
+   }catch{if(live){setStatus('Nie udało się wczytać zapisów. Odśwież stronę, aby nie nadpisać poprzedniej jazdy.');}}
+  })();return()=>{live=false};
+ },[uid]);
+ useEffect(()=>{
+  if(Platform.OS!=='web'||!uid||loading)return;
+  const send=()=>frame.current?.contentWindow?.postMessage({type:'trenerki-driving-restore',mode,snapshot:savedRef.current[mode]},window.location.origin);
+  const listener=(event:MessageEvent)=>{
+   if(event.origin!==window.location.origin||event.source!==frame.current?.contentWindow||!event.data||event.data.mode!==mode)return;
+   if(event.data.type==='trenerki-driving-ready'){send();return;}
+   if(event.data.type!=='trenerki-driving-save'||event.data.snapshot?.version!==1)return;
+   const snap=event.data.snapshot;
+   try{if(JSON.stringify(snap).length>60000)return;}catch{return;}
+   savedRef.current={...savedRef.current,[mode]:snap};setSaved(savedRef.current);
+   const owner=uid,saveMode=mode;
+   pending.current=pending.current.catch(()=>{}).then(async()=>{
+    if(stateRef.current.uid!==owner)return;
+    const {error}=await supabase.from('ta_driving_progress').upsert({user_id:owner,mode:saveMode,snapshot:snap,updated_at:new Date().toISOString()},{onConflict:'user_id,mode'});
+    if(stateRef.current.uid===owner)setStatus(error?'Nie udało się zapisać. Spróbuj ponownie.':'Zapisano na koncie · '+new Date().toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}));
+   });
+  };
+  window.addEventListener('message',listener);return()=>window.removeEventListener('message',listener);
+ },[uid,mode,loading]);
+ function save(){if(Platform.OS==='web')frame.current?.contentWindow?.postMessage({type:'trenerki-driving-save-now',mode},window.location.origin);}
+ async function changeMode(next:Mode){if(next===mode)return;save();await new Promise(r=>setTimeout(r,250));await pending.current;setMode(next);}
+ async function redeem(){
+  if(!uid||busy||balance<cost||!course)return;
+  const selected=courses.find(c=>c.slug===course);if(!selected)return;
+  if(Platform.OS!=='web'||!window.confirm('Wymienić 10 000 punktów na kurs „'+selected.title_pl+'”?'))return;
+  if(!request.current||request.current.course!==course)request.current={course,id:crypto.randomUUID()};
+  setBusy(true);
+  try{const {data,error}=await supabase.rpc('ta_driving_redeem',{p_course:course,p_request:request.current.id});
+   if(error)throw error;
+   if(data?.ok){setBalance(Number(data.balance));setStatus('Kurs odblokowany. Znajdziesz go w Moich kursach.');request.current=null;setCourse('');}
+   else setStatus(data?.error==='course_already_active'?'Masz już dostęp do tego kursu.':data?.error==='insufficient_points'?'Za mało zweryfikowanych punktów.':'Nie udało się odebrać kursu.');
+  }catch{setStatus('Nie udało się odebrać kursu. Ponowienie tego samego żądania nie pobierze punktów drugi raz.');}finally{setBusy(false);}
+ }
+ if(Platform.OS!=='web')return <View style={{flex:1,padding:24}}><Text>Driving Academy działa w przeglądarce.</Text><Pressable onPress={()=>go('/driving')}><Text>Otwórz grę →</Text></Pressable></View>;
+ if(!ready)return <ActivityIndicator style={{flex:1}}/>;
+ if(!uid)return <View style={{flex:1,padding:24,justifyContent:'center',alignItems:'center',gap:12,backgroundColor:'#F7F9FC'}}><Text style={{fontSize:25,color:ink}}>Driving Academy · 0 zł</Text><Text style={{textAlign:'center',maxWidth:550}}>Zaloguj się na darmowe konto TRENERKI, aby zapisywać jazdę i punkty. Nie potrzebujesz subskrypcji ani zakupu.</Text><Pressable onPress={()=>go('/konto?next=driving')} style={{padding:14,backgroundColor:ink,borderRadius:9}}><Text style={{color:'white'}}>Zaloguj się / załóż konto</Text></Pressable><Pressable onPress={()=>go('/academy/driving-academy.html')}><Text>Powrót do opisu kursu</Text></Pressable></View>;
+ if(loading)return <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:24,gap:12}}><Text>{status||'Wczytuję Twoją jazdę…'}</Text><Pressable onPress={()=>window.location.reload()}><Text>Odśwież</Text></Pressable></View>;
+ const practice=Number(saved.journey?.bank||0)+Number(saved.journey?.roundPoints||0);
+ return <div style={{display:'flex',flexDirection:'column',minHeight:0,height:'100%',background:'#14212d',color:'#edf3f7',fontFamily:'system-ui,sans-serif'}}>
+  <div style={{padding:'9px 12px',borderBottom:'1px solid #40596b',display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',fontSize:13}}>
+   <span>Driving Academy · 0 zł</span><span>Punkty treningowe: {Number.isFinite(practice)?Math.max(0,Math.floor(practice)):0}</span>
+   <span>Punkty nagród: {balance.toLocaleString('pl-PL')} / 10 000</span>
+   <button onClick={save}>Zapisz jazdę</button><button onClick={()=>void changeMode('journey')}>Miasta / trasa</button><button onClick={()=>void changeMode('exercises')}>Ćwiczenia</button>
+   <a href="/moje-kursy" style={{color:'#f1ce82'}}>Moje kursy</a>
+   <span role="status" style={{color:'#c2d3df',flexBasis:'100%'}}>{status} · Nagrody tylko za jazdy zweryfikowane przez serwer. W pilotażu punkty treningowe nie są wymienialne.</span>
+   {balance>=cost&&<div style={{flexBasis:'100%',display:'flex',gap:6,flexWrap:'wrap'}}><select aria-label="Wybierz darmowy kurs" value={course} onChange={e=>setCourse(e.target.value)}><option value="">Wybierz dowolny płatny kurs</option>{courses.map(c=><option key={c.slug} value={c.slug}>{c.title_pl}</option>)}</select><button disabled={!course||busy} onClick={()=>void redeem()}>Odbierz za 10 000 pkt</button></div>}
+  </div>
+  <iframe key={uid+'-'+mode} ref={frame} title="Symulator Driving Academy" src={modePath(mode)+'?account=1'} style={{flex:1,minHeight:0,width:'100%',border:0,background:'#14212d'}} allow="fullscreen"/>
+ </div>;
+}
