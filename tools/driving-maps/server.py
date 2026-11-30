@@ -5,6 +5,7 @@ No request forwarding to shared public map/geocoding APIs.
 """
 import argparse, json, math, os, re, sqlite3, unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from contextlib import closing
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
@@ -24,6 +25,7 @@ def schema(db):
     CREATE TABLE IF NOT EXISTS streets(id INTEGER PRIMARY KEY,norm TEXT NOT NULL,name TEXT NOT NULL,lat REAL,lon REAL);
     CREATE INDEX IF NOT EXISTS streets_norm ON streets(norm);
     CREATE TABLE IF NOT EXISTS restrictions(id INTEGER PRIMARY KEY,tags TEXT,members TEXT);
+    CREATE TABLE IF NOT EXISTS restriction_ways(way INTEGER NOT NULL,rid INTEGER NOT NULL,PRIMARY KEY(way,rid));
     CREATE INDEX IF NOT EXISTS segments_a ON segments(a);
     CREATE INDEX IF NOT EXISTS segments_b ON segments(b);
     """)
@@ -53,10 +55,16 @@ def graph(db,lat,lon,r):
     # Carry mapped node-based turn restrictions. Do not invent rules for via-way restrictions.
     by_way={wid for _,wid,_,_,_ in rows}
     rels=[]
-    for rid,tags,members in db.execute("SELECT id,tags,members FROM restrictions"):
-        m=json.loads(members)
-        if any(x["type"]=="w" and x["ref"] in by_way for x in m):
-            rels.append(dict(type="relation",id=rid,tags=json.loads(tags),members=m))
+    ids=set()
+    seq=list(by_way)
+    for i in range(0,len(seq),700):
+        part=seq[i:i+700]
+        ids.update(x[0] for x in db.execute("SELECT DISTINCT rid FROM restriction_ways WHERE way IN ("+",".join("?"*len(part))+")",part))
+    seq=list(ids)
+    for i in range(0,len(seq),700):
+        part=seq[i:i+700]
+        for rid,tags,members in db.execute("SELECT id,tags,members FROM restrictions WHERE id IN ("+",".join("?"*len(part))+")",part):
+            rels.append(dict(type="relation",id=rid,tags=json.loads(tags),members=json.loads(members)))
     return {"elements":nodes+ways+rels,"attribution":CREDITS,"source":"Geofabrik / OpenStreetMap","radius":r}
 def lookup(db,q):
     q=q.strip()
@@ -115,7 +123,8 @@ def import_pbf(src,target):
         def relation(self,r):
             if r.tags.get("type")!="restriction":return
             db.execute("INSERT OR REPLACE INTO restrictions VALUES(?,?,?)",(r.id,json.dumps(dict(r.tags)),json.dumps([dict(type=m.type,ref=m.ref,role=m.role) for m in r.members])))
-    handler=Import();handler.apply_file(str(src),locations=True,idx="flex_mem")
+            db.executemany("INSERT OR IGNORE INTO restriction_ways VALUES(?,?)",[(m.ref,r.id) for m in r.members if m.type=="w"])
+    handler=Import();handler.apply_file(str(src),locations=True,idx=os.environ.get("DRIVING_OSM_INDEX","flex_mem"))
     db.execute("INSERT OR REPLACE INTO meta VALUES('source',?)",(str(src),))
     db.commit();db.close();os.replace(tmp,target)
     print("Imported",handler.count,"ways and",handler.sid,"segments into",target)
@@ -136,10 +145,11 @@ def serve(path,host,port,origin,web_dir):
                 if u.path in ("/","/driving-poland.html","/driving.html"):
                     file=web_dir/("driving-poland.html" if u.path=="/" else u.path[1:])
                     return self.send(file.read_bytes(),content_type="text/html; charset=utf-8")
-                with sqlite3.connect(path.as_uri()+"?mode=ro",uri=True) as db:
-                    if u.path=="/health":return self.send({"ok":True,"attribution":CREDITS,"segments":db.execute("SELECT count(*) FROM segments").fetchone()[0]})
-                    if u.path=="/search":return self.send(lookup(db,p.get("q",[""])[0]))
-                    if u.path=="/roads":
+                route=u.path.removeprefix("/api/driving-map") or "/"
+                with closing(sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)) as db:
+                    if route=="/health":return self.send({"ok":True,"attribution":CREDITS,"segments":db.execute("SELECT count(*) FROM segments").fetchone()[0]})
+                    if route=="/search":return self.send(lookup(db,p.get("q",[""])[0]))
+                    if route=="/roads":
                         la,lo=float(p["lat"][0]),float(p["lon"][0]);r=int(p.get("radius",["700"])[0])
                         if not in_poland(la,lo) or not 200<=r<=1500:raise ValueError("Nieprawidłowe współrzędne lub promień")
                         return self.send(graph(db,la,lo,r))
