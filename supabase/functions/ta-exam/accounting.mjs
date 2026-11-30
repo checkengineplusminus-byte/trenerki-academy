@@ -1,6 +1,6 @@
 import {buildCorePracticeProgress} from '../../../src/accounting/core-progress.js';
 import {homeworkProgress} from '../../../src/accounting/homework-core.js';
-import {auditMonthWorkflow} from '../../../src/accounting/simulator-core.js';
+import {auditMonthWorkflow,auditIntegratedMonth} from '../../../src/accounting/simulator-core.js';
 
 export function accountingExamReadiness(materials, answers, homeworks, workspaces) {
   const topics = Array.from({length:100}, (_, index) => ({topic_no:index + 1}));
@@ -19,7 +19,11 @@ export function accountingExamReadiness(materials, answers, homeworks, workspace
   let monthComplete = false;
   if (scenario) {
     monthComplete = workspaces.some(workspace => {
-      try { return auditMonthWorkflow(scenario, workspace.state).training_consistent; }
+      try {
+        return scenario.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending'
+          ? auditIntegratedMonth(scenario,workspace.state).complete
+          : auditMonthWorkflow(scenario,workspace.state).training_consistent;
+      }
       catch { return false; }
     });
   }
