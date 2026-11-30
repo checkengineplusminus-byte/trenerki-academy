@@ -101,3 +101,30 @@ test('Manipulacja powiązaniem faktury z wyksięgowaniem jest wykrywana',()=>{
  changed.journals.find(j=>j.id==='AS1').source_id='NIEZNANY';
  assert.throws(()=>validateAssets(changed,s));
 });
+
+test('Majątek: niejednoznaczny identyfikator faktury zakupu lub sprzedaży nie tworzy zapisu',()=>{
+ const s=base();s.invoices.push({...s.invoices[0],status:'draft'});
+ assert.throws(()=>planAcquisition(s,card(),'NEW'),/niejednoznaczny/);
+ const sale=saleInvoiceReady();sale.invoices.push({...sale.invoices[1],status:'draft'});
+ assert.throws(()=>planSale(sale,'A1','S1','2026-11-30','AS1'),/niejednoznaczny/);
+});
+test('Majątek: ID dekretu nie można użyć ponownie nawet po stornie',()=>{
+ const s=activated(),reversed=reverse(s,'J1','REV');
+ assert.throws(()=>planAcquisition(reversed,{...card(),id:'A2',inventory_no:'CW/ST/002'},'J1'),/niepowtarzalny/);
+ assert.throws(()=>planDepreciation(s,'A1','J1'),/niepowtarzalny/);
+ assert.throws(()=>planDisposal(s,'A1','2026-11-30','J1'),/niepowtarzalny/);
+ assert.throws(()=>planAcquisition(base(),card(),''),/niepowtarzalny/);
+ assert.throws(()=>planSale(saleInvoiceReady(),'A1','S1','2026-11-30','SALE1'),/niepowtarzalny/);
+ assert.equal(planDepreciation(s,'A1','UNIQUE').journal.id,'UNIQUE');
+});
+test('Sprzedaż majątku: jedna sztuka oraz pełny numer inwentarzowy, nie prefiks',()=>{
+ const pref=saleInvoiceReady();pref.invoices[1].lines[0].label='Sprzedaż CW/ST/0010';
+ assert.throws(()=>planSale(pref,'A1','S1','2026-11-30','AS1'),/pełny numer/);
+ const two=saleInvoiceReady();Object.assign(two.invoices[1].lines[0],{qty_milli:2000,unit_cents:400000});
+ assert.throws(()=>planSale(two,'A1','S1','2026-11-30','AS1'),/jedną sztukę/);
+ assert.equal(planSale(saleInvoiceReady(),'A1','S1','2026-11-30','AS1').journal.source_id,'S1');
+});
+test('Sprzedaż majątku: zgodny dekret przychodu w innym dniu nie potwierdza sprzedaży',()=>{
+ const s=saleInvoiceReady();s.journals.find(j=>j.id==='SALE1').date='2026-12-01';
+ assert.throws(()=>planSale(s,'A1','S1','2026-11-30','AS1'),/zaksięguj/);
+});
