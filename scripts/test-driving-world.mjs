@@ -43,3 +43,25 @@ assert.ok(html.includes('g.bank+=200')&&html.includes('if(!shared)')&&html.inclu
 assert.ok(!/overpass|openstreetmap|driving-map-packs|api\/driving-map/i.test(html));
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script);
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
+
+const posted=[],messageHandlers={},elements=new Map();
+const canvasContext=new Proxy({},{get(o,k){return o[k]??(()=>{})},set(o,k,v){o[k]=v;return true}});
+function element(id){return {id,value:"",textContent:"",innerHTML:"",hidden:false,disabled:false,style:{},dataset:{},classList:{toggle(){},add(){},remove(){}},append(){},replaceChildren(){},setAttribute(){},addEventListener(){},blur(){},getContext(){return canvasContext},getBoundingClientRect(){return {width:390,height:510}}};}
+const doc={getElementById(id){if(!elements.has(id))elements.set(id,element(id));return elements.get(id)},createElement(){return element("")},addEventListener(){},querySelectorAll(){return []}};
+const parent={postMessage(m,origin){posted.push(m)}},win={parent,addEventListener(type,fn){messageHandlers[type]=fn}};
+let nextFrame;const loc={origin:"https://trenerki.com"},nav={share:async()=>{}};
+const startGame=new Function("worldEngine","document","window","location","navigator","localStorage","matchMedia","ResizeObserver","devicePixelRatio","requestAnimationFrame","setInterval","clearInterval",script);
+startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
+assert.ok(posted.some(m=>m.type==="trenerki-driving-ready"));
+assert.equal(doc.getElementById("go").disabled,true);
+messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-restore",mode:"journey",snapshot:null}});
+assert.equal(doc.getElementById("go").disabled,false);
+await doc.getElementById("share").onclick();await doc.getElementById("share").onclick();
+const saves=posted.filter(m=>m.type==="trenerki-driving-save");
+assert.ok(saves.length>=1);assert.equal(saves.at(-1).snapshot.bank,200);assert.equal(saves.at(-1).snapshot.shared,true);
+assert.ok(doc.getElementById("share").textContent==="Udostępnij");
+doc.getElementById("go").onclick();nextFrame(100);nextFrame(150);
+assert.ok(doc.getElementById("fuel").textContent.includes("50"));
+messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-save-now",mode:"journey"}});
+assert.equal(posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.bank,200);
+console.log("PASS: mock viewport rendering, account handshake, save and one-time share bonus.");
