@@ -11,7 +11,7 @@ const cost=10000;
 export default function DrivingAccount(){
  const {mode:requested}=useLocalSearchParams<{mode?:string}>();
  const [mode,setMode]=useState<Mode>(requested==='exercises'?'exercises':'journey');
- const [uid,setUid]=useState<string|null>(null),[ready,setReady]=useState(false),[loading,setLoading]=useState(true);
+ const [uid,setUid]=useState<string|null>(null),[loadedUid,setLoadedUid]=useState<string|null>(null),[ready,setReady]=useState(false),[loading,setLoading]=useState(true);
  const [saved,setSaved]=useState<Record<Mode,any>>({journey:null,exercises:null}),[balance,setBalance]=useState(0),[status,setStatus]=useState(''),[courses,setCourses]=useState<Course[]>([]),[course,setCourse]=useState(''),[busy,setBusy]=useState(false);
  const frame=useRef<HTMLIFrameElement|null>(null),stateRef=useRef({uid:null as string|null,mode:'journey' as Mode}),savedRef=useRef<Record<Mode,any>>({journey:null,exercises:null}),pending=useRef<Promise<unknown>>(Promise.resolve()),request=useRef<{course:string;id:string}|null>(null);
  stateRef.current={uid,mode};
@@ -24,7 +24,7 @@ export default function DrivingAccount(){
   return()=>{live=false;subscription.unsubscribe()};
  },[]);
  useEffect(()=>{
-  let live=true;setLoading(true);setBalance(0);setCourse('');request.current=null;savedRef.current={journey:null,exercises:null};setSaved(savedRef.current);
+  let live=true;setLoading(true);setLoadedUid(null);setBalance(0);setCourse('');request.current=null;savedRef.current={journey:null,exercises:null};setSaved(savedRef.current);
   if(!uid){setLoading(false);return;}
   void(async()=>{
    try{
@@ -37,12 +37,12 @@ export default function DrivingAccount(){
     if(progress.error||wallet.error)throw Error('Nie udało się odczytać postępu.');
     const next:Record<Mode,any>={journey:null,exercises:null};for(const row of progress.data||[])if(row.mode==='journey'||row.mode==='exercises')next[row.mode as Mode]=row.snapshot;
     savedRef.current=next;setSaved(next);setBalance(Number(wallet.data?.balance||0));setCourses(available.error?[]:available.data||[]);setStatus('Postęp wczytany z konta.');
-    setLoading(false);
+    setLoadedUid(uid);setLoading(false);
    }catch{if(live){setStatus('Nie udało się wczytać zapisów. Odśwież stronę, aby nie nadpisać poprzedniej jazdy.');}}
   })();return()=>{live=false};
  },[uid]);
  useEffect(()=>{
-  if(Platform.OS!=='web'||!uid||loading)return;
+  if(Platform.OS!=='web'||!uid||loading||loadedUid!==uid)return;
   const send=()=>frame.current?.contentWindow?.postMessage({type:'trenerki-driving-restore',mode,snapshot:savedRef.current[mode]},window.location.origin);
   const listener=(event:MessageEvent)=>{
    if(event.origin!==window.location.origin||event.source!==frame.current?.contentWindow||!event.data||event.data.mode!==mode)return;
@@ -59,8 +59,8 @@ export default function DrivingAccount(){
    });
   };
   window.addEventListener('message',listener);return()=>window.removeEventListener('message',listener);
- },[uid,mode,loading]);
- function restoreFrame(){if(Platform.OS==='web'&&uid&&!loading)frame.current?.contentWindow?.postMessage({type:'trenerki-driving-restore',mode,snapshot:savedRef.current[mode]},window.location.origin);}
+ },[uid,mode,loading,loadedUid]);
+ function restoreFrame(){if(Platform.OS==='web'&&uid&&!loading&&loadedUid===uid)frame.current?.contentWindow?.postMessage({type:'trenerki-driving-restore',mode,snapshot:savedRef.current[mode]},window.location.origin);}
  function save(){if(Platform.OS==='web')frame.current?.contentWindow?.postMessage({type:'trenerki-driving-save-now',mode},window.location.origin);}
  async function changeMode(next:Mode){if(next===mode)return;save();await new Promise(r=>setTimeout(r,250));await pending.current;setMode(next);}
  async function redeem(){
@@ -78,7 +78,7 @@ export default function DrivingAccount(){
  if(Platform.OS!=='web')return <View style={{flex:1,padding:24}}><Text>Driving Academy działa w przeglądarce.</Text><Pressable onPress={()=>go('/driving')}><Text>Otwórz grę →</Text></Pressable></View>;
  if(!ready)return <ActivityIndicator style={{flex:1}}/>;
  if(!uid)return <View style={{flex:1,padding:24,justifyContent:'center',alignItems:'center',gap:12,backgroundColor:'#F7F9FC'}}><Text style={{fontSize:25,color:ink}}>Driving Academy · 0 zł</Text><Text style={{textAlign:'center',maxWidth:550}}>Zaloguj się na darmowe konto TRENERKI, aby zapisywać jazdę i punkty. Nie potrzebujesz subskrypcji ani zakupu.</Text><Pressable onPress={()=>go('/konto?next=driving')} style={{padding:14,backgroundColor:ink,borderRadius:9}}><Text style={{color:'white'}}>Zaloguj się / załóż konto</Text></Pressable><Pressable onPress={()=>go('/academy/driving-academy.html')}><Text>Powrót do opisu kursu</Text></Pressable></View>;
- if(loading)return <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:24,gap:12}}><Text>{status||'Wczytuję Twoją jazdę…'}</Text><Pressable onPress={()=>window.location.reload()}><Text>Odśwież</Text></Pressable></View>;
+ if(loading||loadedUid!==uid)return <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:24,gap:12}}><Text>{status||'Wczytuję Twoją jazdę…'}</Text><Pressable onPress={()=>window.location.reload()}><Text>Odśwież</Text></Pressable></View>;
  const practice=Number(saved.journey?.bank||0)+Number(saved.journey?.roundPoints||0);
  return <div style={{display:'flex',flexDirection:'column',minHeight:0,height:'100dvh',maxHeight:'100dvh',overflow:'hidden',background:'#14212d',color:'#edf3f7',fontFamily:'system-ui,sans-serif'}}>
   <div style={{padding:'4px 7px',borderBottom:'1px solid #40596b',display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',fontSize:13}}>
@@ -86,7 +86,7 @@ export default function DrivingAccount(){
    <span title="Punkty nagród zweryfikowane przez serwer">Nagrody: {balance.toLocaleString('pl-PL')} / 10 000</span>
    <button onClick={save}>Zapisz jazdę</button><button onClick={()=>void changeMode('journey')}>Jazda</button><button onClick={()=>void changeMode('exercises')}>Ćwiczenia</button>
    <a href="/moje-kursy" style={{color:'#f1ce82'}}>Moje kursy</a>
-   <span role="status" title="Punkty treningowe nie są jeszcze wymienialne na kursy." style={{color:'#c2d3df',fontSize:11}}>{status}</span>
+   <span role="status" title="Premie i punkty treningowe nie są jeszcze wymienialne na kursy." style={{color:'#c2d3df',fontSize:11}}>{status}</span>
    {balance>=cost&&<div style={{flexBasis:'100%',display:'flex',gap:6,flexWrap:'wrap'}}><select aria-label="Wybierz darmowy kurs" value={course} onChange={e=>setCourse(e.target.value)}><option value="">Wybierz dowolny płatny kurs</option>{courses.map(c=><option key={c.slug} value={c.slug}>{c.title_pl}</option>)}</select><button disabled={!course||busy} onClick={()=>void redeem()}>Odbierz za 10 000 pkt</button></div>}
   </div>
   <iframe key={uid+'-'+mode} ref={frame} onLoad={restoreFrame} title="Symulator Driving Academy" src={modePath(mode)+'?account=1'} style={{flex:1,minHeight:0,width:'100%',border:0,background:'#14212d'}} allow="fullscreen; web-share; clipboard-write"/>
