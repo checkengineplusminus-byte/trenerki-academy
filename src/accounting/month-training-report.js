@@ -67,7 +67,7 @@ export function monthTrainingReportHTML(rawScenario,state){
   '<table><thead><tr><th>ID</th><th>Data</th><th>Dokument</th><th>Rozpoznanie</th>',
   '<th>Własny dekret Wn/Ma</th></tr></thead><tbody>',rows,'</tbody></table>',
   '<p><small>Wszystkie dane są fikcyjne. Nie wykonano wysyłek do KSeF, JPK, banku ani urzędu.',
-  ' Ten raport potwierdza wykonanie modelowego miesiąca w ramach nauki; nie zastępuje profesjonalnej opinii księgowej ani rozliczenia rzeczywistej firmy.</small></p>',
+  ' Ten raport potwierdza wykonanie modelowego miesiąca w ramach nauki; nie zastępuje opinii księgowego ani rozliczenia rzeczywistej firmy.</small></p>',
   '</body></html>'
  ].join('');
 }
