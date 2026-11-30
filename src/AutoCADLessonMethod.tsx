@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {Pressable,Text,View} from 'react-native';
+import {Image,Linking,Pressable,Text,View} from 'react-native';
 import guide from '../content/autocad-complete-lessons-v3.json';
 import methods from '../content/autocad-methodology-v2.json';
 
@@ -41,6 +41,17 @@ export default function AutoCADLessonMethod({lessonNo,title}:Props){
     </View>)}
    </View>}
   </View>)}
+  {lessonNo===17&&<View testID="autocad-plot-real-screens" style={{gap:14,padding:14,backgroundColor:'#EFF3F8',borderRadius:12}}>
+   <Text style={{fontWeight:'900',color:ink,fontSize:18}}>PLOT — 11 prawdziwych zrzutów z pracy</Text>
+   <Text style={{color:body,lineHeight:23}}>Od pierwszego okna PLOT do czytelnego PDF. Otwórz obraz w pełnej wielkości, aby odczytać szczegóły.</Text>
+   {([["01-single-sheet",510,331,"Wybierz pojedynczy arkusz po Ctrl+P."],["02-plot-dialog",682,539,"Ustawienia początkowe PLOT — dobierz format, obszar i skalę."],["03-scale-warning",443,155,"Ostrzeżenie o różnicy skali adnotacji i wydruku."],["04-black-preview",619,878,"Czarny podgląd z pojedynczą linią — sprawdź zakres i skalę."],["05-white-boxes",501,859,"Podgląd z prostokątami zamiast napisów — sprawdź gotowy PDF."],["06-layers",616,370,"LA — ikony drukarki na warstwach."],["07-active-layer",1907,118,"Wstążka z aktywną warstwą K_ANNOTATION."],["08-dimension",472,329,"Rotated Dimension w Model Space."],["09-pdf-result",546,967,"Poprawny zapisany PDF z widocznymi liczbami."],["10-window-dialog",682,538,"Wybór Window przy następnym wydruku."],["11-window-selection",516,262,"Wskaż przeciwległy narożnik wybranego obszaru."]] as [string,number,number,string][]).map(([file,w,h,caption],i)=><View key={file} style={{gap:6,backgroundColor:'white',padding:10,borderRadius:9}}>
+    <Text style={{fontSize:14,fontWeight:'900',color:ink}}>{i+1}. {caption}</Text>
+    <Pressable accessibilityRole="link" accessibilityLabel={'Otwórz oryginalny zrzut '+(i+1)} onPress={()=>void Linking.openURL('https://trenerki.com/academy/assets/autocad-plot-case/'+file+'.png')}>
+     <Image accessibilityLabel={caption} source={{uri:'https://trenerki.com/academy/assets/autocad-plot-case/'+file+'.png'}} resizeMode="contain" style={{width:'100%',aspectRatio:w/h,maxHeight:620,backgroundColor:'#EFF3F8'}}/>
+     <Text style={{fontWeight:'700',color:green,paddingVertical:8}}>Otwórz w pełnej rozdzielczości ↗</Text>
+    </Pressable>
+   </View>)}
+  </View>}
   <View testID="autocad-result-check" style={{padding:14,backgroundColor:'#EFF3F8',borderRadius:12,gap:7}}>
    <Text style={{fontWeight:'900',fontSize:15,color:ink}}>Przed przejściem dalej</Text>
    <Text style={{fontSize:14,lineHeight:23,color:body}}>Sprawdź wyjaśnienie, przeprowadź zadanie w symulatorze i porównaj wynik z kryteriami z tej lekcji. W przypadku funkcji wymagającej rzeczywistego AutoCAD wykonaj ją w programie producenta, nie przyjmuj, że sam symulator zastępuje to ćwiczenie.</Text>

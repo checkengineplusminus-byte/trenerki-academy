@@ -1,5 +1,5 @@
 import React,{useMemo,useState} from 'react';
-import {Image,Linking,Pressable,Text,TextInput,View} from 'react-native';
+import {Image,Linking,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
 import ref from '../content/autocad-reference-2026.json';
 import supplement from '../content/autocad-source-aliases-2026.json';
 import originalMenu from '../content/autocad-lt-original-menu-2026.json';
@@ -127,7 +127,11 @@ export default function AutoCADReferenceGuide(){
     {currentOriginal&&<View testID="cad-original-menu-atlas" style={{gap:10}}>
      <Text style={{fontSize:17,fontWeight:'900',color:ink}}>AutoCAD LT — {currentOriginal.tab}: funkcje przycisków</Text>
      <Text style={{fontSize:12,lineHeight:19,color:muted}}>{originalMenu.source}</Text>
-     {screenshot&&!imageFailed&&<Image key={screenshot.file} accessibilityLabel={'Oryginalna karta AutoCAD LT: '+currentOriginal.tab} source={{uri:'https://trenerki.com/academy/assets/autocad-lt-menu/'+screenshot.file+'.png'}} onError={()=>setImageFailed(true)} resizeMode="contain" style={{width:'100%',aspectRatio:screenshot.w/screenshot.h,backgroundColor:'#202832',borderRadius:6}}/>}
+     {screenshot&&!imageFailed&&<View style={{gap:7}}>
+     <Text style={{fontSize:12,color:muted}}>Przesuwaj obraz poziomo, aby zobaczyć każdą ikonę w oryginalnym rozmiarze.</Text>
+     <ScrollView horizontal showsHorizontalScrollIndicator style={{backgroundColor:'#202832',borderRadius:6}}><Image key={screenshot.file} accessibilityLabel={'Oryginalna karta AutoCAD LT: '+currentOriginal.tab} source={{uri:'https://trenerki.com/academy/assets/autocad-lt-menu/'+screenshot.file+'.png'}} onError={()=>setImageFailed(true)} resizeMode="contain" style={{width:screenshot.w,height:screenshot.h}}/></ScrollView>
+     <Pressable accessibilityRole="link" onPress={()=>link('https://trenerki.com/academy/assets/autocad-lt-menu/'+screenshot.file+'.png')}><Text style={{color:'#2C587B',fontWeight:'900'}}>Otwórz pełny zrzut ↗</Text></Pressable>
+    </View>}
      <TextInput accessibilityLabel="Szukaj przycisku w karcie AutoCAD" placeholder="Szukaj przycisku, funkcji lub komendy…" value={menuSearch} onChangeText={setMenuSearch} placeholderTextColor="#879988" style={{padding:12,minHeight:46,backgroundColor:'white',borderRadius:9,borderWidth:1,borderColor:'#DCE4ED',color:ink}}/>
      {filteredGroups.map(g=><View key={g.name} style={{backgroundColor:'white',borderRadius:10,padding:12,gap:8}}>
       <Pressable accessibilityRole="button" accessibilityState={{expanded:openGroup===g.name||!!menuSearch.trim()}} onPress={()=>setOpenGroup(v=>v===g.name?'':g.name)}>
