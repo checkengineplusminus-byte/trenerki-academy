@@ -334,3 +334,94 @@ export function auditMonthWorkflow(scenario,state={}){
   reference_integrity:reference.ok?'passed':'blocked',reference_issues:reference.issues,
   legal_review:'pending',real_two_account_e2e:'not_tested',independent_restore:'not_tested'};
 }
+
+/** Verify actual source records in the dedicated fictional month, not just saved quiz attempts. */
+export function auditIntegratedMonth(scenario,state={}){
+ const data=readScenario(scenario),model=readJournalPractice(data);
+ const practice=auditMonthWorkflow(data,state);
+ const period=data.month||'2026-01';
+ const issues=[],records=[];
+ const fail=(doc,code)=>issues.push({doc_id:doc.id,code});
+ const shape=['invoices','bank','journals'].every(k=>Array.isArray(state[k]));
+ const journals=shape?state.journals.filter(j=>j?.status==='posted'&&!j.reversal_of&&!state.journals.some(r=>r?.status==='posted'&&r.reversal_of===j.id)):[];
+ const monthJournals=journals.filter(j=>typeof j.date==='string'&&j.date.slice(0,7)===period);
+ const links=state.scenario_invoice_links_v1?.scenario_id===data.id?state.scenario_invoice_links_v1.links||{}:{};
+ const other=state.scenario_other_sources_v1?.scenario_id===data.id?state.scenario_other_sources_v1.records||{}:{};
+ const invoiceIds=new Set(),journalIds=new Set(),actual={};
+ const signed=(doc)=>doc.amount_pln*100*(doc.kind==='bank_out'?-1:1);
+ const validNote=v=>typeof v==='string'&&v.trim().length>=20&&v.trim().length<=300&&!/[\u0000-\u001f]/.test(v);
+ const validInvoice=(inv,doc)=>{
+  if(!inv||inv.status!=='issued'||inv.kind!==doc.kind||inv.date!==doc.date||
+    inv.gross_cents!==doc.amount_pln*100||inv.net_cents!==inv.gross_cents||inv.tax_cents!==0||
+    !Array.isArray(inv.lines)||!inv.lines.length||inv.lines.length>20)return false;
+  try{
+   let total=0n;
+   for(const l of inv.lines){
+    if(!Number.isSafeInteger(l.qty_milli)||l.qty_milli<=0||l.qty_milli>1000000000||
+       !Number.isSafeInteger(l.unit_cents)||l.unit_cents<0||l.unit_cents>1000000000||
+       !['0','ZW','NP'].includes(l.tax_code))return false;
+    total+=(BigInt(l.qty_milli)*BigInt(l.unit_cents)+500n)/1000n;
+   }
+   return total===BigInt(inv.gross_cents);
+  }catch{return false;}
+ };
+ const findInvoice=id=>shape?state.invoices.filter(x=>x?.id===id):[];
+ if(!shape)issues.push({doc_id:null,code:'workspace_missing'});
+ for(const doc of data.documents){
+  const expected=model.entries[doc.id].lines;
+  const before=issues.length;
+  let candidates=[];
+  if(doc.kind==='bank_in'||doc.kind==='bank_out'){
+   const rows=shape?state.bank.filter(b=>b?.id===doc.id):[];
+   if(rows.length!==1||rows[0].date!==doc.date||rows[0].amount_cents!==signed(doc))fail(doc,'bank_source_mismatch');
+   candidates=journals.filter(j=>j.source_type==='bank'&&j.source_id===doc.id);
+  }else if(doc.kind==='purchase'||doc.kind==='sale'){
+   const id=links[doc.id],rows=findInvoice(id);
+   if(typeof id!=='string'||!id||invoiceIds.has(id)||rows.length!==1||!validInvoice(rows[0],doc))fail(doc,'invoice_source_mismatch');
+   else invoiceIds.add(id);
+   candidates=journals.filter(j=>j.source_type==='invoice'&&j.source_id===id);
+  }else if(doc.kind==='correction'){
+   const original=data.documents.find(d=>d.id===doc.corrects_doc_id&&['purchase','sale'].includes(d.kind));
+   const originalInvoiceId=links[doc.corrects_doc_id];
+   if(!original||findInvoice(originalInvoiceId).length!==1||!validInvoice(findInvoice(originalInvoiceId)[0],original))fail(doc,'correction_original_missing');
+   candidates=journals.filter(j=>j.source_type==='manual'&&j.source_id===doc.id&&j.scenario_correction_ref?.doc_id===doc.id);
+   if(candidates.some(j=>j.scenario_correction_ref.original_doc_id!==doc.corrects_doc_id||j.scenario_correction_ref.original_invoice_id!==originalInvoiceId))fail(doc,'correction_link_mismatch');
+  }else{
+   const record=other[doc.id];
+   const competing=journals.filter(j=>j.source_id===doc.id||j.scenario_other_ref?.doc_id===doc.id);
+   if(!record||record.doc_id!==doc.id||record.kind!==doc.kind||record.date!==doc.date)fail(doc,'other_source_missing');
+   else if(expected.length===0){
+    if(record.mode!=='no_entry'||!validNote(record.note)||competing.length)fail(doc,'no_entry_reason_missing');
+   }else{
+    if(record.mode!=='journal'||typeof record.journal_id!=='string')fail(doc,'other_journal_missing');
+    candidates=journals.filter(j=>j.id===record.journal_id);
+    if(competing.some(j=>j.id!==record.journal_id)||candidates.some(j=>!['manual','invoice'].includes(j.source_type)||j.scenario_correction_ref||(j.source_type==='invoice'&&Object.values(links).includes(j.source_id))))fail(doc,'other_source_reused');
+   }
+  }
+  if(expected.length){
+   const j=candidates[0];
+   if(candidates.length!==1||!j||typeof j.id!=='string'||!j.id||journalIds.has(j.id)||j.date!==doc.date||!Array.isArray(j.lines)){
+    fail(doc,'journal_missing_duplicate_or_wrong_date');
+   }else{
+    const lines=j.lines.map(l=>({account:l.account,debit_cents:l.debit,credit_cents:l.credit}));
+    if(!checkJournalAttempt(data,doc.id,{lines}).correct)fail(doc,'journal_accounts_or_amount_mismatch');
+    else{journalIds.add(j.id);actual[doc.id]={lines,tries:1};}
+   }
+  }else{
+   if(candidates.length)fail(doc,'unexpected_posting');
+   if(issues.length===before)actual[doc.id]={lines:[],tries:1};
+  }
+  records.push({doc_id:doc.id,kind:doc.kind,passed:issues.length===before});
+ }
+ const extra=monthJournals.filter(j=>!journalIds.has(j.id)).length;
+ if(extra)issues.push({doc_id:null,code:'unrelated_month_postings',count:extra});
+ if(monthJournals.length!==journalIds.size)issues.push({doc_id:null,code:'month_journal_count_mismatch'});
+ const bankDocs=data.documents.filter(d=>['bank_in','bank_out'].includes(d.kind));
+ const monthBank=shape?state.bank.filter(b=>typeof b?.date==='string'&&b.date.slice(0,7)===period):[];
+ if(monthBank.length!==bankDocs.length||monthBank.some(b=>!bankDocs.some(d=>d.id===b.id)))issues.push({doc_id:null,code:'unrelated_month_bank_rows'});
+ const closing=journalClosingPreview(data,actual);
+ return {complete:practice.training_consistent&&issues.length===0&&closing.model_reconciled,
+  practice_complete:practice.training_consistent,documents_verified:records.filter(r=>r.passed).length,documents_total:records.length,
+  postings_verified:journalIds.size,postings_total:data.documents.filter(d=>model.entries[d.id].lines.length>0).length,
+  issues,records,closing};
+}
