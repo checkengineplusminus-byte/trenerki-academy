@@ -65,6 +65,26 @@ const overspeed=E.fresh(B);for(let i=0;i<30;i++)E.R.assess(overspeed,76,50,.025)
 assert.ok(!html.includes('id="spawn"')&&html.includes('id="clock"')&&html.includes("100dvh")&&html.includes('id="fuel"')&&html.includes('id="speed"')&&html.includes('id="points"'));
 assert.ok(html.includes('g.bank+=200')&&html.includes('if(!shared)')&&html.includes('snapshot:checkpoint'));
 assert.ok(!/overpass|openstreetmap|driving-map-packs|api\/driving-map/i.test(html));
+
+// Autonomous local traffic and fixed public transport services.
+const life=E.fresh(B);for(let i=0;i<200;i++)E.advanceWorld(life,.05);
+assert.ok(Math.abs(life.worldT-10)<1e-8);assert.equal(life.dist,0);assert.equal(life.fuel,50);
+assert.ok(life.traffic.some(n=>n.kind==="cycle")&&life.traffic.some(n=>n.kind==="pirate"));
+assert.ok(life.traffic.some(n=>n.kind==="bus"));
+assert.ok(E.walkersNear(life).length>0);
+assert.equal(E.busRoutes.length,24);assert.equal(E.busStops.length,120);assert.equal(E.tramLines.length,12);assert.equal(E.tramCrossings.length,84);
+for(const route of E.busRoutes)assert.ok(route.legs.every((l,i)=>E.direct(E.roads[l.road],l.dir).to===E.direct(E.roads[route.legs[(i+1)%route.legs.length].road],route.legs[(i+1)%route.legs.length].dir).from));
+for(const line of E.tramLines){const a=E.tramAt(line,0),b=E.tramAt(line,45);assert.ok(a&&b);assert.ok(Math.abs(a.y-b.y)>1||a.dir!==b.dir);assert.ok(line.legs.every(l=>l.dwell>=10&&l.run>0));}
+const bus=E.busAt(E.busRoutes[0],90);assert.equal(bus.kind,"bus");assert.ok(E.roads[bus.road]);
+const passRoad=E.roads.find(r=>!r.oneway&&!r.urban&&r.len>500&&E.passZone(r,1,150));
+assert.ok(passRoad);
+function passGame(withOncoming=false){const q=E.fresh(B),p=E.lane(passRoad,1,150,-2.25);q.x=p.x;q.y=p.y;q.a=E.direct(passRoad,1).a;q.v=15;q.signal=-1;
+ q.traffic=[{id:"slow",kind:"cycle",road:passRoad.id,dir:1,d:170,v:4,wait:0,color:"#789"}];if(withOncoming)q.traffic.push({id:"oncoming",kind:"car",road:passRoad.id,dir:-1,d:passRoad.len-180,v:15,wait:0,color:"#789"});return q;}
+const allowed=passGame();for(let i=0;i<20;i++)E.playerPass(allowed,E.locate(allowed.x,allowed.y,allowed.a),.05);assert.ok(allowed.pass);assert.equal(allowed.score,100);
+const unsafe=passGame(true);for(let i=0;i<20;i++)E.playerPass(unsafe,E.locate(unsafe.x,unsafe.y,unsafe.a),.05);assert.ok(!unsafe.pass);assert.ok(unsafe.score<100);
+const closeCycle=passGame();const cp=E.lane(passRoad,1,170,2.7);closeCycle.x=cp.x;closeCycle.y=cp.y;E.playerPass(closeCycle,E.locate(closeCycle.x,closeCycle.y,closeCycle.a),.05);assert.ok(closeCycle.events.some(e=>e.msg.includes("1 m")));
+console.log("PASS: autonomous clock, pedestrians, cyclists, speeding drivers, public transport route connectivity and safe/unsafe overtaking.");
+
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script);
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
