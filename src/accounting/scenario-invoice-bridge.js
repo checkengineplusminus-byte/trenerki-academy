@@ -21,6 +21,12 @@ const matchesSource=(invoice,doc,scenario)=>{
    amounts.net_cents===invoice.net_cents&&amounts.tax_cents===invoice.tax_cents&&(!preliminaryModel(scenario)||amounts.tax_cents===0);
  }catch{return false;}
 };
+// A saved link is not proof of an unambiguous invoice identity.
+function uniqueInvoice(state,id){
+ if(typeof id!=='string'||!id.trim()||!Array.isArray(state?.invoices))return null;
+ const rows=state.invoices.filter(i=>i?.id===id);
+ return rows.length===1?rows[0]:null;
+}
 function validateLinkState(state,scenario){
  const candidate=state?.scenario_invoice_links_v1;
  if(candidate==null)return {};
@@ -34,7 +40,7 @@ export function withScenarioInvoiceLink(state,rawScenario,docId,invoiceId){
  if(!Array.isArray(state?.invoices)||!Array.isArray(state?.journals))throw new Error('Otwórz kompletne, własne biuro.');
  const doc=scenario.documents.find(d=>d.id===docId&&supported(d));
  if(!doc)throw new Error('Wybierz fakturę zakupu albo sprzedaży z D01–D36.');
- const invoice=state.invoices.find(i=>i?.id===invoiceId);
+ const invoice=uniqueInvoice(state,invoiceId);
  if(!matchesSource(invoice,doc,scenario))throw new Error('Dokument musi być wystawiony, z właściwym rodzajem, datą oraz kwotą BRUTTO równą modelowemu dowodowi Dxx. Nie dobieramy tu automatycznie VAT.');
  const previous=validateLinkState(state,scenario);
  if(Object.entries(previous).some(([other,id])=>other!==docId&&id===invoiceId))
@@ -50,15 +56,35 @@ function modelLines(scenario,doc){
  if(!Array.isArray(lines)||!lines.length)throw new Error('Brak zweryfikowanego wzorca modelowego.');
  return lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}));
 }
+// The protected January model explicitly settles the advance D11 in D13.
+// Derive the amount and accounts from the private manifest, not from public fixtures.
+function advanceEvidence(state,scenario,doc){
+ if(!preliminaryModel(scenario)||doc.id!=='D13'||doc.kind!=='sale')return true;
+ const finalLines=modelLines(scenario,doc);
+ const used=finalLines.filter(l=>l.account==='840').reduce((sum,l)=>sum+l.debit-l.credit,0);
+ if(used<=0)return true;
+ const advance=scenario.documents.find(d=>d.id==='D11'&&d.kind==='bank_in');
+ if(!advance||advance.date>doc.date||advance.amount_pln*100!==used)return false;
+ const expected=readJournalPractice(scenario).entries[advance.id]?.lines;
+ if(!Array.isArray(expected))return false;
+ const advanceLines=expected.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}));
+ const credit=advanceLines.filter(l=>l.account==='840').reduce((sum,l)=>sum+l.credit-l.debit,0);
+ if(credit!==used)return false;
+ const rows=Array.isArray(state?.bank)?state.bank.filter(b=>b?.id===advance.id):[];
+ const entries=Array.isArray(state?.journals)?livePostings(state).filter(j=>j.source_type==='bank'&&j.source_id===advance.id):[];
+ return rows.length===1&&rows[0].date===advance.date&&rows[0].amount_cents===used&&
+  entries.length===1&&entries[0].date===advance.date&&sig(entries[0].lines)===sig(advanceLines);
+}
 export function scenarioInvoiceModelLines(state,rawScenario,invoice,entry=null){
  if(!rawScenario)return null;
  try{
   const scenario=readScenario(rawScenario);
-  if(!preliminaryModel(scenario))return null;
+  if(!preliminaryModel(scenario)||!uniqueInvoice(state,invoice.id))return null;
   const links=validateLinkState(state,scenario);
   const docs=scenario.documents.filter(d=>supported(d)&&links[d.id]===invoice.id);
   if(docs.length!==1||!matchesSource(invoice,docs[0],scenario))return null;
   if(entry&&entry.date!==docs[0].date)return null;
+  if(!advanceEvidence(state,scenario,docs[0]))return null;
   return modelLines(scenario,docs[0]);
  }catch{return null;}
 }
@@ -66,7 +92,7 @@ export function withScenarioInvoicePosting(state,rawScenario,docId){
  const scenario=readScenario(rawScenario),doc=scenario.documents.find(d=>d.id===docId&&supported(d));
  if(!preliminaryModel(scenario)||!doc||!Array.isArray(state?.invoices)||!Array.isArray(state?.journals))
   throw new Error('Wybierz źródło faktury z chronionego modelu D01–D36.');
- const invoiceId=validateLinkState(state,scenario)[doc.id],invoice=state.invoices.find(i=>i.id===invoiceId);
+ const invoiceId=validateLinkState(state,scenario)[doc.id],invoice=uniqueInvoice(state,invoiceId);
  if(!matchesSource(invoice,doc,scenario))throw new Error('Najpierw powiąż zgodną fakturę modelową. W tym miesiącu nie rozliczamy VAT.');
  const attempt=readJournalAttempts(state,scenario)[doc.id];
  if(!checkScenarioAnswer(doc,readScenarioAnswers(state)[doc.id]).correct||
@@ -76,6 +102,7 @@ export function withScenarioInvoicePosting(state,rawScenario,docId){
   throw new Error('Faktura ma już aktywny dekret. Sprawdź go lub wykonaj storno; nie księguj dwa razy.');
  const lines=attempt.lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}));
  if(sig(lines)!==sig(modelLines(scenario,doc)))throw new Error('Dekret nie odpowiada modelowi.');
+ if(!advanceEvidence(state,scenario,doc))throw new Error('Najpierw zaimportuj i prawidłowo zaksięguj zaliczkę D11; faktura D13 rozlicza tę zaliczkę.');
  let n=1;while(state.journals.some(j=>j.id==='SC_INV_'+doc.id+'_'+n))n++;
  const journal={id:'SC_INV_'+doc.id+'_'+n,date:doc.date,status:'posted',source_type:'invoice',source_id:invoiceId,
   memo:'Model D01–D36 '+doc.id+' — własna poprawna dekretacja',scenario_invoice_ref:{doc_id:doc.id},lines};
@@ -92,7 +119,7 @@ export function inspectScenarioInvoiceBridge(state,rawScenario,period=null){
   posted=Array.isArray(state?.journals)?livePostings(state):[];
  const issues=[],verified_doc_ids=[],seenInvoices=new Set();
  for(const doc of docs){
-  const id=links[doc.id],inv=invoices.find(i=>i?.id===id);
+  const id=links[doc.id],inv=uniqueInvoice({invoices},id);
   if(typeof id!=='string'||!id||!matchesSource(inv,doc,scenario)||periodOf(doc.date)!==period){
    issues.push({code:'scenario_invoice_source_not_linked_or_mismatch',invoice:doc.id});continue;
   }
@@ -115,6 +142,9 @@ export function inspectScenarioInvoiceBridge(state,rawScenario,period=null){
   }catch{expected=null;}
   if(!expected||sig(expected)!==sig(journals[0].lines)){
    issues.push({code:'scenario_invoice_posting_accounts_or_amount_mismatch',invoice:doc.id});continue;
+  }
+  if(!advanceEvidence(state,scenario,doc)){
+   issues.push({code:'scenario_invoice_advance_source_missing_or_mismatch',invoice:doc.id});continue;
   }
   verified_doc_ids.push(doc.id);
  }
