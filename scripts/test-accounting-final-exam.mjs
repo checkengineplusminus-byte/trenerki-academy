@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {accountingExamReadiness,accountingExamBank,accountingAssessmentBank} from '../supabase/functions/ta-exam/accounting.mjs';
 import {examPhaseChoices} from '../supabase/functions/ta-exam/course-bank.mjs';
-import {SCENARIO_ID,withScenarioAnswer,withBankExercise,withJournalAttempt} from '../src/accounting/simulator-core.js';
+import {SCENARIO_ID,withScenarioAnswer,withBankExercise,withJournalAttempt,auditIntegratedMonth} from '../src/accounting/simulator-core.js';
 
 // Invented zero-activity training month, without any paid lesson content.
 const documents=Array.from({length:36},(_,index)=>({
@@ -103,4 +103,34 @@ test('Independent assessment covers ten sections, 138 unique prompts and 30 fina
  const h=[{lesson_no:2},{lesson_no:12}];
  assert(examPhaseChoices('ksiegowosc-od-podstaw',bank,h,'practice').every(q=>q.lesson_no>=20));
  for(const phase of ['final','extra'])assert(examPhaseChoices('ksiegowosc-od-podstaw',bank,[],phase).every(q=>q.advanced));
+});
+
+test('The actual model requires a source-reconciled ledger, not just answers to the 36 questions',()=>{
+ const canonical=structuredClone(scenario);
+ canonical.month='2026-01';canonical.tax_model='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending';
+ const doc=canonical.documents[0];doc.kind='bank_in';doc.amount_pln=100;
+ const lines=[{account:'130',debit_cents:10000,credit_cents:0},{account:'800',debit_cents:0,credit_cents:10000}];
+ canonical.journal_practice_v1.entries[doc.id].lines=lines;
+ canonical.journal_practice_v1.reconciliation.bank=100;
+ let own={schema_version:1,invoices:[],bank:[],journals:[],matches:[]};
+ for(const d of canonical.documents){
+  own=withScenarioAnswer(own,canonical,d.id,d.kind);
+  own=withJournalAttempt(own,canonical,d.id,canonical.journal_practice_v1.entries[d.id].lines);
+ }
+ own=withBankExercise(own,canonical,{bank_in_cents:10000,bank_out_cents:0,bank_net_cents:10000});
+ const course=structuredClone(materials);course[95].material.scenario=canonical;
+ assert.equal(auditIntegratedMonth(canonical,own).complete,false);
+ assert.equal(ready(course,answers,homeworks,[{state:own}]).ready,false);
+ own.bank=[{id:doc.id,date:doc.date,amount_cents:10000,description:'Fikcyjna wpłata'}];
+ own.journals=[{id:'J1',status:'posted',source_type:'bank',source_id:doc.id,date:doc.date,lines:lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}))}];
+ own.scenario_other_sources_v1={scenario_id:canonical.id,records:Object.fromEntries(canonical.documents.slice(1).map(d=>[d.id,{doc_id:d.id,kind:d.kind,date:d.date,mode:'no_entry',note:'Fikcyjne uzasadnienie braku nowego zapisu.'}]))};
+ const full=auditIntegratedMonth(canonical,own);
+ assert.equal(full.complete,true);assert.equal(full.documents_verified,36);
+ assert.equal(ready(course,answers,homeworks,[{state:own}]).ready,true);
+ const duplicate=structuredClone(own);duplicate.journals.push({...duplicate.journals[0],id:'J2'});
+ assert.equal(auditIntegratedMonth(canonical,duplicate).complete,false);
+ const missing=structuredClone(own);delete missing.scenario_other_sources_v1.records.D36;
+ assert.equal(auditIntegratedMonth(canonical,missing).complete,false);
+ const wrong=structuredClone(own);wrong.journals[0].date='2026-01-16';
+ assert.equal(auditIntegratedMonth(canonical,wrong).complete,false);
 });
