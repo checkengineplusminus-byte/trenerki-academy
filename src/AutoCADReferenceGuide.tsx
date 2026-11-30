@@ -1,7 +1,8 @@
 import React,{useMemo,useState} from 'react';
-import {Linking,Pressable,Text,TextInput,View} from 'react-native';
+import {Image,Linking,Pressable,Text,TextInput,View} from 'react-native';
 import ref from '../content/autocad-reference-2026.json';
 import supplement from '../content/autocad-source-aliases-2026.json';
+import originalMenu from '../content/autocad-lt-original-menu-2026.json';
 
 type Tab='steps'|'menu'|'commands'|'aliases'|'keys';
 type RecordItem={command:string;alias?:string;category:string;label:string;purpose:string;lab:boolean;sourceDescription?:string;note?:string};
@@ -19,6 +20,7 @@ const allCommands:RecordItem[]=[
  ...added.map(item=>({command:item.command,alias:item.alias,category:item.category,label:item.label,
   purpose:item.explanationPL,lab:false,sourceDescription:item.sourceDescription,note:item.note})),
 ];
+const screenshotSizes:Record<string,{file:string;w:number;h:number}>={Home:{file:'home',w:1649,h:121},Insert:{file:'insert',w:1462,h:100},Parametric:{file:'parametric',w:443,h:113},View:{file:'view',w:1206,h:111},Manage:{file:'manage',w:571,h:118},Output:{file:'output',w:603,h:146},Collaborate:{file:'collaborate',w:558,h:140},'Status Bar':{file:'status-bar',w:618,h:29}};
 const old=new Set(ref.shortcuts.map(row=>row.keys.toUpperCase().replace(/\s/g,'')));
 const allKeys=[
  ...ref.shortcuts.map(row=>({...row,description:row.purpose,source:'atlas'})),
@@ -56,6 +58,7 @@ const action=(label:string,onPress:()=>void,selected=false)=><Pressable key={lab
 export default function AutoCADReferenceGuide(){
  const [open,setOpen]=useState(false),[tab,setTab]=useState<Tab>('steps');
  const [guideId,setGuideId]=useState('select'),[menu,setMenu]=useState(0);
+ const [menuSearch,setMenuSearch]=useState(''),[openGroup,setOpenGroup]=useState(''),[imageFailed,setImageFailed]=useState(false),[scaleAnswer,setScaleAnswer]=useState<number|null>(null);
  const [query,setQuery]=useState(''),[category,setCategory]=useState('Wszystkie'),[visible,setVisible]=useState(24);
  const [details,setDetails]=useState(''),[shortcutsQuery,setShortcutsQuery]=useState('');
  const categories=useMemo(()=>['Wszystkie',...new Set(allCommands.map(cmd=>cmd.category))],[]);
@@ -67,6 +70,9 @@ export default function AutoCADReferenceGuide(){
  const keys=useMemo(()=>{const q=shortcutsQuery.trim().toUpperCase();
   return allKeys.filter(row=>!q||row.keys.toUpperCase().includes(q)||row.purpose.toUpperCase().includes(q));},[shortcutsQuery]);
  const guide=ref.walkthroughs.find(x=>x.id===guideId)||ref.walkthroughs[0],info=ref.tabs[menu];
+ const currentOriginal=originalMenu.tabs.find(t=>info.name.endsWith('/ '+t.tab));
+ const screenshot=currentOriginal?screenshotSizes[currentOriginal.tab]:undefined;
+ const filteredGroups=currentOriginal?.groups.map(g=>({...g,buttons:g.buttons.filter(b=>[g.name,b.name,b.command,b.description].some(v=>v.toLocaleLowerCase('pl').includes(menuSearch.trim().toLocaleLowerCase('pl'))))})).filter(g=>g.buttons.length>0)??[];
  const link=(url:string)=>void Linking.openURL(url);
  const detailCard=(item:RecordItem)=>{
   const expanded=details===item.command,ex=detailFor(item);
@@ -111,13 +117,38 @@ export default function AutoCADReferenceGuide(){
    </View>}
    {tab==='menu'&&<View style={{gap:12}}>
     <Text style={{fontSize:17,fontWeight:'900',color:ink}}>Mapa wstążki i menu AutoCAD</Text>
-    <View style={{flexDirection:'row',gap:7,flexWrap:'wrap'}}>{ref.tabs.map((x,i)=>action(x.name,()=>setMenu(i),i===menu))}</View>
+    <View style={{flexDirection:'row',gap:7,flexWrap:'wrap'}}>{ref.tabs.map((x,i)=>action(x.name,()=>{setMenu(i);setOpenGroup('');setMenuSearch('');setImageFailed(false);},i===menu))}</View>
     <View testID="autocad-menu-detail" style={{padding:15,backgroundColor:'white',borderRadius:11,gap:9}}>
      <Text style={{color:ink,fontWeight:'900'}}>{info.name}</Text>
      <Text style={{color:muted,lineHeight:22}}>{info.purpose}</Text>
      <Text style={{color:ink,fontWeight:'900'}}>Panele</Text><Text style={{color:muted,lineHeight:22}}>{info.panels}</Text>
      <Text style={{color:ink,fontWeight:'900'}}>Przykład</Text><Text style={{color:muted,lineHeight:22}}>{info.exercise}</Text>
     </View>
+    {currentOriginal&&<View testID="cad-original-menu-atlas" style={{gap:10}}>
+     <Text style={{fontSize:17,fontWeight:'900',color:ink}}>AutoCAD LT — {currentOriginal.tab}: funkcje przycisków</Text>
+     <Text style={{fontSize:12,lineHeight:19,color:muted}}>{originalMenu.source}</Text>
+     {screenshot&&!imageFailed&&<Image key={screenshot.file} accessibilityLabel={'Oryginalna karta AutoCAD LT: '+currentOriginal.tab} source={{uri:'https://trenerki.com/academy/assets/autocad-lt-menu/'+screenshot.file+'.png'}} onError={()=>setImageFailed(true)} resizeMode="contain" style={{width:'100%',aspectRatio:screenshot.w/screenshot.h,backgroundColor:'#202832',borderRadius:6}}/>}
+     <TextInput accessibilityLabel="Szukaj przycisku w karcie AutoCAD" placeholder="Szukaj przycisku, funkcji lub komendy…" value={menuSearch} onChangeText={setMenuSearch} placeholderTextColor="#879988" style={{padding:12,minHeight:46,backgroundColor:'white',borderRadius:9,borderWidth:1,borderColor:'#DCE4ED',color:ink}}/>
+     {filteredGroups.map(g=><View key={g.name} style={{backgroundColor:'white',borderRadius:10,padding:12,gap:8}}>
+      <Pressable accessibilityRole="button" accessibilityState={{expanded:openGroup===g.name||!!menuSearch.trim()}} onPress={()=>setOpenGroup(v=>v===g.name?'':g.name)}>
+       <Text style={{fontSize:15,fontWeight:'900',color:ink}}>{g.name} · {g.buttons.length} funkcji {openGroup===g.name||menuSearch.trim()?'↑':'↓'}</Text>
+      </Pressable>
+      {(openGroup===g.name||!!menuSearch.trim())&&g.buttons.map(b=><View key={b.name} style={{paddingVertical:9,borderTopWidth:1,borderColor:'#DCE4ED',gap:4}}>
+       <Text style={{fontWeight:'900',fontSize:15,color:ink}}>{b.name}</Text>
+       <Text style={{fontWeight:'700',fontSize:12,color:'#2C587B'}}>{b.command}</Text>
+       <Text style={{color:muted,fontSize:14,lineHeight:22}}>{b.description}</Text>
+      </View>)}
+     </View>)}
+     {!filteredGroups.length&&<Text style={{color:muted}}>Brak wyników. Spróbuj innego hasła.</Text>}
+    </View>}
+    {currentOriginal&&['Status Bar','Annotate','Home'].includes(currentOriginal.tab)&&<View testID="cad-annotation-scale-tip" style={{backgroundColor:'white',borderRadius:12,padding:15,gap:9}}>
+     <Text style={{fontSize:17,fontWeight:'900',color:ink}}>{originalMenu.scale.heading}</Text>
+     {originalMenu.scale.steps.map((step,i)=><Text key={i} style={{color:muted,lineHeight:24}}>{i+1}. {step}</Text>)}
+     <Text style={{fontWeight:'900',color:ink}}>Minićwiczenie: napis annotative jest za duży w modelu (1:50). Którą skalę wypróbujesz najpierw?</Text>
+     <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>{[25,50,100].map(n=>action('1:'+n,()=>setScaleAnswer(n),scaleAnswer===n))}</View>
+     {scaleAnswer!==null&&<Text accessibilityLiveRegion="polite" style={{color:ink,lineHeight:22}}>{scaleAnswer===25?'Dobrze. Dla tekstu 2,5 mm wysokość reprezentacji w modelu spada z 125 do 62,5 mm, jeśli skala jest przypisana.':'Spróbuj 1:25. Większy mianownik skali oznacza większą wysokość reprezentacji w modelu przy stałej wysokości na papierze.'}</Text>}
+     <Pressable accessibilityRole="link" onPress={()=>link(originalMenu.scale.source)}><Text style={{color:'#2C587B',fontWeight:'900'}}>Dokumentacja Autodesk: skala adnotacji ↗</Text></Pressable>
+    </View>}
    </View>}
    {(tab==='commands'||tab==='aliases')&&<View style={{gap:12}}>
     <TextInput accessibilityLabel="Szukaj komendy AutoCAD" value={query} onChangeText={v=>{setQuery(v);setVisible(24);setDetails('');}}
