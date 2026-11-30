@@ -29,7 +29,7 @@ const fakeFetch=async(url)=>{
  return {ok:true,json:async()=>p.endsWith("/search")?[{display_name:"Kraków",lat,lon}]:fixture()};
 };
 class FakeURL{constructor(path,base){this.protocol="https:";this.pathname=path.startsWith("/")?path:base.pathname+path;this.searchParams={set(){}}}}
-const source=pure+"\nreturn "+script.slice(start+1).replace("reset();void showPacks();requestAnimationFrame(frame);","reset();return {get:()=>({state,net,stream,loaded,origin,activePack}),maybeStream,nextRoad,reset,nearStation,tick,render,staticSearch,staticRoads,showPacks,cityMatches};");
+const source=pure+"\nreturn "+script.slice(start+1).replace(" requestAnimationFrame(frame);\n})();"," return {get:()=>({state,net,stream,loaded,origin,activePack,bank}),maybeStream,nextRoad,reset,nearStation,tick,render,staticSearch,staticRoads,showPacks,cityMatches,saveAccount,restoreAccount};\n})();");
 const app=new Function("document","window","location","fetch","matchMedia","requestAnimationFrame","URL","AbortSignal",source)(doc,{addEventListener(){}},{href:"https://example.invalid/academy/driving-poland.html"},fakeFetch,()=>({matches:true}),()=>{},FakeURL,{timeout:()=>undefined});
 doc.getElementById("query").value="Krakow";await doc.getElementById("search").onclick();assert.equal(doc.getElementById("found").hidden,true,doc.getElementById("status").textContent);
 assert.ok(app.get().stream,doc.getElementById("status").textContent);assert.equal(app.get().state.e.t.name,"Synthetic test street");
