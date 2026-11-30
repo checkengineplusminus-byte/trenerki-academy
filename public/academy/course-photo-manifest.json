@@ -11,9 +11,11 @@
     },
     "ciesla-przygotowanie-czeladnicze": {
       "file": "ciesla-przygotowanie-czeladnicze.webp",
-      "alt": "Plansza przedmiotowa. Więźba oraz cyrkiel.",
+      "alt": "Warsztat cieśli z drewnianą więźbą dachową, narzędziami i materiałami",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "brygadzista": {
       "file": "brygadzista.webp",
