@@ -48,7 +48,7 @@ for(const [engine,width,height,touch] of profiles){
    state.creditCalls++;return reply({ok:true,available_grosze:0});
   }
   if(table==='ta-create-checkout'){
-   state.checkoutCalls++;assert.equal(req.postDataJSON().course_slug,accounting);
+   state.checkoutCalls++;assert.equal(req.postDataJSON().course_slug,other);
    return reply({error:'payments_not_configured'},503);
   }
   if(table==='ta-academy')return reply({ok:true,is_admin:false});
@@ -99,8 +99,13 @@ for(const [engine,width,height,touch] of profiles){
   assert.equal(state.checkoutCalls,0);
   state.slug=other;await page.goto(origin+'/kup?course='+other);await page.getByText('Cena katalogowa:',{exact:false}).waitFor();await menu();
   assert.equal(await page.getByTestId('course-release-notice').count(),0,'Do not mislabel unrelated courses as provisional');
-  assert.deepEqual(errors,[]);assert.equal(state.checkoutCalls,0);checks++;
-  console.log('✓ '+engine+' '+width+'×'+height+': shared menu, unique search, paid offer, working mini-lesson, release notice before payment and safe payment error');
+  const pay=page.getByRole('button',{name:'Przejdź do płatności Stripe →',exact:true});assert.equal(await pay.isEnabled(),false);
+  const consent=page.getByRole('checkbox');assert.equal(await consent.count(),2);
+  await consent.nth(0).click();await consent.nth(1).click();assert(await pay.isEnabled());
+  await pay.click();await page.getByRole('alert').waitFor();
+  const message=await page.getByRole('alert').innerText();assert.match(message,/Nie pobrano pieniędzy/);assert.doesNotMatch(message,/konfiguracj|cztery|LIVE|klucz/);
+  assert.deepEqual(errors,[]);assert.equal(state.checkoutCalls,1);checks++;
+  console.log('✓ '+engine+' '+width+'×'+height+': shared menu, unique search, paused accounting sale, working mini-lesson, normal other-course checkout and safe payment error');
  }catch(error){console.error(engine,width,page.url());console.error(await page.evaluate(()=>[...document.querySelectorAll('body *')].filter(el=>el.getBoundingClientRect().right>innerWidth+3).slice(0,12).map(el=>({tag:el.tagName,class:el.className,right:el.getBoundingClientRect().right}))));await page.screenshot({path:'/tmp/trenerki-public-release-'+engine+'-'+width+'-error.png',fullPage:true}).catch(()=>{});throw error;}
  finally{await context.close();await browser.close();}
 }
