@@ -8,7 +8,7 @@ import {prepareLabInvoice,identityInvoiceHTML} from './identity-core.js';
 import {inspectWorkspaceBackup} from './backup-recovery.js';
 import {monthTrainingReportHTML} from './month-training-report.js';
 import {auditCompanyLifecycle} from './lifecycle-audit.js';
-import {taxCloseTrainingAudit,taxCloseTrainingReportHTML} from './tax-close-training.js';
+import {taxCloseTrainingAudit,taxCloseTrainingReportHTML,withScenarioBankPosting,inspectScenarioBankBridge} from './tax-close-training.js';
 import {FINAL_PRACTICE_QUESTIONS,readFinalPractice,withFinalPracticeAnswers,gradeFinalPractice} from './final-practice.js';
 import {inspectScenarioInvoiceBridge,withScenarioInvoiceLink} from './scenario-invoice-bridge.js';
 import {inspectScenarioCorrectionBridge,withScenarioCorrectionJournal} from './scenario-correction-bridge.js';
@@ -573,6 +573,28 @@ export function mountLab(root,db,initialTab='start'){
    '</section>';
  }
 
+ function bankBridgeCard(){
+  if(!scenario||!ws)return '';
+  const docs=scenario.documents.filter(d=>['bank_in','bank_out'].includes(d.kind));
+  if(!docs.length)return '';
+  const review=inspectScenarioBankBridge(ws.state,scenario,scenario.month||'2026-01');
+  const attempts=readJournalAttempts(ws.state,scenario),answers=readScenarioAnswers(ws.state);
+  const rows=docs.map(d=>{
+   const expected=(d.kind==='bank_in'?1:-1)*d.amount_pln*100;
+   const imported=ws.state.bank.filter(b=>b.id===d.id&&b.date===d.date&&b.amount_cents===expected).length===1;
+   const solved=checkScenarioAnswer(d,answers[d.id]).correct&&checkJournalAttempt(scenario,d.id,attempts[d.id]).correct;
+   const active=ws.state.journals.some(j=>j.status==='posted'&&!j.reversal_of&&j.source_type==='bank'&&j.source_id===d.id&&!ws.state.journals.some(r=>r.status==='posted'&&r.reversal_of===j.id));
+   const verified=!review.issues.some(i=>i.invoice===d.id)&&review.status!=='not_tested';
+   return '<tr><td>'+e(d.id+' · '+d.title)+'</td><td>'+money(expected)+'</td><td>'+
+    e(verified?'Zgodny dekret':active?'Sprawdź zapis w dzienniku':!imported?'Zaimportuj CSV':!solved?'Rozwiąż klasyfikację i dekretację':'Gotowy do przeniesienia')+'</td><td>'+
+    (imported&&solved&&!active?button('sim-bank-post','Przenieś własny dekret '+d.id,d.id):'—')+'</td></tr>';
+  });
+  return '<section class="card"><span class="pill">MOST D01–D36 · BANK</span><h2>Przenieś własne, sprawdzone dekrety bankowe</h2>'+
+    '<p>Po zaimportowaniu wyciągu i samodzielnym rozwiązaniu dokumentu możesz przenieść swój poprawny zapis Wn/Ma do dziennika. Nie tworzymy faktur ani rozrachunków automatycznie.</p>'+
+    '<p class="notice">Zgodne źródła: '+review.matched+'/'+review.total+'</p>'+
+    table(['Dowód','Kwota','Stan','Działanie'],rows)+
+    '<div class="actions">'+button('tab','Otwórz import CSV','bank')+button('tab','Otwórz dziennik','journal')+'</div></section>';
+ }
  function invoiceBridgeCard(){
   if(!scenario||!ws)return '';
   const docs=scenario.documents.filter(d=>d.kind==='purchase'||d.kind==='sale');
@@ -662,9 +684,9 @@ export function mountLab(root,db,initialTab='start'){
    '</section>';
  }
  function render(){if(disposed)return;
-  root.innerHTML=`<style>${css+appCss}</style><div class="tlab"><main><div class="labCrumbs"><a href="/program-ksiegowosci">← Program nauki</a><a href="/moje-kursy">Moje kursy</a><a href="/formularze-ksiegowego">📄 Formularze urzędowe</a></div><header class="appHero"><span class="eyebrow">TRENERKI · TWOJA PRACOWNIA</span><h1>🏢 Moje biuro księgowe</h1><p>Wybierz kafelek, wykonaj jedno zadanie i sprawdź wynik z Anielką. Wszystko zapisujesz na fikcyjnej firmie.</p></header><div class="status" role="status" aria-live="polite">${e(busy?'Trwa zapis lub odczyt…':status)}</div>${error?`<div class="error" role="alert">${e(error)}</div>`:''}${localWarning?`<p class="error">${e(localWarning)}</p>`:''}${conflictNotice()}${!user?'<section class="card"><a href="/konto">Zaloguj się do swojego konta</a></section>':`<section class="card"><div class="row"><div><label for="workspace">Twoje firmy</label><select id="workspace" ${busy?'disabled':''}><option value="">Wybierz biuro</option>${workspaces.map(w=>`<option value="${e(w.id)}" ${ws?.id===w.id?'selected':''}>${e(w.name)} · zapis ${w.version}</option>`).join('')}</select></div><div><label for="new-name">Nowa fikcyjna firma</label><input id="new-name" maxlength="100" placeholder="Np. Studio Przykład" ${!canWrite||busy?'disabled':''}></div><div>${button('create','Utwórz biuro','','primary')}</div></div>${ws?`<div class="actions">${button('refresh','Pobierz najnowszy zapis')}${button('export','Pobierz kopię swojej bazy')}</div>`:''}</section>${recoveryPanel()}${ws?`<div class="labChoose"><h2>Wybierz stanowisko</h2><span class="muted">Przewiń kafelki w bok →</span></div><nav class="labTileNav" aria-label="Działy pracowni">${Object.entries(tabs).map(([id,title],i)=>'<button type="button" class="labTile '+(tab===id?'active':'')+'" aria-pressed="'+(tab===id)+'" data-action="tab" data-id="'+e(id)+'"><span class="labTileIcon">'+tabMeta[id].icon+'</span><span class="labTileTitle">'+e(tabMeta[id].short)+'</span><span class="labTileNum">'+String(i+1).padStart(2,'0')+' / 10</span></button>').join('')}</nav><div class="labActiveTop" data-lab-current><div><h2>${tabMeta[tab].icon} ${e(tabMeta[tab].short)}</h2><p>${e(tabMeta[tab].note)}</p></div><button type="button" data-action="coach-open" class="primary">💬 Anielka</button></div><div class="labQuickHelp">${(quickCoaching[tab]||[]).map((q,i)=>button('coach-question','💡 '+(i+1)+'. '+q,String(i))).join('')}</div><div class="labWorkspace">${({start,simulator:()=>simulator()+invoiceBridgeCard()+correctionBridgeCard()+bankExercise()+journalPractice()+closingScreen()+integratedAuditScreen(),personnel,payroll,invoices,bank,journal,matches,report:()=>report()+taxAndCloseCard()+finalPracticeCard(),history:()=>`<section class="card"><h2>Historia zapisów</h2><p class="muted">Ostatnie 50 zapisów. Historia jest zapisywana w tej samej bazie; nie zastępuje zewnętrznej kopii zapasowej.</p>${table(['Wersja','Kiedy','Zakres zmian'],history.map(h=>`<tr><td>${h.version}</td><td>${e(new Date(h.created_at).toLocaleString('pl-PL'))}</td><td>${['invoices','bank','journals','matches'].map((k,n)=>`${['Faktury','Bank','Dziennik','Powiązania'][n]}: ${(h.changes[k]||[]).length}`).join(' · ')}</td></tr>`))}</section>`}[tab]||start)()}</div><details class="labCoachShell" id="lab-anielka" ${coachOpen?'open':''}><summary>💬 Anielka — pomoc przy tym kroku <span class="coachText">Otwórz wskazówki i rozmowę ▼</span></summary>${coach()}</details>`:''}`}</main></div>`;
+  root.innerHTML=`<style>${css+appCss}</style><div class="tlab"><main><div class="labCrumbs"><a href="/program-ksiegowosci">← Program nauki</a><a href="/moje-kursy">Moje kursy</a><a href="/formularze-ksiegowego">📄 Formularze urzędowe</a></div><header class="appHero"><span class="eyebrow">TRENERKI · TWOJA PRACOWNIA</span><h1>🏢 Moje biuro księgowe</h1><p>Wybierz kafelek, wykonaj jedno zadanie i sprawdź wynik z Anielką. Wszystko zapisujesz na fikcyjnej firmie.</p></header><div class="status" role="status" aria-live="polite">${e(busy?'Trwa zapis lub odczyt…':status)}</div>${error?`<div class="error" role="alert">${e(error)}</div>`:''}${localWarning?`<p class="error">${e(localWarning)}</p>`:''}${conflictNotice()}${!user?'<section class="card"><a href="/konto">Zaloguj się do swojego konta</a></section>':`<section class="card"><div class="row"><div><label for="workspace">Twoje firmy</label><select id="workspace" ${busy?'disabled':''}><option value="">Wybierz biuro</option>${workspaces.map(w=>`<option value="${e(w.id)}" ${ws?.id===w.id?'selected':''}>${e(w.name)} · zapis ${w.version}</option>`).join('')}</select></div><div><label for="new-name">Nowa fikcyjna firma</label><input id="new-name" maxlength="100" placeholder="Np. Studio Przykład" ${!canWrite||busy?'disabled':''}></div><div>${button('create','Utwórz biuro','','primary')}</div></div>${ws?`<div class="actions">${button('refresh','Pobierz najnowszy zapis')}${button('export','Pobierz kopię swojej bazy')}</div>`:''}</section>${recoveryPanel()}${ws?`<div class="labChoose"><h2>Wybierz stanowisko</h2><span class="muted">Przewiń kafelki w bok →</span></div><nav class="labTileNav" aria-label="Działy pracowni">${Object.entries(tabs).map(([id,title],i)=>'<button type="button" class="labTile '+(tab===id?'active':'')+'" aria-pressed="'+(tab===id)+'" data-action="tab" data-id="'+e(id)+'"><span class="labTileIcon">'+tabMeta[id].icon+'</span><span class="labTileTitle">'+e(tabMeta[id].short)+'</span><span class="labTileNum">'+String(i+1).padStart(2,'0')+' / 10</span></button>').join('')}</nav><div class="labActiveTop" data-lab-current><div><h2>${tabMeta[tab].icon} ${e(tabMeta[tab].short)}</h2><p>${e(tabMeta[tab].note)}</p></div><button type="button" data-action="coach-open" class="primary">💬 Anielka</button></div><div class="labQuickHelp">${(quickCoaching[tab]||[]).map((q,i)=>button('coach-question','💡 '+(i+1)+'. '+q,String(i))).join('')}</div><div class="labWorkspace">${({start,simulator:()=>simulator()+bankExercise()+journalPractice()+bankBridgeCard()+invoiceBridgeCard()+correctionBridgeCard()+closingScreen()+integratedAuditScreen(),personnel,payroll,invoices,bank,journal,matches,report:()=>report()+taxAndCloseCard()+finalPracticeCard(),history:()=>`<section class="card"><h2>Historia zapisów</h2><p class="muted">Ostatnie 50 zapisów. Historia jest zapisywana w tej samej bazie; nie zastępuje zewnętrznej kopii zapasowej.</p>${table(['Wersja','Kiedy','Zakres zmian'],history.map(h=>`<tr><td>${h.version}</td><td>${e(new Date(h.created_at).toLocaleString('pl-PL'))}</td><td>${['invoices','bank','journals','matches'].map((k,n)=>`${['Faktury','Bank','Dziennik','Powiązania'][n]}: ${(h.changes[k]||[]).length}`).join(' · ')}</td></tr>`))}</section>`}[tab]||start)()}</div><details class="labCoachShell" id="lab-anielka" ${coachOpen?'open':''}><summary>💬 Anielka — pomoc przy tym kroku <span class="coachText">Otwórz wskazówki i rozmowę ▼</span></summary>${coach()}</details>`:''}`}</main></div>`;
   if(busy)root.querySelectorAll('button').forEach(b=>b.disabled=true);
-  if(!canWrite)root.querySelectorAll('[data-action="create"],[data-action="reverse"],[data-action="unmatch"],[data-action="sim-save"],[data-action="sim-invoice-link-save"],[data-action="sim-correction-post"],[data-action="sim-bank-save"],[data-action="hr-save"],[data-action="payroll-save"],[data-action="payroll-to-journal"],[data-action="sim-journal-save"],[data-action="sim-journal-none"],[data-action="sim-journal-add"],[data-action="sim-journal-remove"]').forEach(b=>b.disabled=true);
+  if(!canWrite)root.querySelectorAll('[data-action="create"],[data-action="reverse"],[data-action="unmatch"],[data-action="sim-save"],[data-action="sim-invoice-link-save"],[data-action="sim-correction-post"],[data-action="sim-bank-post"],[data-action="sim-bank-save"],[data-action="hr-save"],[data-action="payroll-save"],[data-action="payroll-to-journal"],[data-action="sim-journal-save"],[data-action="sim-journal-none"],[data-action="sim-journal-add"],[data-action="sim-journal-remove"]').forEach(b=>b.disabled=true);
  }
  async function run(fn){if(busy)return;busy=true;error='';render();try{await fn();}catch(x){error=x.message||'Operacja nie powiodła się. Formularz pozostaje zapisany lokalnie.';}finally{busy=false;render();}}
  function currentInvoice(statusValue){return prepareLabInvoice(drafts.invoice,ws.state.company,statusValue);}
@@ -827,6 +849,14 @@ export function mountLab(root,db,initialTab='start'){
      if(!canWrite||!scenario||!ws)throw new Error('Otwórz uprawnione, fikcyjne biuro oraz scenariusz.');
      await commit(withScenarioCorrectionJournal(ws.state,scenario,id));
      status='Zaksięgowano Twoją poprawną próbę korekty jako osobny dekret szkoleniowy. Bez wysyłki do urzędu.';
+    });
+    return;
+   }
+   if(a==='sim-bank-post'){
+    await run(async()=>{
+     if(!canWrite||!scenario||!ws)throw new Error('Otwórz uprawnione, fikcyjne biuro oraz scenariusz.');
+     await commit(withScenarioBankPosting(ws.state,scenario,id));
+     status='Przeniesiono samodzielnie rozwiązany dekret bankowy. Sprawdź rozrachunki w osobnym kroku.';
     });
     return;
    }
