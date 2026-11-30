@@ -35,6 +35,7 @@ export default function AccountPage(){
  function deferConfirmation(){nextConfirmationAt.current=Date.now()+60000;setResendWait(60);}
  const isCompanyLogin=params.next==='company';
  const continueToSelectedCourse=async()=>{
+    if(params.next==='driving'){router.replace('/driving');return;}
     if(params.next==='company'){router.replace('/firma');return;}
     if(params.next==='affiliate'){router.replace('/partner');return;}
     if(params.next==='valuegift'){router.replace('/prezent');return;}
@@ -45,6 +46,7 @@ export default function AccountPage(){
     // enrollment authorization is always checked independently by the server.
     const {data:{user}}=await supabase.auth.getUser();
     const candidate=user?.user_metadata?.pending_course;
+    if(user?.user_metadata?.pending_driving===true){await supabase.auth.updateUser({data:{pending_driving:null}});router.replace('/driving');return;}
     if(user?.user_metadata?.pending_valuegift===true){
       await supabase.auth.updateUser({data:{pending_valuegift:null}});
       router.replace('/prezent');return;
@@ -193,11 +195,11 @@ export default function AccountPage(){
        if(password.length<8)throw new AccountFeedbackError('Hasło powinno mieć minimum 8 znaków.');
        if(name.trim().length<2)throw new AccountFeedbackError('Wpisz swoje imię i nazwisko.');
        const emailRedirectTo=siteUrl+'/konto';
-       const {data,error}=await supabase.auth.signUp({email:normalizedEmail,password,options:{emailRedirectTo,data:{full_name:name.trim(),pending_course:course||null,pending_gift:gift||null,pending_checkout:params.next==='gift'?'gift':null,pending_company:isCompanyLogin,pending_affiliate:params.next==='affiliate',pending_referral_code:referral||null,pending_valuegift:params.next==='valuegift'}}});
+       const {data,error}=await supabase.auth.signUp({email:normalizedEmail,password,options:{emailRedirectTo,data:{full_name:name.trim(),pending_course:course||null,pending_gift:gift||null,pending_checkout:params.next==='gift'?'gift':null,pending_company:isCompanyLogin,pending_affiliate:params.next==='affiliate',pending_referral_code:referral||null,pending_valuegift:params.next==='valuegift',pending_driving:params.next==='driving'}}});
        if(error)throw error;
        if(data.session){await continueToSelectedCourse();return;}
        setCanResend(true);deferConfirmation();
-       setMessage(gift?'Konto utworzone. Potwierdź e-mail (sprawdź także SPAM), następnie zaloguj się. Twoja karta będzie czekać na odbiór.':'Konto utworzone. Potwierdź e-mail (również w SPAM), następnie zaloguj się. Wybrany kurs będzie czekał w koszyku.');return;
+       setMessage(gift?'Konto utworzone. Potwierdź e-mail (sprawdź także SPAM), następnie zaloguj się. Twoja karta będzie czekać na odbiór.':params.next==='driving'?'Konto utworzone. Potwierdź e-mail (również w SPAM), następnie zaloguj się do Driving Academy.':'Konto utworzone. Potwierdź e-mail (również w SPAM), następnie zaloguj się. Wybrany kurs będzie czekał w koszyku.');return;
      }
      const {error}=await supabase.auth.signInWithPassword({email:normalizedEmail,password});
      if(error)throw error;
