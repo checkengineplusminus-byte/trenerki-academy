@@ -4,13 +4,13 @@ import {inspectInvoiceBankMatches} from './invoice-match.js';
 import {PERSONNEL_IDS} from './personnel-practice.js';
 import {inspectPayrollLedger} from './payroll-ledger-audit.js';
 import {readPayrollPractices,payrollBankMatch} from './payroll-practice.js';
-export const ACCOUNTS={...BASE_ACCOUNTS,...ASSET_ACCOUNTS};
+export const ACCOUNTS={...BASE_ACCOUNTS,...ASSET_ACCOUNTS,'401':'Amortyzacja lub zużycie materiałów — zależnie od scenariusza'};
 export function balanceReport(s){
  const out=baseReport(s),map=Object.fromEntries(Object.entries(ACCOUNTS).sort(([a],[b])=>a.localeCompare(b)).map(([code,name])=>[code,{code,name,debit:0,credit:0,balance:0}]));
  for(const j of s.journals.filter(j=>j.status==='posted'))for(const l of j.lines){const a=map[l.account];if(!a)throw new Error('Nieznane konto w zestawieniu.');a.debit+=l.debit;a.credit+=l.credit;a.balance=a.debit-a.credit;if(!Number.isSafeInteger(a.debit)||!Number.isSafeInteger(a.credit))throw new Error('Obroty przekraczają dokładny zakres tego modelu.');}
  const accounts=Object.values(map),debit=accounts.reduce((n,a)=>n+a.debit,0),credit=accounts.reduce((n,a)=>n+a.credit,0);
  if(!Number.isSafeInteger(debit)||!Number.isSafeInteger(credit))throw new Error('Suma obrotów przekracza zakres modelu.');
- return {...out,accounts,debit,credit,profit:0-map['700'].balance-map['400'].balance-map['404'].balance-map['401'].balance-map['761'].balance,assetCost:map['010'].balance,assetAccumulated:0-map['071'].balance,assetCarrying:map['010'].balance+map['071'].balance};
+ return {...out,accounts,debit,credit,profit:0-map['700'].balance-map['400'].balance-map['404'].balance-map['401'].balance-map['761'].balance-map['751'].balance,assetCost:map['010'].balance,assetAccumulated:0-map['071'].balance-map['070'].balance,assetCarrying:map['010'].balance+map['071'].balance+map['070'].balance+map['079'].balance};
 }
 export function inspect(s){
  const acquisitions=livePostings(s).filter(j=>j.asset_action==='acquire'&&(s.assets||[]).some(a=>a.id===j.asset_id&&a.status==='active'));
