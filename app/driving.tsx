@@ -84,7 +84,7 @@ export default function DrivingAccount(){
   <div style={{padding:'4px 7px',borderBottom:'1px solid #40596b',display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',fontSize:13}}>
    <span title="Punkty treningowe zapisane na koncie">TRENERKI · {Number.isFinite(practice)?Math.max(0,Math.floor(practice)):0} pkt</span>
    <span title="Punkty nagród zweryfikowane przez serwer">Nagrody: {balance.toLocaleString('pl-PL')} / 10 000</span>
-   <button onClick={save}>Zapisz jazdę</button><button onClick={()=>void changeMode('journey')}>Jazda</button><button onClick={()=>void changeMode('exercises')}>Ćwiczenia</button>
+   <button onClick={save}>Zapisz</button>
    <a href="/moje-kursy" style={{color:'#f1ce82'}}>Moje kursy</a>
    <span role="status" title="Premie i punkty treningowe nie są jeszcze wymienialne na kursy." style={{color:'#c2d3df',fontSize:11}}>{status}</span>
    {balance>=cost&&<div style={{flexBasis:'100%',display:'flex',gap:6,flexWrap:'wrap'}}><select aria-label="Wybierz darmowy kurs" value={course} onChange={e=>setCourse(e.target.value)}><option value="">Wybierz dowolny płatny kurs</option>{courses.map(c=><option key={c.slug} value={c.slug}>{c.title_pl}</option>)}</select><button disabled={!course||busy} onClick={()=>void redeem()}>Odbierz za 10 000 pkt</button></div>}
