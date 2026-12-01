@@ -514,6 +514,29 @@ console.log("PASS: connected bend oncoming traffic, conservative sight margin, b
   assert.ok(view.project(100,200).every(Number.isFinite));assert.ok(view.radius>0);
  }
 }
+// Emergency training scenarios: real simulation seconds, occupied spawn, safe corridor.
+{
+ const road=E.roads.find(r=>r.len>500&&r.width>=8&&!r.station&&!r.ramp&&!r.oneway&&!r.feature.roundabout&&!r.feature.closed&&!r.feature.narrow&&!r.feature.bridge&&!r.feature.underpass);
+ assert.ok(road);
+ const g=E.fresh(B);Object.assign(g,E.lane(road,1,220));g.a=road.a;g.v=0;g.worldT=100.1;
+ g.t=599.99;assert.equal(E.maybeEmergency(g),null);g.t=600;
+ const police=E.maybeEmergency(g);assert.ok(police&&police.kind==="emergency");assert.equal(E.rescueInfo(police).label,"POLICJA");assert.equal(g.emergencyNext,1200);assert.equal(g.traffic.length,1);
+ assert.equal(E.emergencyApproach(g).label,"POLICJA");assert.ok(E.emergencyApproach(g).gap>40);assert.equal(E.maybeEmergency(g),null);
+ g.traffic=[];g.t=1200;const ambulance=E.maybeEmergency(g);assert.equal(E.rescueInfo(ambulance).label,"KARETKA");g.traffic=[];g.t=1800;const fire=E.maybeEmergency(g);assert.equal(E.rescueInfo(fire).label,"STRAŻ POŻARNA");assert.ok(E.actorLength(fire)>E.actorLength(police));
+ g.traffic=[];g.t=2400;g.traffic.push({...police,kind:"car",id:"occupied"});assert.equal(E.maybeEmergency(g),null);assert.equal(g.emergencyNext,2408);
+ const n={id:"yield",kind:"car",road:road.id,dir:1,d:220,lateral:road.width*.25,v:6},p=E.npcPoint(n),a={...E.lane(road,1,190),id:"rescue",kind:"emergency",road:road.id,dir:1,v:10,n:police};
+ const y=E.rescueYield(road,n,p,[a]);assert.ok(y&&y.desired>n.lateral&&y.target===0);
+ assert.equal(E.rescueYield(road,n,p,[{...a,kind:"car"}]),null);
+ const e={...police,d:190,v:10,lateral:road.width*.25},ep=E.npcPoint(e);
+ const blocking={...E.lane(road,1,215,0.2),id:"block",kind:"car",road:road.id,dir:1,v:0,length:4.6};
+ assert.equal(E.rescueCorridor(road,e,ep,[blocking],road.len-e.d),false);
+ const clear={...blocking,...E.lane(road,1,215,road.width/2-1)};
+ assert.equal(E.rescueCorridor(road,e,ep,[clear],road.len-e.d),true);
+ const opposite={...E.lane(road,-1,road.len-225,.1),id:"opposite",kind:"car",road:road.id,dir:-1,v:15};
+ assert.equal(E.rescueCorridor(road,e,ep,[clear,opposite],road.len-e.d),false);
+}
+assert.ok(html.includes('class="map-surface"')&&html.includes('class="left-panel"')&&html.includes('id="rescue-alert"'));
+console.log("PASS: emergency timing, all three services, occupied spawn, NPC yielding and safe corridor.");
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script);
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
@@ -549,7 +572,7 @@ documentHandlers.keyup(key("ArrowLeft"));documentHandlers.keyup(key("ArrowUp"));
 messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-save-now",mode:"journey"}});
 const second=posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.game;
 assert.ok(second.dist>steered.dist&&E.ang(second.a-steered.a)<0,"keyboard gas and left also work");
-assert.ok(doc.getElementById("sign-ahead").textContent.length>0);assert.ok(doc.getElementById("coach").textContent.length>0);
+assert.ok(doc.getElementById("sign-ahead").textContent.length>0);assert.ok(doc.getElementById("coach").textContent.length>0);assert.equal(doc.getElementById("map-state").hidden,true);
 assert.equal(doc.getElementById("view").textContent,"2.5D");
 doc.getElementById("view").onclick();nextFrame(1150);assert.equal(doc.getElementById("view").textContent,"2D");
 doc.getElementById("view").onclick();nextFrame(1200);assert.equal(doc.getElementById("view").textContent,"2.5D");

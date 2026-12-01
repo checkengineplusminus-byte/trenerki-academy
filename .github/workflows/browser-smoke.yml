@@ -5,6 +5,9 @@ on:
     paths:
       - '.github/workflows/browser-smoke.yml'
       - 'scripts/browser-smoke.mjs'
+      - 'scripts/test-driving-browser.mjs'
+      - 'public/academy/driving-world-engine.js'
+      - 'scripts/prepare-driving-release.mjs'
       - 'scripts/test-support.mjs'
       - 'app/pomoc.tsx'
       - 'app/+html.tsx'
@@ -83,8 +86,17 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Generate numeric affiliate paths
         run: node scripts/generate-affiliate-short-pages.mjs
+      - name: Prepare the exact versioned production driving assets
+        run: node scripts/prepare-driving-release.mjs
       - name: Export public site
         run: npx expo export --platform web --output-dir /tmp/trenerki-browser
+      - name: Verify visible real driving map and separate teaching panels on mobile and PC
+        run: |
+          python3 -m http.server 8787 --directory /tmp/trenerki-browser >/tmp/trenerki-driving-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          sleep 2
+          node scripts/test-driving-browser.mjs http://127.0.0.1:8787
       - name: Test CAD geometry, lesson criteria and standalone desktop/mobile AutoCAD flow
         run: |
           node --experimental-strip-types --test scripts/test-cad-exercise-v4.mjs scripts/test-autocad-full-manual-v3.mjs scripts/test-cad-restored.mjs scripts/test-cad-multiselect.mjs

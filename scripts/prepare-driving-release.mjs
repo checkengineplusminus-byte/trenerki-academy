@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
 
 const require = createRequire(import.meta.url);
 const academy = path.resolve('public/academy');
@@ -60,7 +61,15 @@ if(terser){
  new vm.Script(code);
  fs.writeFileSync(enginePath,'/* © 2026 TRENERKI */\n'+code);
 }
-console.log('Driving world ready: authored map; no external maps requested.');
+// A hashed engine URL prevents an old cached engine from blanking the new HTML.
+const packed=fs.readFileSync(enginePath),hash=createHash('sha256').update(packed).digest('hex').slice(0,12);
+const versioned='driving-world-engine.'+hash+'.js';
+fs.writeFileSync(path.join(academy,versioned),packed);
+const worldPage=path.join(academy,'driving-world.html'),worldHTML=fs.readFileSync(worldPage,'utf8');
+const engineRef=/src="\.\/driving-world-engine(?:\.[a-f0-9]{12})?\.js(?:\?[^"]*)?"/g;
+if([...worldHTML.matchAll(engineRef)].length!==1)throw Error('Expected exactly one driving engine script');
+fs.writeFileSync(worldPage,worldHTML.replace(engineRef,'src="./'+versioned+'"'));
+console.log('Driving world ready: authored map; no external maps requested; engine '+hash);
 
 // Preserve old links, but never ship the obsolete network-dependent map game.
 fs.writeFileSync(path.join(academy,'driving-poland.html'),'<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=/academy/driving-world.html"><title>Driving Academy</title></head><body><a href="/academy/driving-world.html">Otwórz nową autorską mapę</a></body></html>');
