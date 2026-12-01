@@ -54,7 +54,7 @@ assert.ok(E.signsAhead(signLoc(signProbe.distance-5)).some(s=>s.code==="D-6"&&Ma
 assert.ok(E.signsPassed(signLoc(signProbe.distance-1),signLoc(signProbe.distance+1)).some(s=>s.code==="D-6"));
 assert.equal(E.signsPassed(signLoc(signProbe.distance+1),signLoc(signProbe.distance-1)).length,0);
 assert.ok(E.signsAhead({...signLoc(signProbe.distance),dir:-signProbe.dir}).every(s=>s.dir===-signProbe.dir));
-const pc=E.fresh(B);pc.mode="keyboard";pc.v=8;E.step(pc,{},.025,false);assert.ok(!pc.braking&&pc.v>7.9);
+const pc=E.fresh(B);pc.mode="keyboard";pc.v=8;E.step(pc,{},.025,false);assert.ok(pc.braking&&Math.abs(pc.v-(8-3.5*.025))<1e-6);
 E.step(pc,{brake:true},.025,false);assert.ok(pc.braking&&pc.v<7.9);
 const touch=E.fresh(B);touch.v=8;E.step(touch,{},.025,false);assert.ok(touch.braking&&touch.v<8);
 // Independent handbrake and true same-world overview projection.
@@ -69,7 +69,7 @@ const touch=E.fresh(B);touch.v=8;E.step(touch,{},.025,false);assert.ok(touch.bra
   E.step(hard,drive,.05,false);assert.ok(!hard.handbrake&&Math.sign(hard.v)===dir);
  }
  const turn=E.fresh(B),normal=E.fresh(B);turn.v=normal.v=6;const a=turn.a;E.step(turn,{handbrake:true,right:true},.05,false);E.step(normal,{brake:true,right:true},.05,false);assert.ok(Math.abs(E.ang(turn.a-a))<Math.abs(E.ang(normal.a-a)));
- assert.ok(html.includes('data-key="handbrake"')&&html.includes('KeyH:"handbrake"'));
+ assert.ok(html.includes('data-key="handbrake"')&&html.includes('Space:"handbrake"'));
  for(const [w,h] of [[280,350],[800,300],[1280,720]])for(const [x,y] of [[0,0],[100000,100000],[14002.25,22450]]){
   const full=E.drivingOverview(x,y,w,h,1,E.SIZE),local=E.drivingOverview(x,y,w,h,256,E.SIZE);
   assert.ok(full.project(0,0).every(v=>v>=0));const end=full.project(E.SIZE,E.SIZE);assert.ok(end[0]<=w&&end[1]<=h);
@@ -216,17 +216,37 @@ console.log("PASS: fixed streetlights, deliberately dark streets, local U-1-styl
  assert.ok(E.signs.filter(s=>s.code==="E-17a").every(s=>[...E.towns,...E.villages].some(t=>t.name===s.value)));
 }
 console.log("PASS: continuous numbered road chainage, exact hectometres, paired carriageways and graph-connected direction signs.");
+// Deterministic local-time weather and actual traction-limited stopping distance.
+{
+ const date=(day,h,m=0)=>new Date(2026,11,day,h,m);
+ for(const h of [7,17])for(const m of [0,15,45,59]){const w=E.weatherAt(date(6,h,m));assert.equal(w.kind,"rain");assert.ok(w.rain>0&&w.rain<=.32&&w.wet===1);assert.equal(w.grip,.72);}
+ assert.equal(E.weatherAt(date(6,8,10)).kind,"wet");assert.ok(E.weatherAt(date(6,8,20)).grip<1);
+ assert.equal(E.weatherAt(date(6,9)).grip,1);assert.equal(E.weatherAt(date(6,13)).rain,0);assert.equal(E.weatherAt(date(6,19)).grip,1);
+ assert.equal(E.weatherAt(date(7,7)).rain,0);assert.ok(E.weatherAt(date(2,7)).mist>0);
+ assert.ok(E.weatherAt(date(1,0)).cloud!==E.weatherAt(date(3,14)).cloud);
+ function stop(wet,hand,dir=1,mode="keyboard"){
+  const g=E.fresh(B);Object.assign(g,{x:2200,y:8002.25,a:0,v:dir===1?50/3.6:-3.5,mode,weather:E.weatherAt(date(wet?6:7,7))});
+  let steps=0;while(Math.abs(g.v)>1e-8&&steps++<2000)E.step(g,hand?{handbrake:true,gas:dir===1,reverse:dir<0}:{},.025,false);
+  assert.ok(g.v===0&&g.braking&&!g.done);return g.dist;
+ }
+ for(const hand of [false,true])for(const dir of [1,-1]){
+  const dry=stop(false,hand,dir),wet=stop(true,hand,dir);assert.ok(wet>dry*1.32&&wet<dry*1.52,"wet braking distance must grow");
+  assert.ok(Math.abs(dry-stop(false,hand,dir,"touch"))<1e-8);
+ }
+ assert.ok(E.followingCap(20,{gap:45,v:5},false,false,.72)<E.followingCap(20,{gap:45,v:5},false,false,1));
+}
+console.log("PASS: Sunday weather windows, drying, light mist, actual longer stopping distance, keyboard/mobile release brake and wet following.");
 const wrong=E.fresh(B);wrong.x=13997.75;wrong.v=4;for(let i=0;i<40;i++)E.step(wrong,{gas:true},.025,false);assert.ok(wrong.events.some(e=>e.msg.includes("lewym pasem")));
 const traffic=E.fresh(B);for(let i=0;i<120;i++)E.step(traffic,{},.025,true);assert.ok(traffic.traffic.length>0);assert.ok(traffic.traffic.some(n=>n.v>0));
 const st=E.stations[0],f=E.fresh(B);f.x=st.x;f.y=st.y;f.a=-Math.PI/2;f.fuel=10;assert.ok(E.atStation(f));assert.ok(E.refuel(f));assert.equal(f.fuel,50);assert.equal(f.gameLost,10);assert.ok(!E.refuel(f));
 const reserve=E.fresh(B,true);assert.equal(F.range(reserve),60);F.advance(reserve,59000);assert.equal(F.range(reserve),1);F.advance(reserve,1000);assert.equal(F.outcome(reserve),"tow");
 // Fixed-step simulation uses metres, seconds and m/s, with no accelerated distance.
 const real=E.fresh(B);real.x=2200;real.y=8002.25;real.a=0;real.mode="keyboard";
-for(let i=0;i<2400;i++){real.v=50/3.6+.5*.025;E.step(real,{},.025,false);}
+for(let i=0;i<2400;i++){real.v=50/3.6+3.5*.025;E.step(real,{},.025,false);}
 assert.ok(Math.abs(real.dist-833.3333333333)<.001);
 assert.ok(Math.abs(real.t-60)<.001);
 const fast=E.fresh(B);fast.x=2200;fast.y=8002.25;fast.a=0;fast.mode="keyboard";
-for(let i=0;i<2400;i++){fast.v=90/3.6+.5*.025;E.step(fast,{},.025,false);}
+for(let i=0;i<2400;i++){fast.v=90/3.6+3.5*.025;E.step(fast,{},.025,false);}
 assert.ok(Math.abs(fast.dist-1500)<.001);
 const reward=E.fresh(B);F.advance(reward,10000);assert.equal(reward.earned,50);F.advance(reward,40000);assert.equal(reward.earned,350);F.advance(reward,50000);assert.equal(reward.earned,1200);
 const overspeed=E.fresh(B);for(let i=0;i<30;i++)E.R.assess(overspeed,76,50,.025);assert.equal(overspeed.score,85);assert.ok(overspeed.events[0].msg.includes("26 km/h"));
@@ -807,6 +827,7 @@ for(const k of ["gas","left","right","brake","reverse","handbrake"]){const b=ele
 const parent={postMessage(m,origin){posted.push(m)}},win={parent,PointerEvent:function(){},addEventListener(type,fn){messageHandlers[type]=fn}};
 let nextFrame;const loc={origin:"https://trenerki.com"},nav={share:async()=>{}};
 const startGame=new Function("worldEngine","document","window","location","navigator","localStorage","matchMedia","ResizeObserver","devicePixelRatio","requestAnimationFrame","setInterval","clearInterval",script);
+const realWeatherAt=E.weatherAt;E.weatherAt=()=>realWeatherAt(new Date(2026,11,7,12));
 startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
 assert.ok(posted.some(m=>m.type==="trenerki-driving-ready"));
 assert.ok(!html.includes('id="go"'));assert.ok(controls.every(b=>b.disabled));
@@ -865,13 +886,14 @@ assert.equal(String(doc.getElementById("speed").textContent),"0");
 pointer(hb,"pointerup",4);
 for(let t=1500;t<=1850;t+=50)nextFrame(t);
 assert.ok(Number(doc.getElementById("speed").textContent)>0);
-documentHandlers.keydown(key("KeyH"));for(let t=1900;t<=2150;t+=50)nextFrame(t);
-assert.equal(String(doc.getElementById("speed").textContent),"0");documentHandlers.keyup(key("KeyH"));pointer(gas,"pointerup",3);
+documentHandlers.keydown(key("Space"));for(let t=1900;t<=2150;t+=50)nextFrame(t);
+assert.equal(String(doc.getElementById("speed").textContent),"0");documentHandlers.keyup(key("Space"));pointer(gas,"pointerup",3);
 assert.ok(doc.getElementById("fuel").textContent.includes("50"));assert.ok(/^\d{2}:\d{2}$/.test(doc.getElementById("clock").textContent));
 messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-save-now",mode:"journey"}});
 assert.equal(posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.bank,200);
 // Exercise the real night renderer with reusable textures; actor sampling needs a finite world clock.
 const oldDaylight=E.daylight,oldTrams=E.tramsNear,oldWalkers=E.walkersNear;let actorClockChecks=0;
+E.weatherAt=()=>realWeatherAt(new Date(2026,11,6,17,15));
 E.daylight=()=>({...oldDaylight(new Date(2026,0,1,0,0)),level:0,night:true});
 E.tramsNear=(p,...a)=>{assert.ok(Number.isFinite(p.worldT??p.t));actorClockChecks++;return oldTrams(p,...a);};
 E.walkersNear=(p,...a)=>{assert.ok(Number.isFinite(p.worldT??p.t));actorClockChecks++;return oldWalkers(p,...a);};
@@ -884,5 +906,6 @@ assert.ok(beam.data[(48*beam.width+24)*4+3]>beam.data[(48*beam.width+130)*4+3]);
  const sample=(t,l)=>beam.data[(Math.round((l+1)*.5*(beam.height-1))*beam.width+Math.round(t*(beam.width-1)))*4+3];
  assert.ok(sample(.4,.2)>sample(.4,-.2));assert.equal(sample(.4,-.7),0);assert.equal(sample(.4,.98),0);
 assert.ok(actorClockChecks>=6);assert.equal(doc.getElementById("map-state").hidden,true);assert.ok(doc.getElementById("fps").textContent.includes("FPS"));
-E.daylight=oldDaylight;E.tramsNear=oldTrams;E.walkersNear=oldWalkers;
+assert.ok(doc.getElementById("weather-mode").textContent.includes("deszcz"));
+E.weatherAt=realWeatherAt;E.daylight=oldDaylight;E.tramsNear=oldTrams;E.walkersNear=oldWalkers;
 console.log("PASS: soft light texture reuse, real time for visual actors, FPS display, account handshake, save and one-time share bonus.");

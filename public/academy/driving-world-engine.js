@@ -40,6 +40,25 @@ function renderPixelRatio(w,h,device,quality=1){
  const limit=quality>=2?1.25e6:quality===1?8e5:3.8e5;
  return Math.max(.35,Math.min(Number.isFinite(device)&&device>0?device:1,quality>=2?1.5:quality===1?1.25:1,Math.sqrt(limit/Math.max(1,w*h))));
 }
+// Authored training weather follows local device time, not real weather data.
+function weatherAt(date=new Date()){
+ const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
+ if(!Number.isFinite(date.getTime()))return {kind:"clear",label:"Sucho",rain:0,cloud:0,mist:0,wet:0,grip:1};
+ const day=date.getDay(),m=date.getHours()*60+date.getMinutes()+date.getSeconds()/60;
+ let rain=0,wet=0;
+ if(day===0)for(const start of [420,1020]){
+  const t=m-start;
+  // Light showers 07:00–08:00 / 17:00–18:00; five-minute ramps around them.
+  rain=Math.max(rain,smooth((t+5)/5)*(1-smooth((t-60)/5))*.32);
+  wet=Math.max(wet,smooth((t+5)/5)*(1-smooth((t-65)/30)));
+ }
+ const mist=(day===3||day===6)?smooth((m-345)/20)*(1-smooth((m-465)/25))*.17:0;
+ const background=.18+.28*(.5+.5*Math.cos((day*1440+m)*Math.PI/1900));
+ const cloud=Math.max(background,rain>0?.48+rain*.22:wet*.35);
+ const kind=rain>.015?"rain":wet>.02?"wet":mist>.02?"mist":cloud>.32?"cloudy":"clear";
+ const label={rain:"Lekki deszcz · mokro",wet:"Mokra jezdnia",mist:"Lekka mgła",cloudy:"Pochmurno",clear:"Pogodnie"}[kind];
+ return {kind,label,rain,cloud,mist,wet,grip:1-.28*wet};
+}
 function rules(){
  const vehicles=[
  ["AM","Motorower","moped",.15,.7,1.2,45,false],["AM","Lekki czterokołowiec","quad",.45,1.5,1.5,45,false],
@@ -734,19 +753,22 @@ function worldEngine(){
   return {cursor:i,at,remaining,distance:remaining,kind:"straight",road:route.target.label};
  }
  function fresh(index=def,reserve=false,spawn="city",bank=0){const v=vehicle(index);let x=14002.25,y=22450,a=-Math.PI/2;
-  return {world:WORLD_VERSION,index,spawn:"city",x,y,a,v:0,t:0,dist:0,score:100,events:[],over:0,clear:0,event:null,bank,done:false,braking:false,handbrake:false,signal:0,signalAt:0,mode:"touch",wrong:0,wrongFlag:false,off:false,blocked:null,approach:null,pedFlag:null,turnNode:null,hazardSeen:null,traffic:[],worldT:0,actorSeq:0,pass:null,passWarning:"",cycleGap:null,railFlag:null,mergeFlag:null,emergencyNext:600,emergencySeq:0,...F.fresh(v,reserve)};
+  return {world:WORLD_VERSION,index,spawn:"city",x,y,a,v:0,t:0,dist:0,score:100,events:[],over:0,clear:0,event:null,bank,done:false,braking:false,handbrake:false,signal:0,signalAt:0,mode:"touch",wrong:0,wrongFlag:false,off:false,blocked:null,approach:null,pedFlag:null,turnNode:null,hazardSeen:null,traffic:[],worldT:0,weather:{kind:"clear",label:"Sucho",rain:0,cloud:0,mist:0,wet:0,grip:1},actorSeq:0,pass:null,passWarning:"",cycleGap:null,railFlag:null,mergeFlag:null,emergencyNext:600,emergencySeq:0,...F.fresh(v,reserve)};
  }
  function light(n,t,r){const p=(t+(n.id%4)*4)%44;return Math.abs(r.dy)>.7?(p<16?"green":p<19?"yellow":p<43?"red":"redyellow"):(p>=22&&p<38?"green":p>=38&&p<41?"yellow":p>=21&&p<22?"redyellow":"red");}
  function ped(c,t){const time=mod(t+c.phase,56),p=time%28,walking=p>=5&&p<15,raw=walking?(p-5)/10:p>=15?1:0,ratio=time<28?raw:1-raw,s=(ratio-.5)*(c.r.width+4);return {id:c.id,x:c.x-c.r.dy*s,y:c.y+c.r.dx*s,walking,crossing:walking&&Math.abs(s)<c.r.width/2+1,entering:walking&&Math.abs(s)<c.r.width/2+1.5};}
  const nearby=(g,d=170)=>around(crossCells,g.x,g.y,d).filter(c=>Math.abs(g.x-c.x)<d&&Math.abs(g.y-c.y)<d);
  function fault(g,p,msg){g.score=Math.max(0,g.score-p);g.events.push({msg,roadPenalty:p,t:g.t});}
- function steer(g,k,dt){const v=vehicle(g.index),gas=!!k.gas&&!k.reverse,reverse=!!k.reverse&&!k.gas,touch=g.mode!=="keyboard";g.handbrake=!!k.handbrake;g.braking=g.handbrake||!!k.brake||touch&&!gas&&!reverse;
-  // Strong training-game parking brake, not a rear-axle skid simulation.
-  if(g.handbrake)g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),8.5*dt);
-  else if(k.brake)g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),6*dt);
+ function roadGrip(g){const v=g.weather?.grip;return Number.isFinite(v)?clamp(v,.6,1):1;}
+ function steer(g,k,dt){const v=vehicle(g.index),gas=!!k.gas&&!k.reverse,reverse=!!k.reverse&&!k.gas,grip=roadGrip(g);g.handbrake=!!k.handbrake;g.braking=g.handbrake||!!k.brake||!gas&&!reverse||(gas&&g.v<0)||(reverse&&g.v>0);
+  // Release accelerator brakes normally on PC and mobile; Space is the separate handbrake.
+  // Both brakes are traction-limited, without a full rear-axle skid model.
+  if(g.handbrake)g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),8.5*grip*dt);
+  else if(k.brake)g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),6*grip*dt);
   else if(gas&&g.v>=0)g.v=Math.min(v.top/3.6,g.v+(["hgv","bus","agricultural"].includes(v.type)?1.25:2.1)*dt);
   else if(reverse&&g.v<=0)g.v=Math.max(-3.8,g.v-1.1*dt);
-  else g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),(touch?3.5:.5)*dt);
+  else g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),3.5*grip*dt);
+  if(Math.abs(g.v)<1e-8)g.v=0;
   const turn=(k.right?1:0)-(k.left?1:0);if(Math.abs(g.v)>.04)g.a=ang(g.a+turn*Math.sign(g.v)*Math.min(1.05,Math.abs(g.v)*.32,6/Math.max(5,Math.abs(g.v)))*(g.handbrake?.55:1)*dt);
  }
  const rescueServices=[{label:"POLICJA",color:"#3777b6",length:4.6,width:1.9,height:1.6},{label:"KARETKA",color:"#f4eee1",length:6,width:2.1,height:2.7},{label:"STRAŻ POŻARNA",color:"#c93239",length:8,width:2.45,height:3.2}];
@@ -791,9 +813,9 @@ function worldEngine(){
   if(c.s>=c.length){const next=direct(roads[c.road],c.dir);enterRoad(n,next,c.end+c.s-c.length);}
   else n.d=c.start+(roads[n.road].len-c.start)*c.s/c.length;
  }
- function turnSpeed(n,actors,dt){
+ function turnSpeed(n,actors,dt,grip=1){
   const c=n.turn,p=turnPoint(c),corner=n.kind==="bus"?3.5:n.kind==="cycle"?3.8:4.5;
-  let target=corner;
+  let target=corner*Math.sqrt(grip);
   // Brake for an obstacle on the actual curve, not for traffic on adjacent lanes.
   for(const o of actors){
    if(o.id===n.id)continue;
@@ -802,11 +824,11 @@ function worldEngine(){
     const q=turnPoint(c,c.s+ahead),dx=o.x-q.x,dy=o.y-q.y;
     const along=dx*Math.cos(q.a)+dy*Math.sin(q.a),side=-dx*Math.sin(q.a)+dy*Math.cos(q.a);
     if(Math.abs(along)<(o.length||actorLength(o.n||o))/2+1&&Math.abs(side)<(actorWidth(n)+actorWidth(o.n||o))/2+.3){
-     target=Math.min(target,Math.sqrt(Math.max(0,5*(ahead-actorLength(n)/2-2))));break;
+     target=Math.min(target,Math.sqrt(Math.max(0,5*grip*(ahead-actorLength(n)/2-2))));break;
     }
    }
   }
-  n.v=target>n.v?Math.min(target,n.v+1.2*dt):Math.max(target,n.v-4.8*dt);
+  n.v=target>n.v?Math.min(target,n.v+1.2*dt):Math.max(target,n.v-4.8*grip*dt);
   moveTurn(n,n.v*dt);
  }
  // Distances are metres between bumpers, not between vehicle centres.
@@ -885,9 +907,9 @@ function worldEngine(){
   return clamp(demand,4.8,8.5);
  }
  function legalGap(speed){return Math.max(0,speed)*1.8;} // 0.5 × km/h; speed in m/s.
- function followingCap(v,lead,highway=false,reckless=false){
+ function followingCap(v,lead,highway=false,reckless=false,grip=1){
   if(!lead)return Infinity;
-  const headway=reckless?.75:highway?2:1.65,standstill=2.2,brake=reckless?3.8:2.8;
+  const headway=(reckless?.75:highway?2:1.65)/grip,standstill=2.2,brake=(reckless?3.8:2.8)*grip;
   const usable=Math.max(0,lead.gap-standstill),desired=standstill+Math.max(0,v)*headway;
   const adjust=lead.v+(lead.gap-desired)/Math.max(2.5,headway);
   const braking=Math.sqrt(Math.max(0,lead.v*lead.v+2*brake*usable));
@@ -1246,7 +1268,7 @@ function worldEngine(){
   return 12+Math.round(extra*demand);
  }
  function traffic(g,dt){
-  const now=g.worldT??g.t;
+  const now=g.worldT??g.t,grip=roadGrip(g);
   g.traffic=g.traffic.filter(n=>{const p=npcPoint(n);return Math.hypot(p.x-g.x,p.y-g.y)<(n.kind==="bus"?460:245);});
   maybeEmergency(g);
   if(Math.floor(now*2)!==Math.floor((now-dt)*2)){
@@ -1272,11 +1294,12 @@ function worldEngine(){
   }
   const people=nearby(g).map(c=>ped(c,now)),trams=tramsNear(g,230),actors=localActors(g),claims=courtesyClaims(g,actors,now,dt);
   for(const n of g.traffic){
-   if(n.turn){turnSpeed(n,actors,dt);continue;}
+   if(n.turn){turnSpeed(n,actors,dt,grip);continue;}
    const r=roads[n.road],q=direct(r,n.dir),p=npcPoint(n),left=r.len-n.d,kind=rule(r,n.dir),normal=defaultOffset(r,n);
    if(!Number.isFinite(n.lateral))n.lateral=normal;
    const limit=R.speedLimit(r.tag,vehicle(def))||50;let target=(n.kind==="emergency"?Math.min(limit+18,r.urban?65:100):n.kind==="cycle"?19:n.kind==="bus"?32:n.kind==="pirate"?limit+18:Math.min(limit,r.motorway?105:r.expressway?95:r.ramp?45:r.urban?42:72))/3.6;
    if(n.kind==="cycle")target=Math.min(target,6.1);
+   target*=.80+.20*grip;
    const red=kind==="light"&&light(q.to,now,r)!=="green"&&!n.reckless,wait=kind==="stop"&&(n.wait||0)<.9&&!n.reckless;
    let exit=left<85?plannedExit(n,q,now):null;
    if(r.feature.roundabout&&exit&&!exit.r.feature.roundabout){
@@ -1285,25 +1308,25 @@ function worldEngine(){
    }
    const turnAngle=exit?ang(exit.a-q.a):0;
    n.junctionSignal=r.feature.roundabout?(exit&&!exit.r.feature.roundabout?1:0):exit?.r.feature.roundabout?0:left<45&&Math.abs(turnAngle)>.45&&Math.abs(turnAngle)<2.7?Math.sign(turnAngle):0;
-   if(r.feature.roundabout)target=Math.min(target,5);
-   else if(exit?.r.feature.roundabout)target=Math.min(target,Math.sqrt(4.5*4.5+5*Math.max(0,left-6)));
+   if(r.feature.roundabout)target=Math.min(target,5*Math.sqrt(grip));
+   else if(exit?.r.feature.roundabout)target=Math.min(target,Math.sqrt(grip*(4.5*4.5+5*Math.max(0,left-6))));
    // Slow before turning, instead of carrying straight-road speed into a junction.
-   if(n.junctionSignal){const corner=n.kind==="bus"?3.5:n.kind==="cycle"?3.8:4.5;target=Math.min(target,Math.sqrt(corner*corner+2*2.5*Math.max(0,left-6)));}
+   if(n.junctionSignal){const corner=n.kind==="bus"?3.5:n.kind==="cycle"?3.8:4.5;target=Math.min(target,Math.sqrt(grip*(corner*corner+2*2.5*Math.max(0,left-6))));}
    const junction=left<85?junctionReason(r,n.dir,n.d,n.v,actors,n.id,exit,actorLength(n),now,actorWidth(n)):null;
    // Even a reckless driver will brake for a blocked exit or occupied junction.
    const courtesy=claims[q.to.id],courtesyHold=!!courtesy&&courtesy.owner!==n.id&&left<85;
    const conflict=courtesyHold||junction&&(!n.reckless||junction==="queue"||junction==="occupied");
-   if(left<85&&(red||wait||conflict))target=Math.min(target,Math.sqrt(Math.max(0,6*(left-6))));
+   if(left<85&&(red||wait||conflict))target=Math.min(target,Math.sqrt(Math.max(0,6*grip*(left-6))));
    if(wait&&!red&&left<=6.5&&n.v<.2)n.wait=(n.wait||0)+dt;
    for(const c of crossingsOnRoad(r)){
     const dist=(n.dir===1?c.u:r.len-c.u)-n.d;
-    if(dist>0&&dist<55&&trams.some(t=>t.line===c.line&&Math.abs(t.y-c.y)<18+t.v*2))target=Math.min(target,Math.sqrt(Math.max(0,6*(dist-7))));
+    if(dist>0&&dist<55&&trams.some(t=>t.line===c.line&&Math.abs(t.y-c.y)<18+t.v*2))target=Math.min(target,Math.sqrt(Math.max(0,6*grip*(dist-7))));
    }
    const busRoute=n.kind==="bus"?busRoutes[n.route]:null,leg=busRoute?.legs[n.routeIndex],stop=leg?.stop!==undefined?busStops[leg.stop]:null;
    let desired=normal,atBus=false;
    if(stop&&!n.served){
     const dist=stop.d-n.d,bay=r.width/2+1.35;
-    if(dist>=-1&&dist<32){desired=dist<14?bay:normal;target=Math.min(target,Math.sqrt(Math.max(0,4*(dist-.15))));}
+    if(dist>=-1&&dist<32/grip){desired=dist<14?bay:normal;target=Math.min(target,Math.sqrt(Math.max(0,4*grip*(dist-.15))));}
     if(dist<=.7&&dist>=-1&&n.v<.35){atBus=true;n.d=stop.d;n.v=0;n.dwell=(n.dwell||0)+dt;desired=bay;target=0;n.signal=n.dwell>=9?-1:0;
      const mergeBlocked=actors.some(o=>o.id!==n.id&&o.road===r.id&&o.dir===n.dir&&(()=>{const rel=relative(r,n.dir,p,o);return rel.ahead>-16&&rel.ahead<12&&Math.abs(projection(r,o.x,o.y).side*n.dir-normal)<2.8;})());
      if(n.dwell>=12&&!mergeBlocked){n.served=true;n.dwell=0;desired=normal;target=5/3.6;atBus=false;}
@@ -1337,13 +1360,13 @@ function worldEngine(){
    const lateralStep=(n.kind==="bus"?1.1:1.65)*dt;n.lateral+=clamp(desired-n.lateral,-lateralStep,lateralStep);
    const lanePoint=npcPoint(n);
    const leader=n.kind==="emergency"?null:followingLeader(r,n.dir,lanePoint,actors,n.id,actorLength(n));
-   if(leader)target=Math.min(target,followingCap(n.v,leader,r.motorway||r.expressway,n.kind==="pirate"));
-   function ahead(o){const rel=relative(r,n.dir,lanePoint,o),gap=(n.kind==="bus"?8:n.kind==="cycle"?2.8:5.5)+(o.kind==="bus"?3:0);if(rel.ahead>0&&Math.abs(rel.side)<(n.kind==="emergency"?(actorWidth(n)+actorWidth(o.n||o))/2+.35:n.kind==="cycle"?1.1:2.2))target=Math.min(target,Math.sqrt(Math.max(0,6*(rel.ahead-gap))));}
+   if(leader)target=Math.min(target,followingCap(n.v,leader,r.motorway||r.expressway,n.kind==="pirate",grip));
+   function ahead(o){const rel=relative(r,n.dir,lanePoint,o),gap=(n.kind==="bus"?8:n.kind==="cycle"?2.8:5.5)+(o.kind==="bus"?3:0);if(rel.ahead>0&&Math.abs(rel.side)<(n.kind==="emergency"?(actorWidth(n)+actorWidth(o.n||o))/2+.35:n.kind==="cycle"?1.1:2.2))target=Math.min(target,Math.sqrt(Math.max(0,6*grip*(rel.ahead-gap))));}
    for(const o of actors)if(o.id!==n.id&&o.id!==leader?.id&&!(r.feature.roundabout&&roads[o.road]?.feature.roundabout))ahead(o);
    for(const c of people)if(c.crossing||c.entering)ahead(c);
    const braking=followingBrake(n.v,leader);
    n.braking=target<n.v-.15;
-   n.v=target>n.v?Math.min(target,n.v+(n.kind==="cycle"?.8:n.kind==="bus"?.95:1.6)*dt):Math.max(target,n.v-Math.min(braking,n.kind==="cycle"?6:n.kind==="bus"?7:8.5)*dt);
+   n.v=target>n.v?Math.min(target,n.v+(n.kind==="cycle"?.8:n.kind==="bus"?.95:1.6)*dt):Math.max(target,n.v-Math.min(braking,n.kind==="cycle"?6:n.kind==="bus"?7:8.5)*grip*dt);
    if(!atBus){
     const travel=n.v*dt,connector=exit&&left<8&&!red&&!wait&&!conflict&&!n.pass?turnConnector(r,n.dir,exit,n):null;
     if(connector&&n.d<=connector.start+1e-6&&n.d+travel>=connector.start){
@@ -1530,7 +1553,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,drivingOverview,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,drivingOverview,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
