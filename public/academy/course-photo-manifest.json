@@ -390,11 +390,10 @@
     },
     "niemiecki-na-budowie": {
       "file": "niemiecki-na-budowie.webp",
-      "alt": "Plansza przedmiotowa. Kask oraz żuraw budowlany.",
-      "iconBundle": 3,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "alt": "Dwaj pracownicy w kaskach omawiają rysunek techniczny przy budynku z cegły i rusztowaniami.",
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "pomagaj-dziecku-w-lekcjach": {
       "file": "pomagaj-dziecku-w-lekcjach.webp",
