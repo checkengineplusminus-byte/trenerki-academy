@@ -21,6 +21,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] 2026-12-01: powrót NPC po wyprzedzeniu wymaga wolnego pasa docelowego; kontrola odstępu między zderzakami i przewidywanego zbliżenia z przodu i tyłu, zachowanie kierunkowskazu i wstrzymanie ruchu poprzecznego przy zajętym pasie. Regresja: 8 nowych asercji, pełny zestaw 612 asercji silnika i symulowanego interfejsu w środowisku JS z zastępczym odczytem plików i assert; rzeczywisty Node/Expo do potwierdzenia w CI. Pozostają wyprzedzanie przy końcu odcinka, widoczność i nagłe pojazdy z przeciwka.
 
+- [x] 2026-12-01: przed rozpoczęciem wyprzedzania gracz i NPC sprawdzają kierunkowskazy pojazdu z przodu oraz pojazd z tyłu, który rozpoczął lub sygnalizuje wyprzedzanie; odległość oceny zależy od prędkości zbliżania. Gracz dostaje konkretne ostrzeżenie. Parametry odległości są przybliżeniem szkoleniowym, nie przepisem. Art. 24 ust. 1 PoRD: https://eli.gov.pl/api/acts/DU/2024/1251/text.html. Regresja: 12 nowych asercji, 624 łącznie w środowisku JS z zastępczymi fs/assert; obejmuje symulowany interfejs i rzeczywiste kroki NPC. Node/Expo do potwierdzenia przez CI. Nadal do zrobienia pełna widoczność na łukach, wzniesienia i ocena czasu zakończenia manewru.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Skrzyżowania: rozszerzenie modelu rozwiązywania zakleszczeń na inne typy węzłów, dłuższe kolejki i ruch mieszany z graczem; dalsze testy łączników na rondach, przy zawracaniu, z autobusami i ruchem z kilku stron.
 - [ ] Kolejki: dalsze testy zatłoczonych dróg, reakcja na nagłe włączenie się pojazdu do pasa, ruch poza zasięgiem i rozładowywanie korków.

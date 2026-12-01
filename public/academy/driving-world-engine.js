@@ -437,7 +437,7 @@ function worldEngine(){
   // A training grace period allows a safe response to a sudden cut-in.
   if(g.follow.time>=2&&!g.follow.charged){fault(g,15,"Za mały odstęp na A/S (art. 19 ust. 3a PoRD)");g.follow.charged=true;}
  }
- function localActors(g){const l=locate(g.x,g.y,g.a);return [...g.traffic.map(n=>({...npcPoint(n),n,id:n.id,kind:n.kind||"car",road:n.road,dir:n.dir,v:n.v,a:npcHeading(n),length:actorLength(n)})),...(l?[{x:g.x,y:g.y,id:"player",kind:"player",road:l.r.id,dir:l.dir,v:Math.max(0,g.v),a:g.a,length:playerLength(g)}]:[])];}
+ function localActors(g){const l=locate(g.x,g.y,g.a);return [...g.traffic.map(n=>({...npcPoint(n),n,id:n.id,kind:n.kind||"car",road:n.road,dir:n.dir,v:n.v,a:npcHeading(n),length:actorLength(n),signal:n.signal||n.junctionSignal||0,passTarget:n.pass?.id,passReturning:!!n.pass?.returning})),...(l?[{x:g.x,y:g.y,id:"player",kind:"player",road:l.r.id,dir:l.dir,v:Math.max(0,g.v),a:g.a,length:playerLength(g),signal:g.signal,passTarget:g.pass?.id,passReturning:!!g.pass?.cleared}]:[])];}
  function relative(r,dir,p,q){const dx=q.x-p.x,dy=q.y-p.y;return {ahead:(dx*r.dx+dy*r.dy)*dir,side:(-dx*r.dy+dy*r.dx)*dir};}
  // The authored junction model distinguishes an arriving vehicle from one
  // already leaving. Rules apply to the approach, not simply proximity.
@@ -608,6 +608,23 @@ function worldEngine(){
    return o.dir!==dir?rel.ahead>-15&&rel.ahead<range:side<-.45&&rel.ahead>-15&&rel.ahead<Math.max(25,range*.35);
   })());
  }
+ // Art. 24(1): do not initiate a pass if the leader indicates a manoeuvre
+ // or a following vehicle is already overtaking. Distances below are model
+ // parameters, not statutory thresholds.
+ function passStartBlocked(r,dir,p,actors,id,v,candidate){
+  if(!candidate)return null;
+  const indication=o=>o.signal??(o.n?.signal||o.n?.junctionSignal||0);
+  if(indication(candidate))return "ahead-signal";
+  for(const o of actors){
+   if(o.id===id||o.id===candidate.id||o.road!==r.id||o.dir!==dir)continue;
+   const rel=relative(r,dir,p,o),side=projection(r,o.x,o.y).side*dir;
+   const closing=Math.max(0,(o.v||0)-v);
+   if(rel.ahead>3||rel.ahead< -Math.max(35,15+closing*4))continue;
+   const passing=(o.passTarget??o.n?.pass?.id)===id&&!(o.passReturning??o.n?.pass?.returning);
+   if(passing||side<-.45||indication(o)===-1)return "rear-pass";
+  }
+  return null;
+ }
  // Check the destination lane before moving laterally: bumper clearance and
  // predicted closing distance during the merge, in metres and seconds.
  function returnLaneClear(r,dir,p,actors,id,v,length=4.5){
@@ -686,7 +703,7 @@ function worldEngine(){
    // Drivers may change lane and overtake; cautious drivers require a clear view and space.
    if(n.kind!=="bus"&&n.kind!=="cycle"){
     const candidate=actors.filter(o=>o.id!==n.id&&o.road===r.id&&o.dir===n.dir&&(()=>{const rel=relative(r,n.dir,p,o);return rel.ahead>8&&rel.ahead<55&&Math.abs(projection(r,o.x,o.y).side*n.dir-normal)<r.width*.55&&o.v+1.7<target;})()).sort((a,b)=>relative(r,n.dir,p,a).ahead-relative(r,n.dir,p,b).ahead)[0];
-    if(!n.pass&&!red&&!wait&&!conflict&&candidate&&passZone(r,n.dir,n.d)&&clearLeft(r,n.dir,p,actors,n.id,Math.max(95,target*6))){
+    if(!n.pass&&!red&&!wait&&!conflict&&candidate&&!passStartBlocked(r,n.dir,p,actors,n.id,n.v,candidate)&&passZone(r,n.dir,n.d)&&clearLeft(r,n.dir,p,actors,n.id,Math.max(95,target*6))){
      n.pass={id:candidate.id,age:0};n.signal=-1;
     }
     if(n.pass){
@@ -726,7 +743,10 @@ function worldEngine(){
   const passingMe=actors.find(o=>o.road===r.id&&o.dir===dir&&o.n?.pass?.id==="player"&&!o.n.pass.returning);
   if(passingMe)g.passWarning="Uwaga: inny pojazd Cię wyprzedza. Nie zwiększaj prędkości.";
   const candidate=actors.filter(o=>o.road===r.id&&o.dir===dir&&o.v>.2&&o.v<Math.abs(g.v)+2&&relative(r,dir,p,o).ahead>=-5&&relative(r,dir,p,o).ahead<55).sort((a,b)=>relative(r,dir,p,a).ahead-relative(r,dir,p,b).ahead)[0];
-  if(onLeft&&!g.pass&&candidate&&g.signal===-1&&passZone(r,dir,d)&&clearLeft(r,dir,p,actors,"player",Math.max(90,Math.abs(g.v)*7)))g.pass={id:candidate.id,age:0,road:r.id,cleared:false};
+  const blocked=candidate&&g.signal===-1&&!g.pass?passStartBlocked(r,dir,p,actors,"player",Math.max(0,g.v),candidate):null;
+  if(blocked==="ahead-signal")g.passWarning="Nie rozpoczynaj wyprzedzania — pojazd przed Tobą sygnalizuje manewr.";
+  else if(blocked==="rear-pass")g.passWarning="Nie rozpoczynaj wyprzedzania — pojazd z tyłu już wyprzedza lub sygnalizuje manewr.";
+  if(onLeft&&!g.pass&&candidate&&g.signal===-1&&!blocked&&passZone(r,dir,d)&&clearLeft(r,dir,p,actors,"player",Math.max(90,Math.abs(g.v)*7)))g.pass={id:candidate.id,age:0,road:r.id,cleared:false};
   if(g.pass){g.pass.age+=dt;const o=actors.find(o=>o.id===g.pass.id);if(o&&relative(r,dir,p,o).ahead<-9)g.pass.cleared=true;
    if(!onLeft&&g.pass.cleared||g.pass.age>22||g.pass.road!==r.id)g.pass=null;
   }
@@ -820,7 +840,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear};
+ return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

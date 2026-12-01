@@ -285,6 +285,39 @@ console.log("PASS: roundabout priority across chords, arc-length following, circ
  }
  console.log("PASS: safe return after overtaking, front/rear closing speed and actual NPC merge hold/resume.");
 
+
+// Art. 24(1): check the leading vehicle's intention and the rear approach
+// before entering the left lane; exercise both player and real NPC physics.
+{
+ const r=passRoad,p=E.lane(r,1,150);
+ const a=(id,d,v,signal=0,offset=r.width*.25)=>({...E.lane(r,1,d,offset),id,kind:"car",road:r.id,dir:1,v,signal});
+ const lead=a("lead",170,5);
+ assert.equal(E.passStartBlocked(r,1,p,[lead],"me",15,lead),null);
+ assert.equal(E.passStartBlocked(r,1,p,[lead],"me",15,{...lead,signal:-1}),"ahead-signal");
+ assert.equal(E.passStartBlocked(r,1,p,[lead],"me",15,{...lead,signal:1}),"ahead-signal");
+ assert.equal(E.passStartBlocked(r,1,p,[lead,a("rear",100,25,-1)],"me",15,lead),"rear-pass");
+ assert.equal(E.passStartBlocked(r,1,p,[lead,a("rear",130,18,0,-r.width*.25)],"me",15,lead),"rear-pass");
+ assert.equal(E.passStartBlocked(r,1,p,[lead,a("rear",130,18)],"me",15,lead),null);
+ assert.equal(E.passStartBlocked(r,1,p,[lead,a("far",30,18,-1)],"me",15,lead),null);
+ const game=passGame();game.traffic[0].signal=1;
+ E.playerPass(game,E.locate(game.x,game.y,game.a),.05);
+ assert.ok(!game.pass&&game.passWarning.includes("sygnalizuje manewr"));
+ const rearGame=passGame();rearGame.traffic.push({id:"rear",kind:"car",road:r.id,dir:1,d:100,v:25,signal:-1,wait:0});
+ E.playerPass(rearGame,E.locate(rearGame.x,rearGame.y,rearGame.a),.05);
+ assert.ok(!rearGame.pass&&rearGame.passWarning.includes("z tyłu"));
+ const npcProbe=(indicated,rear)=>{
+  const g=E.fresh(B);Object.assign(g,E.lane(r,1,65));g.a=E.direct(r,1).a;g.worldT=100.1;
+  const n={id:"probe",kind:"car",road:r.id,dir:1,d:150,v:12,wait:0};
+  g.traffic=[n,{id:"lead",kind:"car",road:r.id,dir:1,d:172,v:4,signal:indicated,wait:0}];
+  if(rear)g.traffic.push({id:"rear",kind:"car",road:r.id,dir:1,d:100,v:25,signal:-1,wait:0});
+  E.advanceWorld(g,.05);return n;
+ };
+ assert.ok(npcProbe(0,false).pass,"NPC starts when safe");
+ assert.ok(!npcProbe(1,false).pass,"NPC respects leader's signal");
+ assert.ok(!npcProbe(0,true).pass,"NPC respects rear overtaking vehicle");
+}
+console.log("PASS: overtaking initiation, front indicators, rear closing distance, player warnings and autonomous NPC decisions.");
+
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script);
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
