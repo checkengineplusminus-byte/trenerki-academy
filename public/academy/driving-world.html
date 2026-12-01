@@ -46,13 +46,13 @@
 <div class="dash"><div class="cluster"><div><span class="small">km/h · <span id="clock">--:--</span></span><div class="speed" id="speed">0</div></div><div class="limit" id="limit">50</div></div><div class="cluster"><div class="fuel"><span class="small" id="fuel-label">PALIWO</span><b id="fuel">50,0 l</b><div class="track"><i id="fuelbar"></i></div><span class="small" id="range">714 km</span><span class="small" id="consumption">7 l/100 km</span></div><div class="points"><span class="small">PUNKTY GRY</span><b id="points">0 / 1000</b><span class="small" id="distance">0,00 km</span><span class="small" id="bank">Konto: 0</span><span class="small" id="light-mode">Dzień</span></div></div></div>
 <aside class="left-panel" aria-label="Informacje drogowe"><div class="sign-panel" aria-label="Znaki na Twojej drodze"><div class="panel-label">ZNAKI DROGOWE</div><div id="sign-ahead">Brak znaków w pobliżu</div><div id="sign-passed" hidden></div></div>
 <div class="notice" aria-live="polite"><span id="street"></span><span id="rescue-alert" hidden></span><span id="alert" hidden></span><span id="coach">Naciśnij gaz, aby ruszyć.</span><span id="last-fault" hidden></span><span id="station"></span><span id="status">Naciśnij gaz, aby ruszyć.</span></div></aside>
-<section id="overview" class="overview" aria-label="Mapa świata" hidden><div class="overview-bar"><strong>MAPA · PÓŁNOC ↑</strong><button id="map-minus" aria-label="Oddal mapę">−</button><button id="map-plus" aria-label="Przybliż mapę">+</button><button id="map-local" aria-label="Przybliż moją pozycję">JA</button><button id="map-close" aria-label="Zamknij mapę">×</button></div><div class="overview-canvas"><canvas id="overview-canvas" aria-label="Mapa autorskiego świata z pozycją gracza"></canvas></div><div class="overview-info"><div id="overview-position" class="overview-status"></div><div class="overview-legend">Dotknij punktu, CPN lub ikony miejsca. ▲ Ty · ● CPN · niebieska trasa.</div><div id="gps-feedback">Wybierz cel na mapie.</div><select id="map-place" aria-label="Wybierz miejsce w mieście"><option value="">Miejsca w okolicy…</option></select><div class="gps-actions"><button id="map-fuel" title="Wybierz pobliską dostępną stację paliw">⛽ CPN</button><button id="map-cancel" disabled>Anuluj cel</button><button id="map-go" disabled>JEDŹ →</button></div></div></section>
+<section id="overview" class="overview" aria-label="Mapa świata" hidden><div class="overview-bar"><strong>MAPA · PÓŁNOC ↑</strong><button id="map-minus" aria-label="Oddal mapę">−</button><button id="map-plus" aria-label="Przybliż mapę">+</button><button id="map-local" aria-label="Przybliż moją pozycję">JA</button><button id="map-close" aria-label="Zamknij mapę">×</button></div><div class="overview-canvas"><canvas id="overview-canvas" aria-label="Mapa autorskiego świata z pozycją gracza"></canvas></div><div class="overview-info"><div id="overview-position" class="overview-status"></div><div class="overview-legend">▲ Ty · ● CPN · niebieska trasa · złota A · zielona S · błękitna rzeka.</div><div id="gps-feedback">Wybierz cel na mapie.</div><select id="map-place" aria-label="Wybierz miejsce w mieście"><option value="">Miejsca w okolicy…</option></select><div class="gps-actions"><button id="map-fuel" title="Wybierz pobliską dostępną stację paliw">⛽ CPN</button><button id="map-cancel" disabled>Anuluj cel</button><button id="map-go" disabled>JEDŹ →</button></div></div></section>
 <div id="end" class="tow" hidden><div><div id="endart"></div><h2 id="endtitle"></h2><p id="endtext"></p><button id="endnew" class="start">Rozpocznij od nowa</button></div></div>
 </div>
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj H: silne hamowanie">Ⓟ<br>RĘCZNY</button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools"><button id="tank" disabled>⛽ Tankuj · 10 pkt</button><button id="share">Udostępnij · +200 pkt</button><button id="view" aria-label="Przełącz widok kamery" aria-pressed="true">2.5D</button><button id="sound" aria-label="Dźwięk syreny" aria-pressed="true" title="Włącz / wyłącz dźwięk syreny">🔊</button><span class="small" id="world-size">100 × 100 km</span></div>
 <div class="toast" id="hint">PC: ↑ gaz, ↓ cofanie, ←/→ kierowanie, spacja hamulec, H ręczny, M mapa, Z/X kierunki. Telefon: przytrzymaj RĘCZNY, aby gwałtownie wyhamować.</div></div>
-<script src="./driving-world-engine.js?v=20261201-urban-districts"></script>
+<script src="./driving-world-engine.js?v=20261201-regional-world"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -107,7 +107,7 @@
   if(!Number.isFinite(px)||!Number.isFinite(py))return;
   let station=null,site=null,nearest=14;
   for(const st of E.stations){const p=mapProjection.project(st.x,st.y),d=Math.hypot(px-p[0],py-p[1]);if(d<nearest){nearest=d;station=st;}}
-  if(mapZoom>=2)for(const s of E.urbanSites){const q=mapProjection.project(s.targetX,s.targetY),d=Math.hypot(px-q[0],py-q[1]);if(d<nearest){nearest=d;site=s;station=null;}}
+  for(const s of E.urbanSites){if(mapZoom<2&&!["airport","beach"].includes(s.kind))continue;const q=mapProjection.project(s.targetX,s.targetY),d=Math.hypot(px-q[0],py-q[1]);if(d<nearest){nearest=d;site=s;station=null;}}
   const [x,y]=mapProjection.unproject(px,py),target=station?E.gpsTarget(station.x,station.y,g.index,station.n):site?E.gpsSiteTarget(site.id,g.index):E.gpsTarget(x,y,g.index);
   if(!target)return;
   gpsSet(target);drawOverview();
@@ -129,8 +129,10 @@
   C.setTransform(pixel,0,0,pixel,0,0);C.fillStyle="#172932";C.fillRect(0,0,W,H);
   const a=P(0,0),b=P(E.SIZE,E.SIZE);C.fillStyle="#304b48";C.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
   for(const [items,col] of [[E.forests,"#456e51"],[E.lakes,"#427d9a"]])for(const p of items){if(!inside(p.x,p.y,Math.max(p.rx,p.ry)))continue;const q=P(p.x,p.y);C.fillStyle=col;C.beginPath();C.ellipse(q[0],q[1],p.rx*m.scale,p.ry*m.scale,0,0,Math.PI*2);C.fill();}
+  C.strokeStyle="#d9c18a";C.lineWidth=Math.max(1,600*m.scale);C.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
+  C.strokeStyle="#5c9bb4";for(const river of E.rivers){C.lineWidth=Math.max(1.6,river.width*m.scale);C.beginPath();river.points.forEach((p,i)=>i?C.lineTo(...P(...p)):C.moveTo(...P(...p)));C.stroke();}
   const roads=mapZoom>=2?E.roadsNear(m.cx,m.cy,Math.max(m.right-m.left,m.bottom-m.top)/2+100):E.roads;
-  const types=[["#7c9696",.65,r=>!r.motorway&&!r.expressway&&!r.ramp],["#c2b28a",1.05,r=>r.ramp],["#efc364",1.6,r=>r.motorway||r.expressway]];
+  const types=[["#7c9696",.65,r=>!r.motorway&&!r.expressway&&!r.ramp&&!r.feature.bypass],["#b9ac87",1.05,r=>r.feature.bypass||r.ramp],["#efc364",1.6,r=>r.motorway],["#8bc88c",1.6,r=>r.expressway]];
   C.lineCap="round";
   for(const [color,width,match] of types){C.strokeStyle=color;C.lineWidth=width+(mapZoom>=3?.7:0);C.beginPath();for(const r of roads){if(!match(r)||Math.max(r.A.x,r.B.x)<m.left||Math.min(r.A.x,r.B.x)>m.right||Math.max(r.A.y,r.B.y)<m.top||Math.min(r.A.y,r.B.y)>m.bottom)continue;C.moveTo(...P(r.A.x,r.A.y));C.lineTo(...P(r.B.x,r.B.y));}C.stroke();}
   if(gpsRoute&&!gpsArrived){
@@ -139,8 +141,10 @@
   }
   C.font="10px system-ui";C.textAlign="center";C.textBaseline="bottom";
   for(const t of E.towns){if(!inside(t.x,t.y))continue;const p=P(t.x,t.y);C.fillStyle="#e1e7da";C.beginPath();C.arc(...p,2.5,0,Math.PI*2);C.fill();C.fillText(t.name,p[0],p[1]-4);}
+  C.font="9px system-ui";for(const v of E.villages){if(!inside(v.x,v.y))continue;const p=P(v.x,v.y);C.fillStyle="#b9ce9b";C.fillRect(p[0]-1.5,p[1]-1.5,3,3);C.fillText(v.name,p[0],p[1]-3);}
+  if(mapZoom>=3)for(const stop of E.busStopsNear(m.cx,m.cy,Math.max(m.right-m.left,m.bottom-m.top)/2+30)){if(!inside(stop.x,stop.y))continue;const p=P(stop.x,stop.y);C.fillStyle="#9bbfee";C.fillRect(p[0]-2,p[1]-2,4,4);}
   for(const st of E.stations){if(!inside(st.x,st.y))continue;const p=P(st.x,st.y);C.fillStyle="#80e2b5";C.beginPath();C.arc(...p,mapZoom>=2?4:2.5,0,Math.PI*2);C.fill();}
-  if(mapZoom>=2)for(const s of E.urbanSites){if(!inside(s.targetX,s.targetY))continue;const p=P(s.targetX,s.targetY);C.fillStyle=s.color;C.fillRect(p[0]-5,p[1]-5,10,10);C.strokeStyle="#e4ebeb";C.lineWidth=.8;C.strokeRect(p[0]-5,p[1]-5,10,10);C.font="bold 7px system-ui";C.fillStyle="#112a32";C.textBaseline="middle";C.fillText(s.icon,p[0],p[1]);if(mapZoom>=4){C.font="9px system-ui";C.fillStyle="#e2eef0";C.textBaseline="bottom";C.fillText(s.short,p[0],p[1]-7);}}
+  for(const s of E.urbanSites){if(mapZoom<2&&!["airport","beach"].includes(s.kind))continue;if(!inside(s.targetX,s.targetY))continue;const p=P(s.targetX,s.targetY);C.fillStyle=s.color;C.fillRect(p[0]-5,p[1]-5,10,10);C.strokeStyle="#e4ebeb";C.lineWidth=.8;C.strokeRect(p[0]-5,p[1]-5,10,10);C.font="bold 7px system-ui";C.fillStyle="#112a32";C.textBaseline="middle";C.fillText(s.icon,p[0],p[1]);if(mapZoom>=4||s.kind==="airport"){C.font="9px system-ui";C.fillStyle="#e2eef0";C.textBaseline="bottom";C.fillText(s.short,p[0],p[1]-7);}}
   C.textBaseline="bottom";
   if(gpsDestination&&inside(gpsDestination.x,gpsDestination.y)){const q=P(gpsDestination.x,gpsDestination.y);C.fillStyle="#f5d07b";C.beginPath();C.arc(...q,6,0,Math.PI*2);C.fill();C.fillStyle="#fff3d2";C.fillText("CEL",q[0],q[1]-8);}
   const p=P(g.x,g.y),x=p[0],y=p[1],dx=Math.cos(g.a),dy=Math.sin(g.a);
@@ -153,7 +157,7 @@
  function terrainTile(x,y){
   const key=x+":"+y;if(terrainCache.has(key))return terrainCache.get(key);
   const land=E.landAt(x+12,y+12),free=land!=="water"&&land!=="boundary"&&!E.railCorridor(x+12,y+12)&&!E.locate(x+5,y+5,0,13)&&!E.locate(x+15,y+15,0,13);
-  const tile={land,free:free&&!(land==="town"&&E.urbanParcelAt(x+12,y+12,12))};if(terrainCache.size>=2048)terrainCache.delete(terrainCache.keys().next().value);terrainCache.set(key,tile);return tile;
+  const tile={land,free:free&&!E.urbanParcelAt(x+12,y+12,12)};if(terrainCache.size>=2048)terrainCache.delete(terrainCache.keys().next().value);terrainCache.set(key,tile);return tile;
  }
  function sampleBeforeStep(){
   const actors=new Map();for(const n of g.traffic){const p=E.npcPoint(n);actors.set(n.id,{...p,a:E.npcHeading(n)});}
@@ -305,7 +309,11 @@
    urbanLabel(label,cx,cy,H+(shape==="spire"?10.7:shape==="gable"?3.6:.45));
   }
   function urbanCourt(c){
-   const {x,y,w:ww,h:hh,kind}=c;box(x,y,ww,hh,kind==="sport"?"#71997a":kind==="playground"?"#b9c99b":"#8eae79");
+   const {x,y,w:ww,h:hh,kind}=c;
+    if(kind==="runway"||kind==="apron"){box(x,y,ww,hh,"#545f66");if(kind==="runway"){line(x+12,y+hh/2,x+ww-12,y+hh/2,"#f4f4e8",.6,[14,12]);for(const end of [x+18,x+ww-28])for(let i=0;i<6;i++)box(end,y+5+i*6,10,2.5,"#f3f3e6");}return;}
+    if(kind==="beach"){box(x,y,ww,hh,"#ddc48c");return;}
+    if(kind==="square"){box(x,y,ww,hh,"#c9bca8");for(let u=8;u<ww;u+=8)line(x+u,y,x+u,y+hh,"#b8aa98",.15);return;}
+    box(x,y,ww,hh,kind==="sport"?"#71997a":kind==="playground"?"#b9c99b":"#8eae79");
    if(kind==="sport"){for(const [a,b,d,e] of [[x+4,y+4,x+ww-4,y+4],[x+ww-4,y+4,x+ww-4,y+hh-4],[x+ww-4,y+hh-4,x+4,y+hh-4],[x+4,y+hh-4,x+4,y+4],[x+ww/2,y+4,x+ww/2,y+hh-4]])line(a,b,d,e,"#eef0d8",.25);}
    if(kind==="playground"){
     const cx=x+ww*.34,cy=y+hh*.4;box(cx-12,cy-8,24,16,"#d9bc83");box(x+ww*.57,y+hh*.62,17,12,"#e0c38b");
@@ -315,7 +323,7 @@
    for(const [u,v] of [[5,5],[ww-6,6],[6,hh-6],[ww-6,hh-6]])if(visible(x+u,y+v,8)){if(oblique)add(x+u,y+v,()=>tree(x+u,y+v,2.2,false));else{const p=P(x+u,y+v);ctx.fillStyle="#527f53";ctx.beginPath();ctx.arc(...p,Math.max(2,z*1.8),0,Math.PI*2);ctx.fill();}}
   }
   // Deterministic landscape: real-size water, woodland, fields, and settlements.
-  const palettes={forest:"#6c9064",field:"#b8b989",meadow:"#8eae79",town:"#a6ba9a",water:"#6ea3bc",boundary:"#405046"};
+  const palettes={forest:"#6c9064",field:"#b8b989",meadow:"#8eae79",town:"#a6ba9a",village:"#abb78a",airport:"#a3a9a0",beach:"#ddc48c",water:"#6ea3bc",boundary:"#405046"};
   const base=E.landAt(camera.x,camera.y);ctx.fillStyle=palettes[base];ctx.fillRect(0,0,w,h);
   const bx=Math.floor((camera.x-ex-30)/25)*25,by=Math.floor((camera.y-ey-30)/25)*25;
   for(let x=bx;x<camera.x+ex+30;x+=25)for(let y=by;y<camera.y+ey+30;y+=25){
@@ -335,12 +343,15 @@
   }
   const siteView=E.urbanSitesNear(camera.x,camera.y,sight+35);
   for(const s of siteView){
-   box(s.x+6,s.y+6,s.w-12,s.h-12,"#a8b79a");
+   if(s.kind!=="airport"&&s.kind!=="beach")box(s.x+6,s.y+6,s.w-12,s.h-12,s.kind==="centre"?"#c4b9a3":"#a8b79a");
    for(const c of s.courts)if(visible(c.x+c.w/2,c.y+c.h/2,Math.max(c.w,c.h)/2+5))urbanCourt(c);
    for(const b of s.buildings){const cx=b.x+b.w/2,cy=b.y+b.h/2;if(!visible(cx,cy,Math.max(b.w,b.h)/2+b.height))continue;if(oblique)add(cx,cy,()=>urbanBuilding(b));else urbanBuilding(b);}
   }
   for(const lake of E.lakes){if(Math.abs(lake.x-camera.x)>lake.rx+sight||Math.abs(lake.y-camera.y)>lake.ry+sight)continue;if(oblique)continue;const p=P(lake.x,lake.y);ctx.fillStyle="#76a6be";ctx.beginPath();ctx.ellipse(p[0],p[1],lake.rx*z,lake.ry*z,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#96bfae";ctx.lineWidth=Math.max(2,2*z);ctx.stroke();}
+  // Water crossings have a distinct deck and railings, while the graph remains continuous.
+  for(const r of span)for(const b of r.waterCrossings||[]){if(!visible(b.x,b.y,Math.max(30,b.end-b.start)))continue;const p=E.lane(r,1,b.start,0),q=E.lane(r,1,b.end,0);line(p.x,p.y,q.x,q.y,"#9cabb0",r.width+4);}
   ctx.lineCap="round";for(const r of span)pathRoad(r,r.urban?"#c5cbc2":"#b3b9a6",r.width+(r.urban?3.6:1.4));for(const r of span)pathRoad(r,"#48525b",r.width);
+  for(const r of span)for(const b of r.waterCrossings||[]){if(!visible(b.x,b.y,Math.max(30,b.end-b.start)))continue;for(const side of [-1,1]){const p=E.lane(r,1,b.start,side*(r.width/2+.8)),q=E.lane(r,1,b.end,side*(r.width/2+.8));line(p.x,p.y,q.x,q.y,"#d6dcd8",.45);if(oblique){ctx.strokeStyle="#a5b4b6";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(...P(p.x,p.y,1.1));ctx.lineTo(...P(q.x,q.y,1.1));ctx.stroke();}}}
   // Highlight only the legal route lane in the visible area; markings are drawn over it.
   if(gpsRoute&&gpsGuide&&!gpsArrived){
    const visibleRoads=new Set(span.map(r=>r.id));
@@ -357,7 +368,7 @@
    }
   }
   // Stops and rails are physical features of the map, not HUD icons.
-  for(const stop of E.busStops){
+  for(const stop of E.busStopsNear(camera.x,camera.y,sight+25)){
    if(!visible(stop.x,stop.y,25))continue;const r=E.roads[stop.road],dir=stop.dir,d=stop.d,xy=E.lane(r,dir,d,r.width/2+1.35),a=E.lane(r,dir,d-11,r.width/2+1.35),b=E.lane(r,dir,d+11,r.width/2+1.35);
    line(a.x,a.y,b.x,b.y,"#aeb8b6",4.2);line(a.x,a.y,b.x,b.y,"#4d5960",3.1);
    const p=E.lane(r,dir,d,r.width/2+3.7),s=P(p.x,p.y);if(oblique){add(p.x,p.y,()=>solid(p.x-1.4,p.y-2.5,2.8,5,2.5,"#4b8592"));continue;}ctx.save();ctx.translate(...s);ctx.rotate(E.direct(r,dir).a);ctx.fillStyle="#e5e9e4";ctx.fillRect(-3.2*z,-.9*z,6.4*z,1.8*z);ctx.fillStyle="#4b8592";ctx.fillRect(-2.9*z,-.78*z,5.8*z,.32*z);ctx.restore();

@@ -109,7 +109,7 @@ console.log("PASS: station snapping, legal directed connected GPS route, next-tu
 // Named destinations have real graph access, drivable marked bays and actual one-way links.
 {
  const kinds=["market","mall","church","estate","playground","school","retail","clinic"];
- assert.equal(E.urbanSites.length,96);assert.equal(new Set(E.urbanSites.map(s=>s.id)).size,96);
+ assert.equal(E.urbanSites.filter(s=>s.town!==null).length,96);assert.equal(new Set(E.urbanSites.map(s=>s.id)).size,E.urbanSites.length);
  const origin=E.fresh(B),loc=E.locate(origin.x,origin.y,origin.a);
  for(const town of E.towns){
   const sites=E.urbanSites.filter(s=>s.town===town.id);
@@ -134,6 +134,26 @@ console.log("PASS: station snapping, legal directed connected GPS route, next-tu
  assert.equal(E.gpsSiteTarget(-1,B),null);
 }
 console.log("PASS: named urban destinations, drivable parking bays, parked-car collisions and directed street signs.");
+// Regional world: all new destinations are reachable without a reset; rivers and beaches are physical terrain.
+{
+ const origin=E.fresh(B),loc=E.locate(origin.x,origin.y,origin.a);
+ assert.equal(E.villages.length,12);assert.equal(E.bypasses.length,12);assert.equal(E.fastCorridors.length,2);
+ assert.equal(E.rivers.length,2);assert.equal(E.bridgeSpans.length,39);assert.equal(E.urbanSites.filter(s=>s.kind==="centre").length,12);
+ assert.equal(E.urbanSites.filter(s=>s.kind==="beach").length,6);
+ for(const site of E.urbanSites.filter(s=>s.town===null)){
+  const target=E.gpsSiteTarget(site.id,B);assert.ok(target&&target.gap<.02,site.label);
+  const route=E.gpsPlan(loc,target,B);assert.ok(route&&route.legs.at(-1).road===target.road,site.label);
+  assert.ok(route.legs.every(p=>E.gpsAllowed(E.roads[p.road],p.dir,B)));
+ }
+ for(const b of E.bridgeSpans){const r=E.roads[b.road];assert.ok(E.riverAt(b.x,b.y));assert.ok(b.end>b.start);assert.equal(E.landAt(b.x,b.y),"water");assert.ok(E.locate(b.x,b.y,r.a));}
+ assert.equal(E.landAt(100,50000),"water");assert.equal(E.landAt(450,50000),"beach");
+ assert.equal(E.landAt(E.airport.runway.x+500,E.airport.runway.y+20),"airport");
+ assert.ok(!E.locate(E.airport.runway.x+500,E.airport.runway.y+20,0));
+ for(const c of E.fastCorridors){const roads=E.roads.filter(r=>r.feature.fastLink===c.id);assert.equal(roads.length,6);assert.equal(roads.filter(r=>r.ramp).length,4);assert.ok(roads.every(r=>r.oneway));}
+ for(const v of E.villages){assert.ok(E.busRoutes.some(r=>r.village===v.id&&r.name.startsWith("W")));assert.ok(E.busRoutes.some(r=>r.village===v.id&&r.name.startsWith("R")));}
+ for(const stop of E.busStops){assert.ok(E.busStopsNear(stop.x,stop.y,5).some(s=>s.id===stop.id));assert.ok(stop.routes.length>0);assert.ok(E.signs.some(s=>s.code==="D-15"&&s.r.id===stop.road&&s.dir===stop.dir&&Math.abs(s.distance-stop.d)<.01));}
+}
+console.log("PASS: regional destinations, two fast corridors, twelve bypasses, 39 river crossings, coastal terrain and indexed bus stops.");
 const wrong=E.fresh(B);wrong.x=13997.75;wrong.v=4;for(let i=0;i<40;i++)E.step(wrong,{gas:true},.025,false);assert.ok(wrong.events.some(e=>e.msg.includes("lewym pasem")));
 const traffic=E.fresh(B);for(let i=0;i<120;i++)E.step(traffic,{},.025,true);assert.ok(traffic.traffic.length>0);assert.ok(traffic.traffic.some(n=>n.v>0));
 const st=E.stations[0],f=E.fresh(B);f.x=st.x;f.y=st.y;f.a=-Math.PI/2;f.fuel=10;assert.ok(E.atStation(f));assert.ok(E.refuel(f));assert.equal(f.fuel,50);assert.equal(f.gameLost,10);assert.ok(!E.refuel(f));
@@ -158,7 +178,7 @@ assert.ok(Math.abs(life.worldT-10)<1e-8);assert.equal(life.dist,0);assert.equal(
 assert.ok(life.traffic.some(n=>n.kind==="cycle")&&life.traffic.some(n=>n.kind==="pirate"));
 assert.ok(life.traffic.some(n=>n.kind==="bus"));
 assert.ok(E.walkersNear(life).length>0);
-assert.equal(E.busRoutes.length,24);assert.equal(E.busStops.length,120);assert.equal(E.tramLines.length,12);assert.equal(E.tramCrossings.length,84);
+assert.equal(E.busRoutes.length,72);assert.equal(E.busStops.length,1152);assert.equal(E.tramLines.length,12);assert.equal(E.tramCrossings.length,84);
 for(const route of E.busRoutes)assert.ok(route.legs.every((l,i)=>E.direct(E.roads[l.road],l.dir).to===E.direct(E.roads[route.legs[(i+1)%route.legs.length].road],route.legs[(i+1)%route.legs.length].dir).from));
 for(const line of E.tramLines){const a=E.tramAt(line,0),b=E.tramAt(line,45);assert.ok(a&&b);assert.ok(Math.abs(a.y-b.y)>1||a.dir!==b.dir);assert.ok(line.legs.every(l=>l.dwell>=10&&l.run>0));}
 const bus=E.busAt(E.busRoutes[0],90);assert.equal(bus.kind,"bus");assert.ok(E.roads[bus.road]);
@@ -694,6 +714,7 @@ assert.ok(doc.getElementById("gps-feedback").textContent.includes("Stacja paliw 
 assert.equal(doc.getElementById("gps-hud").hidden,false);assert.ok(doc.getElementById("gps-arrow").textContent.length>0);assert.ok(doc.getElementById("gps-distance").textContent.includes("Do celu"));
 doc.getElementById("map-go").onclick();assert.equal(doc.getElementById("overview").hidden,true);assert.equal(doc.getElementById("gps-hud").hidden,false);
 doc.getElementById("map-toggle").onclick();doc.getElementById("map-cancel").onclick();assert.equal(doc.getElementById("gps-hud").hidden,true);
+const airportSite=E.urbanSites.find(s=>s.kind==="airport");doc.getElementById("map-place").value=String(airportSite.id);doc.getElementById("map-place").onchange();assert.ok(doc.getElementById("gps-feedback").textContent.includes(airportSite.label));doc.getElementById("map-cancel").onclick();
 const place=E.urbanSites.find(s=>s.kind==="market"&&s.town===0);doc.getElementById("map-place").value=String(place.id);doc.getElementById("map-place").onchange();assert.ok(doc.getElementById("gps-feedback").textContent.includes(place.label));assert.equal(doc.getElementById("map-go").disabled,false);doc.getElementById("map-cancel").onclick();
 doc.getElementById("map-fuel").onclick();assert.ok(doc.getElementById("gps-feedback").textContent.includes("Stacja paliw"));assert.equal(doc.getElementById("map-go").disabled,false);
 doc.getElementById("map-cancel").onclick();
