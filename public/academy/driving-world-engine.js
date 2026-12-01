@@ -484,6 +484,55 @@ function worldEngine(){
   }
   return null;
  }
+ // Courtesy arbitration is a traffic-model mechanism, not a new right-of-way rule.
+ // Only all-stopped NPCs on an equal junction participate. A moving approach,
+ // occupied junction or blocked exit prevents a grant.
+ function courtesyClaims(g,actors,now,dt){
+  const claims=g.junctionClaims||(g.junctionClaims=Object.create(null));
+  const byId=new Map(actors.map(o=>[o.id,o])),groups=new Map();
+  for(const [key,claim] of Object.entries(claims)){
+   const o=byId.get(claim.owner),node=nodes[Number(key)];
+   if(!o||!o.n||!node){delete claims[key];continue;}
+   const ap=junctionApproach(o,node),inside=!!(o.n.turn?.node===node.id),distance=Math.hypot(o.x-node.x,o.y-node.y);
+   // Keep the grant through the actual crossing, including a curved connector.
+   // A stalled owner still outside the conflict area can relinquish it.
+   if(!inside&&!ap&&distance>12||ap&&ap.d>12||ap&&ap.d>=4.5&&o.v<.15&&now-claim.since>12)delete claims[key];
+  }
+  for(const o of actors){
+   if(!o.n||o.n.turn)continue;
+   const r=roads[o.road],q=direct(r,o.dir),ap=junctionApproach(o,q.to);
+   if(!ap||q.to.type!=="equal"||ap.d<4.5||ap.d>9||o.v>.45){o.n.courtesyWait=0;continue;}
+   o.n.courtesyWait=(o.n.courtesyWait||0)+dt;
+   if(!groups.has(q.to.id))groups.set(q.to.id,[]);
+   groups.get(q.to.id).push({...o,ap});
+  }
+  for(const [id,waiting] of groups){
+   if(claims[id]||waiting.length<2||waiting.some(o=>o.n.courtesyWait<.55))continue;
+   const node=nodes[id],waitingIds=new Set(waiting.map(o=>o.id));
+   if(actors.some(o=>{
+    if(waitingIds.has(o.id))return false;
+    if(o.n?.turn?.node===id)return true;
+    const ap=junctionApproach(o,node);
+    if(ap&&(ap.d<4.5||ap.d<Math.max(18,ap.v*4+6)&&ap.v>.45))return true;
+    // Do not grant passage while a human-controlled vehicle is waiting at this junction.
+    return o.id==="player"&&ap&&ap.d<12;
+   }))continue;
+   const ready=waiting.filter(o=>{
+    const exit=plannedExit(o.n,o.ap.q,now);
+    return exit&&!junctionReason(o.ap.r,o.dir,o.ap.r.len-o.ap.d,o.v,actors,o.id,exit,o.length||actorLength(o.n),now);
+   });
+   if(!ready.length)continue;
+   // Preserve ordinary priority whenever there is a candidate without someone
+   // waiting to its right. For a complete circular wait, model one driver's
+   // courtesy with a stable oldest-waiting choice; the others remain stopped.
+   const unopposed=ready.filter(o=>!waiting.some(p=>p.id!==o.id&&ang(p.ap.q.a-o.ap.q.a)<-.45&&ang(p.ap.q.a-o.ap.q.a)>-2.7));
+   const pool=unopposed.length?unopposed:ready.length===waiting.length?ready:[];
+   if(!pool.length)continue;
+   pool.sort((a,b)=>b.n.courtesyWait-a.n.courtesyWait||(String(a.id)<String(b.id)?-1:1));
+   claims[id]={owner:pool[0].id,since:now};
+  }
+  return claims;
+ }
  function plannedExit(n,q,now){
   if(n.kind==="bus"){const route=busRoutes[n.route];if(route){const e=route.legs[(n.routeIndex+1)%route.legs.length];return direct(roads[e.road],e.dir);}}
   const cached=q.to.edges.find(r=>r.id===n.nextRoad);
@@ -532,7 +581,7 @@ function worldEngine(){
     if(Math.hypot(pos.x-g.x,pos.y-g.y)>36&&Math.hypot(pos.x-g.x,pos.y-g.y)<165&&!g.traffic.some(a=>Math.hypot(npcPoint(a).x-pos.x,npcPoint(a).y-pos.y)<13)){g.actorSeq=serial;g.traffic.push(n);}
    }
   }
-  const people=nearby(g).map(c=>ped(c,now)),trams=tramsNear(g,230),actors=localActors(g);
+  const people=nearby(g).map(c=>ped(c,now)),trams=tramsNear(g,230),actors=localActors(g),claims=courtesyClaims(g,actors,now,dt);
   for(const n of g.traffic){
    if(n.turn){turnSpeed(n,actors,dt);continue;}
    const r=roads[n.road],q=direct(r,n.dir),p=npcPoint(n),left=r.len-n.d,kind=rule(r,n.dir),normal=defaultOffset(r,n);
@@ -547,7 +596,8 @@ function worldEngine(){
    if(n.junctionSignal){const corner=n.kind==="bus"?3.5:n.kind==="cycle"?3.8:4.5;target=Math.min(target,Math.sqrt(corner*corner+2*2.5*Math.max(0,left-6)));}
    const junction=left<85?junctionReason(r,n.dir,n.d,n.v,actors,n.id,exit,actorLength(n),now):null;
    // Even a reckless driver will brake for a blocked exit or occupied junction.
-   const conflict=junction&&(!n.reckless||junction==="queue"||junction==="occupied");
+   const courtesy=claims[q.to.id],courtesyHold=!!courtesy&&courtesy.owner!==n.id&&left<85;
+   const conflict=courtesyHold||junction&&(!n.reckless||junction==="queue"||junction==="occupied");
    if(left<85&&(red||wait||conflict))target=Math.min(target,Math.sqrt(Math.max(0,6*(left-6))));
    if(wait&&!red&&left<=6.5&&n.v<.2)n.wait=(n.wait||0)+dt;
    for(const c of tramCrossings.filter(c=>c.road===r.id)){
@@ -702,7 +752,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn};
+ return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
