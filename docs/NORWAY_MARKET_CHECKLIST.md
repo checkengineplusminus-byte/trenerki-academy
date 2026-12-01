@@ -2,20 +2,35 @@
 Updated 2026-12-01. Track only measured work. Never mark a draft as a completed lesson. Update after each successful change.
 
 ## Course production
-All eight programmes have eight stage outlines in nb/pl/en. Private database contains one introductory draft per programme in all three languages (24 localized records, eight distinct lesson numbers across courses). Those drafts still need full editorial development and review; none has passed full acceptance. Each course needs at least 30 substantive distinct lessons in each language (240 aligned lessons / 720 localized versions minimum; increase lesson count as needed for realistic duration). Learning time must be substantiated by reading, practice, homework and assessment, not just declared.
+All eight programmes have eight stage outlines in nb/pl/en. Private database contains 13 aligned lesson drafts (39 localized records); eight introductory drafts and five expanded SJA drafts, each in all three languages. None has passed full editorial, human expert and platform acceptance. Each course needs at least 30 substantive distinct lessons in each language (240 aligned lessons / 720 localized versions minimum; increase lesson count as needed for realistic duration). Learning time must be substantiated by reading, practice, homework and assessment, not just declared.
 
-| Slug | Intro drafts nb/pl/en | Fully accepted lessons | Minimum minutes | Stage outlines | Published |
+| Slug | All drafts nb/pl/en | Fully accepted lessons | Minimum minutes | Stage outlines | Published |
 |---|---|---|---|---|---|
 | no-hms-for-ledere | 1/1/1 | 0/30 | 480 | 8/8 | No |
 | no-verneombud-40 | 1/1/1 | 0/30 | 2400 | 8/8 | No |
 | no-lift-teori | 1/1/1 | 0/30 | 480 | 8/8 | No |
 | no-fallsikring-teori | 1/1/1 | 0/30 | 480 | 8/8 | No |
 | no-stillas-stiger-bruker | 1/1/1 | 0/30 | 480 | 8/8 | No |
-| no-sja-risikovurdering | 1/1/1 | 0/30 | 480 | 8/8 | No |
+| no-sja-risikovurdering | 6/6/6 | 0/30 | 480 | 8/8 | No |
 | no-grunnleggende-hms | 1/1/1 | 0/30 | 480 | 8/8 | No |
 | no-internkontroll | 1/1/1 | 0/30 | 480 | 8/8 | No |
 
 Per course acceptance (all unchecked initially): full trilingual texts and terminology; time budget and real tasks; practical scenario, two useful tips, curiosity, homework and self-check per lesson; original diagrams and alt text; eight checkpoints; validated protected randomized assessment bank; learner access and progress tests; certificate scope; documented source review; real domain expert approval; 10 environment and 64 adversarial tests as defined in COURSE_QUALITY_STANDARD.md.
+
+## Measured content quality — 2026-12-01
+
+| Course | Structured drafts nb/pl/en | Estimated minutes per language (structured only) | Draft practice/homework/illustrations/self-check (aligned) | Expert acceptance | Final test results |
+|---|---|---:|---|---|---|
+| HMS for ledere | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
+| Verneombud og AMU | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
+| Lift theory | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
+| Fall protection | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
+| Scaffold and ladder user | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
+| SJA / risk assessment | 5/5/5 | 113 | 5/5/5/5 | pending | 0/10; 0/64 |
+| Foundational HMS | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
+| Internkontroll | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
+
+The 113 minutes are a provisional reading/practice/homework/self-check budget, not measured learner time. No validated stage checkpoint or final exam bank exists yet. For SJA, lessons 2–6 (stage 1: 2–3, stage 2: 4–5, stage 3: 6) now contain goals, original explanations, fictional workplace scenarios, desk exercises, homework with self-check criteria, pitfalls, curiosity, two tips, private practice Q&A with feedback, and original localized SVG diagrams with alt text. Source review 2026-12-01: Arbeidstilsynet risk assessment guidance and organisation/management/participation regulations §7-1. Drafts require further expansion, visual rendering checks, learner timing and expert review; no approved lesson credit. All five translated titles per language are distinct, and all 15 new records passed SQL field coverage checks (body >=600 characters, two tips, assessment fields, SVG+alt). Inserts used conflict-safe semantics; no existing lessons changed. SQL read-back: 39 localized records / 13 aligned drafts / 8 draft courses; private tables have RLS enabled, no schema usage or SELECT for anon/authenticated. Next content target: SJA lesson 1 expansion and hazard-identification/likelihood/control lessons; develop richer diagrams and stage checkpoints.
 
 ## Platform gates
 - [x] Separate NO catalogue preview and PL/NO switch in source.
