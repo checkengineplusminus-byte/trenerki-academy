@@ -207,6 +207,9 @@ console.log("PASS: named urban destinations, drivable parking bays, parked-car c
  }
  for(const b of E.bridgeSpans){const r=E.roads[b.road];assert.ok(E.riverAt(b.x,b.y));assert.ok(b.end>b.start);assert.equal(E.landAt(b.x,b.y),"water");assert.ok(E.locate(b.x,b.y,r.a));}
  assert.equal(E.landAt(100,50000),"water");assert.equal(E.landAt(450,50000),"beach");
+ assert.equal(E.coastRoutes.length,2);
+ for(const c of E.coastRoutes){const rr=E.roads.filter(r=>r.name===c.name);assert.equal(rr.length,160);assert.equal(rr.reduce((sum,r)=>sum+r.len,0),56000);assert.ok(rr.every(r=>E.landAt((r.A.x+r.B.x)/2,(r.A.y+r.B.y)/2)==="beach"));const target=E.gpsRoadTarget(c.name,loc,B);assert.ok(target&&E.gpsPlan(loc,target,B));for(const r of rr){assert.ok(r.A.edges.length>=2&&r.B.edges.length>=2);}}
+ assert.ok(E.nodes.filter(n=>n.edges.length===1).every(n=>n.edges[0].feature.deadend),"only intended signed cul-de-sacs");
  assert.equal(E.landAt(E.airport.runway.x+500,E.airport.runway.y+20),"airport");
  assert.ok(!E.locate(E.airport.runway.x+500,E.airport.runway.y+20,0));
  for(const c of E.fastCorridors){const roads=E.roads.filter(r=>r.feature.fastLink===c.id);assert.equal(roads.length,6);assert.equal(roads.filter(r=>r.ramp).length,4);assert.ok(roads.every(r=>r.oneway));}

@@ -179,7 +179,7 @@ function worldEngine(){
  ];
  const riverSegments=rivers.flatMap(r=>r.points.slice(1).map((b,i)=>{const a=r.points[i],dx=b[0]-a[0],dy=b[1]-a[1];return {river:r.id,name:r.name,width:r.width,a,b,dx,dy,len2:dx*dx+dy*dy};}));
  function riverAt(x,y){return riverSegments.find(s=>{const h=s.width/2;if(x<Math.min(s.a[0],s.b[0])-h||x>Math.max(s.a[0],s.b[0])+h||y<Math.min(s.a[1],s.b[1])-h||y>Math.max(s.a[1],s.b[1])+h)return false;const u=clamp(((x-s.a[0])*s.dx+(y-s.a[1])*s.dy)/s.len2,0,1);return Math.hypot(x-s.a[0]-u*s.dx,y-s.a[1]-u*s.dy)<=h;})||null;}
- function coastAt(x,y){const edge=Math.min(x,y,SIZE-x,SIZE-y);return edge<300?"water":edge<600?"beach":null;}
+ function coastAt(x,y){const side=Math.min(x,SIZE-x),edge=Math.min(y,SIZE-y);const shore=300+80*clamp(Math.min((y-18000)/3000,(82000-y)/3000),0,1);return side<shore||edge<300?"water":side<600||edge<600?"beach":null;}
  const airport={x:95800,y:36200,w:2800,h:1250,name:"Lotnisko Regionalne Srebrna",runway:{x:95900,y:36850,w:1900,h:46}};
  const airportAt=(x,y)=>x>=airport.x&&x<=airport.x+airport.w&&y>=airport.y&&y<=airport.y+airport.h;
  const urban=(x,y)=>!!townAt(x,y);
@@ -357,7 +357,21 @@ function worldEngine(){
  for(const side of [-1,1])for(const [i,yy] of [22000,50000,78000].entries()){
   const anchor=side===1?99000:1000,u=d=>anchor+side*d,rx=side===1?anchor:anchor-700,name="Plaża "+(side===1?"Wschodnia":"Zachodnia")+" "+(i+1),s=newSite("beach",name,"PLAŻA","P","#e3cb83",rx,yy,700,450,[u(380),yy+200]);
   line("Dojazd · "+name,[[anchor,yy],[u(140),yy+65],[u(380),yy+90]],{coast:true,width:7,limit:30});line("Parking · "+name,[[u(380),yy+90],[u(380),yy+290]],{coast:true,parking:true,siteId:s.id,siteAisle:true,width:12,limit:20});line("Wyjazd · "+name,[[u(380),yy+290],[u(130),yy+345],[anchor,yy]],{coast:true,width:7,limit:30});
-  building(s,Math.min(u(265),u(330)),yy+145,65,26,5,"#e4d1ad","#947356","BAR PLAŻOWY","store");building(s,Math.min(u(445),u(475)),yy+190,30,19,5,"#e6d4a8","#9b7350","RATOWNICY","flat");s.courts.push({x:Math.min(u(465),u(690)),y:yy+28,w:225,h:385,kind:"beach"});
+  building(s,Math.min(u(265),u(330)),yy+145,65,26,5,"#e4d1ad","#947356","BAR PLAŻOWY","store");building(s,Math.min(u(445),u(475)),yy+190,30,19,5,"#e6d4a8","#9b7350","RATOWNICY","flat");s.courts.push({x:Math.min(u(550),u(605)),y:yy+28,w:55,h:245,kind:"beach"});
+ }
+ // Coastal promenades: append without splitting any existing road interior.
+ const coastRoutes=[];
+ for(const side of [-1,1]){
+  const mirror=x=>side===-1?x:SIZE-x,name="Droga Nadmorska "+(side===-1?"Zachodnia":"Wschodnia"),points=[];
+  const ys=[22290,50290,78290];
+  for(let i=0;i<ys.length-1;i++){
+   const lo=ys[i],hi=ys[i+1],count=Math.ceil((hi-lo)/350);
+   for(let j=0;j<count;j++){const y=lo+(hi-lo)*j/count;points.push([mirror(470),y]);}
+  }
+  points.push([mirror(470),ys.at(-1)]);
+  line(name,points,{coast:true,scenicCoast:true,width:7,limit:40});
+  for(const y of ys)line("Łącznik nadmorski "+side+" "+y,[[mirror(620),y],[mirror(470),y]],{coast:true,width:7,limit:30});
+  coastRoutes.push({name,side,length:56000});
  }
  // Fictional Polish route numbers, stable across intersections and city limits.
  // A/S carriageways share a common geographic chainage, increasing in one direction.
@@ -1841,7 +1855,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,cameraFollow,drivingOverview,orientedPoint,roadFace,signBoardView,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,cameraFollow,drivingOverview,orientedPoint,roadFace,signBoardView,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
