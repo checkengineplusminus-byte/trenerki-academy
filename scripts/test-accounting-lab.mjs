@@ -2706,8 +2706,8 @@ test('S04: correction cannot be verified with duplicate historical journal ID',(
 });
 test('S06: bank source proof fails when journal ID also identifies a historical draft',()=>{
  const {manifest,bank}=bridgeIntegrityFixture(),entry=bank.journals[0];
- assert.equal(inspectScenarioBankBridge(duplicateHistoricalJournal(bank,entry),manifest,'2026-01').passed,false);
- assert.equal(inspectScenarioBankBridge(bank,manifest,'2026-01').passed,true);
+ assert.equal(inspectBankIntegrity(duplicateHistoricalJournal(bank,entry),manifest,'2026-01').passed,false);
+ assert.equal(inspectBankIntegrity(bank,manifest,'2026-01').passed,true);
 });
 
 
