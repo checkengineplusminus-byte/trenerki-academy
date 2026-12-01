@@ -48,7 +48,7 @@ export function inspectScenarioBankBridge(state,rawScenario,period){
    issues.push({code:'scenario_bank_csv_missing_duplicate_or_mismatch',invoice:doc.id});continue;
   }
   const entries=journals.filter(j=>j.source_type==='bank'&&j.source_id===doc.id);
-  if(entries.length!==1||entries[0].date!==doc.date||!Array.isArray(entries[0].lines)){
+  if(entries.length!==1||typeof entries[0].id!=='string'||!entries[0].id.trim()||state.journals.filter(j=>j?.id===entries[0].id).length!==1||entries[0].date!==doc.date||!Array.isArray(entries[0].lines)){
    issues.push({code:'scenario_bank_journal_missing_duplicate_or_period',invoice:doc.id});continue;
   }
   const lines=entries[0].lines,bankLines=lines.filter(l=>l.account==='130');
