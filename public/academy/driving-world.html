@@ -106,7 +106,13 @@
   for(const r of span){
    const trim=r.station||r.feature.roundabout?0:Math.min(6,r.len*.22),a={x:r.A.x+r.dx*trim,y:r.A.y+r.dy*trim},b={x:r.B.x-r.dx*trim,y:r.B.y-r.dy*trim};
    for(const side of [-1,1])line(a.x-r.dy*(r.width/2-.18)*side,a.y+r.dx*(r.width/2-.18)*side,b.x-r.dy*(r.width/2-.18)*side,b.y+r.dx*(r.width/2-.18)*side,"#c7cbd0",.10);
-   if(!r.station&&!r.ramp&&!r.feature.roundabout&&!r.feature.localOneWay)line(a.x,a.y,b.x,b.y,"#f0eee5",.13,r.motorway||r.expressway?[4,8]:[3,5]);
+   if(!r.station&&!r.ramp&&!r.feature.roundabout&&!r.feature.localOneWay){
+    if(r.crest){
+     const {start,end}=r.crest,mark=(u,v,offset,dash)=>{const p=E.lane(r,1,u,offset),q=E.lane(r,1,v,offset);line(p.x,p.y,q.x,q.y,"#f0eee5",.13,dash);};
+     mark(trim,start,0,[3,5]);mark(end,r.len-trim,0,[3,5]);
+     mark(start,end,-.12,[]);mark(start,end,.12,[]);
+    }else line(a.x,a.y,b.x,b.y,"#f0eee5",.13,r.motorway||r.expressway?[4,8]:[3,5]);
+   }
    if(!r.station&&!r.ramp&&r.len>20){
     for(const dir of r.oneway?[1]:[1,-1]){const d=E.direct(r,dir),rule=E.rule(r,dir);if(rule==="light"||rule==="stop"||rule==="yield"){const p=E.lane(r,dir,r.len-6,0),sign=dir;line(p.x,p.y,p.x-r.dy*(r.width*.47)*sign,p.y+r.dx*(r.width*.47)*sign,"#f5f4e9",.25);}}
    }

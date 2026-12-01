@@ -416,6 +416,50 @@ console.log("PASS: emerging oncoming danger, safe abort, occupied return lane, b
 }
 console.log("PASS: connected bend oncoming traffic, conservative sight margin, both directions, player and NPC abort.");
 
+
+ // P-4 at authored crest zones: both directions, prediction and NPC/player.
+ {
+  const crests=E.roads.filter(r=>r.crest);
+  assert.ok(crests.length>=10,"crest coverage");
+  assert.equal(new Set(crests.map(r=>r.name)).size,crests.length);
+  assert.ok(crests.every(r=>!r.oneway&&!r.urban&&r.crest.start>150&&r.crest.end<r.len-150));
+  const r=crests[0];
+  for(const dir of [1,-1]){
+   const start=dir===1?r.crest.start:r.len-r.crest.end,end=dir===1?r.crest.end:r.len-r.crest.start;
+   const car=(id,d,v)=>({...E.lane(r,dir,d),id,road:r.id,dir,v,kind:"car"});
+   assert.equal(E.markingAhead(r,dir,start-80),80);
+   assert.equal(E.markingAhead(r,dir,start+1),0);
+   assert.equal(E.markingAhead(r,dir,end+1),Infinity);
+   assert.equal(E.passZone(r,dir,start+1),false);
+   assert.equal(E.passZone(r,dir,end+20),true);
+   const leader=car("lead",start-55,4);
+   assert.equal(E.passSpace(r,dir,E.lane(r,dir,start-80),[leader],"me",15,leader),"marking");
+   const farLead=car("lead",start-275,4);
+   assert.equal(E.passSpace(r,dir,E.lane(r,dir,start-300),[farLead],"me",15,farLead),null);
+   const g=E.fresh(B);Object.assign(g,E.lane(r,dir,start-80));g.a=E.direct(r,dir).a;g.v=15;g.signal=-1;
+   g.traffic=[{id:"lead",kind:"car",road:r.id,dir,d:start-55,v:4,wait:0}];
+   E.playerPass(g,E.locate(g.x,g.y,g.a),.05);
+   assert.ok(!g.pass&&g.passWarning.includes("P-4"),"player start "+dir+" "+g.passWarning);
+   Object.assign(g,E.lane(r,dir,start-40,-r.width*.25));g.pass={id:"lead",road:r.id,age:1};
+   g.traffic[0].d=start-5;
+   E.playerPass(g,E.locate(g.x,g.y,g.a),.05);
+   assert.ok(g.pass?.aborting&&g.passDanger.includes("P-4"),"player abort "+dir+" "+g.passDanger);
+   const probe=blocked=>{
+    const q=E.fresh(B);Object.assign(q,E.lane(r,dir,start-100));q.a=E.direct(r,dir).a;q.v=0;q.worldT=100.1;
+    const n={id:"probe",kind:"car",road:r.id,dir,d:start-40,v:15,wait:0,lateral:-r.width*.25,pass:{id:"lead",age:1},signal:-1};
+    q.traffic=[n,{id:"lead",kind:"car",road:r.id,dir,d:blocked?start-39:start+50,v:4,wait:0}];
+    E.advanceWorld(q,.05);return n;
+   };
+   const n=probe(false);
+   assert.ok(n.pass?.aborting&&n.signal===1&&n.lateral>-r.width*.25,"NPC clear "+dir+" "+JSON.stringify(n));
+   const blocked=probe(true);
+   assert.ok(blocked.pass?.aborting&&blocked.signal===1&&blocked.v<15,"NPC occupied "+dir+" "+JSON.stringify(blocked));
+   assert.equal(blocked.lateral,-r.width*.25);
+  }
+  assert.ok(html.includes("mark(start,end,-.12,[]);mark(start,end,.12,[])"));
+ }
+ console.log("PASS: P-4 crest zones, prediction, both directions, player warning and actual NPC abort.");
+
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script);
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
