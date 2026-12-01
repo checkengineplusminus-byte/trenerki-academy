@@ -56,7 +56,8 @@ export function scenarioBankCSV(raw){
  for(const d of docs){
   if(!Number.isSafeInteger(d.amount_pln)||d.amount_pln<=0||
      !Number.isSafeInteger(d.amount_pln*100)||d.amount_pln*100>1000000000000)throw new Error('Nieprawidłowa kwota dla '+d.id);
-  const caption=(d.id+' — '+d.title).replace(/[\r\n]/g,' ').slice(0,245).replace(/"/g,'""');
+  if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(d.title))throw new Error('Nieprawidłowy opis dla '+d.id);
+  const caption=(d.id+' — '+d.title).replace(/[\r\n]/g,' ').slice(0,245).trim().replace(/"/g,'""');
   rows.push([d.id,d.date,(d.kind==='bank_out'?'-':'')+d.amount_pln+',00','"'+caption+'"'].join(';'));
  }
  return rows.join('\n')+'\n';
