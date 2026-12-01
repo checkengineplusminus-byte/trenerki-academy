@@ -3345,3 +3345,50 @@ test('S06: saved bank descriptions must be valid before CSV import',()=>{
  for(const description of [null,42,' A','A ','A'.repeat(301)])
   assert.throws(()=>parseBankCSV(csv,[{...existing[0],id:'OTHER',description}]),/nieprawidłowy opis/);
 });
+
+
+test('S02: model invoice lookup cannot certify a damaged journal collection',()=>{
+ const {manifest,state,purchase}=chainedSourcesFixture(),ready=purchase(state),inv=ready.invoices.find(i=>i.id==='CH-MATERIALS');
+ assert.ok(scenarioInvoiceModelLines(ready,manifest,inv));
+ assert.equal(scenarioInvoiceModelLines({...ready,journals:[...ready.journals,null]},manifest,inv),null);
+});
+test('S03: D13 without an advance still requires exact receivable turnover',()=>{
+ const {manifest,state}=completionInvoiceFixture(),bad=JSON.parse(JSON.stringify(manifest));
+ Object.assign(bad.documents.find(d=>d.id==='D11'),{kind:'formal',amount_pln:0});
+ bad.journal_practice_v1.entries.D11.lines=[];
+ const lines=[{account:'201',debit_cents:10000,credit_cents:0},{account:'700',debit_cents:0,credit_cents:10000}];
+ bad.journal_practice_v1.entries.D13.lines=lines;
+ const clean={...state,journals:[],bank:[]};
+ assert.ok(withScenarioInvoicePosting(withJournalAttempt(clean,bad,'D13',lines),bad,'D13'));
+ lines.push({account:'201',debit_cents:100,credit_cents:0},{account:'201',debit_cents:0,credit_cents:100});
+ assert.throws(()=>withScenarioInvoicePosting(withJournalAttempt(clean,bad,'D13',lines),bad,'D13'),/zaliczkę D11/);
+});
+test('S04: a manual journal claiming a real invoice or bank ID cannot be adopted for an unrelated source',()=>{
+ const {manifest,state,journal}=otherBridgeIntegrityFixture();
+ assert.equal(inspectOtherSourceLedger({...state,journals:[journal]},manifest).rows[0].matching_journals.length,1);
+ for(const key of ['invoices','bank']){
+  const bad={...state,[key]:[{id:'REAL-SOURCE'}],journals:[{...journal,source_id:'REAL-SOURCE'}]};
+  assert.equal(inspectOtherSourceLedger(bad,manifest).rows[0].matching_journals.length,0);
+  assert.throws(()=>withOtherSourceRecord(bad,manifest,'D01',{journalId:journal.id}));
+ }
+});
+test('S05: D06 rejects extra turnover while retaining valid machine acquisition',()=>{
+ const {manifest,state,acquisition,acquire,status}=chainedSourcesFixture();
+ assert.equal(status(acquire(state),'D06'),'recorded_journal');
+ const bad=JSON.parse(JSON.stringify(manifest)),lines=bad.journal_practice_v1.entries.D06.lines;
+ lines.push({account:'010',debit_cents:100,credit_cents:0},{account:'010',debit_cents:0,credit_cents:100});
+ const changed=withJournalAttempt(state,bad,'D06',lines),j={...acquisition,lines:lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}))};
+ assert.throws(()=>withOtherSourceRecord({...changed,journals:[j]},bad,'D06',{journalId:j.id}));
+});
+test('S06: CSV import and scenario export reject invalid control characters but preserve ordinary descriptions',()=>{
+ const csv='id;data;kwota;opis\nX;2026-01-01;10,00;A\n',existing=parseBankCSV(csv).rows;
+ assert.equal(parseBankCSV(csv,existing).skipped,1);
+ const {manifest}=completionInvoiceFixture();
+ assert.equal(parseBankCSV(scenarioBankCSV(manifest)).errors.length,0);
+ for(const ch of ['\u0000','\u000b','\u007f']){
+  assert.equal(parseBankCSV(csv.replace('00;A','00;A'+ch)).rows.length,0);
+  assert.throws(()=>parseBankCSV(csv,[{...existing[0],description:'A'+ch}]),/nieprawidłowy opis/);
+  const bad=JSON.parse(JSON.stringify(manifest));bad.documents.find(d=>d.id==='D11').title='Fikcyjny'+ch+' przelew';
+  assert.throws(()=>scenarioBankCSV(bad),/Nieprawidłowy opis/);
+ }
+});
