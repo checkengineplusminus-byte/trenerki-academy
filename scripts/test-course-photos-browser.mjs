@@ -62,6 +62,14 @@ for(const [name,viewport] of [['iphone',{width:390,height:844}],['desktop',{widt
   assert.equal(await six.count(),6,'Exactly six featured cards by default');
   await page.locator('.catalog-show-all').click();
   assert.equal(await six.count(),83,'The full public catalogue must remain discoverable');
+  // Validate the full catalogue on each viewport, not only six featured cards.
+  const fullImages=page.locator('#course-cards img.card-photo');
+  assert((await fullImages.count())>6,'Full catalogue image check must not be empty');
+  await fullImages.evaluateAll(nodes=>nodes.forEach(img=>{img.loading='eager'}));
+  await page.waitForFunction(()=>[...document.querySelectorAll('#course-cards img.card-photo')].every(img=>img.complete&&img.naturalWidth>0),null,{timeout:60000});
+  const failedImages=await fullImages.evaluateAll(nodes=>nodes.filter(img=>!img.complete||!img.naturalWidth||getComputedStyle(img).opacity==='0').map(img=>img.dataset.coursePhoto||img.src));
+  assert.deepEqual(failedImages,[],name+': blank or hidden full catalogue images');
+
   await page.locator('.category-tiles .category-tile').first().click();
   assert.equal(await six.count(),9,'Construction filter must show its 9 relevant courses');
   await page.locator('#chips .chip').first().click();

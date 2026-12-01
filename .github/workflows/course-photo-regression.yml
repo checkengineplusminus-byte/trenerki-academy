@@ -5,6 +5,10 @@ on:
     paths:
       - 'public/academy/index.html'
       - 'public/academy/premium-theme.css'
+      - 'public/academy/course-photo-manifest.json'
+      - 'public/academy/photos/**'
+      - 'src/CourseIntroPhoto.tsx'
+      - 'scripts/audit-course-cover-assets.mjs'
       - 'scripts/test-course-photo-immediate.mjs'
       - 'scripts/test-course-photos-browser.mjs'
       - '.github/workflows/course-photo-regression.yml'
@@ -13,6 +17,10 @@ on:
     paths:
       - 'public/academy/index.html'
       - 'public/academy/premium-theme.css'
+      - 'public/academy/course-photo-manifest.json'
+      - 'public/academy/photos/**'
+      - 'src/CourseIntroPhoto.tsx'
+      - 'scripts/audit-course-cover-assets.mjs'
       - 'scripts/test-course-photo-immediate.mjs'
       - 'scripts/test-course-photos-browser.mjs'
       - '.github/workflows/course-photo-regression.yml'
@@ -29,6 +37,8 @@ jobs:
           node-version: '22'
       - name: Assert immediate image URLs for all 81 courses without fetching the manifest
         run: node scripts/test-course-photo-immediate.mjs
+      - name: Audit actual WebP dimensions, unique bytes and open quality debt
+        run: node scripts/audit-course-cover-assets.mjs
   real_browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -59,3 +69,19 @@ jobs:
           path: /tmp/trenerki-course-photo-*.png
           if-no-files-found: ignore
           retention-days: 7
+
+  production_photo_integrity:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: course_photo_integrity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: trenerki-production-photo-integrity
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check deployed manifest and every public cover after Expo
+        run: node scripts/audit-course-cover-assets.mjs --live

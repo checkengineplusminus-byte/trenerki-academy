@@ -378,25 +378,33 @@
       "file": "angielski-na-budowie.webp",
       "alt": "Plansza przedmiotowa. Kask roboczy oraz odbiór budynku.",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "norweski-na-budowie": {
       "file": "norweski-na-budowie.webp",
       "alt": "Plansza przedmiotowa. Kask oraz szkielet dachu.",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "niemiecki-na-budowie": {
       "file": "niemiecki-na-budowie.webp",
       "alt": "Plansza przedmiotowa. Kask oraz żuraw budowlany.",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "pomagaj-dziecku-w-lekcjach": {
       "file": "pomagaj-dziecku-w-lekcjach.webp",
       "alt": "Plansza przedmiotowa. Otwarty zeszyt oraz plan zadania.",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "windows-skroty": {
       "file": "windows-skroty.webp",
@@ -420,7 +428,9 @@
       "file": "kowal-tradycja.webp",
       "alt": "Plansza przedmiotowa. Kowadło i młot oraz koło z obręczą.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "zdun-tradycja": {
       "file": "zdun-tradycja.webp",
@@ -435,49 +445,65 @@
       "file": "kolodziej.webp",
       "alt": "Plansza przedmiotowa. Koło szprychowe oraz wóz.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "bednarz": {
       "file": "bednarz.webp",
       "alt": "Plansza przedmiotowa. Beczka klepkowa oraz dzban ceramiczny.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "woznica": {
       "file": "woznica.webp",
       "alt": "Plansza przedmiotowa. Wóz oraz koło szprychowe.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "rymarz": {
       "file": "rymarz.webp",
       "alt": "Plansza przedmiotowa. Pasek z klamrą oraz wóz zaprzęgowy.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "garncarz-tradycja": {
       "file": "garncarz-tradycja.webp",
       "alt": "Plansza przedmiotowa. Naczynie oraz koło garncarskie.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "plecionkarz": {
       "file": "plecionkarz.webp",
       "alt": "Plansza przedmiotowa. Kosz pleciony oraz osnowa i wątek.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "powroznik": {
       "file": "powroznik.webp",
       "alt": "Plansza przedmiotowa. Skręt liny oraz wóz.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "snycerz": {
       "file": "snycerz.webp",
       "alt": "Plansza przedmiotowa. Ornament w drewnie oraz struktura drewna.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "sitarz": {
       "file": "sitarz.webp",
@@ -501,37 +527,49 @@
       "file": "ludwisarz.webp",
       "alt": "Plansza przedmiotowa. Dzwon oraz warsztat metalu.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "introligator-tradycja": {
       "file": "introligator-tradycja.webp",
       "alt": "Plansza przedmiotowa. Rozkładówka oraz arkusz.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "tkacz-reczny": {
       "file": "tkacz-reczny.webp",
       "alt": "Plansza przedmiotowa. Krosno oraz skręcone włókna.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "kaletnik-tradycja": {
       "file": "kaletnik-tradycja.webp",
       "alt": "Plansza przedmiotowa. Teczka oraz klamra.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "zegarmistrz-tradycja": {
       "file": "zegarmistrz-tradycja.webp",
       "alt": "Plansza przedmiotowa. Tarcza zegarka oraz cyrkiel pomiarowy.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "mlynarz-tradycyjny": {
       "file": "mlynarz-tradycyjny.webp",
       "alt": "Plansza przedmiotowa. Kamień młyński oraz sito.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "gontarz": {
       "file": "gontarz.webp",
@@ -546,31 +584,41 @@
       "file": "szewc-tradycja.webp",
       "alt": "Plansza przedmiotowa. But oraz pasek z klamrą.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "axapta-dynamics-magazyn": {
       "file": "axapta-dynamics-magazyn.webp",
       "alt": "Plansza przedmiotowa. Lokalizacja regałowa oraz dokument przyjęcia.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "sap-ewm-magazyn": {
       "file": "sap-ewm-magazyn.webp",
       "alt": "Plansza przedmiotowa. Regał magazynowy oraz kod skanowania.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "oracle-wms-cloud": {
       "file": "oracle-wms-cloud.webp",
       "alt": "Plansza przedmiotowa. Potwierdzenie w chmurze oraz paczka.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "manhattan-active-wms": {
       "file": "manhattan-active-wms.webp",
       "alt": "Plansza przedmiotowa. Kod kreskowy oraz jednostka pakunkowa.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "blue-yonder-wms": {
       "file": "blue-yonder-wms.webp",
@@ -585,13 +633,17 @@
       "file": "infor-wms.webp",
       "alt": "Plansza przedmiotowa. Terminal oraz miejsce odkładcze.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "ongoing-wms": {
       "file": "ongoing-wms.webp",
       "alt": "Plansza przedmiotowa. Paczka wysyłkowa oraz trasa dostawy.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "astro-consafe-wms": {
       "file": "astro-consafe-wms.webp",
@@ -606,18 +658,24 @@
       "file": "sap-tm-transport.webp",
       "alt": "Plansza przedmiotowa. Trasa przewozu oraz samochód ciężarowy.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "jestem-eko": {
       "file": "jestem-eko.webp",
       "alt": "Plansza przedmiotowa. Liść oraz tektura.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse"
+      "origin": "illustrated_inhouse",
+      "width": 960,
+      "height": 540
     },
     "ksiegowosc-od-podstaw": {
       "file": "ksiegowosc-od-podstaw.webp",
       "alt": "Własna wygenerowana scena księgowa: kalkulator, dokumenty, monety i segregatory",
-      "origin": "generated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 960,
+      "height": 540
     }
   }
 }
