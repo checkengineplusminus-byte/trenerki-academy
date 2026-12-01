@@ -894,7 +894,7 @@ function worldEngine(){
    const cap=Number.isFinite(limit)&&limit>0?Math.min(v.top,limit)/3.6:null;
    if(cap===null||g.gasLimit!==limit){g.gasManual=false;g.gasReady=false;}
    if(cap!==null&&g.gasManual&&g.v<cap-.05)g.gasManual=false;
-   if(cap!==null&&!g.gasHeld&&g.gasReady&&g.v>=cap-.65)g.gasManual=true;
+   if(cap!==null&&(!g.gasHeld||g.gasRepress)&&g.gasReady&&g.v>=cap-1.5)g.gasManual=true;
    if(cap!==null&&!g.gasManual){
     g.v=g.v>cap?Math.max(cap,g.v-2.0*grip*dt):Math.min(cap,g.v+acceleration*dt);
     if(g.v>=cap-.01)g.gasReady=true;
@@ -903,9 +903,9 @@ function worldEngine(){
   else if(reverse&&g.v<=0)g.v=Math.max(-3.8,g.v-1.1*dt);
   else g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),3.5*grip*dt);
   const cap=Number.isFinite(limit)&&limit>0?Math.min(v.top,limit)/3.6:null;
-  if(k.brake||k.handbrake||reverse||cap===null||(!gas&&g.gasLimit!==limit)||(!gas&&g.v<cap-.65)){g.gasReady=false;g.gasManual=false;}
+  if(k.brake||k.handbrake||reverse||cap===null||(!gas&&g.gasLimit!==limit)||(!gas&&g.v<cap-1.5)){g.gasReady=false;g.gasManual=false;}
   if(g.gasManual&&cap!==null&&g.v<cap-.05){g.gasManual=false;g.gasReady=false;}
-  g.gasHeld=gas&&!k.brake&&!k.handbrake;g.gasLimit=limit;
+  g.gasHeld=gas&&!k.brake&&!k.handbrake;g.gasLimit=limit;g.gasRepress=false;
   if(Math.abs(g.v)<1e-8)g.v=0;
   // Progressive steering: avoid a full steering impulse on the first key sample.
   const turn=(k.right?1:0)-(k.left?1:0),prev=clamp(Number.isFinite(g.steering)?g.steering:0,-1,1);

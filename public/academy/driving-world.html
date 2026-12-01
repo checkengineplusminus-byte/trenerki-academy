@@ -91,8 +91,32 @@
 #accident{background:#111e2966}#accident>div{align-self:start;justify-self:center;margin-top:4px}
 #accident button.aid-correct{background:#166534;color:white;border-color:#86efac}#accident button.aid-wrong{background:#991b1b;color:white;border-color:#fca5a5}#aid-feedback{font-size:13px;line-height:1.35;padding:5px}#aid-next{background:#245b75;color:white}
 .brake-mobile{display:none}.bar #tank{font-size:11px;white-space:nowrap;color:#b7e8db}.bar #tank:not(:disabled){background:#27634b;color:#fff}
+/* Mobile: the road fills the entire stage; information overlays never reserve a side column. */
+@media(pointer:coarse), (max-width:759px){
+ #game{padding:2px;gap:3px}
+ .bar{gap:3px}.bar select#vehicle{display:block;flex:1 1 0;min-width:92px;width:0;max-width:none;font-size:12px}
+ .bar button{font-size:11px;padding:4px;min-height:31px}.bar #zoom{font-size:0}.bar #zoom::after{content:"ZOOM";font-size:10px}
+ .stage{display:block;position:relative;min-height:0}
+ .stage>.map-surface{position:absolute;inset:0;width:100%;height:100%}
+ .stage>.dash{position:absolute;inset:auto 5px 6px 5px;background:none;padding:0;display:flex;align-items:flex-end;justify-content:space-between;gap:5px;z-index:2}
+ .stage>.dash .cluster{background:transparent;border:0;box-shadow:none;padding:0;gap:5px;text-shadow:0 1px 3px #000,0 1px 5px #000}
+ .stage>.dash .speed{font-size:36px;line-height:1;color:white}
+ .stage>.dash .small{font-size:10px;color:white}.stage>.dash .limit{width:32px;height:32px;font-size:14px;text-shadow:none}
+ .stage>.dash .fuel{min-width:0}.stage>.dash .fuel b,.stage>.dash .points b{font-size:12px}
+ .stage>.dash .track,#consumption,#distance,#bank,#light-mode,#weather-mode{display:none}
+ .stage>.left-panel{position:absolute;inset:0;display:block;overflow:visible;padding:0;background:none;pointer-events:none;z-index:2}
+ .left-panel .sign-panel{position:absolute;top:5px;right:5px;left:auto;width:48%;max-width:180px;padding:2px;background:none;border:0;color:white;font-size:11px;text-shadow:0 1px 3px #000,0 1px 5px #000;pointer-events:none}
+ .left-panel .panel-label,#sign-passed{display:none}
+ .left-panel .notice{position:absolute;top:5px;left:5px;bottom:auto;right:auto;width:47%;max-width:180px;gap:2px;pointer-events:none}
+ .left-panel .notice>span{font-size:10px;padding:1px 2px;line-height:1.2;background:none;color:white;text-shadow:0 1px 3px #000,0 1px 5px #000}
+ .left-panel #coach,.left-panel #last-fault,.left-panel #station,.left-panel #status{display:none}
+ .left-panel #alert,.left-panel #rescue-alert,.left-panel #police-request{font-size:11px;color:#ffde85}
+ .stage>.gps-hud{position:absolute;top:30%;left:50%;transform:translateX(-50%);max-width:70%;font-size:10px;z-index:2}
+ .tools{gap:3px}.tools button{min-height:25px;padding:3px 5px;font-size:10px}.tools #share{flex:0 1 auto}
+ #hint,#fps{display:none}
+}
 </style></head><body><div id="game">
-<div class="bar"><span class="brand">TRENERKI · DRIVING</span><select id="vehicle" aria-label="Kategoria i pojazd"></select><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie">Zoom 2/3</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button></div>
+<div class="bar"><select id="vehicle" aria-label="Wybierz kategorię i pojazd"></select><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie">Zoom 2/3</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button></div>
 <div class="stage"><div class="map-surface"><canvas id="map" aria-label="Autorska mapa 2.5D z dwukierunkowym ruchem"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
 <div id="gps-hud" class="gps-hud" aria-label="Nawigacja GPS" hidden><span id="gps-arrow" class="gps-arrow" aria-hidden="true">↑</span><div class="gps-text"><strong id="gps-instruction"></strong><small id="gps-distance"></small></div></div>
 <div class="dash"><div class="cluster"><div><span class="small">km/h · <span id="clock">--:--</span></span><div class="speed" id="speed">0</div><span class="small" id="gas-mode">LIMIT</span></div><div class="limit" id="limit">50</div></div><div class="cluster"><div class="fuel"><span class="small" id="fuel-label">PALIWO</span><b id="fuel">50,0 l</b><div class="track"><i id="fuelbar"></i></div><span class="small" id="range">714 km</span><span class="small" id="consumption">7 l/100 km</span></div><div class="points"><span class="small">PUNKTY GRY</span><b id="points">0 / 1000</b><span class="small" id="distance">0,00 km</span><span class="small" id="bank">Konto: 0</span><span class="small" id="legal-points">Karne: 0 / 24</span><span class="small" id="fines-pln">Mandaty: 0 zł</span><span class="small" id="light-mode">Dzień</span><span class="small" id="weather-mode">Pogodnie</span></div></div></div>
@@ -103,9 +127,9 @@
 <div id="end" class="tow" hidden><div><div id="endart"></div><h2 id="endtitle"></h2><p id="endtext"></p><button id="endnew" class="start">Rozpocznij od nowa</button></div></div>
 </div>
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
-<div class="tools"><button id="share">Udostępnij · +200 pkt</button><button id="sound" aria-label="Dźwięk syreny" aria-pressed="true" title="Włącz / wyłącz dźwięk syreny">🔊</button><span class="small" id="world-size">100 × 100 km</span><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
-<div class="toast" id="hint">PC: ↑ gaz, ↓ cofanie, ←/→ kierowanie, puść gaz – hamulec, spacja – ręczny, M mapa, Z/X kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
-<script src="./driving-world-engine.js?v=20261201-bus-curves"></script>
+<div class="tools"><button id="share">Udostępnij · +200 pkt</button><button id="sound" aria-label="Dźwięk syreny" aria-pressed="true" title="Włącz / wyłącz dźwięk syreny">🔊</button><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
+<div class="toast" id="hint" hidden>PC: ↑ gaz, ↓ cofanie, ←/→ kierowanie, puść gaz – hamulec, spacja – ręczny, M mapa, Z/X kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
+<script src="./driving-world-engine.js?v=20261201-mobile-full-road"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -264,7 +288,7 @@
  for(const [i,v] of E.R.vehicles.entries()){const opt=document.createElement("option");opt.value=i;opt.textContent=v.cat+" · "+v.label;$("vehicle").append(opt);}
  $("vehicle").value=String(E.defaultVehicle);
  function status(t){if(t!==lastMessage){$("status").textContent=t;lastMessage=t;}}
- function clearHeld(){held.clear();g.handbrake=false;g.braking=false;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
+ function clearHeld(){held.clear();g.handbrake=false;g.braking=false;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;g.gasRepress=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
  function setControls(disabled){for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.disabled=disabled;}
  function pause(){running=false;g.v=0;clearInterpolation();clearHeld();silence();if(!g.done)status("Naciśnij gaz, aby wznowić.");save();}
  function save(){if(!ready)return;const {traffic,event,weather:ignoredWeather,...state}=g;const recent=g.events.slice(-50),past=g.events.slice(0,Math.max(0,g.events.length-50)).reduce((a,e)=>a+(e.roadPenalty||0),0);
@@ -783,7 +807,7 @@
  function input(k,id,m){if(!ready||g.done||E.accidentActive(g)||E.policeHold(g))return;mode=m;g.mode=m;
   if(k==="sl"||k==="sr"){E.signal(g,k==="sl"?-1:1);return;}
   // Gas starts/resumes the journey. Other held controls are independent and may be pressed first.
-  if(k==="gas"&&!begin())return;held.set(id,k);
+  if(k==="gas"&&!begin())return;if(k==="gas"&&!Array.from(held.values()).includes("gas")&&g.gasReady)g.gasRepress=true;held.set(id,k);
  }
  document.addEventListener("keydown",e=>{if(ready&&!e.repeat&&!["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName)){if(e.code==="KeyM"||e.code==="Escape"&&overviewOpen){e.preventDefault();setOverview(e.code==="KeyM"?!overviewOpen:false);return;}}if(!ready||!keymap[e.code]||["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName))return;e.preventDefault();if(!e.repeat)input(keymap[e.code],e.code,"keyboard");});
  document.addEventListener("keyup",e=>held.delete(e.code));

@@ -92,6 +92,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] Telefon: mocny hamulec bezpośrednio pod gazem, osobny normalny hamulec i cofanie, lewo/prawo nadal po prawej. Tankowanie przeniesiono do górnego menu przy MAPA, bez zmiany zasad tankowania i fizyki. 212886 asercji JS z zastępczym assert/DOM/Canvas; fizyczny telefon do potwierdzenia.
 
+- [x] Mobilny widok drogi na całą powierzchnię sceny, tekstowe nakładki prędkości, znaków, paliwa i mandatów zamiast bocznej kolumny; widoczny wybór kategorii w górnym menu, ukryte zbędne opisy. Ponowne naciśnięcie gazu przy aktywnym ograniczniku zapamiętywane także między krokami fizyki; nie zmieniono układu przycisków. 212888 asercji JS z zastępczym assert/DOM/Canvas; rzeczywisty wygląd telefonu i Expo do potwierdzenia.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.
