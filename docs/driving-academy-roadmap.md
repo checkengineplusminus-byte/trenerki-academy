@@ -106,6 +106,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] Pilotaż 5 misji 1–5 km / 1–5 punktów treningowych, warunki sytuacji na wspólnej mapie, pytania ABC z uwzględnieniem kategorii, zapis wykonania na koncie, jednokrotne punkty za kategorię i misję, niezaliczenie po błędzie. 213958 asercji JS z zastępczym DOM/Canvas. Nie są to punkty nagród serwerowych. Pozostało 95 misji, więcej indywidualnych pytań, test przeglądarkowy i aktualna weryfikacja prawna.
 
+- [x] Pilotaż misji: nawigacja do rzeczywistego celu, trasa zawiera wymaganą sytuację (STOP, przejście, rondo, teren miejski/pozamiejski), kolejny punkt GPS jeśli dystans lub sytuacja jeszcze niewykonane. Quiz dopiero po dotarciu i dystansie. Widoczne niezaliczenie z powodem, drobne uchybienia jako ostrzeżenie, kolejna misja po zaliczeniu, wznowienie celu i zaliczeń z istniejącego zapisu konta. Blokada zaznaczania i menu kontekstowego Safari w grze, również tekstu w zewnętrznym panelu. 213995 asercji JS z zastępczym DOM/Canvas, test tras 5 misji i odtwarzania zapisu. Fizyczny iPhone, Expo i rzeczywista jazda po wszystkich trasach pozostają do sprawdzenia; pozostałe 95 misji do wykonania.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.

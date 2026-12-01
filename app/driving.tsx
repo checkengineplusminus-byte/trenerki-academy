@@ -80,7 +80,7 @@ export default function DrivingAccount(){
  if(!uid)return <View style={{flex:1,padding:24,justifyContent:'center',alignItems:'center',gap:12,backgroundColor:'#F7F9FC'}}><Text style={{fontSize:25,color:ink}}>Driving Academy · 0 zł</Text><Text style={{textAlign:'center',maxWidth:550}}>Zaloguj się na darmowe konto TRENERKI, aby zapisywać jazdę i punkty. Nie potrzebujesz subskrypcji ani zakupu.</Text><Pressable onPress={()=>go('/konto?next=driving')} style={{padding:14,backgroundColor:ink,borderRadius:9}}><Text style={{color:'white'}}>Zaloguj się / załóż konto</Text></Pressable><Pressable onPress={()=>go('/academy/driving-academy.html')}><Text>Powrót do opisu kursu</Text></Pressable></View>;
  if(loading||loadedUid!==uid)return <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:24,gap:12}}><Text>{status||'Wczytuję Twoją jazdę…'}</Text><Pressable onPress={()=>window.location.reload()}><Text>Odśwież</Text></Pressable></View>;
  const practice=Number(saved.journey?.bank||0)+Number(saved.journey?.roundPoints||0);
- return <div style={{display:'flex',flexDirection:'column',minHeight:0,height:'100dvh',maxHeight:'100dvh',overflow:'hidden',background:'#14212d',color:'#edf3f7',fontFamily:'system-ui,sans-serif'}}>
+ return <div style={{display:'flex',flexDirection:'column',minHeight:0,height:'100dvh',maxHeight:'100dvh',overflow:'hidden',userSelect:'none',WebkitUserSelect:'none',background:'#14212d',color:'#edf3f7',fontFamily:'system-ui,sans-serif'}}>
   <div style={{padding:'4px 7px',borderBottom:'1px solid #40596b',display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',fontSize:13}}>
    <span title="Punkty treningowe zapisane na koncie">TRENERKI · {Number.isFinite(practice)?Math.max(0,Math.floor(practice)):0} pkt</span>
    <span title="Punkty nagród zweryfikowane przez serwer">Nagrody: {balance.toLocaleString('pl-PL')} / 10 000</span>
@@ -89,6 +89,6 @@ export default function DrivingAccount(){
    <span role="status" title="Premie i punkty treningowe nie są jeszcze wymienialne na kursy." style={{color:'#c2d3df',fontSize:11}}>{status}</span>
    {balance>=cost&&<div style={{flexBasis:'100%',display:'flex',gap:6,flexWrap:'wrap'}}><select aria-label="Wybierz darmowy kurs" value={course} onChange={e=>setCourse(e.target.value)}><option value="">Wybierz dowolny płatny kurs</option>{courses.map(c=><option key={c.slug} value={c.slug}>{c.title_pl}</option>)}</select><button disabled={!course||busy} onClick={()=>void redeem()}>Odbierz za 10 000 pkt</button></div>}
   </div>
-  <iframe key={uid+'-'+mode} ref={frame} onLoad={restoreFrame} title="Symulator Driving Academy" src={modePath(mode)+'?account=1'+(mode==='journey'?'&v=20261201-rescue-map':'')} style={{flex:1,minHeight:0,width:'100%',border:0,background:'#14212d'}} allow="fullscreen; web-share; clipboard-write"/>
+  <iframe key={uid+'-'+mode} ref={frame} onLoad={restoreFrame} title="Symulator Driving Academy" src={modePath(mode)+'?account=1'+(mode==='journey'?'&v=20261201-mission-gps':'')} style={{flex:1,minHeight:0,width:'100%',border:0,background:'#14212d'}} allow="fullscreen; web-share; clipboard-write"/>
  </div>;
 }
