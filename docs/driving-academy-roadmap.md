@@ -11,8 +11,10 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] 2026-12-01: model odstępu między zderzakami, dynamiczne ograniczenie prędkości NPC zależne od odstępu czasowego i hamowania, osobne pasy A/S i poprzednik na kolejnym prostym odcinku. Ostrzeżenie i jednorazowa wewnętrzna kara po 2 s utrzymywania zbyt małego odstępu na A/S, z wyjątkiem aktywnego wyprzedzania. Podstawa art. 19 ust. 2 pkt 3 i ust. 3a: https://eli.gov.pl/api/acts/DU/2024/1251/text.html. Testy regresji: 50 m przy 100 km/h, 60 m przy 120 km/h, osobny pas, kolejny odcinek, zmiana poprzednika, początek hamowania NPC. Model uproszczony, nie ocena prawna realnego zdarzenia.
 
+- [x] 2026-12-01: wybór połączonego wylotu na podstawie zamiaru skrętu, pierwszeństwo przy skręcie w lewo (przeciwny kierunek na wprost/w prawo; uwzględnienie znaków i świateł), ostrzeżenie gracza przed skrętem, ocena przy rzeczywistej zmianie drogi, kierunkowskazy NPC i ograniczenie prędkości przed skrętem. Usunięto utratę reszty drogi przy zmianie odcinka. Testy regresji: przeciwne skręty w lewo, jazda na wprost, skręt w prawo, odległy pojazd i hamowanie NPC. Podstawa: art. 25 ust. 1 PoRD, https://eli.gov.pl/api/acts/DU/2024/1251/text.html. Nadal brak płynnych krzywych toru skrętu i pełnej oceny konfliktów; nie oznaczać jako ukończone.
+
 ## Następne zadania (kolejność priorytetów)
-- [ ] Skrzyżowania: rzeczywiste trajektorie skrętu i pierwszeństwo przy skręcie w lewo; ruch z kilku stron, rozwiązywanie zakleszczeń i ostrożne ruszanie.
+- [ ] Skrzyżowania: płynne trajektorie skrętu zamiast skoków między osiami pasów; dalsze testy rzeczywistego skrętu, ruch z kilku stron, rozwiązywanie zakleszczeń i ostrożne ruszanie.
 - [ ] Kolejki: dalsze testy zatłoczonych dróg, reakcja na nagłe włączenie się pojazdu do pasa, ruch poza zasięgiem i rozładowywanie korków.
 - [ ] Wyprzedzanie: widoczność w zakrętach i na wzniesieniach, bezpieczny powrót na pas, ciągłe linie, zakazy i wyjątki, reakcja na nieprzewidywalny ruch.
 - [ ] Rowerzyści: przejazdy rowerowe, drogi rowerowe, skręt przez drogę dla rowerów, przepisy i oznakowanie.
