@@ -1161,9 +1161,9 @@ console.log("PASS: soft light texture reuse, real time for visual actors, FPS di
 
 // Exercise each native selection handler and the actual canvas frame for every vehicle.
 {
- const select=doc.getElementById("vehicle");assert.equal(select.children.length,E.R.vehicles.length);
+ const select=doc.getElementById("vehicle"),category=doc.getElementById("category"),cats=[...new Set(E.R.vehicles.map(v=>v.cat))];assert.equal(category.children.length,cats.length);
  for(const [i,v] of E.R.vehicles.entries()){
-  assert.ok(select.children[i].textContent.includes(v.icon));select.value=String(i);select.onchange();
+  category.value=v.cat;category.onchange();assert.equal(select.children.length,E.R.vehicles.filter(q=>q.cat===v.cat).length);assert.ok(select.children.some(o=>o.value===String(i)&&o.textContent.includes(v.icon)));select.value=String(i);select.onchange();
   const s=posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot;
   assert.equal(s.vehicle,i);assert.equal(s.game.index,i);assert.equal(select.value,String(i));assert.ok(doc.getElementById("vehicle-info").textContent.includes(v.label));
   const before=canvasStats.fills;nextFrame(3000+i*40);assert.ok(canvasStats.fills>before);assert.equal(doc.getElementById("map-state").hidden,true);

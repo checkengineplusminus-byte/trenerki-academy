@@ -102,6 +102,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] Wybrzeże: dwie drogi nadmorskie po 56 km, sześć łączników do istniejących parkingów plażowych, morze przybliżone do drogi, fale w rendererze. Zachowano geometrię i identyfikatory 3513 poprzednich odcinków; 3839 odcinków łącznie, tylko 12 celowo ślepych ulic. GPS i ciągłość tras przetestowane. 213796 asercji JS z zastępczym assert/DOM/Canvas; wizualny test na urządzeniu, port/molo i pełna geometria zakrętów pozostają do wykonania.
 
+- [x] Rozdzielono wybór kategorii prawa jazdy od wyboru konkretnego pojazdu, bez zmiany indeksów zapisów. AM zawiera motorower i lekki czterokołowiec, B1 czterokołowiec, T dwa ciągniki. Zmiana kategorii uruchamia właściwy pojazd, wybór jest zablokowany podczas aktywnego zdarzenia. 213814 asercji JS z zastępczym DOM/Canvas, w tym wszystkie wybory i zapis. Wygląd na urządzeniu do sprawdzenia.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.

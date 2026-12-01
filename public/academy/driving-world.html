@@ -118,8 +118,9 @@
 /* A full-width category selector prevents the mobile toolbar from hiding vehicle names. */
 @media(max-width:500px){.bar{flex-wrap:wrap}.bar select#vehicle{flex:0 0 100%;width:100%;max-width:none;min-height:32px}.bar button{flex:1}}
 #vehicle-info{font-size:11px;line-height:1.2;color:#d1e5ec;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none;padding:0 3px}
+.bar #category{flex:0 0 auto;width:88px;min-width:0}.bar #vehicle{flex:1 1 0;min-width:0;max-width:280px}@media(pointer:coarse),(max-width:759px){.bar #category{width:64px;padding:4px;font-size:11px}.bar select#vehicle{min-width:55px;font-size:11px}.bar #zoom{display:none}.bar #tank{font-size:0}.bar #tank::after{content:"⛽";font-size:16px}.bar #map-toggle{font-size:10px;padding:4px}}
 </style></head><body><div id="game">
-<div class="bar"><select id="vehicle" aria-label="Wybierz kategorię i pojazd"></select><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie">Zoom 2/3</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button></div><div id="vehicle-info" aria-live="polite"></div>
+<div class="bar"><select id="category" aria-label="Kategoria prawa jazdy"></select><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie">Zoom 2/3</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button></div><div id="vehicle-info" aria-live="polite"></div>
 <div class="stage"><div class="map-surface"><canvas id="map" aria-label="Autorska mapa 2.5D z dwukierunkowym ruchem"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
 <div id="gps-hud" class="gps-hud" aria-label="Nawigacja GPS" hidden><span id="gps-arrow" class="gps-arrow" aria-hidden="true">↑</span><div class="gps-text"><strong id="gps-instruction"></strong><small id="gps-distance"></small></div></div>
 <div class="dash"><div class="cluster"><div><span class="small">km/h · <span id="clock">--:--</span></span><div class="speed" id="speed">0</div><span class="small" id="gas-mode">LIMIT</span></div><div class="limit" id="limit">50</div></div><div class="cluster"><div class="fuel"><span class="small" id="fuel-label">PALIWO</span><b id="fuel">50,0 l</b><div class="track"><i id="fuelbar"></i></div><span class="small" id="range">714 km</span><span class="small" id="consumption">7 l/100 km</span></div><div class="points"><span class="small">PUNKTY GRY</span><b id="points">0 / 1000</b><span class="small" id="distance">0,00 km</span><span class="small" id="bank">Konto: 0</span><span class="small" id="legal-points">Karne: 0 / 24</span><span class="small" id="fines-pln">Mandaty: 0 zł</span><span class="small" id="light-mode">Dzień</span><span class="small" id="weather-mode">Pogodnie</span></div></div></div>
@@ -289,8 +290,14 @@
  function silence(){soundRescue(false);}
 
  g.worldT=Date.now()/1000;
- for(const [i,v] of E.R.vehicles.entries()){const opt=document.createElement("option");opt.value=i;opt.textContent=v.icon+" "+v.cat+" · "+v.label;$("vehicle").append(opt);}
- $("vehicle").value=String(E.defaultVehicle);
+ const categories=[...new Set(E.R.vehicles.map(v=>v.cat))];
+ for(const cat of categories){const opt=document.createElement("option");opt.value=cat;opt.textContent="Kat. "+cat;$("category").append(opt);}
+ function syncCategory(index){
+  const v=E.vehicle(index),select=$("vehicle");$("category").value=v.cat;select.replaceChildren();
+  for(const [i,item] of E.R.vehicles.entries())if(item.cat===v.cat){const opt=document.createElement("option");opt.value=String(i);opt.textContent=item.icon+" "+item.label;select.append(opt);}
+  select.value=String(index);
+ }
+ syncCategory(E.defaultVehicle);
  function status(t){if(t!==lastMessage){$("status").textContent=t;lastMessage=t;}}
  function clearHeld(){held.clear();steerTap=null;g.handbrake=false;g.braking=false;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;g.gasRepress=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
  function setControls(disabled){for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.disabled=disabled;}
@@ -313,10 +320,10 @@
     status("Wczytano zapisaną jazdę.");
    }else status("Nowa mapa autorska. Zachowano poprzednio zdobyte punkty treningowe.");
   }
-  g.weather=weather;ready=true;setControls(false);$("vehicle").disabled=false;$("restart").disabled=false;lastSignLoc=E.locate(g.x,g.y,g.a);signAt=-Infinity;
-  $("vehicle").value=String(g.index);$("zoom").textContent="Zoom "+(zoom+1)+"/3";$("share").textContent=shared?"Udostępnij":"Udostępnij · +200 pkt";hud();
+  g.weather=weather;ready=true;setControls(false);$("vehicle").disabled=$("category").disabled=false;$("restart").disabled=false;lastSignLoc=E.locate(g.x,g.y,g.a);signAt=-Infinity;
+  syncCategory(g.index);$("zoom").textContent="Zoom "+(zoom+1)+"/3";$("share").textContent=shared?"Udostępnij":"Udostępnij · +200 pkt";hud();
  }
- function reset(){if(!ready||E.accidentActive(g)||g.policeStop&&!g.done){$("vehicle").value=String(g.index);return;}const previousAid=g.aidPrevious,legal={legalPoints:g.legalPoints||0,finesPLN:g.finesPLN||0,tickets:g.tickets||[]};gpsClear();clearInterpolation();setOverview(false);cameraState=null;furnitureCache=null;running=false;clearHeld();const selected=Number($("vehicle").value),index=Number.isInteger(selected)&&E.R.vehicles[selected]?selected:g.index;g=E.fresh(index,false,"city",g.bank);$("vehicle").value=String(index);g.aidPrevious=previousAid;Object.assign(g,legal);g.weather=weather;g.worldT=Date.now()/1000;g.mode=mode;passed=[];signAhead=[];signAt=-Infinity;lastSignLoc=E.locate(g.x,g.y,g.a);$("end").hidden=true;status("Naciśnij gaz, aby ruszyć.");hud();save();}
+ function reset(){if(!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}const previousAid=g.aidPrevious,legal={legalPoints:g.legalPoints||0,finesPLN:g.finesPLN||0,tickets:g.tickets||[]};gpsClear();clearInterpolation();setOverview(false);cameraState=null;furnitureCache=null;running=false;clearHeld();const selected=Number($("vehicle").value),index=Number.isInteger(selected)&&E.R.vehicles[selected]?selected:g.index;g=E.fresh(index,false,"city",g.bank);syncCategory(index);g.aidPrevious=previousAid;Object.assign(g,legal);g.weather=weather;g.worldT=Date.now()/1000;g.mode=mode;passed=[];signAhead=[];signAt=-Infinity;lastSignLoc=E.locate(g.x,g.y,g.a);$("end").hidden=true;status("Naciśnij gaz, aby ruszyć.");hud();save();}
  function begin(){if(!ready||g.done||E.accidentActive(g)||E.policeHold(g))return false;initSiren();if(audio?.state==="suspended")void audio.resume().catch(()=>{});if(!running){clearInterpolation();running=true;status("");lastSignLoc=E.locate(g.x,g.y,g.a);}return true;}
  const signNames={"A-1":"Niebezpieczny zakręt w prawo","A-2":"Niebezpieczny zakręt w lewo","A-3":"Niebezpieczne zakręty — pierwszy w prawo","A-4":"Niebezpieczne zakręty — pierwszy w lewo","A-16":"Przejście dla pieszych przed Tobą","A-29":"Sygnalizacja świetlna przed Tobą","D-25":"Poczta","D-26c":"Toaleta publiczna","D-27":"Bufet lub kawiarnia","D-28":"Restauracja","D-29":"Hotel (motel)","E-15a":"Numer drogi krajowej","E-15c":"Numer autostrady","E-15d":"Numer drogi ekspresowej","A-5":"Skrzyżowanie równorzędne","A-6a":"Droga podporządkowana po obu stronach","A-7":"Ustąp pierwszeństwa","A-8":"Rondo przed Tobą","A-11a":"Próg zwalniający","A-14":"Roboty na drodze","A-17":"Dzieci","A-18b":"Dzikie zwierzęta","A-21":"Tramwaj","B-1":"Zakaz ruchu","B-2":"Zakaz wjazdu","B-5":"Zakaz wjazdu ciężarówek","B-15":"Ograniczenie szerokości","B-16":"Ograniczenie wysokości","B-18":"Ograniczenie masy","B-20":"STOP","B-33":"Ograniczenie prędkości","C-12":"Ruch okrężny","D-1":"Droga z pierwszeństwem","D-2":"Koniec drogi z pierwszeństwem","D-3":"Droga jednokierunkowa","D-4a":"Droga bez przejazdu","D-6":"Przejście dla pieszych","D-7":"Droga ekspresowa","D-8":"Koniec drogi ekspresowej","D-9":"Autostrada","D-10":"Koniec autostrady","D-15":"Przystanek autobusowy","D-17":"Przystanek tramwajowy","D-18":"Parking","D-23":"Stacja paliwowa","D-42":"Obszar zabudowany","D-43":"Koniec obszaru zabudowanego","E-17a":"Miejscowość","E-18a":"Koniec miejscowości","E-2a":"Drogowskaz","E-19a":"Obwodnica","E-5":"Kierunek do centrum","S-1":"Sygnalizacja świetlna"};
  function signText(s){if(s.code==="E-2a"||s.code==="E-19a"||s.code==="E-5"){const rows=Array.isArray(s.value)?s.value:[s.value],arrows={left:"←",right:"→",straight:"↑"};return s.code+" · "+rows.map(r=>arrows[r.turn]+" "+r.label+(r.ref?" ["+r.ref+"]":"")+(r.km?" "+r.km+" km":"")).join(" / ");}const value=["B-15","B-16","B-18","B-33","E-17a","E-18a","E-15a","E-15c","E-15d"].includes(s.code)&&s.value!=null?" "+s.value+({"B-15":" m","B-16":" m","B-18":" t","B-33":" km/h"}[s.code]||""):"";return s.code+" · "+(signNames[s.code]||"Znak drogowy")+value;}
@@ -335,7 +342,7 @@
  }
  function accidentHud(){
   const active=E.accidentActive(g),a=g.accident,q=E.accidentQuestion(g);$("accident").hidden=!active;
-  $("restart").disabled=!ready||active;$("vehicle").disabled=!ready||active;$("map-toggle").disabled=active;
+  $("restart").disabled=!ready||active;$("vehicle").disabled=$("category").disabled=!ready||active;$("map-toggle").disabled=active;
   if(active){if(overviewOpen)setOverview(false);setControls(true);$("aid-status").textContent=a.phase==="arrival"?"Zabezpieczono miejsce · policja, straż i karetka w drodze…":a.phase==="departure"?(a.wreck?"3/3 poprawne. Karetka zabiera pacjenta. Laweta "+(a.wreck.loaded?"usuwa wrak z drogi.":"jedzie po uszkodzony pojazd."):"3/3 poprawne. Ratownicy przejmują pacjenta, służby kończą działania."):"Awaryjne włączone · służby w drodze · pytanie "+q.number+" z 3";
    $("aid-question").textContent=q?.text||"";for(let i=0;i<3;i++){const b=$("aid-"+i);b.hidden=!q;b.disabled=!q||!!q.result;b.textContent=q?.options[i]||"";b.classList.toggle("aid-correct",!!q?.result&&q.result.correct===i);b.classList.toggle("aid-wrong",!!q?.result&&!q.result.ok&&q.result.choice===i);}
    const result=q?.result;$("aid-feedback").hidden=!result;$("aid-feedback").textContent=result?(result.ok?"Poprawna odpowiedź. ":"Błędna odpowiedź. ")+result.explanation:"";$("aid-next").hidden=!result;$("aid-next").textContent=result?(result.ok?(q.number===3?"Zakończ pierwszą pomoc":"Następne pytanie"):"Zakończ przejazd"):"";
@@ -349,7 +356,7 @@
   $("police").hidden=!hold||acc||g.done;$("police-request").hidden=p?.phase!=="requested"||acc||g.done;
   $("police-request").textContent=p?.phase==="requested"?"POLICJA · Zatrzymaj się w bezpiecznym miejscu.":"";
   if(hold&&!acc&&!g.done){$("police-details").textContent="Pomiar: "+p.entry.measured+" km/h · limit "+p.entry.limit+" km/h · mandat "+p.entry.pln+" zł · "+p.entry.points+" pkt karnych. "+(p.elapsed<3?"Trwa kontrola…":"Kontrola zakończona.");$("police-release").disabled=p.elapsed<3;setControls(true);}
-  if(p&&!g.done){$("restart").disabled=true;$("vehicle").disabled=true;}if(hold)$("map-toggle").disabled=true;
+  if(p&&!g.done){$("restart").disabled=true;$("vehicle").disabled=$("category").disabled=true;}if(hold)$("map-toggle").disabled=true;
  }
  function hud(){accidentHud();policeHud();$("gas-mode").textContent=g.gasManual?"MANUAL":"LIMIT";$("legal-points").textContent="Karne: "+(g.legalPoints||0)+" / 24";$("fines-pln").textContent="Mandaty: "+(g.finesPLN||0)+" zł";
   const l=E.locate(g.x,g.y,g.a),v=E.vehicle(g.index),lim=l?E.R.speedLimit(l.r.tag,v,l.dir===-1):null,kmh=Math.round(Math.abs(g.v)*3.6),reserve=F.reserve(g);gpsTick(l);$("vehicle-info").textContent=v.icon+" "+v.cat+" · "+v.label+" · "+(lim!==null?"Limit "+lim+" km/h":"Poza jezdnią")+" · "+(v.type==="moped"||v.cat==="AM"?"Konstrukcyjnie maks. 45 km/h":v.type==="agricultural"?"Drogowy maks. 40 km/h":v.type==="hgv"?"DMC powyżej 3,5 t":v.trailer?"Z przyczepą":"");
@@ -854,7 +861,7 @@
    window.addEventListener("mouseup",()=>up("mouse"));
   }
  });
- $("restart").onclick=()=>reset();$("endnew").onclick=()=>reset();$("vehicle").onchange=()=>reset();$("zoom").onclick=()=>{zoom=(zoom+1)%3;$("zoom").textContent="Zoom "+(zoom+1)+"/3";save();};
+ $("restart").onclick=()=>reset();$("endnew").onclick=()=>reset();$("vehicle").onchange=()=>reset();$("category").onchange=()=>{const i=E.R.vehicles.findIndex(v=>v.cat===$("category").value);if(i<0||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}syncCategory(i);reset();};$("zoom").onclick=()=>{zoom=(zoom+1)%3;$("zoom").textContent="Zoom "+(zoom+1)+"/3";save();};
  $("map-fuel").onclick=gpsFuel;$("map-cancel").onclick=()=>{gpsClear();drawOverview();};$("map-go").onclick=()=>{if(gpsRoute)setOverview(false);};
  $("map-toggle").onclick=()=>setOverview(!overviewOpen);$("map-close").onclick=()=>setOverview(false);$("map-minus").onclick=()=>{mapZoom=Math.max(0,mapZoom-1);mapAt=-Infinity;drawOverview();};$("map-plus").onclick=()=>{mapZoom=Math.min(zoomLevels.length-1,mapZoom+1);mapAt=-Infinity;drawOverview();};$("map-local").onclick=()=>{mapZoom=zoomLevels.length-1;mapAt=-Infinity;drawOverview();};
 
