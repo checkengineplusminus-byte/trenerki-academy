@@ -61,7 +61,7 @@ async function verifyIntroPhoto(page,slug){
   return {file:new URL(img.currentSrc).pathname,alt:img.alt,width:img.naturalWidth,height:img.naturalHeight};
  });
  assert.deepEqual(actual,{
-  file:'/academy/photos/'+photos[slug].file,alt:photos[slug].alt,width:960,height:540,
+  file:'/academy/photos/'+photos[slug].file,alt:photos[slug].alt,width:photos[slug].width??960,height:photos[slug].height??540,
  },slug+': authenticated opening must render its shared catalogue photo');
 }
 

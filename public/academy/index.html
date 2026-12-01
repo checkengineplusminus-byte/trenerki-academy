@@ -302,7 +302,6 @@
       </p>
       <p class="academy-footer__founder">Założyciel platformy: <a href="https://adrianflaga.com/" rel="noopener noreferrer">Adrian Flaga</a> · właściciel i operator: TRENERKI Sp. z o.o.</p>
       <a class="academy-footer__company-link" href="kontakt.html">Dane spółki</a>
-      <a class="academy-footer__company-link" href="zrodla-zdjec.html">Źródła zdjęć</a>
     </div>
 
     <nav class="academy-footer__nav" aria-labelledby="footer-academy">
@@ -394,16 +393,11 @@ function courseIllustration(c){
 
 const CATEGORY_TILES=[{"name":"Budownictwo","slug":"budownictwo","icon":"🏗️","photo":"angielski-na-budowie","headline":"Od planu do budowy","sub":"Organizacja robót, rysunki i praktyczne umiejętności","count":9},{"name":"Rzemiosło i hobby","slug":"rzemioslo-i-hobby","icon":"🛠️","photo":"garncarz-tradycja","headline":"Zrób to samodzielnie","sub":"Poznaj materiały, narzędzia i techniki od podstaw","count":25},{"name":"Technologie i logistyka","slug":"technologie-i-logistyka","icon":"💻","photo":"autocad-skroty","headline":"Technologia bez stresu","sub":"Excel, AutoCAD, programy i codzienna organizacja","count":15},{"name":"Biznes i praca","slug":"biznes-i-praca","icon":"📊","photo":"zaczynam-od-zera","headline":"Więcej umiejętności w pracy","sub":"Zarządzanie, organizacja i praktyka zawodowa","count":9},{"name":"Rodzina i rozwój","slug":"rodzina-i-rozwoj","icon":"🌱","photo":"blizej-dziecka","headline":"Zadbaj o siebie i bliskich","sub":"Relacje, komunikacja i codzienny rozwój","count":17},{"name":"Dom i codzienność","slug":"dom-i-codziennosc","icon":"🏡","photo":"obowiazki-domowe","headline":"Dom pod kontrolą","sub":"Przydatne umiejętności, proste decyzje i domowe projekty","count":7}];
 let coursePhotos=null;
-// Genuine Excel screenshot released CC0 by its author on Wikimedia Commons.
-const EXCEL_REAL_SCREENSHOT='https://upload.wikimedia.org/wikipedia/commons/0/0a/Anzahl_der_B%C3%A4ume_pro_Quadrat_1.png';
 const coursePhotoFile=slug=>{
  const file=coursePhotos?.get(slug)?.file;
- return typeof file==='string'&&(
-  /^[a-z0-9-]+\.webp$/.test(file)||
-  (slug==='excel-skroty'&&file===EXCEL_REAL_SCREENSHOT)
- )?file:null;
+ return typeof file==='string'&&file===slug+'.webp'?file:null;
 };
-const coursePhotoSrc=file=>file===EXCEL_REAL_SCREENSHOT?file:'/academy/photos/'+file+'?v=20261201-cover-hd22';
+const coursePhotoSrc=file=>'/academy/photos/'+file+'?v=20261201-owned-covers';
 
 function usePhotoFallback(img){
  const fallback=img.parentElement?.querySelector('.card-photo-fallback');
@@ -455,8 +449,7 @@ function courseCardMedia(c){
  // The public catalogue ships matching local WebP covers for every published
  // slug. Start the request immediately instead of waiting for the manifest
  // fetch (which may be delayed or fail on a mobile connection).
- const file=coursePhotoFile(photoSlug)||
-   (c.id==='excel-skroty'?EXCEL_REAL_SCREENSHOT:photoSlug+'.webp');
+ const file=coursePhotoFile(photoSlug)||photoSlug+'.webp';
  const source=esc(coursePhotoSrc(file));
  return `<span class="card-media-loading" aria-hidden="true"><span class="card-media-loading-title">${esc(c.title)}</span></span>
  <img class="card-photo" data-course-photo="${esc(photoSlug)}" src="${source}" alt="" width="960" height="540" loading="lazy" decoding="async">
@@ -712,7 +705,7 @@ function paintHeroTicker(){
   photo.onerror=()=>{if(photo.dataset.courseId===c.id)art.classList.remove('is-loaded');};
   photo.dataset.courseId=c.id;
   const spotlightFile=coursePhotoFile(c.id);
-  photo.src=spotlightFile?coursePhotoSrc(spotlightFile):'/academy/photos/'+c.id+'.webp?v=20261201-cover-hd22';
+  photo.src=spotlightFile?coursePhotoSrc(spotlightFile):'/academy/photos/'+c.id+'.webp?v=20261201-owned-covers';
   photo.style.objectFit=c.id==='excel-skroty'?'contain':'cover';
   if(photo.complete&&photo.naturalWidth>0)art.classList.add('is-loaded');
  }

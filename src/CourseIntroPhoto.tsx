@@ -12,7 +12,7 @@ export default function CourseIntroPhoto({slug,title}:{slug:string;title:string}
  const photo=photos[slug];
  if(!photo?.file||photo.file!==slug+'.webp'||(failed&&!web))return null;
 
- const path='/academy/photos/'+photo.file+'?v=20261201-cover-hd22';
+ const path='/academy/photos/'+photo.file+'?v=20261201-owned-covers';
  return <View testID="course-intro-photo" style={styles.frame}>
   {failed?
    <svg role="img" aria-label={'Ikona kursu: '+title} viewBox="0 0 256 256" width={128} height={128}>
@@ -23,8 +23,6 @@ export default function CourseIntroPhoto({slug,title}:{slug:string;title:string}
     style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover'}} onError={()=>setFailedSlug(slug)}/>:
    <Image accessible accessibilityLabel={photo.alt} source={{uri:'https://trenerki.com'+path}}
     resizeMode="cover" style={styles.photo} onError={()=>setFailedSlug(slug)}/>}
-  {web&&photo.credits&&!failed&&<a href={'/academy/zrodla-zdjec.html#'+slug}
-   style={{position:'absolute',right:8,bottom:8,padding:'3px 9px',borderRadius:5,background:'#183529',color:'#fff',fontSize:11}}>Źródło zdjęcia</a>}
  </View>;
 }
 

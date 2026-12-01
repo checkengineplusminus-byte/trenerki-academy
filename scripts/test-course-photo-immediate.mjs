@@ -8,7 +8,7 @@ const html=readFileSync(path('public/academy/index.html'),'utf8');
 const theme=readFileSync(path('public/academy/premium-theme.css'),'utf8');
 const courses=JSON.parse(html.match(/^const COURSES=(\[.*\]);$/m)?.[1]||'[]');
 assert.equal(courses.length,81,'All 81 courses must be preserved');
-const start=html.indexOf('const EXCEL_REAL_SCREENSHOT=');
+const start=html.indexOf('const coursePhotoFile=');
 const end=html.indexOf('function categoryTileIcon(',start);
 assert(start>=0&&end>start,'Unable to isolate original image renderer');
 const context={

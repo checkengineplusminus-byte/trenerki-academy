@@ -43,8 +43,12 @@
     },
     "apartamenty": {
       "file": "apartamenty.webp",
-      "alt": "Jasna sypialnia i część wypoczynkowa apartamentu",
-      "iconBundle": 1
+      "alt": "Budynek apartamentowy i klucz",
+      "iconBundle": 1,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "gpsr": {
       "file": "gpsr.webp",
@@ -104,8 +108,12 @@
     },
     "wspolnota": {
       "file": "wspolnota.webp",
-      "alt": "Wejścia do budynków na osiedlu mieszkaniowym",
-      "iconBundle": 1
+      "alt": "Budynek wspólnoty mieszkaniowej",
+      "iconBundle": 1,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "pasieka": {
       "file": "pasieka.webp",
@@ -117,13 +125,21 @@
     },
     "koordynator": {
       "file": "koordynator.webp",
-      "alt": "Wózek i narzędzia przygotowane do sprzątania",
-      "iconBundle": 1
+      "alt": "Przybory do sprzątania i lista zadań",
+      "iconBundle": 1,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "dziennik-kota": {
       "file": "dziennik-kota.webp",
-      "alt": "Kot odpoczywający przy oknie",
-      "iconBundle": 1
+      "alt": "Kot i kalendarz opieki",
+      "iconBundle": 1,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "opieka-seniorzy": {
       "file": "opieka-seniorzy.webp",
@@ -135,8 +151,12 @@
     },
     "wsparcie-adhd": {
       "file": "wsparcie-adhd.webp",
-      "alt": "Planer z kolorowymi karteczkami przypominającymi",
-      "iconBundle": 2
+      "alt": "Lista zadań i kalendarz",
+      "iconBundle": 2,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "poznaj-siebie": {
       "file": "poznaj-siebie.webp",
@@ -172,8 +192,12 @@
     },
     "rodzice-50-50": {
       "file": "rodzice-50-50.webp",
-      "alt": "Kalendarz i długopis do ustalania wspólnego planu",
-      "iconBundle": 2
+      "alt": "Kalendarz opieki naprzemiennej",
+      "iconBundle": 2,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "zaczynam-od-zera": {
       "file": "zaczynam-od-zera.webp",
@@ -217,8 +241,12 @@
     },
     "jak-kupic-samochod": {
       "file": "jak-kupic-samochod.webp",
-      "alt": "Komora silnika samochodu z otwartą maską",
-      "iconBundle": 2
+      "alt": "Samochód i symbol sprawdzania",
+      "iconBundle": 2,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "mierz-ponad-sily": {
       "file": "mierz-ponad-sily.webp",
@@ -229,16 +257,22 @@
       "height": 900
     },
     "excel-skroty": {
-      "file": "https://upload.wikimedia.org/wikipedia/commons/0/0a/Anzahl_der_B%C3%A4ume_pro_Quadrat_1.png",
-      "alt": "Autentyczny zrzut interfejsu programu Microsoft Excel z tabelą i wstążką narzędzi",
+      "file": "excel-skroty.webp",
+      "alt": "Autorska ilustracja arkusza kalkulacyjnego",
       "iconBundle": 2,
-      "source": "https://commons.wikimedia.org/wiki/File:Anzahl_der_B%C3%A4ume_pro_Quadrat_1.png",
-      "license": "CC0 1.0"
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "autocad-skroty": {
       "file": "autocad-skroty.webp",
-      "alt": "Rysunki techniczne i przybory kreślarskie na biurku",
-      "iconBundle": 2
+      "alt": "Cyrkiel i rysunek techniczny",
+      "iconBundle": 2,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "google-ads-promocja": {
       "file": "google-ads-promocja.webp",
@@ -282,8 +316,12 @@
     },
     "word-skroty": {
       "file": "word-skroty.webp",
-      "alt": "Dokument tekstowy otwarty na ekranie laptopa",
-      "iconBundle": 3
+      "alt": "Dokument tekstowy",
+      "iconBundle": 3,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "wyjdz-z-toksycznego-zwiazku": {
       "file": "wyjdz-z-toksycznego-zwiazku.webp",
@@ -295,23 +333,39 @@
     },
     "kryzys-po-40-bez-dlugow": {
       "file": "kryzys-po-40-bez-dlugow.webp",
-      "alt": "Kalkulator, pieniądze i notes do planowania wydatków",
-      "iconBundle": 3
+      "alt": "Portfel i symbol bezpieczeństwa",
+      "iconBundle": 3,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "partner-z-uzaleznieniem": {
       "file": "partner-z-uzaleznieniem.webp",
-      "alt": "Otwarty notes i herbata przygotowane do spokojnej rozmowy",
-      "iconBundle": 3
+      "alt": "Symbol wsparcia i bezpieczeństwa",
+      "iconBundle": 3,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "nie-marnuj-jedzenia": {
       "file": "nie-marnuj-jedzenia.webp",
-      "alt": "Posiłki i warzywa przechowywane w pojemnikach",
-      "iconBundle": 3
+      "alt": "Garnek i liść",
+      "iconBundle": 3,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "trawnik-jestem-ogrodnikiem": {
       "file": "trawnik-jestem-ogrodnikiem.webp",
-      "alt": "Kosiarka na zielonym trawniku",
-      "iconBundle": 3
+      "alt": "Kosiarka i liść",
+      "iconBundle": 3,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "ekonomia-domowa-bez-dlugow": {
       "file": "ekonomia-domowa-bez-dlugow.webp",
@@ -347,13 +401,21 @@
     },
     "windows-skroty": {
       "file": "windows-skroty.webp",
-      "alt": "Monitor, klawiatura i mysz na domowym stanowisku pracy",
-      "iconBundle": 4
+      "alt": "Monitor i dokument",
+      "iconBundle": 4,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "transport-logistyka-praktycznie": {
       "file": "transport-logistyka-praktycznie.webp",
-      "alt": "Wózki widłowe i palety przy załadunku ciężarówki",
-      "iconBundle": 4
+      "alt": "Samochód dostawczy i trasa",
+      "iconBundle": 4,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "kowal-tradycja": {
       "file": "kowal-tradycja.webp",
@@ -363,9 +425,12 @@
     },
     "zdun-tradycja": {
       "file": "zdun-tradycja.webp",
-      "alt": "Piec akumulacyjny w trakcie murowania, z widocznym otworem paleniska",
+      "alt": "Piec kaflowy",
       "iconBundle": 4,
-      "credits": true
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "kolodziej": {
       "file": "kolodziej.webp",
@@ -417,15 +482,21 @@
     },
     "sitarz": {
       "file": "sitarz.webp",
-      "alt": "Tradycyjne sito do mąki z drewnianą obręczą i metalową siatką",
+      "alt": "Tradycyjne sito",
       "iconBundle": 4,
-      "credits": true
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "zecer": {
       "file": "zecer.webp",
-      "alt": "Metalowe czcionki w kaszcie zecerskiej i w wierszowniku",
+      "alt": "Kasetka czcionek drukarskich",
       "iconBundle": 4,
-      "credits": true
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "ludwisarz": {
       "file": "ludwisarz.webp",
@@ -465,8 +536,12 @@
     },
     "gontarz": {
       "file": "gontarz.webp",
-      "alt": "Dach z drewnianych gontów widziany od strony szczytu",
-      "iconBundle": 5
+      "alt": "Drewniane gonty",
+      "iconBundle": 5,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "szewc-tradycja": {
       "file": "szewc-tradycja.webp",
@@ -500,8 +575,12 @@
     },
     "blue-yonder-wms": {
       "file": "blue-yonder-wms.webp",
-      "alt": "Długa linia przenośnika między regałami magazynu",
-      "iconBundle": 5
+      "alt": "Przenośnik magazynowy i kod kreskowy",
+      "iconBundle": 5,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "infor-wms": {
       "file": "infor-wms.webp",
@@ -517,8 +596,12 @@
     },
     "astro-consafe-wms": {
       "file": "astro-consafe-wms.webp",
-      "alt": "Przenośniki i urządzenia automatyki w hali",
-      "iconBundle": 5
+      "alt": "Przenośnik magazynowy i paczka",
+      "iconBundle": 5,
+      "origin": "illustrated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "replacementPending": true
     },
     "sap-tm-transport": {
       "file": "sap-tm-transport.webp",
