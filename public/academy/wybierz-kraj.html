@@ -5,13 +5,8 @@
 </style></head><body>
 <div class="mast"><a class="brand" href="/academy/wybierz-kraj.html"><span class="mark" aria-hidden="true">T.</span><span>TRENERKI<small>ACADEMY</small></span></a><a class="account" href="/konto">Moje konto / My account</a></div>
 <main class="panel">
-<section id="pl" class="languages" aria-labelledby="pl-heading">
-<div class="step"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i></span>2 / 2 · Polska</div>
-<h1 id="pl-heading" tabindex="-1">Wybierz język</h1><p class="sub">Kursy dla Polski są dostępne w języku polskim.</p>
-<div class="cards language-list"><a class="choice" data-destination="PL" href="/academy/index.html"><span class="language-code">PL</span><span><span class="name">Polski</span><small>Przejdź do kursów</small></span><span class="arrow" aria-hidden="true">→</span></a></div>
-<a class="back" href="#countries">← Wróć do wyboru kraju</a></section>
 <section id="no" class="languages" aria-labelledby="no-heading">
-<div class="step"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i></span>2 / 2 · Norge</div>
+<div class="step"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i></span>02 · Norge</div>
 <h1 id="no-heading" tabindex="-1">Velg språk</h1><p class="sub">Wybierz język nauki · Choose your course language</p>
 <div class="cards language-list">
 <a class="choice" data-destination="NO" href="/academy/norge.html?lang=nb"><span class="language-code">NO</span><span><span class="name" lang="nb">Norsk (bokmål)</span><small lang="nb">Norske kurs på norsk</small></span><span class="arrow" aria-hidden="true">→</span></a>
@@ -19,10 +14,10 @@
 <a class="choice" data-destination="NO" href="/academy/norge.html?lang=en"><span class="language-code">EN</span><span><span class="name" lang="en">English</span><small lang="en">Norwegian courses in English</small></span><span class="arrow" aria-hidden="true">→</span></a>
 </div><a class="back" href="#countries">← Tilbake / Wróć / Back</a></section>
 <section id="countries" aria-labelledby="country-heading">
-<div class="step"><span class="dots" aria-hidden="true"><i class="on"></i><i></i></span>1 / 2 · Country</div>
+<div class="step"><span class="dots" aria-hidden="true"><i class="on"></i><i></i></span>01 · Country</div>
 <h1 id="country-heading" tabindex="-1">Wybierz kraj kursów</h1><p class="sub">Velg kursland · Choose your course country</p>
 <div class="cards">
-<a class="choice" href="#pl"><svg class="flag" viewBox="0 0 16 10" aria-hidden="true"><path fill="#fff" d="M0 0h16v5H0z"/><path fill="#dc143c" d="M0 5h16v5H0z"/></svg><span><span class="name">Polska</span><small>Poland</small></span><span class="arrow" aria-hidden="true">→</span></a>
+<a class="choice" data-destination="PL" href="/academy/index.html"><svg class="flag" viewBox="0 0 16 10" aria-hidden="true"><path fill="#fff" d="M0 0h16v5H0z"/><path fill="#dc143c" d="M0 5h16v5H0z"/></svg><span><span class="name">Polska</span><small>Poland</small></span><span class="arrow" aria-hidden="true">→</span></a>
 <a class="choice" href="#no"><svg class="flag" viewBox="0 0 22 16" aria-hidden="true"><path fill="#ba0c2f" d="M0 0h22v16H0z"/><path fill="#fff" d="M6 0h4v16H6zM0 6h22v4H0z"/><path fill="#00205b" d="M7 0h2v16H7zM0 7h22v2H0z"/></svg><span><span class="name" lang="nb">Norge</span><small>Norwegia · Norway</small></span><span class="arrow" aria-hidden="true">→</span></a>
 </div></section></main>
 <div class="foot">© 2026 TRENERKI Academy</div>
@@ -35,7 +30,7 @@
     for(const [key,value] of query)if(campaign.test(key)&&value.length<=512&&!dest.searchParams.has(key))dest.searchParams.set(key,value);
     link.href=dest.pathname+dest.search;
   }
-  const focusStep=()=>{const hash=location.hash;const heading=document.getElementById(hash==='#pl'?'pl-heading':hash==='#no'?'no-heading':'country-heading');if(hash)heading.focus({preventScroll:true});};
+  const focusStep=()=>{const hash=location.hash;const heading=document.getElementById(hash==='#no'?'no-heading':'country-heading');if(hash)heading.focus({preventScroll:true});};
   window.addEventListener('hashchange',focusStep);
   focusStep();
 })();

@@ -15,9 +15,9 @@ window.TA_NORWAY_CATALOG = [
       "en": "HSE for managers and employers"
     },
     "description": {
-      "nb": "Arbeidsgiveransvar og systematisk HMS tilpasset egen virksomhet.",
-      "pl": "Odpowiedzialność pracodawcy i system HMS dopasowany do przedsiębiorstwa.",
-      "en": "Employer responsibilities and systematic HSE tailored to the business."
+      "nb": "Arbeidsgivers HMS-ansvar, lederoppgaver og systematisk forebygging tilpasset virksomheten.",
+      "pl": "Odpowiedzialność pracodawcy za HMS, zadania kierownictwa oraz systematyczna profilaktyka dostosowana do działalności firmy.",
+      "en": "Employer HSE responsibilities, management duties and systematic prevention tailored to the organisation."
     },
     "stages": {
       "nb": [
@@ -67,9 +67,9 @@ window.TA_NORWAY_CATALOG = [
       "en": "Safety representative and working environment committee – 40 hours"
     },
     "description": {
-      "nb": "Grunnopplæring i verv, medvirkning, arbeidsmiljø og forebygging.",
-      "pl": "Szkolenie podstawowe z roli przedstawiciela BHP, partycypacji i zapobiegania zagrożeniom.",
-      "en": "Foundational training in representation, participation, working conditions and prevention."
+      "nb": "Grunnopplæring for verneombud og medlemmer av arbeidsmiljøutvalg (AMU), med vekt på medvirkning, arbeidsmiljø og forebygging.",
+      "pl": "Szkolenie podstawowe dla przedstawicieli pracowników ds. bezpieczeństwa (verneombud) i członków komisji środowiska pracy (AMU), z naciskiem na udział pracowników, warunki pracy i zapobieganie zagrożeniom.",
+      "en": "Foundational training for safety representatives and working environment committee (AMU) members, focusing on employee participation, working conditions and prevention."
     },
     "stages": {
       "nb": [

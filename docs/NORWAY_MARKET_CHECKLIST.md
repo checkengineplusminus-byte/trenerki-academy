@@ -60,3 +60,18 @@ Source pages reviewed 2026-12-01. Record specific provision, course context and 
 
 ## Iteration protocol
 Inspect HEAD and database state at start; avoid stale writes and preserve concurrent work. Aim for five substantive completed changes per cycle, not five superficial edits. Store paid text only in protected database. Record verified counts and tests with evidence; don't claim successful deployment without status or actual page evidence. Prioritize expanding introductory drafts into full lessons and progressively fill curriculum, while developing secure platform integration. Update this register using actual measurements. Do not publish unfinished courses or falsely represent certification.
+
+## Course-card release gates — owner update 2026-12-01
+
+| Course | Planned price (not active) | Final gross NOK price / checkout reconciliation | Original HD WebP cover + alt nb/pl/en | Native-quality copy nb/pl/en |
+|---|---:|---|---|---|
+| no-hms-for-ledere | 990 NOK | pending | pending | pending |
+| no-verneombud-40 | 3990 NOK | pending | pending | pending |
+| no-lift-teori | 790 NOK | pending | pending | pending |
+| no-fallsikring-teori | 690 NOK | pending | pending | pending |
+| no-stillas-stiger-bruker | 690 NOK | pending | pending | pending |
+| no-sja-risikovurdering | 490 NOK | pending | pending | pending |
+| no-grunnleggende-hms | 490 NOK | pending | pending | pending |
+| no-internkontroll | 790 NOK | pending | pending | pending |
+
+Each course card must have a distinct original image (minimum 1600×900 pixels; optimized WebP; no third-party stock, watermark, repeated placeholders, or incorrect safety equipment; verify visual quality and deployed image loading on mobile and desktop), correct final NOK price backed by verified checkout and applicable consumer tax treatment, localized title/description/outcomes, and comprehensive course content with fact-checked curiosities. Check terminology and translation equivalence across nb/pl/en. Only show active sale pricing after full completion and acceptance. No generic accreditation paragraph in footer; retain relevant training limitations and legal information at individual courses and purchase terms. Country entry: Poland directly to Polish catalogue, Norway only has language selection. Preserve deep links and campaign parameters.
