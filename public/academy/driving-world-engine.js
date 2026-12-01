@@ -898,6 +898,52 @@ function worldEngine(){
  function signalAge(g){return Number.isFinite(g.signalElapsed)?g.signalElapsed:Math.max(0,g.t-g.signalAt);}
  function tickSignal(g,dt){if(!g.signal)return;g.signalElapsed=signalAge(g)+dt;if(g.signalElapsed>=3-1e-9){g.signal=0;g.signalElapsed=0;}}
  function blink(g){return !!g.signal&&signalAge(g)%0.8<.4;}
+ // §86 ust. 5: P-4 prohibits driving over or onto either solid stripe.
+ // Approximate tyre contact geometry in world metres; never treat the body overhang as a tyre.
+ function p4Contact(r,g,previous){
+  if(!r?.crest)return false;
+  const v=vehicle(g.index),two=["moped","motorcycle"].includes(v.type),len=playerLength(g),halfTrack=two?0:v.width*.39,tire=two?.065:.115;
+  const projectWheel=(p,long,lat)=>{
+   const c=Math.cos(p.a),s=Math.sin(p.a),dx=p.x+long*c-lat*s-r.A.x,dy=p.y+long*s+lat*c-r.A.y;
+   return [dx*r.dx+dy*r.dy,-dx*r.dy+dy*r.dx];
+  };
+  // Slab intersection of swept wheel centre with each finite painted stripe expanded by tyre radius.
+  function touches(a,b,offset){
+   let lo=0,hi=1;
+   for(const [start,end,min,max] of [[a[0],b[0],r.crest.start-tire,r.crest.end+tire],[a[1],b[1],offset-.065-tire,offset+.065+tire]]){
+    const d=end-start;if(Math.abs(d)<1e-9){if(start<min||start>max)return false;continue;}
+    const p=(min-start)/d,q=(max-start)/d;lo=Math.max(lo,Math.min(p,q));hi=Math.min(hi,Math.max(p,q));if(lo>hi)return false;
+   }return true;
+  }
+  for(const long of [-len*.32,len*.32])for(const lat of two?[0]:[-halfTrack,halfTrack]){
+   const a=projectWheel(previous,long,lat),b=projectWheel(g,long,lat);
+   for(const offset of [-.12,.12])if(touches(a,b,offset))return true;
+  }return false;
+ }
+ function assessP4(g,previous,old,cur){
+  const moved=Math.hypot(g.x-previous.x,g.y-previous.y);
+  g.markingWarning="";
+  const candidates=[...new Set([old?.r,cur?.r].filter(r=>r?.crest))];
+  if(!candidates.length){g.markingContact=null;return;}
+  const hit=candidates.find(r=>p4Contact(r,g,previous));
+  if(hit&&moved>1e-6){
+   g.markingWarning="P-4: nie najeżdżaj na podwójną linię ciągłą ani jej nie przekraczaj.";
+   if(g.markingContact!==hit.id){fault(g,15,"Najechanie lub przejechanie przez P-4 (podwójna linia ciągła)");g.markingContact=hit.id;}
+  }
+  // Keep the episode latched until the vehicle has cleared the painted zone;
+  // avoid scoring again for the rear axle or while standing still.
+  const latched=candidates.find(r=>r.id===g.markingContact);
+  if(latched&&!hit&&moved>1e-6){
+   const p=projection(latched,g.x,g.y),angle=g.a-latched.a,len=playerLength(g),v=vehicle(g.index);
+   const lateral=Math.abs(Math.sin(angle))*len*.5+Math.abs(Math.cos(angle))*v.width*.5+.25;
+   const longitudinal=Math.abs(Math.cos(angle))*len*.5+Math.abs(Math.sin(angle))*v.width*.5+.25;
+   if(Math.abs(p.side)>lateral||p.t+longitudinal<latched.crest.start||p.t-longitudinal>latched.crest.end)g.markingContact=null;
+  }
+  if(!hit&&cur?.r.crest&&Math.abs(g.v)>.1){
+   const d=cur.dir===1?cur.u:cur.r.len-cur.u,ahead=markingAhead(cur.r,cur.dir,d);
+   if(ahead<=Math.max(25,Math.abs(g.v)*3)&&Math.abs(cur.side)<cur.r.width*.5)g.markingWarning=ahead>0?"Za "+Math.ceil(ahead)+" m P-4 — pozostań na swoim pasie.":"P-4 — pozostań na swoim pasie.";
+  }
+ }
  function step(g,k,dt,withTraffic=true){
   if(g.done)return;dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt);
   const travel=Math.min(Math.abs(g.v)*dt,F.available(g))*Math.sign(g.v);g.x+=Math.cos(g.a)*travel;g.y+=Math.sin(g.a)*travel;
@@ -940,6 +986,7 @@ function worldEngine(){
    }
    for(const c of nearby(g,30)){if(c.r!==r)continue;const p=ped(c,g.worldT);if((p.crossing||p.entering)&&Math.hypot(g.x-c.x,g.y-c.y)<5&&Math.abs(g.v)>.3&&g.pedFlag!==c.id){fault(g,40,"Nieustąpienie pieszemu");g.pedFlag=c.id;}if(Math.hypot(g.x-c.x,g.y-c.y)>12&&g.pedFlag===c.id)g.pedFlag=null;}
   }
+  assessP4(g,{x:ox,y:oy,a:oa},old,cur);
   if(!cur){g.follow=null;g.followWarning="";g.passDanger="";}
   for(const hazard of hazardsNear(g.x,g.y,45)){
    const distance=Math.hypot(g.x-hazard.x,g.y-hazard.y);
@@ -970,7 +1017,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead};
+ return {cameraView,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

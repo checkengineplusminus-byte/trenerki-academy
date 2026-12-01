@@ -468,6 +468,34 @@ console.log("PASS: connected bend oncoming traffic, conservative sight margin, b
   assert.ok(html.includes("mark(start,end,-.12,[]);mark(start,end,.12,[])"));
  }
  console.log("PASS: P-4 crest zones, prediction, both directions, player warning and actual NPC abort.");
+ // Wheel contact, not just being left of centre; independent of overtaking state.
+ {
+  const r=E.roads.find(r=>r.crest),mid=(r.crest.start+r.crest.end)/2;
+  for(const dir of [1,-1]){
+   const d=dir===1?mid:r.len-mid,a=E.direct(r,dir).a;
+   const position=(lateral,at=d)=>({...E.lane(r,dir,at,lateral),a});
+   const g=E.fresh(B),legal=position(r.width*.25),touch=position(.85),left=position(-r.width*.25);
+   Object.assign(g,legal);assert.equal(E.p4Contact(r,g,legal),false);
+   Object.assign(g,touch);assert.ok(E.p4Contact(r,g,legal));assert.ok(E.p4Contact(r,g,touch));
+   E.assessP4(g,legal,E.locate(legal.x,legal.y,a),E.locate(g.x,g.y,a));
+   assert.equal(g.events.filter(e=>e.msg.includes("Najechanie lub")).length,1);assert.equal(g.score,85);assert.ok(g.markingWarning.includes("P-4"));
+   E.assessP4(g,touch,E.locate(g.x,g.y,a),E.locate(g.x,g.y,a));assert.equal(g.score,85);
+   Object.assign(g,left);assert.ok(E.p4Contact(r,g,touch));
+   E.assessP4(g,touch,E.locate(touch.x,touch.y,a),E.locate(g.x,g.y,a));assert.equal(g.score,85);
+   const farther=position(-r.width*.25,d+2);Object.assign(g,farther);
+   E.assessP4(g,left,E.locate(left.x,left.y,a),E.locate(g.x,g.y,a));assert.equal(g.markingContact,null);
+   Object.assign(g,legal);assert.ok(E.p4Contact(r,g,farther),"swept tyres cannot skip a line");
+   E.assessP4(g,farther,E.locate(farther.x,farther.y,a),E.locate(g.x,g.y,a));assert.equal(g.events.filter(e=>e.msg.includes("Najechanie lub")).length,2);
+   const before=dir===1?r.crest.start-10:r.len-r.crest.end-10;
+   const off1=position(r.width*.25,before),off2=position(-r.width*.25,before);Object.assign(g,off2);
+   assert.equal(E.p4Contact(r,g,off1),false,"no paint outside finite zone");
+   const clean=E.fresh(B);Object.assign(clean,position(r.width*.25));clean.v=10;clean.mode="keyboard";E.step(clean,{gas:true},.025,false);assert.ok(!clean.events.some(e=>e.msg.includes("Najechanie lub")));
+   const real=E.fresh(B);Object.assign(real,position(.85));real.v=2;real.mode="keyboard";E.step(real,{gas:true},.025,false);assert.ok(real.events.some(e=>e.msg.includes("Najechanie lub")));assert.ok(real.markingWarning.includes("P-4"));
+   const stopped=E.fresh(B);Object.assign(stopped,position(.85));E.step(stopped,{},.025,false);assert.ok(!stopped.events.some(e=>e.msg.includes("Najechanie lub")));
+  }
+  assert.ok(html.includes('g.markingWarning||""'));
+ }
+ console.log("PASS: P-4 finite swept tyre contacts, both directions, single incident, legal lane, stationary vehicle and HUD warning.");
 
 // Camera projection is visual only; world coordinates, distances and physics stay unchanged.
 {
