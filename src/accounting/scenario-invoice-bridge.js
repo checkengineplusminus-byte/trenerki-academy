@@ -69,7 +69,9 @@ function advanceEvidence(state,scenario,doc){
  if(!preliminaryModel(scenario)||doc.id!=='D13'||doc.kind!=='sale')return true;
  const finalLines=modelLines(scenario,doc);
  const used=finalLines.filter(l=>l.account==='840').reduce((sum,l)=>sum+l.debit-l.credit,0);
- if(used<=0)return true;
+ if(used<=0)return !scenario.documents.some(d=>d.id==='D11'&&d.kind==='bank_in'&&d.amount_pln>0);
+ const receivable=finalLines.filter(l=>l.account==='201').reduce((sum,l)=>sum+l.debit-l.credit,0);
+ if(!Number.isSafeInteger(receivable)||receivable!==doc.amount_pln*100-used||receivable<0)return false;
  const advance=scenario.documents.find(d=>d.id==='D11'&&d.kind==='bank_in');
  if(!advance||advance.date>doc.date||advance.amount_pln*100!==used)return false;
  const expected=readJournalPractice(scenario).entries[advance.id]?.lines;
@@ -109,7 +111,7 @@ export function withScenarioInvoicePosting(state,rawScenario,docId){
  if(!checkScenarioAnswer(doc,readScenarioAnswers(state)[doc.id]).correct||
     !checkJournalAttempt(scenario,doc.id,attempt).correct)
   throw new Error('Najpierw samodzielnie rozpoznaj dowód i poprawnie wykonaj jego dekretację.');
- if(livePostings(state).some(j=>(j.source_type==='invoice'&&j.source_id===invoiceId)||declaresDoc(j,doc.id)))
+ if(livePostings(state).some(j=>(j.source_type==='invoice'&&j.source_id===invoiceId)||j.source_id===doc.id||declaresDoc(j,doc.id)))
   throw new Error('Faktura ma już aktywny dekret. Sprawdź go lub wykonaj storno; nie księguj dwa razy.');
  const lines=attempt.lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}));
  if(sig(lines)!==sig(modelLines(scenario,doc)))throw new Error('Dekret nie odpowiada modelowi.');
@@ -140,7 +142,7 @@ export function inspectScenarioInvoiceBridge(state,rawScenario,period=null){
   seenInvoices.add(id);
   const journals=posted.filter(j=>j.source_type==='invoice'&&j.source_id===id);
   if(journals.length!==1||!uniqueJournal(state,journals[0])||journals[0].date!==doc.date||periodOf(journals[0].date)!==period||
-     !invoiceClaimMatches(journals[0],doc)||posted.some(j=>j!==journals[0]&&declaresDoc(j,doc.id))){
+     !invoiceClaimMatches(journals[0],doc)||posted.some(j=>j!==journals[0]&&(j.source_id===doc.id||declaresDoc(j,doc.id)))){
    issues.push({code:'scenario_invoice_posting_missing_duplicate_or_wrong_date',invoice:doc.id});continue;
   }
   let expected;
