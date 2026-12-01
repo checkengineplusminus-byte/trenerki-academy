@@ -3221,3 +3221,44 @@ test('S06: wrong column count cannot conceal a duplicate bank identifier',()=>{
  }
  assert.equal(parseBankCSV(header+valid+ok).rows.length,2);
 });
+
+
+test('S02: D04 rejects offsetting turnover on the clearing and supplier accounts',()=>{
+ const {manifest,state,purchase}=chainedSourcesFixture();
+ assert.ok(purchase(state));
+ const bad=JSON.parse(JSON.stringify(manifest)),lines=bad.journal_practice_v1.entries.D04.lines;
+ lines[0].debit_cents+=100;lines[1].credit_cents+=100;
+ lines.push({account:'300',debit_cents:0,credit_cents:100},{account:'202',debit_cents:100,credit_cents:0});
+ const attempt=withJournalAttempt(state,bad,'D04',lines);
+ assert.throws(()=>withScenarioInvoicePosting(withScenarioInvoiceLink(attempt,bad,'D04','CH-MATERIALS'),bad,'D04'),/D04/);
+});
+test('S03: D11 cannot contain unrelated balanced turnover even with correct bank and advance amounts',()=>{
+ const {manifest,state}=completionInvoiceFixture();
+ assert.ok(withScenarioInvoicePosting(state,manifest,'D13'));
+ const bad=JSON.parse(JSON.stringify(manifest)),lines=bad.journal_practice_v1.entries.D11.lines;
+ lines.push({account:'400',debit_cents:100,credit_cents:0},{account:'202',debit_cents:0,credit_cents:100});
+ const changed={...state,journals:state.journals.map(j=>j.source_id==='D11'?{...j,lines:lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}))}:j)};
+ assert.throws(()=>withScenarioInvoicePosting(changed,bad,'D13'),/zaliczkę D11/);
+});
+test('S04: a reducing correction cannot increase the receivable on an offsetting line',()=>{
+ const {manifest,state}=correctionIntegrityFixture();
+ assert.ok(withScenarioCorrectionJournal(state,manifest,'D02'));
+ const bad=JSON.parse(JSON.stringify(manifest)),lines=bad.journal_practice_v1.entries.D02.lines;
+ lines[0].debit_cents+=100;lines[1].credit_cents+=100;
+ lines.push({account:'201',debit_cents:100,credit_cents:0},{account:'700',debit_cents:0,credit_cents:100});
+ const changed=withJournalAttempt(state,bad,'D02',lines);
+ assert.throws(()=>withScenarioCorrectionJournal(changed,bad,'D02'),/correction_model_settlement_amount_mismatch/);
+});
+test('S05: D29 impairment cannot differ from the source document amount',()=>{
+ const {manifest,state,acquire,record,status}=chainedSourcesFixture();
+ const ready=record(acquire(state),'D28');
+ assert.equal(status(record(ready,'D29'),'D29'),'recorded_journal');
+ const bad=JSON.parse(JSON.stringify(manifest));bad.documents.find(d=>d.id==='D29').amount_pln=21;
+ assert.throws(()=>withOtherSourceRecord(ready,bad,'D29'),/D29/);
+});
+test('S06: noncanonical existing bank identifiers cannot bypass duplicate detection',()=>{
+ const csv='id;data;kwota;opis\nX;2026-01-01;10,00;A\n';
+ const existing=parseBankCSV(csv).rows;
+ assert.equal(parseBankCSV(csv,existing).skipped,1);
+ for(const id of [' X','X ','X!','X\n'])assert.throws(()=>parseBankCSV(csv,[{...existing[0],id}]),/uszkodzony identyfikator/);
+});
