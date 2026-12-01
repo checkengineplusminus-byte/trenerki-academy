@@ -363,6 +363,34 @@ function worldEngine(){
    .filter(x=>!x.r.feature.closed&&!x.r.station&&!x.r.feature.parking&&Math.abs(ang(x.a-q.a))<.30)
    .sort((a,b)=>Math.abs(ang(a.a-q.a))-Math.abs(ang(b.a-q.a)))[0]||null;
  }
+ // Intent selects only a connected, legal branch. A signal is a hint,
+ // not proof that the player actually turned.
+ function turnExit(r,dir,signal){
+  const q=direct(r,dir);if(!signal)return straightExit(r,dir);
+  return q.to.edges.flatMap(x=>x===r?[]:x.A===q.to?[direct(x,1)]:!x.oneway?[direct(x,-1)]:[])
+   .filter(x=>!x.r.feature.closed&&!x.r.station&&!x.r.feature.parking&&Math.sign(ang(x.a-q.a))===signal&&Math.abs(ang(x.a-q.a))>.45&&Math.abs(ang(x.a-q.a))<2.7)
+   .sort((a,b)=>Math.abs(Math.abs(ang(a.a-q.a))-Math.PI/2)-Math.abs(Math.abs(ang(b.a-q.a))-Math.PI/2))[0]||null;
+ }
+ function opposingTurnConflict(r,dir,d,v,actors,id,exit,now){
+  const q=direct(r,dir),node=q.to,left=r.len-d,kind=rule(r,dir);
+  if(!node.type||!exit||exit.from!==node||ang(exit.a-q.a)>=-.45||left<0||left>45||node.type==="roundabout")return false;
+  if(kind==="light"&&light(node,now,r)!=="green")return false;
+  const eta=Math.max(0,left-6)/Math.max(v,2.5);
+  return actors.some(o=>{
+   if(o.id===id)return false;
+   const ap=junctionApproach(o,node);
+   if(!ap||Math.abs(ang(ap.q.a-q.a))<2.7||ap.v<.35||ap.d>Math.max(16,ap.v*3.5+6))return false;
+   if(kind==="light"&&light(node,now,ap.r)!=="green")return false;
+   // A signed priority road retains priority over the minor approach.
+   if((node.type==="stop"||node.type==="yield")&&kind===null&&ap.kind!==null)return false;
+   if(o.n){
+    const otherExit=plannedExit(o.n,ap.q,now);
+    if(otherExit&&ang(otherExit.a-ap.q.a)<-.45)return false; // two opposing left turns
+   }
+   const otherEta=Math.max(0,ap.d-6)/Math.max(ap.v,1);
+   return otherEta<=eta+3.2&&eta<=otherEta+4;
+  });
+ }
  function junctionReason(r,dir,d,v,actors,id,exit=straightExit(r,dir),length=4.5,now=0){
   const q=direct(r,dir),node=q.to,kind=rule(r,dir),left=r.len-d;
   if(!node.type||left>85||left<0||r.station||r.ramp||r.motorway||r.expressway)return null;
@@ -373,6 +401,7 @@ function worldEngine(){
    const u=projection(exit.r,o.x,o.y).u,along=exit.dir===1?u:exit.r.len-u;
    return along<length+actorLength(o.n||o)/2+5&&Math.abs(o.v||0)<2;
   }))return "queue";
+  if(opposingTurnConflict(r,dir,d,v,others,id,exit,now))return "oncoming";
   const eta=Math.max(0,left-6)/Math.max(v,2.5);
   for(const o of others){
    if(o.road===r.id)continue;
@@ -385,8 +414,6 @@ function worldEngine(){
    if(otherEta>eta+3.2||eta>otherEta+4.0)continue;
    if(kind==="light"){
     if(light(node,now,ap.r)!=="green")continue;
-    // Opposing traffic on green: assess left turns only where intent is known.
-    if(exit&&Math.abs(ang(ap.q.a-q.a))>2.7&&ang(exit.a-q.a)<-.45)return "oncoming";
     continue;
    }
    if(node.type==="roundabout"&&kind==="yield"&&ap.r.feature.roundabout)return "priority";
@@ -398,9 +425,7 @@ function worldEngine(){
    // cross product with our travel direction. Opposing traffic is not "right".
    const angle=ang(ap.q.a-q.a);
    if(angle<-.45&&angle>-2.7&&(kind==="equal"||kind===ap.kind&&["stop","yield"].includes(node.type)))return "right";
-   if(exit&&Math.abs(angle)>2.7){
-    if(ang(exit.a-q.a)<-.45)return "oncoming";
-   }
+
   }
   return null;
  }
@@ -460,6 +485,10 @@ function worldEngine(){
    if(n.kind==="cycle")target=Math.min(target,6.1);
    const red=kind==="light"&&light(q.to,now,r)!=="green"&&!n.reckless,wait=kind==="stop"&&(n.wait||0)<.9&&!n.reckless;
    const exit=left<85?plannedExit(n,q,now):null;
+   const turnAngle=exit?ang(exit.a-q.a):0;
+   n.junctionSignal=left<45&&Math.abs(turnAngle)>.45&&Math.abs(turnAngle)<2.7?Math.sign(turnAngle):0;
+   // Slow before turning, instead of carrying straight-road speed into a junction.
+   if(n.junctionSignal){const corner=n.kind==="bus"?3.5:n.kind==="cycle"?3.8:4.5;target=Math.min(target,Math.sqrt(corner*corner+2*2.5*Math.max(0,left-6)));}
    const junction=left<85?junctionReason(r,n.dir,n.d,n.v,actors,n.id,exit,actorLength(n),now):null;
    // Even a reckless driver will brake for a blocked exit or occupied junction.
    const conflict=junction&&(!n.reckless||junction==="queue"||junction==="occupied");
@@ -504,7 +533,7 @@ function worldEngine(){
    if(!atBus)n.d+=n.v*dt;
    if(n.d>=r.len){
     const next=plannedExit(n,q,now);if(busRoute&&next)n.routeIndex=(n.routeIndex+1)%busRoute.legs.length;n.nextRoad=null;
-    if(next){n.road=next.r.id;n.dir=next.dir;n.d=0;n.wait=0;n.served=false;n.dwell=0;n.pass=null;n.signal=0;n.lateral=defaultOffset(next.r,n);}
+    if(next){const remaining=Math.max(0,n.d-r.len);n.road=next.r.id;n.dir=next.dir;n.d=Math.min(next.r.len,remaining);n.wait=0;n.served=false;n.dwell=0;n.pass=null;n.signal=0;n.junctionSignal=0;n.lateral=defaultOffset(next.r,n);}
     else if(!r.oneway){n.dir=-n.dir;n.d=0;n.wait=0;n.pass=null;n.signal=0;n.lateral=defaultOffset(r,n);}else{n.d=r.len;n.v=0;}
    }
   }
@@ -550,11 +579,13 @@ function worldEngine(){
    playerPass(g,cur,dt);
    if(withTraffic)playerFollowing(g,cur,dt);else{g.follow=null;g.followWarning="";}
    const kind=rule(r,dir),key=r.id+":"+dir;
-   const playerExit=g.signal===0?straightExit(r,dir):null;
+   const playerExit=turnExit(r,dir,g.signal);
    const junction=withTraffic&&left<32&&left>0?junctionReason(r,dir,r.len-left,Math.abs(g.v),localActors(g),"player",playerExit,4.5,g.worldT):null;
    if(junction==="queue")g.passWarning="Nie wjeżdżaj na skrzyżowanie — brak miejsca za nim.";
    else if(junction==="right")g.passWarning="Skrzyżowanie: pojazd nadjeżdża z prawej strony.";
    else if(junction==="priority")g.passWarning="Ustąp pojazdowi na drodze z pierwszeństwem.";
+   else if(junction==="oncoming")g.passWarning="Skręt w lewo: ustąp pojazdowi z przeciwka.";
+   else if(junction==="occupied")g.passWarning="Poczekaj, aż skrzyżowanie będzie wolne.";
    if(q.to.type&&left<24&&left>0){
     if(g.approach?.key!==key)g.approach={key,stopped:false,checked:false};
     if(Math.abs(g.v)<.12&&left>=5&&left<=15)g.approach.stopped=true;
@@ -566,7 +597,16 @@ function worldEngine(){
      else if(junction==="right"||junction==="priority")fault(g,25,junction==="right"?"Nieustąpienie pierwszeństwa pojazdowi z prawej strony (art. 25 PoRD)":"Nieustąpienie pierwszeństwa na skrzyżowaniu");
     }
    }else g.approach=null;
-   if(old&&old.r!==r&&!r.station&&!old.r.station){const diff=ang(q.a-direct(old.r,old.dir).a);if(Math.abs(diff)>.65&&Math.abs(diff)<2.7&&g.turnNode!==q.from.id){g.turnNode=q.from.id;if(g.signal!==Math.sign(diff)||g.t-g.signalAt<.6)fault(g,5,"Brak odpowiednio wczesnego kierunkowskazu");}}
+   if(old&&old.r!==r&&!r.station&&!old.r.station){
+    const prior=direct(old.r,old.dir),diff=ang(q.a-prior.a);
+    if(prior.to===q.from&&Math.abs(diff)>.65&&Math.abs(diff)<2.7&&g.turnNode!==q.from.id){
+     g.turnNode=q.from.id;
+     if(g.signal!==Math.sign(diff)||g.t-g.signalAt<.6)fault(g,5,"Brak odpowiednio wczesnego kierunkowskazu");
+     // Charge only on the actual left turn, never on the indicator alone.
+     const oldD=old.dir===1?old.u:old.r.len-old.u;
+     if(withTraffic&&diff<-.65&&opposingTurnConflict(old.r,old.dir,oldD,Math.abs(g.v),localActors(g),"player",q,g.worldT))fault(g,25,"Nieustąpienie pojazdowi z przeciwka przy skręcie w lewo (art. 25 ust. 1 PoRD)");
+    }
+   }
    for(const c of nearby(g,30)){if(c.r!==r)continue;const p=ped(c,g.worldT);if((p.crossing||p.entering)&&Math.hypot(g.x-c.x,g.y-c.y)<5&&Math.abs(g.v)>.3&&g.pedFlag!==c.id){fault(g,40,"Nieustąpienie pieszemu");g.pedFlag=c.id;}if(Math.hypot(g.x-c.x,g.y-c.y)>12&&g.pedFlag===c.id)g.pedFlag=null;}
   }
   if(!cur){g.follow=null;g.followWarning="";}
@@ -599,7 +639,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap};
+ return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
