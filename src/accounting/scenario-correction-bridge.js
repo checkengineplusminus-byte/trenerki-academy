@@ -29,7 +29,7 @@ function checkSource(state,scenario,doc,period){
  if(!evidence.verified_doc_ids.includes(original.id))
   return {valid:false,code:'correction_original_invoice_not_verified'};
  const invoiceId=state?.scenario_invoice_links_v1?.links?.[original.id];
- const invoice=Array.isArray(state?.invoices)?state.invoices.find(i=>i.id===invoiceId):null;
+ const invoice=Array.isArray(state?.invoices)?state.invoices.find(i=>i?.id===invoiceId):null;
  if(!invoice||invoice.status!=='issued'||invoice.date!==original.date)
   return {valid:false,code:'correction_original_invoice_missing'};
  try{
