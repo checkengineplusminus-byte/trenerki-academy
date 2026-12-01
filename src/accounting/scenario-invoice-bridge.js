@@ -79,12 +79,13 @@ function advanceEvidence(state,scenario,doc){
  const revenue=finalLines.filter(l=>l.account==='700').reduce((sum,l)=>sum+l.credit-l.debit,0);
  if(!Number.isSafeInteger(revenue)||revenue!==doc.amount_pln*100)return false;
  const used=finalLines.filter(l=>l.account==='840').reduce((sum,l)=>sum+l.debit-l.credit,0);
- if(used<=0)return !scenario.documents.some(d=>d.id==='D11'&&d.kind==='bank_in'&&d.amount_pln>0);
+ if(!Number.isSafeInteger(used)||used<0)return false;
  const receivable=finalLines.filter(l=>l.account==='201').reduce((sum,l)=>sum+l.debit-l.credit,0);
  if(!Number.isSafeInteger(receivable)||receivable!==doc.amount_pln*100-used||receivable<0)return false;
  const receivableDebit=finalLines.filter(l=>l.account==='201').reduce((sum,l)=>sum+l.debit,0);
  const receivableCredit=finalLines.filter(l=>l.account==='201').reduce((sum,l)=>sum+l.credit,0);
  if(!((receivableDebit===receivable&&receivableCredit===0)||(receivableDebit===doc.amount_pln*100&&receivableCredit===used)))return false;
+ if(used===0)return !scenario.documents.some(d=>d.id==='D11'&&d.kind==='bank_in'&&d.amount_pln>0);
  const advance=scenario.documents.find(d=>d.id==='D11'&&d.kind==='bank_in');
  if(!advance||advance.date>doc.date||advance.amount_pln*100!==used)return false;
  const expected=readJournalPractice(scenario).entries[advance.id]?.lines;
@@ -102,7 +103,7 @@ function advanceEvidence(state,scenario,doc){
   !livePostings(state).some(j=>j!==entries[0]&&(j.source_id===advance.id||declaresDoc(j,advance.id)));
 }
 export function scenarioInvoiceModelLines(state,rawScenario,invoice,entry=null){
- if(!rawScenario)return null;
+ if(!rawScenario||damagedJournalList(state))return null;
  try{
   const scenario=readScenario(rawScenario);
   const stored=uniqueInvoice(state,invoice?.id);
