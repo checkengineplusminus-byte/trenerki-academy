@@ -2949,3 +2949,54 @@ test('S21: malformed bank journal rows produce an audit error instead of crashin
   assert.equal(result.passed,false);assert.equal(result.issues[0].code,'scenario_bank_ledger_130_mismatch');
  }
 });
+
+
+// Period close regression: invented training amounts, no customer data.
+test('S21: duplicate journal ID even in another period invalidates the current ledger',()=>{
+ const s=fullScenario(),original=s.journals[0];
+ assert.equal(taxCloseTrainingAudit(s).checks.find(x=>x.key==='ledger').passed,true);
+ s.journals.push({...original,date:'2026-10-10',status:'draft'});
+ const r=taxCloseTrainingAudit(s);
+ assert.equal(r.checks.find(x=>x.key==='ledger').passed,false);
+ assert.ok(r.issues.some(x=>x.code==='period_journal_id_missing_or_duplicate'));
+ assert.equal(r.training_result.profit_or_loss_cents,null);
+});
+test('S21: balanced but out-of-range and unsafe aggregate ledger values do not pass',()=>{
+ const s=fullScenario(),lines=[{account:'400',debit:1000000000001,credit:0},{account:'202',debit:0,credit:1000000000001}];
+ s.journals.push({id:'OUTSIDE-MONEY-RANGE',date:'2026-11-15',status:'posted',source_type:'manual',source_id:'',lines});
+ assert.equal(taxCloseTrainingAudit(s).checks.find(x=>x.key==='ledger').passed,false);
+ const large=fullScenario();
+ large.journals.push({id:'UNSAFE-TOTAL',date:'2026-11-15',status:'posted',source_type:'manual',source_id:'',
+  lines:Array.from({length:9008},()=>[{account:'400',debit:1000000000000,credit:0},{account:'202',debit:0,credit:1000000000000}]).flat()});
+ assert.equal(taxCloseTrainingAudit(large).checks.find(x=>x.key==='ledger').passed,false);
+});
+test('S06: bank source ID reused in an earlier period blocks current reconciliation',()=>{
+ const s=fullScenario();
+ assert.equal(taxCloseTrainingAudit(s).checks.find(x=>x.key==='bank_sources').passed,true);
+ s.bank.push({...s.bank[0],date:'2026-10-02'});
+ const r=taxCloseTrainingAudit(s);
+ assert.equal(r.checks.find(x=>x.key==='bank_sources').passed,false);
+ assert.ok(r.issues.some(x=>x.code==='invalid_or_duplicate_bank_row'));
+ assert.equal(r.training_result.bank_net_movement_cents,null);
+});
+test('S02: an issued purchase without an identified supplier fails source control',()=>{
+ const s=fullScenario();
+ assert.equal(taxCloseTrainingAudit(s).checks.find(x=>x.key==='source_identity').passed,true);
+ s.invoices.find(i=>i.kind==='purchase').party='   ';
+ const r=taxCloseTrainingAudit(s);
+ assert.equal(r.checks.find(x=>x.key==='source_identity').passed,false);
+ assert.ok(r.issues.some(x=>x.code==='source_purchase_supplier_missing'));
+ assert.equal(r.figures.purchase_net_cents,null);
+});
+test('S21: annual source number collision suppresses otherwise balanced monthly figures',()=>{
+ const s=fullScenario(),before=taxCloseTrainingAudit(s);
+ assert.equal(before.training_result.profit_or_loss_cents,80000);
+ assert.equal(before.figures.sale_net_cents,100000);
+ const i=s.invoices.find(i=>i.kind==='sale');
+ s.invoices.push({...i,id:'EARLIER-SOURCE',date:'2026-10-02'});
+ const r=taxCloseTrainingAudit(s);
+ assert.equal(r.checks.find(x=>x.key==='annual_source_identity').passed,false);
+ assert.equal(r.training_result.profit_or_loss_cents,null);
+ assert.equal(r.figures.sale_net_cents,null);
+ assert.equal(r.figures.vat_difference_cents,null);
+});
