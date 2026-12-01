@@ -2634,3 +2634,19 @@ test('Rozrachunki: zduplikowane ID wyciągu lub faktury nie pozwala wybrać przy
  }
  assert.equal(withInvoiceBankMatch(matchFixture(),m).matches.length,1);
 });
+
+test('S07: rozrachunek odrzuca niespójne kwoty zapisanej faktury',()=>{
+ const match={id:'MATCH-CHECK',bank_id:'B-IN',invoice_id:'sale',amount_cents:100};
+ for(const key of ['net_cents','tax_cents','gross_cents']){
+  const s=matchFixture();s.invoices[0][key]++;
+  assert.throws(()=>withInvoiceBankMatch(s,match),/nie uzgadniają/);
+ }
+ assert.equal(withInvoiceBankMatch(matchFixture(),match).matches.length,1);
+});
+test('S07: nowy rozrachunek nie bazuje na wcześniejszym powtórzonym ID',()=>{
+ const s=matchFixture();const old={id:'DUP',bank_id:'B-IN',invoice_id:'sale',amount_cents:100};
+ s.matches=[old,{...old,bank_id:'B-OUT',invoice_id:'purchase'}];
+ assert.throws(()=>withInvoiceBankMatch(s,{...old,id:'NEW'}),/niejednoznaczny identyfikator/);
+ const onlyOne={...s,matches:[old]};
+ assert.equal(withInvoiceBankMatch(onlyOne,{...old,id:'NEW'}).matches.length,2);
+});
