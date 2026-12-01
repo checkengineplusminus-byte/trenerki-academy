@@ -460,6 +460,23 @@ console.log("PASS: connected bend oncoming traffic, conservative sight margin, b
  }
  console.log("PASS: P-4 crest zones, prediction, both directions, player warning and actual NPC abort.");
 
+// Camera projection is visual only; world coordinates, distances and physics stay unchanged.
+{
+ const c=E.cameraView(100,200,0,390,510,4.5),p=c.project(100,200),forward=c.project(130,200),right=c.project(100,205),roof=c.project(100,200,3);
+ assert.ok(p[1]>255&&p[1]<510);
+ assert.ok(forward[1]<p[1]);assert.ok(right[0]>p[0]);assert.ok(roof[1]<p[1]);
+ assert.ok(c.scaleAt(130,200)<c.scaleAt(100,200));
+ const north=E.cameraView(100,200,Math.PI/2,390,510,4.5);
+ assert.ok(north.project(100,230)[1]<north.project(100,200)[1]);
+ assert.ok(north.project(95,200)[0]>north.project(100,200)[0]);
+ const top=E.cameraView(100,200,0,390,510,4.5,false);
+ assert.equal(top.project(100,200)[0],195);assert.equal(top.project(100,200)[1],255);
+ assert.equal(top.project(101,200)[0],199.5);
+ for(const a of [0,Math.PI/2,Math.PI,-Math.PI/2])for(const [w,h] of [[390,510],[1280,720],[320,240]]){
+  const view=E.cameraView(100,200,a,w,h,2.4);
+  assert.ok(view.project(100,200).every(Number.isFinite));assert.ok(view.radius>0);
+ }
+}
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script);
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
@@ -480,6 +497,9 @@ const saves=posted.filter(m=>m.type==="trenerki-driving-save");
 assert.ok(saves.length>=1);assert.equal(saves.at(-1).snapshot.bank,200);assert.equal(saves.at(-1).snapshot.shared,true);
 assert.ok(doc.getElementById("share").textContent==="Udostępnij");
 doc.getElementById("go").onclick();nextFrame(100);nextFrame(150);
+assert.equal(doc.getElementById("view").textContent,"2.5D");
+doc.getElementById("view").onclick();nextFrame(200);assert.equal(doc.getElementById("view").textContent,"2D");
+doc.getElementById("view").onclick();nextFrame(250);assert.equal(doc.getElementById("view").textContent,"2.5D");
 assert.ok(doc.getElementById("fuel").textContent.includes("50"));assert.ok(/^\d{2}:\d{2}$/.test(doc.getElementById("clock").textContent));
 messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-save-now",mode:"journey"}});
 assert.equal(posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.bank,200);

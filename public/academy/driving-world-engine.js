@@ -1,4 +1,18 @@
 /* © 2026 TRENERKI. Autorski silnik szkoleniowy. */
+function cameraView(x,y,a,w,h,z,oblique=true){
+ const f=Math.cos(a),s=Math.sin(a),tilt=oblique?.70:1,depth=oblique?.0018:0;
+ // Camera looks ahead, placing the player's car below the centre.
+ const look=oblique?h*.22/(z*tilt):0, cx=x+f*look,cy=y+s*look;
+ function project(px,py,elev=0){
+  const dx=px-cx,dy=py-cy,front=dx*f+dy*s,right=-dx*s+dy*f;
+  if(!oblique)return [w/2+dx*z,h/2+dy*z-elev*z];
+  const scale=z/Math.max(.58,1+front*depth);
+  return [w/2+right*scale,h/2-front*scale*tilt-elev*scale*.82];
+ }
+ function scaleAt(px,py){return oblique?z/Math.max(.58,1+((px-cx)*f+(py-cy)*s)*depth):z;}
+ const radius=Math.hypot(w,h)/(2*z*tilt)*(oblique?1.28:1)+35;
+ return {x:cx,y:cy,project,scaleAt,radius,tilt};
+}
 function rules(){
  const vehicles=[
  ["AM","Motorower","moped",.15,.7,1.2,45,false],["AM","Lekki czterokołowiec","quad",.45,1.5,1.5,45,false],
@@ -939,7 +953,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead};
+ return {cameraView,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

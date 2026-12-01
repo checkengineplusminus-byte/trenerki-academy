@@ -31,7 +31,10 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] 2026-12-01: 12 modelowanych stref wzniesień na niezależnych drogach leśnych, linia P-4 w obu kierunkach, przewidywanie końca manewru przed linią, przerwanie wyprzedzania NPC i ostrzeżenie gracza. To model 2D, nie rzeczywista wysokość terenu; odległości szkoleniowe. Podstawa: art. 24 ust. 7–8 PoRD (https://eli.gov.pl/api/acts/DU/2024/1251/text.html), § 86 ust. 5 (https://eli.gov.pl/api/acts/DU/2019/454/text.html). Regresja: 700 asercji w środowisku JS z zastępczym assert i odczytem plików, w tym symulowany interfejs; Node/Expo do potwierdzenia w CI. Nadal do zrobienia dokładna geometria widoczności i rozpoznawanie najechania na linię niezależnie od manewru.
 
+- [x] 2026-12-01: pierwszy tryb kamery 2.5D (domyślny, przełącznik 2D), łagodne śledzenie kierunku, rzut perspektywiczny drogi i linii, przestrzenne uproszczone budynki, drzewa, przystanki, znaki na słupkach, pojazdy i piesi, sortowanie wg głębi. Fizyka i punkty bez zmian. 737 asercji w wykonanym środowisku JavaScript z zastępczym assert i symulowanym Canvas/DOM. Pełny test Node/Expo i wydajność na rzeczywistych urządzeniach wymagają weryfikacji CI/przeglądarki.
+ 
 ## Następne zadania (kolejność priorytetów)
+- [ ] 2.5D: rzeczywiste testy wizualne PC/telefon, czytelność znaków, zachowanie na ciasnych zakrętach, detale fasad, pojazdów i optymalizacja renderera; nie zmieniać fizyki.
 - [ ] Skrzyżowania: rozszerzenie modelu rozwiązywania zakleszczeń na inne typy węzłów, dłuższe kolejki i ruch mieszany z graczem; dalsze testy łączników na rondach, przy zawracaniu, z autobusami i ruchem z kilku stron.
 - [ ] Kolejki: dalsze testy zatłoczonych dróg, reakcja na nagłe włączenie się pojazdu do pasa, ruch poza zasięgiem i rozładowywanie korków.
 - [ ] Wyprzedzanie: widoczność w zakrętach i na wzniesieniach, bezpieczny powrót na pas, ciągłe linie, zakazy i wyjątki, reakcja na nieprzewidywalny ruch.
