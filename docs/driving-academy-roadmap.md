@@ -13,8 +13,10 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] 2026-12-01: wybór połączonego wylotu na podstawie zamiaru skrętu, pierwszeństwo przy skręcie w lewo (przeciwny kierunek na wprost/w prawo; uwzględnienie znaków i świateł), ostrzeżenie gracza przed skrętem, ocena przy rzeczywistej zmianie drogi, kierunkowskazy NPC i ograniczenie prędkości przed skrętem. Usunięto utratę reszty drogi przy zmianie odcinka. Testy regresji: przeciwne skręty w lewo, jazda na wprost, skręt w prawo, odległy pojazd i hamowanie NPC. Podstawa: art. 25 ust. 1 PoRD, https://eli.gov.pl/api/acts/DU/2024/1251/text.html. Nadal brak płynnych krzywych toru skrętu i pełnej oceny konfliktów; nie oznaczać jako ukończone.
 
+- [x] 2026-12-01: płynne łączniki pasów dla typowych skrętów w lewo i w prawo NPC, próbkowane według długości łuku; płynny kierunek grafiki, reflektorów i kolizji, zachowana nadwyżka przebytej drogi oraz ochrona zajętego skrzyżowania. Testy końców krzywej, stycznych, skoku pozycji, rzeczywistego skrętu NPC i zajętego węzła. Nadal do sprawdzenia pełne scenariusze korków, ronda, zawracanie i wielopojazdowe konflikty.
+
 ## Następne zadania (kolejność priorytetów)
-- [ ] Skrzyżowania: płynne trajektorie skrętu zamiast skoków między osiami pasów; dalsze testy rzeczywistego skrętu, ruch z kilku stron, rozwiązywanie zakleszczeń i ostrożne ruszanie.
+- [ ] Skrzyżowania: rozwiązywanie zakleszczeń i ostrożne ruszanie; dalsze testy łączników na rondach, przy zawracaniu, z autobusami i ruchem z kilku stron.
 - [ ] Kolejki: dalsze testy zatłoczonych dróg, reakcja na nagłe włączenie się pojazdu do pasa, ruch poza zasięgiem i rozładowywanie korków.
 - [ ] Wyprzedzanie: widoczność w zakrętach i na wzniesieniach, bezpieczny powrót na pas, ciągłe linie, zakazy i wyjątki, reakcja na nieprzewidywalny ruch.
 - [ ] Rowerzyści: przejazdy rowerowe, drogi rowerowe, skręt przez drogę dla rowerów, przepisy i oznakowanie.
