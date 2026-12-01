@@ -485,6 +485,28 @@ queued.traffic=[{id:"queue-probe",kind:"car",road:inRoad.r.id,dir:inRoad.dir,d:i
 for(let i=0;i<160;i++)E.advanceWorld(queued,.05);
 const waiting=queued.traffic.find(n=>n.id==="queue-probe");assert.ok(waiting&&waiting.road===inRoad.r.id&&waiting.d<=inRoad.r.len-4.5&&waiting.v<.5);
 console.log("PASS: right-hand priority, signed priority, blocked junction exit and actual NPC queue braking.");
+// Signal detection must not mistake a bend or a transient projection onto an intersecting road for a turn.
+{
+ let bendCount=0,turnCount=0,straightCount=0;
+ for(const r of E.roads){
+  if(r.len<15||r.station||r.feature.roundabout)continue;
+  const from=E.direct(r,1);
+  for(const b of from.to.edges){if(b===r||b.len<15||b.station||b.feature.roundabout)continue;
+   const dir=b.A===from.to?1:-1;if(!E.gpsAllowed(b,dir,B))continue;
+   const q=E.direct(b,dir),delta=E.ang(q.a-from.a),kind=E.junctionManeuver(from,q);
+   const old={r,dir:1,u:r.len-2},near={r:b,dir,u:dir===1?1:b.len-1},far={r:b,dir,u:dir===1?9:b.len-9};
+   const g=E.fresh(B);g.v=5;g.a=from.a;g.signal=0;
+   if(from.to.edges.length===2&&Math.abs(delta)>.65&&Math.abs(delta)<2.7){assert.equal(kind,"straight");assert.equal(E.playerJunctionManeuver(g,old,near),null);g.a=q.a;assert.equal(E.playerJunctionManeuver(g,near,far),null);bendCount++;}
+   if(Math.abs(delta)<.30&&from.to.edges.length>=3){assert.equal(kind,"straight");assert.equal(E.playerJunctionManeuver(g,old,near),null);assert.equal(E.playerJunctionManeuver(g,near,far),null);straightCount++;}
+   if(["left","right"].includes(kind)&&Math.abs(delta)>.75&&Math.abs(delta)<2.3){
+    assert.equal(E.playerJunctionManeuver(g,old,near),null);assert.equal(E.playerJunctionManeuver(g,near,far),null,"straight heading must not trigger signal fault");g.a=q.a;const result=E.playerJunctionManeuver(g,near,far);assert.ok(result&&result.required===Math.sign(delta)&&result.signal===0);assert.equal(E.playerJunctionManeuver(g,far,far),null);turnCount++;
+   }
+  }
+  if(bendCount>=3&&turnCount>=3&&straightCount>=3)break;
+ }
+ assert.ok(bendCount>0&&turnCount>0&&straightCount>0);
+}
+console.log("PASS: connected road bends, actual straight crossing, transient side projection and confirmed real turn.");
 // Exit storage is based on bumper clearance and lane occupancy, with the actual vehicle length.
 {
  const q=exit,base=(d,v,offset=q.r.width*.25,extra={})=>({...actor(q,d,v),...E.lane(q.r,q.dir,d,offset),...extra});
@@ -1086,7 +1108,7 @@ assert.ok(doc.getElementById("overview-position").textContent.includes("X "));
 const mapStation=E.stations[0],fullMap=E.drivingOverview(second.x,second.y,390,510,1,E.SIZE),mark=fullMap.project(mapStation.x,mapStation.y);
 doc.getElementById("overview-canvas").onclick({clientX:mark[0],clientY:mark[1]});
 assert.ok(doc.getElementById("gps-feedback").textContent.includes("Stacja paliw "+mapStation.n));assert.equal(doc.getElementById("map-go").disabled,false);
-assert.equal(doc.getElementById("gps-hud").hidden,false);assert.ok(doc.getElementById("gps-arrow").textContent.length>0);assert.ok(doc.getElementById("gps-distance").textContent.includes("Do celu"));
+assert.equal(doc.getElementById("gps-hud").hidden,false);assert.ok(doc.getElementById("gps-arrow").innerHTML.includes("<svg")&&doc.getElementById("gps-arrow").innerHTML.includes("<path"));assert.ok(doc.getElementById("gps-distance").textContent.includes("Do celu"));
 doc.getElementById("map-go").onclick();assert.equal(doc.getElementById("overview").hidden,true);assert.equal(doc.getElementById("gps-hud").hidden,false);
 doc.getElementById("map-toggle").onclick();doc.getElementById("map-cancel").onclick();assert.equal(doc.getElementById("gps-hud").hidden,true);
 const airportSite=E.urbanSites.find(s=>s.kind==="airport");doc.getElementById("map-place").value=String(airportSite.id);doc.getElementById("map-place").onchange();assert.ok(doc.getElementById("gps-feedback").textContent.includes(airportSite.label));doc.getElementById("map-cancel").onclick();
@@ -1193,7 +1215,7 @@ console.log("PASS: mission pilot, category question, distance, route condition a
  const category=doc.getElementById("category");category.value="B";category.onchange();
  doc.getElementById("settings-toggle").onclick();assert.equal(doc.getElementById("settings-panel").hidden,false);doc.getElementById("settings-close").onclick();assert.equal(doc.getElementById("settings-panel").hidden,true);
  doc.getElementById("missions-toggle").onclick();const list=doc.getElementById("mission-select");assert.equal(list.children.length,1);assert.equal(list.children[0].value,"1");
- doc.getElementById("mission-start").onclick();assert.equal(doc.getElementById("mission-panel").hidden,true);assert.equal(doc.getElementById("gps-hud").hidden,false);assert.ok(doc.getElementById("gps-distance").textContent.includes("Do celu"));assert.ok(posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.game.mission.target);
+ doc.getElementById("mission-start").onclick();assert.equal(doc.getElementById("mission-panel").hidden,true);assert.equal(doc.getElementById("gps-hud").hidden,false);assert.ok(doc.getElementById("gps-distance").textContent.includes("Do celu"));assert.ok(doc.getElementById("gps-arrow").innerHTML.includes("<svg"));assert.ok(posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.game.mission.target);
 }
 console.log("PASS: share outside driving controls, single available mission, live GPS start.");
 

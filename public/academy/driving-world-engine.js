@@ -835,6 +835,36 @@ function worldEngine(){
   let best=null;for(const {r,p} of list.slice(0,12)){const u=clamp(p.u,Math.min(20,r.len*.25),Math.max(r.len-20,r.len*.75)),t={road:r.id,u,x:r.A.x+r.dx*u,y:r.A.y+r.dy*u,label:name,station:null,gap:p.dist};const plan=gpsPlan(loc,t,index);if(plan&&(!best||plan.meters<best.meters))best={...t,meters:plan.meters};}
   return best;
  }
+ function junctionManeuver(from,to){
+  if(!from||!to||from.to!==to.from)return "straight";
+  const a=from.r,b=to.r,delta=ang(to.a-from.a);
+  if(!a.feature.roundabout&&b.feature.roundabout)return "roundabout";
+  if(a.feature.roundabout&&!b.feature.roundabout)return "exit";
+  if(a.feature.roundabout&&b.feature.roundabout)return "straight";
+  if(a===b&&from.dir!==to.dir)return "uturn";
+  if(from.to.edges.length<=2)return "straight";
+  if(Math.abs(delta)>2.65)return "uturn";
+  return Math.abs(delta)>.40?(delta>0?"right":"left"):"straight";
+ }
+ // A nearest-segment switch inside an intersection is not proof of turning.
+ // Confirm the new branch only once the vehicle is moving along it, beyond the overlap.
+ function playerJunctionManeuver(g,old,cur){
+  if(!cur||g.v<0){g.pendingTurn=null;return null;}
+  const q=direct(cur.r,cur.dir);
+  if(old&&old.r!==cur.r){
+   const from=direct(old.r,old.dir),kind=junctionManeuver(from,q);
+   g.pendingTurn=null;
+   if(!old.r.station&&!cur.r.station&&["left","right","exit"].includes(kind)&&g.turnNode!==q.from.id){
+    g.pendingTurn={road:cur.r.id,dir:cur.dir,node:q.from.id,kind,fromRoad:old.r.id,fromDir:old.dir,fromD:old.dir===1?old.u:old.r.len-old.u,signal:g.signal,age:signalAge(g)};
+   }
+  }
+  const p=g.pendingTurn;if(!p)return null;
+  if(p.road!==cur.r.id||p.dir!==cur.dir){g.pendingTurn=null;return null;}
+  const entry=cur.dir===1?cur.u:cur.r.len-cur.u,threshold=Math.min(7,cur.r.len*.65);
+  if(entry<threshold||Math.abs(ang(g.a-q.a))>.40||g.v<.15)return null;
+  g.pendingTurn=null;g.turnNode=p.node;
+  return {...p,required:p.kind==="left"?-1:1};
+ }
  function gpsLeg(r,dir,start,end){return {road:r.id,dir,start,end,meters:Math.max(0,end-start)};}
  function gpsPlan(loc,target,index=def){
   if(!loc||!target||!gpsAllowed(loc.r,loc.dir,index))return null;
@@ -879,14 +909,8 @@ function worldEngine(){
   let distance=leg.end-at;
   for(let k=i;k<legs.length-1;k++){
    const a=legs[k],b=legs[k+1],ra=roads[a.road],rb=roads[b.road],from=direct(ra,a.dir),to=direct(rb,b.dir),delta=ang(to.a-from.a);
-   let kind=null;
-   if(!ra.feature.roundabout&&rb.feature.roundabout)kind="roundabout";
-   else if(ra.feature.roundabout&&!rb.feature.roundabout)kind="exit";
-   else if(!ra.feature.roundabout&&!rb.feature.roundabout){
-    if(Math.abs(delta)>2.65)kind="uturn";
-    else if(Math.abs(delta)>.40&&(from.to.edges.length>2||ra.name!==rb.name))kind=delta>0?"right":"left";
-   }
-   if(kind)return {cursor:i,at,remaining,distance,kind,road:rb.name};
+   const kind=junctionManeuver(from,to);
+   if(kind!=="straight")return {cursor:i,at,remaining,distance,kind,road:rb.name};
    distance+=b.meters;
   }
   return {cursor:i,at,remaining,distance:remaining,kind:"straight",road:route.target.label};
@@ -1896,20 +1920,16 @@ function worldEngine(){
      else if(junction==="right"||junction==="priority")fault(g,25,junction==="right"?"Nieustąpienie pierwszeństwa pojazdowi z prawej strony (art. 25 PoRD)":"Nieustąpienie pierwszeństwa na skrzyżowaniu");
     }
    }else g.approach=null;
-   if(old&&old.r!==r&&!r.station&&!old.r.station){
-    const prior=direct(old.r,old.dir),diff=ang(q.a-prior.a);
-    if(prior.to===q.from&&Math.abs(diff)>.65&&Math.abs(diff)<2.7&&g.turnNode!==q.from.id){
-     g.turnNode=q.from.id;
-     if(g.signal!==Math.sign(diff)||signalAge(g)<.6)fault(g,5,"Brak odpowiednio wczesnego kierunkowskazu");
-     // Charge only on the actual left turn, never on the indicator alone.
-     const oldD=old.dir===1?old.u:old.r.len-old.u;
-     if(withTraffic&&diff<-.65&&opposingTurnConflict(old.r,old.dir,oldD,Math.abs(g.v),localActors(g),"player",q,g.worldT))fault(g,25,"Nieustąpienie pojazdowi z przeciwka przy skręcie w lewo (art. 25 ust. 1 PoRD)");
-    }
+   const maneuver=playerJunctionManeuver(g,old,cur);
+   if(maneuver){
+    if(maneuver.signal!==maneuver.required||maneuver.age<.6)fault(g,5,"Brak odpowiednio wczesnego kierunkowskazu");
+    // Priority is assessed against the actual committed left turn, not a transient projection.
+    if(withTraffic&&maneuver.kind==="left"&&opposingTurnConflict(roads[maneuver.fromRoad],maneuver.fromDir,maneuver.fromD,Math.abs(g.v),localActors(g),"player",q,g.worldT))fault(g,25,"Nieustąpienie pojazdowi z przeciwka przy skręcie w lewo (art. 25 ust. 1 PoRD)");
    }
    for(const c of nearby(g,30)){if(c.r!==r)continue;const p=ped(c,g.worldT);if((p.crossing||p.entering)&&Math.hypot(g.x-c.x,g.y-c.y)<5&&Math.abs(g.v)>.3&&g.pedFlag!==c.id){fault(g,40,"Nieustąpienie pieszemu");g.pedFlag=c.id;}if(Math.hypot(g.x-c.x,g.y-c.y)>12&&g.pedFlag===c.id)g.pedFlag=null;}
   }
   assessP4(g,{x:ox,y:oy,a:oa},old,cur);
-  if(!cur){g.follow=null;g.followWarning="";g.passDanger="";}
+  if(!cur){g.pendingTurn=null;g.follow=null;g.followWarning="";g.passDanger="";}
   for(const hazard of hazardsNear(g.x,g.y,45)){
    const distance=Math.hypot(g.x-hazard.x,g.y-hazard.y);
    if(hazard.type==="bump"&&distance<2.2&&Math.abs(g.v)*3.6>20&&g.hazardSeen!==hazard.id){fault(g,10,"Za szybki przejazd przez próg zwalniający");g.v*=.55;g.hazardSeen=hazard.id;}
@@ -1940,7 +1960,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,cameraFollow,drivingOverview,orientedPoint,roadFace,signBoardView,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,cameraFollow,drivingOverview,orientedPoint,roadFace,signBoardView,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

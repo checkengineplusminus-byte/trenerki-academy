@@ -129,10 +129,12 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 #settings-panel button{touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .stage>.gps-hud{z-index:3}
 @media(pointer:coarse),(max-width:759px){.stage>.gps-hud{top:48px;left:50%;right:auto;max-width:88%;min-width:min(190px,65%);background:#102b39f5;box-shadow:0 2px 8px #0007}.gps-arrow{font-size:30px}}
+.stage>.gps-hud{align-items:center;gap:8px;z-index:4;min-width:0;width:max-content;max-width:80%;padding:5px 10px;background:#102b39f5;color:#fff}.gps-arrow{display:grid;place-items:center;width:48px;height:48px;flex:0 0 48px;color:#7eeaff}.gps-arrow svg{display:block;width:100%;height:100%;overflow:visible}.gps-text strong{font-size:21px;line-height:1.12;white-space:nowrap}.gps-text small{font-size:11px;line-height:1.25}
+@media(pointer:coarse),(max-width:759px){.stage>.gps-hud{top:48px;left:50%;transform:translateX(-50%);min-width:0;max-width:85%;padding:4px 8px}.gps-arrow{width:42px;height:42px;flex-basis:42px}.gps-text strong{font-size:19px}}
 </style></head><body><div id="game">
 <div class="bar"><select id="category" aria-label="Kategoria prawa jazdy"></select><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie">Zoom 2/3</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div><div id="vehicle-info" aria-live="polite"></div>
 <div class="stage"><div class="map-surface"><canvas id="map" aria-label="Autorska mapa 2.5D z dwukierunkowym ruchem"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
-<div id="gps-hud" class="gps-hud" aria-label="Nawigacja GPS" hidden><span id="gps-arrow" class="gps-arrow" aria-hidden="true">↑</span><div class="gps-text"><strong id="gps-instruction"></strong><small id="gps-distance"></small></div></div>
+<div id="gps-hud" class="gps-hud" aria-label="Nawigacja GPS" hidden><span id="gps-arrow" class="gps-arrow" aria-hidden="true"></span><div class="gps-text"><strong id="gps-instruction"></strong><small id="gps-distance"></small></div></div>
 <div class="dash"><div class="cluster"><div><span class="small">km/h · <span id="clock">--:--</span></span><div class="speed" id="speed">0</div><span class="small" id="gas-mode">LIMIT</span></div><div class="limit" id="limit">50</div></div><div class="cluster"><div class="fuel"><span class="small" id="fuel-label">PALIWO</span><b id="fuel">50,0 l</b><div class="track"><i id="fuelbar"></i></div><span class="small" id="range">714 km</span><span class="small" id="consumption">7 l/100 km</span></div><div class="points"><span class="small">PUNKTY GRY</span><b id="points">0 / 1000</b><span class="small" id="distance">0,00 km</span><span class="small" id="bank">Konto: 0</span><span class="small" id="legal-points">Karne: 0 / 24</span><span class="small" id="fines-pln">Mandaty: 0 zł</span><span class="small" id="light-mode">Dzień</span><span class="small" id="weather-mode">Pogodnie</span></div></div></div>
 <aside class="left-panel" aria-label="Informacje drogowe"><div class="sign-panel" aria-label="Znaki na Twojej drodze"><div class="panel-label">ZNAKI DROGOWE</div><div id="sign-ahead">Brak znaków w pobliżu</div><div id="sign-passed" hidden></div></div>
 <div class="notice" aria-live="polite"><span id="street"></span><span id="rescue-alert" hidden></span><span id="police-request" hidden></span><span id="alert" hidden></span><span id="coach">Naciśnij gaz, aby ruszyć.</span><span id="last-fault" hidden></span><span id="station"></span><span id="status">Naciśnij gaz, aby ruszyć.</span></div></aside>
@@ -143,7 +145,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint" hidden>PC: ↑ gaz, ↓ cofanie, ←/→ kierowanie, puść gaz – hamulec, spacja – ręczny, M mapa, Z/X kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
-<script src="./driving-world-engine.js?v=20261201-mission-options"></script>
+<script src="./driving-world-engine.js?v=20261201-true-turn-gps"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -186,16 +188,20 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  const nowMs=()=>typeof performance!=="undefined"&&typeof performance.now==="function"?performance.now():Date.now();
  let overviewOpen=false,mapZoom=0,mapAt=-Infinity;
  let gpsDestination=null,gpsRoute=null,gpsCursor=0,gpsGuide=null,gpsLostAt=null,gpsArrived=false,gpsRetryAt=-Infinity,mapProjection=null;
- const gpsArrows={straight:"↑",left:"↰",right:"↱",roundabout:"⟳",exit:"↱",uturn:"↶",arrival:"⚑"};
+ const gpsArrows={straight:"M32 53V12M16 28L32 12 48 28",left:"M46 52V31Q46 19 34 19H12M24 7L12 19 24 31",right:"M18 52V31Q18 19 30 19H52M40 7L52 19 40 31",roundabout:"M32 54V45M32 45A17 17 0 1 1 48 25M48 10V25H33",exit:"M22 52V34A13 13 0 0 1 35 21H53M41 9L53 21 41 33",uturn:"M18 54V25A14 14 0 0 1 46 25V45M34 33L46 45 58 33",arrival:"M16 55V9H51L43 21 51 33H16",pending:"M32 51V34M32 21V13"};
+ function drawGpsArrow(kind){
+  const path=gpsArrows[kind]||gpsArrows.pending;
+  const el=$("gps-arrow");el.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="'+path+'" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ }
  const gpsInstructions={straight:"Jedź prosto",left:"Skręć w lewo",right:"Skręć w prawo",roundabout:"Wjedź na rondo",exit:"Zjedź z ronda",uturn:"Zawróć, gdy dozwolone",arrival:"Cel osiągnięty"};
  function gpsDistance(m){return m>=1000?(m/1000).toFixed(1).replace(".",",")+" km":Math.max(0,Math.round(m))+" m";}
  function gpsUpdateUI(){
   const active=!!gpsDestination;$("gps-hud").hidden=!active;$("map-cancel").disabled=!active;$("map-go").disabled=!gpsRoute;
   if(!active){$("gps-feedback").textContent="Wybierz cel na mapie.";return;}
   const guide=gpsGuide;
-  $("gps-arrow").textContent=guide?gpsArrows[guide.kind]:"…";
-  $("gps-instruction").textContent=guide?(guide.kind==="arrival"?gpsInstructions.arrival: gpsInstructions[guide.kind]+" · "+gpsDistance(guide.distance)):"Przeliczanie trasy";
-  $("gps-distance").textContent=guide?(guide.kind==="arrival"?(gpsDestination.station?"Zatrzymaj się przy dystrybutorze.":"Jesteś na miejscu."):"Do celu "+gpsDistance(guide.remaining)+" · "+gpsDestination.label):"Wróć na dostępną jezdnię · "+gpsDestination.label;
+  drawGpsArrow(guide?.kind);
+  $("gps-instruction").textContent=guide?(guide.kind==="arrival"?"Cel":gpsDistance(guide.distance)):"Przeliczanie…";
+  $("gps-distance").textContent=guide?(guide.kind==="arrival"?(gpsDestination.station?"Zatrzymaj się przy dystrybutorze.":"Jesteś na miejscu."):gpsInstructions[guide.kind]+" · Do celu "+gpsDistance(guide.remaining)):"Wróć na jezdnię";
   $("gps-feedback").textContent=gpsDestination.label+" · "+(guide?gpsDistance(guide.remaining):gpsRoute?gpsDistance(gpsRoute.meters):"brak dostępnej trasy");
  }
  function gpsClear(){gpsDestination=null;gpsRoute=null;gpsCursor=0;gpsGuide=null;gpsLostAt=null;gpsArrived=false;gpsRetryAt=-Infinity;gpsUpdateUI();mapAt=-Infinity;}
@@ -322,7 +328,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   missionNavRetry=g.worldT;
   let route=m.target?E.gpsPlan(loc,m.target,g.index):null;
   if(!route||route.meters<6){m.target=null;route=E.missionPlan(g);}
-  if(!route){gpsClear();$("gps-hud").hidden=false;$("gps-arrow").textContent="…";$("gps-instruction").textContent="Wyznaczanie trasy misji";$("gps-distance").textContent="Wróć na dostępną jezdnię.";return false;}
+  if(!route){gpsClear();$("gps-hud").hidden=false;drawGpsArrow("pending");$("gps-instruction").textContent="Wyznaczanie trasy misji";$("gps-distance").textContent="Wróć na dostępną jezdnię.";return false;}
   gpsDestination={...route.target};gpsRoute=route;gpsCursor=0;gpsLostAt=null;gpsRetryAt=g.worldT;gpsGuide=E.gpsProgress(route,loc,0);gpsArrived=false;gpsUpdateUI();mapAt=-Infinity;save();return true;
  }
  function missionHud(){

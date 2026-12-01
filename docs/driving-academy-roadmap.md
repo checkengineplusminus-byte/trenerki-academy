@@ -121,6 +121,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 - [ ] 6. Policja: znaki radarów, bezpieczne zatrzymanie, dowody, recydywa i konsekwencje, aktualne ELI/ISAP.
 - [ ] 7. Publiczna strona startowa i karta katalogu po c7a0d02, desktop/mobile, globalny CSS i rzeczywisty iframe, ujawnienia nagród.
 
+- [x] GPS: graficzne strzałki SVG, metry do manewru i krótki opis zamiast znaków Unicode i długich nazw. Wspólny klasyfikator skrzyżowania dla nawigacji i oceny kierunkowskazu, brak kary za odcinki zwykłego łuku lub chwilowe przypisanie do bocznej drogi; rzeczywisty skręt potwierdzany po wjechaniu w odgałęzienie i zgodności kierunku. Zjazd z ronda wymaga prawego kierunkowskazu. Art. 22 ust. 5 PoRD: https://eli.gov.pl/api/acts/DU/2023/1047/text.html. 218492 asercji JS z zastępczym DOM/Canvas; rzeczywisty iPhone i publikacja do potwierdzenia.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.
