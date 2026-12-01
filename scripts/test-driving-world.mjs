@@ -347,6 +347,43 @@ console.log("PASS: overtaking initiation, front indicators, rear closing distanc
 }
 console.log("PASS: complete overtaking window, remaining sight distance, speed difference, both directions and player/NPC warnings.");
 
+
+// React to an oncoming vehicle that appears after a safe overtake starts.
+{
+ const r=passRoad,p=E.lane(r,1,150,-r.width*.25);
+ const opp=(id,d,v)=>({...E.lane(r,-1,r.len-d),id,kind:"car",road:r.id,dir:-1,v,length:4.5});
+ assert.equal(E.passThreat(r,1,p,[opp("fast",275,28)],"me",15)?.id,"fast");
+ assert.equal(E.passThreat(r,1,p,[opp("slow",275,2)],"me",15),null);
+ assert.equal(E.passThreat(r,1,p,[opp("behind",120,28)],"me",15),null);
+ const reverse=E.lane(r,-1,150,-r.width*.25),reverseOpp={...E.lane(r,1,r.len-270),id:"opposite",kind:"car",road:r.id,dir:1,v:28};
+ assert.equal(E.passThreat(r,-1,reverse,[reverseOpp],"me",15)?.id,"opposite");
+ assert.equal(E.passThreat({...r,motorway:true},1,p,[opp("fast",275,28)],"me",15),null);
+ const player=passGame();E.playerPass(player,E.locate(player.x,player.y,player.a),.05);
+ assert.ok(player.pass);
+ player.traffic=[{id:"slow",kind:"cycle",road:r.id,dir:1,d:210,v:4,wait:0},{id:"incoming",kind:"car",road:r.id,dir:-1,d:r.len-270,v:28,wait:0}];
+ E.playerPass(player,E.locate(player.x,player.y,player.a),.05);
+ assert.ok(player.pass.aborting&&player.passDanger.includes("wróć na prawy pas"));
+ player.traffic[0].d=151;
+ E.playerPass(player,E.locate(player.x,player.y,player.a),.05);
+ assert.ok(player.passDanger.includes("prawy pas zajęty"));
+ Object.assign(player,E.lane(r,1,150,r.width*.25));E.playerPass(player,E.locate(player.x,player.y,player.a),.05);
+ assert.equal(player.pass,null);assert.equal(player.passDanger,"");
+ const probe=(blocked)=>{
+  const g=E.fresh(B);Object.assign(g,E.lane(r,1,75));g.a=r.a;g.worldT=100.1;
+  const n={id:"probe",kind:"car",road:r.id,dir:1,d:150,v:15,wait:0,lateral:-r.width*.25,pass:{id:"lead",age:2},signal:-1};
+  g.traffic=[n,{id:"lead",kind:"car",road:r.id,dir:1,d:blocked?151:210,v:4,wait:0},{id:"incoming",kind:"car",road:r.id,dir:-1,d:r.len-270,v:28,wait:0}];
+  E.advanceWorld(g,.05);return n;
+ };
+ const free=probe(false);
+ assert.ok(free.pass?.aborting&&free.signal===1&&free.lateral>-r.width*.25);
+ assert.ok(free.v<=15);
+ const blocked=probe(true);
+ assert.ok(blocked.pass?.aborting&&blocked.signal===1);
+ assert.equal(blocked.lateral,-r.width*.25);assert.ok(blocked.v<15);
+ assert.ok(html.includes("warning=g.passDanger||"),"urgent warning has priority over past events");
+}
+console.log("PASS: emerging oncoming danger, safe abort, occupied return lane, braking and emergency HUD priority.");
+
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script);
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
