@@ -48,7 +48,7 @@ export function withScenarioInvoiceLink(state,rawScenario,docId,invoiceId){
  if(!matchesSource(invoice,doc,scenario))throw new Error('Dokument musi być wystawiony, z właściwym rodzajem, datą oraz kwotą BRUTTO równą modelowemu dowodowi Dxx. Nie dobieramy tu automatycznie VAT.');
  const previous=validateLinkState(state,scenario);
  const oldId=previous[docId];
- if(oldId&&oldId!==invoiceId&&livePostings(state).some(j=>(j.source_type==='invoice'&&j.source_id===oldId)||declaresDoc(j,docId)))
+ if(oldId&&oldId!==invoiceId&&livePostings(state).some(j=>j.source_id===oldId||declaresDoc(j,docId)))
   throw new Error('Poprzednia faktura ma aktywny dekret. Wykonaj storno przed zmianą powiązania Dxx.');
  if(Object.entries(previous).some(([other,id])=>other!==docId&&id===invoiceId))
   throw new Error('Jedna faktura nie może być źródłem dwóch różnych dowodów Dxx.');
@@ -80,7 +80,8 @@ function advanceEvidence(state,scenario,doc){
  if(!Array.isArray(expected))return false;
  const advanceLines=expected.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}));
  const credit=advanceLines.filter(l=>l.account==='840').reduce((sum,l)=>sum+l.credit-l.debit,0);
- if(credit!==used)return false;
+ const bankDebit=advanceLines.filter(l=>l.account==='130').reduce((sum,l)=>sum+l.debit-l.credit,0);
+ if(credit!==used||bankDebit!==used)return false;
  const rows=Array.isArray(state?.bank)?state.bank.filter(b=>b?.id===advance.id):[];
  const entries=Array.isArray(state?.journals)?livePostings(state).filter(j=>j.source_type==='bank'&&j.source_id===advance.id):[];
  return rows.length===1&&rows[0].date===advance.date&&rows[0].amount_cents===used&&
@@ -114,7 +115,7 @@ export function withScenarioInvoicePosting(state,rawScenario,docId){
  if(!checkScenarioAnswer(doc,readScenarioAnswers(state)[doc.id]).correct||
     !checkJournalAttempt(scenario,doc.id,attempt).correct)
   throw new Error('Najpierw samodzielnie rozpoznaj dowód i poprawnie wykonaj jego dekretację.');
- if(livePostings(state).some(j=>(j.source_type==='invoice'&&j.source_id===invoiceId)||j.source_id===doc.id||declaresDoc(j,doc.id)))
+ if(livePostings(state).some(j=>j.source_id===invoiceId||j.source_id===doc.id||declaresDoc(j,doc.id)))
   throw new Error('Faktura ma już aktywny dekret. Sprawdź go lub wykonaj storno; nie księguj dwa razy.');
  const lines=attempt.lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}));
  if(sig(lines)!==sig(modelLines(scenario,doc)))throw new Error('Dekret nie odpowiada modelowi.');
@@ -145,7 +146,7 @@ export function inspectScenarioInvoiceBridge(state,rawScenario,period=null){
   seenInvoices.add(id);
   const journals=posted.filter(j=>j.source_type==='invoice'&&j.source_id===id);
   if(journals.length!==1||!uniqueJournal(state,journals[0])||journals[0].date!==doc.date||periodOf(journals[0].date)!==period||
-     !invoiceClaimMatches(journals[0],doc)||posted.some(j=>j!==journals[0]&&(j.source_id===doc.id||declaresDoc(j,doc.id)))){
+     !invoiceClaimMatches(journals[0],doc)||posted.some(j=>j!==journals[0]&&(j.source_id===id||j.source_id===doc.id||declaresDoc(j,doc.id)))){
    issues.push({code:'scenario_invoice_posting_missing_duplicate_or_wrong_date',invoice:doc.id});continue;
   }
   let expected;

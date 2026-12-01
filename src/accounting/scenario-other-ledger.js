@@ -41,6 +41,7 @@ function eligibleJournal(state,j,doc,scenario){
   const invoice=invoices[0];
   try{
    const amounts=invoiceTotals(invoice);
+   if(protectedMonth(scenario)&&doc.id==='D06'&&(debitNet(j.lines,'010')!==amounts.gross_cents||debitNet(j.lines,'202')!==-amounts.gross_cents))return false;
    return invoice.kind==='purchase'&&invoice.status==='issued'&&invoice.date===doc.date&&
      amounts.gross_cents===doc.amount_pln*100&&amounts.gross_cents===invoice.gross_cents&&
      amounts.net_cents===invoice.net_cents&&amounts.tax_cents===invoice.tax_cents&&

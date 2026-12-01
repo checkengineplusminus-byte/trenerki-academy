@@ -3130,3 +3130,55 @@ test('S06: CSV import fails explicitly on a corrupt existing bank identifier',()
  assert.equal(parseBankCSV(scenarioBankCSV(manifest),[]).rows.length,1);
  for(const bad of [null,{}, {id:''}])assert.throws(()=>parseBankCSV(scenarioBankCSV(manifest),[bad]),/uszkodzony identyfikator/);
 });
+
+
+test('S02: a foreign journal using the actual invoice ID blocks transfer, relinking and audit',()=>{
+ const {manifest,state,inv,asset,makeJournal}=completionInvoiceFixture();
+ const posted=withScenarioInvoicePosting(state,manifest,'D13');
+ const foreign=makeJournal('FOREIGN-INVOICE-ID',asset,{source_type:'manual',source_id:inv.id});
+ assert.equal(inspectScenarioInvoiceBridge(posted,manifest,'2026-01').passed,true);
+ assert.throws(()=>withScenarioInvoicePosting({...state,journals:[...state.journals,foreign]},manifest,'D13'),/aktywny dekret/);
+ assert.throws(()=>withScenarioInvoiceLink({...state,journals:[...state.journals,foreign]},manifest,'D13','CF-SALE2'),/storno/);
+ assert.equal(inspectScenarioInvoiceBridge({...posted,journals:[...posted.journals,foreign]},manifest,'2026-01').passed,false);
+});
+test('S03: D11 must debit the bank account for the actual advance',()=>{
+ const {manifest,state}=completionInvoiceFixture();
+ assert.ok(withScenarioInvoicePosting(state,manifest,'D13'));
+ const bad=JSON.parse(JSON.stringify(manifest));
+ bad.journal_practice_v1.entries.D11.lines[0].account='201';
+ const changed={...state,journals:state.journals.map(j=>({...j,lines:j.lines.map(l=>l.account==='130'?{...l,account:'201'}:l)}))};
+ assert.throws(()=>withScenarioInvoicePosting(changed,bad,'D13'),/zaliczkę D11/);
+});
+test('S04: successive active reductions cannot exceed the original invoice',()=>{
+ const {manifest,state}=correctionIntegrityFixture();
+ const changed=JSON.parse(JSON.stringify(manifest));
+ Object.assign(changed.documents[2],{kind:'correction',amount_pln:-90,date:'2026-01-03',corrects_doc_id:'D01'});
+ const lines=[{account:'700',debit_cents:9000,credit_cents:0},{account:'201',debit_cents:0,credit_cents:9000}];
+ changed.journal_practice_v1.entries.D03.lines=lines;
+ let attempt=withScenarioAnswer(state,changed,'D03','correction');
+ attempt=withJournalAttempt(attempt,changed,'D03',lines);
+ const first=withScenarioCorrectionJournal(attempt,changed,'D02');
+ assert.throws(()=>withScenarioCorrectionJournal(first,changed,'D03'),/correction_exceeds_original_invoice/);
+ const entry=first.journals.at(-1);
+ const reversed={...first,journals:[...first.journals,{id:'REV-CUMULATIVE',status:'posted',date:'2026-01-03',reversal_of:entry.id,lines:entry.lines.map(l=>({...l,debit:l.credit,credit:l.debit}))}]};
+ assert.ok(withScenarioCorrectionJournal(reversed,changed,'D03'));
+});
+test('S05: D06 must capitalize the full purchase amount on account 010 and credit 202',()=>{
+ const {manifest,state,asset,purchase,makeJournal}=completionInvoiceFixture();
+ const j=makeJournal('ASSET-GOOD',asset,{source_type:'invoice',source_id:purchase.id});
+ assert.equal(inspectOtherSourceLedger(withOtherSourceRecord({...state,journals:[...state.journals,j]},manifest,'D06',{journalId:j.id}),manifest).rows.find(r=>r.doc_id==='D06').status,'recorded_journal');
+ const bad=JSON.parse(JSON.stringify(manifest));
+ const lines=[{account:'400',debit_cents:10000,credit_cents:0},{account:'202',debit_cents:0,credit_cents:10000}];
+ bad.journal_practice_v1.entries.D06.lines=lines;
+ const changed=withJournalAttempt(state,bad,'D06',lines);
+ const wrong=makeJournal('ASSET-EXPENSE',lines,{source_type:'invoice',source_id:purchase.id});
+ assert.throws(()=>withOtherSourceRecord({...changed,journals:[...changed.journals,wrong]},bad,'D06',{journalId:wrong.id}));
+});
+test('S06: a malformed duplicate CSV row cannot leave a valid-looking partial import',()=>{
+ const head='id;data;kwota;opis\n',valid='DUP;2026-01-01;10,00;A\n',bad='DUP;2026-02-30;10,00;A\n',ok='OK;2026-01-02;5,00;B\n';
+ for(const input of [valid+bad+ok,bad+valid+ok]){
+  const r=parseBankCSV(head+input);
+  assert.equal(r.rows.length,1);assert.equal(r.rows[0].id,'OK');assert.ok(r.errors.length>=1);
+ }
+ assert.equal(parseBankCSV(head+valid+ok).rows.length,2);
+});

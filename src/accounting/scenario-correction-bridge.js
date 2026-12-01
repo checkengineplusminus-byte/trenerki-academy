@@ -34,7 +34,11 @@ function checkSource(state,scenario,doc,period){
   return {valid:false,code:'correction_original_invoice_missing'};
  try{
   const originalGross=invoiceTotals(invoice).gross_cents;
-  if(originalGross<Math.abs(doc.amount_pln*100)||originalGross<=0)
+  const currentReduction=Math.abs(doc.amount_pln*100);
+  const live=Array.isArray(state?.journals)?livePostings(state):[];
+  const otherReductions=correctionDocuments(scenario).filter(d=>d.id!==doc.id&&d.corrects_doc_id===original.id&&live.some(j=>claimsCorrection(j,d.id)));
+  const cumulative=otherReductions.reduce((sum,d)=>sum+Math.abs(d.amount_pln*100),currentReduction);
+  if(!Number.isSafeInteger(cumulative)||otherReductions.some(d=>!Number.isSafeInteger(d.amount_pln*100)||d.amount_pln>=0)||originalGross<cumulative||originalGross<=0)
    return {valid:false,code:'correction_exceeds_original_invoice'};
  }catch{return {valid:false,code:'correction_invalid_original_amounts'};}
  const attempt=readJournalAttempts(state,scenario)[doc.id];
