@@ -1,0 +1,14 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {criteria,fields,generalFields,scenarios,validateSubmission,scoreReview} from '../supabase/functions/ta-sja-practice/practice-core.mjs';
+const input=()=>({locale:'pl',scenario:'roof',decision:'hold',consent:true,general:Object.fromEntries(generalFields.map(k=>[k,'Concrete fictional '+k+' explanation'])),rows:Array.from({length:5},(_,i)=>Object.fromEntries(fields.map(k=>[k,'Specific '+k+' example '+i])))});
+const review=()=>({items:criteria.map(x=>({id:x.id,level:2,feedback:'Specific educational feedback'})),summary:'Training feedback',unsafe:false});
+test('all practice scenarios and locales exist',()=>{assert.equal(Object.keys(scenarios).length,3);for(const s of Object.values(scenarios))for(const l of ['nb','pl','en'])assert.equal(s[l].length,2)});
+test('valid complete structured form',()=>assert.equal(validateSubmission(input()).ok,true));
+test('no empty submission or missing rows',()=>{assert.equal(validateSubmission({}).ok,false);const x=input();x.rows.pop();assert.equal(validateSubmission(x).error,'five_rows')});
+test('no duplicate hazard rows',()=>{const x=input();x.rows[1].hazard=x.rows[0].hazard;assert.equal(validateSubmission(x).error,'duplicate_hazards')});
+test('all fields required',()=>{for(const k of fields){const x=input();x.rows[0][k]='';assert.equal(validateSubmission(x).ok,false)}for(const k of generalFields){const x=input();x.general[k]='';assert.equal(validateSubmission(x).ok,false)}});
+test('no unknown scenarios or locale, no consent',()=>{for(const [k,v] of [['scenario','bad'],['locale','xx'],['consent',false]]){const x=input();x[k]=v;assert.equal(validateSubmission(x).ok,false)}});
+test('a valid practice review gives 100 points but no certification',()=>{const x=scoreReview(review(),'hold');assert.equal(x.score,100);assert.equal(x.passed,true);assert.equal(x.practiceOnly,true);assert.equal(x.criticalOk,true)});
+test('every critical criterion is mandatory even above 80 points',()=>{for(const c of criteria.filter(x=>x.critical)){const x=review();x.items.find(i=>i.id===c.id).level=1;assert.equal(scoreReview(x,'hold').passed,false)}});
+test('unsafe or unverified start cannot pass',()=>{const x=review();assert.equal(scoreReview(x,'start').passed,false);x.unsafe=true;assert.equal(scoreReview(x,'hold').passed,false)});
+test('malformed review fails closed',()=>{for(const mutation of [x=>x.items.pop(),x=>x.items[0].level=5,x=>x.items[0].feedback='',x=>x.items[0].id=x.items[1].id,x=>x.unsafe='false']){const x=review();mutation(x);assert.equal(scoreReview(x,'hold'),null)}});
+test('point sum and insufficient non-critical criteria',()=>{assert.equal(criteria.reduce((s,x)=>s+x.weight,0),100);const x=review();for(const i of x.items){if(!criteria.find(c=>c.id===i.id).critical)i.level=0}assert.equal(scoreReview(x,'hold').passed,false)});

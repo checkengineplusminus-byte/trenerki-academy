@@ -20,6 +20,8 @@ jobs:
           run: node scripts/test-affiliate-static-pages.mjs
         - name: Version all shared menu and theme assets for mobile Safari
           run: node scripts/version-public-navigation-assets.mjs
+        - name: Verify written SJA practice and critical scoring rules
+          run: node --test scripts/test-sja-practice.mjs
         - name: Verify Norwegian market language and catalogue isolation
           run: node --test scripts/test-norway-market.mjs
         - name: Verify that public pages reference the deployed CSS and JS

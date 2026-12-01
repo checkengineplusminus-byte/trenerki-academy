@@ -47,7 +47,7 @@ export default function RootLayout(){
   const script=document.createElement('script');script.src='/academy/google-ads.js';script.async=true;
   script.setAttribute('data-trenerki-google-ads','true');document.head.appendChild(script);
  },[]);
- if(pathname==='/pomoc'||pathname==='/driving'||(Platform.OS==='web'&&pathname==='/'))return <Slot/>;
+ if(pathname==='/pomoc'||pathname==='/driving'||pathname==='/sja-praktyka'||(Platform.OS==='web'&&pathname==='/'))return <Slot/>;
  return <AccountLayout/>;
 }
 
