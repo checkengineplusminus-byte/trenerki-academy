@@ -33,6 +33,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] 2026-12-01: pierwszy tryb kamery 2.5D (domyślny, przełącznik 2D), łagodne śledzenie kierunku, rzut perspektywiczny drogi i linii, przestrzenne uproszczone budynki, drzewa, przystanki, znaki na słupkach, pojazdy i piesi, sortowanie wg głębi. Fizyka i punkty bez zmian. 737 asercji w wykonanym środowisku JavaScript z zastępczym assert i symulowanym Canvas/DOM. Pełny test Node/Expo i wydajność na rzeczywistych urządzeniach wymagają weryfikacji CI/przeglądarki.
  
+- [x] 2026-12-01: gaz uruchamia i wznawia jazdę bez osobnego Start, niezależne kontakty Pointer Events (touch fallback), nieco żywsza reakcja skrętu przy niskiej prędkości i zachowany limit zależny od prędkości; kierunki gasną po 3 s również podczas postoju; panel znaków kierunkowo przypisany do drogi (do 85 m i dwa ostatnio minięte), wskazówki i ostatni błąd na dole po lewej. 754 asercji JS z zastępczym assert/DOM/Canvas, w tym jednoczesny gaz + skręt, klawiatura i licznik kierunków; Node/Expo oraz rzeczywisty dotyk do potwierdzenia. Ceny, nagrody i zapis konta bez zmian.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] 2.5D: rzeczywiste testy wizualne PC/telefon, czytelność znaków, zachowanie na ciasnych zakrętach, detale fasad, pojazdów i optymalizacja renderera; nie zmieniać fizyki.
 - [ ] Skrzyżowania: rozszerzenie modelu rozwiązywania zakleszczeń na inne typy węzłów, dłuższe kolejki i ruch mieszany z graczem; dalsze testy łączników na rondach, przy zawracaniu, z autobusami i ruchem z kilku stron.

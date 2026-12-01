@@ -307,6 +307,21 @@ function worldEngine(){
  const signCells=new Map(),crossCells=new Map(),hazardCells=new Map();
  for(const [arr,map] of [[signs,signCells],[crossings,crossCells],[hazards,hazardCells]])for(const item of arr)indexItem(map,item,[Math.floor(item.x/CELL)+":"+Math.floor(item.y/CELL)]);
  const signsNear=(x,y,d)=>around(signCells,x,y,d),hazardsNear=(x,y,d)=>around(hazardCells,x,y,d);
+ // Index by the actual road and direction, not Euclidean proximity to another street.
+ const signRoutes=new Map();
+ for(const s of signs){const k=s.r.id+":"+s.dir,u=projection(s.r,s.x,s.y).u,d=s.dir===1?u:s.r.len-u;
+  if(!signRoutes.has(k))signRoutes.set(k,[]);signRoutes.get(k).push({...s,along:d});}
+ for(const list of signRoutes.values())list.sort((a,b)=>a.along-b.along);
+ const signList=l=>l?signRoutes.get(l.r.id+":"+l.dir)||[]:[];
+ const signPosition=l=>l.dir===1?l.u:l.r.len-l.u;
+ function signsAhead(l,max=85){if(!l)return [];const d=signPosition(l);return signList(l).filter(s=>s.along>=d-.02&&s.along<=d+max).map(s=>({...s,ahead:Math.max(0,s.along-d)}));}
+ function signsPassed(old,cur){
+  if(!old||!cur)return [];const a=signPosition(old),b=signPosition(cur);
+  if(old.r===cur.r&&old.dir===cur.dir)return b>a?signList(cur).filter(s=>s.along>a&&s.along<=b):[];
+  if(direct(old.r,old.dir).to!==direct(cur.r,cur.dir).from||old.r.len-a+b>12)return [];
+  return [...signList(old).filter(s=>s.along>a),...signList(cur).filter(s=>s.along<=b)];
+ }
+
  function signCoverage(){const result={};for(const s of signs){if(!result[s.code])result[s.code]={count:0,sites:new Set()};result[s.code].count++;result[s.code].sites.add(s.r.id);}return Object.fromEntries(Object.entries(result).map(([code,r])=>[code,{count:r.count,sites:r.sites.size}]));}
  function projection(r,x,y){const dx=x-r.A.x,dy=y-r.A.y,t=dx*r.dx+dy*r.dy,u=clamp(t,0,r.len);return {t,u,side:-dx*r.dy+dy*r.dx,dist:Math.hypot(dx-r.dx*u,dy-r.dy*u)};}
  function locate(x,y,a,extra=0){let best=null;for(const r of roadsNear(x,y,20+extra)){if(x<Math.min(r.A.x,r.B.x)-12-extra||x>Math.max(r.A.x,r.B.x)+12+extra||y<Math.min(r.A.y,r.B.y)-12-extra||y>Math.max(r.A.y,r.B.y)+12+extra)continue;const p=projection(r,x,y);if(p.dist>r.width/2+extra)continue;const c=Math.cos(a-r.a),w=p.dist+2*(1-Math.abs(c));if(!best||w<best.w)best={r,...p,dir:c>=0?1:-1,w};}return best;}
@@ -323,7 +338,7 @@ function worldEngine(){
   else if(gas&&g.v>=0)g.v=Math.min(v.top/3.6,g.v+(["hgv","bus","agricultural"].includes(v.type)?1.25:2.1)*dt);
   else if(reverse&&g.v<=0)g.v=Math.max(-3.8,g.v-1.1*dt);
   else g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),(touch?3.5:.5)*dt);
-  const turn=(k.right?1:0)-(k.left?1:0);if(Math.abs(g.v)>.04)g.a=ang(g.a+turn*Math.sign(g.v)*Math.min(.85,Math.abs(g.v)*.23,5.5/Math.max(5,Math.abs(g.v)))*dt);
+  const turn=(k.right?1:0)-(k.left?1:0);if(Math.abs(g.v)>.04)g.a=ang(g.a+turn*Math.sign(g.v)*Math.min(1.05,Math.abs(g.v)*.32,6/Math.max(5,Math.abs(g.v)))*dt);
  }
  function actorWidth(n){return n.kind==="cycle"?.65:n.kind==="bus"||n.kind==="tram"?2.55:1.85;}
  function actorLength(n){return n.kind==="cycle"?1.8:n.kind==="bus"?11.5:n.kind==="tram"?24:4.5;}
@@ -833,7 +848,7 @@ function worldEngine(){
    }
   }
  }
- function advanceWorld(g,dt){g.worldT=(Number.isFinite(g.worldT)?g.worldT:g.t||0)+clamp(dt,0,.25);traffic(g,clamp(dt,0,.25));}
+ function advanceWorld(g,dt){dt=clamp(dt,0,.25);g.worldT=(Number.isFinite(g.worldT)?g.worldT:g.t||0)+dt;tickSignal(g,dt);traffic(g,dt);}
  function playerPass(g,cur,dt){
   const r=cur.r,dir=cur.dir,d=dir===1?cur.u:r.len-cur.u,side=cur.side*dir,onLeft=side<-.45,actors=localActors(g).filter(o=>o.id!=="player"),p={x:g.x,y:g.y};
   g.passWarning="";g.passDanger="";
@@ -879,10 +894,12 @@ function worldEngine(){
  function hitActor(g,o,a,len,width){const dx=g.x-o.x,dy=g.y-o.y,long=dx*Math.cos(a)+dy*Math.sin(a),lat=-dx*Math.sin(a)+dy*Math.cos(a);return Math.abs(long)<len/2+1.6&&Math.abs(lat)<width/2+.85;}
  function atStation(g){return Math.abs(g.v)<.12&&!!locate(g.x,g.y,g.a)?.r.station&&!!stations.find(s=>Math.hypot(s.x-g.x,s.y-g.y)<10);}
  function refuel(g){return F.refuel(g,atStation(g),Math.abs(g.v)<.12);}
- function signal(g,d){g.signal=g.signal===d?0:d;g.signalAt=g.t;}
- function blink(g){return !!g.signal&&(g.t-g.signalAt)%0.8<.4;}
+ function signal(g,d){g.signal=g.signal===d?0:d;g.signalAt=g.t;g.signalElapsed=0;}
+ function signalAge(g){return Number.isFinite(g.signalElapsed)?g.signalElapsed:Math.max(0,g.t-g.signalAt);}
+ function tickSignal(g,dt){if(!g.signal)return;g.signalElapsed=signalAge(g)+dt;if(g.signalElapsed>=3-1e-9){g.signal=0;g.signalElapsed=0;}}
+ function blink(g){return !!g.signal&&signalAge(g)%0.8<.4;}
  function step(g,k,dt,withTraffic=true){
-  if(g.done)return;dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;steer(g,k,dt);
+  if(g.done)return;dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt);
   const travel=Math.min(Math.abs(g.v)*dt,F.available(g))*Math.sign(g.v);g.x+=Math.cos(g.a)*travel;g.y+=Math.sin(g.a)*travel;
   let cur=locate(g.x,g.y,g.a);
   if(cur){const a=R.access(cur.r.tag,v,cur.r.oneway&&cur.dir===-1);if(a?.code&&(!old||old.r!==cur.r||cur.r.oneway&&cur.dir===-1)){if(g.blocked!==cur.r.id)fault(g,30,a.reason);g.blocked=cur.r.id;g.x=ox;g.y=oy;g.v=0;cur=old;}else g.blocked=null;}
@@ -915,7 +932,7 @@ function worldEngine(){
     const prior=direct(old.r,old.dir),diff=ang(q.a-prior.a);
     if(prior.to===q.from&&Math.abs(diff)>.65&&Math.abs(diff)<2.7&&g.turnNode!==q.from.id){
      g.turnNode=q.from.id;
-     if(g.signal!==Math.sign(diff)||g.t-g.signalAt<.6)fault(g,5,"Brak odpowiednio wczesnego kierunkowskazu");
+     if(g.signal!==Math.sign(diff)||signalAge(g)<.6)fault(g,5,"Brak odpowiednio wczesnego kierunkowskazu");
      // Charge only on the actual left turn, never on the indicator alone.
      const oldD=old.dir===1?old.u:old.r.len-old.u;
      if(withTraffic&&diff<-.65&&opposingTurnConflict(old.r,old.dir,oldD,Math.abs(g.v),localActors(g),"player",q,g.worldT))fault(g,25,"Nieustąpienie pojazdowi z przeciwka przy skręcie w lewo (art. 25 ust. 1 PoRD)");
@@ -953,7 +970,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead};
+ return {cameraView,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

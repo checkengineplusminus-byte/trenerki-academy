@@ -4,11 +4,23 @@
 @media (pointer:fine) and (min-width:760px){.controls{grid-template-rows:35px 31px;max-width:480px;width:100%;align-self:center}.bar .brand{font-size:14px}.dash{left:12px;top:12px;right:12px}.cluster{padding:10px 14px}.notice>span{font-size:13px}.tools{max-width:680px;align-self:center;width:100%}}
 @media(max-width:500px){.brand{display:none}.bar button,.bar select{min-height:34px;font-size:12px;padding:5px}.dash{gap:4px;top:4px;left:4px;right:4px}.cluster{gap:4px;padding:5px}.fuel{min-width:65px}.fuel b,.points b{font-size:13px}.small{font-size:9px}.limit{width:27px;height:27px;font-size:12px;border-width:3px}.controls{grid-template-rows:38px 34px}.notice>span{font-size:10px;padding:4px}.toast{font-size:10px}}
 @media(max-height:430px){#game{gap:3px;padding:3px}.bar button,.bar select{min-height:29px;padding:4px;font-size:12px}.controls{grid-template-rows:29px 27px}.tools button{min-height:26px;font-size:11px}.toast{display:none}.dash{top:3px}.cluster{padding:4px 6px}.speed{font-size:23px}.notice{bottom:3px}}
+/* Independent touch contacts; compact learning overlays never intercept steering. */
+.controls,.controls button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.sign-panel{position:absolute;top:82px;left:7px;max-width:min(47%,230px);padding:6px 8px;background:#101d2aeb;border:1px solid #527086;border-radius:8px;color:#f1f5f7;font-size:11px;line-height:1.25;pointer-events:none}
+.panel-label{font-size:9px;letter-spacing:.05em;color:#a9c9df;margin-bottom:3px}
+#sign-ahead,#sign-passed{white-space:pre-line;overflow-wrap:anywhere}#sign-passed{color:#9bd5b7;margin-top:4px}
+.notice{max-width:min(78%,440px);flex-direction:column;align-items:flex-start;gap:3px}.notice>span{white-space:normal;overflow-wrap:anywhere}
+#coach{color:#f8dda0;border-left:3px solid #d5b46c}#last-fault{color:#ffb6a9;border-left:3px solid #d95c59}
+.notice #alert{color:#ffceb7;border-left:3px solid #ed8f5c}
+@media(min-width:760px) and (min-height:431px){.sign-panel{top:91px;font-size:13px}.panel-label{font-size:10px}.notice{max-width:48%}}
+@media(max-width:500px){.sign-panel{top:60px;font-size:10px;padding:4px 6px;max-width:48%}.notice{max-width:78%}}
+@media(max-height:430px){.sign-panel{top:52px;font-size:9px;padding:3px 5px;max-width:40%}.panel-label{font-size:8px}#sign-passed{max-height:2.5em;overflow:hidden}.notice{max-width:65%;gap:2px}.notice>span{font-size:9px;padding:3px 5px}.notice #street,.notice #station,.notice #status{display:none}}
 </style></head><body><div id="game">
-<div class="bar"><span class="brand">TRENERKI · DRIVING</span><select id="vehicle" aria-label="Kategoria i pojazd"></select><button id="go" class="start">Start</button><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie">Zoom 2/3</button></div>
+<div class="bar"><span class="brand">TRENERKI · DRIVING</span><select id="vehicle" aria-label="Kategoria i pojazd"></select><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie">Zoom 2/3</button></div>
 <div class="stage"><canvas id="map" aria-label="Autorska mapa 2.5D z dwukierunkowym ruchem"></canvas>
 <div class="dash"><div class="cluster"><div><span class="small">km/h · <span id="clock">--:--</span></span><div class="speed" id="speed">0</div></div><div class="limit" id="limit">50</div></div><div class="cluster"><div class="fuel"><span class="small" id="fuel-label">PALIWO</span><b id="fuel">50,0 l</b><div class="track"><i id="fuelbar"></i></div><span class="small" id="range">714 km</span><span class="small" id="consumption">7 l/100 km</span></div><div class="points"><span class="small">PUNKTY GRY</span><b id="points">0 / 1000</b><span class="small" id="distance">0,00 km</span><span class="small" id="bank">Konto: 0</span><span class="small" id="light-mode">Dzień</span></div></div></div>
-<div class="notice" aria-live="polite"><span id="street"></span><span id="alert" hidden></span><span id="station"></span><span id="status">Wybierz kategorię i naciśnij Start.</span></div>
+<aside class="sign-panel" aria-label="Znaki na Twojej drodze"><div class="panel-label">ZNAKI DROGOWE</div><div id="sign-ahead">Brak znaków w pobliżu</div><div id="sign-passed" hidden></div></aside>
+<div class="notice" aria-live="polite"><span id="street"></span><span id="alert" hidden></span><span id="coach">Naciśnij gaz, aby ruszyć.</span><span id="last-fault" hidden></span><span id="station"></span><span id="status">Naciśnij gaz, aby ruszyć.</span></div>
 <div id="end" class="tow" hidden><div><div id="endart"></div><h2 id="endtitle"></h2><p id="endtext"></p><button id="endnew" class="start">Rozpocznij od nowa</button></div></div>
 </div>
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake">STOP</button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
@@ -19,14 +31,16 @@
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
  let g=E.fresh(),running=false,ready=!embedded,restored=false,shared=false,sharing=false,zoom=1,last=0,carry=0,w=1,h=1,dpr=1,mode=matchMedia("(pointer:fine)").matches?"keyboard":"touch",saveAt=0,lastMessage="";
- let sunlight=E.daylight(),lightAt=0,oblique=true,cameraAngle=null;
+ let sunlight=E.daylight(),lightAt=0,oblique=true,cameraAngle=null,passed=[],lastSignLoc=null,signAt=-Infinity,signAhead=[];
  try{oblique=localStorage.getItem("trenerki-driving-camera")!=="2D";}catch{}
  $("view").textContent=oblique?"2.5D":"2D";$("view").setAttribute("aria-pressed",String(oblique));
  g.worldT=Date.now()/1000;
  for(const [i,v] of E.R.vehicles.entries()){const opt=document.createElement("option");opt.value=i;opt.textContent=v.cat+" · "+v.label;$("vehicle").append(opt);}
  $("vehicle").value=String(E.defaultVehicle);
  function status(t){if(t!==lastMessage){$("status").textContent=t;lastMessage=t;}}
- function pause(){running=false;g.v=0;held.clear();$("go").textContent=g.done?"Od nowa":"Wznów";save();}
+ function clearHeld(){held.clear();for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
+ function setControls(disabled){for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.disabled=disabled;}
+ function pause(){running=false;g.v=0;clearHeld();if(!g.done)status("Naciśnij gaz, aby wznowić.");save();}
  function save(){if(!ready)return;const {traffic,event,...state}=g;const recent=g.events.slice(-50),past=g.events.slice(0,Math.max(0,g.events.length-50)).reduce((a,e)=>a+(e.roadPenalty||0),0);
  const data={...state,v:0,events:recent,gameLost:g.gameLost+past,traffic:[],event:null};
  const checkpoint={version:1,world:E.WORLD_VERSION,bank:g.bank,roundPoints:g.gameWon||g.done?0:F.points(g),vehicle:g.index,shared,zoom,game:data};
@@ -40,22 +54,36 @@
    const bank=num(s.bank,0,1e9)+(s.world===E.WORLD_VERSION?0:num(s.roundPoints,0,1e9)),index=Math.floor(num(s.vehicle,0,E.R.vehicles.length-1,E.defaultVehicle));zoom=Math.floor(num(s.zoom,0,2,1));
    g=E.fresh(index,false,"city",bank);g.worldT=Date.now()/1000;
    if(s.world===E.WORLD_VERSION&&s.game&&[s.game.x,s.game.y,s.game.a].every(Number.isFinite)&&s.game.x>=0&&s.game.x<=E.SIZE&&s.game.y>=0&&s.game.y<=E.SIZE){
-    const a=s.game;for(const k of ["x","y","a","t","dist","score","fuel","earned","gameLost","refuels","signal","signalAt"])if(Number.isFinite(a[k]))g[k]=a[k];
+    const a=s.game;for(const k of ["x","y","a","t","dist","score","fuel","earned","gameLost","refuels"])if(Number.isFinite(a[k]))g[k]=a[k];
     g.fuel=num(g.fuel,0,50);g.score=num(g.score,0,100);g.dist=num(g.dist,0,1e9);g.gameLost=num(g.gameLost,0,1e9);g.earned=num(g.earned,0,1e9);g.done=a.done===true;g.tow=a.tow===true;g.gameWon=a.gameWon===true;g.events=Array.isArray(a.events)?a.events.filter(e=>e&&typeof e.msg==="string").slice(-50).map(e=>({msg:e.msg.slice(0,180),roadPenalty:num(e.roadPenalty,0,1000)})):[];
     status("Wczytano zapisaną jazdę.");
    }else status("Nowa mapa autorska. Zachowano poprzednio zdobyte punkty treningowe.");
   }
-  ready=true;$("go").disabled=false;$("vehicle").disabled=false;$("restart").disabled=false;
-  $("vehicle").value=String(g.index);$("zoom").textContent="Zoom "+(zoom+1)+"/3";$("share").textContent=shared?"Udostępnij":"Udostępnij · +200 pkt";$("go").textContent=g.done?"Od nowa":"Start";hud();
+  ready=true;setControls(false);$("vehicle").disabled=false;$("restart").disabled=false;lastSignLoc=E.locate(g.x,g.y,g.a);signAt=-Infinity;
+  $("vehicle").value=String(g.index);$("zoom").textContent="Zoom "+(zoom+1)+"/3";$("share").textContent=shared?"Udostępnij":"Udostępnij · +200 pkt";hud();
  }
- function reset(){if(!ready)return;cameraAngle=null;running=false;held.clear();const index=Number($("vehicle").value);g=E.fresh(index,false,"city",g.bank);g.worldT=Date.now()/1000;g.mode=mode;$("end").hidden=true;$("go").textContent="Start";status("Gotowy do jazdy.");save();}
- function begin(){if(!ready)return;if(g.done)reset();running=!running;held.clear();$("go").textContent=running?"Pauza":"Wznów";if(running){status("");$("go").blur();}else{g.v=0;save();}}
+ function reset(){if(!ready)return;cameraAngle=null;running=false;clearHeld();const index=Number($("vehicle").value);g=E.fresh(index,false,"city",g.bank);g.worldT=Date.now()/1000;g.mode=mode;passed=[];signAhead=[];signAt=-Infinity;lastSignLoc=E.locate(g.x,g.y,g.a);$("end").hidden=true;status("Naciśnij gaz, aby ruszyć.");save();}
+ function begin(){if(!ready||g.done)return false;if(!running){running=true;status("");lastSignLoc=E.locate(g.x,g.y,g.a);}return true;}
+ const signNames={"A-5":"Skrzyżowanie równorzędne","A-6a":"Droga podporządkowana po obu stronach","A-7":"Ustąp pierwszeństwa","A-8":"Rondo przed Tobą","A-11a":"Próg zwalniający","A-14":"Roboty na drodze","A-17":"Dzieci","A-18b":"Dzikie zwierzęta","A-21":"Tramwaj","B-1":"Zakaz ruchu","B-2":"Zakaz wjazdu","B-5":"Zakaz wjazdu ciężarówek","B-15":"Ograniczenie szerokości","B-16":"Ograniczenie wysokości","B-18":"Ograniczenie masy","B-20":"STOP","B-33":"Ograniczenie prędkości","C-12":"Ruch okrężny","D-1":"Droga z pierwszeństwem","D-2":"Koniec drogi z pierwszeństwem","D-3":"Droga jednokierunkowa","D-4a":"Droga bez przejazdu","D-6":"Przejście dla pieszych","D-7":"Droga ekspresowa","D-8":"Koniec drogi ekspresowej","D-9":"Autostrada","D-10":"Koniec autostrady","D-15":"Przystanek autobusowy","D-17":"Przystanek tramwajowy","D-18":"Parking","D-23":"Stacja paliwowa","D-42":"Obszar zabudowany","D-43":"Koniec obszaru zabudowanego","E-17a":"Miejscowość","E-18a":"Koniec miejscowości","S-1":"Sygnalizacja świetlna"};
+ function signText(s){const value=["B-15","B-16","B-18","B-33","E-17a","E-18a"].includes(s.code)&&s.value!=null?" "+s.value+({"B-15":" m","B-16":" m","B-18":" t","B-33":" km/h"}[s.code]||""):"";return s.code+" · "+(signNames[s.code]||"Znak drogowy")+value;}
+ function rememberSigns(){const cur=E.locate(g.x,g.y,g.a);if(g.v>0){const crossed=E.signsPassed(lastSignLoc,cur);if(crossed.length){passed=[...crossed.reverse(),...passed].slice(0,2);signAt=-Infinity;}}lastSignLoc=cur;}
+ function signHud(l){if(g.worldT-signAt<.2)return;signAt=g.worldT;signAhead=E.signsAhead(l);const ahead=signAhead.slice(0,2).map(s=>Math.round(s.ahead)+" m · "+signText(s)).join("\n"),recent=passed.map(signText).join("\n");$("sign-ahead").textContent=ahead||"Brak znaków do 85 m";$("sign-passed").textContent=recent?"Minięto:\n"+recent:"";$("sign-passed").hidden=!recent;}
+ function coaching(l,lim,kmh,warning){if(!ready)return "Wczytuję zapis konta.";if(g.done)return "Przejazd zakończony.";if(warning)return "Dostosuj jazdę do ostrzeżenia powyżej.";
+  if(!running)return "Naciśnij gaz, aby ruszyć.";
+  if(!l)return "Wróć bezpiecznie na jezdnię.";
+  if(lim!==null&&kmh>lim)return "Zwolnij do "+lim+" km/h.";
+  const s=signAhead.find(s=>s.ahead<=65&&["S-1","B-20","A-7","A-5","A-8","A-17","D-6","A-11a","A-14","A-21","A-18b","B-33"].includes(s.code));
+  if(s){if(s.code==="S-1"){const n=E.nodes[s.value];if(n){const light=E.light(n,g.worldT,s.r);return light==="green"?"Zielone światło — sprawdź, czy przejazd jest wolny.":"Sygnalizacja — obserwuj światła i przygotuj się do zatrzymania.";}}
+   return ({"B-20":"STOP — przygotuj się do całkowitego zatrzymania.","A-7":"Ustąp pierwszeństwa, obserwuj drogę poprzeczną.","A-5":"Skrzyżowanie równorzędne — obserwuj prawą stronę.","A-8":"Zwolnij przed rondem, sprawdź oznakowanie i ruch.","A-17":"Uważaj na dzieci w pobliżu jezdni.","D-6":"Zwolnij, obserwuj pieszych i przejście.","A-11a":"Zwolnij przed progiem.","A-14":"Uważaj na roboty i oznakowanie tymczasowe.","A-21":"Obserwuj torowisko i tramwaje.","A-18b":"Uważaj na zwierzęta przy drodze.","B-33":"Dostosuj prędkość do nadchodzącego ograniczenia."})[s.code]||"Obserwuj sygnalizację.";}
+  if(F.reserve(g))return "Rezerwa paliwa — zaplanuj tankowanie.";
+  return "Zachowaj odstęp i obserwuj drogę.";
+ }
  function hud(){
   const l=E.locate(g.x,g.y,g.a),v=E.vehicle(g.index),lim=l?E.R.speedLimit(l.r.tag,v):null,kmh=Math.round(Math.abs(g.v)*3.6),reserve=F.reserve(g);
   $("clock").textContent=sunlight.clock;$("light-mode").textContent=sunlight.label;$("speed").textContent=kmh;$("limit").textContent=lim??"—";$("fuel").textContent=g.fuel.toFixed(1).replace(".",",")+" l";$("fuelbar").style.width=(g.fuel/50*100)+"%";$("fuelbar").style.background=reserve?"#f4b34b":"#66c891";$("fuel-label").textContent=reserve?"⛽ REZERWA":"PALIWO";$("fuel-label").classList.toggle("reserve",reserve);
   $("range").textContent=(reserve?"Rezerwa: ":"")+F.range(g)+" km";$("consumption").textContent=g.consumption.toFixed(1).replace(".",",")+" l/100 km";
   $("points").textContent=F.points(g)+" / 1000";$("distance").textContent=(g.dist/1000).toFixed(2).replace(".",",")+" km";$("bank").textContent="Konto: "+g.bank;
-  $("street").textContent=l?.r.name||"Poza jezdnią";const ev=g.events.at(-1),warning=g.passDanger||(lim!==null&&kmh>lim?"Przekroczenie +"+(kmh-lim)+" km/h":ev&&(!Number.isFinite(ev.t)||g.t-ev.t<5)?ev.msg:(g.passWarning||g.followWarning||""));$("alert").textContent=warning;$("alert").hidden=!warning;
+  $("street").textContent=l?.r.name||"Poza jezdnią";const ev=g.events.at(-1),warning=g.passDanger||g.passWarning||g.followWarning||(lim!==null&&kmh>lim?"Przekroczenie +"+(kmh-lim)+" km/h":ev&&Number.isFinite(ev.t)&&g.t-ev.t<5?ev.msg:"");$("alert").textContent=warning;$("alert").hidden=!warning;signHud(l);$("coach").textContent=coaching(l,lim,kmh,warning);const fault=g.events.slice().reverse().find(e=>e.roadPenalty>0);$("last-fault").textContent=fault?"Ostatni błąd: "+fault.msg:"";$("last-fault").hidden=!fault||fault.msg===warning;
   const closest=E.stations.reduce((best,s)=>{const d=Math.hypot(s.x-g.x,s.y-g.y);return !best||d<best.d?{d,s}:best;},null);
   $("station").textContent=closest?"⛽ "+(closest.d<1000?Math.round(closest.d)+" m":(closest.d/1000).toFixed(1)+" km")+" · stacja "+closest.s.n:"";$("tank").disabled=!ready||!E.atStation(g)||g.fuel>=49.99||g.done;
   for(const [id,d] of [["sl",-1],["sr",1]]){$(id).classList.toggle("flash",g.signal===d&&E.blink(g));$(id).setAttribute("aria-pressed",String(g.signal===d));}
@@ -284,16 +312,28 @@
   if(oblique){add(g.x,g.y,()=>car(g.x,g.y,g.a,"#f5f6f5",true));objects.sort((a,b)=>a.depth-b.depth);for(const o of objects)o.paint();}else car(g.x,g.y,g.a,"#f5f6f5",true);
  }
  const keymap={ArrowUp:"gas",ArrowDown:"reverse",ArrowLeft:"left",ArrowRight:"right",Space:"brake",KeyZ:"sl",KeyX:"sr"};
- function input(k,id,m){if(!ready||!running)return;mode=m;g.mode=m;if(k==="sl"||k==="sr"){E.signal(g,k==="sl"?-1:1);return;}held.set(id,k);}
- document.addEventListener("keydown",e=>{if(!running||!keymap[e.code]||["SELECT","INPUT"].includes(e.target.tagName))return;e.preventDefault();if(!e.repeat)input(keymap[e.code],e.code,"keyboard");});document.addEventListener("keyup",e=>held.delete(e.code));
+ function input(k,id,m){if(!ready||g.done)return;mode=m;g.mode=m;
+  if(k==="sl"||k==="sr"){E.signal(g,k==="sl"?-1:1);return;}
+  // Gas starts/resumes the journey. Other held controls are independent and may be pressed first.
+  if(k==="gas"&&!begin())return;held.set(id,k);
+ }
+ document.addEventListener("keydown",e=>{if(!ready||!keymap[e.code]||["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName))return;e.preventDefault();if(!e.repeat)input(keymap[e.code],e.code,"keyboard");});
+ document.addEventListener("keyup",e=>held.delete(e.code));
  document.querySelectorAll("[data-key],[data-signal]").forEach(b=>{
-  const k=b.dataset.key||(b.dataset.signal==="-1"?"sl":"sr");
-  b.addEventListener("touchstart",e=>{e.preventDefault();for(const t of e.changedTouches)input(k,"t"+t.identifier,"touch");b.classList.add("pressed");},{passive:false});
-  for(const type of ["touchend","touchcancel"])b.addEventListener(type,e=>{e.preventDefault();for(const t of e.changedTouches)held.delete("t"+t.identifier);b.classList.remove("pressed");},{passive:false});
-  b.addEventListener("pointerdown",e=>{if(e.pointerType==="touch")return;e.preventDefault();b.setPointerCapture(e.pointerId);input(k,"p"+e.pointerId,"touch");b.classList.add("pressed");});
-  for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>{if(e.pointerType==="touch")return;held.delete("p"+e.pointerId);b.classList.remove("pressed");});
+  const k=b.dataset.key||(b.dataset.signal==="-1"?"sl":"sr"),active=new Set();
+  const down=(id)=>{if(!ready||g.done)return;active.add(id);input(k,id,"touch");b.classList.add("pressed");};
+  const up=id=>{active.delete(id);held.delete(id);if(!active.size)b.classList.remove("pressed");};
+  if(typeof window.PointerEvent==="function"){
+   b.addEventListener("pointerdown",e=>{e.preventDefault();if(e.pointerType==="mouse"&&e.button!==0)return;try{b.setPointerCapture(e.pointerId);}catch{}down("p"+e.pointerId);});
+   for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>{up("p"+e.pointerId);});
+  }else{
+   b.addEventListener("touchstart",e=>{e.preventDefault();for(const t of e.changedTouches)down("t"+t.identifier);},{passive:false});
+   for(const type of ["touchend","touchcancel"])b.addEventListener(type,e=>{e.preventDefault();for(const t of e.changedTouches)up("t"+t.identifier);},{passive:false});
+   b.addEventListener("mousedown",e=>{e.preventDefault();if(e.button===0)down("mouse");});
+   window.addEventListener("mouseup",()=>up("mouse"));
+  }
  });
- $("go").onclick=begin;$("restart").onclick=()=>reset();$("endnew").onclick=()=>reset();$("vehicle").onchange=()=>reset();$("zoom").onclick=()=>{zoom=(zoom+1)%3;$("zoom").textContent="Zoom "+(zoom+1)+"/3";save();};
+ $("restart").onclick=()=>reset();$("endnew").onclick=()=>reset();$("vehicle").onchange=()=>reset();$("zoom").onclick=()=>{zoom=(zoom+1)%3;$("zoom").textContent="Zoom "+(zoom+1)+"/3";save();};
  $("view").onclick=()=>{oblique=!oblique;cameraAngle=null;$("view").textContent=oblique?"2.5D":"2D";$("view").setAttribute("aria-pressed",String(oblique));try{localStorage.setItem("trenerki-driving-camera",oblique?"2.5D":"2D");}catch{}};
  $("tank").onclick=()=>{if(E.refuel(g)){status("Zatankowano do 50 l · −10 pkt");save();}};
  $("share").onclick=async()=>{
@@ -306,14 +346,14 @@
   }catch(e){if(e?.name!=="AbortError")status("Nie udało się udostępnić. Otwórz stronę gry i spróbuj ponownie.");}finally{sharing=false;}
  };
  window.addEventListener("blur",pause);document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
- if(embedded){for(const id of ["go","vehicle","restart"])$(id).disabled=true;status("Wczytuję zapis konta…");window.addEventListener("message",e=>{if(e.origin!==location.origin||e.source!==window.parent||e.data?.mode!=="journey")return;if(e.data.type==="trenerki-driving-restore")restore(e.data.snapshot);if(e.data.type==="trenerki-driving-save-now"){pause();save();}});const hello=()=>window.parent.postMessage({type:"trenerki-driving-ready",mode:"journey"},location.origin);hello();const interval=setInterval(()=>{if(ready)clearInterval(interval);else hello();},1000);}
+ if(embedded){setControls(true);for(const id of ["vehicle","restart"])$(id).disabled=true;status("Wczytuję zapis konta…");window.addEventListener("message",e=>{if(e.origin!==location.origin||e.source!==window.parent||e.data?.mode!=="journey")return;if(e.data.type==="trenerki-driving-restore")restore(e.data.snapshot);if(e.data.type==="trenerki-driving-save-now"){pause();save();}});const hello=()=>window.parent.postMessage({type:"trenerki-driving-ready",mode:"journey"},location.origin);hello();const interval=setInterval(()=>{if(ready)clearInterval(interval);else hello();},1000);}
  else{try{restore(JSON.parse(localStorage.getItem("trenerki-world-3")||localStorage.getItem("trenerki-world-2")||"null"));}catch{restore(null);}}
  function frame(t){
   if(t-lightAt>=500||!lightAt){sunlight=E.daylight(new Date());lightAt=t;}
   let elapsed=last?(t-last)/1000:0;
   if(elapsed>1){if(running){pause();status("Jazda wstrzymana po przerwie.");}g.worldT=Date.now()/1000;g.traffic=[];carry=0;elapsed=0;}
   if(last&&running&&!g.done){
-   carry+=elapsed;while(carry>=.025){const keys={};for(const k of held.values())keys[k]=true;E.step(g,keys,.025);carry-=.025;if(g.done){running=false;held.clear();$("go").textContent="Od nowa";save();break;}}
+   carry+=elapsed;while(carry>=.025){const keys={};for(const k of held.values())keys[k]=true;E.step(g,keys,.025);rememberSigns();carry-=.025;if(g.done){running=false;clearHeld();save();break;}}
    if(t-saveAt>10000){saveAt=t;save();}
   }else if(last){carry+=elapsed;while(carry>=.05){E.advanceWorld(g,.05);carry-=.05;}}
   last=t;hud();draw();requestAnimationFrame(frame);
