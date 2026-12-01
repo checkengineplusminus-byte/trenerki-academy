@@ -8,7 +8,7 @@ import {invoiceTotals,expectedInvoiceLines,livePostings,validDate} from './lab-c
 import {acquisitionLines} from './assets-core.js';
 
 const supported=doc=>doc.kind==='purchase'||doc.kind==='sale';
-const sig=lines=>Array.isArray(lines)?lines.map(l=>String(l.account)+':'+String(l.debit)+':'+String(l.credit)).sort().join('|'):'invalid';
+const sig=lines=>Array.isArray(lines)&&lines.every(l=>l&&typeof l.account==='string'&&Number.isSafeInteger(l.debit)&&Number.isSafeInteger(l.credit)&&l.debit>=0&&l.credit>=0)?lines.map(l=>String(l.account)+':'+String(l.debit)+':'+String(l.credit)).sort().join('|'):'invalid';
 const periodOf=date=>validDate(date)?date.slice(0,7):null;
 const preliminaryModel=scenario=>scenario?.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending';
 const matchesSource=(invoice,doc,scenario)=>{
@@ -83,7 +83,7 @@ function advanceEvidence(state,scenario,doc){
   entries.length===1&&uniqueJournal(state,entries[0])&&entries[0].date===advance.date&&sig(entries[0].lines)===sig(advanceLines)&&
   !entries[0].scenario_invoice_ref&&!entries[0].scenario_correction_ref&&!entries[0].scenario_other_ref&&
   (!entries[0].scenario_bank_ref||entries[0].scenario_bank_ref.doc_id===advance.id)&&
-  !livePostings(state).some(j=>j!==entries[0]&&declaresDoc(j,advance.id));
+  !livePostings(state).some(j=>j!==entries[0]&&(j.source_id===advance.id||declaresDoc(j,advance.id)));
 }
 export function scenarioInvoiceModelLines(state,rawScenario,invoice,entry=null){
  if(!rawScenario)return null;
