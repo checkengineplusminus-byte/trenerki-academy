@@ -17,6 +17,8 @@ const monthOf=date=>typeof date==='string'&&/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test
 const signature=lines=>lines.map(l=>l.account+':'+l.debit+':'+l.credit).sort().join('|');
 const total=(items,pick)=>items.reduce((n,item)=>n+pick(item),0);
 const isMoney=n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000000000;
+const bankClaimMatches=(j,doc)=>!j.scenario_invoice_ref&&!j.scenario_other_ref&&!j.scenario_correction_ref&&(!j.scenario_bank_ref||j.scenario_bank_ref.doc_id===doc.id);
+const claimsBankDoc=(j,id)=>j?.source_id===id||[j?.scenario_invoice_ref,j?.scenario_other_ref,j?.scenario_correction_ref,j?.scenario_bank_ref].some(r=>r?.doc_id===id);
 
 
 /**
@@ -40,7 +42,7 @@ export function inspectScenarioBankBridge(state,rawScenario,period){
  let matched=0;
  for(const doc of docs){
   const signed=(doc.kind==='bank_in'?1:-1)*doc.amount_pln*100;
-  if(!Number.isSafeInteger(signed)||signed===0||doc.date.slice(0,7)!==period){
+  if(!isMoney(doc.amount_pln*100)||doc.amount_pln<=0||!validDate(doc.date)||doc.date.slice(0,7)!==period){
    issues.push({code:'scenario_bank_amount_or_period_invalid',invoice:doc.id});continue;
   }
   const rows=bank.filter(b=>b?.id===doc.id);
@@ -51,7 +53,14 @@ export function inspectScenarioBankBridge(state,rawScenario,period){
   if(entries.length!==1||typeof entries[0].id!=='string'||!entries[0].id.trim()||state.journals.filter(j=>j?.id===entries[0].id).length!==1||entries[0].date!==doc.date||!Array.isArray(entries[0].lines)){
    issues.push({code:'scenario_bank_journal_missing_duplicate_or_period',invoice:doc.id});continue;
   }
-  const lines=entries[0].lines,bankLines=lines.filter(l=>l.account==='130');
+  if(!bankClaimMatches(entries[0],doc)||journals.some(j=>j!==entries[0]&&claimsBankDoc(j,doc.id))){
+   issues.push({code:'scenario_bank_conflicting_source_claim',invoice:doc.id});continue;
+  }
+  const lines=entries[0].lines;
+  if(lines.some(l=>!l||typeof l!=='object'||typeof l.account!=='string')){
+   issues.push({code:'scenario_bank_ledger_130_mismatch',invoice:doc.id});continue;
+  }
+  const bankLines=lines.filter(l=>l.account==='130');
   const balanced=lines.length>=2&&lines.every(l=>
    Number.isSafeInteger(l.debit)&&Number.isSafeInteger(l.credit)&&
    l.debit>=0&&l.credit>=0&&((l.debit>0)!==(l.credit>0)))&&
@@ -86,12 +95,12 @@ export function withScenarioBankPosting(state,rawScenario,docId){
   throw new Error('Wybierz dowód bankowy D01–D36 i otwórz własne biuro.');
  const signed=(doc.kind==='bank_in'?1:-1)*doc.amount_pln*100;
  const rows=state.bank.filter(b=>b?.id===doc.id);
- if(!Number.isSafeInteger(signed)||signed===0||rows.length!==1||rows[0].date!==doc.date||rows[0].amount_cents!==signed)
+ if(!isMoney(doc.amount_pln*100)||doc.amount_pln<=0||!validDate(doc.date)||rows.length!==1||rows[0].date!==doc.date||rows[0].amount_cents!==signed)
   throw new Error('Najpierw zaimportuj właściwy wiersz CSV: zgodne ID, data i kwota.');
  const attempts=readJournalAttempts(state,scenario),answer=readScenarioAnswers(state)[doc.id];
  if(!checkScenarioAnswer(doc,answer).correct||!checkJournalAttempt(scenario,doc.id,attempts[doc.id]).correct)
   throw new Error('Najpierw samodzielnie poprawnie rozpoznaj i zadekretuj ten dowód w ćwiczeniu D01–D36.');
- if(livePostings(state).some(j=>j.source_type==='bank'&&j.source_id===doc.id))
+ if(livePostings(state).some(j=>claimsBankDoc(j,doc.id)))
   throw new Error('Istnieje aktywny dekret tego przelewu. Nie księguj dwukrotnie; w razie błędu wykonaj storno.');
  const lines=attempts[doc.id].lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}));
  const bankLines=lines.filter(l=>l.account==='130');
@@ -100,7 +109,7 @@ export function withScenarioBankPosting(state,rawScenario,docId){
  let n=1,id='SC_BANK_'+doc.id+'_'+n;
  while(state.journals.some(j=>j.id===id)){n++;id='SC_BANK_'+doc.id+'_'+n;}
  return {...state,journals:[...state.journals,{id,status:'posted',source_type:'bank',source_id:doc.id,date:doc.date,
-  memo:'Dekret szkoleniowy '+doc.id+' z własnej poprawnej próby',lines}]};
+  memo:'Dekret szkoleniowy '+doc.id+' z własnej poprawnej próby',scenario_bank_ref:{doc_id:doc.id},lines}]};
 }
 
 const MONTH_CLOSE_GUIDANCE = Object.freeze([
