@@ -7,7 +7,7 @@ import {livePostings,invoiceTotals} from './lab-core-base.js';
 import {inspectScenarioInvoiceBridge} from './scenario-invoice-bridge.js';
 const protectedMonth=scenario=>scenario.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending';
 const dedicated=new Set(['sale','purchase','correction','bank_in','bank_out']);
-const signature=lines=>Array.isArray(lines)?lines.map(l=>[l.account,l.debit,l.credit].join(':')).sort().join('|'):'invalid';
+const signature=lines=>Array.isArray(lines)&&lines.every(l=>l&&typeof l.account==='string'&&Number.isSafeInteger(l.debit)&&Number.isSafeInteger(l.credit)&&l.debit>=0&&l.credit>=0)?lines.map(l=>[l.account,l.debit,l.credit].join(':')).sort().join('|'):'invalid';
 const ownLines=attempt=>attempt.lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}));
 const safeNote=note=>typeof note==='string'&&note.trim().length>=20&&note.trim().length<=300&&!/[\u0000-\u001f]/.test(note);
 const records=(state,scenario)=>{
@@ -22,6 +22,7 @@ function ownAttempt(state,scenario,doc){
  return ownLines(a);
 }
 const uniqueJournal=(state,j)=>typeof j?.id==='string'&&!!j.id.trim()&&state.journals.filter(row=>row?.id===j.id).length===1;
+const claimsOtherDoc=(j,id)=>j?.source_id===id||[j?.scenario_other_ref,j?.scenario_invoice_ref,j?.scenario_bank_ref,j?.scenario_correction_ref].some(ref=>ref?.doc_id===id);
 const exclusiveRecord=(saved,docId,journalId)=>!Object.entries(saved).some(([id,r])=>id!==docId&&r?.journal_id===journalId);
 function eligibleJournal(state,j,doc,scenario){
  // A journal bearing another source ID is never a free candidate even
@@ -59,7 +60,7 @@ function recordedJournal(state,scenario,doc,saved,live){
     record.mode!=='journal'||typeof record.journal_id!=='string'||!exclusiveRecord(saved,doc.id,record.journal_id))return null;
  const j=live.find(x=>x.id===record.journal_id);
  if(!j||!uniqueJournal(state,j)||j.date!==doc.date||signature(j.lines)!==signature(attempt)||
-    !eligibleJournal(state,j,doc,scenario)||live.some(x=>x.id!==j.id&&(x.source_id===doc.id||x.scenario_other_ref?.doc_id===doc.id)))return null;
+    !eligibleJournal(state,j,doc,scenario)||live.some(x=>x.id!==j.id&&claimsOtherDoc(x,doc.id)))return null;
  return dependencyError(state,scenario,doc,attempt,saved,live)?null:j;
 }
 const debitNet=(lines,account)=>lines.filter(l=>l.account===account).reduce((n,l)=>n+l.debit-l.credit,0);
@@ -105,7 +106,7 @@ export function inspectOtherSourceLedger(state,rawScenario){
    if(record?.doc_id===doc.id&&record.kind===doc.kind&&record.date===doc.date){
     if(attempt.length===0){
      if(record.mode==='no_entry'&&!record.journal_id&&safeNote(record.note)&&
-        !live.some(j=>j.source_id===doc.id||j.scenario_other_ref?.doc_id===doc.id))status='recorded_no_entry';
+        !live.some(j=>claimsOtherDoc(j,doc.id)))status='recorded_no_entry';
     }else if(record.mode==='journal'&&typeof record.journal_id==='string'&&exclusiveRecord(saved,doc.id,record.journal_id)){
      if(recordedJournal(state,scenario,doc,saved,live))status='recorded_journal';
     }
@@ -131,7 +132,7 @@ export function withOtherSourceRecord(state,rawScenario,docId,{note='',journalId
  if(protectedMonth(scenario)&&doc.id==='D06'&&doc.kind==='asset'&&!journalId)
   throw new Error('Zakup maszyny D06: wybierz aktywny dekret wystawionej faktury zakupu (np. przyjęcie z kartoteki majątku). Nie twórz drugiego ręcznego zapisu.');
  let record,journals=state.journals;
- const competing=live.filter(j=>j.source_id===doc.id||j.scenario_other_ref?.doc_id===doc.id);
+ const competing=live.filter(j=>claimsOtherDoc(j,doc.id));
  if(!lines.length){
   if(journalId||competing.length||!safeNote(note))throw new Error('Dowód bez księgowania: wpisz własne uzasadnienie (20–300 znaków), bez danych rzeczywistych.');
   record={doc_id:doc.id,kind:doc.kind,date:doc.date,mode:'no_entry',note:note.trim()};
