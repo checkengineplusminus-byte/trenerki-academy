@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const landing=read('public/academy/driving-academy.html');
+const index=read('public/academy/index.html');
+const art=read('public/academy/assets/driving-hero.svg');
+assert.ok(landing.includes('href="/driving?mode=journey"'));
+assert.ok(landing.includes('src="/academy/assets/driving-hero.svg"'));
+assert.ok(index.includes('class="driving-feature-card"')&&index.includes('src="/academy/assets/driving-hero.svg"'));
+assert.ok(landing.includes('grid-template-columns:minmax(270px,.83fr) minmax(0,1.35fr)'));
+assert.ok(landing.includes('@media(max-width:760px)')&&landing.includes('grid-template-columns:1fr'));
+assert.ok(!landing.includes('class="details"')&&!landing.includes('<svg viewBox="0 0 360 144"'));
+assert.ok(landing.includes('weryfikacji serwerowej')&&landing.includes('nie jest jeszcze aktywne'));
+assert.ok(art.startsWith('<svg')&&art.endsWith('</svg>'));
+for(const m of landing.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(m[1]);
+console.log('PASS: Driving Academy landing, desktop/mobile layout, shared illustration, entry link and reward disclosure.');

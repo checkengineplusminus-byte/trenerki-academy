@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#8cb5cb"/><stop offset="1" stop-color="#e6e8cf"/></linearGradient>
+ <linearGradient id="grass" x2="0" y2="1"><stop stop-color="#769777"/><stop offset="1" stop-color="#395f49"/></linearGradient>
+ <linearGradient id="road" x2="0" y2="1"><stop stop-color="#5d6870"/><stop offset="1" stop-color="#25313b"/></linearGradient>
+ <linearGradient id="paint" x2=".25" y2="1"><stop stop-color="#f8fafb"/><stop offset=".55" stop-color="#b5ccd9"/><stop offset="1" stop-color="#607d94"/></linearGradient>
+ <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#7695a8"/><stop offset="1" stop-color="#192e40"/></linearGradient>
+ <filter id="shadow" x="-35%" width="170%" y="-40%" height="190%"><feGaussianBlur stdDeviation="11"/></filter>
+ <g id="tree"><path d="M-4 0h8v63h-8z" fill="#624e3b"/><path d="M0-82-35-14-18-14-45 34 45 34 18-14 35-14z" fill="#284d42"/><path d="M0-82-35-14-18-14-45 34H0Z" fill="#3d6a51"/></g>
+ <g id="house"><path d="M0 20 48-17 96 20Z" fill="#914f3b"/><rect x="9" y="20" width="78" height="54" fill="#e7d6b5"/><path d="M87 20 105 9 105 63 87 74Z" fill="#aaa38a"/><path d="M48-17 67-28 105 9 96 20Z" fill="#673e36"/><rect x="20" y="31" width="17" height="19" fill="#537082"/><rect x="59" y="31" width="17" height="19" fill="#537082"/><rect x="42" y="48" width="15" height="26" fill="#776957"/></g>
+ <g id="car"><rect x="-34" y="-62" width="68" height="124" rx="17" fill="#172a38"/><rect x="-30" y="-58" width="60" height="116" rx="15" fill="#c7dbe3"/><path d="M-23-33 23-33 20-9-20-9Z" fill="#354e61"/><path d="M-21 25 21 25 23 43-23 43Z" fill="#344e60"/><rect x="-25" y="47" width="14" height="5" rx="2" fill="#c74343"/><rect x="11" y="47" width="14" height="5" rx="2" fill="#c74343"/></g>
+</defs>
+<rect width="1200" height="680" fill="url(#sky)"/>
+<path d="M0 220 160 126 282 175 426 107 570 191 744 112 897 171 1030 105 1200 174V380H0Z" fill="#8ba99e"/>
+<path d="M0 250 211 197 365 232 515 174 700 230 864 183 1040 223 1200 164V410H0Z" fill="#678b79"/>
+<path d="M0 285 1200 270V680H0Z" fill="url(#grass)"/>
+<g opacity=".7" fill="#c4c9a3"><path d="M0 320 430 288 370 351 0 430Z"/><path d="M780 294 1200 320V462L821 375Z"/></g>
+<path d="M-110 680 505 270 678 270 1280 680Z" fill="#d9d2b7"/>
+<path d="M-65 680 521 270 661 270 1240 680Z" fill="url(#road)"/>
+<path d="M-65 680 521 270M1240 680 661 270" stroke="#eae8dc" stroke-width="6"/>
+<path d="M586 680 591 270" stroke="#f4f2df" stroke-width="5" stroke-dasharray="51 35"/>
+<path d="M0 553 300 387 402 399 77 618Z" fill="#a1b198" opacity=".5"/>
+<g><use href="#house" transform="translate(82 249) scale(.8)"/><use href="#house" transform="translate(177 244) scale(.65)"/><use href="#house" transform="translate(265 256) scale(.5)"/><use href="#house" transform="translate(858 249) scale(.65)"/><use href="#house" transform="translate(948 256) scale(.95)"/><use href="#house" transform="translate(1065 275) scale(1.12)"/></g>
+<g><use href="#tree" transform="translate(29 313) scale(1.15)"/><use href="#tree" transform="translate(135 354) scale(1.25)"/><use href="#tree" transform="translate(222 308) scale(.66)"/><use href="#tree" transform="translate(364 302) scale(.48)"/><use href="#tree" transform="translate(798 305) scale(.52)"/><use href="#tree" transform="translate(915 327) scale(.78)"/><use href="#tree" transform="translate(1124 377) scale(1.4)"/><use href="#tree" transform="translate(1193 451) scale(2.05)"/><use href="#tree" transform="translate(5 478) scale(2.0)"/></g>
+<g transform="translate(800 365)"><path d="M0 0V94" stroke="#aab8bc" stroke-width="5"/><circle cy="-8" r="25" fill="#f9f8f0" stroke="#ba3436" stroke-width="7"/><text y="0" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="22" fill="#18242b">50</text></g>
+<g transform="translate(438 356) rotate(180) scale(.53)"><use href="#car"/></g>
+<g transform="translate(685 327) scale(.35)"><use href="#car"/></g>
+<g transform="translate(756 430) scale(.62)"><use href="#car"/></g>
+<ellipse cx="782" cy="574" rx="103" ry="69" fill="#14212b" opacity=".58" filter="url(#shadow)"/>
+<g transform="translate(780 557)">
+ <path d="M-84 70-89-40Q-88-76-60-104Q0-122 60-104 88-76 89-40L84 70Q82 91 59 94H-59Q-82 91-84 70Z" fill="#1c2c38"/>
+ <path d="M-79 61-83-38Q-80-69-54-95Q0-107 54-95 80-69 83-38L79 61Q77 80 54 83H-54Q-77 80-79 61Z" fill="url(#paint)" stroke="#edf5f7" stroke-width="2"/>
+ <path d="M-61-61Q0-72 61-61L49-27H-49Z" fill="url(#glass)"/>
+ <path d="M-47-18H47L50 20H-50Z" fill="#e8f0f2"/>
+ <path d="M-53 29H53L65 54Q0 64-65 54Z" fill="url(#glass)"/>
+ <path d="M-72 63H-43L-38 70H-72ZM43 63H72V70H38Z" fill="#c9363c"/>
+ <rect x="-19" y="65" width="38" height="11" rx="3" fill="#eef2e7"/>
+ <path d="M-78-22-93-17V-4H-79M78-22 93-17V-4H79" fill="#a2b8c2"/>
+</g>
+<path d="M0 680H1200" stroke="#203740" stroke-width="7"/>
+</svg>

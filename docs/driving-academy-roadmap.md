@@ -94,6 +94,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] Mobilny widok drogi na całą powierzchnię sceny, tekstowe nakładki prędkości, znaków, paliwa i mandatów zamiast bocznej kolumny; widoczny wybór kategorii w górnym menu, ukryte zbędne opisy. Ponowne naciśnięcie gazu przy aktywnym ograniczniku zapamiętywane także między krokami fizyki; nie zmieniono układu przycisków. 212888 asercji JS z zastępczym assert/DOM/Canvas; rzeczywisty wygląd telefonu i Expo do potwierdzenia.
 
+- [x] Strona startowa Driving Academy: szeroka sekcja desktop, osobny układ mobilny, autorska ilustracja SVG zamiast schematu, uproszczona treść oraz ilustracja w karcie katalogu. Zachowano link do gry i informację o nieweryfikowanych nagrodach w rozwijanej sekcji. Test struktury scripts/test-driving-landing.mjs; wygląd przeglądarkowy do potwierdzenia.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.
