@@ -123,6 +123,35 @@ queued.traffic=[{id:"queue-probe",kind:"car",road:inRoad.r.id,dir:inRoad.dir,d:i
 for(let i=0;i<160;i++)E.advanceWorld(queued,.05);
 const waiting=queued.traffic.find(n=>n.id==="queue-probe");assert.ok(waiting&&waiting.road===inRoad.r.id&&waiting.d<=inRoad.r.len-4.5&&waiting.v<.5);
 console.log("PASS: right-hand priority, signed priority, blocked junction exit and actual NPC queue braking.");
+// Exit storage is based on bumper clearance and lane occupancy, with the actual vehicle length.
+{
+ const q=exit,base=(d,v,offset=q.r.width*.25,extra={})=>({...actor(q,d,v),...E.lane(q.r,q.dir,d,offset),...extra});
+ const check=(actors,length=4.6,width=1.85,eta=.4)=>E.exitQueueBlocked(q,actors,"player",length,width,eta);
+ const narrowGap=base(13,0);
+ assert.equal(check([narrowGap]),false,"car fits behind queue");
+ assert.equal(check([narrowGap],8,2.55),true,"long vehicle must wait");
+ assert.equal(check([base(10,2.6)]),true,"crawling queue is not a free exit");
+ assert.equal(check([base(10,2.6)],4.6,1.85,1.5),true,"do not extrapolate a creeping queue");
+ assert.equal(check([base(10,8)],4.6,1.85,1),false,"departing vehicle clears the required space");
+ assert.equal(check([base(10,8)],4.6,1.85,0),true,"still occupied on immediate entry");
+ assert.equal(check([base(7,0,q.r.width/2+1.35,{kind:"bus",width:2.55,length:11.5})]),false,"bus in a separated bay is not in the lane");
+ assert.equal(check([base(7,0,q.r.width*.25,{kind:"bus",width:2.55,length:11.5})]),true,"bus stopped in lane blocks exit");
+ assert.equal(check([base(7,0,-q.r.width*.25)]),false,"adjacent lane does not block exit");
+ assert.equal(check([base(7,0,q.r.width*.25,{id:"player"})]),false,"ignore self");
+ assert.equal(check([base(7,0,q.r.width*.25,{dir:-q.dir})]),false,"opposite direction alone does not make an exit queue");
+ assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[narrowGap],"player",q,8,0,2.55),"queue");
+ assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[narrowGap],"player",q,4.6,0,1.85),null);
+ // A slow queue clearing during a continuous run releases a waiting NPC.
+ const sim=E.fresh(B);Object.assign(sim,E.lane(q.r,q.dir,9));sim.a=q.a;sim.v=0;sim.worldT=100.1;
+ sim.traffic=[{id:"storage-probe",kind:"car",road:inRoad.r.id,dir:inRoad.dir,d:inRoad.r.len-14,v:4,wait:0,nextRoad:q.r.id}];
+ for(let i=0;i<120;i++)E.advanceWorld(sim,.05);
+ const n=sim.traffic.find(a=>a.id==="storage-probe");assert.ok(n&&n.road===inRoad.r.id&&n.d<=inRoad.r.len-4.5&&n.v<.6);
+ Object.assign(sim,E.lane(q.r,q.dir,55));
+ // Remove unrelated spawns for deterministic isolation while retaining the live NPC.
+ for(let i=0;i<160&&n.road===inRoad.r.id;i++){sim.traffic=[n];E.advanceWorld(sim,.05);}
+ assert.equal(n.road,q.r.id,"waiting car proceeds when exit space opens");
+}
+console.log("PASS: realistic exit storage, vehicle length, crawling queues, bus bay, adjacent lane and release after a stopped queue clears.");
 
 
 // Adaptive following: real bumper gap, separate lanes and art. 19 ust. 3a.
