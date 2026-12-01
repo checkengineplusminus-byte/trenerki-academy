@@ -208,6 +208,33 @@ assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[{...actor(otherRight,ot
 assert.ok(html.includes("E.npcHeading(n)"));
 console.log("PASS: continuous left/right curve, arc-length travel, heading, actual NPC turn and occupied junction.");
 
+
+// A fully stopped four-way equal-junction group must not restart together.
+// Courtesy is only an NPC coordination fallback, never a player penalty.
+const jam=E.fresh(B);Object.assign(jam,E.lane(inRoad.r,inRoad.dir,inRoad.r.len-95));jam.a=inRoad.a;
+const incomingAll=equalNode.edges.map(r=>incoming(equalNode,r));
+function stalled(q,i){const out=E.straightExit(q.r,q.dir);return {id:"jam-"+i,kind:"car",road:q.r.id,dir:q.dir,d:q.r.len-6,v:0,wait:1,color:"#789",nextRoad:out.r.id,courtesyWait:1};}
+function snapshot(n){return {...E.npcPoint(n),n,id:n.id,road:n.road,dir:n.dir,v:n.v,kind:n.kind,length:4.5};}
+jam.traffic=incomingAll.map(stalled);
+const stalledActors=jam.traffic.map(snapshot);
+const initial=E.courtesyClaims(jam,stalledActors,0,.05);
+assert.ok(initial[equalNode.id]);const owner=initial[equalNode.id].owner;
+assert.equal(E.courtesyClaims(jam,[...stalledActors].reverse(),.05,.05)[equalNode.id].owner,owner);
+const human=E.fresh(B);const third=stalledActors[3];
+assert.equal(E.courtesyClaims(human,[...stalledActors.slice(0,3),{...third,n:null,id:"player"}],0,.05)[equalNode.id],undefined);
+const moving=E.fresh(B);
+assert.equal(E.courtesyClaims(moving,[...stalledActors.slice(0,3),{...third,v:5}],0,.05)[equalNode.id],undefined);
+const blocked=E.fresh(B);const blockers=incomingAll.map((q,i)=>actor(E.straightExit(q.r,q.dir),7,0,"block-"+i));
+assert.equal(E.courtesyClaims(blocked,[...stalledActors,...blockers],0,.05)[equalNode.id],undefined);
+const originals=new Map(jam.traffic.map(n=>[n.id,n.road]));
+for(let i=0;i<40;i++){E.advanceWorld(jam,.05);jam.traffic=jam.traffic.filter(n=>originals.has(n.id));}
+assert.ok(jam.traffic.find(n=>n.id===owner).d!==incomingAll.find(q=>q.r.id===originals.get(owner)).r.len-6);
+for(const n of jam.traffic.filter(n=>n.id!==owner)){assert.equal(n.road,originals.get(n.id));assert.ok(n.v<.15,"waiting cars must not launch together");}
+const passed=new Set();
+for(let i=0;i<1000;i++){E.advanceWorld(jam,.05);jam.traffic=jam.traffic.filter(n=>originals.has(n.id));for(const n of jam.traffic)if(n.road!==originals.get(n.id))passed.add(n.id);if(passed.size===4)break;}
+assert.equal(passed.size,4,"four stopped vehicles should eventually clear the junction");
+console.log("PASS: four-way courtesy fallback, stable grant, blocked-exit and human/moving-approach safeguards, sequential release.");
+
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script);
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
