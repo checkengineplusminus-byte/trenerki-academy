@@ -3000,3 +3000,46 @@ test('S21: annual source number collision suppresses otherwise balanced monthly 
  assert.equal(r.figures.sale_net_cents,null);
  assert.equal(r.figures.vat_difference_cents,null);
 });
+
+
+ // Independent synthetic source-integrity tests.
+function correctionIntegrityFixture(){
+ const manifest={id:SCENARIO_ID,month:'2026-01',documents:Array.from({length:36},(_,n)=>({id:'D'+String(n+1).padStart(2,'0'),date:n===1?'2026-01-02':'2026-01-01',title:'Fikcyjny dowód '+(n+1),kind:n===0?'sale':n===1?'correction':'formal',amount_pln:n===0?100:n===1?-20:0,fictional:true,source_verification:'training_only',...(n===1?{corrects_doc_id:'D01'}:{})}))};
+ const lines=[{account:'700',debit_cents:2000,credit_cents:0},{account:'201',debit_cents:0,credit_cents:2000}];
+ manifest.journal_practice_v1={version:1,currency:'PLN',accounts:{700:'Przychód',201:'Należności',130:'Bank'},entries:Object.fromEntries(manifest.documents.map(d=>[d.id,{lines:d.id==='D02'?lines:[],explanation:'Wyłącznie fikcyjny test jednostkowy.'}]))};
+ const inv=invoiceTotals({id:'CI-INVOICE',kind:'sale',status:'issued',number:'CW/CI',date:'2026-01-01',lines:[{label:'Usługa',qty_milli:1000,unit_cents:10000,tax_code:'NP'}]});
+ let state={...EMPTY(),invoices:[inv],journals:[{id:'CI-ORIGINAL',date:inv.date,source_type:'invoice',source_id:inv.id,status:'posted',lines:expectedInvoiceLines(inv)}]};
+ state=withScenarioInvoiceLink(state,manifest,'D01',inv.id);
+ state=withScenarioAnswer(state,manifest,'D02','correction');
+ state=withJournalAttempt(state,manifest,'D02',lines);
+ return {manifest,state};
+}
+test('S04: correction transfer refuses a competing claim from a different bridge',()=>{
+ const {manifest,state}=correctionIntegrityFixture();
+ assert.equal(inspectScenarioCorrectionBridge(withScenarioCorrectionJournal(state,manifest,'D02'),manifest,'2026-01').passed,true);
+ const extra={id:'CI-CONFLICT',status:'posted',source_type:'bank',source_id:'D02',date:'2026-01-02',lines:[]};
+ assert.throws(()=>withScenarioCorrectionJournal({...state,journals:[...state.journals,extra]},manifest,'D02'),/już zapis/);
+});
+test('S04: correction audit rejects foreign markers and independent claims',()=>{
+ const {manifest,state}=correctionIntegrityFixture(),posted=withScenarioCorrectionJournal(state,manifest,'D02'),j=posted.journals.at(-1);
+ assert.equal(inspectScenarioCorrectionBridge(posted,manifest,'2026-01').passed,true);
+ for(const extra of [{...j,scenario_other_ref:{doc_id:'D03'}},{...j,scenario_bank_ref:{doc_id:'D02'}}])assert.equal(inspectScenarioCorrectionBridge({...posted,journals:[...posted.journals.slice(0,-1),extra]},manifest,'2026-01').passed,false);
+ const conflict={...j,id:'CI-SECOND',source_type:'bank',scenario_correction_ref:null};
+ assert.equal(inspectScenarioCorrectionBridge({...posted,journals:[...posted.journals,conflict]},manifest,'2026-01').passed,false);
+});
+test('S02: numeric strings or missing rows in invoice ledger cannot verify',()=>{
+ const {manifest,state}=correctionIntegrityFixture(),j=state.journals[0];
+ assert.equal(inspectScenarioInvoiceBridge(state,manifest,'2026-01').passed,true);
+ for(const lines of [j.lines.map(l=>({...l,debit:String(l.debit)})),[...j.lines,null]])assert.equal(inspectScenarioInvoiceBridge({...state,journals:[{...j,lines}]},manifest,'2026-01').passed,false);
+});
+test('S04: correction audit does not coerce strings or throw on missing rows',()=>{
+ const {manifest,state}=correctionIntegrityFixture(),posted=withScenarioCorrectionJournal(state,manifest,'D02'),j=posted.journals.at(-1);
+ assert.equal(inspectScenarioCorrectionBridge(posted,manifest,'2026-01').passed,true);
+ for(const lines of [j.lines.map(l=>({...l,credit:String(l.credit)})),[...j.lines,null]])assert.equal(inspectScenarioCorrectionBridge({...posted,journals:[...posted.journals.slice(0,-1),{...j,lines}]},manifest,'2026-01').passed,false);
+});
+test('S03: D13 advance cannot coexist with an untagged manual claim of D11',()=>{
+ const {manifest,state,asset,makeJournal}=completionInvoiceFixture();
+ assert.equal(inspectScenarioInvoiceBridge(withScenarioInvoicePosting(state,manifest,'D13'),manifest,'2026-01').passed,true);
+ const conflict=makeJournal('CI-ADV-DUP',asset,{source_type:'manual',source_id:'D11'});
+ assert.throws(()=>withScenarioInvoicePosting({...state,journals:[...state.journals,conflict]},manifest,'D13'),/zaliczkę D11/);
+});
