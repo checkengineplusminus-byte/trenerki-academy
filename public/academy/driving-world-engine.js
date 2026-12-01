@@ -507,7 +507,7 @@ function worldEngine(){
    groups.get(q.to.id).push({...o,ap});
   }
   for(const [id,waiting] of groups){
-   if(claims[id]||waiting.length<2||waiting.some(o=>o.n.courtesyWait<.55))continue;
+   if(claims[id]||waiting.length<2)continue;
    const node=nodes[id],waitingIds=new Set(waiting.map(o=>o.id));
    if(actors.some(o=>{
     if(waitingIds.has(o.id))return false;
