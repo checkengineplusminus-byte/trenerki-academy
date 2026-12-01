@@ -17,6 +17,8 @@ export function assetFacts(a,s){
  if(!invoice)fail('Wybierz zapisany dokument zakupu. Jeden dokument przypisujemy do jednego składnika w tym wariancie.');
  const net=integer(invoice.net_cents,1,1000000000000),tax=integer(invoice.tax_cents,0,1000000000000);
  if(integer(invoice.gross_cents,1,1000000000000)!==net+tax)fail('Kwoty dokumentu nie są zgodne.');
+ const calculated=invoiceTotals(invoice);
+ if(calculated.net_cents!==net||calculated.tax_cents!==tax||calculated.gross_cents!==invoice.gross_cents)fail('Pozycje faktury zakupu nie uzgadniają się z kwotami netto, VAT i brutto.');
  const deductible=roundRatio(BigInt(tax)*BigInt(integer(a.deductible_bps,0,10000)),10000);
  const cost=net+tax-deductible,residual=integer(a.residual_cents,0,cost-1),months=integer(a.months,1,600);
  if(cost-residual<months)fail('Podstawa amortyzacji musi pozwalać na co najmniej jeden grosz miesięcznie.');
@@ -34,7 +36,7 @@ export function normalizeAsset(value,s,status=value?.status||'draft'){
  if(![0,5000,10000].includes(a.deductible_bps))fail('Wybierz założenie odliczenia 0%, 50% albo 100%.');
  if(status==='active'){
   if(a.name.length<2||a.inventory_no.length<2)fail('Uzupełnij nazwę i numer inwentarzowy.');
-  const f=assetFacts(a,s);if(a.in_service_date<(f.invoice.supply_date||f.invoice.date))fail('W tym wariancie przyjęcie następuje nie wcześniej niż nabycie wskazane w dokumencie.');
+  const f=assetFacts(a,s);assetDate(f.invoice.date);const purchaseDate=assetDate(f.invoice.supply_date||f.invoice.date);if(a.in_service_date<purchaseDate)fail('W tym wariancie przyjęcie następuje nie wcześniej niż nabycie wskazane w dokumencie.');
  }
  return a;
 }
@@ -65,6 +67,7 @@ export function validateAssets(s,previous=null){
   }
   const pos=assetPosition(a,s);acq=live.filter(j=>j.asset_action==='acquire').length;disp=live.filter(j=>j.asset_action==='dispose').length;
   if(acq>1||disp>1)fail('Zdublowane zdarzenie majątku.');
+  if(acq&&activeJournals(s).filter(j=>j.source_type==='invoice'&&j.source_id===a.invoice_id).length!==1)fail('Dokument zakupu ma więcej niż jeden aktywny dekret. Uzgodnij źródło przed rozliczeniem majątku.');
   if(!previous?.assets?.some(x=>x.id===a.id&&x.status==='active')&&acq!==1)fail('Przyjęcie wymaga jednoczesnego zapisu dokumentu i księgowania.');
   if(!acq&&(pos.depreciations.length||disp))fail('Przed stornem przyjęcia cofnij późniejsze operacje majątku.');
   pos.depreciations.forEach((j,n)=>{if(j.asset_period!==plan[n]?.period)fail('Odpisy wykonuj kolejno, bez duplikatów i luk.');});
