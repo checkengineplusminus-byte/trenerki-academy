@@ -1289,3 +1289,25 @@ console.log("PASS: WASD, independent normal/hard brake taps, cancelled brake, br
  E.step=original;
 }
 console.log("PASS: rapid accelerator/reverse taps, cancellation, direction precedence and modal isolation.");
+
+// Drive through actual authored bends in both directions, without position correction.
+// Assistance must yield immediately to manual input, and not choose a junction exit.
+{
+ const fixtures=[[2639,1],[2640,-1],[2655,1],[2656,-1],[2720,1],[2722,1],[2758,1],[2764,1]];
+ for(const [id,dir] of fixtures){
+  const r=E.roads[id],q=E.direct(r,dir),b=E.bendContinuation(q);assert.ok(b,"bend fixture");
+  const g=E.fresh(B);Object.assign(g,E.lane(r,dir,r.len-20));g.a=q.a;g.v=5;let assisted=false;
+  for(let i=0;i<230;i++){
+   const x=g.x,y=g.y;E.step(g,{gas:true},.025,false);assisted||=!!g.bendAssist;
+   assert.ok(Math.hypot(g.x-x,g.y-y)<=Math.abs(g.v)*.025+1e-6,"no teleportation");
+  }
+  const loc=E.locate(g.x,g.y,g.a);assert.ok(assisted);assert.equal(loc?.r.id,b.r.id);assert.ok(Math.abs(E.ang(g.a-b.a))<.12);assert.ok(!g.events.some(z=>z.msg.includes("Zjazd z jezdni")||z.msg.includes("kierunkowskazu")));
+ }
+ const r=E.roads[2720],g=E.fresh(B);Object.assign(g,E.lane(r,1,r.len-6));g.a=r.a;g.v=5;
+ for(let i=0;i<15&&!g.bendAssist;i++)E.step(g,{gas:true},.025,false);
+ assert.ok(g.bendAssist);const a=g.a;E.step(g,{gas:true,right:true},.025,false);assert.equal(g.bendAssist,null);assert.ok(E.ang(g.a-a)>0);assert.ok(g.bendManualUntil>g.t);
+ const j=E.roads[234],cross=E.fresh(B);Object.assign(cross,E.lane(j,-1,j.len-10));cross.a=E.direct(j,-1).a;cross.v=5;
+ for(let i=0;i<120;i++){E.step(cross,{gas:true},.025,false);assert.ok(!cross.bendAssist);}
+ assert.ok(Math.abs(E.ang(cross.a-E.direct(j,-1).a))<1e-9);
+}
+console.log("PASS: continuous bend assist, no position teleport, manual override and no branch selection at a junction.");

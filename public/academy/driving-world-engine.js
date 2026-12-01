@@ -1906,8 +1906,32 @@ function worldEngine(){
   if(!policeHold(g)||g.policeStop.elapsed<3)return false;
   g.policeStop=null;g.events.push({msg:"Kontrola zakończona. Możesz kontynuować jazdę.",t:g.t});return true;
  }
+ // Limited heading assistance for an unambiguous continuation of the same road.
+ // It never selects an intersection branch or moves the vehicle position.
+ function assistRoadBend(g,k,loc,dt){
+  if(k.left||k.right||k.reverse||k.brake||k.handbrake||g.signal||g.pass||!loc||g.v<2){g.bendAssist=null;g.bendManualUntil=g.t+.65;return;}
+  if(g.t<(g.bendManualUntil||0)||Math.abs(g.steering||0)>.06){g.bendAssist=null;return;}
+  const q=direct(loc.r,loc.dir);
+  let a=g.bendAssist;
+  if(a&&!(loc.r.id===a.inRoad&&loc.dir===a.inDir||loc.r.id===a.outRoad&&loc.dir===a.outDir)){a=g.bendAssist=null;}
+  if(!a){
+   const b=bendContinuation(q),d=q.dir===1?loc.u:q.r.len-loc.u,left=q.r.len-d,offset=loc.side*q.dir;
+   if(!b||!gpsAllowed(b.r,b.dir,g.index)||Math.abs(ang(g.a-q.a))>.15||offset<.3||offset>q.r.width/2-.4)return;
+   const delta=Math.abs(ang(b.a-q.a)),look=clamp(g.v*.9,5,15);
+   if(delta<.07||delta>.60||left>look||left<0||g.v*delta>5.5)return;
+   a=g.bendAssist={inRoad:q.r.id,inDir:q.dir,outRoad:b.r.id,outDir:b.dir,offset:Math.min(offset,b.r.width/2-.5)};
+  }
+  const out=roads[a.outRoad],dir=a.outDir;
+  const d=loc.r===out?(dir===1?loc.u:out.len-loc.u):0;
+  const look=clamp(g.v*.9,5,15),target=lane(out,dir,Math.min(out.len,d+look),a.offset);
+  const angle=ang(Math.atan2(target.y-g.y,target.x-g.x)-g.a);
+  if(Math.abs(angle)>1.0){g.bendAssist=null;return;}
+  const cap=Math.min(.48,4.8/Math.max(5,g.v));
+  g.a=ang(g.a+clamp(angle*1.9,-cap,cap)*dt);
+  if(loc.r===out&&d>=look&&Math.abs(ang(g.a-direct(out,dir).a))<.055)g.bendAssist=null;
+ }
  function step(g,k,dt,withTraffic=true){
-  if(g.done)return;if(accidentActive(g)||policeHold(g)||g.mission?.phase==="quiz"){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt,old?R.speedLimit(old.r.tag,v,old.dir===-1):null);
+  if(g.done)return;if(accidentActive(g)||policeHold(g)||g.mission?.phase==="quiz"){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt,old?R.speedLimit(old.r.tag,v,old.dir===-1):null);assistRoadBend(g,k,old,dt);
   const travel=Math.min(Math.abs(g.v)*dt,F.available(g))*Math.sign(g.v);g.x+=Math.cos(g.a)*travel;g.y+=Math.sin(g.a)*travel;
   let cur=locate(g.x,g.y,g.a);
   if(cur){const a=R.access(cur.r.tag,v,cur.r.oneway&&cur.dir===-1);if(a?.code&&(!old||old.r!==cur.r||cur.r.oneway&&cur.dir===-1)){if(g.blocked!==cur.r.id)fault(g,30,a.reason);g.blocked=cur.r.id;g.x=ox;g.y=oy;g.v=0;cur=old;}else g.blocked=null;}
