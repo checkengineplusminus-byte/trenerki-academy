@@ -389,10 +389,10 @@ export function auditIntegratedMonth(scenario,state={}){
    if(candidates.some(j=>j.scenario_correction_ref.original_doc_id!==doc.corrects_doc_id||j.scenario_correction_ref.original_invoice_id!==originalInvoiceId))fail(doc,'correction_link_mismatch');
   }else{
    const record=other[doc.id];
-   const competing=journals.filter(j=>j.source_id===doc.id||j.scenario_other_ref?.doc_id===doc.id);
+   const competing=journals.filter(j=>j.source_id===doc.id||[j.scenario_other_ref,j.scenario_invoice_ref,j.scenario_bank_ref,j.scenario_correction_ref].some(ref=>ref?.doc_id===doc.id));
    if(!record||record.doc_id!==doc.id||record.kind!==doc.kind||record.date!==doc.date)fail(doc,'other_source_missing');
    else if(expected.length===0){
-    if(record.mode!=='no_entry'||!validNote(record.note)||competing.length)fail(doc,'no_entry_reason_missing');
+    if(record.mode!=='no_entry'||record.journal_id||!validNote(record.note)||competing.length)fail(doc,'no_entry_reason_missing');
    }else{
     if(record.mode!=='journal'||typeof record.journal_id!=='string')fail(doc,'other_journal_missing');
     candidates=journals.filter(j=>j.id===record.journal_id);
