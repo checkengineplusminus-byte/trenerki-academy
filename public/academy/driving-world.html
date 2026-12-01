@@ -136,7 +136,7 @@
     }
    }
    function beams(x,y,a){const [px,py]=P(x,y);ctx.save();ctx.translate(px,py);ctx.rotate(a);ctx.fillStyle="rgba(255,239,188,"+((1-sunlight.level)*.16)+")";ctx.beginPath();ctx.moveTo(2*z,-.9*z);ctx.lineTo(48*z,-9*z);ctx.lineTo(48*z,9*z);ctx.lineTo(2*z,.9*z);ctx.closePath();ctx.fill();ctx.restore();}
-   beams(g.x,g.y,g.a);for(const n of g.traffic){const p=E.npcPoint(n);if(visible(p.x,p.y,10))beams(p.x,p.y,E.direct(E.roads[n.road],n.dir).a);}
+   beams(g.x,g.y,g.a);for(const n of g.traffic){const p=E.npcPoint(n);if(visible(p.x,p.y,10))beams(p.x,p.y,E.npcHeading(n));}
   }
   function sign(s){
    const [x,y]=P(s.x,s.y),size=Math.max(18,Math.min(31,z*4));ctx.save();ctx.translate(x,y);ctx.scale(size/32,size/32);
@@ -212,7 +212,7 @@
    const sig=player?g.signal:(actor?.signal||actor?.junctionSignal);if(sig&&(player?E.blink(g):g.worldT%0.8<.4)){ctx.fillStyle="#ffad27";const y=sig>0?ww*.25:-ww*.49;ctx.fillRect(-l*.5,y,l*.1,ww*.25);ctx.fillRect(l*.39,y,l*.1,ww*.25);}
    if(player){ctx.fillStyle="#1769bc";ctx.fillRect(-z*.5,-z*.55,z,z*1.1);ctx.font="bold "+Math.max(8,z*1.1)+"px system-ui";ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("L",0,0);}ctx.restore();
   }
-  for(const n of g.traffic){const p=E.npcPoint(n);if(visible(p.x,p.y,14))car(p.x,p.y,E.direct(E.roads[n.road],n.dir).a,n.color,false,n);}
+  for(const n of g.traffic){const p=E.npcPoint(n);if(visible(p.x,p.y,14))car(p.x,p.y,E.npcHeading(n),n.color,false,n);}
   for(const n of E.tramsNear(camera,sight+20))if(visible(n.x,n.y,16))car(n.x,n.y,n.a,"#e6a74e",false,{...n,line:E.tramLines[n.line].name});
   function pedestrian(p,color){if(!visible(p.x,p.y,2))return;const [x,y]=P(p.x,p.y);ctx.save();ctx.translate(x,y);ctx.rotate(p.a||0);ctx.fillStyle="#b6c3c7";const stride=p.walking?Math.sin(g.worldT*8)*.24*z:0;ctx.fillRect(-z*.23,-z*.22,.23*z,.26*z+stride);ctx.fillRect(.03*z,-z*.04,.23*z,.26*z-stride);ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,Math.max(2.8,z*.28),0,Math.PI*2);ctx.fill();ctx.strokeStyle="#e6e9df";ctx.lineWidth=.9;ctx.stroke();ctx.fillStyle="#dbac82";ctx.beginPath();ctx.arc(0,-.32*z,Math.max(1.4,z*.15),0,Math.PI*2);ctx.fill();ctx.restore();}
   for(const p of E.walkersNear(camera,sight+15))pedestrian(p,"#7896ba");
