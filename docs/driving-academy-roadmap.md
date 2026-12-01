@@ -123,6 +123,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] GPS: graficzne strzałki SVG, metry do manewru i krótki opis zamiast znaków Unicode i długich nazw. Wspólny klasyfikator skrzyżowania dla nawigacji i oceny kierunkowskazu, brak kary za odcinki zwykłego łuku lub chwilowe przypisanie do bocznej drogi; rzeczywisty skręt potwierdzany po wjechaniu w odgałęzienie i zgodności kierunku. Zjazd z ronda wymaga prawego kierunkowskazu. Art. 22 ust. 5 PoRD: https://eli.gov.pl/api/acts/DU/2023/1047/text.html. 218492 asercji JS z zastępczym DOM/Canvas; rzeczywisty iPhone i publikacja do potwierdzenia.
 
+- [x] Odtworzono zgłoszenie iPhone: prosta jazda Drogą Regionalną 1 z domyślnego startu i przejazd 550 m przez trzy skrzyżowania powodował fałszywy kierunkowskaz dla 7 z 9 badanych pozycji. Stabilny zapis rzeczywistego kierunku wjazdu, ignorowanie krótkich rzutów na boczne odcinki i potwierdzenie fizycznej zmiany kierunku usuwają ten błąd. Test 9 pozycji, prawdziwy E.step i E.locate, oraz pozostałe regresje (218511 asercji z zastępczym DOM/Canvas). Mobilny GPS: top 25 px zamiast 48, strzałka 28 px zamiast 42, mniejszy tekst i bez powtórzenia dystansu przy jeździe prosto. Rzeczywisty iPhone i Expo wymagają potwierdzenia.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.

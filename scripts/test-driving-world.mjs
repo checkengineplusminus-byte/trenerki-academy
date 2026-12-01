@@ -1235,3 +1235,16 @@ console.log("PASS: share outside driving controls, single available mission, liv
  pointer(gas,"pointerup",203);E.step=original;
 }
 console.log("PASS: document-level contact release, cancellation, map input isolation and short tap after normal capture loss.");
+
+// Reported iPhone case: travel straight on Droga Regionalna 1 from the default spawn.
+// All tested positions were valid lane positions, including actual spawn x=14002.25.
+{
+ for(const x of [14001,14001.75,14002.25,14002.8,14003.2,14003.8,14004.2,14004.4,13997.75]){
+  const g=E.fresh(B);g.x=x;g.v=8;
+  for(let i=0;i<3000&&g.dist<550&&!g.done;i++)E.step(g,{gas:true},.025,false);
+  assert.ok(g.dist>=550,"straight regression must cross three junctions");
+  assert.ok(!g.events.some(z=>z.msg?.includes("kierunkowskazu")),"false signal fault on straight path x="+x);
+ }
+ assert.ok(html.includes("top:25px;left:50%")&&html.includes(".gps-arrow{width:28px;height:28px;flex-basis:28px}"));
+}
+console.log("PASS: reproduced straight-drive complaint at the real spawn and adjacent lane offsets; compact mobile GPS.");

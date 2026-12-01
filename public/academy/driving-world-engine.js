@@ -848,21 +848,39 @@ function worldEngine(){
  }
  // A nearest-segment switch inside an intersection is not proof of turning.
  // Confirm the new branch only once the vehicle is moving along it, beyond the overlap.
- function playerJunctionManeuver(g,old,cur){
-  if(!cur||g.v<0){g.pendingTurn=null;return null;}
-  const q=direct(cur.r,cur.dir);
-  if(old&&old.r!==cur.r){
-   const from=direct(old.r,old.dir),kind=junctionManeuver(from,q);
-   g.pendingTurn=null;
-   if(!old.r.station&&!cur.r.station&&["left","right","exit"].includes(kind)&&g.turnNode!==q.from.id){
-    g.pendingTurn={road:cur.r.id,dir:cur.dir,node:q.from.id,kind,fromRoad:old.r.id,fromDir:old.dir,fromD:old.dir===1?old.u:old.r.len-old.u,signal:g.signal,age:signalAge(g)};
+ function playerJunctionManeuver(g,old,cur,previousHeading=g.a){
+  if(!cur||g.v<0){g.pendingTurn=null;g.turnApproach=null;return null;}
+  const q=direct(cur.r,cur.dir),prior=old&&direct(old.r,old.dir);
+  // Remember a genuine incoming approach while the vehicle is aligned to it.
+  // Perpendicular projections in the overlapping junction polygon must never
+  // replace the incoming direction, even if they are the nearest centreline.
+  if(prior){
+   const fromD=old.dir===1?old.u:old.r.len-old.u,left=prior.r.len-fromD;
+   if(left>=-1&&left<=35&&Math.abs(ang(previousHeading-prior.a))<=.30){
+    const saved=g.turnApproach;
+    if(!saved||saved.node!==prior.to.id||saved.road===prior.r.id){
+     g.turnApproach={road:prior.r.id,dir:prior.dir,node:prior.to.id,fromD,heading:saved?.node===prior.to.id&&saved.road===prior.r.id?saved.heading:previousHeading,signal:g.signal,age:signalAge(g)};
+    }
    }
   }
-  const p=g.pendingTurn;if(!p)return null;
-  if(p.road!==cur.r.id||p.dir!==cur.dir){g.pendingTurn=null;return null;}
+  const incoming=g.turnApproach;if(!incoming){g.pendingTurn=null;return null;}
+  if(q.from.id!==incoming.node){
+   if(q.to.id!==incoming.node){g.pendingTurn=null;g.turnApproach=null;}
+   return null;
+  }
+  const from=direct(roads[incoming.road],incoming.dir),kind=junctionManeuver(from,q);
   const entry=cur.dir===1?cur.u:cur.r.len-cur.u,threshold=Math.min(7,cur.r.len*.65);
-  if(entry<threshold||Math.abs(ang(g.a-q.a))>.40||g.v<.15)return null;
-  g.pendingTurn=null;g.turnNode=p.node;
+  if(!["left","right","exit"].includes(kind)){
+   g.pendingTurn=null;if(entry>=threshold){g.turnApproach=null;}return null;
+  }
+  if(from.r.station||q.r.station||g.turnNode===q.from.id){g.pendingTurn=null;g.turnApproach=null;return null;}
+  if(!g.pendingTurn||g.pendingTurn.road!==cur.r.id||g.pendingTurn.dir!==cur.dir){
+   g.pendingTurn={road:cur.r.id,dir:cur.dir,node:incoming.node,kind,fromRoad:incoming.road,fromDir:incoming.dir,fromD:incoming.fromD,signal:g.signal,age:signalAge(g)};
+  }
+  // Require a changed physical heading, not merely a different road ID.
+  // Roundabout exits require a right signal even when the branch is tangent.
+  if(entry<threshold||Math.abs(ang(g.a-q.a))>.30||g.v<.15||kind!=="exit"&&Math.abs(ang(g.a-incoming.heading))<.35)return null;
+  const p=g.pendingTurn;g.pendingTurn=null;g.turnApproach=null;g.turnNode=p.node;
   return {...p,required:p.kind==="left"?-1:1};
  }
  function gpsLeg(r,dir,start,end){return {road:r.id,dir,start,end,meters:Math.max(0,end-start)};}
@@ -1920,7 +1938,7 @@ function worldEngine(){
      else if(junction==="right"||junction==="priority")fault(g,25,junction==="right"?"Nieustąpienie pierwszeństwa pojazdowi z prawej strony (art. 25 PoRD)":"Nieustąpienie pierwszeństwa na skrzyżowaniu");
     }
    }else g.approach=null;
-   const maneuver=playerJunctionManeuver(g,old,cur);
+   const maneuver=playerJunctionManeuver(g,old,cur,oa);
    if(maneuver){
     if(maneuver.signal!==maneuver.required||maneuver.age<.6)fault(g,5,"Brak odpowiednio wczesnego kierunkowskazu");
     // Priority is assessed against the actual committed left turn, not a transient projection.
@@ -1929,7 +1947,7 @@ function worldEngine(){
    for(const c of nearby(g,30)){if(c.r!==r)continue;const p=ped(c,g.worldT);if((p.crossing||p.entering)&&Math.hypot(g.x-c.x,g.y-c.y)<5&&Math.abs(g.v)>.3&&g.pedFlag!==c.id){fault(g,40,"Nieustąpienie pieszemu");g.pedFlag=c.id;}if(Math.hypot(g.x-c.x,g.y-c.y)>12&&g.pedFlag===c.id)g.pedFlag=null;}
   }
   assessP4(g,{x:ox,y:oy,a:oa},old,cur);
-  if(!cur){g.pendingTurn=null;g.follow=null;g.followWarning="";g.passDanger="";}
+  if(!cur){g.pendingTurn=null;g.turnApproach=null;g.follow=null;g.followWarning="";g.passDanger="";}
   for(const hazard of hazardsNear(g.x,g.y,45)){
    const distance=Math.hypot(g.x-hazard.x,g.y-hazard.y);
    if(hazard.type==="bump"&&distance<2.2&&Math.abs(g.v)*3.6>20&&g.hazardSeen!==hazard.id){fault(g,10,"Za szybki przejazd przez próg zwalniający");g.v*=.55;g.hazardSeen=hazard.id;}

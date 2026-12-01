@@ -130,7 +130,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 .stage>.gps-hud{z-index:3}
 @media(pointer:coarse),(max-width:759px){.stage>.gps-hud{top:48px;left:50%;right:auto;max-width:88%;min-width:min(190px,65%);background:#102b39f5;box-shadow:0 2px 8px #0007}.gps-arrow{font-size:30px}}
 .stage>.gps-hud{align-items:center;gap:8px;z-index:4;min-width:0;width:max-content;max-width:80%;padding:5px 10px;background:#102b39f5;color:#fff}.gps-arrow{display:grid;place-items:center;width:48px;height:48px;flex:0 0 48px;color:#7eeaff}.gps-arrow svg{display:block;width:100%;height:100%;overflow:visible}.gps-text strong{font-size:21px;line-height:1.12;white-space:nowrap}.gps-text small{font-size:11px;line-height:1.25}
-@media(pointer:coarse),(max-width:759px){.stage>.gps-hud{top:48px;left:50%;transform:translateX(-50%);min-width:0;max-width:85%;padding:4px 8px}.gps-arrow{width:42px;height:42px;flex-basis:42px}.gps-text strong{font-size:19px}}
+@media(pointer:coarse),(max-width:759px){.stage>.gps-hud{top:25px;left:50%;transform:translateX(-50%);min-width:0;max-width:75%;padding:3px 6px;gap:4px;border-radius:7px}.gps-arrow{width:28px;height:28px;flex-basis:28px}.gps-text strong{font-size:15px;line-height:1.1}.gps-text small{font-size:9px;line-height:1.15}.gps-hud[data-kind="straight"] .gps-text small{display:none}}
 </style></head><body><div id="game">
 <div class="bar"><select id="category" aria-label="Kategoria prawa jazdy"></select><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie">Zoom 2/3</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div><div id="vehicle-info" aria-live="polite"></div>
 <div class="stage"><div class="map-surface"><canvas id="map" aria-label="Autorska mapa 2.5D z dwukierunkowym ruchem"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
@@ -145,7 +145,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint" hidden>PC: ↑ gaz, ↓ cofanie, ←/→ kierowanie, puść gaz – hamulec, spacja – ręczny, M mapa, Z/X kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
-<script src="./driving-world-engine.js?v=20261201-true-turn-gps"></script>
+<script src="./driving-world-engine.js?v=20261201-stable-approach-gps"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -198,7 +198,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  function gpsUpdateUI(){
   const active=!!gpsDestination;$("gps-hud").hidden=!active;$("map-cancel").disabled=!active;$("map-go").disabled=!gpsRoute;
   if(!active){$("gps-feedback").textContent="Wybierz cel na mapie.";return;}
-  const guide=gpsGuide;
+  const guide=gpsGuide;$("gps-hud").dataset.kind=guide?.kind||"pending";$("gps-hud").setAttribute("aria-label",guide?(gpsInstructions[guide.kind]+" "+gpsDistance(guide.distance)):"Przeliczanie trasy");
   drawGpsArrow(guide?.kind);
   $("gps-instruction").textContent=guide?(guide.kind==="arrival"?"Cel":gpsDistance(guide.distance)):"Przeliczanie…";
   $("gps-distance").textContent=guide?(guide.kind==="arrival"?(gpsDestination.station?"Zatrzymaj się przy dystrybutorze.":"Jesteś na miejscu."):gpsInstructions[guide.kind]+" · Do celu "+gpsDistance(guide.remaining)):"Wróć na jezdnię";
