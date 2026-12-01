@@ -48,7 +48,7 @@ export function withScenarioInvoiceLink(state,rawScenario,docId,invoiceId){
  if(!matchesSource(invoice,doc,scenario))throw new Error('Dokument musi być wystawiony, z właściwym rodzajem, datą oraz kwotą BRUTTO równą modelowemu dowodowi Dxx. Nie dobieramy tu automatycznie VAT.');
  const previous=validateLinkState(state,scenario);
  const oldId=previous[docId];
- if(oldId&&oldId!==invoiceId&&livePostings(state).some(j=>j.source_id===oldId||declaresDoc(j,docId)))
+ if(oldId&&oldId!==invoiceId&&livePostings(state).some(j=>j.source_id===oldId||j.source_id===docId||declaresDoc(j,docId)))
   throw new Error('Poprzednia faktura ma aktywny dekret. Wykonaj storno przed zmianą powiązania Dxx.');
  if(Object.entries(previous).some(([other,id])=>other!==docId&&id===invoiceId))
   throw new Error('Jedna faktura nie może być źródłem dwóch różnych dowodów Dxx.');
@@ -74,7 +74,7 @@ function modelLines(scenario,doc){
 function advanceEvidence(state,scenario,doc){
  if(!preliminaryModel(scenario)||doc.id!=='D13'||doc.kind!=='sale')return true;
  const finalLines=modelLines(scenario,doc);
- if(finalLines.some(l=>!['201','700','840'].includes(l.account)))return false;
+ if(finalLines.some(l=>!['201','700','840'].includes(l.account)||(l.account==='700'&&l.debit!==0)||(l.account==='840'&&l.credit!==0)))return false;
  const revenue=finalLines.filter(l=>l.account==='700').reduce((sum,l)=>sum+l.credit-l.debit,0);
  if(!Number.isSafeInteger(revenue)||revenue!==doc.amount_pln*100)return false;
  const used=finalLines.filter(l=>l.account==='840').reduce((sum,l)=>sum+l.debit-l.credit,0);
