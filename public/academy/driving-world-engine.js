@@ -1536,7 +1536,7 @@ function worldEngine(){
   }
   npcCollisionStep(g,actors);
  }
- function advanceWorld(g,dt){dt=clamp(dt,0,.25);g.worldT=(Number.isFinite(g.worldT)?g.worldT:g.t||0)+dt;tickSignal(g,dt);traffic(g,dt);}
+ function advanceWorld(g,dt){dt=clamp(dt,0,.25);g.worldT=(Number.isFinite(g.worldT)?g.worldT:g.t||0)+dt;tickSignal(g,dt);traffic(g,dt);tickAccident(g,dt);}
  function playerPass(g,cur,dt){
   const r=cur.r,dir=cur.dir,d=dir===1?cur.u:r.len-cur.u,side=cur.side*dir,onLeft=side<-.45,actors=localActors(g).filter(o=>o.id!=="player"),p={x:g.x,y:g.y};
   g.passWarning="";g.passDanger="";
@@ -1632,8 +1632,63 @@ function worldEngine(){
    if(ahead<=Math.max(25,Math.abs(g.v)*3)&&Math.abs(cur.side)<cur.r.width*.5)g.markingWarning=ahead>0?"Za "+Math.ceil(ahead)+" m P-4 — pozostań na swoim pasie.":"P-4 — pozostań na swoim pasie.";
   }
  }
+
+ // Original training questions based on gov.pl/poradnikbezpieczenstwa/pierwsza-pomoc
+ // and gov.pl/web/zdrowie/sposob-udzielania-pierwszej-pomocy-w-wybranych-naglych-wypadkach.
+ const aidBank=[
+ ["Co sprawdzasz przed podejściem do ofiary wypadku?",["Czy miejsce i podejście są bezpieczne","Czy pojazd można uruchomić","Czy kierowca ma dokumenty"],"Najpierw bezpieczeństwo własne i poszkodowanego."],
+ ["Jaki numer alarmowy służy do wezwania pomocy przy wypadku drogowym?",["112","118","911"],"112 umożliwia wezwanie właściwych służb w Polsce."],
+ ["Jak przekazać zgłoszenie wypadku operatorowi 112?",["Podaj miejsce, rodzaj zdarzenia, liczbę i stan rannych; odpowiadaj na pytania","Podaj tylko markę samochodu","Rozłącz się bez podania miejsca"],"Dokładna lokalizacja i stan poszkodowanych pomagają wysłać pomoc."],
+ ["Jak sprawdzić reakcję osoby nieprzytomnej?",["Zwróć się do niej i delikatnie dotknij ramienia","Podaj jej napój","Pozostaw ją bez sprawdzania"],"Oceń reakcję, następnie oddech i wezwij pomoc."],
+ ["Dorosły nie reaguje i nie oddycha prawidłowo. Co zrobić?",["Wezwać pomoc, rozpocząć RKO i użyć AED, gdy dostępne","Czekać bez działania","Posadzić go w samochodzie"],"Nieprawidłowy oddech u osoby nieprzytomnej wymaga RKO."],
+ ["Jakie tempo uciśnięć klatki piersiowej stosuje się w RKO dorosłego?",["100–120 na minutę","30–40 na minutę","180–200 na minutę"],"Zalecane tempo to 100–120 uciśnięć na minutę."],
+ ["Jaki jest stosunek uciśnięć do oddechów w standardowej RKO dorosłego?",["30:2","5:1","10:5"],"Jeśli wykonujesz oddechy ratownicze, stosuj 30:2; jeśli nie możesz, wykonuj ciągłe uciśnięcia."],
+ ["Jak postąpić z dostępnym AED?",["Włączyć urządzenie i wykonywać jego polecenia","Czekać wyłącznie na lekarza","Wyłączyć urządzenie po pierwszym komunikacie"],"AED prowadzi ratownika głosowo; nie dotykaj poszkodowanego podczas analizy i wyładowania."],
+ ["Co zrobić przy silnym krwawieniu z rany, bez wbitego przedmiotu?",["Bezpośrednio uciskać ranę opatrunkiem lub czystą tkaniną","Zostawić ranę bez ucisku","Polecić poszkodowanemu chodzenie"],"Szybki bezpośredni ucisk pomaga ograniczyć utratę krwi."],
+ ["W ranie tkwi duży przedmiot. Jak postąpić?",["Nie wyjmować go; ustabilizować i wezwać pomoc","Natychmiast go wyciągnąć","Wcisnąć go głębiej"],"Usunięcie przedmiotu może nasilić krwawienie."],
+ ["Podejrzewasz uraz kręgosłupa, poszkodowany oddycha i miejsce jest bezpieczne. Co zrobić?",["Ograniczyć przemieszczanie, monitorować oddech i czekać na ratowników","Posadzić go na siłę","Poprosić o szybki spacer"],"Nie przemieszczaj bez konieczności; drożność dróg oddechowych i bezpieczeństwo mają pierwszeństwo."],
+ ["Jak pomóc rannemu, który marznie podczas oczekiwania na ratowników?",["Okryć go i monitorować stan","Zostawić na zimnie","Nakazać intensywny wysiłek"],"Ochrona przed wychłodzeniem jest ważna po urazie."],
+ ["Co zrobić, jeżeli stan poszkodowanego zmienia się przed przyjazdem pomocy?",["Ponownie ocenić reakcję i oddech oraz stosować instrukcje dyspozytora","Przerwać obserwację","Odjechać z miejsca wypadku"],"Regularnie sprawdzaj stan i reaguj na pogorszenie."],
+ ["Jak zorganizować pomoc świadków wypadku?",["Wskazać konkretną osobę do wezwania 112 lub przyniesienia AED","Krzyczeć bez wskazania zadania i odejść","Zabronić wszystkim pomagać"],"Konkretny przydział zadań ogranicza nieporozumienia."],
+ ["Kiedy wolno przemieścić rannego mimo podejrzenia urazu?",["Gdy jest to konieczne dla bezpieczeństwa lub ratowania życia","Zawsze dla wygody ruchu","Tylko po zrobieniu zdjęcia"],"Bez konieczności nie przemieszczaj rannego; bezpośrednie zagrożenie lub RKO mogą wymagać działania."]
+ ];
+ function accidentActive(g){return !!g.accident&&["arrival","quiz","departure"].includes(g.accident.phase);}
+ function startAccident(g,safe,random=Math.random){
+  if(accidentActive(g)||g.done)return false;
+  const previous=new Set(g.aidPrevious||[]),pool=aidBank.map((_,i)=>i).filter(i=>!previous.has(i)),ids=[];
+  for(let i=0;i<3;i++)ids.push(pool.splice(Math.min(pool.length-1,Math.floor(random()*pool.length)),1)[0]);
+  const orders=ids.map(()=>{const a=[0,1,2];for(let i=2;i>0;i--){const j=Math.min(i,Math.floor(random()*(i+1)));[a[i],a[j]]=[a[j],a[i]];}return a;});
+  g.aidPrevious=ids.slice();g.accident={phase:"arrival",elapsed:0,ids,orders,index:0,safe:{x:safe.x,y:safe.y,a:safe.a},x:g.x,y:g.y,a:g.a};
+  g.v=0;g.braking=true;g.events.push({msg:"Kolizja — zabezpiecz miejsce. Symulacja wezwania 112 i pierwszej pomocy.",t:g.t});return true;
+ }
+ function accidentQuestion(g){const a=g.accident;if(a?.phase!=="quiz")return null;const q=aidBank[a.ids[a.index]];return {text:q[0],options:a.orders[a.index].map(i=>q[1][i]),number:a.index+1};}
+ function answerAccident(g,choice){
+  const a=g.accident;if(a?.phase!=="quiz"||!Number.isInteger(choice)||choice<0||choice>2)return false;
+  const q=aidBank[a.ids[a.index]];
+  if(a.orders[a.index][choice]!==0){a.phase="failed";a.feedback=q[2];g.done=true;g.v=0;g.events.push({msg:"Pierwsza pomoc: "+q[2],t:g.t});return false;}
+  a.index++;if(a.index===3){a.phase="departure";a.elapsed=0;}return true;
+ }
+ function tickAccident(g,dt){
+  const a=g.accident;if(!accidentActive(g))return;g.v=0;a.elapsed+=dt;
+  if(a.phase==="arrival"&&a.elapsed>=4){a.phase="quiz";a.elapsed=0;}
+  if(a.phase==="departure"&&a.elapsed>=5){
+   // Training handover: release the vehicle only after the scene is clear.
+   const r=locate(a.safe.x,a.safe.y,a.safe.a,50);
+   const p=r?lane(r.r,r.dir,clamp((r.dir===1?r.u:r.r.len-r.u)-12,8,r.r.len-8)):a.safe;
+   const clear=locate(p.x,p.y,a.safe.a)&&!parkedNear(p.x,p.y,10).some(o=>Math.hypot(o.x-p.x,o.y-p.y)<7)&&!g.traffic.some(n=>Math.hypot(npcPoint(n).x-p.x,npcPoint(n).y-p.y)<8);
+   if(!clear){a.phase="clearing";g.done=true;a.feedback="Nie ma bezpiecznego miejsca do wznowienia jazdy. Rozpocznij przejazd ponownie.";return;}
+   g.x=p.x;g.y=p.y;g.a=a.safe.a;g.accident=null;g.events.push({msg:"Ratownicy przejęli pacjenta. Służby zakończyły działania. Możesz kontynuować jazdę.",t:g.t});
+  }
+ }
+ function accidentVehicles(g){const a=g.accident;if(!accidentActive(g))return [];const f=Math.cos(a.a),s=Math.sin(a.a),out=[];
+  for(let i=0;i<3;i++){const info=rescueServices[i],progress=a.phase==="arrival"?clamp((a.elapsed-i*.6)/2.8,0,1):1,departure=a.phase==="departure"?clamp((a.elapsed-i*.4)/3.5,0,1):0;if(progress<=0||departure>=1)continue;
+   const longitudinal=-13-i*8-(1-progress)*45-departure*60,side=5;
+   out.push({n:{kind:"emergency",service:i,color:info.color,v:progress<1||departure>0?8:0},p:{x:a.x+f*longitudinal-s*side,y:a.y+s*longitudinal+f*side,a:a.a}});
+  }return out;
+ }
+
  function step(g,k,dt,withTraffic=true){
-  if(g.done)return;dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt);
+  if(g.done)return;if(accidentActive(g)){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt);
   const travel=Math.min(Math.abs(g.v)*dt,F.available(g))*Math.sign(g.v);g.x+=Math.cos(g.a)*travel;g.y+=Math.sin(g.a)*travel;
   let cur=locate(g.x,g.y,g.a);
   if(cur){const a=R.access(cur.r.tag,v,cur.r.oneway&&cur.dir===-1);if(a?.code&&(!old||old.r!==cur.r||cur.r.oneway&&cur.dir===-1)){if(g.blocked!==cur.r.id)fault(g,30,a.reason);g.blocked=cur.r.id;g.x=ox;g.y=oy;g.v=0;cur=old;}else g.blocked=null;}
@@ -1693,7 +1748,7 @@ function worldEngine(){
     if(Math.abs(newSide)>18&&g.railFlag===c.id)g.railFlag=null;
    }
    if(parkedNear(g.x,g.y,7).some(p=>hitActor(g,p,p.a,4.5,1.85))||g.traffic.some(n=>hitActor(g,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)))||trams.some(n=>hitActor(g,n,n.a,24,2.55))||nearby(g,15).some(c=>{const p=ped(c,g.worldT);return Math.hypot(p.x-g.x,p.y-g.y)<1.4;})||walkersNear(g,12).some(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.2)){
-    fault(g,100,"Kolizja — przejazd przerwany (bez rozstrzygania winy).");g.done=true;g.v=0;return;
+    startAccident(g,{x:ox,y:oy,a:oa});return;
    }
   }
   if(g.x<0||g.x>SIZE||g.y<0||g.y>SIZE){fault(g,100,"Opuszczenie mapy.");g.done=true;g.v=0;return;}
@@ -1707,7 +1762,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,cameraFollow,drivingOverview,orientedPoint,roadFace,signBoardView,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,cameraFollow,drivingOverview,orientedPoint,roadFace,signBoardView,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,accidentActive,startAccident,accidentQuestion,answerAccident,tickAccident,accidentVehicles,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
