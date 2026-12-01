@@ -376,19 +376,17 @@
     },
     "angielski-na-budowie": {
       "file": "angielski-na-budowie.webp",
-      "alt": "Plansza przedmiotowa. Kask roboczy oraz odbiór budynku.",
-      "iconBundle": 3,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "alt": "Pracownicy budowy omawiają rysunki techniczne przy stole z narzędziami i notatnikiem.",
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "norweski-na-budowie": {
       "file": "norweski-na-budowie.webp",
-      "alt": "Plansza przedmiotowa. Kask oraz szkielet dachu.",
-      "iconBundle": 3,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "alt": "Pracownicy w kaskach analizują plany drewnianego budynku na budowie w norweskim krajobrazie.",
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "niemiecki-na-budowie": {
       "file": "niemiecki-na-budowie.webp",
