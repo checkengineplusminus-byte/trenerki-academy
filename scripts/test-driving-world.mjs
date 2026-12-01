@@ -38,6 +38,23 @@ for(let i=0;i<queue.length;i++)for(const r of queue[i].edges){const n=r.A===queu
 assert.equal(visited.size,E.nodes.length,"whole authored graph should be connected");
 assert.equal(E.R.speedLimit({highway:"motorway"},E.vehicle(B)),140);
 assert.equal(E.R.speedLimit({highway:"motorway"},E.vehicle(C)),80);
+const city70={highway:"residential",training_zone:"urban",maxspeed:"70"},rural={highway:"secondary",training_zone:"rural"};
+const T=E.R.vehicles.findIndex(v=>v.cat==="T"&&!v.trailer);
+assert.ok(T>=0);
+for(const v of E.R.vehicles){
+ assert.ok(v.icon&&v.length>0);
+ assert.equal(E.R.speedLimit({highway:"living_street",training_zone:"urban",maxspeed:"70"},v),20);
+ if(v.type==="hgv"){assert.equal(E.R.speedLimit(city70,v),50);assert.equal(E.R.speedLimit(rural,v),70);}
+ if(v.cat==="AM"){assert.equal(v.top,45);assert.equal(E.R.speedLimit(city70,v),45);assert.ok(E.R.access({highway:"motorway"},v).code);}
+ if(v.type==="agricultural"){assert.equal(E.R.speedLimit(city70,v),40);assert.equal(E.R.speedLimit(rural,v),40);}
+}
+assert.equal(E.R.speedLimit(city70,E.vehicle(B)),70);
+assert.equal(E.R.speedLimit({...city70,"maxspeed:backward":"30"},E.vehicle(B),true),30);
+for(const index of E.R.vehicles.map((v,i)=>v.cat==="AM"?i:-1).filter(i=>i>=0)){
+ const a=E.fresh(index);a.v=44.99/3.6;a.gasReady=true;a.gasHeld=false;
+ for(let i=0;i<20;i++)E.step(a,{gas:true},.025,false);
+ assert.ok(a.v*3.6<=45+1e-8,"AM construction cap also in manual gas mode");
+}
 assert.ok(E.R.access({highway:"motorway"},E.vehicle(AM)).code);
 assert.ok(E.R.access({hgv:"no",highway:"residential"},E.vehicle(C)).code);
 assert.ok(!E.locate(E.fresh(AM,false,"highway").x,E.fresh(AM,false,"highway").y,-Math.PI/2).r.motorway);
@@ -1016,7 +1033,7 @@ console.log("PASS: authored road graph, opposite lanes, free steering, category 
 const posted=[],messageHandlers={},documentHandlers={},elements=new Map(),controls=[];
 const canvasStats={fills:0,images:0,textures:[],labels:[]};
 const canvasContext=new Proxy({createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)};},putImageData(img){canvasStats.textures.push(img);},drawImage(){canvasStats.images++;},fill(){canvasStats.fills++;},fillText(t){canvasStats.labels.push(String(t));}},{get(o,k){return o[k]??(()=>{})},set(o,k,v){o[k]=v;return true}});
-function element(id){return {id,value:"",textContent:"",innerHTML:"",hidden:false,disabled:false,style:{},dataset:{},classList:{toggle(){},add(){},remove(){}},append(){},replaceChildren(){},setAttribute(){},handlers:{},addEventListener(type,fn){this.handlers[type]=fn;},setPointerCapture(){},blur(){},getContext(){return canvasContext},getBoundingClientRect(){return {width:390,height:510}}};}
+function element(id){return {id,value:"",textContent:"",innerHTML:"",hidden:false,disabled:false,style:{},dataset:{},classList:{toggle(){},add(){},remove(){}},children:[],append(...c){this.children.push(...c);},replaceChildren(...c){this.children=c;},setAttribute(){},handlers:{},addEventListener(type,fn){this.handlers[type]=fn;},setPointerCapture(){},blur(){},getContext(){return canvasContext},getBoundingClientRect(){return {width:390,height:510}}};}
 const doc={getElementById(id){if(!elements.has(id))elements.set(id,element(id));return elements.get(id)},createElement(){return element("")},addEventListener(type,fn){documentHandlers[type]=fn;},querySelectorAll(){return controls}};
 for(const k of ["gas","left","right","brake","reverse","handbrake"]){const b=element(k);b.dataset.key=k;controls.push(b);}for(const d of [-1,1]){const b=element("sig"+d);b.dataset.signal=String(d);controls.push(b);}
 const parent={postMessage(m,origin){posted.push(m)}},win={parent,PointerEvent:function(){},addEventListener(type,fn){messageHandlers[type]=fn}};
@@ -1138,3 +1155,15 @@ assert.equal(doc.getElementById("map-state").hidden,true);
 }
 console.log("PASS: actual Canvas draw uses STOP artwork and signal lenses only on front; reverse and side never draw front graphics.");
 console.log("PASS: soft light texture reuse, real time for visual actors, FPS display, frame camera and cached scenery, account handshake, save and one-time share bonus.");
+
+// Exercise each native selection handler and the actual canvas frame for every vehicle.
+{
+ const select=doc.getElementById("vehicle");assert.equal(select.children.length,E.R.vehicles.length);
+ for(const [i,v] of E.R.vehicles.entries()){
+  assert.ok(select.children[i].textContent.includes(v.icon));select.value=String(i);select.onchange();
+  const s=posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot;
+  assert.equal(s.vehicle,i);assert.equal(s.game.index,i);assert.equal(select.value,String(i));assert.ok(doc.getElementById("vehicle-info").textContent.includes(v.label));
+  const before=canvasStats.fills;nextFrame(3000+i*40);assert.ok(canvasStats.fills>before);assert.equal(doc.getElementById("map-state").hidden,true);
+ }
+}
+console.log("PASS: all category selections, persisted indices, legal limits and category-specific Canvas drawing.");

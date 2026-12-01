@@ -98,8 +98,8 @@ function rules(){
  ["B1","Czterokołowiec","quad",.55,1.5,1.6,80,false],["B","Samochód osobowy","motorcar",1.8,1.9,1.55,170,false],["B+E","Osobowy z przyczepą","motorcar",4.5,2.1,2.4,120,true],
  ["C1","Ciężarówka 7,5 t","hgv",7.5,2.45,3.3,100,false],["C1+E","Ciężarówka z przyczepą 12 t","hgv",12,2.55,3.5,100,true],["C","Ciężarówka 18 t","hgv",18,2.55,3.8,100,false],["C+E","Zestaw 40 t","hgv",40,2.55,4,100,true],
  ["D1","Minibus","bus",5,2.2,3,110,false],["D1+E","Minibus z przyczepą","bus",6.5,2.2,3,100,true],["D","Autobus","bus",18,2.55,3.5,110,false],["D+E","Autobus z przyczepą","bus",20,2.55,3.5,100,true],
- ["T","Ciągnik z przyczepą","agricultural",12,2.5,3,50,true]
- ].map(([cat,label,type,mass,width,height,top,trailer])=>({cat,label,type,mass,width,height,top,trailer}));
+ ["T","Ciągnik z przyczepą","agricultural",12,2.5,3,50,true],["T","Ciągnik rolniczy","agricultural",6,2.4,2.9,40,false]
+ ].map(([cat,label,type,mass,width,height,top,trailer])=>({cat,label,type,mass,width,height,top,trailer,icon:({moped:"🛵",motorcycle:"🏍️",quad:"🛞",motorcar:"🚗",hgv:"🚚",bus:"🚌",agricultural:"🚜"})[type],length:({moped:2,motorcycle:2.2,quad:2.5,motorcar:4.6,hgv:8,bus:8,agricultural:4.6})[type]+(trailer?({motorcar:3.4,hgv:5,bus:4,agricultural:4.4})[type]||0:0)}));
  const num=v=>/^\d+(\.\d+)?(?:\s*(?:km\/h|t|m))?$/.test(String(v??"").trim())?parseFloat(v):null;
  function roadType(t){if(t.highway==="motorway"||t.highway==="motorway_link")return "motorway";if(/^S\d/.test(t.ref||"")&&["trunk","trunk_link","primary"].includes(t.highway)||t["zone:traffic"]==="PL:expressway")return "expressway";return "ordinary";}
  function access(t,v,rev=false){
@@ -125,6 +125,7 @@ function rules(){
   const light=["motorcar","motorcycle"].includes(v.type)&&!v.trailer;
   let limit=living?20:type==="motorway"?(light?140:80):type==="expressway"?(light?(divided?120:100):80):urban?50:rural?(light?(divided?100:90):(divided?80:70)):null;
   if(type==="expressway"&&light&&!divided&&t.training_single!=="yes"&&t.dual_carriageway!=="no"&&posted===null)return null;
+  if(living)return Math.min(20,posted??20);
   if(posted!==null){
    if(light)limit=limit===null||urban?posted:Math.min(limit,posted);
    else if(limit!==null)limit=Math.min(limit,posted);
@@ -988,7 +989,7 @@ function worldEngine(){
  }
  // Distances are metres between bumpers, not between vehicle centres.
  // The player's length matches the current rendered training vehicle footprint.
- function playerLength(g){const v=vehicle(g.index);return ["hgv","bus"].includes(v.type)?8:["moped","motorcycle"].includes(v.type)?2.8:4.6;}
+ function playerLength(g){return vehicle(g.index).length;}
  // Distance along the ring, across several short chords, not across the island.
  function ringNext(node){const r=node.edges.find(r=>r.feature.roundabout&&r.A===node);return r?direct(r,1):null;}
  function ringDistance(node,o,backward=false){
@@ -1765,7 +1766,7 @@ function worldEngine(){
   g.policeStop=null;g.events.push({msg:"Kontrola zakończona. Możesz kontynuować jazdę.",t:g.t});return true;
  }
  function step(g,k,dt,withTraffic=true){
-  if(g.done)return;if(accidentActive(g)||policeHold(g)){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt,old?R.speedLimit(old.r.tag,v):null);
+  if(g.done)return;if(accidentActive(g)||policeHold(g)){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt,old?R.speedLimit(old.r.tag,v,old.dir===-1):null);
   const travel=Math.min(Math.abs(g.v)*dt,F.available(g))*Math.sign(g.v);g.x+=Math.cos(g.a)*travel;g.y+=Math.sin(g.a)*travel;
   let cur=locate(g.x,g.y,g.a);
   if(cur){const a=R.access(cur.r.tag,v,cur.r.oneway&&cur.dir===-1);if(a?.code&&(!old||old.r!==cur.r||cur.r.oneway&&cur.dir===-1)){if(g.blocked!==cur.r.id)fault(g,30,a.reason);g.blocked=cur.r.id;g.x=ox;g.y=oy;g.v=0;cur=old;}else g.blocked=null;}
@@ -1773,7 +1774,7 @@ function worldEngine(){
   if(!cur&&Math.abs(travel)>1e-7&&g.x>=0&&g.x<=SIZE&&g.y>=0&&g.y<=SIZE&&landAt(g.x,g.y)==="water"){fault(g,100,"Wjazd do wody — przejazd przerwany.");g.done=true;g.v=0;return;}
   const moved=Math.hypot(g.x-ox,g.y-oy);if(cur)F.advance(g,moved);else{g.fuel=Math.max(0,g.fuel-moved*g.consumption/100000);if(!g.off){fault(g,10,"Zjazd z jezdni");g.off=true;}g.v=clamp(g.v,-2,2);}
   if(cur){
-   g.off=false;const r=cur.r,dir=cur.dir,q=direct(r,dir),left=dir===1?r.len-cur.u:cur.u,kmh=Math.abs(g.v)*3.6,limit=R.speedLimit(r.tag,v);
+   g.off=false;const r=cur.r,dir=cur.dir,q=direct(r,dir),left=dir===1?r.len-cur.u:cur.u,kmh=Math.abs(g.v)*3.6,limit=R.speedLimit(r.tag,v,dir===-1);
    R.assess(g,kmh,limit,dt);if(withTraffic)enforceSpeed(g,old,cur,kmh,limit);
    playerPass(g,cur,dt);
    if(withTraffic)playerFollowing(g,cur,dt);else{g.follow=null;g.followWarning="";}
