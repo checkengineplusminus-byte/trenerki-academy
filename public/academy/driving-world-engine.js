@@ -893,7 +893,13 @@ function worldEngine(){
   else if(reverse&&g.v<=0)g.v=Math.max(-3.8,g.v-1.1*dt);
   else g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),3.5*grip*dt);
   if(Math.abs(g.v)<1e-8)g.v=0;
-  const turn=(k.right?1:0)-(k.left?1:0);if(Math.abs(g.v)>.04)g.a=ang(g.a+turn*Math.sign(g.v)*Math.min(1.05,Math.abs(g.v)*.32,6/Math.max(5,Math.abs(g.v)))*(g.handbrake?.55:1)*dt);
+  // Progressive steering: avoid a full steering impulse on the first key sample.
+  const turn=(k.right?1:0)-(k.left?1:0),prev=clamp(Number.isFinite(g.steering)?g.steering:0,-1,1);
+  const rate=turn===0?9:turn*prev<0?7:3.2;
+  g.steering=prev+clamp(turn-prev,-rate*dt,rate*dt);
+  const speed=Math.abs(g.v),yaw=Math.min(1.05,speed*.32,4.8/Math.max(5,speed));
+  if(speed>.04)g.a=ang(g.a+g.steering*Math.sign(g.v)*yaw*(g.handbrake?.55:1)*dt);
+  else g.steering=0;
  }
  const rescueServices=[{label:"POLICJA",color:"#3777b6",length:4.6,width:1.9,height:1.6},{label:"KARETKA",color:"#f4eee1",length:6,width:2.1,height:2.7},{label:"STRAŻ POŻARNA",color:"#c93239",length:8,width:2.45,height:3.2}];
  function rescueInfo(n){return rescueServices[n?.service]||rescueServices[0];}

@@ -900,7 +900,18 @@ console.log("PASS: connected bend oncoming traffic, conservative sight margin, b
  }
  console.log("PASS: P-4 finite swept tyre contacts, both directions, single incident, legal lane, stationary vehicle and HUD warning.");
 
-// Camera yaw follows the shortest arc without frame-rate-dependent easing.
+// Progressive steering: short press, held turn, speed sensitivity and centring.
+{
+ const make=()=>{const g=E.fresh(B);g.v=50/3.6;g.mode="keyboard";return g;};
+ const g=make(),a=g.a;E.step(g,{gas:true,right:true},.025,false);assert.ok(Math.abs(E.ang(g.a-a))<.001);
+ for(let i=0;i<3;i++)E.step(g,{gas:true,right:true},.025,false);
+ const tap=Math.abs(E.ang(g.a-a));assert.ok(tap>0&&tap<.015);
+ for(let i=0;i<8;i++)E.step(g,{gas:true},.025,false);assert.ok(Math.abs(g.steering)<1e-9);
+ const stable=g.a;E.step(g,{gas:true},.025,false);assert.ok(Math.abs(E.ang(g.a-stable))<1e-9);
+ const q=make(),b=q.a;for(let i=0;i<30;i++)E.step(q,{gas:true,right:true},.025,false);assert.ok(Math.abs(E.ang(q.a-b))>tap*5);
+ const left=make();E.step(left,{gas:true,left:true},.025,false);assert.ok(left.steering<0);
+}
+ // Camera yaw follows the shortest arc without frame-rate-dependent easing.
 {
  const start=E.cameraFollow(null,0,0,true),target=Math.PI/2;
  const run=(steps,dt)=>{let state=start;for(let i=0;i<steps;i++)state=E.cameraFollow(state,target,dt,true);return state;};
@@ -913,7 +924,7 @@ console.log("PASS: connected bend oncoming traffic, conservative sight margin, b
  state=E.cameraFollow(null,0,0,true);let previous=state.angle,maxDelta=0;
  for(let i=1;i<=240;i++){const target=E.ang(i<120?i/60:(240-i)/60);state=E.cameraFollow(state,target,1/60,true);const delta=E.ang(state.angle-previous);maxDelta=Math.max(maxDelta,Math.abs(delta));assert.ok(Number.isFinite(state.angle)&&Math.abs(delta)<.025);previous=state.angle;}
  assert.ok(maxDelta>0&&Math.abs(E.ang(state.angle))<.20);
- assert.ok(html.includes(".stage>.map-surface{grid-column:2;grid-row:1/4}")&&html.includes(".stage>.gps-hud{position:static;grid-column:1;grid-row:2"));
+ assert.ok(html.includes(".stage>.map-surface{position:absolute;inset:0;width:100%;height:100%}")&&html.includes(".left-panel .sign-panel{position:absolute;top:12px;right:12px")&&html.includes(".stage>.dash{position:absolute;inset:auto 12px 12px 12px"));
 }
 console.log("PASS: continuous mobile camera yaw, shortest angle, FPS invariance, direction reversal and desktop column markup.");
 // Camera projection is visual only; world coordinates, distances and physics stay unchanged.

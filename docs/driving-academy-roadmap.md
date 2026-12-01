@@ -82,6 +82,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] Mobilne przyciski lewo/prawo jawnie po prawej stronie; pytanie pierwszej pomocy dostępne natychmiast po kolizji, animacja przyjazdu służb równolegle, automatyczne miganie obu kierunkowskazów gracza na czas zdarzenia w 2D/2.5D oraz przyciskach HUD. 212442 asercji JS (zastępczy assert/DOM/Canvas); fizyczny telefon do potwierdzenia. Bez zmiany punktów, zapisu i pozostałych mechanizmów.
 
+- [x] Sterowanie progresywne PC/telefon: narastanie skrętu 3,2/s, centrowanie 9/s, niższa prędkość kątowa podczas szybkiej jazdy, zachowany pełny skręt przy małej prędkości. PC: pełna szerokość drogi, prędkościomierz i limit na dole, znaki u góry po prawej, ostrzeżenia u góry po lewej, GPS centralnie; układ przycisków mobilnych zachowany. Siedem tekstur świateł przygotowane jednorazowo, bez tworzenia kolejnych przy pierwszym pojawieniu się kierunkowskazów. 212448 asercji JS (zastępczy assert/DOM/Canvas); fizyczne urządzenia i Playwright do potwierdzenia. Bez zmian przepisów, mapy, punktów i kont.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.
