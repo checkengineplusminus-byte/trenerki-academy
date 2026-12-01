@@ -50,7 +50,8 @@ function checkSource(state,scenario,doc,period){
  const actualSigned=lines.filter(l=>l.account===settlement)
   .reduce((sum,l)=>sum+l.debit-l.credit,0);
  if(!Number.isSafeInteger(expectedSigned)||expectedSigned===0||
-   actualSigned!==(original.kind==='sale'?expectedSigned:-expectedSigned))
+   actualSigned!==(original.kind==='sale'?expectedSigned:-expectedSigned)||
+   lines.some(l=>l.account===settlement&&(original.kind==='sale'?l.debit>0:l.credit>0)))
   return {valid:false,code:'correction_model_settlement_amount_mismatch'};
  return {valid:true,original,invoice,lines};
 }
