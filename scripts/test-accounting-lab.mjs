@@ -2650,3 +2650,62 @@ test('S07: nowy rozrachunek nie bazuje na wcześniejszym powtórzonym ID',()=>{
  const onlyOne={...s,matches:[old]};
  assert.equal(withInvoiceBankMatch(onlyOne,{...old,id:'NEW'}).matches.length,2);
 });
+
+
+function bridgeIntegrityFixture(){
+ const manifest={id:'core-v3-firma-demo-2026-01-v1',month:'2026-01',
+  tax_model:'exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending',
+  documents:Array.from({length:36},(_,i)=>({id:'D'+String(i+1).padStart(2,'0'),date:i===15?'2026-01-02':'2026-01-01',
+   title:'Fikcyjny dokument '+(i+1),kind:i===10?'bank_in':i===12?'sale':i===15?'correction':'formal',
+   amount_pln:i===10?25:i===12?100:i===15?-10:0,fictional:true,source_verification:'training_only'}))};
+ manifest.documents[15].corrects_doc_id='D13';
+ const advance=[{account:'130',debit_cents:2500,credit_cents:0},{account:'840',debit_cents:0,credit_cents:2500}];
+ const sale=[{account:'201',debit_cents:10000,credit_cents:0},{account:'700',debit_cents:0,credit_cents:10000},
+  {account:'840',debit_cents:2500,credit_cents:0},{account:'201',debit_cents:0,credit_cents:2500}];
+ const correction=[{account:'700',debit_cents:1000,credit_cents:0},{account:'201',debit_cents:0,credit_cents:1000}];
+ manifest.journal_practice_v1={version:1,currency:'PLN',accounts:{130:'Bank',840:'Zaliczki',201:'Klienci',700:'Przychód'},
+  entries:Object.fromEntries(manifest.documents.map(d=>[d.id,{lines:d.id==='D11'?advance:d.id==='D13'?sale:d.id==='D16'?correction:[],explanation:'Fikcyjny wzorzec do testu jednostkowego.'}]))};
+ const invoice=invoiceTotals({id:'TEST-BRIDGE-SALE',kind:'sale',status:'issued',number:'CW/BRIDGE',date:'2026-01-01',
+  lines:[{label:'Usługa szkoleniowa',qty_milli:1000,unit_cents:10000,tax_code:'NP'}]});
+ let state={...EMPTY(),invoices:[invoice],bank:[{id:'D11',date:'2026-01-01',amount_cents:2500,description:'Fikcyjna zaliczka'}]};
+ state=withScenarioInvoiceLink(state,manifest,'D13',invoice.id);
+ for(const [id,kind,lines] of [['D11','bank_in',advance],['D13','sale',sale],['D16','correction',correction]]){
+  state=withScenarioAnswer(state,manifest,id,kind);state=withJournalAttempt(state,manifest,id,lines);
+ }
+ const bank=withScenarioBankPosting(state,manifest,'D11');
+ const posted=withScenarioInvoicePosting(bank,manifest,'D13');
+ const corrected=withScenarioCorrectionJournal(posted,manifest,'D16');
+ return {manifest,invoice,bank,posted,corrected};
+}
+function duplicateHistoricalJournal(state,entry){
+ return {...state,journals:[...state.journals,{...entry,status:'draft',source_type:'manual',source_id:''}]};
+}
+test('S02: persisted duplicate Dxx links cannot transfer or verify either source',()=>{
+ const {manifest,invoice,bank,posted}=bridgeIntegrityFixture();
+ const duplicate=s=>({...s,scenario_invoice_links_v1:{...s.scenario_invoice_links_v1,links:{...s.scenario_invoice_links_v1.links,D01:invoice.id}}});
+ assert.throws(()=>withScenarioInvoicePosting(duplicate(bank),manifest,'D13'),/dwóch różnych/);
+ assert.equal(inspectScenarioInvoiceBridge(duplicate(posted),manifest,'2026-01').passed,false);
+ assert.equal(scenarioInvoiceModelLines(duplicate(posted),manifest,invoice),null);
+ assert.equal(inspectScenarioInvoiceBridge(posted,manifest,'2026-01').passed,true);
+});
+test('S02: invoice evidence needs a unique journal identity even across drafts',()=>{
+ const {manifest,posted}=bridgeIntegrityFixture(),entry=posted.journals.at(-1);
+ assert.equal(inspectScenarioInvoiceBridge(duplicateHistoricalJournal(posted,entry),manifest,'2026-01').passed,false);
+ assert.equal(inspectScenarioInvoiceBridge(posted,manifest,'2026-01').passed,true);
+});
+test('S03: ambiguous advance journal ID blocks D13 transfer and existing verification',()=>{
+ const {manifest,bank,posted}=bridgeIntegrityFixture(),entry=bank.journals[0];
+ assert.throws(()=>withScenarioInvoicePosting(duplicateHistoricalJournal(bank,entry),manifest,'D13'),/zaliczkę D11/);
+ assert.equal(inspectScenarioInvoiceBridge(duplicateHistoricalJournal(posted,entry),manifest,'2026-01').passed,false);
+ assert.equal(inspectScenarioInvoiceBridge(posted,manifest,'2026-01').passed,true);
+});
+test('S04: correction cannot be verified with duplicate historical journal ID',()=>{
+ const {manifest,corrected}=bridgeIntegrityFixture(),entry=corrected.journals.at(-1);
+ assert.equal(inspectScenarioCorrectionBridge(duplicateHistoricalJournal(corrected,entry),manifest,'2026-01').passed,false);
+ assert.equal(inspectScenarioCorrectionBridge(corrected,manifest,'2026-01').passed,true);
+});
+test('S06: bank source proof fails when journal ID also identifies a historical draft',()=>{
+ const {manifest,bank}=bridgeIntegrityFixture(),entry=bank.journals[0];
+ assert.equal(inspectScenarioBankBridge(duplicateHistoricalJournal(bank,entry),manifest,'2026-01').passed,false);
+ assert.equal(inspectScenarioBankBridge(bank,manifest,'2026-01').passed,true);
+});
