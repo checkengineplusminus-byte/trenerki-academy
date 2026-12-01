@@ -85,6 +85,36 @@ const unsafe=passGame(true);for(let i=0;i<20;i++)E.playerPass(unsafe,E.locate(un
 const closeCycle=passGame();const cp=E.lane(passRoad,1,170,2.7);closeCycle.x=cp.x;closeCycle.y=cp.y;E.playerPass(closeCycle,E.locate(closeCycle.x,closeCycle.y,closeCycle.a),.05);assert.ok(closeCycle.events.some(e=>e.msg.includes("1 m")));
 console.log("PASS: autonomous clock, pedestrians, cyclists, speeding drivers, public transport route connectivity and safe/unsafe overtaking.");
 
+
+// Intersection priority: right-hand rule, signed road and blocked exits.
+const equalNode=E.nodes.find(n=>n.type==="equal"&&n.edges.filter(r=>!r.oneway&&r.len>45).length===4&&n.edges.every(r=>Math.min(Math.abs(r.dx),Math.abs(r.dy))<.001));
+assert.ok(equalNode);
+function incoming(n,r){return E.direct(r,r.B===n?1:-1);}
+const inRoad=equalNode.edges.map(r=>incoming(equalNode,r)).find(q=>Math.abs(q.a)<.01);
+assert.ok(inRoad);
+const otherRight=equalNode.edges.map(r=>incoming(equalNode,r)).find(q=>Math.abs(q.a+Math.PI/2)<.01);
+const otherLeft=equalNode.edges.map(r=>incoming(equalNode,r)).find(q=>Math.abs(q.a-Math.PI/2)<.01);
+function actor(q,d,v,id="other"){return {...E.lane(q.r,q.dir,d),id,road:q.r.id,dir:q.dir,v,kind:"car"};}
+const meD=inRoad.r.len-7;
+assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[actor(otherRight,otherRight.r.len-12,5)],"player"),"right");
+assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[actor(otherLeft,otherLeft.r.len-12,5)],"player"),null);
+const exit=E.straightExit(inRoad.r,inRoad.dir);assert.ok(exit);
+assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[actor(exit,7,0)],"player"),"queue");
+assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[actor(exit,30,0)],"player"),null);
+const signed=E.nodes.find(n=>n.type==="yield"&&n.edges.filter(r=>!r.oneway&&r.len>45).length===4&&n.edges.every(r=>Math.min(Math.abs(r.dx),Math.abs(r.dy))<.001));
+assert.ok(signed);
+const main=signed.edges.map(r=>incoming(signed,r)).find(q=>E.rule(q.r,q.dir)===null);
+const minor=signed.edges.map(r=>incoming(signed,r)).find(q=>E.rule(q.r,q.dir)==="yield");
+assert.ok(main&&minor);
+assert.equal(E.junctionReason(minor.r,minor.dir,minor.r.len-7,3,[actor(main,main.r.len-12,5)],"player"),"priority");
+assert.equal(E.junctionReason(main.r,main.dir,main.r.len-7,3,[actor(minor,minor.r.len-12,5)],"player"),null);
+// Actual NPC physics: queue at the exit keeps a compliant approaching car from entering.
+const queued=E.fresh(B);Object.assign(queued,E.lane(exit.r,exit.dir,7));queued.a=exit.a;queued.v=0;
+queued.traffic=[{id:"queue-probe",kind:"car",road:inRoad.r.id,dir:inRoad.dir,d:inRoad.r.len-16,v:5,wait:0,color:"#789",nextRoad:exit.r.id}];
+for(let i=0;i<160;i++)E.advanceWorld(queued,.05);
+const waiting=queued.traffic.find(n=>n.id==="queue-probe");assert.ok(waiting&&waiting.road===inRoad.r.id&&waiting.d<=inRoad.r.len-4.5&&waiting.v<.5);
+console.log("PASS: right-hand priority, signed priority, blocked junction exit and actual NPC queue braking.");
+
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script);
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
