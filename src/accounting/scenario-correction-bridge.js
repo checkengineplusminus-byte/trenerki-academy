@@ -94,7 +94,7 @@ export function inspectScenarioCorrectionBridge(state,rawScenario,period=null){
   }
   const entries=live.filter(j=>j.source_type==='manual'&&j.source_id===doc.id);
   const entry=entries[0],ref=entry?.scenario_correction_ref;
-  if(entries.length!==1||entry.date!==doc.date||
+  if(entries.length!==1||typeof entry.id!=='string'||!entry.id.trim()||state.journals.filter(j=>j?.id===entry.id).length!==1||entry.date!==doc.date||
     ref?.doc_id!==doc.id||ref?.original_doc_id!==source.original.id||
     ref?.original_invoice_id!==source.invoice.id||
     signature(entry.lines)!==signature(source.lines)){
