@@ -359,6 +359,33 @@ assert.ok(!/overpass|openstreetmap|driving-map-packs|api\/driving-map/i.test(htm
  console.log("PASS: local weekday rush windows, gradual shoulders, weekend/rural demand, autonomous congestion and no forced deletion at peak end.");
 }
 
+
+// Autonomous crash: newly intersecting oriented bodies stay as a local obstacle.
+{
+ const a={x:0,y:0,a:0,length:4.5,width:1.85},b={...a,x:4.7};
+ assert.ok(!E.npcContact(a,b));assert.ok(E.npcContact(a,{...b,x:4.3}));
+ assert.ok(!E.npcContact(a,{...a,y:2.4}));assert.ok(E.npcContact(a,{...a,a:Math.PI/2,x:2.8}));
+ assert.ok(!E.npcContact(a,{...a,a:Math.PI/2,x:4.0}));
+ const r=E.roads.find(r=>!r.oneway&&!r.urban&&r.len>500&&E.passZone(r,1,150));
+ const q=E.fresh(B);Object.assign(q,E.lane(r,1,90));q.a=r.a;q.worldT=.01;
+ const lead={id:"crash-lead",kind:"car",road:r.id,dir:1,d:150,v:0,wait:0};
+ const rear={id:"crash-rear",kind:"car",road:r.id,dir:1,d:145.1,v:20,wait:0};
+ q.traffic=[lead,rear];const score=q.score;
+ E.advanceWorld(q,.05);
+ assert.ok(lead.crashed&&rear.crashed,"new rear-end contact immobilises both NPCs");
+ assert.equal(lead.v,0);assert.equal(rear.v,0);assert.ok(lead.braking&&rear.braking);
+ const p=E.npcPoint(rear),gap=E.npcCrashAhead(q);assert.ok(gap>40&&gap<60);
+ assert.equal(q.score,score);assert.equal(q.events.length,0);assert.equal(q.fuel,50);assert.equal(q.dist,0);
+ for(let i=0;i<10;i++)E.advanceWorld(q,.05);
+ assert.equal(rear.v,0);assert.equal(E.npcPoint(rear).x,p.x);assert.equal(E.npcPoint(rear).y,p.y);
+ const oldAngle=q.a;q.a=oldAngle+Math.PI;assert.equal(E.npcCrashAhead(q),null);q.a=oldAngle;
+ const adjacent=E.fresh(B);Object.assign(adjacent,E.lane(r,1,90));adjacent.a=r.a;adjacent.worldT=.01;
+ const n1={id:"adj-a",kind:"car",road:r.id,dir:1,d:150,v:8,wait:0},n2={id:"adj-b",kind:"car",road:r.id,dir:-1,d:r.len-150,v:8,wait:0};
+ adjacent.traffic=[n1,n2];E.advanceWorld(adjacent,.05);assert.ok(!n1.crashed&&!n2.crashed);
+ assert.ok(html.includes("E.npcCrashAhead(g)")&&html.includes("actor?.crashed"));
+ console.log("PASS: oriented NPC contact, rear-end immobilisation, persistent obstruction, no player penalty, adjacent lanes and hazard rendering hooks.");
+}
+
 // Autonomous local traffic and fixed public transport services.
 const life=E.fresh(B);for(let i=0;i<200;i++)E.advanceWorld(life,.05);
 assert.ok(Math.abs(life.worldT-10)<1e-8);assert.equal(life.dist,0);assert.equal(life.fuel,50);
