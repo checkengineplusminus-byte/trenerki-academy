@@ -65,7 +65,7 @@ function modelLines(scenario,doc){
  if(doc.id==='D04'&&doc.kind==='purchase'){
   const amount=doc.amount_pln*100;
   const net=account=>result.filter(l=>l.account===account).reduce((n,l)=>n+l.debit-l.credit,0);
-  if(!Number.isSafeInteger(amount)||amount<=0||result.some(l=>!['300','202'].includes(l.account))||net('300')!==amount||net('202')!==-amount)throw new Error('D04: zakup materiałów wymaga konta 300 i zobowiązania 202, nie kosztu usługi.');
+  if(!Number.isSafeInteger(amount)||amount<=0||result.some(l=>!['300','202'].includes(l.account)||(l.account==='300'&&l.credit!==0)||(l.account==='202'&&l.debit!==0))||net('300')!==amount||net('202')!==-amount)throw new Error('D04: zakup materiałów wymaga konta 300 i zobowiązania 202, nie kosztu usługi.');
  }
  return result;
 }
@@ -88,7 +88,7 @@ function advanceEvidence(state,scenario,doc){
  const advanceLines=expected.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}));
  const credit=advanceLines.filter(l=>l.account==='840').reduce((sum,l)=>sum+l.credit-l.debit,0);
  const bankDebit=advanceLines.filter(l=>l.account==='130').reduce((sum,l)=>sum+l.debit-l.credit,0);
- if(credit!==used||bankDebit!==used)return false;
+ if(credit!==used||bankDebit!==used||advanceLines.some(l=>!['130','840'].includes(l.account)||(l.account==='130'&&l.credit!==0)||(l.account==='840'&&l.debit!==0)))return false;
  const rows=Array.isArray(state?.bank)?state.bank.filter(b=>b?.id===advance.id):[];
  const entries=Array.isArray(state?.journals)?livePostings(state).filter(j=>j.source_type==='bank'&&j.source_id===advance.id):[];
  return rows.length===1&&rows[0].date===advance.date&&rows[0].amount_cents===used&&
