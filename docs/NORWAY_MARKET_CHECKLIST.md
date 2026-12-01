@@ -2,7 +2,7 @@
 Updated 2026-12-01. Track only measured work. Never mark a draft as a completed lesson. Update after each successful change.
 
 ## Course production
-All eight programmes have eight stage outlines in nb/pl/en. Private database contains 13 aligned lesson drafts (39 localized records); eight introductory drafts and five expanded SJA drafts, each in all three languages. None has passed full editorial, human expert and platform acceptance. Each course needs at least 30 substantive distinct lessons in each language (240 aligned lessons / 720 localized versions minimum; increase lesson count as needed for realistic duration). Learning time must be substantiated by reading, practice, homework and assessment, not just declared.
+All eight programmes have eight stage outlines in nb/pl/en. Private database contains 18 aligned lesson drafts (54 localized records); eight introductory drafts and ten expanded SJA drafts, each in all three languages. None has passed full editorial, human expert and platform acceptance. Each course needs at least 30 substantive distinct lessons in each language (240 aligned lessons / 720 localized versions minimum; increase lesson count as needed for realistic duration). Learning time must be substantiated by reading, practice, homework and assessment, not just declared.
 
 | Slug | All drafts nb/pl/en | Fully accepted lessons | Minimum minutes | Stage outlines | Published |
 |---|---|---|---|---|---|
@@ -11,7 +11,7 @@ All eight programmes have eight stage outlines in nb/pl/en. Private database con
 | no-lift-teori | 1/1/1 | 0/30 | 480 | 8/8 | No |
 | no-fallsikring-teori | 1/1/1 | 0/30 | 480 | 8/8 | No |
 | no-stillas-stiger-bruker | 1/1/1 | 0/30 | 480 | 8/8 | No |
-| no-sja-risikovurdering | 6/6/6 | 0/30 | 480 | 8/8 | No |
+| no-sja-risikovurdering | 11/11/11 | 0/30 | 480 | 8/8 | No |
 | no-grunnleggende-hms | 1/1/1 | 0/30 | 480 | 8/8 | No |
 | no-internkontroll | 1/1/1 | 0/30 | 480 | 8/8 | No |
 
@@ -26,11 +26,13 @@ Per course acceptance (all unchecked initially): full trilingual texts and termi
 | Lift theory | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
 | Fall protection | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
 | Scaffold and ladder user | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
-| SJA / risk assessment | 5/5/5 | 113 | 5/5/5/5 | pending | 0/10; 0/64 |
+| SJA / risk assessment | 10/10/10 | 277 | 10/10/10/10 | pending | 0/10; 0/64 |
 | Foundational HMS | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
 | Internkontroll | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
 
-The 113 minutes are a provisional reading/practice/homework/self-check budget, not measured learner time. No validated stage checkpoint or final exam bank exists yet. For SJA, lessons 2–6 (stage 1: 2–3, stage 2: 4–5, stage 3: 6) now contain goals, original explanations, fictional workplace scenarios, desk exercises, homework with self-check criteria, pitfalls, curiosity, two tips, private practice Q&A with feedback, and original localized SVG diagrams with alt text. Source review 2026-12-01: Arbeidstilsynet risk assessment guidance and organisation/management/participation regulations §7-1. Drafts require further expansion, visual rendering checks, learner timing and expert review; no approved lesson credit. All five translated titles per language are distinct, and all 15 new records passed SQL field coverage checks (body >=600 characters, two tips, assessment fields, SVG+alt). Inserts used conflict-safe semantics; no existing lessons changed. SQL read-back: 39 localized records / 13 aligned drafts / 8 draft courses; private tables have RLS enabled, no schema usage or SELECT for anon/authenticated. Next content target: SJA lesson 1 expansion and hazard-identification/likelihood/control lessons; develop richer diagrams and stage checkpoints.
+The 113 minutes are a provisional reading/practice/homework/self-check budget, not measured learner time. No validated stage checkpoint or final exam bank exists yet. For SJA, lessons 2–6 (stage 1: 2–3, stage 2: 4–5, stage 3: 6) now contain goals, original explanations, fictional workplace scenarios, desk exercises, homework with self-check criteria, pitfalls, curiosity, two tips, private practice Q&A with feedback, and original localized SVG diagrams with alt text. Source review 2026-12-01: Arbeidstilsynet risk assessment guidance and organisation/management/participation regulations §7-1. Drafts require further expansion, visual rendering checks, learner timing and expert review; no approved lesson credit. All five translated titles per language are distinct, and all 15 new records passed SQL field coverage checks (body >=600 characters, two tips, assessment fields, SVG+alt). Inserts used conflict-safe semantics; no existing lessons changed. SQL read-back: 39 localized records / 13 aligned drafts / 8 draft courses; private tables have RLS enabled, no schema usage or SELECT for anon/authenticated. Historical note: this paragraph describes the first five structured SJA drafts (lessons 2–6), not the current total.
+
+Second verified SJA batch (lessons 7–11): acute hazard mapping, cumulative exposure, likelihood, consequence, and risk matrices with uncertainty. All five are aligned across nb/pl/en. Each includes an original substantive explanation (1,110–1,240 characters), objective, four actionable analysis steps, fictional scenario, desk exercise, homework with self-check criteria, common pitfalls, curiosity, two tips, three-option practice question with validated answer and feedback, and distinct localized original SVG diagram. Added 164 estimated minutes per language (277 total structured minutes); timings remain estimates, not observed learner duration. Current SQL read-back: 15/15 inserted and 15/15 structural checks passed, 11 drafts and 10 structured drafts per SJA language, 54 localized records across all eight programmes (18 aligned drafts). RLS enabled and anon/authenticated schema and SELECT permissions absent. 83 published Polish courses unaffected; eight Norwegian course drafts remain unpublished. Sources rechecked 2026-12-01: Arbeidstilsynet risikovurdering guidance (hazard identification, likelihood, severity, uncertainty and documentation), AML §3-1(2)(c), internkontrollforskriften §5. No actual browser/learner timing, stage checkpoints or human expert acceptance yet. Next content target: controls hierarchy, selecting controls, effectiveness verification, residual risk and stage checks; revisit introductory lesson 1. Full course cover and NOK release gates remain pending.
 
 ## Platform gates
 - [x] Separate NO catalogue preview and PL/NO switch in source.
