@@ -20,10 +20,25 @@ try{
     return {w:r.width,h:r.height,colors:colors.size,clear:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===c,separate:p.right<=r.left+1};
   });
   const a=await check();assert.ok(a.w>=170&&a.h>=85&&a.colors>=8&&a.clear&&a.separate,JSON.stringify({width,height,a}));
+  if(width>=900){
+   const layout=await f.locator('.stage').evaluate(stage=>{const q=sel=>stage.querySelector(sel),rect=el=>el.getBoundingClientRect(),map=rect(q('#map')),dash=rect(q('.dash')),panel=rect(q('.left-panel'));return {dashLeft:dash.right<=map.left+1,panelLeft:panel.right<=map.left+1,mapHeight:map.height,stageHeight:stage.clientHeight,signFont:parseFloat(getComputedStyle(q('#sign-ahead')).fontSize),coachFont:parseFloat(getComputedStyle(q('#coach')).fontSize),speedFont:parseFloat(getComputedStyle(q('#speed')).fontSize)}});
+   assert.ok(layout.dashLeft&&layout.panelLeft&&layout.mapHeight>=layout.stageHeight-2&&layout.signFont>=15&&layout.coachFont>=14&&layout.speedFont>=40,JSON.stringify(layout));
+  }
   assert.equal(await f.locator('#view').innerText(),'2.5D','2.5D must not silently fall back');
   await f.locator('#view').click();await page.waitForTimeout(160);const b=await check();assert.ok(b.colors>=8&&b.clear&&b.separate,JSON.stringify(b));
   await f.locator('#view').click();await page.waitForTimeout(160);
   assert.equal(await f.locator('#view').innerText(),'2.5D');
+  // Actual touch steering while the accelerator is held; assert canvas remains
+  // visible and the frame does not fall back to 2D during the moving turn.
+  if(width<900){
+   const gas=f.locator('[data-key="gas"]'),right=f.locator('[data-key="right"]');
+   await gas.dispatchEvent('pointerdown',{pointerId:41,pointerType:'touch',button:0,bubbles:true});
+   await right.dispatchEvent('pointerdown',{pointerId:42,pointerType:'touch',button:0,bubbles:true});
+   await page.waitForTimeout(650);
+   await right.dispatchEvent('pointerup',{pointerId:42,pointerType:'touch',bubbles:true});
+   await gas.dispatchEvent('pointerup',{pointerId:41,pointerType:'touch',bubbles:true});
+   assert.equal(await f.locator('#view').innerText(),'2.5D');const turn=await check();assert.ok(turn.colors>=8&&turn.clear&&turn.separate,JSON.stringify(turn));
+  }
   assert.ok(!errors.length,errors.join('; '));
   await page.screenshot({path:'/tmp/trenerki-driving-'+width+'x'+height+'.png'});
   console.log('PASS: driving Canvas visible in 2D/2.5D, sidebar separate, iframe '+width+'x'+height+', '+a.colors+' colours');

@@ -775,6 +775,22 @@ console.log("PASS: connected bend oncoming traffic, conservative sight margin, b
  }
  console.log("PASS: P-4 finite swept tyre contacts, both directions, single incident, legal lane, stationary vehicle and HUD warning.");
 
+// Camera yaw follows the shortest arc without frame-rate-dependent easing.
+{
+ const start=E.cameraFollow(null,0,0,true),target=Math.PI/2;
+ const run=(steps,dt)=>{let state=start;for(let i=0;i<steps;i++)state=E.cameraFollow(state,target,dt,true);return state;};
+ const a=run(30,1/30),b=run(60,1/60),c=run(120,1/120);
+ assert.ok(Math.abs(a.angle-b.angle)<1e-9&&Math.abs(b.angle-c.angle)<1e-9);
+ assert.ok(Math.abs(a.velocity-b.velocity)<1e-9&&Math.abs(a.angle-target)<.001);
+ let state=E.cameraFollow(null,Math.PI-.02,0,true),before=state.angle;
+ for(let i=0;i<30;i++){state=E.cameraFollow(state,-Math.PI+.03,1/60,true);assert.ok(Math.abs(state.angle-before)<.02);before=state.angle;}
+ assert.ok(Math.abs(E.ang(state.angle-(-Math.PI+.03)))<.002);
+ state=E.cameraFollow(null,0,0,true);let previous=state.angle,maxDelta=0;
+ for(let i=1;i<=240;i++){const target=E.ang(i<120?i/60:(240-i)/60);state=E.cameraFollow(state,target,1/60,true);const delta=E.ang(state.angle-previous);maxDelta=Math.max(maxDelta,Math.abs(delta));assert.ok(Number.isFinite(state.angle)&&Math.abs(delta)<.025);previous=state.angle;}
+ assert.ok(maxDelta>0&&Math.abs(E.ang(state.angle))<.20);
+ assert.ok(html.includes(".stage>.map-surface{grid-column:2;grid-row:1/4}")&&html.includes(".stage>.gps-hud{position:static;grid-column:1;grid-row:2"));
+}
+console.log("PASS: continuous mobile camera yaw, shortest angle, FPS invariance, direction reversal and desktop column markup.");
 // Camera projection is visual only; world coordinates, distances and physics stay unchanged.
 {
  const c=E.cameraView(100,200,0,390,510,4.5),p=c.project(100,200),forward=c.project(130,200),right=c.project(100,205),roof=c.project(100,200,3);
@@ -908,4 +924,12 @@ assert.ok(beam.data[(48*beam.width+24)*4+3]>beam.data[(48*beam.width+130)*4+3]);
 assert.ok(actorClockChecks>=6);assert.equal(doc.getElementById("map-state").hidden,true);assert.ok(doc.getElementById("fps").textContent.includes("FPS"));
 assert.ok(doc.getElementById("weather-mode").textContent.includes("deszcz"));
 E.weatherAt=realWeatherAt;E.daylight=oldDaylight;E.tramsNear=oldTrams;E.walkersNear=oldWalkers;
-console.log("PASS: soft light texture reuse, real time for visual actors, FPS display, account handshake, save and one-time share bonus.");
+// The actual browser frame invokes the camera filter and the stable furniture cache.
+const cameraFollow=E.cameraFollow,roadsideNear=E.roadsideNear;let cameraFrames=0,roadsideCalls=0;
+E.cameraFollow=(prev,target,dt,mobile)=>{cameraFrames++;return cameraFollow(prev,target,dt,mobile);};
+E.roadsideNear=(...a)=>{roadsideCalls++;return roadsideNear(...a);};
+for(let t=2750;t<=2910;t+=16)nextFrame(t);
+assert.ok(cameraFrames>=10);assert.ok(roadsideCalls<=2,"stationary furniture stays cached across frames");
+E.cameraFollow=cameraFollow;E.roadsideNear=roadsideNear;
+assert.equal(doc.getElementById("map-state").hidden,true);
+console.log("PASS: soft light texture reuse, real time for visual actors, FPS display, frame camera and cached scenery, account handshake, save and one-time share bonus.");
