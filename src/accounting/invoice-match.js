@@ -33,9 +33,14 @@ export function checkInvoiceBankMatch(state,match){
   throw new Error('Zapłatę dostawcy (minus) przypisz do faktury zakupu, nie do wpływu.');
  if(!bankRowAvailableForInvoice(state,bank.id))
   throw new Error('Ta pozycja CSV jest już wykorzystana do listy płac albo nie istnieje.');
- const gross=invoiceTotals(invoice).gross_cents;
+ const totals=invoiceTotals(invoice);
+ if(['net_cents','tax_cents','gross_cents'].some(key=>Object.hasOwn(invoice,key)&&invoice[key]!==totals[key]))
+  throw new Error('Kwoty zapisanej faktury nie uzgadniają się z jej pozycjami. Najpierw wyjaśnij dokument.');
+ const gross=totals.gross_cents;
  if(!amountOK(gross))throw new Error('Faktura ma nieprawidłową kwotę brutto.');
  const relevant=state.matches.filter(x=>x?.bank_id===bank.id||x?.invoice_id===invoice.id);
+ if(relevant.some(x=>typeof x.id!=='string'||!x.id.trim()||state.matches.filter(y=>y?.id===x.id).length!==1))
+  throw new Error('Wcześniejsze przypisanie ma niejednoznaczny identyfikator. Najpierw wyjaśnij rozrachunki.');
  if(relevant.some(x=>!amountOK(x.amount_cents)))
   throw new Error('Zapisane wcześniej przypisanie ma błędną kwotę. Najpierw wyjaśnij rozrachunki.');
  const bankUsed=sum(relevant.filter(x=>x.bank_id===bank.id));
