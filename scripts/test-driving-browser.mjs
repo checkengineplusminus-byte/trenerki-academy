@@ -17,19 +17,16 @@ try{
     const r=c.getBoundingClientRect(),p=document.querySelector('.left-panel').getBoundingClientRect(),ctx=c.getContext('2d');
     const data=ctx.getImageData(0,0,c.width,c.height).data,colors=new Set();
     for(let i=0;i<data.length;i+=Math.max(4,Math.floor(data.length/1500/4)*4))colors.add(data[i]+','+data[i+1]+','+data[i+2]);
-    return {w:r.width,h:r.height,colors:colors.size,clear:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===c,separate:p.right<=r.left+1};
+    const stage=document.querySelector('.stage').getBoundingClientRect();return {w:r.width,h:r.height,colors:colors.size,clear:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===c,full:Math.abs(r.width-stage.width)<=2&&Math.abs(r.height-stage.height)<=2,overlay:getComputedStyle(document.querySelector('.left-panel')).pointerEvents==='none'};
   });
-  const a=await check();assert.ok(a.w>=170&&a.h>=85&&a.colors>=8&&a.clear&&a.separate,JSON.stringify({width,height,a}));
-  if(width>=900){
-   const layout=await f.locator('.stage').evaluate(stage=>{const q=sel=>stage.querySelector(sel),rect=el=>el.getBoundingClientRect(),map=rect(q('#map')),dash=rect(q('.dash')),panel=rect(q('.left-panel'));return {dashLeft:dash.right<=map.left+1,panelLeft:panel.right<=map.left+1,mapHeight:map.height,stageHeight:stage.clientHeight,signFont:parseFloat(getComputedStyle(q('#sign-ahead')).fontSize),coachFont:parseFloat(getComputedStyle(q('#coach')).fontSize),speedFont:parseFloat(getComputedStyle(q('#speed')).fontSize)}});
-   assert.ok(layout.dashLeft&&layout.panelLeft&&layout.mapHeight>=layout.stageHeight-2&&layout.signFont>=15&&layout.coachFont>=14&&layout.speedFont>=40,JSON.stringify(layout));
-  }
-  assert.equal(await f.locator('#view').innerText(),'2.5D','2.5D must not silently fall back');
+  const a=await check();assert.ok(a.w>=170&&a.h>=85&&a.colors>=8&&a.clear&&a.full&&a.overlay,JSON.stringify({width,height,a}));
+  const layout=await f.locator('.stage').evaluate(stage=>{const q=sel=>stage.querySelector(sel),rect=el=>el.getBoundingClientRect(),map=rect(q('#map')),dash=rect(q('.dash'));return {dashOverlay:dash.left>=map.left&&dash.right<=map.right+1&&dash.bottom<=map.bottom+1,speedFont:parseFloat(getComputedStyle(q('#speed')).fontSize),labelFont:parseFloat(getComputedStyle(q('#sign-ahead')).fontSize)};});
+  assert.ok(layout.dashOverlay&&layout.speedFont>=30&&layout.labelFont>=10,JSON.stringify(layout));
+  assert.equal(await f.locator('#view').count(),0,'obsolete 2D toggle must stay removed');
+  assert.equal(await f.locator('#category').isVisible(),true);
+  assert.equal(await f.locator('#vehicle').isVisible(),true);
   const orientation=await f.locator('#map').evaluate(()=>{const E=worldEngine(),s=E.signs.find(s=>s.code==="B-20"),a=s.heading;return [0,Math.PI/2,Math.PI,-Math.PI/2].map(delta=>{const yaw=a+delta,c=E.cameraView(s.x-20*Math.cos(yaw),s.y-20*Math.sin(yaw),yaw,390,510,4.5);return E.signBoardView(s,c,yaw).face;});});
   assert.deepEqual(orientation,["front","edge","back","edge"]);
-  await f.locator('#view').click();await page.waitForTimeout(160);const b=await check();assert.ok(b.colors>=8&&b.clear&&b.separate,JSON.stringify(b));
-  await f.locator('#view').click();await page.waitForTimeout(160);
-  assert.equal(await f.locator('#view').innerText(),'2.5D');
   // Actual touch steering while the accelerator is held; assert canvas remains
   // visible and the frame does not fall back to 2D during the moving turn.
   if(width<900){
@@ -39,11 +36,19 @@ try{
    await page.waitForTimeout(650);
    await right.dispatchEvent('pointerup',{pointerId:42,pointerType:'touch',bubbles:true});
    await gas.dispatchEvent('pointerup',{pointerId:41,pointerType:'touch',bubbles:true});
-   assert.equal(await f.locator('#view').innerText(),'2.5D');const turn=await check();assert.ok(turn.colors>=8&&turn.clear&&turn.separate,JSON.stringify(turn));
+   const turn=await check();assert.ok(turn.colors>=8&&turn.clear&&turn.full&&turn.overlay,JSON.stringify(turn));
   }
+  // Physical keyboard input in the real iframe, including concurrent keys.
+  if(width>=900){
+   await f.locator('#map').click({position:{x:Math.floor(a.w/2),y:Math.floor(a.h/2)}});
+   await page.keyboard.down('KeyW');await page.waitForFunction(()=>Number(document.querySelector('iframe').contentDocument.querySelector('#speed').textContent)>0);
+   await page.keyboard.down('KeyD');await page.waitForTimeout(200);await page.keyboard.up('KeyD');await page.keyboard.up('KeyW');
+   await page.keyboard.down('KeyB');await page.waitForFunction(()=>Number(document.querySelector('iframe').contentDocument.querySelector('#speed').textContent)===0);await page.keyboard.up('KeyB');
+  }
+  const blocked=await f.locator('#map-state').isVisible();assert.equal(blocked,false);
   assert.ok(!errors.length,errors.join('; '));
   await page.screenshot({path:'/tmp/trenerki-driving-'+width+'x'+height+'.png'});
-  console.log('PASS: driving Canvas visible in 2D/2.5D, sidebar separate, iframe '+width+'x'+height+', '+a.colors+' colours');
+  console.log('PASS: driving Canvas full stage, non-interactive HUD overlay, iframe '+width+'x'+height+', '+a.colors+' colours');
   await context.close();
  }
 }finally{await browser.close();}

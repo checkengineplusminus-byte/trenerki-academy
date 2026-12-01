@@ -1271,3 +1271,21 @@ console.log("PASS: reproduced straight-drive complaint at the real spawn and adj
  const v=g.v;E.step(g,{gas:true,brake:true},.025,false);assert.ok(g.v<v&&!g.gasManual&&!g.gasReady);
 }
 console.log("PASS: WASD, independent normal/hard brake taps, cancelled brake, browser shortcuts and limiter reactivation.");
+
+// Quick accelerator/reverse contact between two animation frames must not vanish.
+{
+ const category=doc.getElementById("category");category.value="B";category.onchange();
+ const samples=[],original=E.step;E.step=(g,k,dt,...rest)=>{samples.push({...k});return original(g,k,dt,...rest);};
+ const rev=controls.find(b=>b.dataset.key==="reverse");
+ pointer(gas,"pointerdown",401);pointer(gas,"pointerup",401);pointer(gas,"lostpointercapture",401);nextFrame(4370);nextFrame(4410);
+ assert.equal(samples.filter(k=>k.gas).length,1,"quick accelerator tap reaches physics once");
+ samples.length=0;documentHandlers.keydown(key("KeyS"));documentHandlers.keyup(key("KeyS"));nextFrame(4450);nextFrame(4490);
+ assert.equal(samples.filter(k=>k.reverse).length,1,"quick keyboard reverse reaches physics once");
+ samples.length=0;pointer(rev,"pointerdown",402);documentHandlers.pointercancel({pointerId:402});nextFrame(4530);
+ assert.ok(samples.length&&samples.every(k=>!k.reverse),"cancelled reverse never reaches physics");
+ samples.length=0;pointer(gas,"pointerdown",403);pointer(gas,"pointerup",403);pointer(rev,"pointerdown",404);nextFrame(4570);nextFrame(4610);
+ assert.ok(samples.length&&samples.every(k=>k.reverse&&!k.gas),"current held reverse supersedes queued accelerator");pointer(rev,"pointerup",404);
+ samples.length=0;pointer(gas,"pointerdown",405);pointer(gas,"pointerup",405);doc.getElementById("map-toggle").onclick();doc.getElementById("map-close").onclick();nextFrame(4650);assert.equal(samples.length,0,"map clears queued accelerator");
+ E.step=original;
+}
+console.log("PASS: rapid accelerator/reverse taps, cancellation, direction precedence and modal isolation.");

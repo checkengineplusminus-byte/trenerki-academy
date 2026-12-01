@@ -127,6 +127,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] Sterowanie PC/telefon: dodano WASD i B (hamulec zasadniczy), zachowano strzałki i spację. Krótkie naciśnięcie hamulca zwykłego lub mocnego między klatkami dociera do pierwszego kroku fizyki nawet przy jednoczesnym gazie, resetując ogranicznik; anulowanie kontaktu i pauza usuwają bufor. Skróty systemowe/przeglądarkowe Ctrl/Alt/Meta nie są przechwytywane. 218519 asercji JS z zastępczym DOM/Canvas. Expo dla 08d318e i 36c4924: success. Publiczny URL niedostępny w narzędziu web, fizyczny telefon, rzeczywisty DOM/iframe i wspomaganie łuków nadal do sprawdzenia.
 
+- [x] Sterowanie: bufor szybkiego gazu/cofania na jeden krok 25 ms, także po normalnej utracie capture; anulowanie dotyku lub otwarcie mapy czyści bufor, aktualnie trzymany kierunek ma pierwszeństwo. 218524 asercji JS z zastępczym DOM/Canvas. Zaktualizowano również przestarzały scenariusz Playwright (nieistniejący przycisk 2D, dawna boczna kolumna) do pełnej sceny i rzeczywistych klawiszy w iframe; sprawdzono składnię, nie wykonano Playwright, ponieważ kod repozytorium dostępny przez konektor, a środowisko Node nie ma dostępu sieciowego do GitHub. Poprzedni commit b9b1916: Expo success; publiczny HTML zwrócił błąd dostępu. Fizyczne urządzenia i wspomaganie łuków pozostają otwarte.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.
