@@ -6,6 +6,7 @@ import {readScenario,readScenarioAnswers,checkScenarioAnswer,readJournalAttempts
 import {livePostings,invoiceTotals} from './lab-core-base.js';
 import {inspectScenarioInvoiceBridge} from './scenario-invoice-bridge.js';
 const protectedMonth=scenario=>scenario.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending';
+const damagedJournalList=state=>!Array.isArray(state?.journals)||state.journals.some(j=>!j||typeof j!=='object'||Array.isArray(j));
 const dedicated=new Set(['sale','purchase','correction','bank_in','bank_out']);
 const signature=lines=>Array.isArray(lines)&&lines.every(l=>l&&typeof l.account==='string'&&Number.isSafeInteger(l.debit)&&Number.isSafeInteger(l.credit)&&l.debit>=0&&l.credit>=0)?lines.map(l=>[l.account,l.debit,l.credit].join(':')).sort().join('|'):'invalid';
 const ownLines=attempt=>attempt.lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}));
@@ -78,7 +79,7 @@ function dependencyError(state,scenario,doc,lines,saved,live){
  }
  if(doc.id==='D29'&&doc.kind==='asset'){
   const acquisition=prior('D06','asset'),depreciation=prior('D28','asset'),amount=-debitNet(lines,'079');
-  if(!acquisition||!depreciation||!Number.isSafeInteger(amount)||amount!==Math.abs(doc.amount_pln*100)||amount<=0||amount>debitNet(acquisition.lines,'010')+debitNet(depreciation.lines,'070'))
+  if(!acquisition||!depreciation||!Number.isSafeInteger(amount)||amount!==Math.abs(doc.amount_pln*100)||amount<=0||lines.some(l=>l.account==='079'&&l.debit!==0)||amount>debitNet(acquisition.lines,'010')+debitNet(depreciation.lines,'070'))
    return 'Najpierw potwierdź zakup D06 i amortyzację D28. Odpis D29 nie może przekroczyć pozostałej wartości bilansowej.';
  }
  if(doc.id==='D07'&&doc.kind==='warehouse'){
@@ -98,7 +99,9 @@ function dependencyError(state,scenario,doc,lines,saved,live){
 }
 export function inspectOtherSourceLedger(state,rawScenario){
  const scenario=readScenario(rawScenario),saved=records(state,scenario);
- const docs=sourceDocs(scenario),live=Array.isArray(state?.journals)?livePostings(state):[];
+ const docs=sourceDocs(scenario);
+ if(damagedJournalList(state))return {total:docs.length,recorded:0,rows:docs.map(doc=>({doc_id:doc.id,title:doc.title,kind:doc.kind,date:doc.date,status:'needs_source',dependency_error:'Uszkodzony dziennik. Najpierw napraw dane.',requires_note:false,solved:false,matching_journals:[]}))};
+ const live=Array.isArray(state?.journals)?livePostings(state):[];
  const rows=docs.map(doc=>{
   const attempt=ownAttempt(state,scenario,doc),record=saved[doc.id];
   let status='needs_attempt';
@@ -123,7 +126,8 @@ export function inspectOtherSourceLedger(state,rawScenario){
 }
 export function withOtherSourceRecord(state,rawScenario,docId,{note='',journalId=''}={}){
  const scenario=readScenario(rawScenario),doc=sourceDocs(scenario).find(d=>d.id===docId);
- if(!doc||!Array.isArray(state?.journals))throw new Error('Wybierz dowód spoza faktur, banku i korekt.');
+ if(damagedJournalList(state))throw new Error('Uszkodzony dziennik. Najpierw napraw dane.');
+ if(!doc)throw new Error('Wybierz dowód spoza faktur, banku i korekt.');
  const lines=ownAttempt(state,scenario,doc);
  if(!lines)throw new Error('Najpierw poprawnie rozpoznaj dowód i samodzielnie rozwiąż dekretację.');
  const previous=records(state,scenario),already=inspectOtherSourceLedger(state,scenario).rows.find(r=>r.doc_id===doc.id);
