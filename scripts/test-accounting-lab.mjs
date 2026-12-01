@@ -2709,3 +2709,73 @@ test('S06: bank source proof fails when journal ID also identifies a historical 
  assert.equal(inspectScenarioBankBridge(duplicateHistoricalJournal(bank,entry),manifest,'2026-01').passed,false);
  assert.equal(inspectScenarioBankBridge(bank,manifest,'2026-01').passed,true);
 });
+
+
+function otherBridgeIntegrityFixture(){
+ const manifest={id:'core-v3-firma-demo-2026-01-v1',month:'2026-01',
+ documents:Array.from({length:36},(_,i)=>({id:'D'+String(i+1).padStart(2,'0'),date:'2026-01-01',
+ title:'Fikcyjny dowód '+(i+1),kind:i<2?'warehouse':i===2?'asset':i===3?'formal':'bank_in',
+ amount_pln:i===3?0:100,fictional:true,source_verification:'training_only'}))};
+ const lines=[{account:'310',debit_cents:10000,credit_cents:0},{account:'300',debit_cents:0,credit_cents:10000}];
+ const assetLines=[{account:'010',debit_cents:10000,credit_cents:0},{account:'202',debit_cents:0,credit_cents:10000}];
+ manifest.journal_practice_v1={version:1,currency:'PLN',accounts:{310:'Materiały',300:'Zakup',130:'Bank','010':'Majątek',202:'Dostawcy'},
+ entries:Object.fromEntries(manifest.documents.map(d=>[d.id,{lines:d.kind==='warehouse'?lines:d.kind==='asset'?assetLines:[],explanation:'Fikcyjny wzorzec do testu jednostkowego.'}]))};
+ let state=EMPTY();
+ for(const [id,kind,l] of [['D01','warehouse',lines],['D02','warehouse',lines],['D03','asset',assetLines],['D04','formal',[]]]){
+  state=withScenarioAnswer(state,manifest,id,kind);state=withJournalAttempt(state,manifest,id,l);
+ }
+ const journal={id:'TEST-OTHER-UNIQUE',date:'2026-01-01',status:'posted',source_type:'manual',source_id:'',
+ lines:lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}))};
+ return {manifest,state,journal,assetLines};
+}
+test('S04: other sources reject duplicate journal IDs even in history and prevent a second posting',()=>{
+ const {manifest,state,journal}=otherBridgeIntegrityFixture();
+ const base={...state,journals:[journal]};
+ const linked=withOtherSourceRecord(base,manifest,'D01',{journalId:journal.id});
+ assert.equal(inspectOtherSourceLedger(linked,manifest).recorded,1);
+ const broken={...linked,journals:[journal,{...journal,status:'draft'}]};
+ assert.equal(inspectOtherSourceLedger(broken,manifest).recorded,0);
+ assert.equal(inspectOtherSourceLedger(broken,manifest).rows[0].matching_journals.length,0);
+ const unlinked={...base,journals:broken.journals};
+ assert.throws(()=>withOtherSourceRecord(unlinked,manifest,'D01',{journalId:journal.id}));
+ assert.throws(()=>withOtherSourceRecord(unlinked,manifest,'D01'),/potencjalnie/);
+});
+test('S04: duplicate saved source claims invalidate both rows',()=>{
+ const {manifest,state,journal}=otherBridgeIntegrityFixture();
+ const linked=withOtherSourceRecord({...state,journals:[journal]},manifest,'D01',{journalId:journal.id});
+ const r=linked.scenario_other_sources_v1;
+ const broken={...linked,scenario_other_sources_v1:{...r,records:{...r.records,D02:{...r.records.D01,doc_id:'D02'}}}};
+ assert.equal(inspectOtherSourceLedger(linked,manifest).recorded,1);
+ assert.equal(inspectOtherSourceLedger(broken,manifest).recorded,0);
+});
+test('D02: a no-entry record cannot simultaneously claim a journal',()=>{
+ const {manifest,state}=otherBridgeIntegrityFixture();
+ const linked=withOtherSourceRecord(state,manifest,'D04',{note:'To fikcyjny dowód bez dodatkowej operacji gospodarczej.'});
+ assert.equal(inspectOtherSourceLedger(linked,manifest).recorded,1);
+ const broken=JSON.parse(JSON.stringify(linked));
+ broken.scenario_other_sources_v1.records.D04.journal_id='ORPHAN-ID';
+ assert.equal(inspectOtherSourceLedger(broken,manifest).recorded,0);
+});
+test('S04: other sources cannot adopt journals marked as invoice, bank or correction bridges',()=>{
+ const {manifest,state,journal}=otherBridgeIntegrityFixture();
+ for(const field of ['scenario_invoice_ref','scenario_bank_ref','scenario_correction_ref']){
+  const broken={...state,journals:[{...journal,[field]:{doc_id:'D11'}}]};
+  assert.throws(()=>withOtherSourceRecord(broken,manifest,'D01',{journalId:journal.id}));
+  assert.equal(inspectOtherSourceLedger(broken,manifest).rows[0].matching_journals.length,0);
+ }
+ assert.equal(inspectOtherSourceLedger(withOtherSourceRecord({...state,journals:[journal]},manifest,'D01',{journalId:journal.id}),manifest).recorded,1);
+});
+test('S05: asset source requires a unique issued purchase invoice and matching amount',()=>{
+ const {manifest,state,journal,assetLines}=otherBridgeIntegrityFixture();
+ const invoice=invoiceTotals({id:'ASSET-OTHER',kind:'purchase',status:'issued',number:'CW/A',date:'2026-01-01',
+ lines:[{label:'Fikcyjny środek trwały',qty_milli:1000,unit_cents:10000,tax_code:'NP'}]});
+ const j={...journal,source_type:'invoice',source_id:invoice.id,lines:assetLines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}))};
+ const base={...state,invoices:[invoice],journals:[j]};
+ const linked=withOtherSourceRecord(base,manifest,'D03',{journalId:j.id});
+ assert.equal(inspectOtherSourceLedger(linked,manifest).recorded,1);
+ for(const invoices of [[],[invoice,invoice],[{...invoice,status:'draft'}],[{...invoice,gross_cents:1}],[{...invoice,date:'2026-01-02'}]]){
+  assert.throws(()=>withOtherSourceRecord({...base,invoices},manifest,'D03',{journalId:j.id}));
+  assert.equal(inspectOtherSourceLedger({...linked,invoices},manifest).recorded,0);
+ }
+ assert.throws(()=>withOtherSourceRecord({...base,journals:[{...journal,source_type:'invoice',source_id:invoice.id}]},manifest,'D01',{journalId:journal.id}));
+});
