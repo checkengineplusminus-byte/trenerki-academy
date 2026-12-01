@@ -86,6 +86,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] Ogranicznik gazu: ciągły gaz utrzymuje limit, krótkie puszczenie i ponowne naciśnięcie przy osiągniętym limicie uruchamia MANUAL, hamowanie/zwolnienie lub zmiana limitu przywraca LIMIT; łagodne wytracanie nadmiaru prędkości. Usunięto przycisk 2D i pamięć ręcznego wyboru; zachowano automatyczny awaryjny renderer. Usunięto teksty nad budynkami i na fasadach w widoku jazdy, zachowano budynki, znaki i cele GPS. Układ sterowania bez zmian. 212454 asercji JS z zastępczym assert/DOM/Canvas; telefon/PC do sprawdzenia.
 
+- [x] Ocena odpowiedzi pierwszej pomocy: zielona poprawna, czerwona błędna, wyjaśnienie i osobny przycisk kontynuacji; blokada podwójnej odpowiedzi. Zderzony NPC jest unieruchamiany i usuwany dopiero po przyjeździe animowanej lawety, która odwozi wrak. 212475 asercji JS z zastępczym assert/DOM/Canvas; fizyczny telefon i PC do sprawdzenia. Laweta jest uproszczoną animacją lokalną, nie niezależnym pojazdem w całym grafie; statyczne zaparkowane auta i uszkodzenie samochodu gracza wymagają dalszej rozbudowy.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.

@@ -917,8 +917,8 @@ function worldEngine(){
  }
  const rescueServices=[{label:"POLICJA",color:"#3777b6",length:4.6,width:1.9,height:1.6},{label:"KARETKA",color:"#f4eee1",length:6,width:2.1,height:2.7},{label:"STRAŻ POŻARNA",color:"#c93239",length:8,width:2.45,height:3.2}];
  function rescueInfo(n){return rescueServices[n?.service]||rescueServices[0];}
- function actorWidth(n){return n.kind==="emergency"?rescueInfo(n).width:n.kind==="cycle"?.65:n.kind==="bus"||n.kind==="tram"?2.55:1.85;}
- function actorLength(n){return n.kind==="emergency"?rescueInfo(n).length:n.kind==="cycle"?1.8:n.kind==="bus"?11.5:n.kind==="tram"?24:4.5;}
+ function actorWidth(n){return n.kind==="tow"?2.4:n.kind==="emergency"?rescueInfo(n).width:n.kind==="cycle"?.65:n.kind==="bus"||n.kind==="tram"?2.55:1.85;}
+ function actorLength(n){return n.kind==="tow"?8:n.kind==="emergency"?rescueInfo(n).length:n.kind==="cycle"?1.8:n.kind==="bus"?11.5:n.kind==="tram"?24:4.5;}
  function defaultOffset(r,n){return r.ramp||r.feature.roundabout?0:n.kind==="cycle"?r.width/2-.75:r.width*.25;}
  // Lane-to-lane cubic connector, sampled by travelled metres rather than time.
  function turnConnector(r,dir,next,n){
@@ -1674,25 +1674,31 @@ function worldEngine(){
  ["Kiedy wolno przemieścić rannego mimo podejrzenia urazu?",["Gdy jest to konieczne dla bezpieczeństwa lub ratowania życia","Zawsze dla wygody ruchu","Tylko po zrobieniu zdjęcia"],"Bez konieczności nie przemieszczaj rannego; bezpośrednie zagrożenie lub RKO mogą wymagać działania."]
  ];
  function accidentActive(g){return !!g.accident&&["arrival","quiz","departure"].includes(g.accident.phase);}
- function startAccident(g,safe,random=Math.random){
+ function startAccident(g,safe,random=Math.random,hit=null){
   if(accidentActive(g)||g.done)return false;
   const previous=new Set(g.aidPrevious||[]),pool=aidBank.map((_,i)=>i).filter(i=>!previous.has(i)),ids=[];
   for(let i=0;i<3;i++)ids.push(pool.splice(Math.min(pool.length-1,Math.floor(random()*pool.length)),1)[0]);
   const orders=ids.map(()=>{const a=[0,1,2];for(let i=2;i>0;i--){const j=Math.min(i,Math.floor(random()*(i+1)));[a[i],a[j]]=[a[j],a[i]];}return a;});
   g.aidPrevious=ids.slice();g.accident={phase:"quiz",elapsed:0,arrivalElapsed:0,ids,orders,index:0,safe:{x:safe.x,y:safe.y,a:safe.a},x:g.x,y:g.y,a:g.a};
+  if(hit){hit.crashed=true;hit.v=0;hit.braking=true;g.accident.wreck={id:hit.id,kind:hit.kind,color:hit.color||"#75838c",...npcPoint(hit),a:npcHeading(hit)};}
   g.v=0;g.signal=0;g.braking=true;g.events.push({msg:"Kolizja — zabezpiecz miejsce. Symulacja wezwania 112 i pierwszej pomocy.",t:g.t});return true;
  }
- function accidentQuestion(g){const a=g.accident;if(a?.phase!=="quiz")return null;const q=aidBank[a.ids[a.index]];return {text:q[0],options:a.orders[a.index].map(i=>q[1][i]),number:a.index+1};}
+ function accidentQuestion(g){const a=g.accident;if(a?.phase!=="quiz")return null;const q=aidBank[a.ids[a.index]];return {text:q[0],options:a.orders[a.index].map(i=>q[1][i]),number:a.index+1,result:a.answer||null};}
  function answerAccident(g,choice){
-  const a=g.accident;if(a?.phase!=="quiz"||!Number.isInteger(choice)||choice<0||choice>2)return false;
-  const q=aidBank[a.ids[a.index]];
-  if(a.orders[a.index][choice]!==0){a.phase="failed";a.feedback=q[2];g.done=true;g.v=0;g.events.push({msg:"Pierwsza pomoc: "+q[2],t:g.t});return false;}
-  a.index++;if(a.index===3){a.phase="departure";a.elapsed=0;}return true;
+  const a=g.accident;if(a?.phase!=="quiz"||a.answer||!Number.isInteger(choice)||choice<0||choice>2)return false;
+  const q=aidBank[a.ids[a.index]],correct=a.orders[a.index].indexOf(0);
+  a.answer={choice,correct,ok:choice===correct,explanation:q[2]};return a.answer.ok;
+ }
+ function nextAccidentQuestion(g){
+  const a=g.accident;if(a?.phase!=="quiz"||!a.answer)return false;
+  if(!a.answer.ok){a.phase="failed";a.feedback=a.answer.explanation;g.done=true;g.v=0;g.events.push({msg:"Pierwsza pomoc: "+a.feedback,t:g.t});return false;}
+  delete a.answer;a.index++;if(a.index===3){a.phase="departure";a.elapsed=0;}return true;
  }
  function tickAccident(g,dt){
   const a=g.accident;if(!accidentActive(g))return;g.v=0;a.elapsed+=dt;a.arrivalElapsed=Math.min(4,(a.arrivalElapsed||0)+dt);
   if(a.phase==="arrival"){a.phase="quiz";a.elapsed=0;}
-  if(a.phase==="departure"&&a.elapsed>=5){
+  if(a.phase==="departure"&&a.wreck&&a.elapsed>=5&&!a.wreck.loaded){g.traffic=g.traffic.filter(n=>n.id!==a.wreck.id);a.wreck.loaded=true;}
+  if(a.phase==="departure"&&a.elapsed>=(a.wreck?10:5)){
    // Training handover: release the vehicle only after the scene is clear.
    const r=locate(a.safe.x,a.safe.y,a.safe.a,50);
    const p=r?lane(r.r,r.dir,clamp((r.dir===1?r.u:r.r.len-r.u)-12,8,r.r.len-8)):a.safe;
@@ -1705,7 +1711,14 @@ function worldEngine(){
   for(let i=0;i<3;i++){const info=rescueServices[i],progress=clamp(((a.arrivalElapsed??(a.phase==="arrival"?a.elapsed:4))-i*.6)/2.8,0,1),departure=a.phase==="departure"&&progress>=1?clamp((a.elapsed-i*.4-1)/3.5,0,1):0;if(progress<=0||departure>=1)continue;
    const longitudinal=-13-i*8-(1-progress)*45-departure*60,side=5;
    out.push({n:{kind:"emergency",service:i,color:info.color,v:progress<1||departure>0?8:0},p:{x:a.x+f*longitudinal-s*side,y:a.y+s*longitudinal+f*side,a:a.a}});
-  }return out;
+  }
+  if(a.wreck&&a.phase==="departure"){
+   const w=a.wreck,approach=clamp(a.elapsed/4,0,1),leave=clamp((a.elapsed-5)/5,0,1),offset=-42*(1-approach)-48*leave,ca=Math.cos(w.a),sa=Math.sin(w.a);
+   const p={x:w.x+ca*offset,y:w.y+sa*offset,a:w.a};
+   out.push({n:{kind:"tow",color:"#e6a43b",v:approach<1||leave>0?8:0},p});
+   if(w.loaded)out.push({n:{kind:w.kind,color:w.color,crashed:true,v:0,towed:true},p:{x:p.x-ca*2,y:p.y-sa*2,a:p.a}});
+  }
+  return out;
  }
 
 
@@ -1801,7 +1814,7 @@ function worldEngine(){
     if(Math.abs(newSide)>18&&g.railFlag===c.id)g.railFlag=null;
    }
    if(parkedNear(g.x,g.y,7).some(p=>hitActor(g,p,p.a,4.5,1.85))||g.traffic.some(n=>hitActor(g,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)))||trams.some(n=>hitActor(g,n,n.a,24,2.55))||nearby(g,15).some(c=>{const p=ped(c,g.worldT);return Math.hypot(p.x-g.x,p.y-g.y)<1.4;})||walkersNear(g,12).some(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.2)){
-    startAccident(g,{x:ox,y:oy,a:oa});return;
+    const hit=g.traffic.find(n=>hitActor(g,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)));startAccident(g,{x:ox,y:oy,a:oa},Math.random,hit);return;
    }
   }
   tickPolice(g,dt);
@@ -1816,7 +1829,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,cameraFollow,drivingOverview,orientedPoint,roadFace,signBoardView,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,accidentQuestion,answerAccident,tickAccident,accidentVehicles,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,cameraFollow,drivingOverview,orientedPoint,roadFace,signBoardView,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

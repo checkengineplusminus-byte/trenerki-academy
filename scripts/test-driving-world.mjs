@@ -367,11 +367,11 @@ assert.ok(!/overpass|openstreetmap|driving-map-packs|api\/driving-map/i.test(htm
  E.tickAccident(q,2);assert.ok(E.accidentVehicles(q).length>0);
  E.tickAccident(q,2);assert.equal(q.accident.phase,"quiz");
  const prior=q.accident.ids.slice();const before=q.dist;E.step(q,{gas:true},.025,false);assert.equal(q.dist,before);
- for(let i=0;i<3;i++){assert.equal(E.accidentQuestion(q).number,i+1);assert.ok(E.answerAccident(q,q.accident.orders[i].indexOf(0)));}
+ for(let i=0;i<3;i++){assert.equal(E.accidentQuestion(q).number,i+1);assert.ok(E.answerAccident(q,q.accident.orders[i].indexOf(0)));assert.ok(E.accidentQuestion(q).result.ok);assert.equal(E.accidentQuestion(q).number,i+1);assert.ok(E.nextAccidentQuestion(q));}
  assert.equal(q.accident.phase,"departure");q.traffic=[];E.tickAccident(q,5);assert.ok(!q.accident&&!q.done&&!E.hazardLights(q));
  assert.ok(E.startAccident(q,{x:q.x,y:q.y,a:q.a},()=>0));assert.ok(q.accident.ids.every(i=>!prior.includes(i)));
- E.tickAccident(q,4);assert.equal(E.answerAccident(q,q.accident.orders[0].indexOf(1)),false);assert.ok(q.done&&q.accident.feedback&&E.hazardLights(q));assert.ok(html.includes('[data-key="left"]{grid-column:4;grid-row:1}')&&html.includes('[data-key="right"]{grid-column:5;grid-row:1}'));q.worldT=0;assert.ok(E.blink(q));q.worldT=.5;assert.ok(!E.blink(q));
- assert.ok(html.includes('id="accident"')&&html.includes("E.answerAccident(g,i)")&&html.includes("E.accidentVehicles(g)"));
+ E.tickAccident(q,4);assert.equal(E.answerAccident(q,q.accident.orders[0].indexOf(1)),false);assert.ok(!q.done&&!E.accidentQuestion(q).result.ok);assert.equal(E.nextAccidentQuestion(q),false);assert.ok(q.done&&q.accident.feedback&&E.hazardLights(q));assert.ok(html.includes('[data-key="left"]{grid-column:4;grid-row:1}')&&html.includes('[data-key="right"]{grid-column:5;grid-row:1}'));q.worldT=0;assert.ok(E.blink(q));q.worldT=.5;assert.ok(!E.blink(q));
+ assert.ok(html.includes('id="accident"')&&html.includes("E.answerAccident(g,i)")&&html.includes("E.accidentVehicles(g)")&&html.includes('id="aid-next"'));
 }
 
 
@@ -914,7 +914,15 @@ console.log("PASS: connected bend oncoming traffic, conservative sight margin, b
  assert.ok(Math.abs(q.v-25)<1e-7&&!q.gasManual);
  assert.ok(!html.includes("urbanLabel(")&&!html.includes("ctx.fillText(label,mid[0],mid[1])"));
 }
- // Progressive steering: short press, held turn, speed sensitivity and centring.
+ // Damaged moving vehicle remains until the tow truck loads it.
+{
+ const q=E.fresh(B),r=E.locate(q.x,q.y,q.a).r,n={id:"wreck-test",road:r.id,dir:1,d:Math.min(r.len-10,30),kind:"car",v:12,color:"#888888"};
+ q.traffic=[n];assert.ok(E.startAccident(q,{x:q.x,y:q.y,a:q.a},()=>0,n));assert.ok(n.crashed&&n.v===0);
+ for(let i=0;i<3;i++){assert.ok(E.answerAccident(q,q.accident.orders[i].indexOf(0)));assert.ok(E.nextAccidentQuestion(q));}
+ E.tickAccident(q,4);assert.ok(q.traffic.includes(n)&&E.accidentVehicles(q).some(o=>o.n.kind==="tow"));
+ E.tickAccident(q,1);assert.ok(!q.traffic.includes(n)&&q.accident.wreck.loaded&&E.accidentVehicles(q).some(o=>o.n.towed));
+}
+// Progressive steering: short press, held turn, speed sensitivity and centring.
 {
  const make=()=>{const g=E.fresh(B);g.v=50/3.6;g.mode="keyboard";return g;};
  const g=make(),a=g.a;E.step(g,{gas:true,right:true},.025,false);assert.ok(Math.abs(E.ang(g.a-a))<.001);
