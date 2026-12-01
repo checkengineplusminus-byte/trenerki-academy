@@ -332,6 +332,7 @@ function worldEngine(){
  function npcPoint(n){if(n.turn)return turnPoint(n.turn);const r=roads[n.road];return lane(r,n.dir,n.d,Number.isFinite(n.lateral)?n.lateral:defaultOffset(r,n));}
  function npcHeading(n){return n.turn?turnPoint(n.turn).a:direct(roads[n.road],n.dir).a;}
  function enterRoad(n,next,remaining){
+  const wasRing=!!roads[n.road].feature.roundabout;if(next.r.feature.roundabout)n.ringSteps=wasRing?(n.ringSteps||0)+1:0;else if(wasRing){n.ringSteps=0;n.ringEntry=null;}
   if(n.kind==="bus"&&busRoutes[n.route])n.routeIndex=(n.routeIndex+1)%busRoutes[n.route].legs.length;
   n.road=next.r.id;n.dir=next.dir;n.d=Math.min(next.r.len,remaining);n.wait=0;n.served=false;n.dwell=0;n.pass=null;n.signal=0;n.junctionSignal=0;n.lateral=defaultOffset(next.r,n);n.nextRoad=null;n.turn=null;
  }
@@ -361,7 +362,43 @@ function worldEngine(){
  // Distances are metres between bumpers, not between vehicle centres.
  // The player's length matches the current rendered training vehicle footprint.
  function playerLength(g){const v=vehicle(g.index);return ["hgv","bus"].includes(v.type)?8:["moped","motorcycle"].includes(v.type)?2.8:4.6;}
+ // Distance along the ring, across several short chords, not across the island.
+ function ringNext(node){const r=node.edges.find(r=>r.feature.roundabout&&r.A===node);return r?direct(r,1):null;}
+ function ringDistance(node,o,backward=false){
+  const r=roads[o.road];if(!r?.feature.roundabout||o.dir!==1)return Infinity;
+  let at=node,dist=0;const seen=new Set();
+  while(!seen.has(at.id)&&dist<120){
+   seen.add(at.id);
+   const e=at.edges.find(e=>e.feature.roundabout&&(backward?e.B===at:e.A===at));if(!e)break;
+   if(e===r){const u=projection(e,o.x,o.y).u;return dist+(backward?e.len-u:u);}
+   dist+=e.len;at=backward?e.A:e.B;
+  }return Infinity;
+ }
+ function ringEntryReason(r,dir,d,v,actors,id,length=4.5){
+  const node=direct(r,dir).to,left=r.len-d;
+  if(node.type!=="roundabout"||r.feature.roundabout||left<0||left>85)return null;
+  const eta=Math.max(0,left-6)/Math.max(v,2.5);
+  if(!ringNext(node))return null;
+  for(const o of actors){
+   if(o.id===id)continue;
+   const back=ringDistance(node,o,true),front=ringDistance(node,o,false),half=(o.length||actorLength(o.n||o))/2;
+   if(front<length/2+half+3)return "occupied";
+   if(back<Math.max(10,half+Math.max(0,o.v||0)*Math.min(6,eta+3.2)))return "priority";
+  }return null;
+ }
+ function ringLeader(r,p,actors,id,length=4.5){
+  const u=projection(r,p.x,p.y).u;let best=null;
+  for(const o of actors){
+   if(o.id===id||!roads[o.road]?.feature.roundabout||o.dir!==1)continue;
+   const other=roads[o.road],along=projection(other,o.x,o.y).u;
+   const centre=other===r&&along>u?along-u:r.len-u+ringDistance(r.B,o,false);
+   if(!(centre>0&&centre<35))continue;
+   const gap=centre-(length+(o.length||actorLength(o.n||o)))/2;
+   if(!best||gap<best.gap)best={id:o.id,gap,centre,v:Math.max(0,o.v||0),actor:o};
+  }return best;
+ }
  function followingLeader(r,dir,p,actors,id,length=4.5,range=180){
+  if(r.feature.roundabout&&dir===1)return ringLeader(r,p,actors,id,length);
   const next=straightExit(r,dir),ownSide=projection(r,p.x,p.y).side*dir,highway=r.motorway||r.expressway;
   let best=null;
   for(const o of actors){
@@ -448,6 +485,10 @@ function worldEngine(){
   const q=direct(r,dir),node=q.to,kind=rule(r,dir),left=r.len-d;
   if(!node.type||left>85||left<0||r.station||r.ramp||r.motorway||r.expressway)return null;
   const others=actors.filter(o=>o.id!==id);
+  if(node.type==="roundabout"){
+   if(!r.feature.roundabout)return ringEntryReason(r,dir,d,v,others,id,length);
+   return null; // ring traffic follows its lane leader along the arc.
+  }
   // A vehicle traversing the junction has priority to clear the conflict area.
   if(others.some(o=>o.n?.turn?.node===node.id))return "occupied";
   // Art. 25 ust. 4 pkt 1: do not enter if the exit cannot hold the vehicle.
@@ -534,6 +575,14 @@ function worldEngine(){
   return claims;
  }
  function plannedExit(n,q,now){
+  if(q.to.type==="roundabout"){
+   const ring=ringNext(q.to);
+   if(!q.r.feature.roundabout){n.ringEntry=q.r.id;n.ringSteps=0;return ring;}
+   const exits=q.to.edges.flatMap(x=>x.feature.roundabout?[]:x.A===q.to?[direct(x,1)]:!x.oneway?[direct(x,-1)]:[])
+    .filter(x=>!x.r.feature.closed&&!x.r.station&&!x.r.feature.parking&&x.to.edges.some(e=>e!==x.r));
+   const exit=exits.find(x=>x.r.id!==n.ringEntry&&(n.ringSteps||0)>=3);
+   return exit||ring||exits[0]||null;
+  }
   if(n.kind==="bus"){const route=busRoutes[n.route];if(route){const e=route.legs[(n.routeIndex+1)%route.legs.length];return direct(roads[e.road],e.dir);}}
   const cached=q.to.edges.find(r=>r.id===n.nextRoad);
   if(cached){const d=cached.A===q.to?1:-1;if(d===1||!cached.oneway)return direct(cached,d);}
@@ -589,9 +638,15 @@ function worldEngine(){
    const limit=R.speedLimit(r.tag,vehicle(def))||50;let target=(n.kind==="cycle"?19:n.kind==="bus"?32:n.kind==="pirate"?limit+18:Math.min(limit,r.motorway?105:r.expressway?95:r.ramp?45:r.urban?42:72))/3.6;
    if(n.kind==="cycle")target=Math.min(target,6.1);
    const red=kind==="light"&&light(q.to,now,r)!=="green"&&!n.reckless,wait=kind==="stop"&&(n.wait||0)<.9&&!n.reckless;
-   const exit=left<85?plannedExit(n,q,now):null;
+   let exit=left<85?plannedExit(n,q,now):null;
+   if(r.feature.roundabout&&exit&&!exit.r.feature.roundabout){
+    const occupied=actors.some(o=>o.id!==n.id&&o.road===exit.r.id&&o.dir===exit.dir&&relative(exit.r,exit.dir,exit.from,o).ahead<actorLength(n)+8&&o.v<2);
+    if(occupied)exit=ringNext(q.to)||exit;
+   }
    const turnAngle=exit?ang(exit.a-q.a):0;
-   n.junctionSignal=left<45&&Math.abs(turnAngle)>.45&&Math.abs(turnAngle)<2.7?Math.sign(turnAngle):0;
+   n.junctionSignal=r.feature.roundabout?(exit&&!exit.r.feature.roundabout?1:0):exit?.r.feature.roundabout?0:left<45&&Math.abs(turnAngle)>.45&&Math.abs(turnAngle)<2.7?Math.sign(turnAngle):0;
+   if(r.feature.roundabout)target=Math.min(target,5);
+   else if(exit?.r.feature.roundabout)target=Math.min(target,Math.sqrt(4.5*4.5+5*Math.max(0,left-6)));
    // Slow before turning, instead of carrying straight-road speed into a junction.
    if(n.junctionSignal){const corner=n.kind==="bus"?3.5:n.kind==="cycle"?3.8:4.5;target=Math.min(target,Math.sqrt(corner*corner+2*2.5*Math.max(0,left-6)));}
    const junction=left<85?junctionReason(r,n.dir,n.d,n.v,actors,n.id,exit,actorLength(n),now):null;
@@ -633,7 +688,7 @@ function worldEngine(){
    const leader=followingLeader(r,n.dir,lanePoint,actors,n.id,actorLength(n));
    if(leader)target=Math.min(target,followingCap(n.v,leader,r.motorway||r.expressway,n.kind==="pirate"));
    function ahead(o){const rel=relative(r,n.dir,lanePoint,o),gap=(n.kind==="bus"?8:n.kind==="cycle"?2.8:5.5)+(o.kind==="bus"?3:0);if(rel.ahead>0&&Math.abs(rel.side)<(n.kind==="cycle"?1.1:2.2))target=Math.min(target,Math.sqrt(Math.max(0,6*(rel.ahead-gap))));}
-   for(const o of actors)if(o.id!==n.id&&o.id!==leader?.id)ahead(o);
+   for(const o of actors)if(o.id!==n.id&&o.id!==leader?.id&&!(r.feature.roundabout&&roads[o.road]?.feature.roundabout))ahead(o);
    for(const c of people)if(c.crossing||c.entering)ahead(c);
    n.v=target>n.v?Math.min(target,n.v+(n.kind==="cycle"?.8:n.kind==="bus"?.95:1.6)*dt):Math.max(target,n.v-4.8*dt);
    if(!atBus){
@@ -645,7 +700,7 @@ function worldEngine(){
     n.d+=travel;
    }
    if(n.d>=r.len){
-    const next=plannedExit(n,q,now);n.nextRoad=null;
+    const next=exit||plannedExit(n,q,now);n.nextRoad=null;
     if(next){const remaining=Math.max(0,n.d-r.len);enterRoad(n,next,remaining);}
     else if(!r.oneway){n.dir=-n.dir;n.d=0;n.wait=0;n.pass=null;n.signal=0;n.lateral=defaultOffset(r,n);}else{n.d=r.len;n.v=0;}
    }
@@ -696,7 +751,7 @@ function worldEngine(){
    const junction=withTraffic&&left<32&&left>0?junctionReason(r,dir,r.len-left,Math.abs(g.v),localActors(g),"player",playerExit,4.5,g.worldT):null;
    if(junction==="queue")g.passWarning="Nie wjeżdżaj na skrzyżowanie — brak miejsca za nim.";
    else if(junction==="right")g.passWarning="Skrzyżowanie: pojazd nadjeżdża z prawej strony.";
-   else if(junction==="priority")g.passWarning="Ustąp pojazdowi na drodze z pierwszeństwem.";
+   else if(junction==="priority")g.passWarning=q.to.type==="roundabout"?"Ustąp pojazdom jadącym po rondzie.":"Ustąp pojazdowi na drodze z pierwszeństwem.";
    else if(junction==="oncoming")g.passWarning="Skręt w lewo: ustąp pojazdowi z przeciwka.";
    else if(junction==="occupied")g.passWarning="Poczekaj, aż skrzyżowanie będzie wolne.";
    if(q.to.type&&left<24&&left>0){
@@ -752,7 +807,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims};
+ return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
