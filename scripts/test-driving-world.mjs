@@ -179,6 +179,35 @@ const turning=turnProbe.traffic.find(n=>n.id==="turn-probe");assert.ok(turning&&
 assert.ok(html.includes("actor?.junctionSignal"));
 console.log("PASS: left-turn branch selection, opposite straight/right priority, opposing left turns and NPC braking/indicators.");
 
+
+// Smooth lane connectors: continuity at entry/exit, heading, distance, bus route transition,
+// and actual NPC integration without a lane-to-lane teleport.
+const smoothActor={id:"smooth",kind:"car",road:inRoad.r.id,dir:inRoad.dir,v:4,wait:1};
+for(const out of [leftExit,rightExit]){
+ const curve=E.turnConnector(inRoad.r,inRoad.dir,out,smoothActor);assert.ok(curve&&curve.length>0);
+ const start=E.lane(inRoad.r,inRoad.dir,curve.start),end=E.lane(out.r,out.dir,curve.end);
+ const a=E.turnPoint(curve,0),b=E.turnPoint(curve,curve.length);
+ assert.ok(Math.hypot(a.x-start.x,a.y-start.y)<1e-8&&Math.hypot(b.x-end.x,b.y-end.y)<1e-8);
+ assert.ok(Math.abs(E.ang(a.a-inRoad.a))<1e-8&&Math.abs(E.ang(b.a-out.a))<1e-8);
+ let previous=a;
+ for(let m=.1;m<curve.length;m+=.1){const pos=E.turnPoint(curve,m);assert.ok(Math.hypot(pos.x-previous.x,pos.y-previous.y)<.13);assert.ok(Math.abs(E.ang(pos.a-previous.a))<.35);previous=pos;}
+ const n={...smoothActor,d:curve.start,turn:curve};E.moveTurn(n,curve.length+.4);
+ assert.equal(n.road,out.r.id);assert.ok(Math.abs(n.d-curve.end-.4)<1e-8);assert.equal(n.turn,null);
+}
+const smooth=E.fresh(B);
+Object.assign(smooth,E.lane(inRoad.r,inRoad.dir,inRoad.r.len-95));smooth.a=inRoad.a;
+smooth.worldT=.01;
+const sc=E.turnConnector(inRoad.r,inRoad.dir,rightExit,smoothActor);
+const sn={...smoothActor,d:sc.start-.2,nextRoad:rightExit.r.id,color:"#789"};smooth.traffic=[sn];
+let previousPoint=E.npcPoint(sn),sawCurve=false,maxJump=0;
+for(let i=0;i<100;i++){E.advanceWorld(smooth,.025);const pos=E.npcPoint(sn);maxJump=Math.max(maxJump,Math.hypot(pos.x-previousPoint.x,pos.y-previousPoint.y));previousPoint=pos;if(sn.turn)sawCurve=true;if(sn.road===rightExit.r.id)break;}
+assert.ok(sawCurve,"real NPC should enter curve");
+assert.equal(sn.road,rightExit.r.id);assert.ok(maxJump<.3,"NPC must not jump between lane centres");
+const occupiedCurve=E.turnConnector(inRoad.r,inRoad.dir,rightExit,smoothActor);
+assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[{...actor(otherRight,otherRight.r.len-30,0),n:{turn:occupiedCurve}}],"player",exit,4.5,0),"occupied");
+assert.ok(html.includes("E.npcHeading(n)"));
+console.log("PASS: continuous left/right curve, arc-length travel, heading, actual NPC turn and occupied junction.");
+
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script);
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
