@@ -363,14 +363,14 @@ assert.ok(!/overpass|openstreetmap|driving-map-packs|api\/driving-map/i.test(htm
 
 {
  const q=E.fresh(B),safe={x:q.x,y:q.y,a:q.a};
- assert.ok(E.startAccident(q,safe,()=>0));assert.equal(q.accident.phase,"arrival");assert.equal(q.v,0);
+ assert.ok(E.startAccident(q,safe,()=>0));assert.equal(q.accident.phase,"quiz");assert.equal(q.v,0);assert.ok(E.accidentQuestion(q)&&E.hazardLights(q));
  E.tickAccident(q,2);assert.ok(E.accidentVehicles(q).length>0);
  E.tickAccident(q,2);assert.equal(q.accident.phase,"quiz");
  const prior=q.accident.ids.slice();const before=q.dist;E.step(q,{gas:true},.025,false);assert.equal(q.dist,before);
  for(let i=0;i<3;i++){assert.equal(E.accidentQuestion(q).number,i+1);assert.ok(E.answerAccident(q,q.accident.orders[i].indexOf(0)));}
- assert.equal(q.accident.phase,"departure");q.traffic=[];E.tickAccident(q,5);assert.ok(!q.accident&&!q.done);
+ assert.equal(q.accident.phase,"departure");q.traffic=[];E.tickAccident(q,5);assert.ok(!q.accident&&!q.done&&!E.hazardLights(q));
  assert.ok(E.startAccident(q,{x:q.x,y:q.y,a:q.a},()=>0));assert.ok(q.accident.ids.every(i=>!prior.includes(i)));
- E.tickAccident(q,4);assert.equal(E.answerAccident(q,q.accident.orders[0].indexOf(1)),false);assert.ok(q.done&&q.accident.feedback);
+ E.tickAccident(q,4);assert.equal(E.answerAccident(q,q.accident.orders[0].indexOf(1)),false);assert.ok(q.done&&q.accident.feedback&&E.hazardLights(q));assert.ok(html.includes('[data-key="left"]{grid-column:4;grid-row:1}')&&html.includes('[data-key="right"]{grid-column:5;grid-row:1}'));q.worldT=0;assert.ok(E.blink(q));q.worldT=.5;assert.ok(!E.blink(q));
  assert.ok(html.includes('id="accident"')&&html.includes("E.answerAccident(g,i)")&&html.includes("E.accidentVehicles(g)"));
 }
 

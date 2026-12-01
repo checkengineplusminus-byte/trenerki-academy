@@ -80,6 +80,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] Widoczne obudowy fotoradarów 2D/2.5D i kontrola laserowa: polecenie bezpiecznego zatrzymania, panel kontroli dopiero po postoju, blokada sterowania na 3 s, szczegóły pomiaru i mandatu, potwierdzenie dalszej jazdy, zachowanie stanu przy zapisie. Mandat nadal naliczany na linii pomiaru, bez ponownego naliczania przy zwolnieniu. 212438 asercji JS (zastępczy assert/DOM/Canvas). Uproszczenie: nie sprawdza zatoki/pobocza, brak pościgu, znaków D-51, kontroli innych wykroczeń, recydywy i ustalania winy. Nie zmieniono punktów treningowych ani płatności.
 
+- [x] Mobilne przyciski lewo/prawo jawnie po prawej stronie; pytanie pierwszej pomocy dostępne natychmiast po kolizji, animacja przyjazdu służb równolegle, automatyczne miganie obu kierunkowskazów gracza na czas zdarzenia w 2D/2.5D oraz przyciskach HUD. 212442 asercji JS (zastępczy assert/DOM/Canvas); fizyczny telefon do potwierdzenia. Bez zmiany punktów, zapisu i pozostałych mechanizmów.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.

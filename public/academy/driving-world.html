@@ -82,6 +82,19 @@
 }
 #accident{z-index:20;overflow:auto}#accident>div{width:min(100%,420px);max-width:420px;max-height:100%;overflow:auto;text-align:left;padding:14px}#accident h2{margin:0 0 8px;font-size:18px}#accident p{margin:8px 0}#accident button{display:block;width:100%;text-align:left;margin:5px 0;min-height:36px}#accident[hidden]{display:none}
 #police{z-index:19}#police[hidden]{display:none}#police>div{max-height:100%;overflow:auto}#police-request{color:#ffdf8a}
+/* Keep steering together at the right edge on touch devices. */
+@media(pointer:coarse), (max-width:759px){
+ .controls{grid-template-columns:1.12fr .83fr .87fr 1fr 1fr}
+ .controls [data-key="gas"]{grid-column:1;grid-row:1/3}
+ .controls [data-key="brake"]{grid-column:2;grid-row:1}
+ .controls [data-key="reverse"]{grid-column:2;grid-row:2}
+ .controls [data-key="handbrake"]{grid-column:3;grid-row:1/3}
+ .controls [data-key="left"]{grid-column:4;grid-row:1}
+ .controls [data-key="right"]{grid-column:5;grid-row:1}
+ .controls [data-signal="-1"]{grid-column:4;grid-row:2}
+ .controls [data-signal="1"]{grid-column:5;grid-row:2}
+}
+#accident{background:#111e2966}#accident>div{align-self:start;justify-self:center;margin-top:4px}
 </style></head><body><div id="game">
 <div class="bar"><span class="brand">TRENERKI · DRIVING</span><select id="vehicle" aria-label="Kategoria i pojazd"></select><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie">Zoom 2/3</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button></div>
 <div class="stage"><div class="map-surface"><canvas id="map" aria-label="Autorska mapa 2.5D z dwukierunkowym ruchem"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
@@ -96,7 +109,7 @@
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny">Ⓟ<br>RĘCZNY</button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools"><button id="tank" disabled>⛽ Tankuj · 10 pkt</button><button id="share">Udostępnij · +200 pkt</button><button id="view" aria-label="Przełącz widok kamery" aria-pressed="true">2.5D</button><button id="sound" aria-label="Dźwięk syreny" aria-pressed="true" title="Włącz / wyłącz dźwięk syreny">🔊</button><span class="small" id="world-size">100 × 100 km</span><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint">PC: ↑ gaz, ↓ cofanie, ←/→ kierowanie, puść gaz – hamulec, spacja – ręczny, M mapa, Z/X kierunki. Telefon: przytrzymaj RĘCZNY, aby gwałtownie wyhamować.</div></div>
-<script src="./driving-world-engine.js?v=20261201-police-stop"></script>
+<script src="./driving-world-engine.js?v=20261201-mobile-hazards"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -299,7 +312,7 @@
  function accidentHud(){
   const active=E.accidentActive(g),a=g.accident,q=E.accidentQuestion(g);$("accident").hidden=!active;
   $("restart").disabled=!ready||active;$("vehicle").disabled=!ready||active;$("map-toggle").disabled=active;
-  if(active){if(overviewOpen)setOverview(false);setControls(true);$("aid-status").textContent=a.phase==="arrival"?"Zabezpieczono miejsce · policja, straż i karetka w drodze…":a.phase==="departure"?"3/3 poprawne. Ratownicy przejmują pacjenta, służby kończą działania.":"Pytanie "+q.number+" z 3";
+  if(active){if(overviewOpen)setOverview(false);setControls(true);$("aid-status").textContent=a.phase==="arrival"?"Zabezpieczono miejsce · policja, straż i karetka w drodze…":a.phase==="departure"?"3/3 poprawne. Ratownicy przejmują pacjenta, służby kończą działania.":"Awaryjne włączone · służby w drodze · pytanie "+q.number+" z 3";
    $("aid-question").textContent=q?.text||"";for(let i=0;i<3;i++){const b=$("aid-"+i);b.hidden=!q;b.disabled=!q;b.textContent=q?.options[i]||"";}
   }else if(ready)setControls(false);
  }
@@ -320,7 +333,7 @@
   const ch=l&&E.roadChainage(l.r,l.u);$("street").textContent=l?(ch?.ref?ch.ref+" · "+l.r.name+" · km "+(ch.meters/1000).toFixed(1).replace(".",","):l.r.name):"Poza jezdnią";const rescue=E.emergencyApproach(g,l),ev=g.events.at(-1),crashGap=E.npcCrashAhead(g),warning=g.passDanger||(crashGap!==null?"Kolizja przed Tobą · "+Math.round(crashGap)+" m — zwolnij i zachowaj odstęp.":"")||g.passWarning||g.followWarning||(lim!==null&&kmh>lim?"Przekroczenie +"+(kmh-lim)+" km/h":ev&&Number.isFinite(ev.t)&&g.t-ev.t<5?ev.msg:(g.markingWarning||""));$("alert").textContent=warning;$("alert").hidden=!warning;signHud(l);const rescueHint=rescue?(rescue.highway?"Korytarz życia: lewy pas w lewo, pozostałe w prawo.":"Zwolnij, bezpiecznie zrób miejsce i w razie potrzeby zatrzymaj się."):"";$("rescue-alert").hidden=!rescue;$("rescue-alert").textContent=rescue?rescue.label+" · SYRENA · "+Math.round(rescue.gap)+" m":"";$("coach").textContent=rescue?rescueHint:coaching(l,lim,kmh,warning);soundRescue(!!rescue&&running&&!g.done);let fault=null;for(let i=g.events.length-1;i>=0;i--)if(g.events[i].roadPenalty>0){fault=g.events[i];break;}$("last-fault").textContent=fault?"Ostatni błąd: "+fault.msg:"";$("last-fault").hidden=!fault||fault.msg===warning;
   const closest=E.stations.reduce((best,s)=>{const d=Math.hypot(s.x-g.x,s.y-g.y);return !best||d<best.d?{d,s}:best;},null);
   $("station").textContent=closest?"⛽ "+(closest.d<1000?Math.round(closest.d)+" m":(closest.d/1000).toFixed(1)+" km")+" · stacja "+closest.s.n:"";$("tank").disabled=!ready||E.accidentActive(g)||!E.atStation(g)||g.fuel>=49.99||g.done;
-  for(const [id,d] of [["sl",-1],["sr",1]]){$(id).classList.toggle("flash",g.signal===d&&E.blink(g));$(id).setAttribute("aria-pressed",String(g.signal===d));}
+  for(const [id,d] of [["sl",-1],["sr",1]]){$(id).classList.toggle("flash",(g.signal===d||E.hazardLights(g))&&E.blink(g));$(id).setAttribute("aria-pressed",String(g.signal===d||E.hazardLights(g)));}
   if(g.done){$("end").hidden=false;$("endtitle").textContent=g.tow?"Brak paliwa":g.gameWon?"Wygrana!":"Koniec jazdy";$("endtext").textContent=g.tow?"Laweta. Przejazd trzeba rozpocząć od nowa.":g.gameWon?"Zdobyte punkty treningowe zapisane na koncie.":(g.accident?.feedback||"Kolizja lub opuszczenie mapy.")+" Spróbuj jeszcze raz.";if(g.tow&&!$("endart").innerHTML)$("endart").innerHTML='<svg viewBox="0 0 130 60"><rect x="5" y="15" width="40" height="30" rx="5" fill="#d8983c"/><rect x="12" y="20" width="24" height="14" fill="#dce9ef"/><rect x="45" y="33" width="79" height="12" fill="#acb9c2"/><circle cx="22" cy="47" r="10" fill="#101a24" stroke="#aab5bd" stroke-width="3"/><circle cx="101" cy="47" r="10" fill="#101a24" stroke="#aab5bd" stroke-width="3"/><rect x="17" y="9" width="20" height="5" fill="#ffbd35"/></svg>';else if(!g.tow)$("endart").replaceChildren();}
  }
  function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=E.renderPixelRatio(w,h,devicePixelRatio||1,quality);const W=Math.round(w*dpr),H=Math.round(h*dpr);if(canvas.width!==W)canvas.width=W;if(canvas.height!==H)canvas.height=H;}
@@ -717,7 +730,7 @@
       const parked=actor?.site!==undefined,braking=player?g.braking:!!actor?.braking;
       if(rearVisible){if(!parked)glow("red",rear[0],rear[1],Math.max(2,ss*(braking?.75:.5)),Math.max(2,ss*(braking?.6:.4)),braking?.8:night*.4);ctx.fillStyle=braking?"#ff4242":"#b64243";ctx.beginPath();ctx.ellipse(rear[0],rear[1],Math.max(.7,ss*.15),Math.max(.6,ss*.095),0,0,Math.PI*2);ctx.fill();}
       if(frontVisible){if(!parked)glow("warm",front[0],front[1],Math.max(2,ss*.55),Math.max(2,ss*.45),night*.85);ctx.fillStyle="#fff3c9";ctx.beginPath();ctx.ellipse(front[0],front[1],Math.max(.7,ss*.14),Math.max(.6,ss*.09),0,0,Math.PI*2);ctx.fill();}
-      const sig=player?g.signal:(actor?.signal||actor?.junctionSignal);if((sig===side||actor?.crashed)&&(player?E.blink(g):visualT%0.8<.4)){for(const p of [rearVisible?rear:null,frontVisible?front:null].filter(Boolean)){glow("amber",p[0],p[1],Math.max(3,ss*.7),Math.max(2,ss*.55),.55+.35*night);ctx.fillStyle="#ffad27";ctx.beginPath();ctx.ellipse(p[0],p[1],Math.max(.8,ss*.16),Math.max(.7,ss*.12),0,0,Math.PI*2);ctx.fill();}}
+      const sig=player?g.signal:(actor?.signal||actor?.junctionSignal);if((sig===side||actor?.crashed||player&&E.hazardLights(g))&&(player?E.blink(g):visualT%0.8<.4)){for(const p of [rearVisible?rear:null,frontVisible?front:null].filter(Boolean)){glow("amber",p[0],p[1],Math.max(3,ss*.7),Math.max(2,ss*.55),.55+.35*night);ctx.fillStyle="#ffad27";ctx.beginPath();ctx.ellipse(p[0],p[1],Math.max(.8,ss*.16),Math.max(.7,ss*.12),0,0,Math.PI*2);ctx.fill();}}
      }
     }else{const rider=P(x,y,1.5);ctx.fillStyle="#dbac82";ctx.beginPath();ctx.arc(...rider,Math.max(1.4,camera.scaleAt(x,y)*.14),0,Math.PI*2);ctx.fill();}
     if(kind==="emergency"){const phase=Math.floor(visualT*6)%2;for(const side of [-1,1]){const p=vertex(0,side*width*.33,height+.18),ss=camera.scaleAt(x,y),on=(side>0)===!!phase;if(on)glow("blue",p[0],p[1],Math.max(5,ss*1.8),Math.max(4,ss*1.3),.7);ctx.fillStyle=on?"#57baff":"#16479b";ctx.beginPath();ctx.arc(...p,Math.max(2,ss*.34),0,Math.PI*2);ctx.fill();}const label=vertex(-len*.19,0,height+.02);ctx.fillStyle="#152c49";ctx.font="bold "+Math.max(8,camera.scaleAt(x,y))+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(E.rescueInfo(actor).label,...label);}
@@ -739,7 +752,7 @@
     ctx.fillStyle="#172b36";ctx.font="bold "+Math.max(8,z*1.15)+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(actor?.line??"",0,0);
    }else{ctx.fillRect(l*.06,-ww*.38,l*.18,ww*.76);ctx.fillRect(-l*.3,-ww*.38,l*.11,ww*.76);}
    ctx.fillStyle=sunlight.night?"#fff9dc":"#f7f0c7";ctx.fillRect(l*.43,-ww*.43,l*.065,ww*.25);ctx.fillRect(l*.43,ww*.18,l*.065,ww*.25);ctx.fillStyle=(player?g.braking:actor?.braking)?"#ff4242":"#8c3740";ctx.fillRect(-l*.5,-ww*.43,l*.065,ww*.25);ctx.fillRect(-l*.5,ww*.18,l*.065,ww*.25);
-   const sig=player?g.signal:(actor?.signal||actor?.junctionSignal);if((sig||actor?.crashed)&&(player?E.blink(g):g.worldT%0.8<.4)){ctx.fillStyle="#ffad27";for(const side of actor?.crashed?[-1,1]:[sig]){const y=side>0?ww*.25:-ww*.49;ctx.fillRect(-l*.5,y,l*.1,ww*.25);ctx.fillRect(l*.39,y,l*.1,ww*.25);}}
+   const sig=player?g.signal:(actor?.signal||actor?.junctionSignal);if((sig||actor?.crashed||player&&E.hazardLights(g))&&(player?E.blink(g):g.worldT%0.8<.4)){ctx.fillStyle="#ffad27";for(const side of actor?.crashed||player&&E.hazardLights(g)?[-1,1]:[sig]){const y=side>0?ww*.25:-ww*.49;ctx.fillRect(-l*.5,y,l*.1,ww*.25);ctx.fillRect(l*.39,y,l*.1,ww*.25);}}
    if(kind==="emergency"){ctx.fillStyle=Math.floor(g.worldT*6)%2?"#57baff":"#174b9b";ctx.fillRect(-l*.12,-ww*.4,l*.24,ww*.8);ctx.fillStyle="#172b36";ctx.font="bold "+Math.max(8,z*1.1)+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(E.rescueInfo(actor).label,0,-ww*.65);}
    if(player){ctx.fillStyle="#1769bc";ctx.fillRect(-z*.5,-z*.55,z,z*1.1);ctx.font="bold "+Math.max(8,z*1.1)+"px system-ui";ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("L",0,0);}ctx.restore();
   }
