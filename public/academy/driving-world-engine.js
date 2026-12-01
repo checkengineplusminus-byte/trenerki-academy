@@ -884,14 +884,28 @@ function worldEngine(){
  const nearby=(g,d=170)=>around(crossCells,g.x,g.y,d).filter(c=>Math.abs(g.x-c.x)<d&&Math.abs(g.y-c.y)<d);
  function fault(g,p,msg){g.score=Math.max(0,g.score-p);g.events.push({msg,roadPenalty:p,t:g.t});}
  function roadGrip(g){const v=g.weather?.grip;return Number.isFinite(v)?clamp(v,.6,1):1;}
- function steer(g,k,dt){const v=vehicle(g.index),gas=!!k.gas&&!k.reverse,reverse=!!k.reverse&&!k.gas,grip=roadGrip(g);g.handbrake=!!k.handbrake;g.braking=g.handbrake||!!k.brake||!gas&&!reverse||(gas&&g.v<0)||(reverse&&g.v>0);
+ function steer(g,k,dt,limit=null){const v=vehicle(g.index),gas=!!k.gas&&!k.reverse,reverse=!!k.reverse&&!k.gas,grip=roadGrip(g);g.handbrake=!!k.handbrake;g.braking=g.handbrake||!!k.brake||!gas&&!reverse||(gas&&g.v<0)||(reverse&&g.v>0);
   // Release accelerator brakes normally on PC and mobile; Space is the separate handbrake.
   // Both brakes are traction-limited, without a full rear-axle skid model.
   if(g.handbrake)g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),8.5*grip*dt);
   else if(k.brake)g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),6*grip*dt);
-  else if(gas&&g.v>=0)g.v=Math.min(v.top/3.6,g.v+(["hgv","bus","agricultural"].includes(v.type)?1.25:2.1)*dt);
+  else if(gas&&g.v>=0){
+   const acceleration=["hgv","bus","agricultural"].includes(v.type)?1.25:2.1;
+   const cap=Number.isFinite(limit)&&limit>0?Math.min(v.top,limit)/3.6:null;
+   if(cap===null||g.gasLimit!==limit){g.gasManual=false;g.gasReady=false;}
+   if(cap!==null&&g.gasManual&&g.v<cap-.05)g.gasManual=false;
+   if(cap!==null&&!g.gasHeld&&g.gasReady&&g.v>=cap-.65)g.gasManual=true;
+   if(cap!==null&&!g.gasManual){
+    g.v=g.v>cap?Math.max(cap,g.v-2.0*grip*dt):Math.min(cap,g.v+acceleration*dt);
+    if(g.v>=cap-.01)g.gasReady=true;
+   }else g.v=Math.min(v.top/3.6,g.v+acceleration*dt);
+  }
   else if(reverse&&g.v<=0)g.v=Math.max(-3.8,g.v-1.1*dt);
   else g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),3.5*grip*dt);
+  const cap=Number.isFinite(limit)&&limit>0?Math.min(v.top,limit)/3.6:null;
+  if(k.brake||k.handbrake||reverse||cap===null||(!gas&&g.gasLimit!==limit)||(!gas&&g.v<cap-.65)){g.gasReady=false;g.gasManual=false;}
+  if(g.gasManual&&cap!==null&&g.v<cap-.05){g.gasManual=false;g.gasReady=false;}
+  g.gasHeld=gas&&!k.brake&&!k.handbrake;g.gasLimit=limit;
   if(Math.abs(g.v)<1e-8)g.v=0;
   // Progressive steering: avoid a full steering impulse on the first key sample.
   const turn=(k.right?1:0)-(k.left?1:0),prev=clamp(Number.isFinite(g.steering)?g.steering:0,-1,1);
@@ -1727,7 +1741,7 @@ function worldEngine(){
   g.policeStop=null;g.events.push({msg:"Kontrola zakończona. Możesz kontynuować jazdę.",t:g.t});return true;
  }
  function step(g,k,dt,withTraffic=true){
-  if(g.done)return;if(accidentActive(g)||policeHold(g)){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt);
+  if(g.done)return;if(accidentActive(g)||policeHold(g)){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt,old?R.speedLimit(old.r.tag,v):null);
   const travel=Math.min(Math.abs(g.v)*dt,F.available(g))*Math.sign(g.v);g.x+=Math.cos(g.a)*travel;g.y+=Math.sin(g.a)*travel;
   let cur=locate(g.x,g.y,g.a);
   if(cur){const a=R.access(cur.r.tag,v,cur.r.oneway&&cur.dir===-1);if(a?.code&&(!old||old.r!==cur.r||cur.r.oneway&&cur.dir===-1)){if(g.blocked!==cur.r.id)fault(g,30,a.reason);g.blocked=cur.r.id;g.x=ox;g.y=oy;g.v=0;cur=old;}else g.blocked=null;}

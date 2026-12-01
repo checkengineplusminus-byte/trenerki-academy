@@ -84,6 +84,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] Sterowanie progresywne PC/telefon: narastanie skrętu 3,2/s, centrowanie 9/s, niższa prędkość kątowa podczas szybkiej jazdy, zachowany pełny skręt przy małej prędkości. PC: pełna szerokość drogi, prędkościomierz i limit na dole, znaki u góry po prawej, ostrzeżenia u góry po lewej, GPS centralnie; układ przycisków mobilnych zachowany. Siedem tekstur świateł przygotowane jednorazowo, bez tworzenia kolejnych przy pierwszym pojawieniu się kierunkowskazów. 212448 asercji JS (zastępczy assert/DOM/Canvas); fizyczne urządzenia i Playwright do potwierdzenia. Bez zmian przepisów, mapy, punktów i kont.
 
+- [x] Ogranicznik gazu: ciągły gaz utrzymuje limit, krótkie puszczenie i ponowne naciśnięcie przy osiągniętym limicie uruchamia MANUAL, hamowanie/zwolnienie lub zmiana limitu przywraca LIMIT; łagodne wytracanie nadmiaru prędkości. Usunięto przycisk 2D i pamięć ręcznego wyboru; zachowano automatyczny awaryjny renderer. Usunięto teksty nad budynkami i na fasadach w widoku jazdy, zachowano budynki, znaki i cele GPS. Układ sterowania bez zmian. 212454 asercji JS z zastępczym assert/DOM/Canvas; telefon/PC do sprawdzenia.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.

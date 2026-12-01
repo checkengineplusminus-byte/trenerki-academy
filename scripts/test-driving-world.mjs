@@ -900,7 +900,21 @@ console.log("PASS: connected bend oncoming traffic, conservative sight margin, b
  }
  console.log("PASS: P-4 finite swept tyre contacts, both directions, single incident, legal lane, stationary vehicle and HUD warning.");
 
-// Progressive steering: short press, held turn, speed sensitivity and centring.
+// Speed assistance: held accelerator, deliberate override, braking and re-arm.
+{
+ const q=E.fresh(B);const r=E.roads.find(r=>r.len>1000&&!r.oneway&&E.R.speedLimit(r.tag,E.vehicle(B))===90&&!r.feature.closed&&!r.station&&!r.feature.parking);
+ assert.ok(r);Object.assign(q,E.lane(r,1,100));q.a=r.a;q.v=90/3.6-.1;
+ for(let i=0;i<100;i++)E.step(q,{gas:true},.025,false);
+ assert.ok(Math.abs(q.v-25)<1e-7&&q.gasReady&&!q.gasManual);
+ E.step(q,{},.025,false);E.step(q,{gas:true},.025,false);
+ assert.ok(q.gasManual);for(let i=0;i<20;i++)E.step(q,{gas:true},.025,false);
+ assert.ok(q.v>25);
+ for(let i=0;i<30;i++)E.step(q,{brake:true},.025,false);
+ assert.ok(!q.gasManual&&q.v<25);for(let i=0;i<200;i++)E.step(q,{gas:true},.025,false);
+ assert.ok(Math.abs(q.v-25)<1e-7&&!q.gasManual);
+ assert.ok(!html.includes("urbanLabel(")&&!html.includes("ctx.fillText(label,mid[0],mid[1])"));
+}
+ // Progressive steering: short press, held turn, speed sensitivity and centring.
 {
  const make=()=>{const g=E.fresh(B);g.v=50/3.6;g.mode="keyboard";return g;};
  const g=make(),a=g.a;E.step(g,{gas:true,right:true},.025,false);assert.ok(Math.abs(E.ang(g.a-a))<.001);
@@ -1007,9 +1021,7 @@ messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-dr
 const second=posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.game;
 assert.ok(second.dist>steered.dist&&E.ang(second.a-steered.a)<0,"keyboard gas and left also work");
 assert.ok(doc.getElementById("sign-ahead").textContent.length>0);assert.ok(doc.getElementById("coach").textContent.length>0);assert.equal(doc.getElementById("map-state").hidden,true);
-assert.equal(doc.getElementById("view").textContent,"2.5D");
-doc.getElementById("view").onclick();nextFrame(1150);assert.equal(doc.getElementById("view").textContent,"2D");
-doc.getElementById("view").onclick();nextFrame(1200);assert.equal(doc.getElementById("view").textContent,"2.5D");
+assert.ok(!html.includes('id="view"')&&!html.includes('$("view")'));nextFrame(1150);nextFrame(1200);assert.ok(doc.getElementById("gas-mode").textContent.length>0);
 // Overview can open/zoom/close without resetting the journey. Physical controls remain usable.
 doc.getElementById("map-toggle").onclick();assert.equal(doc.getElementById("overview").hidden,false);
 assert.ok(doc.getElementById("overview-position").textContent.includes("X "));
