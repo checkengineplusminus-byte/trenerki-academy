@@ -100,7 +100,7 @@ export function parseBankCSV(input,existing=[]){
  if(headers.length!==4||required.some(x=>!headers.includes(x)))throw new Error('Wymagane cztery kolumny: id;data;kwota;opis. Pobierz szablon i użyj danych fikcyjnych.');
  const accepted=[],errors=[],seen=new Map(),old=new Map(),ambiguous=new Set(),conflicts=new Set(),skipsById=new Map();let skipped=0;
  for(const b of existing){
-  if(!b||typeof b.id!=='string'||!b.id.trim())throw new Error('Zapisany wyciąg zawiera uszkodzony identyfikator. Najpierw napraw dane.');
+  if(!b||typeof b.id!=='string'||!/^[A-Za-z0-9_/-]{1,100}$/.test(b.id))throw new Error('Zapisany wyciąg zawiera uszkodzony identyfikator. Najpierw napraw dane.');
   if(old.has(b.id))ambiguous.add(b.id);
   else old.set(b.id,b);
  }
