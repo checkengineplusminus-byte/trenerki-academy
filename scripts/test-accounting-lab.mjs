@@ -3304,3 +3304,44 @@ test('S06: invalid dates and amounts in saved bank rows block CSV import',()=>{
  for(const bad of [{date:'2026-02-30'},{amount_cents:'1000'},{amount_cents:0},{amount_cents:1000000000001}])
   assert.throws(()=>parseBankCSV(csv,[{...existing[0],id:'OTHER',...bad}]),/nieprawidłową datę lub kwotę/);
 });
+
+
+test('S02: malformed journal collections block invoice linking, transfer and audit explicitly',()=>{
+ const {manifest,state}=completionInvoiceFixture(),posted=withScenarioInvoicePosting(state,manifest,'D13');
+ assert.equal(inspectScenarioInvoiceBridge(posted,manifest,'2026-01').passed,true);
+ const broken={...state,journals:[...state.journals,null]};
+ assert.throws(()=>withScenarioInvoiceLink(broken,manifest,'D13','CF-SALE2'),/kompletne/);
+ assert.throws(()=>withScenarioInvoicePosting(broken,manifest,'D13'),/chronionego modelu/);
+ const audit=inspectScenarioInvoiceBridge({...posted,journals:[...posted.journals,null]},manifest,'2026-01');
+ assert.equal(audit.passed,false);assert.equal(audit.issues[0].code,'scenario_invoice_journal_list_invalid');
+});
+test('S03: D13 rejects artificial receivable turnover beyond gross and advance',()=>{
+ const {manifest,state}=completionInvoiceFixture();assert.ok(withScenarioInvoicePosting(state,manifest,'D13'));
+ const bad=JSON.parse(JSON.stringify(manifest)),lines=bad.journal_practice_v1.entries.D13.lines;
+ lines.push({account:'201',debit_cents:100,credit_cents:0},{account:'201',debit_cents:0,credit_cents:100});
+ const attempt=withJournalAttempt(state,bad,'D13',lines);
+ assert.throws(()=>withScenarioInvoicePosting(attempt,bad,'D13'),/zaliczkę D11/);
+});
+test('S04: malformed journal collections block other-source records and candidate list',()=>{
+ const {manifest,state,journal}=otherBridgeIntegrityFixture();
+ const ready={...state,journals:[journal]};
+ assert.equal(inspectOtherSourceLedger(ready,manifest).rows[0].matching_journals.length,1);
+ const bad={...ready,journals:[journal,null]};
+ const audit=inspectOtherSourceLedger(bad,manifest);
+ assert.equal(audit.recorded,0);assert.equal(audit.rows[0].matching_journals.length,0);
+ assert.throws(()=>withOtherSourceRecord(bad,manifest,'D01',{journalId:journal.id}),/Uszkodzony dziennik/);
+});
+test('S05: D29 rejects offsetting impairment turnover on account 079',()=>{
+ const {manifest,state,acquire,record,status}=chainedSourcesFixture(),ready=record(acquire(state),'D28');
+ assert.equal(status(record(ready,'D29'),'D29'),'recorded_journal');
+ const bad=JSON.parse(JSON.stringify(manifest)),lines=bad.journal_practice_v1.entries.D29.lines;
+ lines.push({account:'079',debit_cents:100,credit_cents:0},{account:'079',debit_cents:0,credit_cents:100});
+ const attempt=withJournalAttempt(ready,bad,'D29',lines);
+ assert.throws(()=>withOtherSourceRecord(attempt,bad,'D29'),/D29/);
+});
+test('S06: saved bank descriptions must be valid before CSV import',()=>{
+ const csv='id;data;kwota;opis\nX;2026-01-01;10,00;A\n',existing=parseBankCSV(csv).rows;
+ assert.equal(parseBankCSV(csv,existing).skipped,1);
+ for(const description of [null,42,' A','A ','A'.repeat(301)])
+  assert.throws(()=>parseBankCSV(csv,[{...existing[0],id:'OTHER',description}]),/nieprawidłowy opis/);
+});
