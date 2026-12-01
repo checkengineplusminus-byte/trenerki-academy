@@ -304,7 +304,60 @@ function worldEngine(){
  function actorWidth(n){return n.kind==="cycle"?.65:n.kind==="bus"||n.kind==="tram"?2.55:1.85;}
  function actorLength(n){return n.kind==="cycle"?1.8:n.kind==="bus"?11.5:n.kind==="tram"?24:4.5;}
  function defaultOffset(r,n){return r.ramp||r.feature.roundabout?0:n.kind==="cycle"?r.width/2-.75:r.width*.25;}
- function npcPoint(n){const r=roads[n.road];return lane(r,n.dir,n.d,Number.isFinite(n.lateral)?n.lateral:defaultOffset(r,n));}
+ // Lane-to-lane cubic connector, sampled by travelled metres rather than time.
+ function turnConnector(r,dir,next,n){
+  const q=direct(r,dir),angle=ang(next.a-q.a);
+  if(next.from!==q.to||Math.abs(angle)<.45||Math.abs(angle)>2.7||r.feature.roundabout||next.r.feature.roundabout||r.ramp||next.r.ramp)return null;
+  const trim=Math.min(5.25,r.len*.35,next.r.len*.35);
+  if(trim<1.5)return null;
+  const start=r.len-trim,end=trim,p0=lane(r,dir,start,Number.isFinite(n.lateral)?n.lateral:defaultOffset(r,n)),p3=lane(next.r,next.dir,end,defaultOffset(next.r,n));
+  const reach=Math.max(1,Math.hypot(p3.x-p0.x,p3.y-p0.y)*.48);
+  const p1={x:p0.x+Math.cos(q.a)*reach,y:p0.y+Math.sin(q.a)*reach},p2={x:p3.x-Math.cos(next.a)*reach,y:p3.y-Math.sin(next.a)*reach};
+  const curve={p0,p1,p2,p3,start,end,node:q.to.id,road:next.r.id,dir:next.dir,angle,s:0,arc:[0],length:0};
+  let prev=p0;
+  for(let i=1;i<=32;i++){const p=turnSample(curve,i/32);curve.length+=Math.hypot(p.x-prev.x,p.y-prev.y);curve.arc.push(curve.length);prev=p;}
+  return curve;
+ }
+ function turnSample(c,u){
+  const k=1-u,{p0,p1,p2,p3}=c;
+  const x=k*k*k*p0.x+3*k*k*u*p1.x+3*k*u*u*p2.x+u*u*u*p3.x,y=k*k*k*p0.y+3*k*k*u*p1.y+3*k*u*u*p2.y+u*u*u*p3.y;
+  const dx=3*k*k*(p1.x-p0.x)+6*k*u*(p2.x-p1.x)+3*u*u*(p3.x-p2.x),dy=3*k*k*(p1.y-p0.y)+6*k*u*(p2.y-p1.y)+3*u*u*(p3.y-p2.y);
+  return {x,y,a:Math.atan2(dy,dx)};
+ }
+ function turnPoint(c,s=c.s){
+  const distance=clamp(s,0,c.length);let i=1;
+  while(i<c.arc.length-1&&c.arc[i]<distance)i++;
+  return turnSample(c,(i-1+(distance-c.arc[i-1])/Math.max(1e-9,c.arc[i]-c.arc[i-1]))/32);
+ }
+ function npcPoint(n){if(n.turn)return turnPoint(n.turn);const r=roads[n.road];return lane(r,n.dir,n.d,Number.isFinite(n.lateral)?n.lateral:defaultOffset(r,n));}
+ function npcHeading(n){return n.turn?turnPoint(n.turn).a:direct(roads[n.road],n.dir).a;}
+ function enterRoad(n,next,remaining){
+  if(n.kind==="bus"&&busRoutes[n.route])n.routeIndex=(n.routeIndex+1)%busRoutes[n.route].legs.length;
+  n.road=next.r.id;n.dir=next.dir;n.d=Math.min(next.r.len,remaining);n.wait=0;n.served=false;n.dwell=0;n.pass=null;n.signal=0;n.junctionSignal=0;n.lateral=defaultOffset(next.r,n);n.nextRoad=null;n.turn=null;
+ }
+ function moveTurn(n,metres){
+  const c=n.turn;c.s+=Math.max(0,metres);
+  if(c.s>=c.length){const next=direct(roads[c.road],c.dir);enterRoad(n,next,c.end+c.s-c.length);}
+  else n.d=c.start+(roads[n.road].len-c.start)*c.s/c.length;
+ }
+ function turnSpeed(n,actors,dt){
+  const c=n.turn,p=turnPoint(c),corner=n.kind==="bus"?3.5:n.kind==="cycle"?3.8:4.5;
+  let target=corner;
+  // Brake for an obstacle on the actual curve, not for traffic on adjacent lanes.
+  for(const o of actors){
+   if(o.id===n.id)continue;
+   for(const ahead of [2,4,6,8,10]){
+    if(c.s+ahead>c.length+1)break;
+    const q=turnPoint(c,c.s+ahead),dx=o.x-q.x,dy=o.y-q.y;
+    const along=dx*Math.cos(q.a)+dy*Math.sin(q.a),side=-dx*Math.sin(q.a)+dy*Math.cos(q.a);
+    if(Math.abs(along)<(o.length||actorLength(o.n||o))/2+1&&Math.abs(side)<(actorWidth(n)+actorWidth(o.n||o))/2+.3){
+     target=Math.min(target,Math.sqrt(Math.max(0,5*(ahead-actorLength(n)/2-2))));break;
+    }
+   }
+  }
+  n.v=target>n.v?Math.min(target,n.v+1.2*dt):Math.max(target,n.v-4.8*dt);
+  moveTurn(n,n.v*dt);
+ }
  // Distances are metres between bumpers, not between vehicle centres.
  // The player's length matches the current rendered training vehicle footprint.
  function playerLength(g){const v=vehicle(g.index);return ["hgv","bus"].includes(v.type)?8:["moped","motorcycle"].includes(v.type)?2.8:4.6;}
@@ -347,7 +400,7 @@ function worldEngine(){
   // A training grace period allows a safe response to a sudden cut-in.
   if(g.follow.time>=2&&!g.follow.charged){fault(g,15,"Za mały odstęp na A/S (art. 19 ust. 3a PoRD)");g.follow.charged=true;}
  }
- function localActors(g){const l=locate(g.x,g.y,g.a);return [...g.traffic.map(n=>({...npcPoint(n),n,id:n.id,kind:n.kind||"car",road:n.road,dir:n.dir,v:n.v,a:direct(roads[n.road],n.dir).a})),...(l?[{x:g.x,y:g.y,id:"player",kind:"player",road:l.r.id,dir:l.dir,v:Math.max(0,g.v),a:g.a,length:playerLength(g)}]:[])];}
+ function localActors(g){const l=locate(g.x,g.y,g.a);return [...g.traffic.map(n=>({...npcPoint(n),n,id:n.id,kind:n.kind||"car",road:n.road,dir:n.dir,v:n.v,a:npcHeading(n),length:actorLength(n)})),...(l?[{x:g.x,y:g.y,id:"player",kind:"player",road:l.r.id,dir:l.dir,v:Math.max(0,g.v),a:g.a,length:playerLength(g)}]:[])];}
  function relative(r,dir,p,q){const dx=q.x-p.x,dy=q.y-p.y;return {ahead:(dx*r.dx+dy*r.dy)*dir,side:(-dx*r.dy+dy*r.dx)*dir};}
  // The authored junction model distinguishes an arriving vehicle from one
  // already leaving. Rules apply to the approach, not simply proximity.
@@ -395,6 +448,8 @@ function worldEngine(){
   const q=direct(r,dir),node=q.to,kind=rule(r,dir),left=r.len-d;
   if(!node.type||left>85||left<0||r.station||r.ramp||r.motorway||r.expressway)return null;
   const others=actors.filter(o=>o.id!==id);
+  // A vehicle traversing the junction has priority to clear the conflict area.
+  if(others.some(o=>o.n?.turn?.node===node.id))return "occupied";
   // Art. 25 ust. 4 pkt 1: do not enter if the exit cannot hold the vehicle.
   if(exit&&others.some(o=>{
    if(o.road!==exit.r.id||o.dir!==exit.dir)return false;
@@ -479,6 +534,7 @@ function worldEngine(){
   }
   const people=nearby(g).map(c=>ped(c,now)),trams=tramsNear(g,230),actors=localActors(g);
   for(const n of g.traffic){
+   if(n.turn){turnSpeed(n,actors,dt);continue;}
    const r=roads[n.road],q=direct(r,n.dir),p=npcPoint(n),left=r.len-n.d,kind=rule(r,n.dir),normal=defaultOffset(r,n);
    if(!Number.isFinite(n.lateral))n.lateral=normal;
    const limit=R.speedLimit(r.tag,vehicle(def))||50;let target=(n.kind==="cycle"?19:n.kind==="bus"?32:n.kind==="pirate"?limit+18:Math.min(limit,r.motorway?105:r.expressway?95:r.ramp?45:r.urban?42:72))/3.6;
@@ -530,10 +586,17 @@ function worldEngine(){
    for(const o of actors)if(o.id!==n.id&&o.id!==leader?.id)ahead(o);
    for(const c of people)if(c.crossing||c.entering)ahead(c);
    n.v=target>n.v?Math.min(target,n.v+(n.kind==="cycle"?.8:n.kind==="bus"?.95:1.6)*dt):Math.max(target,n.v-4.8*dt);
-   if(!atBus)n.d+=n.v*dt;
+   if(!atBus){
+    const travel=n.v*dt,connector=exit&&left<8&&!red&&!wait&&!conflict&&!n.pass?turnConnector(r,n.dir,exit,n):null;
+    if(connector&&n.d<=connector.start+1e-6&&n.d+travel>=connector.start){
+     const remaining=Math.max(0,n.d+travel-connector.start);
+     n.turn=connector;n.d=connector.start;n.junctionSignal=Math.sign(connector.angle);moveTurn(n,remaining);continue;
+    }
+    n.d+=travel;
+   }
    if(n.d>=r.len){
-    const next=plannedExit(n,q,now);if(busRoute&&next)n.routeIndex=(n.routeIndex+1)%busRoute.legs.length;n.nextRoad=null;
-    if(next){const remaining=Math.max(0,n.d-r.len);n.road=next.r.id;n.dir=next.dir;n.d=Math.min(next.r.len,remaining);n.wait=0;n.served=false;n.dwell=0;n.pass=null;n.signal=0;n.junctionSignal=0;n.lateral=defaultOffset(next.r,n);}
+    const next=plannedExit(n,q,now);n.nextRoad=null;
+    if(next){const remaining=Math.max(0,n.d-r.len);enterRoad(n,next,remaining);}
     else if(!r.oneway){n.dir=-n.dir;n.d=0;n.wait=0;n.pass=null;n.signal=0;n.lateral=defaultOffset(r,n);}else{n.d=r.len;n.v=0;}
    }
   }
@@ -624,7 +687,7 @@ function worldEngine(){
     if(Math.abs(newSide)<7&&Math.abs(oldSide)>=7&&Math.abs(g.y-c.y)<7&&trams.some(t=>t.line===c.line&&Math.abs(t.y-c.y)<12+t.v*2)&&g.railFlag!==c.id){fault(g,30,"Nieustąpienie pierwszeństwa tramwajowi na przejeździe (art. 25 PoRD)");g.railFlag=c.id;}
     if(Math.abs(newSide)>18&&g.railFlag===c.id)g.railFlag=null;
    }
-   if(g.traffic.some(n=>hitActor(g,npcPoint(n),direct(roads[n.road],n.dir).a,actorLength(n),actorWidth(n)))||trams.some(n=>hitActor(g,n,n.a,24,2.55))||nearby(g,15).some(c=>{const p=ped(c,g.worldT);return Math.hypot(p.x-g.x,p.y-g.y)<1.4;})||walkersNear(g,12).some(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.2)){
+   if(g.traffic.some(n=>hitActor(g,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)))||trams.some(n=>hitActor(g,n,n.a,24,2.55))||nearby(g,15).some(c=>{const p=ped(c,g.worldT);return Math.hypot(p.x-g.x,p.y-g.y)<1.4;})||walkersNear(g,12).some(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.2)){
     fault(g,100,"Kolizja — przejazd przerwany (bez rozstrzygania winy).");g.done=true;g.v=0;return;
    }
   }
@@ -639,7 +702,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict};
+ return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
