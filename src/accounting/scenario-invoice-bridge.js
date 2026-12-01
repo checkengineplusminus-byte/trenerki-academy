@@ -7,6 +7,7 @@ import {readScenario,readJournalPractice,readScenarioAnswers,checkScenarioAnswer
 import {invoiceTotals,expectedInvoiceLines,livePostings,validDate} from './lab-core-base.js';
 import {acquisitionLines} from './assets-core.js';
 
+const damagedJournalList=state=>!Array.isArray(state?.journals)||state.journals.some(j=>!j||typeof j!=='object'||Array.isArray(j));
 const supported=doc=>doc.kind==='purchase'||doc.kind==='sale';
 const sig=lines=>Array.isArray(lines)&&lines.every(l=>l&&typeof l.account==='string'&&Number.isSafeInteger(l.debit)&&Number.isSafeInteger(l.credit)&&l.debit>=0&&l.credit>=0)?lines.map(l=>String(l.account)+':'+String(l.debit)+':'+String(l.credit)).sort().join('|'):'invalid';
 const periodOf=date=>validDate(date)?date.slice(0,7):null;
@@ -41,7 +42,7 @@ function validateLinkState(state,scenario){
 /** Jawne przypisanie przez ucznia — nie zapisuje nic bez wywołania istniejącego RPC. */
 export function withScenarioInvoiceLink(state,rawScenario,docId,invoiceId){
  const scenario=readScenario(rawScenario);
- if(!Array.isArray(state?.invoices)||!Array.isArray(state?.journals))throw new Error('Otwórz kompletne, własne biuro.');
+ if(!Array.isArray(state?.invoices)||damagedJournalList(state))throw new Error('Otwórz kompletne, własne biuro.');
  const doc=scenario.documents.find(d=>d.id===docId&&supported(d));
  if(!doc)throw new Error('Wybierz fakturę zakupu albo sprzedaży z D01–D36.');
  const invoice=uniqueInvoice(state,invoiceId);
@@ -81,6 +82,9 @@ function advanceEvidence(state,scenario,doc){
  if(used<=0)return !scenario.documents.some(d=>d.id==='D11'&&d.kind==='bank_in'&&d.amount_pln>0);
  const receivable=finalLines.filter(l=>l.account==='201').reduce((sum,l)=>sum+l.debit-l.credit,0);
  if(!Number.isSafeInteger(receivable)||receivable!==doc.amount_pln*100-used||receivable<0)return false;
+ const receivableDebit=finalLines.filter(l=>l.account==='201').reduce((sum,l)=>sum+l.debit,0);
+ const receivableCredit=finalLines.filter(l=>l.account==='201').reduce((sum,l)=>sum+l.credit,0);
+ if(!((receivableDebit===receivable&&receivableCredit===0)||(receivableDebit===doc.amount_pln*100&&receivableCredit===used)))return false;
  const advance=scenario.documents.find(d=>d.id==='D11'&&d.kind==='bank_in');
  if(!advance||advance.date>doc.date||advance.amount_pln*100!==used)return false;
  const expected=readJournalPractice(scenario).entries[advance.id]?.lines;
@@ -113,7 +117,7 @@ export function scenarioInvoiceModelLines(state,rawScenario,invoice,entry=null){
 }
 export function withScenarioInvoicePosting(state,rawScenario,docId){
  const scenario=readScenario(rawScenario),doc=scenario.documents.find(d=>d.id===docId&&supported(d));
- if(!preliminaryModel(scenario)||!doc||!Array.isArray(state?.invoices)||!Array.isArray(state?.journals))
+ if(!preliminaryModel(scenario)||!doc||!Array.isArray(state?.invoices)||damagedJournalList(state))
   throw new Error('Wybierz źródło faktury z chronionego modelu D01–D36.');
  const links=validateLinkState(state,scenario),invoiceId=links[doc.id],invoice=uniqueInvoice(state,invoiceId);
  if(!uniqueLink(links,doc.id,invoiceId))throw new Error('Jedna faktura nie może być źródłem dwóch różnych dowodów Dxx.');
@@ -138,6 +142,7 @@ export function inspectScenarioInvoiceBridge(state,rawScenario,period=null){
  let scenario;
  try{scenario=readScenario(rawScenario);}
  catch{return {passed:false,status:'not_tested',matched:0,total:0,issues:[{code:'scenario_invoice_manifest_invalid',invoice:'D01–D36'}],verified_doc_ids:[]};}
+ if(damagedJournalList(state))return {passed:false,status:'needs_work',matched:0,total:scenario.documents.filter(supported).length,issues:[{code:'scenario_invoice_journal_list_invalid',invoice:'Dxx'}],verified_doc_ids:[]};
  const docs=scenario.documents.filter(supported),links=validateLinkState(state,scenario),
   invoices=Array.isArray(state?.invoices)?state.invoices:[],
   posted=Array.isArray(state?.journals)?livePostings(state):[];
