@@ -11,6 +11,8 @@ Wersja startowa: 30.11.2026. Zakres: **200 samodzielnych punktów odbioru**. Źr
 - Cena katalogowa 999 PLN i status sprzedaży pozostają bez zmian. Nie dodawaj niepotrzebnych komunikatów, nie ukrywaj realnych ograniczeń produktu i nie obchodź wymagań egzaminu. Testy tylko na dedykowanych fikcyjnych danych, bez rzeczywistych wysyłek do urzędów, obciążeń kart ani ingerencji w konta klientów.
 - Publikuj przez istniejący proces Expo bezpieczne zweryfikowane zmiany. Nie ogłaszaj publikacji przed potwierdzeniem. Gdy wszystkie punkty zostaną spełnione, zakończ automatyzację.
 
+- Stała dyspozycja właściciela 01.12.2026: nie wymagaj ponawiania polecenia po wyczerpaniu limitu, przerwaniu sesji ani między uruchomieniami istniejącej automatyzacji. Na początku odczytaj ten plik, dziennik i aktualny main, wznów od ostatniego niezakończonego wykonalnego etapu bez powtarzania wykonanej pracy. Przed końcem każdej tury zapisz w dzienniku ID aktualnego etapu, wykonane kroki z dowodami, brakujące kryteria i dokładny następny krok, jeśli etap nie został domknięty. Nie proś o ponowne potwierdzenie wcześniej udzielonych instrukcji. W razie limitu lub braku dostępu nie obchodź ograniczeń; kontynuuj przy kolejnym dostępnym uruchomieniu istniejącej automatyzacji. Zgłaszaj właścicielowi tylko blokady rzeczywiście wymagające jego działania lub pełne ukończenie kursu. Nie twórz nowych automatyzacji, nie zmieniaj ceny ani sprzedaży.
+
 ## Stan początkowy
 
 - 100 tematów istnieje, ale wszystkie wymagają recenzji według statusów bazy. Materiały i wcześniejsze poprawki nie są uznawane za nieistniejące: zero odhaczonych oznacza brak indywidualnie udokumentowanego odbioru według tej checklisty.
