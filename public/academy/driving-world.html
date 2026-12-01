@@ -52,7 +52,7 @@
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj H: silne hamowanie">Ⓟ<br>RĘCZNY</button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools"><button id="tank" disabled>⛽ Tankuj · 10 pkt</button><button id="share">Udostępnij · +200 pkt</button><button id="view" aria-label="Przełącz widok kamery" aria-pressed="true">2.5D</button><button id="sound" aria-label="Dźwięk syreny" aria-pressed="true" title="Włącz / wyłącz dźwięk syreny">🔊</button><span class="small" id="world-size">100 × 100 km</span><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint">PC: ↑ gaz, ↓ cofanie, ←/→ kierowanie, spacja hamulec, H ręczny, M mapa, Z/X kierunki. Telefon: przytrzymaj RĘCZNY, aby gwałtownie wyhamować.</div></div>
-<script src="./driving-world-engine.js?v=20261201-chainage-directions"></script>
+<script src="./driving-world-engine.js?v=20261201-connected-following"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();

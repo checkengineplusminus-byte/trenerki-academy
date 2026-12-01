@@ -351,6 +351,38 @@ for(let i=0;i<20;i++)E.advanceWorld(slowed,.05);
 const brakingCar=slowed.traffic.find(n=>n.id==="brake-probe");
 assert.ok(brakingCar&&brakingCar.v<24&&brakingCar.d<177,"NPC must begin slowing behind stationary player");
 console.log("PASS: bumper distances, adaptive following, A/S lane isolation and art. 19 training grace period.");
+{
+ let curved=null,multi=null;
+ for(const r of E.roads)for(const dir of r.oneway?[1]:[1,-1]){
+  if(r.feature.roundabout||r.ramp||r.station||r.feature.parking||r.len<20||r.motorway||r.expressway)continue;
+  const a=E.followingContinuation(r,dir);if(!a||a.r.feature.roundabout||a.r.ramp||a.r.len<20||a.r.motorway||a.r.expressway)continue;
+  if(!curved&&Math.abs(E.ang(a.a-E.direct(r,dir).a))>.3)curved={r,dir,a};
+  const b=E.followingContinuation(a.r,a.dir);
+  if(!multi&&b&&a.r.len<125&&b.r.len>15&&!b.r.ramp&&!b.r.feature.roundabout&&!b.r.motorway&&!b.r.expressway)multi={r,dir,a,b};
+ }
+ assert.ok(curved&&multi);
+ for(const {r,dir,a,b} of [curved,multi]){
+  const q=b||a,p=E.lane(r,dir,r.len-10),d=12,o={...E.lane(q.r,q.dir,d),id:"queue",road:q.r.id,dir:q.dir,v:0,kind:"car"},lead=E.followingLeader(r,dir,p,[o],"follower",4.5),centre=10+(b?a.r.len:0)+d;
+  assert.ok(lead&&Math.abs(lead.centre-centre)<.0001&&Math.abs(lead.gap-(centre-4.5))<.0001);
+  assert.equal(E.followingLeader(r,dir,p,[{...o,dir:-q.dir}],"follower"),null);
+  assert.equal(E.followingLeader(r,dir,p,[{...o,...E.lane(q.r,q.dir,d,-q.r.width*.25)}],"follower"),null);
+  assert.equal(E.followingLeader(r,dir,p,[o],"follower",4.5,centre-1),null);
+ }
+ assert.equal(E.followingBrake(20,{v:20,gap:1}),4.8);assert.equal(E.followingBrake(20,{v:0,gap:100}),4.8);
+ assert.ok(E.followingBrake(20,{v:0,gap:33})>6);assert.equal(E.followingBrake(30,{v:0,gap:3}),8.5);
+ const g=E.fresh(B);Object.assign(g,E.lane(highway,1,240));g.a=highway.a;g.v=0;
+ const npc={id:"emergency-brake-probe",kind:"car",road:highway.id,dir:1,d:202,v:20,wait:0,color:"#789"};
+ g.traffic=[npc];let minGap=Infinity,braked=false;
+ for(let i=0;i<200;i++){
+  E.advanceWorld(g,.05);g.traffic=g.traffic.filter(n=>n.id===npc.id);
+  // After a successful overtake the player is behind, not an overlapping bumper.
+  if(npc.road===highway.id&&Math.abs(npc.lateral-highway.width*.25)<1.5)minGap=Math.min(minGap,Math.abs(240-npc.d)-(4.6+4.5)/2);
+  if(i===0)braked=npc.v<19.76;
+ }
+ assert.ok(braked);assert.ok(minGap>0,"minimum non-overlap gap: "+minGap);
+ assert.equal(g.v,0);assert.ok(g.worldT>9.9);
+}
+console.log("PASS: connected multi-edge following, bend distance, stationary-player emergency braking and no bumper overlap in test scenario.");
 
 // Left turn: a real connected branch, oncoming straight/right priority, opposing left turns,
 // and observable braking before the turn. The player indication alone does not charge a penalty.

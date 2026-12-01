@@ -847,23 +847,42 @@ function worldEngine(){
    if(!best||gap<best.gap)best={id:o.id,gap,centre,v:Math.max(0,o.v||0),actor:o};
   }return best;
  }
+ // Bounded lookahead through connected road segments, in actual travelled metres.
+ function followingContinuation(r,dir){
+  const q=direct(r,dir);if(q.to.type==="roundabout")return null;
+  const next=straightExit(r,dir);if(next)return next;
+  const candidates=q.to.edges.flatMap(e=>e===r?[]:e.A===q.to?[direct(e,1)]:!e.oneway?[direct(e,-1)]:[]).filter(e=>!e.r.station&&!e.r.feature.closed&&!e.r.feature.parking&&!e.r.feature.roundabout);
+  if(q.to.edges.length!==2||candidates.length!==1)return null;
+  const b=candidates[0],same=r.chain?.key&&r.chain.key===b.r.chain?.key||r.name===b.r.name;
+  return same&&Math.abs(ang(b.a-q.a))<=.9?b:null;
+ }
  function followingLeader(r,dir,p,actors,id,length=4.5,range=180){
   if(r.feature.roundabout&&dir===1)return ringLeader(r,p,actors,id,length);
-  const next=straightExit(r,dir),ownSide=projection(r,p.x,p.y).side*dir,highway=r.motorway||r.expressway;
+  const pr=projection(r,p.x,p.y),ownSide=pr.side*dir,highway=r.motorway||r.expressway,ownAlong=dir===1?pr.u:r.len-pr.u;
+  const segments=new Map([[r.id+":"+dir,{r,dir,base:-ownAlong}]]);let q={r,dir},base=r.len-ownAlong;
+  for(let i=0;i<12&&base<range;i++){
+   const next=followingContinuation(q.r,q.dir);if(!next)break;
+   const k=next.r.id+":"+next.dir;if(segments.has(k)||!!(next.r.motorway||next.r.expressway)!==!!highway||next.r.feature.roundabout)break;
+   segments.set(k,{r:next.r,dir:next.dir,base});base+=next.r.len;q=next;
+  }
   let best=null;
   for(const o of actors){
-   if(o.id===id||!Number.isFinite(o.x)||!Number.isFinite(o.y))continue;
-   const same=o.road===r.id&&o.dir===dir,continuation=next&&o.road===next.r.id&&o.dir===next.dir;
-   if(!same&&!continuation)continue;
-   if(!Number.isFinite(o.v)||o.v<0)continue;
-   const rel=relative(r,dir,p,o),otherSide=projection(r,o.x,o.y).side*dir;
-   if(highway&&(ownSide<0)!==(otherSide<0))continue;
-   if(!highway&&Math.abs(rel.side)>2.1)continue;
-   if(rel.ahead<=0||rel.ahead>range)continue;
-   const gap=rel.ahead-(length+(o.length||actorLength(o.n||o)))/2;
-   if(!best||gap<best.gap)best={id:o.id,gap,centre:rel.ahead,v:o.v,actor:o};
+   if(o.id===id||!Number.isFinite(o.x)||!Number.isFinite(o.y)||!Number.isFinite(o.v)||o.v<0||o.n?.turn)continue;
+   const seg=segments.get(o.road+":"+o.dir);if(!seg)continue;
+   const p=projection(seg.r,o.x,o.y),side=p.side*seg.dir,along=seg.dir===1?p.u:seg.r.len-p.u,ahead=seg.base+along;
+   if(highway&&(ownSide<0)!==(side<0))continue;
+   const expected=ownSide+(ownSide<0?-1:1)*(seg.r.width-r.width)*.25;
+   if(!highway&&Math.abs(side-expected)>2.1)continue;
+   if(ahead<=0||ahead>range)continue;
+   const gap=ahead-(length+(o.length||actorLength(o.n||o)))/2;
+   if(!best||gap<best.gap)best={id:o.id,gap,centre:ahead,v:o.v,actor:o};
   }
   return best;
+ }
+ function followingBrake(v,lead){
+  if(!lead||!Number.isFinite(v)||v<=0||lead.v>=v)return 4.8;
+  const usable=Math.max(.1,lead.gap-.65-v*.12),demand=(v*v-lead.v*lead.v)/(2*usable);
+  return clamp(demand,4.8,8.5);
  }
  function legalGap(speed){return Math.max(0,speed)*1.8;} // 0.5 × km/h; speed in m/s.
  function followingCap(v,lead,highway=false,reckless=false){
@@ -1298,7 +1317,9 @@ function worldEngine(){
    function ahead(o){const rel=relative(r,n.dir,lanePoint,o),gap=(n.kind==="bus"?8:n.kind==="cycle"?2.8:5.5)+(o.kind==="bus"?3:0);if(rel.ahead>0&&Math.abs(rel.side)<(n.kind==="emergency"?(actorWidth(n)+actorWidth(o.n||o))/2+.35:n.kind==="cycle"?1.1:2.2))target=Math.min(target,Math.sqrt(Math.max(0,6*(rel.ahead-gap))));}
    for(const o of actors)if(o.id!==n.id&&o.id!==leader?.id&&!(r.feature.roundabout&&roads[o.road]?.feature.roundabout))ahead(o);
    for(const c of people)if(c.crossing||c.entering)ahead(c);
-   n.v=target>n.v?Math.min(target,n.v+(n.kind==="cycle"?.8:n.kind==="bus"?.95:1.6)*dt):Math.max(target,n.v-4.8*dt);
+   const braking=followingBrake(n.v,leader);
+   n.braking=target<n.v-.15;
+   n.v=target>n.v?Math.min(target,n.v+(n.kind==="cycle"?.8:n.kind==="bus"?.95:1.6)*dt):Math.max(target,n.v-Math.min(braking,n.kind==="cycle"?6:n.kind==="bus"?7:8.5)*dt);
    if(!atBus){
     const travel=n.v*dt,connector=exit&&left<8&&!red&&!wait&&!conflict&&!n.pass?turnConnector(r,n.dir,exit,n):null;
     if(connector&&n.d<=connector.start+1e-6&&n.d+travel>=connector.start){
@@ -1485,7 +1506,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,drivingOverview,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,drivingOverview,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
