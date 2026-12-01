@@ -164,6 +164,20 @@ console.log("PASS: regional destinations, two fast corridors, twelve bypasses, 3
  const coast=E.fresh(B);Object.assign(coast,{x:100,y:50000,v:2,a:0,mode:"keyboard"});E.step(coast,{gas:true},.025,false);assert.ok(coast.done);
 }
 console.log("PASS: named road GPS, vehicle restrictions, normal village lanes, drivable bridges and off-road water barrier.");
+// The soft-beam profile fades on all sides and the rendering budget leaves physics untouched.
+{
+ const alpha=E.headlightAlpha;
+ assert.equal(alpha(0,0),0);assert.equal(alpha(1,0),0);assert.equal(alpha(.45,1),0);assert.equal(alpha(.45,-1),0);
+ assert.ok(alpha(.15,0)>alpha(.5,0)&&alpha(.5,0)>alpha(.9,0)&&alpha(.9,0)>0);
+ assert.ok(alpha(.4,0)>alpha(.4,.2)&&alpha(.4,.2)>alpha(.4,.5));assert.equal(alpha(.4,.2),alpha(.4,-.2));
+ for(let i=1;i<99;i++)assert.ok(Math.abs(alpha(i/100,0)-alpha((i+1)/100,0))<.16);
+ assert.ok(E.renderPixelRatio(1920,1080,2,0)<E.renderPixelRatio(1920,1080,2,1));
+ assert.ok(E.renderPixelRatio(1920,1080,2,1)<E.renderPixelRatio(1920,1080,2,2));
+ assert.ok(E.renderPixelRatio(390,510,2,1)<=1.25);
+ const p=E.fresh(B),a=E.roadsNear(p.x,p.y,30),ids=a.map(r=>r.id).join(",");a.pop();
+ assert.equal(E.roadsNear(p.x,p.y,30).map(r=>r.id).join(","),ids,"cached spatial query cannot be mutated by caller");
+}
+console.log("PASS: continuous soft light falloff, visual pixel budget and immutable spatial cache results.");
 const wrong=E.fresh(B);wrong.x=13997.75;wrong.v=4;for(let i=0;i<40;i++)E.step(wrong,{gas:true},.025,false);assert.ok(wrong.events.some(e=>e.msg.includes("lewym pasem")));
 const traffic=E.fresh(B);for(let i=0;i<120;i++)E.step(traffic,{},.025,true);assert.ok(traffic.traffic.length>0);assert.ok(traffic.traffic.some(n=>n.v>0));
 const st=E.stations[0],f=E.fresh(B);f.x=st.x;f.y=st.y;f.a=-Math.PI/2;f.fuel=10;assert.ok(E.atStation(f));assert.ok(E.refuel(f));assert.equal(f.fuel,50);assert.equal(f.gameLost,10);assert.ok(!E.refuel(f));
@@ -677,7 +691,8 @@ const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
 const posted=[],messageHandlers={},documentHandlers={},elements=new Map(),controls=[];
-const canvasContext=new Proxy({},{get(o,k){return o[k]??(()=>{})},set(o,k,v){o[k]=v;return true}});
+const canvasStats={fills:0,images:0,textures:[]};
+const canvasContext=new Proxy({createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)};},putImageData(img){canvasStats.textures.push(img);},drawImage(){canvasStats.images++;},fill(){canvasStats.fills++;}},{get(o,k){return o[k]??(()=>{})},set(o,k,v){o[k]=v;return true}});
 function element(id){return {id,value:"",textContent:"",innerHTML:"",hidden:false,disabled:false,style:{},dataset:{},classList:{toggle(){},add(){},remove(){}},append(){},replaceChildren(){},setAttribute(){},handlers:{},addEventListener(type,fn){this.handlers[type]=fn;},setPointerCapture(){},blur(){},getContext(){return canvasContext},getBoundingClientRect(){return {width:390,height:510}}};}
 const doc={getElementById(id){if(!elements.has(id))elements.set(id,element(id));return elements.get(id)},createElement(){return element("")},addEventListener(type,fn){documentHandlers[type]=fn;},querySelectorAll(){return controls}};
 for(const k of ["gas","left","right","brake","reverse","handbrake"]){const b=element(k);b.dataset.key=k;controls.push(b);}for(const d of [-1,1]){const b=element("sig"+d);b.dataset.signal=String(d);controls.push(b);}
@@ -747,4 +762,17 @@ assert.equal(String(doc.getElementById("speed").textContent),"0");documentHandle
 assert.ok(doc.getElementById("fuel").textContent.includes("50"));assert.ok(/^\d{2}:\d{2}$/.test(doc.getElementById("clock").textContent));
 messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-save-now",mode:"journey"}});
 assert.equal(posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.bank,200);
-console.log("PASS: mock viewport rendering, account handshake, save and one-time share bonus.");
+// Exercise the real night renderer with reusable textures; actor sampling needs a finite world clock.
+const oldDaylight=E.daylight,oldTrams=E.tramsNear,oldWalkers=E.walkersNear;let actorClockChecks=0;
+E.daylight=()=>({...oldDaylight(new Date(2026,0,1,0,0)),level:0,night:true});
+E.tramsNear=(p,...a)=>{assert.ok(Number.isFinite(p.worldT??p.t));actorClockChecks++;return oldTrams(p,...a);};
+E.walkersNear=(p,...a)=>{assert.ok(Number.isFinite(p.worldT??p.t));actorClockChecks++;return oldWalkers(p,...a);};
+nextFrame(2700);const textureCount=canvasStats.textures.length,images=canvasStats.images;
+nextFrame(2717);nextFrame(2734);
+assert.ok(textureCount>=2&&canvasStats.images>images,"night draws cached soft sprites");assert.equal(canvasStats.textures.length,textureCount,"no new light textures each frame");
+const beam=canvasStats.textures.find(t=>t.width===160&&t.height===96);assert.ok(beam);
+for(const [x,y] of [[0,48],[159,48],[80,0],[80,95]])assert.equal(beam.data[(y*beam.width+x)*4+3],0);
+assert.ok(beam.data[(48*beam.width+24)*4+3]>beam.data[(48*beam.width+130)*4+3]);
+assert.ok(actorClockChecks>=6);assert.equal(doc.getElementById("map-state").hidden,true);assert.ok(doc.getElementById("fps").textContent.includes("FPS"));
+E.daylight=oldDaylight;E.tramsNear=oldTrams;E.walkersNear=oldWalkers;
+console.log("PASS: soft light texture reuse, real time for visual actors, FPS display, account handshake, save and one-time share bonus.");

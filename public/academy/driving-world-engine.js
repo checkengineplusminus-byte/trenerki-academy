@@ -21,6 +21,17 @@ function drivingOverview(x,y,w,h,zoom=1,size=100000){
  const cy=hy>=size/2?size/2:Math.max(hy,Math.min(size-hy,y));
  return {scale:k,cx,cy,left:cx-hx,right:cx+hx,top:cy-hy,bottom:cy+hy,project:(px,py)=>[w/2+(px-cx)*k,h/2+(py-cy)*k],unproject:(px,py)=>[cx+(px-w/2)/k,cy+(py-h/2)/k]};
 }
+// Pure, continuous falloff for reusable light sprites: t=distance, lateral=-1..1.
+function headlightAlpha(t,lateral){
+ if(t<=0||t>=1||Math.abs(lateral)>=1)return 0;
+ const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+ const width=.13+.79*Math.sqrt(t),r=Math.abs(lateral)/width;
+ return smooth(t/.07)*(1-smooth((r-.12)/.88))*Math.pow(1-t,1.65)*.76;
+}
+function renderPixelRatio(w,h,device,quality=1){
+ const limit=quality>=2?1.25e6:quality===1?8e5:3.8e5;
+ return Math.max(.35,Math.min(Number.isFinite(device)&&device>0?device:1,quality>=2?1.5:quality===1?1.25:1,Math.sqrt(limit/Math.max(1,w*h))));
+}
 function rules(){
  const vehicles=[
  ["AM","Motorower","moped",.15,.7,1.2,45,false],["AM","Lekki czterokołowiec","quad",.45,1.5,1.5,45,false],
@@ -327,10 +338,19 @@ function worldEngine(){
   if(d<0||d>r.len||v<0||v>1)continue;const sine=Math.abs(den)/Math.sqrt(s.len2);if(sine<.12)continue;
   const half=s.width/(2*sine)+8,kind=r.motorway||r.expressway?"viaduct":"bridge",span={id:bridgeSpans.length,road:r.id,river:s.river,kind,d,start:Math.max(0,d-half),end:Math.min(r.len,d+half),x:r.A.x+r.dx*d,y:r.A.y+r.dy*d};bridgeSpans.push(span);(r.waterCrossings??=[]).push(span);
  }
- const CELL=256,roadCells=new Map();
- function indexItem(map,item,keys){for(const k of keys){if(!map.has(k))map.set(k,[]);map.get(k).push(item);}}
+ const CELL=256,roadCells=new Map(),nearCaches=new WeakMap();
+ function indexItem(map,item,keys){nearCaches.delete(map);for(const k of keys){if(!map.has(k))map.set(k,[]);map.get(k).push(item);}}
  for(const r of roads)indexItem(roadCells,r,boundsKeys(Math.min(r.A.x,r.B.x)-20,Math.min(r.A.y,r.B.y)-20,Math.max(r.A.x,r.B.x)+20,Math.max(r.A.y,r.B.y)+20,CELL));
- function around(map,x,y,d){return [...new Set(boundsKeys(x-d,y-d,x+d,y+d,CELL).flatMap(k=>map.get(k)||[]))];}
+ function around(map,x,y,d){
+  const x0=Math.floor((x-d)/CELL),x1=Math.floor((x+d)/CELL),y0=Math.floor((y-d)/CELL),y1=Math.floor((y+d)/CELL);
+  const key=x0+":"+x1+":"+y0+":"+y1,cells=(x1-x0+1)*(y1-y0+1);
+  let cache=nearCaches.get(map);if(!cache){cache=new Map();nearCaches.set(map,cache);}
+  if(cache.has(key))return cache.get(key).slice();
+  const seen=new Set(),out=[];
+  for(let i=x0;i<=x1;i++)for(let j=y0;j<=y1;j++){const list=map.get(i+":"+j);if(!list)continue;for(const item of list)if(!seen.has(item)){seen.add(item);out.push(item);}}
+  if(cells<=1024){if(cache.size>=96)cache.delete(cache.keys().next().value);cache.set(key,out);}
+  return out.slice();
+ }
  const roadsNear=(x,y,d=180)=>around(roadCells,x,y,d);
  const urbanSiteCells=new Map(),parkedCells=new Map();
  for(const s of urbanSites)indexItem(urbanSiteCells,s,boundsKeys(s.x,s.y,s.x+s.w,s.y+s.h,CELL));
@@ -436,6 +456,8 @@ function worldEngine(){
   const cityLoop=idx>=0?[...city.legs.slice(idx),...city.legs.slice(0,idx)]:[];
   addBusRoute([...trunk,...loop,...[...trunk].reverse().map(p=>({road:p.road,dir:-p.dir})),...cityLoop],"R"+(v.id+1),v.town,v.id);
  }
+ const tramByRoad=new Map();for(const c of tramCrossings){if(!tramByRoad.has(c.road))tramByRoad.set(c.road,[]);tramByRoad.get(c.road).push(c);}
+ const crossingsOnRoad=r=>tramByRoad.get(r.id)||[];
  const busStopCells=new Map();for(const s of busStops)indexItem(busStopCells,s,[Math.floor(s.x/CELL)+":"+Math.floor(s.y/CELL)]);
  const busStopsNear=(x,y,d=180)=>around(busStopCells,x,y,d).filter(s=>Math.abs(s.x-x)<d&&Math.abs(s.y-y)<d);
  const mod=(x,n)=>((x%n)+n)%n;
@@ -899,7 +921,7 @@ function worldEngine(){
   if(!r.motorway&&!r.expressway){
    if(d<25||r.len-d<35)return false;
    const p=lane(r,dir,d,0);if(nearby(p,38).some(c=>c.r===r&&((dir===1?c.d:r.len-c.d)-d)>-8&&((dir===1?c.d:r.len-c.d)-d)<35))return false;
-   if(tramCrossings.some(c=>c.road===r.id&&Math.abs((dir===1?c.u:r.len-c.u)-d)<35))return false;
+   if(crossingsOnRoad(r).some(c=>Math.abs((dir===1?c.u:r.len-c.u)-d)<35))return false;
   }return true;
  }
  function clearLeft(r,dir,p,actors,exclude,range=90){
@@ -1087,7 +1109,7 @@ function worldEngine(){
    const conflict=courtesyHold||junction&&(!n.reckless||junction==="queue"||junction==="occupied");
    if(left<85&&(red||wait||conflict))target=Math.min(target,Math.sqrt(Math.max(0,6*(left-6))));
    if(wait&&!red&&left<=6.5&&n.v<.2)n.wait=(n.wait||0)+dt;
-   for(const c of tramCrossings.filter(c=>c.road===r.id)){
+   for(const c of crossingsOnRoad(r)){
     const dist=(n.dir===1?c.u:r.len-c.u)-n.d;
     if(dist>0&&dist<55&&trams.some(t=>t.line===c.line&&Math.abs(t.y-c.y)<18+t.v*2))target=Math.min(target,Math.sqrt(Math.max(0,6*(dist-7))));
    }
@@ -1300,7 +1322,7 @@ function worldEngine(){
   if(withTraffic){
    traffic(g,dt);
    const trams=tramsNear(g,90);
-   if(cur)for(const c of tramCrossings.filter(c=>c.road===cur.r.id)){
+   if(cur)for(const c of crossingsOnRoad(cur.r)){
     const oldSide=ox-c.x,newSide=g.x-c.x;
     if(Math.abs(newSide)<7&&Math.abs(oldSide)>=7&&Math.abs(g.y-c.y)<7&&trams.some(t=>t.line===c.line&&Math.abs(t.y-c.y)<12+t.v*2)&&g.railFlag!==c.id){fault(g,30,"Nieustąpienie pierwszeństwa tramwajowi na przejeździe (art. 25 PoRD)");g.railFlag=c.id;}
     if(Math.abs(newSide)>18&&g.railFlag===c.id)g.railFlag=null;
@@ -1320,7 +1342,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,drivingOverview,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,drivingOverview,headlightAlpha,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
