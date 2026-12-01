@@ -423,11 +423,11 @@
     },
     "kowal-tradycja": {
       "file": "kowal-tradycja.webp",
-      "alt": "Plansza przedmiotowa. Kowadło i młot oraz koło z obręczą.",
+      "alt": "Kowal kujący rozgrzane żelazo młotem na kowadle w tradycyjnej kuźni",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "zdun-tradycja": {
       "file": "zdun-tradycja.webp",

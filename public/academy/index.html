@@ -397,7 +397,7 @@ const coursePhotoFile=slug=>{
  const file=coursePhotos?.get(slug)?.file;
  return typeof file==='string'&&file===slug+'.webp'?file:null;
 };
-const coursePhotoSrc=file=>'/academy/photos/'+file+'?v=20261201-cover-hd-homework';
+const coursePhotoSrc=file=>'/academy/photos/'+file+'?v=20261202-cover-hd-kowal';
 
 function usePhotoFallback(img){
  const fallback=img.parentElement?.querySelector('.card-photo-fallback');
@@ -520,7 +520,7 @@ function homeHTML(){return `<section class="hero">
    </div>
    <a class="hero-course-spotlight" id="hero-course-spotlight" href="/academy/kursy/zaufany-wolontariusz.html" aria-label="Odkryj kurs Zaufany wolontariusz">
     <span class="spotlight-kicker">ODKRYJ KURS</span>
-    <span class="spotlight-illustration" aria-hidden="true"><span class="spotlight-fallback">✦</span><img class="spotlight-photo" src="/academy/photos/zaufany-wolontariusz.webp?v=20261201-cover-hd-homework" alt="" width="240" height="240" decoding="async"></span>
+    <span class="spotlight-illustration" aria-hidden="true"><span class="spotlight-fallback">✦</span><img class="spotlight-photo" src="/academy/photos/zaufany-wolontariusz.webp?v=20261202-cover-hd-kowal" alt="" width="240" height="240" decoding="async"></span>
     <strong class="spotlight-title">Zaufany wolontariusz</strong>
     <span class="spotlight-pricing">GRATIS</span>
     <span class="spotlight-cta">Zobacz program →</span>
@@ -705,7 +705,7 @@ function paintHeroTicker(){
   photo.onerror=()=>{if(photo.dataset.courseId===c.id)art.classList.remove('is-loaded');};
   photo.dataset.courseId=c.id;
   const spotlightFile=coursePhotoFile(c.id);
-  photo.src=spotlightFile?coursePhotoSrc(spotlightFile):'/academy/photos/'+c.id+'.webp?v=20261201-cover-hd-homework';
+  photo.src=spotlightFile?coursePhotoSrc(spotlightFile):'/academy/photos/'+c.id+'.webp?v=20261202-cover-hd-kowal';
   photo.style.objectFit=c.id==='excel-skroty'?'contain':'cover';
   if(photo.complete&&photo.naturalWidth>0)art.classList.add('is-loaded');
  }
