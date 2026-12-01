@@ -129,6 +129,19 @@ test('The actual model requires a source-reconciled ledger, not just answers to 
  assert.equal(ready(course,answers,homeworks,[{state:own}]).ready,true);
  const duplicate=structuredClone(own);duplicate.journals.push({...duplicate.journals[0],id:'J2'});
  assert.equal(auditIntegratedMonth(canonical,duplicate).complete,false);
+ // A formal source is evidence without a journal. An otherwise valid bank
+ // posting must not simultaneously claim that no-entry document.
+ const noEntryId=canonical.documents[1].id;
+ const badLink=structuredClone(own);
+ badLink.scenario_other_sources_v1.records[noEntryId].journal_id='J1';
+ assert.equal(auditIntegratedMonth(canonical,badLink).complete,false);
+ assert.equal(ready(course,answers,homeworks,[{state:badLink}]).ready,false);
+ for(const field of ['scenario_other_ref','scenario_invoice_ref','scenario_bank_ref','scenario_correction_ref']){
+  const conflict=structuredClone(own);
+  conflict.journals[0][field]={doc_id:noEntryId};
+  assert.equal(auditIntegratedMonth(canonical,conflict).complete,false,field);
+  assert.equal(ready(course,answers,homeworks,[{state:conflict}]).ready,false,field);
+ }
  const missing=structuredClone(own);delete missing.scenario_other_sources_v1.records.D36;
  assert.equal(auditIntegratedMonth(canonical,missing).complete,false);
  const wrong=structuredClone(own);wrong.journals[0].date='2026-01-16';
