@@ -27,6 +27,8 @@ function uniqueInvoice(state,id){
  const rows=state.invoices.filter(i=>i?.id===id);
  return rows.length===1?rows[0]:null;
 }
+const uniqueLink=(links,docId,id)=>Object.entries(links).filter(([key,value])=>key!==docId&&value===id).length===0;
+const uniqueJournal=(state,j)=>typeof j?.id==='string'&&!!j.id.trim()&&state.journals.filter(x=>x?.id===j.id).length===1;
 function validateLinkState(state,scenario){
  const candidate=state?.scenario_invoice_links_v1;
  if(candidate==null)return {};
@@ -73,7 +75,7 @@ function advanceEvidence(state,scenario,doc){
  const rows=Array.isArray(state?.bank)?state.bank.filter(b=>b?.id===advance.id):[];
  const entries=Array.isArray(state?.journals)?livePostings(state).filter(j=>j.source_type==='bank'&&j.source_id===advance.id):[];
  return rows.length===1&&rows[0].date===advance.date&&rows[0].amount_cents===used&&
-  entries.length===1&&entries[0].date===advance.date&&sig(entries[0].lines)===sig(advanceLines);
+  entries.length===1&&uniqueJournal(state,entries[0])&&entries[0].date===advance.date&&sig(entries[0].lines)===sig(advanceLines);
 }
 export function scenarioInvoiceModelLines(state,rawScenario,invoice,entry=null){
  if(!rawScenario)return null;
@@ -82,7 +84,7 @@ export function scenarioInvoiceModelLines(state,rawScenario,invoice,entry=null){
   if(!preliminaryModel(scenario)||!uniqueInvoice(state,invoice.id))return null;
   const links=validateLinkState(state,scenario);
   const docs=scenario.documents.filter(d=>supported(d)&&links[d.id]===invoice.id);
-  if(docs.length!==1||!matchesSource(invoice,docs[0],scenario))return null;
+  if(docs.length!==1||!uniqueLink(links,docs[0].id,invoice.id)||!matchesSource(invoice,docs[0],scenario))return null;
   if(entry&&entry.date!==docs[0].date)return null;
   if(!advanceEvidence(state,scenario,docs[0]))return null;
   return modelLines(scenario,docs[0]);
@@ -92,7 +94,8 @@ export function withScenarioInvoicePosting(state,rawScenario,docId){
  const scenario=readScenario(rawScenario),doc=scenario.documents.find(d=>d.id===docId&&supported(d));
  if(!preliminaryModel(scenario)||!doc||!Array.isArray(state?.invoices)||!Array.isArray(state?.journals))
   throw new Error('Wybierz źródło faktury z chronionego modelu D01–D36.');
- const invoiceId=validateLinkState(state,scenario)[doc.id],invoice=uniqueInvoice(state,invoiceId);
+ const links=validateLinkState(state,scenario),invoiceId=links[doc.id],invoice=uniqueInvoice(state,invoiceId);
+ if(!uniqueLink(links,doc.id,invoiceId))throw new Error('Jedna faktura nie może być źródłem dwóch różnych dowodów Dxx.');
  if(!matchesSource(invoice,doc,scenario))throw new Error('Najpierw powiąż zgodną fakturę modelową. W tym miesiącu nie rozliczamy VAT.');
  const attempt=readJournalAttempts(state,scenario)[doc.id];
  if(!checkScenarioAnswer(doc,readScenarioAnswers(state)[doc.id]).correct||
@@ -123,12 +126,12 @@ export function inspectScenarioInvoiceBridge(state,rawScenario,period=null){
   if(typeof id!=='string'||!id||!matchesSource(inv,doc,scenario)||periodOf(doc.date)!==period){
    issues.push({code:'scenario_invoice_source_not_linked_or_mismatch',invoice:doc.id});continue;
   }
-  if(seenInvoices.has(id)){
+  if(seenInvoices.has(id)||!uniqueLink(links,doc.id,id)){
    issues.push({code:'scenario_invoice_reused_for_two_documents',invoice:doc.id});continue;
   }
   seenInvoices.add(id);
   const journals=posted.filter(j=>j.source_type==='invoice'&&j.source_id===id);
-  if(journals.length!==1||journals[0].date!==doc.date||periodOf(journals[0].date)!==period){
+  if(journals.length!==1||!uniqueJournal(state,journals[0])||journals[0].date!==doc.date||periodOf(journals[0].date)!==period){
    issues.push({code:'scenario_invoice_posting_missing_duplicate_or_wrong_date',invoice:doc.id});continue;
   }
   let expected;
