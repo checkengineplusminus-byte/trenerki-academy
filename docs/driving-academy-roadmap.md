@@ -88,6 +88,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] Ocena odpowiedzi pierwszej pomocy: zielona poprawna, czerwona błędna, wyjaśnienie i osobny przycisk kontynuacji; blokada podwójnej odpowiedzi. Zderzony NPC jest unieruchamiany i usuwany dopiero po przyjeździe animowanej lawety, która odwozi wrak. 212475 asercji JS z zastępczym assert/DOM/Canvas; fizyczny telefon i PC do sprawdzenia. Laweta jest uproszczoną animacją lokalną, nie niezależnym pojazdem w całym grafie; statyczne zaparkowane auta i uszkodzenie samochodu gracza wymagają dalszej rozbudowy.
 
+- [x] Autobusy: gładka ścieżka wjazdu i wyjazdu z zatoki zależna od przebytych metrów, kierunek nadwozia zgodny ze styczną, kierunkowskazy, dłuższy łącznik skrętu dla autobusów i zaokrąglone narożniki nadwozia. 212883 asercji JS (zastępczy assert/DOM/Canvas), w tym próbki ciągłości położenia i kąta. Nadal do sprawdzenia rzeczywisty wygląd i wszystkie ciasne ronda/skrzyżowania na urządzeniach. Rozbudowa wybrzeża w poprzednim podejściu nie przeszła testu, nie oznaczono jej jako ukończonej.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.

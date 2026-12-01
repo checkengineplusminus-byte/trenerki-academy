@@ -621,6 +621,25 @@ assert.ok(html.includes("E.npcHeading(n)"));
 console.log("PASS: continuous left/right curve, arc-length travel, heading, actual NPC turn and occupied junction.");
 
 
+
+// Bus bay path must be position-continuous and aligned to the travelled tangent.
+{
+ const route=E.busRoutes.find(r=>r.legs.some(l=>l.stop!==undefined&&E.roads[l.road].len>60));
+ assert.ok(route);const i=route.legs.findIndex(l=>l.stop!==undefined&&E.roads[l.road].len>60),leg=route.legs[i],r=E.roads[leg.road],stop=E.busStops[leg.stop];
+ const n={kind:"bus",route:route.id,routeIndex:i,road:r.id,dir:leg.dir,d:stop.d,v:3,served:false};
+ const normal=r.width*.25,bay=r.width/2+1.35;
+ const span=E.busBayPose(n,r).span;
+ n.d=stop.d-span;assert.ok(Math.abs(E.busBayPose(n,r).lateral-normal)<1e-8);assert.ok(Math.abs(E.ang(E.npcHeading(n)-E.direct(r,n.dir).a))<1e-8);
+ let p=E.npcPoint(n),a=E.npcHeading(n);
+ for(let j=1;j<=100;j++){n.d=stop.d-span+span*j/100;const q=E.npcPoint(n),b=E.npcHeading(n);assert.ok(Math.hypot(q.x-p.x,q.y-p.y)<.4);assert.ok(Math.abs(E.ang(b-a))<.08);p=q;a=b;}
+ assert.ok(Math.abs(E.busBayPose(n,r).lateral-bay)<1e-8);
+ n.served=true;assert.ok(Math.hypot(E.npcPoint(n).x-p.x,E.npcPoint(n).y-p.y)<1e-8);
+ for(let j=1;j<=100;j++){n.d=stop.d+span*j/100;const q=E.npcPoint(n),b=E.npcHeading(n);assert.ok(Math.hypot(q.x-p.x,q.y-p.y)<.4);assert.ok(Math.abs(E.ang(b-a))<.08);p=q;a=b;}
+ assert.ok(Math.abs(E.busBayPose(n,r).lateral-normal)<1e-8);
+ const c=E.turnConnector(inRoad.r,inRoad.dir,rightExit,{...smoothActor,kind:"bus"});assert.ok(c&&c.length>0);
+ assert.ok(html.includes('kind==="bus"?[[-len/2+.35'));
+}
+
 // A fully stopped four-way equal-junction group must not restart together.
 // Courtesy is only an NPC coordination fallback, never a player penalty.
 const jam=E.fresh(B);Object.assign(jam,E.lane(inRoad.r,inRoad.dir,inRoad.r.len-95));jam.a=inRoad.a;
