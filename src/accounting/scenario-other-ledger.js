@@ -4,6 +4,8 @@
  * existing owner/version checked workspace save RPC. */
 import {readScenario,readScenarioAnswers,checkScenarioAnswer,readJournalAttempts,checkJournalAttempt} from './simulator-core.js';
 import {livePostings,invoiceTotals} from './lab-core-base.js';
+import {inspectScenarioInvoiceBridge} from './scenario-invoice-bridge.js';
+const protectedMonth=scenario=>scenario.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending';
 const dedicated=new Set(['sale','purchase','correction','bank_in','bank_out']);
 const signature=lines=>Array.isArray(lines)?lines.map(l=>[l.account,l.debit,l.credit].join(':')).sort().join('|'):'invalid';
 const ownLines=attempt=>attempt.lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}));
@@ -27,6 +29,7 @@ function eligibleJournal(state,j,doc,scenario){
  const declared=j.scenario_other_ref;
  if(declared&&(declared.doc_id!==doc.id||declared.kind!==doc.kind))return false;
  if(j.scenario_correction_ref||j.scenario_invoice_ref||j.scenario_bank_ref)return false;
+ if(protectedMonth(scenario)&&doc.id==='D06'&&doc.kind==='asset'&&j.source_type!=='invoice')return false;
  if(j.source_type==='manual')return (!/^D(?:0[1-9]|[12][0-9]|3[0-6])$/.test(j.source_id||'')||j.source_id===doc.id);
  if(j.source_type==='invoice'){
   // D28/D29 are internal events, not additional purchases in the protected month.
@@ -49,6 +52,48 @@ function potential(state,doc,lines,scenario){
  return livePostings(state).filter(j=>j.date===doc.date&&signature(j.lines)===signature(lines)&&eligibleJournal(state,j,doc,scenario));
 }
 function compatible(state,doc,lines,scenario){return potential(state,doc,lines,scenario).filter(j=>uniqueJournal(state,j));}
+// Confirm the existing source record, not merely the student's reference answer.
+function recordedJournal(state,scenario,doc,saved,live){
+ const attempt=ownAttempt(state,scenario,doc),record=saved[doc.id];
+ if(!attempt?.length||record?.doc_id!==doc.id||record.kind!==doc.kind||record.date!==doc.date||
+    record.mode!=='journal'||typeof record.journal_id!=='string'||!exclusiveRecord(saved,doc.id,record.journal_id))return null;
+ const j=live.find(x=>x.id===record.journal_id);
+ if(!j||!uniqueJournal(state,j)||j.date!==doc.date||signature(j.lines)!==signature(attempt)||
+    !eligibleJournal(state,j,doc,scenario)||live.some(x=>x.id!==j.id&&(x.source_id===doc.id||x.scenario_other_ref?.doc_id===doc.id)))return null;
+ return dependencyError(state,scenario,doc,attempt,saved,live)?null:j;
+}
+const debitNet=(lines,account)=>lines.filter(l=>l.account===account).reduce((n,l)=>n+l.debit-l.credit,0);
+function dependencyError(state,scenario,doc,lines,saved,live){
+ if(!protectedMonth(scenario))return '';
+ const prior=(id,kind)=>{
+  const source=scenario.documents.find(d=>d.id===id&&d.kind===kind&&d.date<=doc.date);
+  return source?recordedJournal(state,scenario,source,saved,live):null;
+ };
+ if(doc.id==='D28'&&doc.kind==='asset'){
+  const acquisition=prior('D06','asset'),amount=-debitNet(lines,'070');
+  if(!acquisition||amount<=0||amount>debitNet(acquisition.lines,'010'))
+   return 'Najpierw powiąż zakup maszyny D06 z fakturą. Odpis D28 nie może przekroczyć wartości maszyny.';
+ }
+ if(doc.id==='D29'&&doc.kind==='asset'){
+  const acquisition=prior('D06','asset'),depreciation=prior('D28','asset'),amount=-debitNet(lines,'079');
+  if(!acquisition||!depreciation||amount<=0||amount>debitNet(acquisition.lines,'010')+debitNet(depreciation.lines,'070'))
+   return 'Najpierw potwierdź zakup D06 i amortyzację D28. Odpis D29 nie może przekroczyć pozostałej wartości bilansowej.';
+ }
+ if(doc.id==='D07'&&doc.kind==='warehouse'){
+  const source=scenario.documents.find(d=>d.id==='D04'&&d.kind==='purchase'&&d.date<=doc.date);
+  const period=doc.date.slice(0,7);
+  const verified=source&&inspectScenarioInvoiceBridge(state,scenario,period).verified_doc_ids.includes(source.id);
+  const amount=debitNet(lines,'310');
+  if(!verified||amount<=0||amount!==source.amount_pln*100||debitNet(lines,'300')!==-amount)
+   return 'Najpierw potwierdź fakturę materiałów D04. Przyjęcie PZ D07 musi przenieść zgodną wartość z konta 300 na 310.';
+ }
+ if(doc.id==='D27'&&doc.kind==='warehouse'){
+  const receipt=prior('D07','warehouse'),amount=-debitNet(lines,'310');
+  if(!receipt||amount<=0||amount>debitNet(receipt.lines,'310')||debitNet(lines,'401')!==amount)
+   return 'Najpierw potwierdź przyjęcie D07. Rozchód RW D27 nie może przekroczyć wartości przyjętych materiałów.';
+ }
+ return '';
+}
 export function inspectOtherSourceLedger(state,rawScenario){
  const scenario=readScenario(rawScenario),saved=records(state,scenario);
  const docs=sourceDocs(scenario),live=Array.isArray(state?.journals)?livePostings(state):[];
@@ -62,18 +107,14 @@ export function inspectOtherSourceLedger(state,rawScenario){
      if(record.mode==='no_entry'&&!record.journal_id&&safeNote(record.note)&&
         !live.some(j=>j.source_id===doc.id||j.scenario_other_ref?.doc_id===doc.id))status='recorded_no_entry';
     }else if(record.mode==='journal'&&typeof record.journal_id==='string'&&exclusiveRecord(saved,doc.id,record.journal_id)){
-     const j=live.find(j=>j.id===record.journal_id);
-     const competing=live.filter(j=>j.source_id===doc.id||j.scenario_other_ref?.doc_id===doc.id);
-     if(j&&uniqueJournal(state,j)&&j.date===doc.date&&signature(j.lines)===signature(attempt)&&
-       eligibleJournal(state,j,doc,scenario)&&competing.every(x=>x.id===j.id)){
-       status='recorded_journal';
-     }
+     if(recordedJournal(state,scenario,doc,saved,live))status='recorded_journal';
     }
    }
   }
-  return {doc_id:doc.id,title:doc.title,kind:doc.kind,date:doc.date,status,
+  const dependency=attempt?.length?dependencyError(state,scenario,doc,attempt,saved,live):'';
+  return {doc_id:doc.id,title:doc.title,kind:doc.kind,date:doc.date,status,dependency_error:dependency,
     requires_note:attempt?.length===0,solved:attempt!==null,
-    matching_journals:attempt?.length&&Array.isArray(state?.journals)?
+    matching_journals:attempt?.length&&!dependency&&Array.isArray(state?.journals)?
       compatible(state,doc,attempt,scenario).filter(j=>exclusiveRecord(saved,doc.id,j.id)).map(j=>({id:j.id,memo:j.memo||j.id})):[]};
  });
  return {total:rows.length,recorded:rows.filter(r=>r.status.startsWith('recorded_')).length,rows};
@@ -85,8 +126,12 @@ export function withOtherSourceRecord(state,rawScenario,docId,{note='',journalId
  if(!lines)throw new Error('Najpierw poprawnie rozpoznaj dowód i samodzielnie rozwiąż dekretację.');
  const previous=records(state,scenario),already=inspectOtherSourceLedger(state,scenario).rows.find(r=>r.doc_id===doc.id);
  if(already?.status.startsWith('recorded_'))throw new Error('Ten dowód ma już potwierdzone źródło.');
+ const live=livePostings(state),dependency=dependencyError(state,scenario,doc,lines,previous,live);
+ if(dependency)throw new Error(dependency);
+ if(protectedMonth(scenario)&&doc.id==='D06'&&doc.kind==='asset'&&!journalId)
+  throw new Error('Zakup maszyny D06: wybierz aktywny dekret wystawionej faktury zakupu (np. przyjęcie z kartoteki majątku). Nie twórz drugiego ręcznego zapisu.');
  let record,journals=state.journals;
- const competing=livePostings(state).filter(j=>j.source_id===doc.id||j.scenario_other_ref?.doc_id===doc.id);
+ const competing=live.filter(j=>j.source_id===doc.id||j.scenario_other_ref?.doc_id===doc.id);
  if(!lines.length){
   if(journalId||competing.length||!safeNote(note))throw new Error('Dowód bez księgowania: wpisz własne uzasadnienie (20–300 znaków), bez danych rzeczywistych.');
   record={doc_id:doc.id,kind:doc.kind,date:doc.date,mode:'no_entry',note:note.trim()};
