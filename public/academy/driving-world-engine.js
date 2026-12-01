@@ -13,6 +13,14 @@ function cameraView(x,y,a,w,h,z,oblique=true){
  const radius=Math.hypot(w,h)/(2*z*tilt)*(oblique?1.28:1)+35;
  return {x:cx,y:cy,project,scaleAt,radius,tilt};
 }
+// North-up overview of the same authored world. Zoom follows the actual player.
+function drivingOverview(x,y,w,h,zoom=1,size=100000){
+ const k=Math.max(.000001,(Math.min(w,h)-24)/size)*Math.max(1,zoom);
+ const hx=w/(2*k),hy=h/(2*k);
+ const cx=hx>=size/2?size/2:Math.max(hx,Math.min(size-hx,x));
+ const cy=hy>=size/2?size/2:Math.max(hy,Math.min(size-hy,y));
+ return {scale:k,cx,cy,left:cx-hx,right:cx+hx,top:cy-hy,bottom:cy+hy,project:(px,py)=>[w/2+(px-cx)*k,h/2+(py-cy)*k]};
+}
 function rules(){
  const vehicles=[
  ["AM","Motorower","moped",.15,.7,1.2,45,false],["AM","Lekki czterokołowiec","quad",.45,1.5,1.5,45,false],
@@ -327,18 +335,20 @@ function worldEngine(){
  function locate(x,y,a,extra=0){let best=null;for(const r of roadsNear(x,y,20+extra)){if(x<Math.min(r.A.x,r.B.x)-12-extra||x>Math.max(r.A.x,r.B.x)+12+extra||y<Math.min(r.A.y,r.B.y)-12-extra||y>Math.max(r.A.y,r.B.y)+12+extra)continue;const p=projection(r,x,y);if(p.dist>r.width/2+extra)continue;const c=Math.cos(a-r.a),w=p.dist+2*(1-Math.abs(c));if(!best||w<best.w)best={r,...p,dir:c>=0?1:-1,w};}return best;}
  const def=R.vehicles.findIndex(v=>v.cat==="B"),vehicle=i=>R.vehicles[i]||R.vehicles[def];
  function fresh(index=def,reserve=false,spawn="city",bank=0){const v=vehicle(index);let x=14002.25,y=22450,a=-Math.PI/2;
-  return {world:WORLD_VERSION,index,spawn:"city",x,y,a,v:0,t:0,dist:0,score:100,events:[],over:0,clear:0,event:null,bank,done:false,braking:false,signal:0,signalAt:0,mode:"touch",wrong:0,wrongFlag:false,off:false,blocked:null,approach:null,pedFlag:null,turnNode:null,hazardSeen:null,traffic:[],worldT:0,actorSeq:0,pass:null,passWarning:"",cycleGap:null,railFlag:null,mergeFlag:null,emergencyNext:600,emergencySeq:0,...F.fresh(v,reserve)};
+  return {world:WORLD_VERSION,index,spawn:"city",x,y,a,v:0,t:0,dist:0,score:100,events:[],over:0,clear:0,event:null,bank,done:false,braking:false,handbrake:false,signal:0,signalAt:0,mode:"touch",wrong:0,wrongFlag:false,off:false,blocked:null,approach:null,pedFlag:null,turnNode:null,hazardSeen:null,traffic:[],worldT:0,actorSeq:0,pass:null,passWarning:"",cycleGap:null,railFlag:null,mergeFlag:null,emergencyNext:600,emergencySeq:0,...F.fresh(v,reserve)};
  }
  function light(n,t,r){const p=(t+(n.id%4)*4)%44;return Math.abs(r.dy)>.7?(p<16?"green":p<19?"yellow":p<43?"red":"redyellow"):(p>=22&&p<38?"green":p>=38&&p<41?"yellow":p>=21&&p<22?"redyellow":"red");}
  function ped(c,t){const time=mod(t+c.phase,56),p=time%28,walking=p>=5&&p<15,raw=walking?(p-5)/10:p>=15?1:0,ratio=time<28?raw:1-raw,s=(ratio-.5)*(c.r.width+4);return {id:c.id,x:c.x-c.r.dy*s,y:c.y+c.r.dx*s,walking,crossing:walking&&Math.abs(s)<c.r.width/2+1,entering:walking&&Math.abs(s)<c.r.width/2+1.5};}
  const nearby=(g,d=170)=>around(crossCells,g.x,g.y,d).filter(c=>Math.abs(g.x-c.x)<d&&Math.abs(g.y-c.y)<d);
  function fault(g,p,msg){g.score=Math.max(0,g.score-p);g.events.push({msg,roadPenalty:p,t:g.t});}
- function steer(g,k,dt){const v=vehicle(g.index),gas=!!k.gas&&!k.reverse,reverse=!!k.reverse&&!k.gas,touch=g.mode!=="keyboard";g.braking=!!k.brake||touch&&!gas&&!reverse;
-  if(k.brake)g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),6*dt);
+ function steer(g,k,dt){const v=vehicle(g.index),gas=!!k.gas&&!k.reverse,reverse=!!k.reverse&&!k.gas,touch=g.mode!=="keyboard";g.handbrake=!!k.handbrake;g.braking=g.handbrake||!!k.brake||touch&&!gas&&!reverse;
+  // Strong training-game parking brake, not a rear-axle skid simulation.
+  if(g.handbrake)g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),8.5*dt);
+  else if(k.brake)g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),6*dt);
   else if(gas&&g.v>=0)g.v=Math.min(v.top/3.6,g.v+(["hgv","bus","agricultural"].includes(v.type)?1.25:2.1)*dt);
   else if(reverse&&g.v<=0)g.v=Math.max(-3.8,g.v-1.1*dt);
   else g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),(touch?3.5:.5)*dt);
-  const turn=(k.right?1:0)-(k.left?1:0);if(Math.abs(g.v)>.04)g.a=ang(g.a+turn*Math.sign(g.v)*Math.min(1.05,Math.abs(g.v)*.32,6/Math.max(5,Math.abs(g.v)))*dt);
+  const turn=(k.right?1:0)-(k.left?1:0);if(Math.abs(g.v)>.04)g.a=ang(g.a+turn*Math.sign(g.v)*Math.min(1.05,Math.abs(g.v)*.32,6/Math.max(5,Math.abs(g.v)))*(g.handbrake?.55:1)*dt);
  }
  const rescueServices=[{label:"POLICJA",color:"#3777b6",length:4.6,width:1.9,height:1.6},{label:"KARETKA",color:"#f4eee1",length:6,width:2.1,height:2.7},{label:"STRAŻ POŻARNA",color:"#c93239",length:8,width:2.45,height:3.2}];
  function rescueInfo(n){return rescueServices[n?.service]||rescueServices[0];}
@@ -1073,7 +1083,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,drivingOverview,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

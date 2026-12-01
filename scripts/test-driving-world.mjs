@@ -57,6 +57,26 @@ assert.ok(E.signsAhead({...signLoc(signProbe.distance),dir:-signProbe.dir}).ever
 const pc=E.fresh(B);pc.mode="keyboard";pc.v=8;E.step(pc,{},.025,false);assert.ok(!pc.braking&&pc.v>7.9);
 E.step(pc,{brake:true},.025,false);assert.ok(pc.braking&&pc.v<7.9);
 const touch=E.fresh(B);touch.v=8;E.step(touch,{},.025,false);assert.ok(touch.braking&&touch.v<8);
+// Independent handbrake and true same-world overview projection.
+{
+ for(const dir of [1,-1])for(const mode of ["keyboard","touch"]){
+  const hard=E.fresh(B),normal=E.fresh(B);hard.mode=normal.mode=mode;hard.v=normal.v=dir*8;
+  const drive=dir===1?{gas:true}:{reverse:true};
+  E.step(hard,{...drive,handbrake:true},.05,false);E.step(normal,{...drive,brake:true},.05,false);
+  assert.ok(hard.handbrake&&hard.braking);assert.ok(Math.abs(hard.v)<Math.abs(normal.v));assert.ok(Math.sign(hard.v)===dir);
+  for(let i=0;i<30;i++)E.step(hard,{...drive,handbrake:true},.05,false);
+  assert.equal(hard.v,0);assert.ok(hard.handbrake);
+  E.step(hard,drive,.05,false);assert.ok(!hard.handbrake&&Math.sign(hard.v)===dir);
+ }
+ const turn=E.fresh(B),normal=E.fresh(B);turn.v=normal.v=6;const a=turn.a;E.step(turn,{handbrake:true,right:true},.05,false);E.step(normal,{brake:true,right:true},.05,false);assert.ok(Math.abs(E.ang(turn.a-a))<Math.abs(E.ang(normal.a-a)));
+ assert.ok(html.includes('data-key="handbrake"')&&html.includes('KeyH:"handbrake"'));
+ for(const [w,h] of [[280,350],[800,300],[1280,720]])for(const [x,y] of [[0,0],[100000,100000],[14002.25,22450]]){
+  const full=E.drivingOverview(x,y,w,h,1,E.SIZE),local=E.drivingOverview(x,y,w,h,256,E.SIZE);
+  assert.ok(full.project(0,0).every(v=>v>=0));const end=full.project(E.SIZE,E.SIZE);assert.ok(end[0]<=w&&end[1]<=h);
+  const p=local.project(x,y);assert.ok(p[0]>=-.001&&p[0]<=w+.001&&p[1]>=-.001&&p[1]<=h+.001);assert.equal(local.scale/full.scale,256);
+ }
+}
+console.log("PASS: separate strong handbrake, throttle priority, reverse, release and same-world full-map/local projection.");
 const wrong=E.fresh(B);wrong.x=13997.75;wrong.v=4;for(let i=0;i<40;i++)E.step(wrong,{gas:true},.025,false);assert.ok(wrong.events.some(e=>e.msg.includes("lewym pasem")));
 const traffic=E.fresh(B);for(let i=0;i<120;i++)E.step(traffic,{},.025,true);assert.ok(traffic.traffic.length>0);assert.ok(traffic.traffic.some(n=>n.v>0));
 const st=E.stations[0],f=E.fresh(B);f.x=st.x;f.y=st.y;f.a=-Math.PI/2;f.fuel=10;assert.ok(E.atStation(f));assert.ok(E.refuel(f));assert.equal(f.fuel,50);assert.equal(f.gameLost,10);assert.ok(!E.refuel(f));
@@ -573,7 +593,7 @@ const posted=[],messageHandlers={},documentHandlers={},elements=new Map(),contro
 const canvasContext=new Proxy({},{get(o,k){return o[k]??(()=>{})},set(o,k,v){o[k]=v;return true}});
 function element(id){return {id,value:"",textContent:"",innerHTML:"",hidden:false,disabled:false,style:{},dataset:{},classList:{toggle(){},add(){},remove(){}},append(){},replaceChildren(){},setAttribute(){},handlers:{},addEventListener(type,fn){this.handlers[type]=fn;},setPointerCapture(){},blur(){},getContext(){return canvasContext},getBoundingClientRect(){return {width:390,height:510}}};}
 const doc={getElementById(id){if(!elements.has(id))elements.set(id,element(id));return elements.get(id)},createElement(){return element("")},addEventListener(type,fn){documentHandlers[type]=fn;},querySelectorAll(){return controls}};
-for(const k of ["gas","left","right","brake","reverse"]){const b=element(k);b.dataset.key=k;controls.push(b);}for(const d of [-1,1]){const b=element("sig"+d);b.dataset.signal=String(d);controls.push(b);}
+for(const k of ["gas","left","right","brake","reverse","handbrake"]){const b=element(k);b.dataset.key=k;controls.push(b);}for(const d of [-1,1]){const b=element("sig"+d);b.dataset.signal=String(d);controls.push(b);}
 const parent={postMessage(m,origin){posted.push(m)}},win={parent,PointerEvent:function(){},addEventListener(type,fn){messageHandlers[type]=fn}};
 let nextFrame;const loc={origin:"https://trenerki.com"},nav={share:async()=>{}};
 const startGame=new Function("worldEngine","document","window","location","navigator","localStorage","matchMedia","ResizeObserver","devicePixelRatio","requestAnimationFrame","setInterval","clearInterval",script);
@@ -588,7 +608,9 @@ assert.ok(saves.length>=1);assert.equal(saves.at(-1).snapshot.bank,200);assert.e
 assert.ok(doc.getElementById("share").textContent==="Udostępnij");
 const gas=controls.find(b=>b.dataset.key==="gas"),right=controls.find(b=>b.dataset.key==="right"),left=controls.find(b=>b.dataset.key==="left");
 const pointer=(b,type,id)=>b.handlers[type]({pointerType:"touch",pointerId:id,button:0,preventDefault(){}});
-nextFrame(100);pointer(gas,"pointerdown",1);pointer(right,"pointerdown",2);
+let terrainCalls=0;const realLand=E.landAt;E.landAt=(...a)=>{terrainCalls++;return realLand(...a);};
+nextFrame(100);const firstTiles=terrainCalls;terrainCalls=0;nextFrame(125);assert.ok(firstTiles>5&&terrainCalls<firstTiles*.3,"stationary terrain reused");E.landAt=realLand;
+pointer(gas,"pointerdown",1);pointer(right,"pointerdown",2);
 for(let t=150;t<=650;t+=50)nextFrame(t);
 messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-save-now",mode:"journey"}});
 const steered=posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.game;
@@ -605,6 +627,24 @@ assert.ok(doc.getElementById("sign-ahead").textContent.length>0);assert.ok(doc.g
 assert.equal(doc.getElementById("view").textContent,"2.5D");
 doc.getElementById("view").onclick();nextFrame(1150);assert.equal(doc.getElementById("view").textContent,"2D");
 doc.getElementById("view").onclick();nextFrame(1200);assert.equal(doc.getElementById("view").textContent,"2.5D");
+// Overview can open/zoom/close without resetting the journey. Physical controls remain usable.
+doc.getElementById("map-toggle").onclick();assert.equal(doc.getElementById("overview").hidden,false);
+assert.ok(doc.getElementById("overview-position").textContent.includes("X "));
+doc.getElementById("map-local").onclick();assert.equal(doc.getElementById("map-plus").disabled,true);
+doc.getElementById("map-minus").onclick();assert.equal(doc.getElementById("map-plus").disabled,false);
+documentHandlers.keydown(key("Escape"));assert.equal(doc.getElementById("overview").hidden,true);
+documentHandlers.keydown(key("KeyM"));assert.equal(doc.getElementById("overview").hidden,false);
+doc.getElementById("map-close").onclick();assert.equal(doc.getElementById("overview").hidden,true);
+// Hold gas and handbrake as independent contacts; release only the handbrake.
+const hb=controls.find(b=>b.dataset.key==="handbrake");
+pointer(gas,"pointerdown",3);pointer(hb,"pointerdown",4);
+for(let t=1250;t<=1450;t+=50)nextFrame(t);
+assert.equal(String(doc.getElementById("speed").textContent),"0");
+pointer(hb,"pointerup",4);
+for(let t=1500;t<=1850;t+=50)nextFrame(t);
+assert.ok(Number(doc.getElementById("speed").textContent)>0);
+documentHandlers.keydown(key("KeyH"));for(let t=1900;t<=2150;t+=50)nextFrame(t);
+assert.equal(String(doc.getElementById("speed").textContent),"0");documentHandlers.keyup(key("KeyH"));pointer(gas,"pointerup",3);
 assert.ok(doc.getElementById("fuel").textContent.includes("50"));assert.ok(/^\d{2}:\d{2}$/.test(doc.getElementById("clock").textContent));
 messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-save-now",mode:"journey"}});
 assert.equal(posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.bank,200);
