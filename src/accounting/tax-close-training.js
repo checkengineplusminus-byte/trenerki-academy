@@ -191,11 +191,19 @@ export function taxCloseTrainingAudit(raw,scenario=null){
  for(const j of posted)if(!validDate(j?.date))
   sourceDateIssues.push({code:'posted_journal_invalid_calendar_date',invoice:j?.id||'(brak ID)'});
  const periodPostings=posted.filter(j=>monthOf(j.date)===period);
- const ledgerBalanced=periodPostings.length>0&&periodPostings.every(j=>{
+ // Identyfikator dekretu nie może być ponownie użyty, nawet przez szkic
+ // lub zapis z innego miesiąca. Inaczej źródło i storno są niejednoznaczne.
+ const journalHistory=Array.isArray(state.journals)?state.journals:[];
+ const ledgerIdentityIssues=periodPostings.filter(j=>typeof j.id!=='string'||!j.id.trim()||
+  journalHistory.filter(x=>x?.id===j.id).length!==1).map(j=>({
+  code:'period_journal_id_missing_or_duplicate',invoice:j.id||'(brak ID)'
+ }));
+ const ledgerBalanced=ledgerIdentityIssues.length===0&&periodPostings.length>0&&periodPostings.every(j=>{
   if(!Array.isArray(j.lines)||!j.lines.length)return false;
-  if(j.lines.some(l=>!Number.isSafeInteger(l.debit)||!Number.isSafeInteger(l.credit)||
-   l.debit<0||l.credit<0||((l.debit>0)===(l.credit>0))))return false;
-  return total(j.lines,l=>l.debit)===total(j.lines,l=>l.credit);
+  if(j.lines.some(l=>!l||!isMoney(l.debit)||!isMoney(l.credit)||
+   ((l.debit>0)===(l.credit>0))))return false;
+  const debit=total(j.lines,l=>l.debit),credit=total(j.lines,l=>l.credit);
+  return Number.isSafeInteger(debit)&&Number.isSafeInteger(credit)&&debit===credit;
  });
  const bank=Array.isArray(state.bank)?state.bank.filter(b=>monthOf(b.date)===period):[];
  const bankStatementCents=total(bank,b=>b.amount_cents);
@@ -206,10 +214,15 @@ export function taxCloseTrainingAudit(raw,scenario=null){
  // a compensating manual journal or two wrong bank postings could hide the gap.
  // Audit every fictional CSV row against exactly one effective, dated source journal.
  const bankCoverageIssues=[],bankIds=new Set();
+ const allBankRows=Array.isArray(state.bank)?state.bank:[];
+ const bankIdCounts=new Map();
+ for(const row of allBankRows)if(typeof row?.id==='string'&&row.id.trim()){
+  bankIdCounts.set(row.id,(bankIdCounts.get(row.id)||0)+1);
+ }
  if(period){
   for(const row of bank){
    const id=typeof row?.id==='string'?row.id:'';
-   if(!id||bankIds.has(id)||!Number.isSafeInteger(row.amount_cents)||
+   if(!id.trim()||bankIdCounts.get(id)!==1||bankIds.has(id)||!Number.isSafeInteger(row.amount_cents)||
       row.amount_cents===0||Math.abs(row.amount_cents)>1000000000000){
     bankCoverageIssues.push({code:'invalid_or_duplicate_bank_row',invoice:id||'(brak ID)'});
     continue;
@@ -248,24 +261,6 @@ export function taxCloseTrainingAudit(raw,scenario=null){
  const cashOutCents=total(bank,row=>Math.max(0,-row.amount_cents));
  const moneyInputsSafe=[revenueCents,expenseCents,resultCents,cashInCents,cashOutCents]
   .every(Number.isSafeInteger);
- // Pusty lub tylko częściowo zadekretowany miesiąc nie ma wyniku 0 zł.
- // Nie ukrywamy braku dowodów pod arytmetycznie poprawną sumą pustych tablic.
- const sourceAmountsReady=issued.length>0&&correctPostings===issued.length&&
-   issues.length===0&&sourceDateIssues.length===0;
- const financialEvidencePresent=!!period&&sourceAmountsReady&&periodPostings.length>0&&
-   bank.length>0&&moneyInputsSafe&&ledgerBalanced&&bankBalanced&&bankCovered;
- const trainingResult={
-  revenue_cents:financialEvidencePresent?revenueCents:null,
-  expense_cents:financialEvidencePresent?expenseCents:null,
-  profit_or_loss_cents:financialEvidencePresent?resultCents:null,
-  result_label:!financialEvidencePresent?'brak wiarygodnego wyniku okresu':
-   resultCents<0?'strata modelowa':resultCents>0?'zysk modelowy':'wynik zerowy',
-  bank_inflow_cents:financialEvidencePresent?cashInCents:null,
-  bank_outflow_cents:financialEvidencePresent?cashOutCents:null,
-  bank_net_movement_cents:financialEvidencePresent?cashInCents-cashOutCents:null,
-  status:'incomplete_model', // ostateczna ocena dopiero po sprawdzeniu wszystkich mostów
-  explanation:'Wynik modelu: konto 700 minus 400/401/404/751/761. Przepływ banku: wpływy minus wypływy CSV. Brak zweryfikowanych źródeł oznacza BRAK DANYCH, nie zero. To NIE jest saldo otwarcia ani dochód podatkowy.'
- };
  // Spójny wykaz dokumentów źródłowych dla fikcyjnego zamknięcia i recenzji.
  // Numery zakupów od różnych dostawców mogą się powtarzać.
  const sourceIdentityIssues=[],sourceIds=new Set(),documentKeys=new Set();
@@ -279,6 +274,7 @@ export function taxCloseTrainingAudit(raw,scenario=null){
   if(!id||sourceIds.has(id))sourceIdentityIssues.push({code:'source_id_missing_or_duplicate',invoice:number||id||'(brak ID)'});
   if(id)sourceIds.add(id);
   if(!number)sourceIdentityIssues.push({code:'source_invoice_number_missing',invoice:id||'(brak ID)'});
+  if(i.kind==='purchase'&&!party)sourceIdentityIssues.push({code:'source_purchase_supplier_missing',invoice:number||id||'(brak ID)'});
   if(number&&party){
    const key=[i.kind,party.toLocaleLowerCase('pl-PL'),number.toLocaleLowerCase('pl-PL')].join('|');
    if(documentKeys.has(key))sourceIdentityIssues.push({code:'source_invoice_number_duplicate_for_party',invoice:number});
@@ -317,6 +313,25 @@ export function taxCloseTrainingAudit(raw,scenario=null){
    annualNumbers.add(key);
   }
  }
+ // Pusty lub tylko częściowo zadekretowany miesiąc nie ma wyniku 0 zł.
+ // Nie ukrywamy braku dowodów pod arytmetycznie poprawną sumą pustych tablic.
+ const sourceAmountsReady=issued.length>0&&correctPostings===issued.length&&
+   issues.length===0&&sourceDateIssues.length===0&&sourceIdentityIssues.length===0&&
+   annualSourceIssues.length===0&&Object.values(totals).every(Number.isSafeInteger);
+ const financialEvidencePresent=!!period&&sourceAmountsReady&&periodPostings.length>0&&
+   bank.length>0&&moneyInputsSafe&&ledgerBalanced&&bankBalanced&&bankCovered;
+ const trainingResult={
+  revenue_cents:financialEvidencePresent?revenueCents:null,
+  expense_cents:financialEvidencePresent?expenseCents:null,
+  profit_or_loss_cents:financialEvidencePresent?resultCents:null,
+  result_label:!financialEvidencePresent?'brak wiarygodnego wyniku okresu':
+   resultCents<0?'strata modelowa':resultCents>0?'zysk modelowy':'wynik zerowy',
+  bank_inflow_cents:financialEvidencePresent?cashInCents:null,
+  bank_outflow_cents:financialEvidencePresent?cashOutCents:null,
+  bank_net_movement_cents:financialEvidencePresent?cashInCents-cashOutCents:null,
+  status:'incomplete_model', // ostateczna ocena dopiero po sprawdzeniu wszystkich mostów
+  explanation:'Wynik modelu: konto 700 minus 400/401/404/751/761. Przepływ banku: wpływy minus wypływy CSV. Brak zweryfikowanych źródeł oznacza BRAK DANYCH, nie zero. To NIE jest saldo otwarcia ani dochód podatkowy.'
+ };
  // W tym fikcyjnym modelu każda faktura musi mieć ślad na kontach 221/222.
  // NIE oznacza to jednak odliczenia VAT ani kwalifikacji podatkowej.
  const vatLedgerSalesCents=-periodMovement('222');
@@ -447,7 +462,7 @@ export function taxCloseTrainingAudit(raw,scenario=null){
   figures:{...visibleInvoiceTotals,purchase_deductible_model_cents:sourceAmountsReady?deductibleModelValue:null,
    vat_difference_cents:vatDifferenceCents,
    bank_statement_cents:bankStatementCents,bank_ledger_cents:bankLedgerCents},
-  checks,next_actions,issues:[...issues,...sourceDateIssues,...sourceIdentityIssues,...annualSourceIssues,...vatLedgerIssues,...bankCoverageIssues,...companyInvoiceIssues,...bankBridge.issues,...invoiceBridge.issues,...correctionBridge.issues],source_inventory,review_notes,training_result:trainingResult,
+  checks,next_actions,issues:[...issues,...sourceDateIssues,...ledgerIdentityIssues,...sourceIdentityIssues,...annualSourceIssues,...vatLedgerIssues,...bankCoverageIssues,...companyInvoiceIssues,...bankBridge.issues,...invoiceBridge.issues,...correctionBridge.issues],source_inventory,review_notes,training_result:trainingResult,
   ready_for_training_review:readyForTrainingReview,
   draft_documents:{
    ksef:{status:'NOT_SENT_TRAINING_REFERENCE_ONLY',source_invoice_count:issued.filter(i=>i.kind==='sale').length},
