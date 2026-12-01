@@ -374,6 +374,21 @@ assert.ok(!/overpass|openstreetmap|driving-map-packs|api\/driving-map/i.test(htm
  assert.ok(html.includes('id="accident"')&&html.includes("E.answerAccident(g,i)")&&html.includes("E.accidentVehicles(g)"));
 }
 
+
+{
+ const expected=[[1,50,1],[10,50,1],[11,100,2],[15,100,2],[16,200,3],[21,300,5],[26,400,7],[31,800,9],[41,1000,11],[51,1500,13],[61,2000,14],[71,2500,15]];
+ assert.equal(E.speedTicket(0),null);assert.equal(E.speedTicket(-1),null);
+ for(const [v,pln,points] of expected){const q=E.speedTicket(v);assert.equal(q.pln,pln);assert.equal(q.points,points);}
+ assert.ok(E.enforcementSites.filter(s=>s.kind==="radar").length>=10);assert.ok(E.enforcementSites.filter(s=>s.kind==="laser").length>=10);
+ for(const kind of ["radar","laser"]){const s=E.enforcementSites.find(s=>s.kind===kind),r=E.roads[s.road],g=E.fresh(B);g.v=20;g.worldT=0;while(!E.enforcementActive(s,g.worldT))g.worldT+=300;
+ const l=d=>({r,dir:s.dir,u:s.dir===1?d:r.len-d});const before=l(s.d-.5),after=l(s.d+.5);
+ assert.equal(E.enforceSpeed(g,before,after,50,50),null);assert.equal(E.enforceSpeed(g,l(s.d-2),before,76,50),null);assert.equal(g.legalPoints||0,0);
+ const ticket=E.enforceSpeed(g,before,after,76,50);assert.equal(ticket.pln,400);assert.equal(g.legalPoints,7);assert.equal(g.finesPLN,400);assert.equal(g.score,100);assert.equal(g.gameLost,0);
+ assert.equal(E.enforceSpeed(g,after,l(s.d+2),76,50),null);assert.equal(g.tickets.length,1);}
+ const g=E.fresh(B);for(let i=0;i<30;i++)E.R.assess(g,76,50,.025);assert.equal(g.legalPoints||0,0);assert.equal(g.finesPLN||0,0);
+ assert.ok(html.includes('id="legal-points"')&&html.includes('id="fines-pln"')&&html.includes("E.enforcementNear(g)"));
+}
+
 // Autonomous crash: newly intersecting oriented bodies stay as a local obstacle.
 {
  const a={x:0,y:0,a:0,length:4.5,width:1.85},b={...a,x:4.7};
