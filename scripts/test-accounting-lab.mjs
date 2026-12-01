@@ -2835,3 +2835,72 @@ test('S05: D06 follows no-VAT model and D28 cannot adopt a purchase invoice',()=
  const dj=makeJournal('CF-DEP',dep,{source_type:'invoice',source_id:purchase.id});
  assert.throws(()=>withOtherSourceRecord({...state,journals:[...state.journals,dj]},manifest,'D28',{journalId:dj.id}));
 });
+
+
+// Same-month model dependencies with independent invented values.
+function chainedSourcesFixture({depAmount=1000,lossAmount=2000,usageAmount=6000}={}){
+ const entries={D04:[['300',9000],['202',-9000]],D06:[['010',12000],['202',-12000]],
+ D07:[['310',9000],['300',-9000]],D27:[['401',usageAmount],['310',-usageAmount]],
+ D28:[['400',depAmount],['070',-depAmount]],D29:[['400',lossAmount],['079',-lossAmount]]};
+ const kinds={D04:'purchase',D06:'asset',D07:'warehouse',D27:'warehouse',D28:'asset',D29:'asset'};
+ const amounts={D04:90,D06:120,D07:90,D27:usageAmount/100,D28:depAmount/100,D29:lossAmount/100};
+ const manifest={id:SCENARIO_ID,month:'2026-01',tax_model:'exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending',
+ documents:Array.from({length:36},(_,n)=>{const id='D'+String(n+1).padStart(2,'0');return {id,date:'2026-01-'+String(Math.min(n+1,31)).padStart(2,'0'),title:'Fikcyjny dowód '+id,kind:kinds[id]||'formal',amount_pln:amounts[id]||0,fictional:true,source_verification:'training_only'};})};
+ const lines=id=>(entries[id]||[]).map(([account,value])=>({account,debit_cents:Math.max(0,value),credit_cents:Math.max(0,-value)}));
+ manifest.journal_practice_v1={version:1,currency:'PLN',accounts:Object.fromEntries(['300','202','010','310','401','400','070','079'].map(k=>[k,'Konto '+k])),
+ entries:Object.fromEntries(manifest.documents.map(d=>[d.id,{lines:lines(d.id),explanation:'Fikcyjny wzorzec do testu jednostkowego.'}]))};
+ const inv=(id,docId,unit)=>invoiceTotals({id,number:'CW/'+id,kind:'purchase',status:'issued',date:manifest.documents.find(d=>d.id===docId).date,lines:[{label:'Fikcyjne źródło',qty_milli:1000,unit_cents:unit,tax_code:'NP'}]});
+ const machine=inv('CH-MACHINE','D06',12000),materials=inv('CH-MATERIALS','D04',9000);
+ let state={...EMPTY(),invoices:[machine,materials],journals:[]};
+ for(const id of Object.keys(entries)){state=withScenarioAnswer(state,manifest,id,kinds[id]);state=withJournalAttempt(state,manifest,id,lines(id));}
+ const acquisition={id:'CH-ACQUIRE',date:machine.date,status:'posted',source_type:'invoice',source_id:machine.id,lines:lines('D06').map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}))};
+ const acquire=s=>withOtherSourceRecord({...s,journals:[...s.journals,acquisition]},manifest,'D06',{journalId:acquisition.id});
+ const purchase=s=>withScenarioInvoicePosting(withScenarioInvoiceLink(s,manifest,'D04',materials.id),manifest,'D04');
+ const record=(s,id)=>withOtherSourceRecord(s,manifest,id);
+ const status=(s,id)=>inspectOtherSourceLedger(s,manifest).rows.find(r=>r.doc_id===id).status;
+ const reverse=(s,id)=>({...s,journals:[...s.journals,{id:'REV-'+id,date:'2026-01-31',status:'posted',reversal_of:id,lines:[]}]});
+ return {manifest,state,acquisition,acquire,purchase,record,status,reverse};
+}
+test('S05 D06: protected machine acquisition needs an issued invoice-backed journal',()=>{
+ const {manifest,state,acquisition,acquire,status}=chainedSourcesFixture();
+ assert.throws(()=>withOtherSourceRecord(state,manifest,'D06'),/faktury zakupu/);
+ const manual={...acquisition,source_type:'manual',source_id:'D06'};
+ assert.throws(()=>withOtherSourceRecord({...state,journals:[manual]},manifest,'D06',{journalId:manual.id}));
+ assert.equal(status(acquire(state),'D06'),'recorded_journal');
+});
+test('S05 D28: depreciation requires a live acquisition and cannot exceed cost',()=>{
+ const {state,acquisition,acquire,record,status,reverse}=chainedSourcesFixture();
+ assert.throws(()=>record(state,'D28'),/D06/);
+ const posted=record(acquire(state),'D28');
+ assert.equal(status(posted,'D28'),'recorded_journal');
+ assert.equal(status(reverse(posted,acquisition.id),'D28'),'needs_source');
+ const excess=chainedSourcesFixture({depAmount:12100});
+ assert.throws(()=>excess.record(excess.acquire(excess.state),'D28'),/wartości maszyny/);
+});
+test('S05 D29: impairment requires depreciation and cannot exceed carrying value',()=>{
+ const {state,acquire,record,status,reverse}=chainedSourcesFixture();
+ const acquired=acquire(state);
+ assert.throws(()=>record(acquired,'D29'),/D28/);
+ const depreciated=record(acquired,'D28'),impaired=record(depreciated,'D29');
+ assert.equal(status(impaired,'D29'),'recorded_journal');
+ assert.equal(status(reverse(impaired,depreciated.journals.at(-1).id),'D29'),'needs_source');
+ const excess=chainedSourcesFixture({lossAmount:11100});
+ assert.throws(()=>excess.record(excess.record(excess.acquire(excess.state),'D28'),'D29'),/wartości bilansowej/);
+});
+test('S08 D07: receipt needs the verified purchase D04 and loses proof after its reversal',()=>{
+ const {state,purchase,record,status,reverse}=chainedSourcesFixture();
+ assert.throws(()=>record(state,'D07'),/D04/);
+ const purchased=purchase(state),received=record(purchased,'D07');
+ assert.equal(status(received,'D07'),'recorded_journal');
+ assert.equal(status(reverse(received,purchased.journals.at(-1).id),'D07'),'needs_source');
+});
+test('S08 D27: issue needs live receipt and cannot exceed received value',()=>{
+ const {state,purchase,record,status,reverse}=chainedSourcesFixture();
+ const purchased=purchase(state);
+ assert.throws(()=>record(purchased,'D27'),/D07/);
+ const received=record(purchased,'D07'),issued=record(received,'D27');
+ assert.equal(status(issued,'D27'),'recorded_journal');
+ assert.equal(status(reverse(issued,received.journals.at(-1).id),'D27'),'needs_source');
+ const excess=chainedSourcesFixture({usageAmount:9100});
+ assert.throws(()=>excess.record(excess.record(excess.purchase(excess.state),'D07'),'D27'),/przekroczyć/);
+});
