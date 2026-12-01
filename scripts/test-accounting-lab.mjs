@@ -3262,3 +3262,45 @@ test('S06: noncanonical existing bank identifiers cannot bypass duplicate detect
  assert.equal(parseBankCSV(csv,existing).skipped,1);
  for(const id of [' X','X ','X!','X\n'])assert.throws(()=>parseBankCSV(csv,[{...existing[0],id}]),/uszkodzony identyfikator/);
 });
+
+
+test('S02: a direct active Dxx claim prevents relinking its invoice',()=>{
+ const {manifest,state,asset,makeJournal}=completionInvoiceFixture();
+ assert.equal(withScenarioInvoiceLink(state,manifest,'D13','CF-SALE2').scenario_invoice_links_v1.links.D13,'CF-SALE2');
+ const conflict=makeJournal('CF-DIRECT',asset,{source_id:'D13'});
+ assert.throws(()=>withScenarioInvoiceLink({...state,journals:[...state.journals,conflict]},manifest,'D13','CF-SALE2'),/storno/);
+});
+test('S03: D13 rejects offsetting revenue and advance turnover',()=>{
+ const {manifest,state}=completionInvoiceFixture();
+ assert.ok(withScenarioInvoicePosting(state,manifest,'D13'));
+ for(const account of ['700','840']){
+  const bad=JSON.parse(JSON.stringify(manifest)),lines=bad.journal_practice_v1.entries.D13.lines;
+  lines.push({account,debit_cents:100,credit_cents:0},{account,debit_cents:0,credit_cents:100});
+  const attempt=withJournalAttempt(state,bad,'D13',lines);
+  assert.throws(()=>withScenarioInvoicePosting(attempt,bad,'D13'),/zaliczkę D11/);
+ }
+});
+test('S04: a damaged journal list blocks correction transfer and audit without crashing',()=>{
+ const {manifest,state}=correctionIntegrityFixture();
+ const good=withScenarioCorrectionJournal(state,manifest,'D02');
+ assert.equal(inspectScenarioCorrectionBridge(good,manifest,'2026-01').passed,true);
+ const broken={...state,journals:[...state.journals,null]};
+ assert.throws(()=>withScenarioCorrectionJournal(broken,manifest,'D02'),/correction_journal_list_invalid/);
+ const audit=inspectScenarioCorrectionBridge({...good,journals:[...good.journals,null]},manifest,'2026-01');
+ assert.equal(audit.passed,false);
+ assert.equal(audit.issues[0].code,'correction_journal_list_invalid');
+});
+test('S05: D28 cannot contain offsetting turnover on accumulated depreciation',()=>{
+ const {manifest,state,acquire,record,status}=chainedSourcesFixture(),ready=acquire(state);
+ assert.equal(status(record(ready,'D28'),'D28'),'recorded_journal');
+ const bad=JSON.parse(JSON.stringify(manifest)),lines=bad.journal_practice_v1.entries.D28.lines;
+ lines.push({account:'070',debit_cents:100,credit_cents:0},{account:'070',debit_cents:0,credit_cents:100});
+ const attempt=withJournalAttempt(ready,bad,'D28',lines);
+ assert.throws(()=>withOtherSourceRecord(attempt,bad,'D28'),/D28/);
+});
+test('S06: invalid dates and amounts in saved bank rows block CSV import',()=>{
+ const csv='id;data;kwota;opis\nX;2026-01-01;10,00;A\n',existing=parseBankCSV(csv).rows;
+ assert.equal(parseBankCSV(csv,existing).skipped,1);
+ for(const bad of [{date:'2026-02-30'},{amount_cents:'1000'},{amount_cents:0},{amount_cents:1000000000001}])
+  assert.throws(()=>parseBankCSV(csv,[{...existing[0],id:'OTHER',...bad}]),/nieprawidłową datę lub kwotę/);
+});
