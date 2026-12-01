@@ -3093,3 +3093,40 @@ test('S06: CSV export rejects amounts that the importer cannot represent',()=>{
  changed.documents[10].amount_pln++;
  assert.throws(()=>scenarioBankCSV(changed),/Nieprawidłowa kwota/);
 });
+
+
+test('S02: a stale invoice copy cannot replace the current stored source in model lines',()=>{
+ const {manifest,state,inv}=completionInvoiceFixture();
+ assert.ok(scenarioInvoiceModelLines(state,manifest,inv));
+ const broken={...state,invoices:state.invoices.map(i=>i.id===inv.id?{...i,status:'draft'}:i)};
+ assert.equal(scenarioInvoiceModelLines(broken,manifest,inv),null);
+});
+test('S03: final invoice cannot shift part of revenue to another account',()=>{
+ const {manifest,state}=completionInvoiceFixture();
+ assert.ok(withScenarioInvoicePosting(state,manifest,'D13'));
+ const changed=JSON.parse(JSON.stringify(manifest));
+ const lines=changed.journal_practice_v1.entries.D13.lines;
+ lines[1].credit_cents=9000;
+ lines.push({account:'202',debit_cents:0,credit_cents:1000});
+ const attempt=withJournalAttempt(state,changed,'D13',lines);
+ assert.throws(()=>withScenarioInvoicePosting(attempt,changed,'D13'),/zaliczkę D11/);
+});
+test('S04: the candidate list hides journals blocked by a competing source claim',()=>{
+ const {manifest,state,journal}=otherBridgeIntegrityFixture();
+ assert.equal(inspectOtherSourceLedger({...state,journals:[journal]},manifest).rows[0].matching_journals.length,1);
+ const conflict={...journal,id:'OTHER-CLAIM',source_type:'bank',source_id:'D01'};
+ assert.equal(inspectOtherSourceLedger({...state,journals:[journal,conflict]},manifest).rows[0].matching_journals.length,0);
+});
+test('S05: acquisition rejects another live journal claiming the same invoice ID',()=>{
+ const {manifest,state,acquisition,acquire,status}=chainedSourcesFixture();
+ const linked=acquire(state);
+ assert.equal(status(linked,'D06'),'recorded_journal');
+ const conflict={...acquisition,id:'ASSET-CLAIM',source_type:'manual'};
+ assert.equal(status({...linked,journals:[...linked.journals,conflict]},'D06'),'needs_source');
+ assert.throws(()=>withOtherSourceRecord({...state,journals:[acquisition,conflict]},manifest,'D06',{journalId:acquisition.id}));
+});
+test('S06: CSV import fails explicitly on a corrupt existing bank identifier',()=>{
+ const {manifest}=bankIntegrityFixture();
+ assert.equal(parseBankCSV(scenarioBankCSV(manifest),[]).rows.length,1);
+ for(const bad of [null,{}, {id:''}])assert.throws(()=>parseBankCSV(scenarioBankCSV(manifest),[bad]),/uszkodzony identyfikator/);
+});
