@@ -193,21 +193,27 @@
     },
     "lepszy-cukiernik": {
       "file": "lepszy-cukiernik.webp",
-      "alt": "Plansza przedmiotowa. Tort oraz zeszyt receptur.",
+      "alt": "Tort z owocami na obrotowej podstawie, rękaw cukierniczy, waga i narzędzia cukiernicze",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "lepszy-kucharz": {
       "file": "lepszy-kucharz.webp",
-      "alt": "Plansza przedmiotowa. Garnek oraz karta receptury.",
+      "alt": "Patelnia ze stekiem i ziołami na kuchence, świeże składniki i wyposażenie kuchni",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "nie-lubie-ludzi": {
       "file": "nie-lubie-ludzi.webp",
-      "alt": "Plansza przedmiotowa. Dymek rozmowy oraz notes.",
+      "alt": "Osoba widziana od tyłu przy osobnym stoliku w kawiarni, w oddali inni goście",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "jak-kupic-samochod": {
       "file": "jak-kupic-samochod.webp",
@@ -216,9 +222,11 @@
     },
     "mierz-ponad-sily": {
       "file": "mierz-ponad-sily.webp",
-      "alt": "Plansza przedmiotowa. Etapy celu oraz plan działania.",
+      "alt": "Plecak i kijki trekkingowe przy górskim szlaku prowadzącym ku szczytowi",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "excel-skroty": {
       "file": "https://upload.wikimedia.org/wikipedia/commons/0/0a/Anzahl_der_B%C3%A4ume_pro_Quadrat_1.png",
@@ -234,9 +242,11 @@
     },
     "google-ads-promocja": {
       "file": "google-ads-promocja.webp",
-      "alt": "Plansza przedmiotowa. Okno wyszukiwarki oraz tabela wyników.",
+      "alt": "Laptop z wynikami wyszukiwania, wydruk analizy kampanii reklamowej i kalkulator",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "facebook-ads-promocja": {
       "file": "facebook-ads-promocja.webp",
