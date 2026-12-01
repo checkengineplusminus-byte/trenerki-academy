@@ -21,7 +21,7 @@ function ownAttempt(state,scenario,doc){
 }
 const uniqueJournal=(state,j)=>typeof j?.id==='string'&&!!j.id.trim()&&state.journals.filter(row=>row?.id===j.id).length===1;
 const exclusiveRecord=(saved,docId,journalId)=>!Object.entries(saved).some(([id,r])=>id!==docId&&r?.journal_id===journalId);
-function eligibleJournal(state,j,doc){
+function eligibleJournal(state,j,doc,scenario){
  // A journal bearing another source ID is never a free candidate even
  // if the saved source-record map has been lost or edited.
  const declared=j.scenario_other_ref;
@@ -29,7 +29,8 @@ function eligibleJournal(state,j,doc){
  if(j.scenario_correction_ref||j.scenario_invoice_ref||j.scenario_bank_ref)return false;
  if(j.source_type==='manual')return (!/^D(?:0[1-9]|[12][0-9]|3[0-6])$/.test(j.source_id||'')||j.source_id===doc.id);
  if(j.source_type==='invoice'){
-  if(doc.kind!=='asset'||Object.values(state?.scenario_invoice_links_v1?.links||{}).includes(j.source_id)||
+  // D28/D29 are internal events, not additional purchases in the protected month.
+  if(doc.kind!=='asset'||(scenario.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending'&&doc.id!=='D06')||Object.values(state?.scenario_invoice_links_v1?.links||{}).includes(j.source_id)||
      typeof j.source_id!=='string'||!j.source_id.trim()||!Array.isArray(state?.invoices))return false;
   const invoices=state.invoices.filter(i=>i?.id===j.source_id);
   if(invoices.length!==1||livePostings(state).filter(x=>x.source_type==='invoice'&&x.source_id===j.source_id).length!==1)return false;
@@ -38,15 +39,16 @@ function eligibleJournal(state,j,doc){
    const amounts=invoiceTotals(invoice);
    return invoice.kind==='purchase'&&invoice.status==='issued'&&invoice.date===doc.date&&
      amounts.gross_cents===doc.amount_pln*100&&amounts.gross_cents===invoice.gross_cents&&
-     amounts.net_cents===invoice.net_cents&&amounts.tax_cents===invoice.tax_cents;
+     amounts.net_cents===invoice.net_cents&&amounts.tax_cents===invoice.tax_cents&&
+     (scenario.tax_model!=='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending'||amounts.tax_cents===0);
   }catch{return false;}
  }
  return false;
 }
-function potential(state,doc,lines){
- return livePostings(state).filter(j=>j.date===doc.date&&signature(j.lines)===signature(lines)&&eligibleJournal(state,j,doc));
+function potential(state,doc,lines,scenario){
+ return livePostings(state).filter(j=>j.date===doc.date&&signature(j.lines)===signature(lines)&&eligibleJournal(state,j,doc,scenario));
 }
-function compatible(state,doc,lines){return potential(state,doc,lines).filter(j=>uniqueJournal(state,j));}
+function compatible(state,doc,lines,scenario){return potential(state,doc,lines,scenario).filter(j=>uniqueJournal(state,j));}
 export function inspectOtherSourceLedger(state,rawScenario){
  const scenario=readScenario(rawScenario),saved=records(state,scenario);
  const docs=sourceDocs(scenario),live=Array.isArray(state?.journals)?livePostings(state):[];
@@ -63,7 +65,7 @@ export function inspectOtherSourceLedger(state,rawScenario){
      const j=live.find(j=>j.id===record.journal_id);
      const competing=live.filter(j=>j.source_id===doc.id||j.scenario_other_ref?.doc_id===doc.id);
      if(j&&uniqueJournal(state,j)&&j.date===doc.date&&signature(j.lines)===signature(attempt)&&
-       eligibleJournal(state,j,doc)&&competing.every(x=>x.id===j.id)){
+       eligibleJournal(state,j,doc,scenario)&&competing.every(x=>x.id===j.id)){
        status='recorded_journal';
      }
     }
@@ -72,7 +74,7 @@ export function inspectOtherSourceLedger(state,rawScenario){
   return {doc_id:doc.id,title:doc.title,kind:doc.kind,date:doc.date,status,
     requires_note:attempt?.length===0,solved:attempt!==null,
     matching_journals:attempt?.length&&Array.isArray(state?.journals)?
-      compatible(state,doc,attempt).filter(j=>exclusiveRecord(saved,doc.id,j.id)).map(j=>({id:j.id,memo:j.memo||j.id})):[]};
+      compatible(state,doc,attempt,scenario).filter(j=>exclusiveRecord(saved,doc.id,j.id)).map(j=>({id:j.id,memo:j.memo||j.id})):[]};
  });
  return {total:rows.length,recorded:rows.filter(r=>r.status.startsWith('recorded_')).length,rows};
 }
@@ -89,13 +91,13 @@ export function withOtherSourceRecord(state,rawScenario,docId,{note='',journalId
   if(journalId||competing.length||!safeNote(note))throw new Error('Dowód bez księgowania: wpisz własne uzasadnienie (20–300 znaków), bez danych rzeczywistych.');
   record={doc_id:doc.id,kind:doc.kind,date:doc.date,mode:'no_entry',note:note.trim()};
  }else{
-  const matches=compatible(state,doc,lines);
+  const matches=compatible(state,doc,lines,scenario);
   if(journalId){
    if(!matches.some(j=>j.id===journalId)||competing.some(j=>j.id!==journalId)||
       !exclusiveRecord(previous,doc.id,journalId))
     throw new Error('Wybierz jeden zgodny, aktywny dekret, niepowiązany z innym dowodem.');
   }else{
-   if(potential(state,doc,lines).length||competing.length)throw new Error('Istnieje potencjalnie odpowiadający dekret. Powiąż go zamiast księgować drugi raz.');
+   if(potential(state,doc,lines,scenario).length||competing.length)throw new Error('Istnieje potencjalnie odpowiadający dekret. Powiąż go zamiast księgować drugi raz.');
    let n=1;while(journals.some(j=>j.id==='SC_OTHER_'+doc.id+'_'+n))n++;
    journalId='SC_OTHER_'+doc.id+'_'+n;
    journals=[...journals,{id:journalId,date:doc.date,status:'posted',source_type:'manual',source_id:doc.id,
