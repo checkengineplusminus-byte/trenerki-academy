@@ -9,9 +9,11 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 - [x] 24 linie autobusowe, 120 przystanków, 12 tras tramwajowych, 84 przecięcia z drogami (model podstawowy; nie symulacja całej sieci naraz).
 - [x] 2026-12-01: rozróżnienie pierwszeństwa na skrzyżowaniach równorzędnych i oznakowanych, STOP od A-7, wykrywanie zablokowanego wylotu, hamowanie NPC bez nadpisania ograniczenia przez wyprzedzanie. Testy silnika i symulowanego interfejsu przeszły. Commit silnika 1cbd1173580f019eb33435bbfda0b5fc477eba1b; testy 14b6e6f07339d93aa520ac846bf26f374cf929a8. Podstawa: art. 25 PoRD, https://eli.gov.pl/api/acts/DU/2024/1251/text.html (sprawdzać nowelizacje).
 
+- [x] 2026-12-01: model odstępu między zderzakami, dynamiczne ograniczenie prędkości NPC zależne od odstępu czasowego i hamowania, osobne pasy A/S i poprzednik na kolejnym prostym odcinku. Ostrzeżenie i jednorazowa wewnętrzna kara po 2 s utrzymywania zbyt małego odstępu na A/S, z wyjątkiem aktywnego wyprzedzania. Podstawa art. 19 ust. 2 pkt 3 i ust. 3a: https://eli.gov.pl/api/acts/DU/2024/1251/text.html. Testy regresji: 50 m przy 100 km/h, 60 m przy 120 km/h, osobny pas, kolejny odcinek, zmiana poprzednika, początek hamowania NPC. Model uproszczony, nie ocena prawna realnego zdarzenia.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Skrzyżowania: rzeczywiste trajektorie skrętu i pierwszeństwo przy skręcie w lewo; ruch z kilku stron, rozwiązywanie zakleszczeń i ostrożne ruszanie.
-- [ ] Kolejki: dynamiczny odstęp i hamowanie; odstęp na A/S z art. 19 ust. 3a; testy zatłoczonych dróg.
+- [ ] Kolejki: dalsze testy zatłoczonych dróg, reakcja na nagłe włączenie się pojazdu do pasa, ruch poza zasięgiem i rozładowywanie korków.
 - [ ] Wyprzedzanie: widoczność w zakrętach i na wzniesieniach, bezpieczny powrót na pas, ciągłe linie, zakazy i wyjątki, reakcja na nieprzewidywalny ruch.
 - [ ] Rowerzyści: przejazdy rowerowe, drogi rowerowe, skręt przez drogę dla rowerów, przepisy i oznakowanie.
 - [ ] Piesi: różne tempo i zachowania, osoby starsze, dzieci, wchodzący na przejście, omijanie pojazdu zatrzymanego przed przejściem.
