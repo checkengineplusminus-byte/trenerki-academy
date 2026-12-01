@@ -213,7 +213,7 @@ console.log("PASS: continuous left/right curve, arc-length travel, heading, actu
 // Courtesy is only an NPC coordination fallback, never a player penalty.
 const jam=E.fresh(B);Object.assign(jam,E.lane(inRoad.r,inRoad.dir,inRoad.r.len-95));jam.a=inRoad.a;
 const incomingAll=equalNode.edges.map(r=>incoming(equalNode,r));
-function stalled(q,i){const out=E.straightExit(q.r,q.dir);return {id:"jam-"+i,kind:"car",road:q.r.id,dir:q.dir,d:q.r.len-6,v:0,wait:1,color:"#789",nextRoad:out.r.id,courtesyWait:1};}
+function stalled(q,i){const out=E.straightExit(q.r,q.dir);return {id:"jam-"+i,kind:"car",road:q.r.id,dir:q.dir,d:q.r.len-6,v:0,wait:1,color:"#789",nextRoad:out.r.id};}
 function snapshot(n){return {...E.npcPoint(n),n,id:n.id,road:n.road,dir:n.dir,v:n.v,kind:n.kind,length:4.5};}
 jam.traffic=incomingAll.map(stalled);
 const stalledActors=jam.traffic.map(snapshot);
@@ -226,7 +226,9 @@ const moving=E.fresh(B);
 assert.equal(E.courtesyClaims(moving,[...stalledActors.slice(0,3),{...third,v:5}],0,.05)[equalNode.id],undefined);
 const blocked=E.fresh(B);const blockers=incomingAll.map((q,i)=>actor(E.straightExit(q.r,q.dir),7,0,"block-"+i));
 assert.equal(E.courtesyClaims(blocked,[...stalledActors,...blockers],0,.05)[equalNode.id],undefined);
+// Start physics from a clean state: no pre-existing grant or seeded waiting timer.
 const originals=new Map(jam.traffic.map(n=>[n.id,n.road]));
+jam.junctionClaims=Object.create(null);for(const n of jam.traffic)n.courtesyWait=0;
 for(let i=0;i<40;i++){E.advanceWorld(jam,.05);jam.traffic=jam.traffic.filter(n=>originals.has(n.id));}
 assert.ok(jam.traffic.find(n=>n.id===owner).d!==incomingAll.find(q=>q.r.id===originals.get(owner)).r.len-6);
 for(const n of jam.traffic.filter(n=>n.id!==owner)){assert.equal(n.road,originals.get(n.id));assert.ok(n.v<.15,"waiting cars must not launch together");}
