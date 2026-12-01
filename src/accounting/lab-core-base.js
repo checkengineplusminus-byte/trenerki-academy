@@ -105,9 +105,10 @@ export function parseBankCSV(input,existing=[]){
   else old.set(b.id,b);
  }
  rows.forEach((cells,n)=>{let candidateId='';try{
+  const rawId=cells[headers.indexOf('id')]?.trim();
+  candidateId=/^[A-Za-z0-9_/-]{1,100}$/.test(rawId||'')?rawId:'';
   if(cells.length!==4)throw new Error('Inna liczba kolumn niż w nagłówku.');
   const x=Object.fromEntries(headers.map((h,i)=>[h,cells[i].trim()]));
-  candidateId=/^[A-Za-z0-9_/-]{1,100}$/.test(x.id)?x.id:'';
   if(!/^[A-Za-z0-9_/-]{1,100}$/.test(x.id))throw new Error('Identyfikator: litery bez polskich znaków, cyfry, /, - lub _.');
   if(!validDate(x.data))throw new Error('Data musi być prawidłowa: RRRR-MM-DD.');
   const amount=cents(x.kwota);if(amount===0||x.opis.length>300)throw new Error('Kwota nie może być zerem; opis maksymalnie 300 znaków.');
