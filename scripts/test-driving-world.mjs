@@ -48,6 +48,49 @@ E.signal(g,-1);assert.equal(g.signal,-1);assert.ok(E.blink(g));E.signal(g,-1);as
 const timed=E.fresh(B);E.signal(timed,1);for(let i=0;i<119;i++)E.step(timed,{},.025,false);assert.equal(timed.signal,1);E.step(timed,{},.025,false);assert.equal(timed.signal,0);assert.ok(!E.blink(timed));
 E.signal(timed,-1);for(let i=0;i<60;i++)E.advanceWorld(timed,.05);assert.equal(timed.signal,0);
 const dual=E.fresh(B);dual.v=3;const baseHeading=dual.a;E.step(dual,{gas:true,right:true},.05,false);assert.ok(dual.v>3);assert.ok(E.ang(dual.a-baseHeading)>0);const heading2=dual.a;E.step(dual,{gas:true,left:true},.05,false);assert.ok(E.ang(dual.a-heading2)<0);
+// Directionality is fixed in world space for every sign, not a billboard.
+{
+ const codes=new Set();
+ for(const s of E.signs){
+  const a=s.heading;assert.ok(Number.isFinite(a),s.code);
+  if(!s.visualOnly){
+   assert.ok(Math.abs(E.ang(a-E.direct(s.r,s.dir).a))<1e-8);
+   assert.ok(Math.abs(E.projection(s.r,s.x,s.y).side*s.dir-s.r.width/2-1.7)<.002);
+  }
+  for(const [delta,face] of [[0,"front"],[Math.PI/2,"edge"],[Math.PI,"back"],[-Math.PI/2,"edge"]]){
+   const yaw=a+delta,v=E.orientedPoint(s.x,s.y,yaw,-25,0),cam=E.cameraView(v.x,v.y,yaw,390,510,4.5),board=E.signBoardView(s,cam,yaw,true);
+   assert.equal(board.face,face,s.code+" at "+delta);assert.ok(board.ux>0&&Number.isFinite(board.uy));
+   assert.equal(E.signBoardView(s,cam,yaw,false).face,face);
+  }
+  codes.add(s.code);
+ }
+ assert.ok(codes.size>=53);
+ const stop=E.signs.find(s=>s.code==="B-20"&&s.r.B.edges.some(r=>r!==s.r&&Math.abs(E.ang(r.a-s.r.a))>1));
+ assert.ok(stop);
+ const signal=E.signs.find(s=>s.code==="S-1");assert.ok(signal);
+ for(const s of [stop,signal]){
+  const n=E.direct(s.r,s.dir).to;
+  const other=n.edges.find(r=>r!==s.r&&Math.abs(Math.sin(r.a-s.heading))>.9);
+  if(other){const dir=other.B===n?1:-1,a=E.direct(other,dir).a,cam=E.cameraView(n.x,n.y,a,390,510,4.5);assert.equal(E.signBoardView(s,cam,a).face,"edge");}
+ }
+ const tram=E.signs.filter(s=>s.code==="D-17");
+ assert.equal(tram.length,96);
+ for(const s of tram){const line=E.tramLines[s.tramLine];assert.ok(s.visualOnly&&Math.abs(s.x-(line.x-s.dir*6.8))<1e-8);assert.equal(s.heading,s.dir*Math.PI/2);assert.ok(!E.signsAhead({r:s.r,dir:s.dir,u:s.r.len*.5},s.r.len).some(t=>t.code==="D-17"));}
+ for(const stop of E.busStops){const r=E.roads[stop.road],geo=E.busStopGeometry(stop),p=geo.local(2,0),q=geo.local(0,-1);
+  assert.ok(Math.abs(E.projection(r,geo.shelter.x,geo.shelter.y).side*stop.dir-r.width/2-3.7)<.002);
+  assert.ok(Math.abs((p.x-geo.shelter.x)*Math.cos(geo.heading)+(p.y-geo.shelter.y)*Math.sin(geo.heading)-2)<1e-8);
+  assert.ok(Math.abs(E.projection(r,q.x,q.y).side*stop.dir-(r.width/2+2.7))<.002);
+ }
+ for(const r of [E.roads.find(r=>r.oneway&&E.guideSpacing(r)>0&&r.len>1000),E.roads.find(r=>!r.oneway&&E.guideSpacing(r)>0&&r.len>1000)]){
+  for(const side of [-1,1]){
+   const post={road:r.id,side};
+   assert.equal(E.guidePostView(post,r.a).color,side===1?"red":"white");
+   assert.equal(E.guidePostView(post,r.a+Math.PI/2).color,null);
+   assert.equal(E.guidePostView(post,r.a+Math.PI).color,r.oneway?null:side===1?"white":"red");
+  }
+ }
+}
+console.log("PASS: every sign's fixed world heading, front/back/edge in both views, correct right shoulder, tram platforms, oriented shelters and reflector sides.");
 const signProbe=E.signs.find(s=>s.distance>12&&s.distance<s.r.len-12&&s.code==="D-6");assert.ok(signProbe);
 const signLoc=d=>({r:signProbe.r,dir:signProbe.dir,u:signProbe.dir===1?d:signProbe.r.len-d});
 assert.ok(E.signsAhead(signLoc(signProbe.distance-5)).some(s=>s.code==="D-6"&&Math.abs(s.ahead-5)<.001));
@@ -859,8 +902,8 @@ const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
 const posted=[],messageHandlers={},documentHandlers={},elements=new Map(),controls=[];
-const canvasStats={fills:0,images:0,textures:[]};
-const canvasContext=new Proxy({createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)};},putImageData(img){canvasStats.textures.push(img);},drawImage(){canvasStats.images++;},fill(){canvasStats.fills++;}},{get(o,k){return o[k]??(()=>{})},set(o,k,v){o[k]=v;return true}});
+const canvasStats={fills:0,images:0,textures:[],labels:[]};
+const canvasContext=new Proxy({createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)};},putImageData(img){canvasStats.textures.push(img);},drawImage(){canvasStats.images++;},fill(){canvasStats.fills++;},fillText(t){canvasStats.labels.push(String(t));}},{get(o,k){return o[k]??(()=>{})},set(o,k,v){o[k]=v;return true}});
 function element(id){return {id,value:"",textContent:"",innerHTML:"",hidden:false,disabled:false,style:{},dataset:{},classList:{toggle(){},add(){},remove(){}},append(){},replaceChildren(){},setAttribute(){},handlers:{},addEventListener(type,fn){this.handlers[type]=fn;},setPointerCapture(){},blur(){},getContext(){return canvasContext},getBoundingClientRect(){return {width:390,height:510}}};}
 const doc={getElementById(id){if(!elements.has(id))elements.set(id,element(id));return elements.get(id)},createElement(){return element("")},addEventListener(type,fn){documentHandlers[type]=fn;},querySelectorAll(){return controls}};
 for(const k of ["gas","left","right","brake","reverse","handbrake"]){const b=element(k);b.dataset.key=k;controls.push(b);}for(const d of [-1,1]){const b=element("sig"+d);b.dataset.signal=String(d);controls.push(b);}
@@ -956,4 +999,24 @@ for(let t=2750;t<=2910;t+=16)nextFrame(t);
 assert.ok(cameraFrames>=10);assert.ok(roadsideCalls<=2,"stationary furniture stays cached across frames");
 E.cameraFollow=cameraFollow;E.roadsideNear=roadsideNear;
 assert.equal(doc.getElementById("map-state").hidden,true);
+// Force the same physical STOP and signal to be viewed from front, side and rear.
+// Test the actual draw branch, not only the orientation helper.
+{
+ const originals=E.signsNear,project=E.signBoardView;
+ let mode="front",faces=0,lights=0;
+ E.signsNear=(x,y,d)=>{
+  const r=E.locate(x,y,0,100)?.r||E.roads[0],p=E.roadsNear(x,y,15)[0]||r;
+  const n=E.nodes.find(n=>n.type==="light")||p.B;
+  return [{x,y,code:"B-20",r:p,dir:1,heading:p.a},{x:x+1,y:y+1,code:"S-1",r:p,dir:1,heading:p.a,value:n.id}];
+ };
+ E.signBoardView=(s,camera,yaw,oblique)=>{faces++;return {...project(s,camera,yaw,oblique),face:mode,ux:mode==="edge"?.055:1,uy:0};};
+ const light=E.light;E.light=(...args)=>{lights++;return light(...args);};
+ for(const view of ["front","edge","back"]){
+  mode=view;canvasStats.labels.length=0;lights=0;const before=faces;
+  nextFrame(view==="front"?2930:view==="edge"?2950:2970);
+  assert.ok(faces>=before+2);assert.equal(canvasStats.labels.includes("STOP"),view==="front");assert.equal(lights,view==="front"?1:0);
+ }
+ E.signsNear=originals;E.signBoardView=project;E.light=light;
+}
+console.log("PASS: actual Canvas draw uses STOP artwork and signal lenses only on front; reverse and side never draw front graphics.");
 console.log("PASS: soft light texture reuse, real time for visual actors, FPS display, frame camera and cached scenery, account handshake, save and one-time share bonus.");

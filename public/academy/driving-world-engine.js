@@ -9,6 +9,28 @@ function cameraFollow(previous,target,dt,mobile=false){
  const x=previous.angle-nearest,v=previous.velocity,e=Math.exp(-omega*t),c=v+omega*x;
  return {angle:nearest+(x+c*t)*e,velocity:(v-omega*c*t)*e};
 }
+// World-local axes are shared by all direction-sensitive roadside geometry.
+// Positive lateral is always the driver's right (world Y grows south).
+function orientedPoint(x,y,heading,forward=0,lateral=0){
+ const c=Math.cos(heading),s=Math.sin(heading);
+ return {x:x+forward*c-lateral*s,y:y+forward*s+lateral*c};
+}
+function roadFace(heading,viewerHeading){
+ const alignment=Math.cos(heading-viewerHeading);
+ return {face:alignment>.22?"front":alignment<-.22?"back":"edge",alignment,width:Math.max(.045,Math.abs(alignment))};
+}
+// A sign's normal points toward oncoming traffic on its own directed approach.
+// In north-up 2D mode use player heading for its symbolic face, never mirror text.
+function signBoardView(sign,camera,viewerHeading,oblique=true){
+ const a=sign.heading??(sign.r.a+(sign.dir===-1?Math.PI:0));
+ const f=roadFace(a,viewerHeading),elev=sign.code==="S-1"?3.1:2.2;
+ if(!oblique)return {...f,heading:a,ux:f.width,uy:0};
+ const p=orientedPoint(sign.x,sign.y,a,0,-.5),q=orientedPoint(sign.x,sign.y,a,0,.5);
+ const l=camera.project(p.x,p.y,elev),r=camera.project(q.x,q.y,elev),k=Math.max(.01,camera.scaleAt(sign.x,sign.y)),dx=(r[0]-l[0])/k,dy=(r[1]-l[1])/k;
+ // Keep readable faces unmirrored. The reverse side contains no front graphics.
+ // Near edge-on, show the actual thin edge instead of an unreadable squeezed sign.
+ return {...f,heading:a,ux:f.face==="edge"?.055:Math.max(.045,Math.min(1.25,Math.abs(dx))),uy:f.face==="edge"?0:Math.max(-.85,Math.min(.85,dy*(dx<0?-1:1)))};
+}
 function cameraView(x,y,a,w,h,z,oblique=true){
  const f=Math.cos(a),s=Math.sin(a),tilt=oblique?.70:1,depth=oblique?.0018:0;
  // Camera looks ahead, placing the player's car below the centre.
@@ -415,7 +437,7 @@ function worldEngine(){
  function direct(r,dir){return {r,dir,from:dir===1?r.A:r.B,to:dir===1?r.B:r.A,a:ang(r.a+(dir===1?0:Math.PI))};}
  function lane(r,dir,d,offset){const u=dir===1?d:r.len-d,o=offset===undefined?(r.ramp||r.feature.roundabout?0:r.feature.siteAisle?1.8:r.width*.25):offset;return {x:r.A.x+r.dx*u-r.dy*o*dir,y:r.A.y+r.dy*u+r.dx*o*dir};}
  function rule(r,dir){const n=direct(r,dir).to;if(!n.type||r.station||r.motorway||r.expressway||r.ramp||r.feature.roundabout)return null;if(n.type==="roundabout")return "yield";if(n.type==="light"||n.type==="equal")return n.type;if(Math.abs(r.dy)>.7)return n.type;return null;}
- function addSign(r,dir,d,code,value){const p=lane(r,dir,clamp(d,0,r.len),r.width/2+1.7);signs.push({...p,code,value,r,dir,distance:clamp(d,0,r.len)});}
+ function addSign(r,dir,d,code,value){const p=lane(r,dir,clamp(d,0,r.len),r.width/2+1.7);signs.push({...p,code,value,r,dir,heading:direct(r,dir).a,distance:clamp(d,0,r.len)});}
  for(const r of roads)for(const dir of r.oneway?[1]:[1,-1]){
   const n=direct(r,dir),pr=n.from.edges.filter(x=>x!==r),q=rule(r,dir),fromTown=townAt(n.from.x,n.from.y),toTown=townAt(n.to.x,n.to.y);
   if(q==="stop"||q==="yield"||q==="light")addSign(r,dir,r.len-8,q==="stop"?"B-20":q==="yield"?"A-7":"S-1",n.to.id);
@@ -493,7 +515,10 @@ function worldEngine(){
    tramCrossings.push({id:tramCrossings.length,line:line.id,road:r.id,x:line.x,y:r.A.y,u});
    for(const dir of [1,-1])addSign(r,dir,(dir===1?u:r.len-u)-28,"A-21");
   }
-  for(const y of line.stops.slice(1,-1)){const nearest=roadsNear(line.x,y,120).filter(r=>r.urban&&!r.station).sort((a,b)=>projection(a,line.x,y).dist-projection(b,line.x,y).dist)[0];if(nearest)signs.push({x:line.x+8,y,code:"D-17",r:nearest,dir:1,distance:0});}
+  for(const y of line.stops.slice(1,-1)){
+   const nearest=roadsNear(line.x,y,120).filter(r=>r.urban&&!r.station).sort((a,b)=>projection(a,line.x,y).dist-projection(b,line.x,y).dist)[0];
+   if(nearest)for(const dir of [1,-1])signs.push({x:line.x-dir*6.8,y,code:"D-17",r:nearest,dir,distance:0,heading:dir*Math.PI/2,visualOnly:true,tramLine:line.id});
+  }
  }
  // Local rural loops plus scheduled return routes between each village and its city.
  function roadChain(points,filter=()=>true){
@@ -515,6 +540,14 @@ function worldEngine(){
  }
  const tramByRoad=new Map();for(const c of tramCrossings){if(!tramByRoad.has(c.road))tramByRoad.set(c.road,[]);tramByRoad.get(c.road).push(c);}
  const crossingsOnRoad=r=>tramByRoad.get(r.id)||[];
+ // One geometry for the bay, platform and shelter, in the stop's own travel frame.
+ function busStopGeometry(stop){
+  const r=roads[stop.road],a=direct(r,stop.dir).a;
+  const point=(forward,lateral)=>lane(r,stop.dir,stop.d+forward,lateral);
+  const bay=point(0,r.width/2+1.35),shelter=point(0,r.width/2+3.7);
+  return {heading:a,bay,from:point(-11,r.width/2+1.35),to:point(11,r.width/2+1.35),shelter,
+   local:(u,v)=>orientedPoint(shelter.x,shelter.y,a,u,v)};
+ }
  const busStopCells=new Map();for(const s of busStops)indexItem(busStopCells,s,[Math.floor(s.x/CELL)+":"+Math.floor(s.y/CELL)]);
  const busStopsNear=(x,y,d=180)=>around(busStopCells,x,y,d).filter(s=>Math.abs(s.x-x)<d&&Math.abs(s.y-y)<d);
  const mod=(x,n)=>((x%n)+n)%n;
@@ -657,7 +690,7 @@ function worldEngine(){
  const signsNear=(x,y,d)=>around(signCells,x,y,d),hazardsNear=(x,y,d)=>around(hazardCells,x,y,d);
  // Index by the actual road and direction, not Euclidean proximity to another street.
  const signRoutes=new Map();
- for(const s of signs){const k=s.r.id+":"+s.dir,u=projection(s.r,s.x,s.y).u,d=s.dir===1?u:s.r.len-u;
+ for(const s of signs){if(s.visualOnly)continue;const k=s.r.id+":"+s.dir,u=projection(s.r,s.x,s.y).u,d=s.dir===1?u:s.r.len-u;
   if(!signRoutes.has(k))signRoutes.set(k,[]);signRoutes.get(k).push({...s,along:d});}
  for(const list of signRoutes.values())list.sort((a,b)=>a.along-b.along);
  const signList=l=>l?signRoutes.get(l.r.id+":"+l.dir)||[]:[];
@@ -746,6 +779,15 @@ function worldEngine(){
   }
   return {lamps,posts};
  }
+ // Both directions have independent reflectors on two-way roads; one-way
+ // carriageways have no coloured reverse-facing reflector.
+ function guidePostView(post,viewerHeading){
+  const r=roads[post.road];if(!r)return {face:"edge",color:null,width:.055};
+  const f=roadFace(r.a,viewerHeading);
+  if(f.face==="edge"||r.oneway&&f.face==="back")return {...f,color:null};
+  const dir=f.face==="front"?1:-1;
+  return {...f,color:post.side*dir>0?"red":"white",heading:direct(r,dir).a};
+ }
  function guideReflectorColor(post,x,y,a=0){
   const r=roads[post.road];if(!r)return "white";
   const approach=(post.x-x)*r.dx+(post.y-y)*r.dy;
@@ -753,12 +795,13 @@ function worldEngine(){
   return post.side*dir>0?"red":"white";
  }
  function reflectorLight(x,y,a,post,beam){
+  const facing=guidePostView(post,a);if(!facing.color)return 0;
   const dx=post.x-x,dy=post.y-y,f=Math.cos(a),s=Math.sin(a),ahead=dx*f+dy*s,lateral=Math.abs(-dx*s+dy*f);
   if(ahead<=0||ahead>=105||lateral>7.5)return 0;
   // Weak off-axis retroreflection is separate from the projected ground beam.
   const direct=beamAt(x,y,a,post.x,post.y,beam);
   const spill=.18*Math.max(0,1-ahead/105)*Math.max(0,1-lateral/7.5);
-  return Math.min(1,direct*1.25+spill);
+  return Math.min(1,(direct*1.25+spill)*Math.abs(facing.alignment));
  }
  function gpsSiteTarget(id,index=def){
   const s=urbanSites.find(s=>s.id===id);if(!s)return null;
@@ -1634,7 +1677,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,cameraFollow,drivingOverview,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,cameraFollow,drivingOverview,orientedPoint,roadFace,signBoardView,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

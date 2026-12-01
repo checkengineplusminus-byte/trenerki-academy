@@ -25,6 +25,8 @@ try{
    assert.ok(layout.dashLeft&&layout.panelLeft&&layout.mapHeight>=layout.stageHeight-2&&layout.signFont>=15&&layout.coachFont>=14&&layout.speedFont>=40,JSON.stringify(layout));
   }
   assert.equal(await f.locator('#view').innerText(),'2.5D','2.5D must not silently fall back');
+  const orientation=await f.locator('#map').evaluate(()=>{const E=worldEngine(),s=E.signs.find(s=>s.code==="B-20"),a=s.heading;return [0,Math.PI/2,Math.PI,-Math.PI/2].map(delta=>{const yaw=a+delta,c=E.cameraView(s.x-20*Math.cos(yaw),s.y-20*Math.sin(yaw),yaw,390,510,4.5);return E.signBoardView(s,c,yaw).face;});});
+  assert.deepEqual(orientation,["front","edge","back","edge"]);
   await f.locator('#view').click();await page.waitForTimeout(160);const b=await check();assert.ok(b.colors>=8&&b.clear&&b.separate,JSON.stringify(b));
   await f.locator('#view').click();await page.waitForTimeout(160);
   assert.equal(await f.locator('#view').innerText(),'2.5D');
