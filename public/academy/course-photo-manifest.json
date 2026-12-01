@@ -397,11 +397,11 @@
     },
     "pomagaj-dziecku-w-lekcjach": {
       "file": "pomagaj-dziecku-w-lekcjach.webp",
-      "alt": "Plansza przedmiotowa. Otwarty zeszyt oraz plan zadania.",
+      "alt": "Rodzic pomaga dziecku w odrabianiu lekcji przy stole, wskazując zadanie w zeszycie.",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "windows-skroty": {
       "file": "windows-skroty.webp",
