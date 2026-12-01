@@ -115,6 +115,46 @@ for(let i=0;i<160;i++)E.advanceWorld(queued,.05);
 const waiting=queued.traffic.find(n=>n.id==="queue-probe");assert.ok(waiting&&waiting.road===inRoad.r.id&&waiting.d<=inRoad.r.len-4.5&&waiting.v<.5);
 console.log("PASS: right-hand priority, signed priority, blocked junction exit and actual NPC queue braking.");
 
+
+// Adaptive following: real bumper gap, separate lanes and art. 19 ust. 3a.
+const highway=E.roads.find(r=>r.motorway&&r.len>500&&E.straightExit(r,1)?.r.motorway);
+assert.ok(highway);
+const hp=E.lane(highway,1,150);
+function ha(id,d,v,off=highway.width*.25){return {...E.lane(highway,1,d,off),id,road:highway.id,dir:1,v,kind:"car"};}
+assert.ok(Math.abs(E.legalGap(100/3.6)-50)<1e-9);
+assert.ok(Math.abs(E.legalGap(120/3.6)-60)<1e-9);
+const lead=E.followingLeader(highway,1,hp,[ha("left",160,8,-2),ha("front",190,8)],"player",4.6);
+assert.equal(lead.id,"front");assert.ok(Math.abs(lead.gap-35.45)<1e-8);
+assert.equal(E.followingLeader(highway,1,hp,[ha("left",160,8,-2)],"player",4.6),null);
+const exitH=E.straightExit(highway,1);
+const across=E.followingLeader(highway,1,E.lane(highway,1,highway.len-20),[{...E.lane(exitH.r,exitH.dir,20),id:"next",road:exitH.r.id,dir:exitH.dir,v:12,kind:"car"}],"player",4.6);
+assert.ok(across&&across.id==="next"&&Math.abs(across.gap-35.45)<.03);
+assert.ok(E.followingCap(27.78,{gap:20,v:0},true)<12);
+assert.ok(E.followingCap(27.78,{gap:65,v:27.78},true)>27.78);
+assert.equal(E.followingCap(0,{gap:2,v:0}),0);
+const headway=E.fresh(B);Object.assign(headway,hp);headway.a=highway.a;headway.v=100/3.6;
+const close=[ha("front",190,22)];
+const hloc=E.locate(headway.x,headway.y,headway.a);
+for(let i=0;i<39;i++)E.playerFollowing(headway,hloc,.05,close);
+assert.equal(headway.score,100);assert.ok(headway.followWarning.includes("min. 50"));
+for(let i=0;i<100;i++)E.playerFollowing(headway,hloc,.05,close);
+assert.equal(headway.score,85);assert.equal(headway.events.filter(x=>x.msg.includes("art. 19")).length,1);
+E.playerFollowing(headway,hloc,.05,[ha("front",220,22)]);assert.equal(headway.follow,null);assert.equal(headway.followWarning,"");
+const cut=E.fresh(B);Object.assign(cut,hp);cut.a=highway.a;cut.v=100/3.6;
+for(let i=0;i<20;i++)E.playerFollowing(cut,hloc,.05,close);
+E.playerFollowing(cut,hloc,.05,[ha("cut-in",185,15)]);
+assert.equal(cut.score,100);assert.ok(cut.follow.time<.1);
+const passing=E.fresh(B);Object.assign(passing,E.lane(highway,1,150,-2));passing.a=highway.a;passing.v=100/3.6;passing.pass={road:highway.id,id:"slow",age:1};
+E.playerFollowing(passing,E.locate(passing.x,passing.y,passing.a),3,[ha("left",180,20,-2)]);
+assert.equal(passing.score,100);
+// Actual NPC brakes before reaching a stationary car; it may subsequently overtake.
+const slowed=E.fresh(B);Object.assign(slowed,E.lane(highway,1,240));slowed.a=highway.a;slowed.v=0;
+slowed.traffic=[{id:"brake-probe",kind:"car",road:highway.id,dir:1,d:150,v:100/3.6,wait:0,color:"#789"}];
+for(let i=0;i<20;i++)E.advanceWorld(slowed,.05);
+const brakingCar=slowed.traffic.find(n=>n.id==="brake-probe");
+assert.ok(brakingCar&&brakingCar.v<24&&brakingCar.d<177,"NPC must begin slowing behind stationary player");
+console.log("PASS: bumper distances, adaptive following, A/S lane isolation and art. 19 training grace period.");
+
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script);
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
