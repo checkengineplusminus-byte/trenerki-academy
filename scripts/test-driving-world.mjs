@@ -1051,7 +1051,7 @@ assert.ok(controls.every(b=>!b.disabled));
 await doc.getElementById("share").onclick();await doc.getElementById("share").onclick();
 const saves=posted.filter(m=>m.type==="trenerki-driving-save");
 assert.ok(saves.length>=1);assert.equal(saves.at(-1).snapshot.bank,200);assert.equal(saves.at(-1).snapshot.shared,true);
-assert.ok(doc.getElementById("share").textContent==="Udostępnij");
+assert.equal(doc.getElementById("share").dataset.label,"Udostępnij");assert.ok(!/<div class="tools">[^\n]*id="share"/.test(html)&&html.includes('id="settings-panel"')&&html.includes('id="share" data-label='));
 const gas=controls.find(b=>b.dataset.key==="gas"),right=controls.find(b=>b.dataset.key==="right"),left=controls.find(b=>b.dataset.key==="left");
 const pointer=(b,type,id)=>b.handlers[type]({pointerType:"touch",pointerId:id,button:0,preventDefault(){}});
 let terrainCalls=0;const realLand=E.landAt;E.landAt=(...a)=>{terrainCalls++;return realLand(...a);};
@@ -1188,3 +1188,11 @@ console.log("PASS: all category selections, persisted indices, legal limits and 
  assert.ok(html.includes('id="missions-toggle"')&&html.includes('id="mission-select"'));
 }
 console.log("PASS: mission pilot, category question, distance, route condition and one-time training award.");
+
+{
+ const category=doc.getElementById("category");category.value="B";category.onchange();
+ doc.getElementById("settings-toggle").onclick();assert.equal(doc.getElementById("settings-panel").hidden,false);doc.getElementById("settings-close").onclick();assert.equal(doc.getElementById("settings-panel").hidden,true);
+ doc.getElementById("missions-toggle").onclick();const list=doc.getElementById("mission-select");assert.equal(list.children.length,1);assert.equal(list.children[0].value,"1");
+ doc.getElementById("mission-start").onclick();assert.equal(doc.getElementById("mission-panel").hidden,true);assert.equal(doc.getElementById("gps-hud").hidden,false);assert.ok(doc.getElementById("gps-distance").textContent.includes("Do celu"));assert.ok(posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.game.mission.target);
+}
+console.log("PASS: share outside driving controls, single available mission, live GPS start.");

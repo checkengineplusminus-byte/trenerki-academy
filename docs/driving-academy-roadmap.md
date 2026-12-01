@@ -108,6 +108,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] Pilotaż misji: nawigacja do rzeczywistego celu, trasa zawiera wymaganą sytuację (STOP, przejście, rondo, teren miejski/pozamiejski), kolejny punkt GPS jeśli dystans lub sytuacja jeszcze niewykonane. Quiz dopiero po dotarciu i dystansie. Widoczne niezaliczenie z powodem, drobne uchybienia jako ostrzeżenie, kolejna misja po zaliczeniu, wznowienie celu i zaliczeń z istniejącego zapisu konta. Blokada zaznaczania i menu kontekstowego Safari w grze, również tekstu w zewnętrznym panelu. 213995 asercji JS z zastępczym DOM/Canvas, test tras 5 misji i odtwarzania zapisu. Fizyczny iPhone, Expo i rzeczywista jazda po wszystkich trasach pozostają do sprawdzenia; pozostałe 95 misji do wykonania.
 
+- [x] Usunięto udostępnianie i dźwięk spod pedałów; przeniesiono do osobnego menu opcji ⋯, zachowano jednorazową premię 200 pkt. Widoczna tylko następna dostępna misja; GPS wykorzystuje rzeczywiście obliczoną trasę od chwili startu. Test handlerów interfejsu i regresji: 214004 asercji (zastępczy DOM/Canvas). Test fizycznego iPhone nadal potrzebny.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.

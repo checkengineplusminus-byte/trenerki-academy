@@ -123,8 +123,14 @@
 /* iOS Safari: do not let long presses on the simulator select button labels. */
 html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent}
 #game button{-webkit-user-drag:none}#game input,#game textarea{-webkit-user-select:text!important;user-select:text!important}
+.tools[hidden],#settings-panel[hidden],#mission-select[hidden]{display:none!important}
+#settings-toggle{min-width:30px}
+#share::before{content:attr(data-label);pointer-events:none;-webkit-user-select:none;user-select:none}
+#settings-panel button{touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.stage>.gps-hud{z-index:3}
+@media(pointer:coarse),(max-width:759px){.stage>.gps-hud{top:48px;left:50%;right:auto;max-width:88%;min-width:min(190px,65%);background:#102b39f5;box-shadow:0 2px 8px #0007}.gps-arrow{font-size:30px}}
 </style></head><body><div id="game">
-<div class="bar"><select id="category" aria-label="Kategoria prawa jazdy"></select><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie">Zoom 2/3</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button></div><div id="vehicle-info" aria-live="polite"></div>
+<div class="bar"><select id="category" aria-label="Kategoria prawa jazdy"></select><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie">Zoom 2/3</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div><div id="vehicle-info" aria-live="polite"></div>
 <div class="stage"><div class="map-surface"><canvas id="map" aria-label="Autorska mapa 2.5D z dwukierunkowym ruchem"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
 <div id="gps-hud" class="gps-hud" aria-label="Nawigacja GPS" hidden><span id="gps-arrow" class="gps-arrow" aria-hidden="true">↑</span><div class="gps-text"><strong id="gps-instruction"></strong><small id="gps-distance"></small></div></div>
 <div class="dash"><div class="cluster"><div><span class="small">km/h · <span id="clock">--:--</span></span><div class="speed" id="speed">0</div><span class="small" id="gas-mode">LIMIT</span></div><div class="limit" id="limit">50</div></div><div class="cluster"><div class="fuel"><span class="small" id="fuel-label">PALIWO</span><b id="fuel">50,0 l</b><div class="track"><i id="fuelbar"></i></div><span class="small" id="range">714 km</span><span class="small" id="consumption">7 l/100 km</span></div><div class="points"><span class="small">PUNKTY GRY</span><b id="points">0 / 1000</b><span class="small" id="distance">0,00 km</span><span class="small" id="bank">Konto: 0</span><span class="small" id="legal-points">Karne: 0 / 24</span><span class="small" id="fines-pln">Mandaty: 0 zł</span><span class="small" id="light-mode">Dzień</span><span class="small" id="weather-mode">Pogodnie</span></div></div></div>
@@ -132,12 +138,12 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 <div class="notice" aria-live="polite"><span id="street"></span><span id="rescue-alert" hidden></span><span id="police-request" hidden></span><span id="alert" hidden></span><span id="coach">Naciśnij gaz, aby ruszyć.</span><span id="last-fault" hidden></span><span id="station"></span><span id="status">Naciśnij gaz, aby ruszyć.</span></div></aside>
 <section id="overview" class="overview" aria-label="Mapa świata" hidden><div class="overview-bar"><strong>MAPA · PÓŁNOC ↑</strong><button id="map-minus" aria-label="Oddal mapę">−</button><button id="map-plus" aria-label="Przybliż mapę">+</button><button id="map-local" aria-label="Przybliż moją pozycję">JA</button><button id="map-close" aria-label="Zamknij mapę">×</button></div><div class="overview-canvas"><canvas id="overview-canvas" aria-label="Mapa autorskiego świata z pozycją gracza"></canvas></div><div class="overview-info"><div id="overview-position" class="overview-status"></div><div class="overview-legend">▲ Ty · ● CPN · niebieska trasa · złota A · zielona S · błękitna rzeka.</div><div id="gps-feedback">Wybierz cel na mapie.</div><select id="map-place" aria-label="Wybierz miejsce w mieście"><option value="">Miejsca w okolicy…</option></select><div class="gps-actions"><button id="map-fuel" title="Wybierz pobliską dostępną stację paliw">⛽ CPN</button><button id="map-cancel" disabled>Anuluj cel</button><button id="map-go" disabled>JEDŹ →</button></div></div></section>
 <div id="police" class="tow" role="dialog" aria-modal="true" aria-labelledby="police-title" hidden><div><h2 id="police-title">Kontrola drogowa</h2><p id="police-details"></p><button id="police-release" disabled>Kontynuuj jazdę</button></div></div><div id="accident" class="tow" role="dialog" aria-modal="true" aria-labelledby="aid-title" hidden><div><h2 id="aid-title">Wypadek · pierwsza pomoc</h2><p id="aid-status"></p><p id="aid-question"></p><button id="aid-0" hidden></button><button id="aid-1" hidden></button><button id="aid-2" hidden></button><p id="aid-feedback" role="status" hidden></p><button id="aid-next" hidden>Następne pytanie</button><small>Symulacja szkoleniowa · w rzeczywistym zdarzeniu stosuj instrukcje 112.</small></div></div>
-<section id="mission-panel" class="mission-panel" hidden aria-label="Misje szkoleniowe"><div class="mission-header"><strong>Misje · Driving Academy</strong><button id="mission-close">×</button></div><select id="mission-select" aria-label="Wybierz misję"></select><p id="mission-task"></p><button id="mission-start" class="start">Rozpocznij misję</button><p id="mission-progress"></p><div id="mission-quiz" hidden><p id="mission-question"></p><button id="mission-a"></button><button id="mission-b"></button><button id="mission-c"></button></div><p id="mission-feedback"></p></section><div id="end" class="tow" hidden><div><div id="endart"></div><h2 id="endtitle"></h2><p id="endtext"></p><button id="endnew" class="start">Rozpocznij od nowa</button></div></div>
+<section id="settings-panel" class="mission-panel" hidden aria-label="Opcje gry"><div class="mission-header"><strong>Opcje gry</strong><button id="settings-close" aria-label="Zamknij opcje">×</button></div><button id="share" data-label="Udostępnij · +200 pkt" aria-label="Udostępnij · +200 pkt"></button><button id="sound" aria-label="Dźwięk syreny" aria-pressed="true" title="Włącz / wyłącz dźwięk syreny">🔊 Dźwięk</button></section><section id="mission-panel" class="mission-panel" hidden aria-label="Misje szkoleniowe"><div class="mission-header"><strong>Misje · Driving Academy</strong><button id="mission-close">×</button></div><select id="mission-select" aria-label="Wybierz misję"></select><p id="mission-task"></p><button id="mission-start" class="start">Rozpocznij misję</button><p id="mission-progress"></p><div id="mission-quiz" hidden><p id="mission-question"></p><button id="mission-a"></button><button id="mission-b"></button><button id="mission-c"></button></div><p id="mission-feedback"></p></section><div id="end" class="tow" hidden><div><div id="endart"></div><h2 id="endtitle"></h2><p id="endtext"></p><button id="endnew" class="start">Rozpocznij od nowa</button></div></div>
 </div>
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
-<div class="tools"><button id="share">Udostępnij · +200 pkt</button><button id="sound" aria-label="Dźwięk syreny" aria-pressed="true" title="Włącz / wyłącz dźwięk syreny">🔊</button><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
+<div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint" hidden>PC: ↑ gaz, ↓ cofanie, ←/→ kierowanie, puść gaz – hamulec, spacja – ręczny, M mapa, Z/X kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
-<script src="./driving-world-engine.js?v=20261201-mission-gps"></script>
+<script src="./driving-world-engine.js?v=20261201-mission-options"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -308,12 +314,16 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  function pause(){running=false;g.v=0;clearInterpolation();clearHeld();silence();if(!g.done)status("Naciśnij gaz, aby wznowić.");save();}
  let missionNavRetry=-Infinity,lastMissionResult="";
  function missionNavigate(){
-  const m=g.mission;if(!ready||m?.phase!=="drive")return;
-  if(!m.target){
-   if(g.worldT-missionNavRetry<2)return;missionNavRetry=g.worldT;const route=E.missionPlan(g);
-   if(!route){$("mission-progress").textContent="Brak dostępnej trasy. Wróć na jezdnię lub uruchom misję ponownie.";return;}
-  }
-  if(!gpsDestination||gpsDestination.road!==m.target.road||Math.abs(gpsDestination.u-m.target.u)>.01){gpsSet(m.target);save();}
+  const m=g.mission;if(!ready||m?.phase!=="drive")return false;
+  const loc=E.locate(g.x,g.y,g.a),same=m.target&&gpsDestination&&gpsDestination.road===m.target.road&&Math.abs(gpsDestination.u-m.target.u)<.01;
+  if(same&&gpsRoute&&!gpsArrived){gpsUpdateUI();return true;}
+  if(same&&gpsArrived){m.target=null;gpsClear();}
+  if(g.worldT-missionNavRetry<2&&!m.target)return false;
+  missionNavRetry=g.worldT;
+  let route=m.target?E.gpsPlan(loc,m.target,g.index):null;
+  if(!route||route.meters<6){m.target=null;route=E.missionPlan(g);}
+  if(!route){gpsClear();$("gps-hud").hidden=false;$("gps-arrow").textContent="…";$("gps-instruction").textContent="Wyznaczanie trasy misji";$("gps-distance").textContent="Wróć na dostępną jezdnię.";return false;}
+  gpsDestination={...route.target};gpsRoute=route;gpsCursor=0;gpsLostAt=null;gpsRetryAt=g.worldT;gpsGuide=E.gpsProgress(route,loc,0);gpsArrived=false;gpsUpdateUI();mapAt=-Infinity;save();return true;
  }
  function missionHud(){
   const m=g.mission,cat=E.vehicle(g.index).cat,spec=m&&E.missions[m.id-1],q=E.missionQuestion(g);
@@ -327,16 +337,17 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   if(m?.phase==="drive")lastMissionResult="";
   if(q&&!E.accidentActive(g)&&!E.policeHold(g)){if(overviewOpen)setOverview(false);$("mission-panel").hidden=false;running=false;clearHeld();setControls(true);$("vehicle").disabled=$("category").disabled=$("restart").disabled=true;$("mission-question").textContent="Kat. "+q.category+" · "+q.text;for(const [i,id] of ["mission-a","mission-b","mission-c"].entries())$(id).textContent=["A. ","B. ","C. "][i]+q.options[i];}
  }
- function missionMenu(){const select=$("mission-select"),cat=E.vehicle(g.index).cat;select.replaceChildren();for(const spec of E.missions){const opt=document.createElement("option");opt.value=String(spec.id);opt.textContent=spec.id+". "+spec.title+" · "+spec.km+" km · "+spec.id+" pkt"+((g.missionCompleted?.[cat]||[]).includes(spec.id)?" ✓":spec.id!==E.nextMission(g)?.id?" 🔒":"");opt.disabled=spec.id!==E.nextMission(g)?.id;select.append(opt);}select.value=String(g.mission?.phase==="drive"?g.mission.id:E.nextMission(g)?.id||1);missionTask();$("mission-panel").hidden=false;missionHud();}
- function missionTask(){const spec=E.missions.find(m=>m.id===Number($("mission-select").value));$("mission-task").textContent=spec?.goal||"";$("mission-start").disabled=!spec||spec.id!==E.nextMission(g)?.id;$("mission-start").textContent=g.mission?.phase==="drive"&&g.mission.id===spec?.id?"Wznów misję":g.mission?.phase==="failed"&&g.mission.id===spec?.id?"Spróbuj ponownie":"Rozpocznij misję";}
+ function missionMenu(){const select=$("mission-select"),next=E.nextMission(g);select.replaceChildren();select.hidden=!next;if(next){const opt=document.createElement("option");opt.value=String(next.id);opt.textContent=next.id+". "+next.title+" · "+next.km+" km · "+next.id+" pkt";select.append(opt);select.value=String(next.id);}else select.value="";missionTask();$("mission-panel").hidden=false;missionHud();}
+ function missionTask(){const spec=E.missions.find(m=>m.id===Number($("mission-select").value));$("mission-task").textContent=spec?.goal||"Wszystkie dostępne misje zaliczone.";$("mission-start").disabled=!spec||spec.id!==E.nextMission(g)?.id;$("mission-start").textContent=g.mission?.phase==="drive"&&g.mission.id===spec?.id?"Wznów misję":g.mission?.phase==="failed"&&g.mission.id===spec?.id?"Spróbuj ponownie":"Rozpocznij misję";}
  $("mission-panel").hidden=true;
  const suppressSelection=e=>{if(!["INPUT","TEXTAREA"].includes(e.target?.tagName))e.preventDefault();};
  for(const type of ["selectstart","contextmenu","dragstart"])document.addEventListener(type,suppressSelection);
- document.addEventListener("selectionchange",()=>{if(!["INPUT","TEXTAREA"].includes(document.activeElement?.tagName))window.getSelection?.()?.removeAllRanges();});
+ function clearSelection(){if(!["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName))window.getSelection?.()?.removeAllRanges();}
+ document.addEventListener("selectionchange",clearSelection);document.addEventListener("touchstart",clearSelection,{capture:true,passive:true});document.addEventListener("touchend",clearSelection,{capture:true,passive:true});
  $("mission-select").onchange=missionTask;
  $("missions-toggle").onclick=()=>{if(!ready||E.accidentActive(g)||E.policeHold(g))return;pause();missionMenu();};
  $("mission-close").onclick=()=>{if(!E.missionQuestion(g))$("mission-panel").hidden=true;};
- $("mission-start").onclick=()=>{if(E.startMission(g,Number($("mission-select").value))){$("mission-panel").hidden=true;missionNavRetry=-Infinity;missionHud();save();}};
+ $("mission-start").onclick=()=>{if(E.startMission(g,Number($("mission-select").value))){$("mission-panel").hidden=true;missionNavRetry=-Infinity;gpsClear();missionNavigate();missionHud();save();}};
  for(const [i,id] of ["mission-a","mission-b","mission-c"].entries())$(id).onclick=()=>{if(!E.missionQuestion(g))return;E.answerMission(g,i);gpsClear();missionMenu();hud();save();};
  function save(){if(!ready)return;const {traffic,event,weather:ignoredWeather,...state}=g;const recent=g.events.slice(-50),past=g.events.slice(0,Math.max(0,g.events.length-50)).reduce((a,e)=>a+(e.roadPenalty||0),0);
  const data={...state,v:0,handbrake:false,braking:false,events:recent,gameLost:g.gameLost+past,traffic:[],event:null};
@@ -357,7 +368,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
    }else status("Nowa mapa autorska. Zachowano poprzednio zdobyte punkty treningowe.");
   }
   g.weather=weather;ready=true;setControls(false);$("vehicle").disabled=$("category").disabled=false;$("restart").disabled=false;lastSignLoc=E.locate(g.x,g.y,g.a);signAt=-Infinity;
-  syncCategory(g.index);$("zoom").textContent="Zoom "+(zoom+1)+"/3";$("share").textContent=shared?"Udostępnij":"Udostępnij · +200 pkt";hud();
+  syncCategory(g.index);$("zoom").textContent="Zoom "+(zoom+1)+"/3";shareLabel();hud();
  }
  function reset(){if(!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}const previousAid=g.aidPrevious,legal={missionCompleted:g.missionCompleted||{},legalPoints:g.legalPoints||0,finesPLN:g.finesPLN||0,tickets:g.tickets||[]};gpsClear();clearInterpolation();setOverview(false);cameraState=null;furnitureCache=null;running=false;clearHeld();const selected=Number($("vehicle").value),index=Number.isInteger(selected)&&E.R.vehicles[selected]?selected:g.index;g=E.fresh(index,false,"city",g.bank);syncCategory(index);g.aidPrevious=previousAid;Object.assign(g,legal);g.weather=weather;g.worldT=Date.now()/1000;g.mode=mode;passed=[];signAhead=[];signAt=-Infinity;lastSignLoc=E.locate(g.x,g.y,g.a);$("end").hidden=true;status("Naciśnij gaz, aby ruszyć.");hud();save();}
  function begin(){if(!ready||g.done||E.accidentActive(g)||E.policeHold(g))return false;initSiren();if(audio?.state==="suspended")void audio.resume().catch(()=>{});if(!running){clearInterpolation();running=true;status("");lastSignLoc=E.locate(g.x,g.y,g.a);}return true;}
@@ -876,7 +887,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   }
  }
  const keymap={ArrowUp:"gas",ArrowDown:"reverse",ArrowLeft:"left",ArrowRight:"right",Space:"handbrake",KeyH:"handbrake",KeyZ:"sl",KeyX:"sr"};
- function input(k,id,m){if(!ready||g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"||!$("mission-panel").hidden)return;mode=m;g.mode=m;
+ function input(k,id,m){if(!ready||g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"||!$("mission-panel").hidden||!$("settings-panel").hidden)return;mode=m;g.mode=m;
   if(k==="sl"||k==="sr"){E.signal(g,k==="sl"?-1:1);return;}
   // Gas starts/resumes the journey. Other held controls are independent and may be pressed first.
   if((k==="gas"||k==="reverse")&&!begin())return;if(k==="gas"&&!Array.from(held.values()).includes("gas")&&g.gasReady)g.gasRepress=true;if((k==="left"||k==="right")&&!held.has(id))steerTap={key:k,remaining:3};held.set(id,k);
@@ -903,13 +914,17 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 
  $("sound").onclick=()=>{soundOn=!soundOn;$("sound").textContent=soundOn?"🔊":"🔇";$("sound").setAttribute("aria-pressed",String(soundOn));if(soundOn)initSiren();else silence();};
  $("tank").onclick=()=>{if(E.refuel(g)){status("Zatankowano do 50 l · −10 pkt");save();}};
+ function shareLabel(){const label=shared?"Udostępnij":"Udostępnij · +200 pkt";$("share").dataset.label=label;$("share").setAttribute("aria-label",label);}
+ $("settings-panel").hidden=true;
+ $("settings-toggle").onclick=()=>{if(!ready||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz")return;pause();$("settings-panel").hidden=false;};
+ $("settings-close").onclick=()=>{$("settings-panel").hidden=true;};
  $("share").onclick=async()=>{
   if(!ready||sharing)return;sharing=true;const url="https://trenerki.com/academy/driving-academy.html",text="Spróbuj za darmo swoich sił w ruchu drogowym! TRENERKI Driving Academy 🚗";
   try{
    if(navigator.share)await navigator.share({title:"TRENERKI Driving Academy",text,url});
    else if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(text+" "+url);
    else{window.prompt("Skopiuj link do udostępnienia",url);return;}
-   if(!shared){shared=true;g.bank+=200;status("Udostępnienie lub skopiowanie linku · +200 pkt treningowych (jednorazowo).");$("share").textContent="Udostępnij";save();}else status("Link udostępniony.");
+   if(!shared){shared=true;g.bank+=200;status("Udostępnienie lub skopiowanie linku · +200 pkt treningowych (jednorazowo).");shareLabel();save();}else status("Link udostępniony.");
   }catch(e){if(e?.name!=="AbortError")status("Nie udało się udostępnić. Otwórz stronę gry i spróbuj ponownie.");}finally{sharing=false;}
  };
  window.addEventListener("blur",pause);document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
