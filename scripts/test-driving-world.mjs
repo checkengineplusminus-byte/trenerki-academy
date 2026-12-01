@@ -234,6 +234,44 @@ assert.ok(!html.includes('id="spawn"')&&html.includes('id="clock"')&&html.includ
 assert.ok(html.includes('g.bank+=200')&&html.includes('if(!shared)')&&html.includes('snapshot:checkpoint'));
 assert.ok(!/overpass|openstreetmap|driving-map-packs|api\/driving-map/i.test(html));
 
+
+// Rush-hour demand follows local device time, not the player's distance or speed.
+{
+ const local=(hour,min=0,day=1)=>new Date(2026,11,day,hour,min);
+ const epoch=(hour,min=0,day=1)=>local(hour,min,day).getTime()/1000;
+ assert.equal(E.rushDemand(local(7,30)),1);assert.equal(E.rushDemand(local(15,30)),1);
+ assert.equal(E.rushDemand(local(12,30)),0);assert.equal(E.rushDemand(local(0,30)),0);
+ assert.equal(E.rushDemand(local(6,45)),0);assert.equal(E.rushDemand(local(8,15)),0);
+ assert.ok(E.rushDemand(local(6,55))>0&&E.rushDemand(local(6,55))<1);
+ assert.ok(E.rushDemand(local(16,5))>0&&E.rushDemand(local(16,5))<1);
+ assert.equal(E.rushDemand(local(7,30,5)),.35);
+ assert.equal(E.trafficCapacity(epoch(7,30),{urban:true}),28);
+ assert.equal(E.trafficCapacity(epoch(15,30),{urban:false,feature:{bypass:true}}),22);
+ assert.equal(E.trafficCapacity(epoch(7,30),{motorway:true}),18);
+ assert.equal(E.trafficCapacity(epoch(7,30),{}),12);
+ assert.equal(E.trafficCapacity(epoch(12,30),{urban:true}),12);
+ assert.equal(E.trafficCapacity(100.5,{urban:true}),12);
+ function sample(hour){
+  const q=E.fresh(B);q.worldT=epoch(hour,30);
+  let max=0,stopped=0;
+  for(let i=0;i<600;i++){
+   E.advanceWorld(q,.05);
+   const cars=q.traffic.filter(n=>n.kind!=="bus");
+   max=Math.max(max,cars.length);stopped=Math.max(stopped,cars.filter(n=>n.v<.5).length);
+  }
+  assert.equal(q.dist,0);assert.equal(q.fuel,50);assert.equal(q.t,0);
+  return {q,max,stopped};
+ }
+ const normal=sample(12),morning=sample(7),afternoon=sample(15);
+ assert.equal(normal.max,12);assert.ok(morning.max>normal.max&&morning.max<=28);
+ assert.ok(afternoon.max>normal.max&&afternoon.max<=28);
+ assert.ok(morning.stopped>=2&&afternoon.stopped>=2);
+ const active=morning.q,previous=new Set(active.traffic.filter(n=>n.kind!=="bus"&&Math.hypot(E.npcPoint(n).x-active.x,E.npcPoint(n).y-active.y)<200).map(n=>n.id));
+ active.worldT=epoch(9,0);E.advanceWorld(active,.05);
+ assert.ok([...previous].every(id=>active.traffic.some(n=>n.id===id)),"Existing cars must not disappear when peak demand ends");
+ console.log("PASS: local weekday rush windows, gradual shoulders, weekend/rural demand, autonomous congestion and no forced deletion at peak end.");
+}
+
 // Autonomous local traffic and fixed public transport services.
 const life=E.fresh(B);for(let i=0;i<200;i++)E.advanceWorld(life,.05);
 assert.ok(Math.abs(life.worldT-10)<1e-8);assert.equal(life.dist,0);assert.equal(life.fuel,50);
