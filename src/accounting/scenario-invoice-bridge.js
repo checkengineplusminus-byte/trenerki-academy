@@ -68,6 +68,8 @@ function modelLines(scenario,doc){
 function advanceEvidence(state,scenario,doc){
  if(!preliminaryModel(scenario)||doc.id!=='D13'||doc.kind!=='sale')return true;
  const finalLines=modelLines(scenario,doc);
+ const revenue=finalLines.filter(l=>l.account==='700').reduce((sum,l)=>sum+l.credit-l.debit,0);
+ if(!Number.isSafeInteger(revenue)||revenue!==doc.amount_pln*100)return false;
  const used=finalLines.filter(l=>l.account==='840').reduce((sum,l)=>sum+l.debit-l.credit,0);
  if(used<=0)return !scenario.documents.some(d=>d.id==='D11'&&d.kind==='bank_in'&&d.amount_pln>0);
  const receivable=finalLines.filter(l=>l.account==='201').reduce((sum,l)=>sum+l.debit-l.credit,0);
@@ -91,10 +93,11 @@ export function scenarioInvoiceModelLines(state,rawScenario,invoice,entry=null){
  if(!rawScenario)return null;
  try{
   const scenario=readScenario(rawScenario);
-  if(!preliminaryModel(scenario)||!uniqueInvoice(state,invoice.id))return null;
+  const stored=uniqueInvoice(state,invoice?.id);
+  if(!preliminaryModel(scenario)||!stored)return null;
   const links=validateLinkState(state,scenario);
   const docs=scenario.documents.filter(d=>supported(d)&&links[d.id]===invoice.id);
-  if(docs.length!==1||!uniqueLink(links,docs[0].id,invoice.id)||!matchesSource(invoice,docs[0],scenario))return null;
+  if(docs.length!==1||!uniqueLink(links,docs[0].id,invoice.id)||!matchesSource(invoice,docs[0],scenario)||!matchesSource(stored,docs[0],scenario))return null;
   if(entry&&(entry.date!==docs[0].date||!invoiceClaimMatches(entry,docs[0])))return null;
   if(!advanceEvidence(state,scenario,docs[0]))return null;
   return modelLines(scenario,docs[0]);
