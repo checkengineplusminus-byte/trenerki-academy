@@ -237,6 +237,34 @@ for(let i=0;i<1000;i++){E.advanceWorld(jam,.05);jam.traffic=jam.traffic.filter(n
 assert.equal(passed.size,4,"four stopped vehicles should eventually clear the junction");
 console.log("PASS: four-way courtesy fallback, stable grant, blocked-exit and human/moving-approach safeguards, sequential release.");
 
+
+{
+ const node=E.nodes.find(n=>n.type==="roundabout"&&n.edges.some(r=>!r.feature.roundabout));
+ const arm=node.edges.find(r=>!r.feature.roundabout),entry=incoming(node,arm);
+ const before=node.edges.find(r=>r.feature.roundabout&&r.B===node),earlier=before.A.edges.find(r=>r.feature.roundabout&&r.B===before.A),after=node.edges.find(r=>r.feature.roundabout&&r.A===node);
+ const circulating={...E.lane(earlier,1,earlier.len-1),id:"ring-priority",kind:"car",road:earlier.id,dir:1,v:5,length:4.5};
+ assert.ok(E.ringDistance(node,circulating,true)>before.len);
+ assert.equal(E.junctionReason(arm,entry.dir,arm.len-9,3,[circulating],"player",null,4.5,0),"priority");
+ const departing={...E.lane(after,1,after.len-.1),id:"ring-out",kind:"car",road:after.id,dir:1,v:5,length:4.5};
+ assert.equal(E.ringEntryReason(arm,entry.dir,arm.len-9,3,[departing],"player"),"occupied");
+ const waitArm=actor(entry,arm.len-6,0,"waiting-arm");
+ assert.equal(E.junctionReason(before,1,before.len-1,3,[waitArm],"ring",null,4.5,0),null);
+ const leader=E.ringLeader(earlier,E.lane(earlier,1,earlier.len-1),[departing],"ring",4.5);
+ assert.ok(leader&&leader.centre>10&&leader.centre<20);
+ assert.equal(E.ringEntryReason(arm,entry.dir,arm.len-9,3,[],"player"),null);
+ const game=E.fresh(B);Object.assign(game,E.lane(arm,entry.dir,arm.len-35));game.a=entry.a;
+ const car={id:"ring-car",kind:"car",road:earlier.id,dir:1,d:1,v:4,wait:0,color:"#789",ringEntry:arm.id,ringSteps:4};
+ const waiting={id:"wait-arm",kind:"car",road:arm.id,dir:entry.dir,d:arm.len-6,v:0,wait:0,color:"#789"};
+ game.traffic=[car,waiting];
+ let crossed=false;for(let i=0;i<180;i++){E.advanceWorld(game,.05);game.traffic=game.traffic.filter(n=>n.id==="ring-car"||n.id==="wait-arm");if(car.road!==earlier.id)crossed=true;}
+ assert.ok(crossed,"ring car must progress despite waiting entry");
+ const probe={id:"route-probe",kind:"car",road:arm.id,dir:entry.dir,d:arm.len-1,ringSteps:0};
+ let choice=E.plannedExit(probe,entry,0);assert.ok(choice.r.feature.roundabout);
+ let steps=0;while(choice.r.feature.roundabout&&steps<20){probe.road=choice.r.id;probe.dir=1;probe.ringSteps=++steps;choice=E.plannedExit(probe,choice,0);}
+ assert.ok(choice&&!choice.r.feature.roundabout&&steps<20,"NPC must choose a connected exit");
+}
+console.log("PASS: roundabout priority across chords, arc-length following, circulating NPC progress and connected exits.");
+
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script);
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
