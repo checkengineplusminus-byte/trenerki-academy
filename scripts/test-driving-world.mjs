@@ -77,6 +77,35 @@ const touch=E.fresh(B);touch.v=8;E.step(touch,{},.025,false);assert.ok(touch.bra
  }
 }
 console.log("PASS: separate strong handbrake, throttle priority, reverse, release and same-world full-map/local projection.");
+// GPS uses real connected directed roads, not a straight-line waypoint.
+{
+ const origin=E.fresh(B),loc=E.locate(origin.x,origin.y,origin.a),station=E.stations[0];
+ const target=E.gpsTarget(station.x,station.y,B,station.n),route=E.gpsPlan(loc,target,B);
+ assert.ok(target&&route&&route.meters>0);assert.equal(target.station,station.n);assert.ok(E.roads[target.road].station&&target.gap<.01);
+ assert.ok(route.legs.every(l=>E.gpsAllowed(E.roads[l.road],l.dir,B)&&l.meters>=0));
+ for(let i=1;i<route.legs.length;i++){const a=route.legs[i-1],b=route.legs[i];assert.equal(E.direct(E.roads[a.road],a.dir).to.id,E.direct(E.roads[b.road],b.dir).from.id);}
+ const last=route.legs.at(-1);assert.equal(last.road,target.road);assert.ok(Math.abs(last.end-(last.dir===1?target.u:E.roads[last.road].len-target.u))<.001);
+ const guide=E.gpsProgress(route,loc);assert.ok(guide&&Math.abs(guide.remaining-route.meters)<.01&&guide.distance<=guide.remaining);
+ const arrival=E.gpsProgress(route,{r:E.roads[last.road],dir:last.dir,u:target.u},route.legs.length-1);assert.equal(arrival.kind,"arrival");assert.equal(arrival.remaining,0);
+ const other=E.roads.find(r=>!route.legs.some(l=>l.road===r.id)&&E.gpsAllowed(r,1,B));assert.equal(E.gpsProgress(route,{r:other,dir:1,u:other.len/2}),null);assert.ok(E.gpsPlan({r:other,dir:1,u:other.len/2},target,B));
+ const one=E.roads.find(r=>r.oneway&&E.gpsAllowed(r,1,B));assert.ok(!E.gpsAllowed(one,-1,B));assert.equal(E.gpsPlan({r:one,dir:-1,u:one.len/2},target,B),null);
+ const motorway=E.roads.find(r=>r.motorway);assert.ok(!E.gpsAllowed(motorway,1,AM));assert.equal(E.gpsTarget(-1,0,B),null);
+ const farStation=E.stations.at(-1),far=E.gpsPlan(loc,E.gpsTarget(farStation.x,farStation.y,B,farStation.n),B);assert.ok(far&&far.meters>1000);
+ const directTarget=E.gpsTarget(origin.x,origin.y-3,B);assert.ok(directTarget);
+ const map=E.drivingOverview(origin.x,origin.y,390,510,16,E.SIZE),p=map.project(station.x,station.y),xy=map.unproject(...p);assert.ok(Math.hypot(xy[0]-station.x,xy[1]-station.y)<.00001);
+ // A genuine left/right turn at a connected junction must produce the corresponding arrow.
+ let turnCount=0;
+ for(const r of E.roads){if(turnCount>=2)break;if(r.oneway||r.feature.roundabout||r.len<25)continue;
+  const q=E.direct(r,1);if(q.to.edges.length<3)continue;
+  for(const b of q.to.edges){if(b===r||b.feature.roundabout||b.len<20)continue;const dir=b.A===q.to?1:-1;if(!E.gpsAllowed(b,dir,B))continue;
+   const delta=E.ang(E.direct(b,dir).a-q.a);if(Math.abs(delta)<.65||Math.abs(delta)>2.3)continue;
+   const t={road:b.id,u:dir===1?10:b.len-10,label:b.name},p=E.gpsPlan({r,dir:1,u:r.len-10},t,B);
+   if(!p||p.legs.length!==2)continue;const guide=E.gpsProgress(p,{r,dir:1,u:r.len-10});assert.equal(guide.kind,delta>0?"right":"left");assert.ok(Math.abs(guide.distance-10)<.001);turnCount++;if(turnCount>=2)break;
+  }
+ }
+ assert.ok(turnCount>=2);
+}
+console.log("PASS: station snapping, legal directed connected GPS route, next-turn arrows, arrival, off-route replanning and map inverse projection.");
 const wrong=E.fresh(B);wrong.x=13997.75;wrong.v=4;for(let i=0;i<40;i++)E.step(wrong,{gas:true},.025,false);assert.ok(wrong.events.some(e=>e.msg.includes("lewym pasem")));
 const traffic=E.fresh(B);for(let i=0;i<120;i++)E.step(traffic,{},.025,true);assert.ok(traffic.traffic.length>0);assert.ok(traffic.traffic.some(n=>n.v>0));
 const st=E.stations[0],f=E.fresh(B);f.x=st.x;f.y=st.y;f.a=-Math.PI/2;f.fuel=10;assert.ok(E.atStation(f));assert.ok(E.refuel(f));assert.equal(f.fuel,50);assert.equal(f.gameLost,10);assert.ok(!E.refuel(f));
@@ -630,6 +659,15 @@ doc.getElementById("view").onclick();nextFrame(1200);assert.equal(doc.getElement
 // Overview can open/zoom/close without resetting the journey. Physical controls remain usable.
 doc.getElementById("map-toggle").onclick();assert.equal(doc.getElementById("overview").hidden,false);
 assert.ok(doc.getElementById("overview-position").textContent.includes("X "));
+// Click a real fuel-station marker on the overview. No teleport or reset.
+const mapStation=E.stations[0],fullMap=E.drivingOverview(second.x,second.y,390,510,1,E.SIZE),mark=fullMap.project(mapStation.x,mapStation.y);
+doc.getElementById("overview-canvas").onclick({clientX:mark[0],clientY:mark[1]});
+assert.ok(doc.getElementById("gps-feedback").textContent.includes("Stacja paliw "+mapStation.n));assert.equal(doc.getElementById("map-go").disabled,false);
+assert.equal(doc.getElementById("gps-hud").hidden,false);assert.ok(doc.getElementById("gps-arrow").textContent.length>0);assert.ok(doc.getElementById("gps-distance").textContent.includes("Do celu"));
+doc.getElementById("map-go").onclick();assert.equal(doc.getElementById("overview").hidden,true);assert.equal(doc.getElementById("gps-hud").hidden,false);
+doc.getElementById("map-toggle").onclick();doc.getElementById("map-cancel").onclick();assert.equal(doc.getElementById("gps-hud").hidden,true);
+doc.getElementById("map-fuel").onclick();assert.ok(doc.getElementById("gps-feedback").textContent.includes("Stacja paliw"));assert.equal(doc.getElementById("map-go").disabled,false);
+doc.getElementById("map-cancel").onclick();
 doc.getElementById("map-local").onclick();assert.equal(doc.getElementById("map-plus").disabled,true);
 doc.getElementById("map-minus").onclick();assert.equal(doc.getElementById("map-plus").disabled,false);
 documentHandlers.keydown(key("Escape"));assert.equal(doc.getElementById("overview").hidden,true);

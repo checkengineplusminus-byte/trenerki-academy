@@ -19,7 +19,7 @@ function drivingOverview(x,y,w,h,zoom=1,size=100000){
  const hx=w/(2*k),hy=h/(2*k);
  const cx=hx>=size/2?size/2:Math.max(hx,Math.min(size-hx,x));
  const cy=hy>=size/2?size/2:Math.max(hy,Math.min(size-hy,y));
- return {scale:k,cx,cy,left:cx-hx,right:cx+hx,top:cy-hy,bottom:cy+hy,project:(px,py)=>[w/2+(px-cx)*k,h/2+(py-cy)*k]};
+ return {scale:k,cx,cy,left:cx-hx,right:cx+hx,top:cy-hy,bottom:cy+hy,project:(px,py)=>[w/2+(px-cx)*k,h/2+(py-cy)*k],unproject:(px,py)=>[cx+(px-w/2)/k,cy+(py-h/2)/k]};
 }
 function rules(){
  const vehicles=[
@@ -334,6 +334,77 @@ function worldEngine(){
  function projection(r,x,y){const dx=x-r.A.x,dy=y-r.A.y,t=dx*r.dx+dy*r.dy,u=clamp(t,0,r.len);return {t,u,side:-dx*r.dy+dy*r.dx,dist:Math.hypot(dx-r.dx*u,dy-r.dy*u)};}
  function locate(x,y,a,extra=0){let best=null;for(const r of roadsNear(x,y,20+extra)){if(x<Math.min(r.A.x,r.B.x)-12-extra||x>Math.max(r.A.x,r.B.x)+12+extra||y<Math.min(r.A.y,r.B.y)-12-extra||y>Math.max(r.A.y,r.B.y)+12+extra)continue;const p=projection(r,x,y);if(p.dist>r.width/2+extra)continue;const c=Math.cos(a-r.a),w=p.dist+2*(1-Math.abs(c));if(!best||w<best.w)best={r,...p,dir:c>=0?1:-1,w};}return best;}
  const def=R.vehicles.findIndex(v=>v.cat==="B"),vehicle=i=>R.vehicles[i]||R.vehicles[def];
+ // Local GPS over the authored directed graph. No external map, network or changes to physics.
+ function gpsAllowed(r,dir,index){return !!r&&(!r.oneway||dir===1)&&!r.feature.closed&&!R.access(r.tag,vehicle(index),dir===-1);}
+ function gpsTarget(x,y,index=def,station=null){
+  if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||x>SIZE||y>SIZE)return null;
+  const st=station===null?null:stations.find(s=>s.n===station);if(station!==null&&!st)return null;
+  if(st){x=st.x;y=st.y;}
+  let best=null;
+  for(const r of roads){
+   if(st&&(!r.station||r.name!=="Stacja paliw "+st.n))continue;
+   if(!gpsAllowed(r,1,index)&&!gpsAllowed(r,-1,index))continue;
+   const p=projection(r,x,y);if(best&&p.dist>=best.gap)continue;
+   best={road:r.id,u:p.u,x:r.A.x+r.dx*p.u,y:r.A.y+r.dy*p.u,label:st?"Stacja paliw "+st.n:r.name,station:st?.n??null,gap:p.dist};
+  }
+  return best;
+ }
+ function gpsLeg(r,dir,start,end){return {road:r.id,dir,start,end,meters:Math.max(0,end-start)};}
+ function gpsPlan(loc,target,index=def){
+  if(!loc||!target||!gpsAllowed(loc.r,loc.dir,index))return null;
+  const r=loc.r,dir=loc.dir,goalRoad=roads[target.road];if(!goalRoad||!Number.isFinite(target.u))return null;
+  const d=clamp(dir===1?loc.u:r.len-loc.u,0,r.len),u=clamp(target.u,0,goalRoad.len);
+  const goals=[1,-1].filter(v=>gpsAllowed(goalRoad,v,index)).map(v=>({node:direct(goalRoad,v).from.id,dir:v,end:v===1?u:goalRoad.len-u}));
+  if(!goals.length)return null;
+  let best=Infinity,directLegs=null,chosen=null;
+  if(r===goalRoad){const end=dir===1?u:r.len-u;if(end>=d-.001){best=Math.max(0,end-d);directLegs=[gpsLeg(r,dir,d,Math.max(d,end))];}}
+  const first=gpsLeg(r,dir,d,r.len),origin=direct(r,dir).to.id,dist=new Float64Array(nodes.length);dist.fill(Infinity);
+  const prev=new Array(nodes.length),heap=[];
+  function push(id,cost){let i=heap.length;heap.push({id,cost});while(i){const p=(i-1)>>1;if(heap[p].cost<=cost)break;heap[i]=heap[p];i=p;}heap[i]={id,cost};}
+  function pop(){const top=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let c=i*2+1;if(c+1<heap.length&&heap[c+1].cost<heap[c].cost)c++;if(heap[c].cost>=last.cost)break;heap[i]=heap[c];i=c;}heap[i]=last;}return top;}
+  dist[origin]=first.meters;push(origin,first.meters);
+  while(heap.length){
+   const {id,cost}=pop();if(cost!==dist[id])continue;if(cost>=best)break;
+   for(const end of goals)if(end.node===id&&cost+end.end<best){best=cost+end.end;chosen={id,end};directLegs=null;}
+   const n=nodes[id];
+   for(const edge of n.edges){const nextDir=edge.A===n?1:-1;if(!gpsAllowed(edge,nextDir,index))continue;
+    const next=direct(edge,nextDir).to.id,nextCost=cost+edge.len;
+    if(nextCost>=dist[next]||nextCost>=best)continue;
+    dist[next]=nextCost;prev[next]={from:id,leg:gpsLeg(edge,nextDir,0,edge.len)};push(next,nextCost);
+   }
+  }
+  let legs=directLegs;
+  if(chosen){const path=[];let id=chosen.id;while(id!==origin){const p=prev[id];if(!p)return null;path.push(p.leg);id=p.from;}
+   legs=[first,...path.reverse(),gpsLeg(goalRoad,chosen.end.dir,0,chosen.end.end)];
+  }
+  if(!legs)return null;
+  let total=0;for(let i=legs.length-1;i>=0;i--){legs[i].after=total;total+=legs[i].meters;}
+  return {target:{...target},legs,meters:total};
+ }
+ function gpsProgress(route,loc,cursor=0){
+  if(!route||!loc)return null;
+  const legs=route.legs,d=loc.dir===1?loc.u:loc.r.len-loc.u;
+  let i=-1;
+  // Direction and segment match prevent shortcuts across adjacent carriageways.
+  for(let k=Math.max(0,cursor);k<legs.length;k++){const q=legs[k];if(q.road===loc.r.id&&q.dir===loc.dir&&d>=q.start-8&&d<=q.end+8){i=k;break;}}
+  if(i<0)return null;
+  const leg=legs[i],at=clamp(d,leg.start,leg.end),remaining=leg.end-at+leg.after;
+  if(i===legs.length-1&&remaining<=6)return {cursor:i,at,remaining:0,distance:0,kind:"arrival",road:route.target.label};
+  let distance=leg.end-at;
+  for(let k=i;k<legs.length-1;k++){
+   const a=legs[k],b=legs[k+1],ra=roads[a.road],rb=roads[b.road],from=direct(ra,a.dir),to=direct(rb,b.dir),delta=ang(to.a-from.a);
+   let kind=null;
+   if(!ra.feature.roundabout&&rb.feature.roundabout)kind="roundabout";
+   else if(ra.feature.roundabout&&!rb.feature.roundabout)kind="exit";
+   else if(!ra.feature.roundabout&&!rb.feature.roundabout){
+    if(Math.abs(delta)>2.65)kind="uturn";
+    else if(Math.abs(delta)>.40&&(from.to.edges.length>2||ra.name!==rb.name))kind=delta>0?"right":"left";
+   }
+   if(kind)return {cursor:i,at,remaining,distance,kind,road:rb.name};
+   distance+=b.meters;
+  }
+  return {cursor:i,at,remaining,distance:remaining,kind:"straight",road:route.target.label};
+ }
  function fresh(index=def,reserve=false,spawn="city",bank=0){const v=vehicle(index);let x=14002.25,y=22450,a=-Math.PI/2;
   return {world:WORLD_VERSION,index,spawn:"city",x,y,a,v:0,t:0,dist:0,score:100,events:[],over:0,clear:0,event:null,bank,done:false,braking:false,handbrake:false,signal:0,signalAt:0,mode:"touch",wrong:0,wrongFlag:false,off:false,blocked:null,approach:null,pedFlag:null,turnNode:null,hazardSeen:null,traffic:[],worldT:0,actorSeq:0,pass:null,passWarning:"",cycleGap:null,railFlag:null,mergeFlag:null,emergencyNext:600,emergencySeq:0,...F.fresh(v,reserve)};
  }
@@ -1083,7 +1154,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,drivingOverview,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,drivingOverview,gpsAllowed,gpsTarget,gpsPlan,gpsProgress,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
