@@ -73,7 +73,7 @@ function dependencyError(state,scenario,doc,lines,saved,live){
  };
  if(doc.id==='D28'&&doc.kind==='asset'){
   const acquisition=prior('D06','asset'),amount=-debitNet(lines,'070');
-  if(!acquisition||!Number.isSafeInteger(amount)||amount!==Math.abs(doc.amount_pln*100)||amount<=0||amount>debitNet(acquisition.lines,'010'))
+  if(!acquisition||!Number.isSafeInteger(amount)||amount!==Math.abs(doc.amount_pln*100)||amount<=0||lines.some(l=>l.account==='070'&&l.debit!==0)||amount>debitNet(acquisition.lines,'010'))
    return 'Najpierw powiąż zakup maszyny D06 z fakturą. Odpis D28 nie może przekroczyć wartości maszyny.';
  }
  if(doc.id==='D29'&&doc.kind==='asset'){
