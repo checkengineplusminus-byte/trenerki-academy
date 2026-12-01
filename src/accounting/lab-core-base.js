@@ -101,6 +101,7 @@ export function parseBankCSV(input,existing=[]){
  const accepted=[],errors=[],seen=new Map(),old=new Map(),ambiguous=new Set(),conflicts=new Set(),skipsById=new Map();let skipped=0;
  for(const b of existing){
   if(!b||typeof b.id!=='string'||!/^[A-Za-z0-9_/-]{1,100}$/.test(b.id))throw new Error('Zapisany wyciąg zawiera uszkodzony identyfikator. Najpierw napraw dane.');
+  if(!validDate(b.date)||!Number.isSafeInteger(b.amount_cents)||b.amount_cents===0||Math.abs(b.amount_cents)>1000000000000)throw new Error('Zapisany wyciąg zawiera nieprawidłową datę lub kwotę. Najpierw napraw dane.');
   if(old.has(b.id))ambiguous.add(b.id);
   else old.set(b.id,b);
  }
