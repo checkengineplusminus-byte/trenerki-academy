@@ -250,9 +250,11 @@
     },
     "facebook-ads-promocja": {
       "file": "facebook-ads-promocja.webp",
-      "alt": "Plansza przedmiotowa. Megafon oraz ekran kampanii.",
+      "alt": "Telefon na statywie fotografujący produkt oraz wyniki kampanii reklamowej na biurku",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "swiety-mikolaj": {
       "file": "swiety-mikolaj.webp",
@@ -264,15 +266,19 @@
     },
     "lepszy-tata": {
       "file": "lepszy-tata.webp",
-      "alt": "Plansza przedmiotowa. Elementy układanki oraz wspólny kalendarz.",
+      "alt": "Ojciec i dziecko widziani od tyłu wspólnie naprawiają rower w domowym garażu",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "lepsza-mama": {
       "file": "lepsza-mama.webp",
-      "alt": "Plansza przedmiotowa. Książka oraz kalendarz.",
+      "alt": "Mama i dziecko widziane od tyłu wspólnie dekorują domowe ciasteczka",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "word-skroty": {
       "file": "word-skroty.webp",
@@ -281,9 +287,11 @@
     },
     "wyjdz-z-toksycznego-zwiazku": {
       "file": "wyjdz-z-toksycznego-zwiazku.webp",
-      "alt": "Plansza przedmiotowa. Tarcza oraz karta osobistego planu.",
+      "alt": "Osoba widziana od tyłu wychodzi z mieszkania z torbą podróżną",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "kryzys-po-40-bez-dlugow": {
       "file": "kryzys-po-40-bez-dlugow.webp",
@@ -307,9 +315,11 @@
     },
     "ekonomia-domowa-bez-dlugow": {
       "file": "ekonomia-domowa-bez-dlugow.webp",
-      "alt": "Plansza przedmiotowa. Skarbonka oraz arkusz wydatków.",
+      "alt": "Skarbonka, monety, kalkulator, rachunki i notes do planowania domowego budżetu",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "angielski-na-budowie": {
       "file": "angielski-na-budowie.webp",
