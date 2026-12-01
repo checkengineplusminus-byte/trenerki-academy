@@ -384,9 +384,11 @@ assert.ok(!/overpass|openstreetmap|driving-map-packs|api\/driving-map/i.test(htm
  const l=d=>({r,dir:s.dir,u:s.dir===1?d:r.len-d});const before=l(s.d-.5),after=l(s.d+.5);
  assert.equal(E.enforceSpeed(g,before,after,50,50),null);assert.equal(E.enforceSpeed(g,l(s.d-2),before,76,50),null);assert.equal(g.legalPoints||0,0);
  const ticket=E.enforceSpeed(g,before,after,76,50);assert.equal(ticket.pln,400);assert.equal(g.legalPoints,7);assert.equal(g.finesPLN,400);assert.equal(g.score,100);assert.equal(g.gameLost,0);
- assert.equal(E.enforceSpeed(g,after,l(s.d+2),76,50),null);assert.equal(g.tickets.length,1);}
+ assert.equal(E.enforceSpeed(g,after,l(s.d+2),76,50),null);assert.equal(g.tickets.length,1);
+ if(kind==="laser"){assert.equal(g.policeStop.phase,"requested");E.tickPolice(g,1);assert.equal(g.policeStop.phase,"requested");g.v=0;E.tickPolice(g,.05);assert.ok(E.policeHold(g));assert.equal(E.releasePolice(g),false);E.tickPolice(g,3);assert.ok(E.releasePolice(g));assert.equal(g.policeStop,null);assert.equal(g.tickets.length,1);}else assert.ok(!g.policeStop);
+ }
  const g=E.fresh(B);for(let i=0;i<30;i++)E.R.assess(g,76,50,.025);assert.equal(g.legalPoints||0,0);assert.equal(g.finesPLN||0,0);
- assert.ok(html.includes('id="legal-points"')&&html.includes('id="fines-pln"')&&html.includes("E.enforcementNear(g)"));
+ assert.ok(html.includes('id="legal-points"')&&html.includes('id="fines-pln"')&&html.includes("E.enforcementNear(g)"));assert.ok(html.includes('id="police-release"')&&html.includes('s.kind==="radar"'));
 }
 
 // Autonomous crash: newly intersecting oriented bodies stay as a local obstacle.
