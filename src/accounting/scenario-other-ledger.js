@@ -32,7 +32,10 @@ function eligibleJournal(state,j,doc,scenario){
  if(declared&&(declared.doc_id!==doc.id||declared.kind!==doc.kind))return false;
  if(j.scenario_correction_ref||j.scenario_invoice_ref||j.scenario_bank_ref)return false;
  if(protectedMonth(scenario)&&doc.id==='D06'&&doc.kind==='asset'&&j.source_type!=='invoice')return false;
- if(j.source_type==='manual')return (!/^D(?:0[1-9]|[12][0-9]|3[0-6])$/.test(j.source_id||'')||j.source_id===doc.id);
+ if(j.source_type==='manual'){
+  if(j.source_id&&[...(Array.isArray(state.invoices)?state.invoices:[]),...(Array.isArray(state.bank)?state.bank:[])].some(x=>x?.id===j.source_id))return false;
+  return (!/^D(?:0[1-9]|[12][0-9]|3[0-6])$/.test(j.source_id||'')||j.source_id===doc.id);
+ }
  if(j.source_type==='invoice'){
   // D28/D29 are internal events, not additional purchases in the protected month.
   if(doc.kind!=='asset'||(scenario.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending'&&doc.id!=='D06')||Object.values(state?.scenario_invoice_links_v1?.links||{}).includes(j.source_id)||
@@ -42,7 +45,7 @@ function eligibleJournal(state,j,doc,scenario){
   const invoice=invoices[0];
   try{
    const amounts=invoiceTotals(invoice);
-   if(protectedMonth(scenario)&&doc.id==='D06'&&(debitNet(j.lines,'010')!==amounts.gross_cents||debitNet(j.lines,'202')!==-amounts.gross_cents))return false;
+   if(protectedMonth(scenario)&&doc.id==='D06'&&(j.lines.some(l=>!['010','202'].includes(l.account)||(l.account==='010'&&l.credit!==0)||(l.account==='202'&&l.debit!==0))||debitNet(j.lines,'010')!==amounts.gross_cents||debitNet(j.lines,'202')!==-amounts.gross_cents))return false;
    return invoice.kind==='purchase'&&invoice.status==='issued'&&invoice.date===doc.date&&
      amounts.gross_cents===doc.amount_pln*100&&amounts.gross_cents===invoice.gross_cents&&
      amounts.net_cents===invoice.net_cents&&amounts.tax_cents===invoice.tax_cents&&
