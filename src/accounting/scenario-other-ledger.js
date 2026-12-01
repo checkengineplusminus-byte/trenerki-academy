@@ -78,7 +78,7 @@ function dependencyError(state,scenario,doc,lines,saved,live){
  }
  if(doc.id==='D29'&&doc.kind==='asset'){
   const acquisition=prior('D06','asset'),depreciation=prior('D28','asset'),amount=-debitNet(lines,'079');
-  if(!acquisition||!depreciation||amount<=0||amount>debitNet(acquisition.lines,'010')+debitNet(depreciation.lines,'070'))
+  if(!acquisition||!depreciation||!Number.isSafeInteger(amount)||amount!==Math.abs(doc.amount_pln*100)||amount<=0||amount>debitNet(acquisition.lines,'010')+debitNet(depreciation.lines,'070'))
    return 'Najpierw potwierdź zakup D06 i amortyzację D28. Odpis D29 nie może przekroczyć pozostałej wartości bilansowej.';
  }
  if(doc.id==='D07'&&doc.kind==='warehouse'){
