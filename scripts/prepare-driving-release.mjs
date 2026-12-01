@@ -30,7 +30,10 @@ async function prepareCode() {
       }else{
         js=ts.transpileModule(match[1],{compilerOptions:{target:ts.ScriptTarget.ES2022,removeComments:true,sourceMap:false,inlineSourceMap:false,module:ts.ModuleKind.None}}).outputText;
       }
-      if(!js||/<\/script/i.test(js)||/sourceMappingURL\s*=/.test(js))throw Error('Unsafe release JS: '+filename);
+      // A minifier may remove a side-effect-free inline script completely.
+      // Preserve an explicit no-op, but still reject missing or unsafe output.
+      if(typeof js!=='string'||/<\/script/i.test(js)||/sourceMappingURL\s*=/.test(js))throw Error('Unsafe release JS: '+filename);
+      if(js.trim()===''){console.log(filename+': empty optimized script preserved as a no-op');js=';';}
       new vm.Script(js);
       output=output.replace(match[0],()=>'<script>'+js+'</script>');
     }
