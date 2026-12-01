@@ -17,6 +17,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] 2026-12-01: mechanizm uprzejmego, sekwencyjnego ruszania NPC przy całkowicie zatrzymanym ruchu na skrzyżowaniu równorzędnym; stabilna rezerwacja przejazdu, blokada przy zajętym wylocie, ruchu nadjeżdżającym i obecności gracza na wlocie. Nie jest to nowa reguła pierwszeństwa ani kara gracza. Test czterech pojazdów, kolejności ruszania i opróżnienia skrzyżowania. Art. 25 PoRD: https://eli.gov.pl/api/acts/DU/1997/602/text.html.
 
+- [x] 2026-12-01: ronda A-7/C-12 — wykrywanie pierwszeństwa na poprzednich krótkich odcinkach okręgu, odstęp mierzony po łuku, prędkość NPC na rondzie, wybór połączonego wylotu i dalszy obieg przy zablokowanym zjeździe. Testy pierwszeństwa, zajętego wlotu, przejazdu mimo oczekującego samochodu i wyboru wylotu. Podstawa § 36 ust. 2 rozporządzenia o znakach: https://eli.gov.pl/api/acts/DU/2019/454/text.html. Model podstawowy — pozostają pełne testy zjazdów, trajektorii i kolizji mieszanych.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Skrzyżowania: rozszerzenie modelu rozwiązywania zakleszczeń na inne typy węzłów, dłuższe kolejki i ruch mieszany z graczem; dalsze testy łączników na rondach, przy zawracaniu, z autobusami i ruchem z kilku stron.
 - [ ] Kolejki: dalsze testy zatłoczonych dróg, reakcja na nagłe włączenie się pojazdu do pasa, ruch poza zasięgiem i rozładowywanie korków.
