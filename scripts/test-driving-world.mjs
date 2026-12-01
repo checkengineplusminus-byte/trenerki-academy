@@ -318,6 +318,35 @@ console.log("PASS: roundabout priority across chords, arc-length following, circ
 }
 console.log("PASS: overtaking initiation, front indicators, rear closing distance, player warnings and autonomous NPC decisions.");
 
+
+// Predict the complete overtaking window, rather than only a fixed exclusion radius.
+{
+ const r=passRoad, p=E.lane(r,1,150);
+ const car=(id,d,v,dir=1)=>({...E.lane(r,dir,dir===1?d:r.len-d),id,kind:"car",road:r.id,dir,v,length:4.5});
+ const lead=car("lead",175,4);
+ assert.equal(E.passSpace(r,1,p,[lead],"me",15,lead),null);
+ assert.equal(E.passSpace(r,1,p,[lead],"me",5,lead),"speed");
+ assert.equal(E.passSpace(r,1,p,[lead,car("fast-opposite",320,25,-1)],"me",15,lead),"approach");
+ assert.equal(E.passSpace(r,1,p,[lead,car("slow-opposite",320,2,-1)],"me",15,lead),null);
+ const near=E.lane(r,1,r.len-90),last=car("last",r.len-65,4);
+ assert.equal(E.passSpace(r,1,near,[last],"me",15,last),"sight");
+ const reverse=E.lane(r,-1,150),reverseLead=car("reverse",r.len-175,4,-1);
+ assert.equal(E.passSpace(r,-1,reverse,[reverseLead,car("reverse-opp",r.len-320,25,1)],"me",15,reverseLead),"approach");
+ const game=passGame();game.traffic.push({id:"far-fast",kind:"car",road:r.id,dir:-1,d:r.len-315,v:28,wait:0});
+ E.playerPass(game,E.locate(game.x,game.y,game.a),.05);
+ assert.ok(!game.pass&&game.passWarning.includes("z przeciwka"));
+ const endGame=E.fresh(B);Object.assign(endGame,E.lane(r,1,r.len-90));endGame.a=E.direct(r,1).a;endGame.v=15;endGame.signal=-1;
+ endGame.traffic=[{id:"last",kind:"cycle",road:r.id,dir:1,d:r.len-65,v:4,wait:0}];
+ E.playerPass(endGame,E.locate(endGame.x,endGame.y,endGame.a),.05);
+ assert.ok(!endGame.pass&&endGame.passWarning.includes("widoczny odcinek"));
+ const g=E.fresh(B);Object.assign(g,E.lane(r,1,175));g.a=r.a;g.worldT=100.1;
+ const npc={id:"probe",kind:"car",road:r.id,dir:1,d:150,v:12,wait:0};
+ g.traffic=[npc,{id:"lead",kind:"cycle",road:r.id,dir:1,d:175,v:4,wait:0},{id:"opposite",kind:"car",road:r.id,dir:-1,d:r.len-315,v:28,wait:0}];
+ E.advanceWorld(g,.05);
+ assert.ok(!npc.pass,"NPC must wait for the fast oncoming vehicle beyond the fixed radius");
+}
+console.log("PASS: complete overtaking window, remaining sight distance, speed difference, both directions and player/NPC warnings.");
+
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script);
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
