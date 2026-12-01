@@ -2,11 +2,11 @@
 Updated 2026-12-01. Track only measured work. Never mark a draft as a completed lesson. Update after each successful change.
 
 ## Course production
-All eight programmes have eight stage outlines in nb/pl/en. Private database contains 52 aligned lesson drafts (156 localized records); 30 SJA lessons, sixteen HMS for ledere lessons and six introductory drafts for the remaining programmes, each in all three languages. None has passed full editorial, human expert and platform acceptance. Each course needs at least 30 substantive distinct lessons in each language (240 aligned lessons / 720 localized versions minimum; increase lesson count as needed for realistic duration). Learning time must be substantiated by reading, practice, homework and assessment, not just declared.
+All eight programmes have eight stage outlines in nb/pl/en. Private database contains 57 aligned lesson drafts (171 localized records); 30 SJA lessons, twenty-one HMS for ledere lessons and six introductory drafts for the remaining programmes, each in all three languages. None has passed full editorial, human expert and platform acceptance. Each course needs at least 30 substantive distinct lessons in each language (240 aligned lessons / 720 localized versions minimum; increase lesson count as needed for realistic duration). Learning time must be substantiated by reading, practice, homework and assessment, not just declared.
 
 | Slug | All drafts nb/pl/en | Fully accepted lessons | Minimum minutes | Stage outlines | Published |
 |---|---|---|---|---|---|
-| no-hms-for-ledere | 16/16/16 | 0/30 | 480 | 8/8 | No |
+| no-hms-for-ledere | 21/21/21 | 0/30 | 480 | 8/8 | No |
 | no-verneombud-40 | 1/1/1 | 0/30 | 2400 | 8/8 | No |
 | no-lift-teori | 1/1/1 | 0/30 | 480 | 8/8 | No |
 | no-fallsikring-teori | 1/1/1 | 0/30 | 480 | 8/8 | No |
@@ -21,7 +21,7 @@ Per course acceptance (all unchecked initially): full trilingual texts and termi
 
 | Course | Structured drafts nb/pl/en | Estimated minutes per language (structured only) | Draft practice/homework/illustrations/self-check (aligned) | Expert acceptance | Final test results |
 |---|---|---:|---|---|---|
-| HMS for ledere | 15/15/15 | 506 | 15/15/15/15 | pending | 0/10; 0/64 |
+| HMS for ledere | 20/20/20 | 681 | 20/20/20/20 | pending | 0/10; 0/64 |
 | Verneombud og AMU | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
 | Lift theory | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
 | Fall protection | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
@@ -107,3 +107,8 @@ Added lessons 7–11: source controls and barrier verification; management of ch
 ## HMS for ledere — third verified private batch (2026-12-01)
 
 Added lessons 12–16 (15 localized records, five aligned): ergonomic workload, noise assessment and control, chemical/process exposure, workload and conflicting demands, impartial handling of harassment reports. SQL insert returned 15; independent read-back returned 5/5 per locale with distinct titles, minimum body lengths NB 1046, PL 1020, EN 1013 characters, required fields, two tips, private practice answers, localized diagram alt and well-formed SVG, all draft. Added 175 estimated minutes per locale; 506 structured minutes total, not measured learner duration. HMS has 16 drafts per locale, 15 structured, six stages represented. Overall 52/240 aligned, 156/720 localized; eight draft courses, zero full acceptance. Source review 2026-12-01: Arbeidstilsynet AML §§4-3–4-4, work execution regulations chapter 14 and chapter 1A effective 2026-01-01, guidance on psychosocial environment and hot-work exposure. Cases explicitly fictional; visual, legal and human expert acceptance remains pending. No change to public UI, sales or certificate eligibility; no paid content or answer keys in repo. SJA private pilot still requires authenticated UI and actual reviewer journey; not claimed complete. Next HMS batch: violence/threats, working time/fatigue, reporting and investigation, preparedness and corrective action; expand introductory draft and complete stages 7–8. Price, HD cover, checkpoints, final bank, checkout and certificates remain release blockers.
+
+
+## HMS for ledere — fourth verified private batch (2026-12-01)
+
+Added lessons 17–21: violence and threats; working time and fatigue; accident notification and recording; near-miss causal analysis; emergency preparedness and tabletop drills. SQL returned 15 inserted private draft rows; independent read-back confirmed 5/5 per locale passed required-field, unique-title, two-tip, exercise/homework, answer, alt and SVG XML checks (minimum body characters EN 933, NB 964, PL 929). Added 175 estimated minutes per locale (5 reading, 12 practice, 15 homework, 3 self-check each); 681 structured minutes per locale, not observed learner time. 21 drafts per language, 20 structured, seven stages represented. Total 57/240 aligned drafts and 171/720 localized records; eight courses still draft; RLS enabled and no anon/authenticated SELECT on both draft tables. Source review 2026-12-01: Arbeidstilsynet work execution regulation §§3A-4–5, working-time safety assessment (AML §10-2), accident notification (AML §§5-1–2), avvik guidance (internkontrollforskriften §5 point 7), first aid guidance and organisation/management regulation §§8-1, 10-1. Original topic-specific schematic SVGs require actual rendering/editorial review. Fictional exercises, no real emergency calls or hazardous drills. No Polish changes, public course release or certificate enablement. SJA private pilot still requires authenticated UI and expert/reviewer journey; this batch is private content only. Remaining HMS: nine new aligned lessons, introductory expansion, stage 8, protected bank and checkpoints, actual timing, human review, end-to-end tests, approved cover, NOK checkout, NB/EN certificate. No acceptance credit claimed.
