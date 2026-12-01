@@ -43,12 +43,11 @@
     },
     "apartamenty": {
       "file": "apartamenty.webp",
-      "alt": "Budynek apartamentowy i klucz",
+      "alt": "Klucze do mieszkania na kamiennym murku przed nowoczesnym apartamentowcem z balkonami",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "gpsr": {
       "file": "gpsr.webp",
