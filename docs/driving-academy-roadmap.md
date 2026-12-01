@@ -15,8 +15,10 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] 2026-12-01: płynne łączniki pasów dla typowych skrętów w lewo i w prawo NPC, próbkowane według długości łuku; płynny kierunek grafiki, reflektorów i kolizji, zachowana nadwyżka przebytej drogi oraz ochrona zajętego skrzyżowania. Testy końców krzywej, stycznych, skoku pozycji, rzeczywistego skrętu NPC i zajętego węzła. Nadal do sprawdzenia pełne scenariusze korków, ronda, zawracanie i wielopojazdowe konflikty.
 
+- [x] 2026-12-01: mechanizm uprzejmego, sekwencyjnego ruszania NPC przy całkowicie zatrzymanym ruchu na skrzyżowaniu równorzędnym; stabilna rezerwacja przejazdu, blokada przy zajętym wylocie, ruchu nadjeżdżającym i obecności gracza na wlocie. Nie jest to nowa reguła pierwszeństwa ani kara gracza. Test czterech pojazdów, kolejności ruszania i opróżnienia skrzyżowania. Art. 25 PoRD: https://eli.gov.pl/api/acts/DU/1997/602/text.html.
+
 ## Następne zadania (kolejność priorytetów)
-- [ ] Skrzyżowania: rozwiązywanie zakleszczeń i ostrożne ruszanie; dalsze testy łączników na rondach, przy zawracaniu, z autobusami i ruchem z kilku stron.
+- [ ] Skrzyżowania: rozszerzenie modelu rozwiązywania zakleszczeń na inne typy węzłów, dłuższe kolejki i ruch mieszany z graczem; dalsze testy łączników na rondach, przy zawracaniu, z autobusami i ruchem z kilku stron.
 - [ ] Kolejki: dalsze testy zatłoczonych dróg, reakcja na nagłe włączenie się pojazdu do pasa, ruch poza zasięgiem i rozładowywanie korków.
 - [ ] Wyprzedzanie: widoczność w zakrętach i na wzniesieniach, bezpieczny powrót na pas, ciągłe linie, zakazy i wyjątki, reakcja na nieprzewidywalny ruch.
 - [ ] Rowerzyści: przejazdy rowerowe, drogi rowerowe, skręt przez drogę dla rowerów, przepisy i oznakowanie.
