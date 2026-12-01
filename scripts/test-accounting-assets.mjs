@@ -18,7 +18,7 @@ test('Przyjęcie nie poprzedza nabycia w tym wariancie',()=>assert.throws(()=>no
 test('Brak faktury nie udaje zerowej wartości majątku',()=>assert.throws(()=>assetFacts({...card(),invoice_id:'missing'},base())));
 test('Faktura sprzedaży nie jest zakupem do karty',()=>{const s=base();s.invoices[0].kind='sale';assert.throws(()=>assetFacts(card(),s));});
 test('48 miesięcy po 250 zł uzgadnia 12000 zł',()=>{const rows=schedule(card(),base());assert.equal(rows.length,48);assert.equal(rows[0].amount_cents,25000);assert.equal(rows.reduce((t,x)=>t+x.amount_cents,0),1200000);assert.equal(rows.at(-1).carrying_cents,0);});
-test('Podział groszy nie pozostawia zgubionej końcówki',()=>{const s=base();Object.assign(s.invoices[0],{net_cents:100000,tax_cents:0,gross_cents:100000});const rows=schedule({...card(),months:3},s);assert.deepEqual(rows.map(x=>x.amount_cents),[33333,33334,33333]);});
+test('Podział groszy nie pozostawia zgubionej końcówki',()=>{const s=base();Object.assign(s.invoices[0],{net_cents:100000,tax_cents:0,gross_cents:100000,lines:[{label:'Urządzenie',qty_milli:1000,unit_cents:100000,tax_code:'0'}]});const rows=schedule({...card(),months:3},s);assert.deepEqual(rows.map(x=>x.amount_cents),[33333,33334,33333]);});
 test('Wartość końcowa nie jest amortyzowana',()=>{const rows=schedule({...card(),residual_cents:240000},base());assert.equal(rows[0].amount_cents,20000);assert.equal(rows.at(-1).carrying_cents,240000);});
 test('Zakres końca planu nie wychodzi poza 2100',()=>assert.throws(()=>normalizeAsset({...card(),start_month:'2100-12',months:2},base())));
 test('Pola nieznane i liczbowe identyfikatory są odrzucane',()=>{assert.throws(()=>normalizeAsset({...card(),name:123},base()));assert.throws(()=>normalizeAsset({...card(),unexpected:true},base()));});
@@ -127,4 +127,23 @@ test('Sprzedaż majątku: jedna sztuka oraz pełny numer inwentarzowy, nie prefi
 test('Sprzedaż majątku: zgodny dekret przychodu w innym dniu nie potwierdza sprzedaży',()=>{
  const s=saleInvoiceReady();s.journals.find(j=>j.id==='SALE1').date='2026-12-01';
  assert.throws(()=>planSale(s,'A1','S1','2026-11-30','AS1'),/zaksięguj/);
+});
+
+test('S05: zakup majątku wymaga zgodności kwot nagłówka z pozycjami',()=>{
+ const s=base();s.invoices[0].lines[0].unit_cents++;
+ assert.throws(()=>planAcquisition(s,card(),'J1'),/nie uzgadniają/);
+ assert.equal(planAcquisition(base(),card(),'J1').journal.lines[0].debit,1200000);
+});
+test('S05: nieprawidłowa data faktury lub dostawy nie jest dowodem nabycia',()=>{
+ for(const key of ['date','supply_date']){
+  const s=base();s.invoices[0][key]='2026-11-31';
+  assert.throws(()=>planAcquisition(s,card(),'J1'),/data/i);
+ }
+ assert.equal(planAcquisition(base(),card(),'J1').journal.date,'2026-11-02');
+});
+test('S05: dodatkowy aktywny zwykły dekret tej samej faktury nie przechodzi kontroli kartoteki',()=>{
+ const s=activated(),t=copy(s);t.journals.push({id:'OTHER',status:'posted',date:'2026-11-02',source_type:'invoice',source_id:'I1',lines:t.journals[0].lines});
+ assert.throws(()=>validateAssets(t,s),/więcej niż jeden aktywny dekret/);
+ assert.throws(()=>planDepreciation(t,'A1','D1'),/więcej niż jeden aktywny dekret/);
+ const back=reverse(t,'OTHER','REV');assert.equal(planDepreciation(back,'A1','D1').journal.asset_period,'2026-11');
 });
