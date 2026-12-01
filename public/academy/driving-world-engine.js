@@ -307,6 +307,71 @@ function worldEngine(){
  function npcPoint(n){const r=roads[n.road];return lane(r,n.dir,n.d,Number.isFinite(n.lateral)?n.lateral:defaultOffset(r,n));}
  function localActors(g){const l=locate(g.x,g.y,g.a);return [...g.traffic.map(n=>({...npcPoint(n),n,id:n.id,kind:n.kind||"car",road:n.road,dir:n.dir,v:n.v,a:direct(roads[n.road],n.dir).a})),...(l?[{x:g.x,y:g.y,id:"player",kind:"player",road:l.r.id,dir:l.dir,v:Math.max(0,g.v),a:g.a}]:[])];}
  function relative(r,dir,p,q){const dx=q.x-p.x,dy=q.y-p.y;return {ahead:(dx*r.dx+dy*r.dy)*dir,side:(-dx*r.dy+dy*r.dx)*dir};}
+ // The authored junction model distinguishes an arriving vehicle from one
+ // already leaving. Rules apply to the approach, not simply proximity.
+ function junctionApproach(o,node){
+  const r=roads[o.road];if(!r||![1,-1].includes(o.dir))return null;
+  const q=direct(r,o.dir);if(q.to!==node)return null;
+  const u=projection(r,o.x,o.y).u,d=q.dir===1?r.len-u:u;
+  return {r,q,d,kind:rule(r,q.dir),v:Math.max(0,o.v||0)};
+ }
+ function straightExit(r,dir){
+  const q=direct(r,dir);
+  return q.to.edges.flatMap(x=>x===r?[]:x.A===q.to?[direct(x,1)]:!x.oneway?[direct(x,-1)]:[])
+   .filter(x=>!x.r.feature.closed&&!x.r.station&&!x.r.feature.parking&&Math.abs(ang(x.a-q.a))<.30)
+   .sort((a,b)=>Math.abs(ang(a.a-q.a))-Math.abs(ang(b.a-q.a)))[0]||null;
+ }
+ function junctionReason(r,dir,d,v,actors,id,exit=straightExit(r,dir),length=4.5,now=0){
+  const q=direct(r,dir),node=q.to,kind=rule(r,dir),left=r.len-d;
+  if(!node.type||left>85||left<0||r.station||r.ramp||r.motorway||r.expressway)return null;
+  const others=actors.filter(o=>o.id!==id);
+  // Art. 25 ust. 4 pkt 1: do not enter if the exit cannot hold the vehicle.
+  if(exit&&others.some(o=>{
+   if(o.road!==exit.r.id||o.dir!==exit.dir)return false;
+   const u=projection(exit.r,o.x,o.y).u,along=exit.dir===1?u:exit.r.len-u;
+   return along<length+actorLength(o.n||o)/2+5&&Math.abs(o.v||0)<2;
+  }))return "queue";
+  const eta=Math.max(0,left-6)/Math.max(v,2.5);
+  for(const o of others){
+   if(o.road===r.id)continue;
+   const ap=junctionApproach(o,node);
+   if(!ap)continue;
+   // A vehicle already inside the junction must be allowed to clear it.
+   if(ap.d<4.5)return "occupied";
+   if(ap.v<.35||ap.d>Math.max(16,ap.v*3.5+6))continue;
+   const otherEta=Math.max(0,ap.d-6)/Math.max(ap.v,1);
+   if(otherEta>eta+3.2||eta>otherEta+4.0)continue;
+   if(kind==="light"){
+    if(light(node,now,ap.r)!=="green")continue;
+    // Opposing traffic on green: assess left turns only where intent is known.
+    if(exit&&Math.abs(ang(ap.q.a-q.a))>2.7&&ang(exit.a-q.a)<-.45)return "oncoming";
+    continue;
+   }
+   if(node.type==="roundabout"&&kind==="yield"&&ap.r.feature.roundabout)return "priority";
+   if(node.type==="stop"||node.type==="yield"){
+    if((kind==="stop"||kind==="yield")&&ap.kind===null)return "priority";
+    if(kind!==ap.kind)continue;
+   }
+   // Canvas coordinates: an incoming heading from the right has a negative
+   // cross product with our travel direction. Opposing traffic is not "right".
+   const angle=ang(ap.q.a-q.a);
+   if(angle<-.45&&angle>-2.7&&(kind==="equal"||kind===ap.kind&&["stop","yield"].includes(node.type)))return "right";
+   if(exit&&Math.abs(angle)>2.7){
+    if(ang(exit.a-q.a)<-.45)return "oncoming";
+   }
+  }
+  return null;
+ }
+ function plannedExit(n,q,now){
+  if(n.kind==="bus"){const route=busRoutes[n.route];if(route){const e=route.legs[(n.routeIndex+1)%route.legs.length];return direct(roads[e.road],e.dir);}}
+  const cached=q.to.edges.find(r=>r.id===n.nextRoad);
+  if(cached){const d=cached.A===q.to?1:-1;if(d===1||!cached.oneway)return direct(cached,d);}
+  const opts=q.to.edges.flatMap(x=>x===q.r?[]:x.A===q.to?[direct(x,1)]:!x.oneway?[direct(x,-1)]:[])
+   .filter(x=>!x.r.station&&!x.r.feature.closed&&!x.r.feature.parking&&(n.kind!=="cycle"||!x.r.motorway&&!x.r.expressway&&!x.r.ramp))
+   .sort((a,b)=>Math.abs(ang(a.a-q.a))-Math.abs(ang(b.a-q.a)));
+  const next=opts.length?opts[(q.r.id+Math.floor(now/17))%7===0&&opts.length>1?1:0]:null;
+  n.nextRoad=next?.r.id??null;return next;
+ }
  function passZone(r,dir,d){
   if(r.station||r.ramp||r.feature.roundabout||r.feature.bridge||r.feature.underpass||r.feature.narrow||r.feature.school||r.feature.works||r.feature.parking)return false;
   if(r.oneway&&!(r.motorway||r.expressway))return false;
@@ -351,11 +416,13 @@ function worldEngine(){
    if(!Number.isFinite(n.lateral))n.lateral=normal;
    const limit=R.speedLimit(r.tag,vehicle(def))||50;let target=(n.kind==="cycle"?19:n.kind==="bus"?32:n.kind==="pirate"?limit+18:Math.min(limit,r.motorway?105:r.expressway?95:r.ramp?45:r.urban?42:72))/3.6;
    if(n.kind==="cycle")target=Math.min(target,6.1);
-   const red=kind==="light"&&light(q.to,now,r)!=="green"&&!n.reckless,wait=(kind==="stop"||kind==="yield"||kind==="equal")&&n.wait<.9&&!n.reckless;
-   if(left<35&&(red||wait))target=Math.min(target,Math.sqrt(Math.max(0,6*(left-6))));
-   if(wait&&!red&&left<=6.5&&n.v<.2)n.wait+=dt;
-   const conflict=kind&&kind!=="light"&&!n.reckless&&actors.some(o=>o.id!==n.id&&o.road!==r.id&&o.v>1&&Math.hypot(o.x-q.to.x,o.y-q.to.y)<10);
-   if(conflict&&left<35)target=Math.min(target,Math.sqrt(Math.max(0,6*(left-6))));
+   const red=kind==="light"&&light(q.to,now,r)!=="green"&&!n.reckless,wait=kind==="stop"&&(n.wait||0)<.9&&!n.reckless;
+   const exit=left<85?plannedExit(n,q,now):null;
+   const junction=left<85?junctionReason(r,n.dir,n.d,n.v,actors,n.id,exit,actorLength(n),now):null;
+   // Even a reckless driver will brake for a blocked exit or occupied junction.
+   const conflict=junction&&(!n.reckless||junction==="queue"||junction==="occupied");
+   if(left<85&&(red||wait||conflict))target=Math.min(target,Math.sqrt(Math.max(0,6*(left-6))));
+   if(wait&&!red&&left<=6.5&&n.v<.2)n.wait=(n.wait||0)+dt;
    for(const c of tramCrossings.filter(c=>c.road===r.id)){
     const dist=(n.dir===1?c.u:r.len-c.u)-n.d;
     if(dist>0&&dist<55&&trams.some(t=>t.line===c.line&&Math.abs(t.y-c.y)<18+t.v*2))target=Math.min(target,Math.sqrt(Math.max(0,6*(dist-7))));
@@ -374,14 +441,14 @@ function worldEngine(){
    // Drivers may change lane and overtake; cautious drivers require a clear view and space.
    if(n.kind!=="bus"&&n.kind!=="cycle"){
     const candidate=actors.filter(o=>o.id!==n.id&&o.road===r.id&&o.dir===n.dir&&(()=>{const rel=relative(r,n.dir,p,o);return rel.ahead>8&&rel.ahead<55&&Math.abs(projection(r,o.x,o.y).side*n.dir-normal)<r.width*.55&&o.v+1.7<target;})()).sort((a,b)=>relative(r,n.dir,p,a).ahead-relative(r,n.dir,p,b).ahead)[0];
-    if(!n.pass&&candidate&&passZone(r,n.dir,n.d)&&clearLeft(r,n.dir,p,actors,n.id,Math.max(95,target*6))){
+    if(!n.pass&&!red&&!wait&&!conflict&&candidate&&passZone(r,n.dir,n.d)&&clearLeft(r,n.dir,p,actors,n.id,Math.max(95,target*6))){
      n.pass={id:candidate.id,age:0};n.signal=-1;
     }
     if(n.pass){
      n.pass.age+=dt;const o=actors.find(o=>o.id===n.pass.id),rel=o?relative(r,n.dir,p,o):null;
-     if(!passZone(r,n.dir,n.d)||n.pass.age>18||!o||o.road!==r.id||rel.ahead< -10)n.pass.returning=true;
+     if(red||wait||conflict||!passZone(r,n.dir,n.d)||n.pass.age>18||!o||o.road!==r.id||rel.ahead< -10)n.pass.returning=true;
      if(n.pass.returning){n.signal=1;desired=normal;if(Math.abs(n.lateral-normal)<.12){n.pass=null;n.signal=0;}}
-     else{desired=-r.width*.25;target=Math.max(target,Math.min((limit+(n.kind==="pirate"?18:0))/3.6,(o?.v||0)+4));}
+     else{desired=-r.width*.25;/* Never override a red light, queue or pedestrian braking cap. */}
     }
    }
    const lateralStep=(n.kind==="bus"?1.1:1.65)*dt;n.lateral+=clamp(desired-n.lateral,-lateralStep,lateralStep);
@@ -392,8 +459,7 @@ function worldEngine(){
    n.v=target>n.v?Math.min(target,n.v+(n.kind==="cycle"?.8:n.kind==="bus"?.95:1.6)*dt):Math.max(target,n.v-4.8*dt);
    if(!atBus)n.d+=n.v*dt;
    if(n.d>=r.len){
-    let next=null;if(busRoute){n.routeIndex=(n.routeIndex+1)%busRoute.legs.length;const e=busRoute.legs[n.routeIndex];next=direct(roads[e.road],e.dir);}
-    else{const opts=q.to.edges.flatMap(x=>x===r?[]:x.A===q.to?[direct(x,1)]:!x.oneway?[direct(x,-1)]:[]).filter(x=>!x.r.station&&!x.r.feature.closed&&!x.r.feature.parking&&(n.kind!=="cycle"||!x.r.motorway&&!x.r.expressway&&!x.r.ramp)).sort((a,b)=>Math.abs(ang(a.a-q.a))-Math.abs(ang(b.a-q.a)));if(opts.length)next=opts[(r.id+(Math.floor(now/17)))%7===0&&opts.length>1?1:0];}
+    const next=plannedExit(n,q,now);if(busRoute&&next)n.routeIndex=(n.routeIndex+1)%busRoute.legs.length;n.nextRoad=null;
     if(next){n.road=next.r.id;n.dir=next.dir;n.d=0;n.wait=0;n.served=false;n.dwell=0;n.pass=null;n.signal=0;n.lateral=defaultOffset(next.r,n);}
     else if(!r.oneway){n.dir=-n.dir;n.d=0;n.wait=0;n.pass=null;n.signal=0;n.lateral=defaultOffset(r,n);}else{n.d=r.len;n.v=0;}
    }
@@ -439,14 +505,20 @@ function worldEngine(){
    R.assess(g,kmh,limit,dt);
    playerPass(g,cur,dt);
    const kind=rule(r,dir),key=r.id+":"+dir;
-   if(kind&&left<24&&left>0){
+   const playerExit=g.signal===0?straightExit(r,dir):null;
+   const junction=withTraffic&&left<32&&left>0?junctionReason(r,dir,r.len-left,Math.abs(g.v),localActors(g),"player",playerExit,4.5,g.worldT):null;
+   if(junction==="queue")g.passWarning="Nie wjeżdżaj na skrzyżowanie — brak miejsca za nim.";
+   else if(junction==="right")g.passWarning="Skrzyżowanie: pojazd nadjeżdża z prawej strony.";
+   else if(junction==="priority")g.passWarning="Ustąp pojazdowi na drodze z pierwszeństwem.";
+   if(q.to.type&&left<24&&left>0){
     if(g.approach?.key!==key)g.approach={key,stopped:false,checked:false};
     if(Math.abs(g.v)<.12&&left>=5&&left<=15)g.approach.stopped=true;
     const previous=old?.r===r?(dir===1?r.len-old.u:old.u):left;
     if(left<6&&previous>=6&&!g.approach.checked){g.approach.checked=true;
      if(kind==="stop"&&!g.approach.stopped)fault(g,20,"Brak zatrzymania przed STOP");
      if(kind==="light"&&["red","redyellow"].includes(light(q.to,g.worldT,r)))fault(g,30,"Wjazd na czerwonym świetle");
-     if(kind!=="light"&&g.traffic.some(n=>{const p=npcPoint(n),nr=roads[n.road];return nr!==r&&Math.hypot(p.x-q.to.x,p.y-q.to.y)<12&&n.v>1;}))fault(g,25,"Nieustąpienie pierwszeństwa w strefie konfliktu");
+     if(junction==="queue")fault(g,20,"Wjazd na skrzyżowanie bez miejsca do dalszej jazdy (art. 25 ust. 4 pkt 1 PoRD)");
+     else if(junction==="right"||junction==="priority")fault(g,25,junction==="right"?"Nieustąpienie pierwszeństwa pojazdowi z prawej strony (art. 25 PoRD)":"Nieustąpienie pierwszeństwa na skrzyżowaniu");
     }
    }else g.approach=null;
    if(old&&old.r!==r&&!r.station&&!old.r.station){const diff=ang(q.a-direct(old.r,old.dir).a);if(Math.abs(diff)>.65&&Math.abs(diff)<2.7&&g.turnNode!==q.from.id){g.turnNode=q.from.id;if(g.signal!==Math.sign(diff)||g.t-g.signalAt<.6)fault(g,5,"Brak odpowiednio wczesnego kierunkowskazu");}}
@@ -481,7 +553,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth};
+ return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
