@@ -3182,3 +3182,42 @@ test('S06: a malformed duplicate CSV row cannot leave a valid-looking partial im
  }
  assert.equal(parseBankCSV(head+valid+ok).rows.length,2);
 });
+
+test('S02: D04 independently requires materials clearing rather than service expense',()=>{
+ const {manifest,state,purchase}=chainedSourcesFixture();
+ assert.ok(purchase(state));
+ const bad=JSON.parse(JSON.stringify(manifest));
+ const lines=bad.journal_practice_v1.entries.D04.lines;
+ lines[0].account='400';
+ const changed=withJournalAttempt(state,bad,'D04',lines);
+ assert.throws(()=>withScenarioInvoicePosting(withScenarioInvoiceLink(changed,bad,'D04','CH-MATERIALS'),bad,'D04'),/D04/);
+});
+test('S03: D13 cannot contain unrelated balanced expense and payable entries',()=>{
+ const {manifest,state}=completionInvoiceFixture();
+ assert.ok(withScenarioInvoicePosting(state,manifest,'D13'));
+ const bad=JSON.parse(JSON.stringify(manifest));
+ const lines=bad.journal_practice_v1.entries.D13.lines;
+ lines.push({account:'400',debit_cents:100,credit_cents:0},{account:'202',debit_cents:0,credit_cents:100});
+ const changed=withJournalAttempt(state,bad,'D13',lines);
+ assert.throws(()=>withScenarioInvoicePosting(changed,bad,'D13'),/zaliczkę D11/);
+});
+test('S04: correction lookup does not crash on an unrelated missing invoice row',()=>{
+ const {manifest,state}=correctionIntegrityFixture();
+ const posted=withScenarioCorrectionJournal({...state,invoices:[null,...state.invoices]},manifest,'D02');
+ assert.equal(inspectScenarioCorrectionBridge(posted,manifest,'2026-01').passed,true);
+});
+test('S05: D28 depreciation must agree with the document amount as well as acquisition value',()=>{
+ const {manifest,state,acquire,record,status}=chainedSourcesFixture();
+ assert.equal(status(record(acquire(state),'D28'),'D28'),'recorded_journal');
+ const bad=JSON.parse(JSON.stringify(manifest));
+ bad.documents.find(d=>d.id==='D28').amount_pln=11;
+ assert.throws(()=>withOtherSourceRecord(acquire(state),bad,'D28'),/D28/);
+});
+test('S06: wrong column count cannot conceal a duplicate bank identifier',()=>{
+ const header='id;data;kwota;opis\n',valid='X;2026-01-01;10,00;A\n',bad='X;2026-01-01;10,00;A;EXTRA\n',ok='Y;2026-01-02;5,00;B\n';
+ for(const rows of [valid+bad+ok,bad+valid+ok]){
+  const result=parseBankCSV(header+rows);
+  assert.equal(result.rows.length,1);assert.equal(result.rows[0].id,'Y');
+ }
+ assert.equal(parseBankCSV(header+valid+ok).rows.length,2);
+});
