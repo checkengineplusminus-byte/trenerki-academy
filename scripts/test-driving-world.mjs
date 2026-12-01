@@ -169,7 +169,13 @@ console.log("PASS: named road GPS, vehicle restrictions, normal village lanes, d
  const alpha=E.headlightAlpha;
  assert.equal(alpha(0,0),0);assert.equal(alpha(1,0),0);assert.equal(alpha(.45,1),0);assert.equal(alpha(.45,-1),0);
  assert.ok(alpha(.15,0)>alpha(.5,0)&&alpha(.5,0)>alpha(.9,0)&&alpha(.9,0)>0);
- assert.ok(alpha(.4,0)>alpha(.4,.2)&&alpha(.4,.2)>alpha(.4,.5));assert.equal(alpha(.4,.2),alpha(.4,-.2));
+ assert.ok(alpha(.4,.2)>alpha(.4,-.2));assert.ok(alpha(.4,.2)>alpha(.4,.5));assert.equal(alpha(.4,-.4),0);
+ const beam=E.lowBeamGeometry(true);
+ for(const a of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+  const f=Math.cos(a),s=Math.sin(a),at=(d,l)=>E.beamAt(0,0,a,d*f-l*s,d*s+l*f,beam);
+  for(const d of [12,20,35,48]){assert.ok(at(d,.6)>at(d,-.6));assert.ok(at(d,.6)>0);assert.equal(at(d,-3.6),0);assert.equal(at(d,5.5),0);}
+  assert.equal(at(-2,0),0);assert.equal(at(60,0),0);
+ }
  for(let i=1;i<99;i++)assert.ok(Math.abs(alpha(i/100,0)-alpha((i+1)/100,0))<.16);
  assert.ok(E.renderPixelRatio(1920,1080,2,0)<E.renderPixelRatio(1920,1080,2,1));
  assert.ok(E.renderPixelRatio(1920,1080,2,1)<E.renderPixelRatio(1920,1080,2,2));
@@ -177,7 +183,27 @@ console.log("PASS: named road GPS, vehicle restrictions, normal village lanes, d
  const p=E.fresh(B),a=E.roadsNear(p.x,p.y,30),ids=a.map(r=>r.id).join(",");a.pop();
  assert.equal(E.roadsNear(p.x,p.y,30).map(r=>r.id).join(","),ids,"cached spatial query cannot be mutated by caller");
 }
-console.log("PASS: continuous soft light falloff, visual pixel budget and immutable spatial cache results.");
+console.log("PASS: asymmetrical dipped-beam falloff and visual pixel budget.");
+// Roadside objects are deterministic, local and respect direction/road class.
+{
+ const rural=E.roads.find(r=>E.guideSpacing(r)===100&&!r.oneway&&r.len>500&&!r.waterCrossings?.length);
+ assert.ok(rural);assert.equal(E.roadLit(rural),false);
+ const u=rural.len*.5,p=E.lane(rural,1,u,0),a=E.roadsideNear(p.x,p.y,220),b=E.roadsideNear(p.x+1,p.y,220);
+ const posts=a.posts.filter(o=>o.road===rural.id&&o.side===1).sort((a,b)=>a.u-b.u);
+ assert.ok(posts.length>=3);assert.ok(posts.every(o=>o.spacing===100&&Math.abs(Math.abs(E.projection(rural,o.x,o.y).side)-rural.width/2-.65)<.001));
+ for(let i=1;i<posts.length;i++)assert.ok(posts[i].u-posts[i-1].u<=100.00001&&posts[i].u-posts[i-1].u>70);
+ assert.ok(posts.slice(1,-1).every(o=>b.posts.some(q=>q.id===o.id&&q.x===o.x&&q.y===o.y)));
+ assert.ok(!a.lamps.some(o=>o.road===rural.id));
+ const post=posts[1],before=E.lane(rural,1,post.u-20,0),after=E.lane(rural,1,post.u+20,0);
+ assert.equal(E.guideReflectorColor(post,before.x,before.y,rural.a),"red");assert.equal(E.guideReflectorColor(post,after.x,after.y,rural.a+Math.PI),"white");
+ const other=a.posts.find(o=>o.road===rural.id&&o.side===-1&&o.u===post.u);assert.ok(other);assert.equal(E.guideReflectorColor(other,before.x,before.y,rural.a),"white");assert.equal(E.guideReflectorColor(other,after.x,after.y,rural.a+Math.PI),"red");
+ const beam=E.lowBeamGeometry(true),driver=E.lane(rural,1,post.u-25);assert.ok(E.reflectorLight(driver.x,driver.y,rural.a,post,beam)>0);assert.equal(E.reflectorLight(driver.x,driver.y,rural.a+Math.PI,post,beam),0);
+ const lit=E.roads.find(r=>E.roadLit(r)&&r.len>100),dark=E.roads.find(r=>r.urban&&!r.feature.parking&&!r.feature.closed&&!E.roadLit(r)&&r.len>70);
+ assert.ok(lit&&dark);const q=E.lane(lit,1,lit.len*.5,0),lamp=E.roadsideNear(q.x,q.y,180).lamps.find(o=>o.road===lit.id);assert.ok(lamp&&lamp.height===7);
+ assert.ok(!E.roadsideNear(dark.A.x,dark.A.y,180).lamps.some(o=>o.road===dark.id));
+ const bend=E.roads.find(r=>E.guideSpacing(r)===50);assert.ok(bend);
+}
+console.log("PASS: fixed streetlights, deliberately dark streets, local U-1-style posts, 100 m spacing and direction-dependent reflectors.");
 const wrong=E.fresh(B);wrong.x=13997.75;wrong.v=4;for(let i=0;i<40;i++)E.step(wrong,{gas:true},.025,false);assert.ok(wrong.events.some(e=>e.msg.includes("lewym pasem")));
 const traffic=E.fresh(B);for(let i=0;i<120;i++)E.step(traffic,{},.025,true);assert.ok(traffic.traffic.length>0);assert.ok(traffic.traffic.some(n=>n.v>0));
 const st=E.stations[0],f=E.fresh(B);f.x=st.x;f.y=st.y;f.a=-Math.PI/2;f.fuel=10;assert.ok(E.atStation(f));assert.ok(E.refuel(f));assert.equal(f.fuel,50);assert.equal(f.gameLost,10);assert.ok(!E.refuel(f));
@@ -773,6 +799,8 @@ assert.ok(textureCount>=2&&canvasStats.images>images,"night draws cached soft sp
 const beam=canvasStats.textures.find(t=>t.width===160&&t.height===96);assert.ok(beam);
 for(const [x,y] of [[0,48],[159,48],[80,0],[80,95]])assert.equal(beam.data[(y*beam.width+x)*4+3],0);
 assert.ok(beam.data[(48*beam.width+24)*4+3]>beam.data[(48*beam.width+130)*4+3]);
+ const sample=(t,l)=>beam.data[(Math.round((l+1)*.5*(beam.height-1))*beam.width+Math.round(t*(beam.width-1)))*4+3];
+ assert.ok(sample(.4,.2)>sample(.4,-.2));assert.equal(sample(.4,-.7),0);assert.equal(sample(.4,.98),0);
 assert.ok(actorClockChecks>=6);assert.equal(doc.getElementById("map-state").hidden,true);assert.ok(doc.getElementById("fps").textContent.includes("FPS"));
 E.daylight=oldDaylight;E.tramsNear=oldTrams;E.walkersNear=oldWalkers;
 console.log("PASS: soft light texture reuse, real time for visual actors, FPS display, account handshake, save and one-time share bonus.");

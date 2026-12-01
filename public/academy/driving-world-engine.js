@@ -22,11 +22,19 @@ function drivingOverview(x,y,w,h,zoom=1,size=100000){
  return {scale:k,cx,cy,left:cx-hx,right:cx+hx,top:cy-hy,bottom:cy+hy,project:(px,py)=>[w/2+(px-cx)*k,h/2+(py-cy)*k],unproject:(px,py)=>[cx+(px-w/2)/k,cy+(py-h/2)/k]};
 }
 // Pure, continuous falloff for reusable light sprites: t=distance, lateral=-1..1.
+// Right-hand-traffic dipped-beam approximation, in ground-plane metres.
+// Negative lateral is the driver's left; the near centreline side fades sooner.
 function headlightAlpha(t,lateral){
- if(t<=0||t>=1||Math.abs(lateral)>=1)return 0;
+ if(!Number.isFinite(t)||!Number.isFinite(lateral)||t<=0||t>=1||Math.abs(lateral)>=1)return 0;
  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
- const width=.13+.79*Math.sqrt(t),r=Math.abs(lateral)/width;
- return smooth(t/.07)*(1-smooth((r-.12)/.88))*Math.pow(1-t,1.65)*.76;
+ const spread=Math.sqrt(t),left=.16+.19*spread,right=.25+.65*spread,centre=.045+.16*t;
+ const edge=lateral<centre?(lateral+left)/(centre+left):(right-lateral)/(right-centre);
+ return smooth(t/.065)*smooth(edge)*Math.pow(1-t,1.6)*.78;
+}
+function lowBeamGeometry(player=true,length=4.6){return {front:Math.max(.4,length*.5-.15),range:player?54:43,radius:player?5.2:4.8};}
+function beamAt(x,y,a,tx,ty,beam){
+ const dx=tx-x,dy=ty-y,f=Math.cos(a),s=Math.sin(a);
+ return headlightAlpha((dx*f+dy*s-beam.front)/beam.range,(-dx*s+dy*f)/beam.radius);
 }
 function renderPixelRatio(w,h,device,quality=1){
  const limit=quality>=2?1.25e6:quality===1?8e5:3.8e5;
@@ -516,6 +524,62 @@ function worldEngine(){
    best={road:r.id,u:p.u,x:r.A.x+r.dx*p.u,y:r.A.y+r.dy*p.u,label:st?"Stacja paliw "+st.n:r.name,station:st?.n??null,gap:p.dist};
   }
   return best;
+ }
+ // Stable locally generated roadside furniture; never allocate every post in the world.
+ function roadLit(r){
+  if(r.feature.closed||r.station||r.ramp||r.motorway||r.expressway||r.feature.bypass||r.len<18)return false;
+  if(r.feature.airport)return true;
+  if(!r.urban||r.feature.parking&&!r.feature.siteAisle)return false;
+  if(r.feature.village!==undefined){return !!r.feature.siteDestination||r.id%3===0;}
+  if(r.name.startsWith("Droga ")||r.feature.siteAisle)return true;
+  let seed=0;for(const c of r.name)seed=(seed*31+c.charCodeAt(0))>>>0;
+  return seed%5!==0;
+ }
+ function guideSpacing(r){
+  if(r.urban||r.station||r.ramp||r.feature.parking||r.feature.closed||r.feature.roundabout||r.len<24)return 0;
+  // The graph represents bends by chords. Denser training posts on the curved
+  // forest/bypass routes, rather than claiming a precise geometric curve radius.
+  return r.feature.wildlife||r.feature.bypass?50:100;
+ }
+ function roadsideNear(x,y,radius=180){
+  if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(radius)||radius<=0)return {lamps:[],posts:[]};
+  const lamps=[],posts=[],limit=Math.min(450,radius),range=limit+15;
+  // Enumerate only the relevant interval of each candidate segment.
+  function samples(r,u,spacing,visit){
+   const n=Math.ceil(r.len/spacing),step=r.len/n;
+   const lo=Math.max(0,Math.ceil((u-range)/step-.5)),hi=Math.min(n-1,Math.floor((u+range)/step-.5));
+   for(let i=lo;i<=hi;i++){const d=(i+.5)*step;if(d>=8&&r.len-d>=8)visit(d,i);}
+  }
+  for(const r of roadsNear(x,y,range)){
+   const p=projection(r,x,y);if(p.dist>range+r.width)continue;
+   if(roadLit(r))samples(r,p.u,36,(u,i)=>{
+    const side=(i+r.id)%2?1:-1,base=lane(r,1,u,side*(r.width/2+1.35)),head=lane(r,1,u,side*Math.max(0,r.width/2-.7));
+    if(Math.hypot(base.x-x,base.y-y)>range||landAt(base.x,base.y)==="water")return;
+    lamps.push({id:"lamp-"+r.id+"-"+i,road:r.id,u,side,...base,hx:head.x,hy:head.y,height:7});
+   });
+   const spacing=guideSpacing(r);if(spacing)samples(r,p.u,spacing,(u,i)=>{
+    for(const side of [-1,1]){
+     const point=lane(r,1,u,side*(r.width/2+.65)),bridge=r.waterCrossings?.some(b=>u>=b.start&&u<=b.end);
+     if(Math.hypot(point.x-x,point.y-y)>range||!bridge&&landAt(point.x,point.y)==="water")continue;
+     posts.push({id:"post-"+r.id+"-"+i+"-"+side,road:r.id,u,side,...point,height:bridge?1.15:1,barrier:!!bridge,spacing});
+    }
+   });
+  }
+  return {lamps,posts};
+ }
+ function guideReflectorColor(post,x,y,a=0){
+  const r=roads[post.road];if(!r)return "white";
+  const approach=(post.x-x)*r.dx+(post.y-y)*r.dy;
+  const dir=r.oneway?1:Math.abs(approach)>.05?Math.sign(approach):Math.cos(a-r.a)>=0?1:-1;
+  return post.side*dir>0?"red":"white";
+ }
+ function reflectorLight(x,y,a,post,beam){
+  const dx=post.x-x,dy=post.y-y,f=Math.cos(a),s=Math.sin(a),ahead=dx*f+dy*s,lateral=Math.abs(-dx*s+dy*f);
+  if(ahead<=0||ahead>=105||lateral>7.5)return 0;
+  // Weak off-axis retroreflection is separate from the projected ground beam.
+  const direct=beamAt(x,y,a,post.x,post.y,beam);
+  const spill=.18*Math.max(0,1-ahead/105)*Math.max(0,1-lateral/7.5);
+  return Math.min(1,direct*1.25+spill);
  }
  function gpsSiteTarget(id,index=def){
   const s=urbanSites.find(s=>s.id===id);if(!s)return null;
@@ -1342,7 +1406,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,drivingOverview,headlightAlpha,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,drivingOverview,headlightAlpha,lowBeamGeometry,beamAt,roadLit,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
