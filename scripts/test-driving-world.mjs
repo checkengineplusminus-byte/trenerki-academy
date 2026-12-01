@@ -1248,3 +1248,26 @@ console.log("PASS: document-level contact release, cancellation, map input isola
  assert.ok(html.includes("top:25px;left:50%")&&html.includes(".gps-arrow{width:28px;height:28px;flex-basis:28px}"));
 }
 console.log("PASS: reproduced straight-drive complaint at the real spawn and adjacent lane offsets; compact mobile GPS.");
+
+{
+ const category=doc.getElementById("category");category.value="B";category.onchange();
+ const samples=[],original=E.step;E.step=(g,k,dt,...rest)=>{samples.push({...k});return original(g,k,dt,...rest);};
+ const brake=controls.find(b=>b.dataset.key==="brake");
+ documentHandlers.keydown(key("KeyW"));documentHandlers.keydown(key("KeyA"));
+ nextFrame(4010);assert.ok(samples.some(k=>k.gas&&k.left));documentHandlers.keyup(key("KeyA"));
+ samples.length=0;pointer(brake,"pointerdown",311);pointer(brake,"pointerup",311);pointer(brake,"lostpointercapture",311);
+ nextFrame(4050);nextFrame(4090);
+ assert.equal(samples.filter(k=>k.brake).length,1,"short service brake reaches exactly one step");assert.ok(samples.every(k=>k.gas),"brake must not release accelerator");
+ samples.length=0;documentHandlers.keydown(key("KeyB"));documentHandlers.keyup(key("KeyB"));nextFrame(4130);nextFrame(4170);
+ assert.equal(samples.filter(k=>k.brake).length,1,"short keyboard service brake reaches one step");
+ samples.length=0;pointer(hb,"pointerdown",312);pointer(hb,"pointerup",312);nextFrame(4210);nextFrame(4250);
+ assert.equal(samples.filter(k=>k.handbrake).length,1,"short hard brake reaches one step");
+ samples.length=0;pointer(brake,"pointerdown",313);documentHandlers.pointercancel({pointerId:313});nextFrame(4290);
+ assert.ok(samples.length&&samples.every(k=>!k.brake),"cancelled brake must not be queued");
+ samples.length=0;let prevented=false;documentHandlers.keydown({...key("KeyB"),ctrlKey:true,preventDefault(){prevented=true;}});nextFrame(4330);
+ assert.ok(!prevented&&samples.every(k=>!k.brake),"browser shortcuts remain available");
+ documentHandlers.keyup(key("KeyW"));E.step=original;
+ const g=E.fresh(B);g.v=50/3.6;g.gasManual=true;g.gasReady=true;g.gasLimit=50;g.gasHeld=true;
+ const v=g.v;E.step(g,{gas:true,brake:true},.025,false);assert.ok(g.v<v&&!g.gasManual&&!g.gasReady);
+}
+console.log("PASS: WASD, independent normal/hard brake taps, cancelled brake, browser shortcuts and limiter reactivation.");

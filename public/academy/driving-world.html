@@ -142,14 +142,14 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 <div id="police" class="tow" role="dialog" aria-modal="true" aria-labelledby="police-title" hidden><div><h2 id="police-title">Kontrola drogowa</h2><p id="police-details"></p><button id="police-release" disabled>Kontynuuj jazdę</button></div></div><div id="accident" class="tow" role="dialog" aria-modal="true" aria-labelledby="aid-title" hidden><div><h2 id="aid-title">Wypadek · pierwsza pomoc</h2><p id="aid-status"></p><p id="aid-question"></p><button id="aid-0" hidden></button><button id="aid-1" hidden></button><button id="aid-2" hidden></button><p id="aid-feedback" role="status" hidden></p><button id="aid-next" hidden>Następne pytanie</button><small>Symulacja szkoleniowa · w rzeczywistym zdarzeniu stosuj instrukcje 112.</small></div></div>
 <section id="settings-panel" class="mission-panel" hidden aria-label="Opcje gry"><div class="mission-header"><strong>Opcje gry</strong><button id="settings-close" aria-label="Zamknij opcje">×</button></div><button id="share" data-label="Udostępnij · +200 pkt" aria-label="Udostępnij · +200 pkt"></button><button id="sound" aria-label="Dźwięk syreny" aria-pressed="true" title="Włącz / wyłącz dźwięk syreny">🔊 Dźwięk</button></section><section id="mission-panel" class="mission-panel" hidden aria-label="Misje szkoleniowe"><div class="mission-header"><strong>Misje · Driving Academy</strong><button id="mission-close">×</button></div><select id="mission-select" aria-label="Wybierz misję"></select><p id="mission-task"></p><button id="mission-start" class="start">Rozpocznij misję</button><p id="mission-progress"></p><div id="mission-quiz" hidden><p id="mission-question"></p><button id="mission-a"></button><button id="mission-b"></button><button id="mission-c"></button></div><p id="mission-feedback"></p></section><div id="end" class="tow" hidden><div><div id="endart"></div><h2 id="endtitle"></h2><p id="endtext"></p><button id="endnew" class="start">Rozpocznij od nowa</button></div></div>
 </div>
-<div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
+<div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
-<div class="toast" id="hint" hidden>PC: ↑ gaz, ↓ cofanie, ←/→ kierowanie, puść gaz – hamulec, spacja – ręczny, M mapa, Z/X kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
+<div class="toast" id="hint" hidden>PC: strzałki lub WASD, B – hamulec, spacja – mocny hamulec, M – mapa, Z/X – kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
 <script src="./driving-world-engine.js?v=20261201-stable-approach-gps"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
- let steerTap=null;const contacts=new Map();
+ let steerTap=null;const brakeTaps=new Map(),contacts=new Map();
  let g=E.fresh(),running=false,ready=!embedded,restored=false,shared=false,sharing=false,zoom=1,last=0,carry=0,w=1,h=1,dpr=1,mode=matchMedia("(pointer:fine)").matches?"keyboard":"touch",saveAt=0,lastMessage="";
  let sunlight=E.daylight(),weather=E.weatherAt(),lightAt=0,oblique=true,cameraState=null,passed=[],lastSignLoc=null,signAt=-Infinity,signAhead=[];
  let soundOn=true,audio=null,siren=null,sirenGain=null,renderFailed=false;
@@ -315,7 +315,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  }
  syncCategory(E.defaultVehicle);
  function status(t){if(t!==lastMessage){$("status").textContent=t;lastMessage=t;}}
- function clearHeld(){held.clear();contacts.clear();steerTap=null;g.handbrake=false;g.braking=false;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;g.gasRepress=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
+ function clearHeld(){held.clear();contacts.clear();steerTap=null;brakeTaps.clear();g.handbrake=false;g.braking=false;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;g.gasRepress=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
  function setControls(disabled){for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.disabled=disabled;}
  function pause(){running=false;g.v=0;clearInterpolation();clearHeld();silence();if(!g.done)status("Naciśnij gaz, aby wznowić.");save();}
  let missionNavRetry=-Infinity,lastMissionResult="";
@@ -892,17 +892,17 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
    }ctx.stroke();
   }
  }
- const keymap={ArrowUp:"gas",ArrowDown:"reverse",ArrowLeft:"left",ArrowRight:"right",Space:"handbrake",KeyH:"handbrake",KeyZ:"sl",KeyX:"sr"};
+ const keymap={ArrowUp:"gas",KeyW:"gas",ArrowDown:"reverse",KeyS:"reverse",ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",KeyB:"brake",Space:"handbrake",KeyH:"handbrake",KeyZ:"sl",KeyX:"sr"};
  function input(k,id,m){if(!ready||g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"||overviewOpen||!$("mission-panel").hidden||!$("settings-panel").hidden)return false;mode=m;g.mode=m;
   if(k==="sl"||k==="sr"){E.signal(g,k==="sl"?-1:1);return true;}
   // Gas starts/resumes the journey. Other held controls are independent and may be pressed first.
-  if((k==="gas"||k==="reverse")&&!begin())return false;if(k==="gas"&&!Array.from(held.values()).includes("gas")&&g.gasReady)g.gasRepress=true;if((k==="left"||k==="right")&&!held.has(id))steerTap={key:k,id,remaining:3};held.set(id,k);return true;
+  if((k==="gas"||k==="reverse")&&!begin())return false;if(k==="gas"&&!Array.from(held.values()).includes("gas")&&g.gasReady)g.gasRepress=true;if((k==="left"||k==="right")&&!held.has(id))steerTap={key:k,id,remaining:3};if((k==="brake"||k==="handbrake")&&!held.has(id))brakeTaps.set(id,k);held.set(id,k);return true;
  }
- document.addEventListener("keydown",e=>{if(ready&&!e.repeat&&!["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName)){if(e.code==="KeyM"||e.code==="Escape"&&overviewOpen){e.preventDefault();setOverview(e.code==="KeyM"?!overviewOpen:false);return;}}if(!ready||!keymap[e.code]||["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName))return;e.preventDefault();if(!e.repeat)input(keymap[e.code],e.code,"keyboard");});
+ document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;if(ready&&!e.repeat&&!["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName)){if(e.code==="KeyM"||e.code==="Escape"&&overviewOpen){e.preventDefault();setOverview(e.code==="KeyM"?!overviewOpen:false);return;}}if(!ready||!keymap[e.code]||["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName))return;e.preventDefault();if(!e.repeat)input(keymap[e.code],e.code,"keyboard");});
  document.addEventListener("keyup",e=>held.delete(e.code));
  // Central contact ownership keeps releases outside the button, capture
  // failures and modal cancellation from leaving a pedal or steering held.
- function releaseContact(id,cancel=false){const b=contacts.get(id);contacts.delete(id);held.delete(id);if(cancel&&b&&steerTap?.id===id)steerTap=null;if(b&&![...contacts.values()].includes(b))b.classList.remove("pressed");}
+ function releaseContact(id,cancel=false){const b=contacts.get(id);contacts.delete(id);held.delete(id);if(cancel&&b){if(steerTap?.id===id)steerTap=null;brakeTaps.delete(id);}if(b&&![...contacts.values()].includes(b))b.classList.remove("pressed");}
  document.addEventListener("pointerup",e=>releaseContact("p"+e.pointerId),true);
  document.addEventListener("pointercancel",e=>releaseContact("p"+e.pointerId,true),true);
  document.addEventListener("touchend",e=>{for(const t of e.changedTouches||[])releaseContact("t"+t.identifier);},true);
@@ -958,7 +958,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
    carry+=elapsed;const heldKeys={};for(const k of held.values())heldKeys[k]=true;
    // Integer step count avoids floating-point threshold skips at 40/60/120 Hz.
    const steps=Math.min(8,Math.floor((carry+1e-9)/.025));
-   for(let i=0;i<steps;i++){const keys={...heldKeys};if(steerTap){if(!keys.left&&!keys.right)keys[steerTap.key]=true;if(--steerTap.remaining<=0)steerTap=null;}if(i===steps-1)sampleBeforeStep();E.step(g,keys,.025);rememberSigns();carry=Math.max(0,carry-.025);if(g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"){running=false;clearInterpolation();clearHeld();save();break;}}
+   for(let i=0;i<steps;i++){const keys={...heldKeys};for(const k of brakeTaps.values())keys[k]=true;brakeTaps.clear();if(steerTap){if(!keys.left&&!keys.right)keys[steerTap.key]=true;if(--steerTap.remaining<=0)steerTap=null;}if(i===steps-1)sampleBeforeStep();E.step(g,keys,.025);rememberSigns();carry=Math.max(0,carry-.025);if(g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"){running=false;clearInterpolation();clearHeld();save();break;}}
    renderBlend=g.done?1:Math.min(1,Math.max(0,carry/.025));
    if(t-saveAt>10000){saveAt=t;save();}
   }else if(last){carry+=elapsed;const steps=Math.min(6,Math.floor((carry+1e-9)/.05));for(let i=0;i<steps;i++){if(i===steps-1)sampleBeforeStep();E.advanceWorld(g,.05);carry=Math.max(0,carry-.05);}renderBlend=Math.min(1,Math.max(0,carry/.05));}

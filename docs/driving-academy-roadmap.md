@@ -125,6 +125,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] Odtworzono zgłoszenie iPhone: prosta jazda Drogą Regionalną 1 z domyślnego startu i przejazd 550 m przez trzy skrzyżowania powodował fałszywy kierunkowskaz dla 7 z 9 badanych pozycji. Stabilny zapis rzeczywistego kierunku wjazdu, ignorowanie krótkich rzutów na boczne odcinki i potwierdzenie fizycznej zmiany kierunku usuwają ten błąd. Test 9 pozycji, prawdziwy E.step i E.locate, oraz pozostałe regresje (218511 asercji z zastępczym DOM/Canvas). Mobilny GPS: top 25 px zamiast 48, strzałka 28 px zamiast 42, mniejszy tekst i bez powtórzenia dystansu przy jeździe prosto. Rzeczywisty iPhone i Expo wymagają potwierdzenia.
 
+- [x] Sterowanie PC/telefon: dodano WASD i B (hamulec zasadniczy), zachowano strzałki i spację. Krótkie naciśnięcie hamulca zwykłego lub mocnego między klatkami dociera do pierwszego kroku fizyki nawet przy jednoczesnym gazie, resetując ogranicznik; anulowanie kontaktu i pauza usuwają bufor. Skróty systemowe/przeglądarkowe Ctrl/Alt/Meta nie są przechwytywane. 218519 asercji JS z zastępczym DOM/Canvas. Expo dla 08d318e i 36c4924: success. Publiczny URL niedostępny w narzędziu web, fizyczny telefon, rzeczywisty DOM/iframe i wspomaganie łuków nadal do sprawdzenia.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.
