@@ -3,7 +3,7 @@
  * cards or asset registers, nor a tax declaration. All edits go through the
  * existing owner/version checked workspace save RPC. */
 import {readScenario,readScenarioAnswers,checkScenarioAnswer,readJournalAttempts,checkJournalAttempt} from './simulator-core.js';
-import {livePostings} from './lab-core-base.js';
+import {livePostings,invoiceTotals} from './lab-core-base.js';
 const dedicated=new Set(['sale','purchase','correction','bank_in','bank_out']);
 const signature=lines=>Array.isArray(lines)?lines.map(l=>[l.account,l.debit,l.credit].join(':')).sort().join('|'):'invalid';
 const ownLines=attempt=>attempt.lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}));
@@ -19,21 +19,36 @@ function ownAttempt(state,scenario,doc){
     !checkJournalAttempt(scenario,doc.id,a).correct)return null;
  return ownLines(a);
 }
+const uniqueJournal=(state,j)=>typeof j?.id==='string'&&!!j.id.trim()&&state.journals.filter(row=>row?.id===j.id).length===1;
+const exclusiveRecord=(saved,docId,journalId)=>!Object.entries(saved).some(([id,r])=>id!==docId&&r?.journal_id===journalId);
 function eligibleJournal(state,j,doc){
  // A journal bearing another source ID is never a free candidate even
  // if the saved source-record map has been lost or edited.
  const declared=j.scenario_other_ref;
  if(declared&&(declared.doc_id!==doc.id||declared.kind!==doc.kind))return false;
- if(j.source_type==='manual')return !j.scenario_correction_ref&&
-  (!/^D(?:0[1-9]|[12][0-9]|3[0-6])$/.test(j.source_id||'')||j.source_id===doc.id);
- if(j.source_type==='invoice')return !Object.values(state?.scenario_invoice_links_v1?.links||{}).includes(j.source_id);
+ if(j.scenario_correction_ref||j.scenario_invoice_ref||j.scenario_bank_ref)return false;
+ if(j.source_type==='manual')return (!/^D(?:0[1-9]|[12][0-9]|3[0-6])$/.test(j.source_id||'')||j.source_id===doc.id);
+ if(j.source_type==='invoice'){
+  if(doc.kind!=='asset'||Object.values(state?.scenario_invoice_links_v1?.links||{}).includes(j.source_id)||
+     typeof j.source_id!=='string'||!j.source_id.trim()||!Array.isArray(state?.invoices))return false;
+  const invoices=state.invoices.filter(i=>i?.id===j.source_id);
+  if(invoices.length!==1||livePostings(state).filter(x=>x.source_type==='invoice'&&x.source_id===j.source_id).length!==1)return false;
+  const invoice=invoices[0];
+  try{
+   const amounts=invoiceTotals(invoice);
+   return invoice.kind==='purchase'&&invoice.status==='issued'&&invoice.date===doc.date&&
+     amounts.gross_cents===doc.amount_pln*100&&amounts.gross_cents===invoice.gross_cents&&
+     amounts.net_cents===invoice.net_cents&&amounts.tax_cents===invoice.tax_cents;
+  }catch{return false;}
+ }
  return false;
 }
-function compatible(state,doc,lines){
+function potential(state,doc,lines){
  return livePostings(state).filter(j=>j.date===doc.date&&signature(j.lines)===signature(lines)&&eligibleJournal(state,j,doc));
 }
+function compatible(state,doc,lines){return potential(state,doc,lines).filter(j=>uniqueJournal(state,j));}
 export function inspectOtherSourceLedger(state,rawScenario){
- const scenario=readScenario(rawScenario),saved=records(state,scenario),used=new Set();
+ const scenario=readScenario(rawScenario),saved=records(state,scenario);
  const docs=sourceDocs(scenario),live=Array.isArray(state?.journals)?livePostings(state):[];
  const rows=docs.map(doc=>{
   const attempt=ownAttempt(state,scenario,doc),record=saved[doc.id];
@@ -42,14 +57,14 @@ export function inspectOtherSourceLedger(state,rawScenario){
    status='needs_source';
    if(record?.doc_id===doc.id&&record.kind===doc.kind&&record.date===doc.date){
     if(attempt.length===0){
-     if(record.mode==='no_entry'&&safeNote(record.note)&&
+     if(record.mode==='no_entry'&&!record.journal_id&&safeNote(record.note)&&
         !live.some(j=>j.source_id===doc.id||j.scenario_other_ref?.doc_id===doc.id))status='recorded_no_entry';
-    }else if(record.mode==='journal'&&typeof record.journal_id==='string'&&!used.has(record.journal_id)){
+    }else if(record.mode==='journal'&&typeof record.journal_id==='string'&&exclusiveRecord(saved,doc.id,record.journal_id)){
      const j=live.find(j=>j.id===record.journal_id);
      const competing=live.filter(j=>j.source_id===doc.id||j.scenario_other_ref?.doc_id===doc.id);
-     if(j&&j.date===doc.date&&signature(j.lines)===signature(attempt)&&
+     if(j&&uniqueJournal(state,j)&&j.date===doc.date&&signature(j.lines)===signature(attempt)&&
        eligibleJournal(state,j,doc)&&competing.every(x=>x.id===j.id)){
-       status='recorded_journal';used.add(j.id);
+       status='recorded_journal';
      }
     }
    }
@@ -57,7 +72,7 @@ export function inspectOtherSourceLedger(state,rawScenario){
   return {doc_id:doc.id,title:doc.title,kind:doc.kind,date:doc.date,status,
     requires_note:attempt?.length===0,solved:attempt!==null,
     matching_journals:attempt?.length&&Array.isArray(state?.journals)?
-      compatible(state,doc,attempt).filter(j=>!Object.entries(saved).some(([id,r])=>id!==doc.id&&r?.journal_id===j.id)).map(j=>({id:j.id,memo:j.memo||j.id})):[]};
+      compatible(state,doc,attempt).filter(j=>exclusiveRecord(saved,doc.id,j.id)).map(j=>({id:j.id,memo:j.memo||j.id})):[]};
  });
  return {total:rows.length,recorded:rows.filter(r=>r.status.startsWith('recorded_')).length,rows};
 }
@@ -77,10 +92,10 @@ export function withOtherSourceRecord(state,rawScenario,docId,{note='',journalId
   const matches=compatible(state,doc,lines);
   if(journalId){
    if(!matches.some(j=>j.id===journalId)||competing.some(j=>j.id!==journalId)||
-      Object.entries(previous).some(([id,r])=>id!==doc.id&&r?.journal_id===journalId))
+      !exclusiveRecord(previous,doc.id,journalId))
     throw new Error('Wybierz jeden zgodny, aktywny dekret, niepowiązany z innym dowodem.');
   }else{
-   if(matches.length||competing.length)throw new Error('Istnieje potencjalnie odpowiadający dekret. Powiąż go zamiast księgować drugi raz.');
+   if(potential(state,doc,lines).length||competing.length)throw new Error('Istnieje potencjalnie odpowiadający dekret. Powiąż go zamiast księgować drugi raz.');
    let n=1;while(journals.some(j=>j.id==='SC_OTHER_'+doc.id+'_'+n))n++;
    journalId='SC_OTHER_'+doc.id+'_'+n;
    journals=[...journals,{id:journalId,date:doc.date,status:'posted',source_type:'manual',source_id:doc.id,
