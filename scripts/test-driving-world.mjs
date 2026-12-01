@@ -1170,3 +1170,17 @@ console.log("PASS: soft light texture reuse, real time for visual actors, FPS di
  }
 }
 console.log("PASS: all category selections, persisted indices, legal limits and category-specific Canvas drawing.");
+
+// Mission engine pilot: actual condition, distance, category, failure, one-time credit.
+{
+ assert.equal(E.missions.length,5);
+ for(const [i,spec] of E.missions.entries()){assert.equal(spec.id,i+1);assert.equal(spec.km,i+1);}
+ for(const [i,v] of E.R.vehicles.entries()){
+  const g=E.fresh(i);assert.ok(E.startMission(g,1));g.mission.phase="quiz";
+  const q=E.missionQuestion(g);assert.equal(q.category,v.cat);assert.equal(q.options.length,3);
+  assert.ok(E.answerMission(g,q.correct));assert.equal(g.bank,1);assert.ok(!E.answerMission(g,q.correct));assert.ok(!E.startMission(g,1));
+ }
+ const g=E.fresh(B);assert.ok(E.startMission(g,1));const cur=E.locate(g.x,g.y,g.a);g.v=2;g.dist=999;E.missionObserve(g,cur,cur);assert.equal(g.mission.phase,"drive");g.dist=1000;E.missionObserve(g,cur,cur);assert.equal(g.mission.phase,"quiz");assert.ok(!E.answerMission(g,(E.missionQuestion(g).correct+1)%3));assert.equal(g.bank,0);assert.equal(g.mission.phase,"failed");
+ assert.ok(html.includes('id="missions-toggle"')&&html.includes('id="mission-select"'));
+}
+console.log("PASS: mission pilot, category question, distance, route condition and one-time training award.");

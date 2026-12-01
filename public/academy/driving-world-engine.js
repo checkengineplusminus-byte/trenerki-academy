@@ -160,7 +160,7 @@ function journey(){
   s.fuel=TANK;s.refuels++;s.gameLost+=REFUEL_COST;s.events.push({msg:"Tankowanie do 50 l · −"+REFUEL_COST+" pkt gry"});return true;}
  function outcome(s){if(s.tow)return "tow";if(s.gameWon)return "win";
   if(s.fuel<1e-8){s.fuel=0;s.tow=true;s.gameLost+=TOW_COST;s.events.push({msg:"Brak paliwa. Laweta · −"+TOW_COST+" pkt gry. Rozpocznij kurs od nowa."});return "tow";}
-  if(points(s)>=GOAL){s.gameWon=true;s.events.push({msg:"Zwycięstwo! Osiągnięto 1000 pkt gry."});return "win";}return null;}
+  if(!["drive","quiz"].includes(s.mission?.phase)&&points(s)>=GOAL){s.gameWon=true;s.events.push({msg:"Zwycięstwo! Osiągnięto 1000 pkt gry."});return "win";}return null;}
  return {TANK,RESERVE,GOAL,REFUEL_COST,TOW_COST,rate,fresh,available,reserve,range,points,advance,refuel,outcome};
 }
 
@@ -897,7 +897,38 @@ function worldEngine(){
  function light(n,t,r){const p=(t+(n.id%4)*4)%44;return Math.abs(r.dy)>.7?(p<16?"green":p<19?"yellow":p<43?"red":"redyellow"):(p>=22&&p<38?"green":p>=38&&p<41?"yellow":p>=21&&p<22?"redyellow":"red");}
  function ped(c,t){const time=mod(t+c.phase,56),p=time%28,walking=p>=5&&p<15,raw=walking?(p-5)/10:p>=15?1:0,ratio=time<28?raw:1-raw,s=(ratio-.5)*(c.r.width+4);return {id:c.id,x:c.x-c.r.dy*s,y:c.y+c.r.dx*s,walking,crossing:walking&&Math.abs(s)<c.r.width/2+1,entering:walking&&Math.abs(s)<c.r.width/2+1.5};}
  const nearby=(g,d=170)=>around(crossCells,g.x,g.y,d).filter(c=>Math.abs(g.x-c.x)<d&&Math.abs(g.y-c.y)<d);
- function fault(g,p,msg){g.score=Math.max(0,g.score-p);g.events.push({msg,roadPenalty:p,t:g.t});}
+ const missions=[
+ {id:1,km:1,title:"Pierwszy kilometr",goal:"Przejedź przez obszar zabudowany zgodnie z ograniczeniem.",kind:"urban"},
+ {id:2,km:2,title:"Bezpieczne skrzyżowanie",goal:"Zatrzymaj się przed STOP i przejedź skrzyżowanie.",kind:"stop"},
+ {id:3,km:3,title:"Piesi w mieście",goal:"Przejedź przez przejście dla pieszych bez naruszenia pierwszeństwa.",kind:"ped"},
+ {id:4,km:4,title:"Rondo",goal:"Przejedź przez rondo i zasygnalizuj wyjazd.",kind:"roundabout"},
+ {id:5,km:5,title:"Poza miastem",goal:"Przejedź poza obszarem zabudowanym zgodnie z limitem.",kind:"rural"}
+ ];
+ const missionGeneral=[
+ ["Co należy zrobić przed zmianą kierunku jazdy?",["Upewnić się, że manewr jest bezpieczny i odpowiednio wcześnie go zasygnalizować.","Włączyć światła awaryjne.","Przyspieszyć bez obserwacji otoczenia."],0],
+ ["Co oznacza znak B-20 STOP?",["Zwolnić tylko wtedy, gdy widać pojazd.","Zatrzymać się w wyznaczonym miejscu i ustąpić pierwszeństwa.","Zatrzymać się wyłącznie nocą."],1],
+ ["Jak zachować się przed przejściem dla pieszych?",["Zwiększyć prędkość.","Użyć klaksonu zamiast zwolnić.","Zachować szczególną ostrożność i ustąpić pieszemu wchodzącemu na przejście lub na nim będącemu."],2],
+ ["Jak sygnalizować zjazd z ronda?",["Prawym kierunkowskazem odpowiednio wcześnie.","Światłami awaryjnymi.","Nie sygnalizować nigdy."],0],
+ ["Co zrobić, gdy widoczność jest ograniczona?",["Jechać z maksymalną dozwoloną prędkością.","Dostosować prędkość do warunków i zachować bezpieczny odstęp.","Zmniejszyć odstęp od poprzedzającego pojazdu."],1]
+ ];
+ function missionQuestion(g){
+  const m=g.mission,v=vehicle(g.index);if(!m||m.phase!=="quiz")return null;
+  const specific=v.cat==="AM"?["Jaka jest maksymalna prędkość konstrukcyjna motoroweru?",["45 km/h","70 km/h","90 km/h"],0]:v.type==="agricultural"?["Czy kierujący ciągnikiem rolniczym może wjechać na autostradę?",["Tak, jeżeli ma kategorię T.","Nie.","Tak, poza godzinami szczytu."],1]:v.trailer?["Co należy uwzględnić podczas manewrowania zestawem z przyczepą?",["Wyłącznie szerokość pojazdu ciągnącego.","Przyczepa zawsze jedzie dokładnie po śladzie pojazdu.","Długość zestawu i tor przyczepy."],2]:v.type==="hgv"?["Jakie znaczenie ma znak B-18 dla ciężarówki?",["Zakaz dotyczy pojazdów o rzeczywistej masie całkowitej większej niż podana.","Dotyczy jedynie prędkości.","Nie obowiązuje ciężarówek."],0]:v.type==="bus"?["Co trzeba uwzględnić podczas hamowania autobusem?",["Wyłącznie moc silnika.","Bezpieczeństwo pasażerów i warunki na drodze.","Można zawsze hamować gwałtownie."],1]:v.type==="motorcycle"?["Co jest niezbędne dla kierującego motocyklem?",["Jazda bez obserwacji lusterek.","Trzymanie telefonu w dłoni.","Używanie wymaganego kasku ochronnego."],2]:v.type==="quad"?["Co należy sprawdzić przed jazdą czterokołowcem?",["Czy pojazd jest dopuszczony do ruchu oraz czy posiadamy odpowiednie uprawnienia.","Tylko kolor pojazdu.","Czy można ominąć każdy znak zakazu."],0]:missionGeneral[m.id-1];
+  const [text,options,correct]=m.id===1||m.id===5?specific:missionGeneral[m.id-1];return {text,options,correct,category:v.cat};
+ }
+ function startMission(g,id){const spec=missions.find(m=>m.id===id),cat=vehicle(g.index).cat;if(!spec||g.done||accidentActive(g)||policeHold(g)||g.mission?.phase==="quiz"||(g.missionCompleted?.[cat]||[]).includes(id))return false;g.mission={id,category:cat,start:g.dist,phase:"drive",seen:false,errors:0};return true;}
+ function missionObserve(g,old,cur){
+  const m=g.mission;if(!m||m.phase!=="drive"||!cur)return;
+  const spec=missions[m.id-1],r=cur.r,v=vehicle(g.index),lim=R.speedLimit(r.tag,v,cur.dir===-1),legal=lim!==null&&Math.abs(g.v)*3.6<=lim+1;
+  if(spec.kind==="urban"&&r.urban&&legal&&g.v>1)m.seen=true;
+  if(spec.kind==="rural"&&!r.urban&&legal&&g.v>1)m.seen=true;
+  if(spec.kind==="stop"&&g.approach?.stopped&&g.approach?.checked&&rule(r,cur.dir)==="stop")m.seen=true;
+  if(spec.kind==="ped"&&old?.r===r&&legal){for(const c of nearby(g,12))if(c.r===r){const a=projection(r,c.x,c.y).u;if((old.u-a)*(cur.u-a)<=0&&Math.abs(cur.u-old.u)>.001)m.seen=true;}}
+  if(spec.kind==="roundabout"&&old?.r.feature.roundabout&&!r.feature.roundabout&&g.signal===1)m.seen=true;
+  if(g.dist-m.start>=spec.km*1000&&m.seen&&!g.done&&!accidentActive(g)&&!policeHold(g)){m.phase="quiz";g.v=0;}
+ }
+ function answerMission(g,choice){const m=g.mission,q=missionQuestion(g);if(!q||!Number.isInteger(choice)||choice<0||choice>2)return false;if(choice!==q.correct){m.phase="failed";return false;}const cat=m.category;g.missionCompleted??={};g.missionCompleted[cat]??=[];if(g.missionCompleted[cat].includes(m.id)){m.phase="complete";return false;}g.missionCompleted[cat].push(m.id);g.bank+=m.id;m.phase="complete";return true;}
+ function fault(g,p,msg){g.score=Math.max(0,g.score-p);g.events.push({msg,roadPenalty:p,t:g.t});if(g.mission?.phase==="drive"){g.mission.errors++;g.mission.phase="failed";}}
  function roadGrip(g){const v=g.weather?.grip;return Number.isFinite(v)?clamp(v,.6,1):1;}
  function steer(g,k,dt,limit=null){const v=vehicle(g.index),gas=!!k.gas&&!k.reverse,reverse=!!k.reverse&&!k.gas,grip=roadGrip(g);g.handbrake=!!k.handbrake;g.braking=g.handbrake||!!k.brake||!gas&&!reverse||(gas&&g.v<0)||(reverse&&g.v>0);
   // Release accelerator brakes normally on PC and mobile; Space is the separate handbrake.
@@ -1780,7 +1811,7 @@ function worldEngine(){
   g.policeStop=null;g.events.push({msg:"Kontrola zakończona. Możesz kontynuować jazdę.",t:g.t});return true;
  }
  function step(g,k,dt,withTraffic=true){
-  if(g.done)return;if(accidentActive(g)||policeHold(g)){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt,old?R.speedLimit(old.r.tag,v,old.dir===-1):null);
+  if(g.done)return;if(accidentActive(g)||policeHold(g)||g.mission?.phase==="quiz"){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt,old?R.speedLimit(old.r.tag,v,old.dir===-1):null);
   const travel=Math.min(Math.abs(g.v)*dt,F.available(g))*Math.sign(g.v);g.x+=Math.cos(g.a)*travel;g.y+=Math.sin(g.a)*travel;
   let cur=locate(g.x,g.y,g.a);
   if(cur){const a=R.access(cur.r.tag,v,cur.r.oneway&&cur.dir===-1);if(a?.code&&(!old||old.r!==cur.r||cur.r.oneway&&cur.dir===-1)){if(g.blocked!==cur.r.id)fault(g,30,a.reason);g.blocked=cur.r.id;g.x=ox;g.y=oy;g.v=0;cur=old;}else g.blocked=null;}
@@ -1845,7 +1876,7 @@ function worldEngine(){
   }
   tickPolice(g,dt);
   if(g.x<0||g.x>SIZE||g.y<0||g.y>SIZE){fault(g,100,"Opuszczenie mapy.");g.done=true;g.v=0;return;}
-  const outcome=F.outcome(g);if(outcome){g.done=true;g.v=0;if(outcome==="win")g.bank+=F.points(g);}
+  missionObserve(g,old,cur);const outcome=F.outcome(g);if(outcome){g.done=true;g.v=0;if(outcome==="win")g.bank+=F.points(g);}
  }
  function wildlife(h,t){const p=(t+h.phase)%90,active=p>=16&&p<28,ratio=active?(p-16)/12:p>=28?1:0,s=(ratio-.5)*(h.r.width+12);return{x:h.x-h.r.dy*s,y:h.y+h.r.dx*s,crossing:active&&Math.abs(s)<=h.r.width/2+1};}
  function daylight(date=new Date()){
@@ -1855,7 +1886,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,cameraFollow,drivingOverview,orientedPoint,roadFace,signBoardView,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,cameraFollow,drivingOverview,orientedPoint,roadFace,signBoardView,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,daylight,wildlife,defaultVehicle:def,vehicle,missions,startMission,missionObserve,missionQuestion,answerMission,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

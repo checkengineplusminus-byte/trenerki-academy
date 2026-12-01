@@ -104,6 +104,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] Rozdzielono wybór kategorii prawa jazdy od wyboru konkretnego pojazdu, bez zmiany indeksów zapisów. AM zawiera motorower i lekki czterokołowiec, B1 czterokołowiec, T dwa ciągniki. Zmiana kategorii uruchamia właściwy pojazd, wybór jest zablokowany podczas aktywnego zdarzenia. 213814 asercji JS z zastępczym DOM/Canvas, w tym wszystkie wybory i zapis. Wygląd na urządzeniu do sprawdzenia.
 
+- [x] Pilotaż 5 misji 1–5 km / 1–5 punktów treningowych, warunki sytuacji na wspólnej mapie, pytania ABC z uwzględnieniem kategorii, zapis wykonania na koncie, jednokrotne punkty za kategorię i misję, niezaliczenie po błędzie. 213958 asercji JS z zastępczym DOM/Canvas. Nie są to punkty nagród serwerowych. Pozostało 95 misji, więcej indywidualnych pytań, test przeglądarkowy i aktualna weryfikacja prawna.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.
