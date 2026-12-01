@@ -90,6 +90,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] Autobusy: gładka ścieżka wjazdu i wyjazdu z zatoki zależna od przebytych metrów, kierunek nadwozia zgodny ze styczną, kierunkowskazy, dłuższy łącznik skrętu dla autobusów i zaokrąglone narożniki nadwozia. 212883 asercji JS (zastępczy assert/DOM/Canvas), w tym próbki ciągłości położenia i kąta. Nadal do sprawdzenia rzeczywisty wygląd i wszystkie ciasne ronda/skrzyżowania na urządzeniach. Rozbudowa wybrzeża w poprzednim podejściu nie przeszła testu, nie oznaczono jej jako ukończonej.
 
+- [x] Telefon: mocny hamulec bezpośrednio pod gazem, osobny normalny hamulec i cofanie, lewo/prawo nadal po prawej. Tankowanie przeniesiono do górnego menu przy MAPA, bez zmiany zasad tankowania i fizyki. 212886 asercji JS z zastępczym assert/DOM/Canvas; fizyczny telefon do potwierdzenia.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.

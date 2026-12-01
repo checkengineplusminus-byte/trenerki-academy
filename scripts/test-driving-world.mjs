@@ -112,7 +112,7 @@ const touch=E.fresh(B);touch.v=8;E.step(touch,{},.025,false);assert.ok(touch.bra
   E.step(hard,drive,.05,false);assert.ok(!hard.handbrake&&Math.sign(hard.v)===dir);
  }
  const turn=E.fresh(B),normal=E.fresh(B);turn.v=normal.v=6;const a=turn.a;E.step(turn,{handbrake:true,right:true},.05,false);E.step(normal,{brake:true,right:true},.05,false);assert.ok(Math.abs(E.ang(turn.a-a))<Math.abs(E.ang(normal.a-a)));
- assert.ok(html.includes('data-key="handbrake"')&&html.includes('Space:"handbrake"'));
+ assert.ok(html.includes('data-key="handbrake"')&&html.includes('Space:"handbrake"'));assert.ok(html.includes('[data-key="gas"]{grid-column:1;grid-row:1;')&&html.includes('[data-key="handbrake"]{grid-column:1;grid-row:2;'));assert.ok(html.includes('[data-key="left"]{grid-column:4;grid-row:1}')&&html.includes('[data-key="right"]{grid-column:5;grid-row:1}'));assert.ok(/<div class="bar">[^\n]*id="tank"/.test(html)&&!/<div class="tools">[^\n]*id="tank"/.test(html));
  for(const [w,h] of [[280,350],[800,300],[1280,720]])for(const [x,y] of [[0,0],[100000,100000],[14002.25,22450]]){
   const full=E.drivingOverview(x,y,w,h,1,E.SIZE),local=E.drivingOverview(x,y,w,h,256,E.SIZE);
   assert.ok(full.project(0,0).every(v=>v>=0));const end=full.project(E.SIZE,E.SIZE);assert.ok(end[0]<=w&&end[1]<=h);

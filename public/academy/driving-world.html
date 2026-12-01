@@ -75,10 +75,14 @@
 /* Keep steering together at the right edge on touch devices. */
 @media(pointer:coarse), (max-width:759px){
  .controls{grid-template-columns:1.12fr .83fr .87fr 1fr 1fr}
- .controls [data-key="gas"]{grid-column:1;grid-row:1/3}
+ .controls [data-key="gas"]{grid-column:1;grid-row:1;font-size:15px!important}
+ .controls [data-key="handbrake"]{grid-column:1;grid-row:2;font-size:11px;line-height:1.05}
  .controls [data-key="brake"]{grid-column:2;grid-row:1}
  .controls [data-key="reverse"]{grid-column:2;grid-row:2}
- .controls [data-key="handbrake"]{grid-column:3;grid-row:1/3}
+ .controls [data-key="brake"]{grid-column:2/4;grid-row:1}
+ .controls [data-key="reverse"]{grid-column:2/4;grid-row:2}
+ .controls [data-key="handbrake"] .brake-pc{display:none}
+ .controls [data-key="handbrake"] .brake-mobile{display:inline}
  .controls [data-key="left"]{grid-column:4;grid-row:1}
  .controls [data-key="right"]{grid-column:5;grid-row:1}
  .controls [data-signal="-1"]{grid-column:4;grid-row:2}
@@ -86,8 +90,9 @@
 }
 #accident{background:#111e2966}#accident>div{align-self:start;justify-self:center;margin-top:4px}
 #accident button.aid-correct{background:#166534;color:white;border-color:#86efac}#accident button.aid-wrong{background:#991b1b;color:white;border-color:#fca5a5}#aid-feedback{font-size:13px;line-height:1.35;padding:5px}#aid-next{background:#245b75;color:white}
+.brake-mobile{display:none}.bar #tank{font-size:11px;white-space:nowrap;color:#b7e8db}.bar #tank:not(:disabled){background:#27634b;color:#fff}
 </style></head><body><div id="game">
-<div class="bar"><span class="brand">TRENERKI · DRIVING</span><select id="vehicle" aria-label="Kategoria i pojazd"></select><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie">Zoom 2/3</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button></div>
+<div class="bar"><span class="brand">TRENERKI · DRIVING</span><select id="vehicle" aria-label="Kategoria i pojazd"></select><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie">Zoom 2/3</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button></div>
 <div class="stage"><div class="map-surface"><canvas id="map" aria-label="Autorska mapa 2.5D z dwukierunkowym ruchem"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
 <div id="gps-hud" class="gps-hud" aria-label="Nawigacja GPS" hidden><span id="gps-arrow" class="gps-arrow" aria-hidden="true">↑</span><div class="gps-text"><strong id="gps-instruction"></strong><small id="gps-distance"></small></div></div>
 <div class="dash"><div class="cluster"><div><span class="small">km/h · <span id="clock">--:--</span></span><div class="speed" id="speed">0</div><span class="small" id="gas-mode">LIMIT</span></div><div class="limit" id="limit">50</div></div><div class="cluster"><div class="fuel"><span class="small" id="fuel-label">PALIWO</span><b id="fuel">50,0 l</b><div class="track"><i id="fuelbar"></i></div><span class="small" id="range">714 km</span><span class="small" id="consumption">7 l/100 km</span></div><div class="points"><span class="small">PUNKTY GRY</span><b id="points">0 / 1000</b><span class="small" id="distance">0,00 km</span><span class="small" id="bank">Konto: 0</span><span class="small" id="legal-points">Karne: 0 / 24</span><span class="small" id="fines-pln">Mandaty: 0 zł</span><span class="small" id="light-mode">Dzień</span><span class="small" id="weather-mode">Pogodnie</span></div></div></div>
@@ -97,9 +102,9 @@
 <div id="police" class="tow" role="dialog" aria-modal="true" aria-labelledby="police-title" hidden><div><h2 id="police-title">Kontrola drogowa</h2><p id="police-details"></p><button id="police-release" disabled>Kontynuuj jazdę</button></div></div><div id="accident" class="tow" role="dialog" aria-modal="true" aria-labelledby="aid-title" hidden><div><h2 id="aid-title">Wypadek · pierwsza pomoc</h2><p id="aid-status"></p><p id="aid-question"></p><button id="aid-0" hidden></button><button id="aid-1" hidden></button><button id="aid-2" hidden></button><p id="aid-feedback" role="status" hidden></p><button id="aid-next" hidden>Następne pytanie</button><small>Symulacja szkoleniowa · w rzeczywistym zdarzeniu stosuj instrukcje 112.</small></div></div>
 <div id="end" class="tow" hidden><div><div id="endart"></div><h2 id="endtitle"></h2><p id="endtext"></p><button id="endnew" class="start">Rozpocznij od nowa</button></div></div>
 </div>
-<div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny">Ⓟ<br>RĘCZNY</button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
-<div class="tools"><button id="tank" disabled>⛽ Tankuj · 10 pkt</button><button id="share">Udostępnij · +200 pkt</button><button id="sound" aria-label="Dźwięk syreny" aria-pressed="true" title="Włącz / wyłącz dźwięk syreny">🔊</button><span class="small" id="world-size">100 × 100 km</span><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
-<div class="toast" id="hint">PC: ↑ gaz, ↓ cofanie, ←/→ kierowanie, puść gaz – hamulec, spacja – ręczny, M mapa, Z/X kierunki. Telefon: przytrzymaj RĘCZNY, aby gwałtownie wyhamować.</div></div>
+<div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
+<div class="tools"><button id="share">Udostępnij · +200 pkt</button><button id="sound" aria-label="Dźwięk syreny" aria-pressed="true" title="Włącz / wyłącz dźwięk syreny">🔊</button><span class="small" id="world-size">100 × 100 km</span><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
+<div class="toast" id="hint">PC: ↑ gaz, ↓ cofanie, ←/→ kierowanie, puść gaz – hamulec, spacja – ręczny, M mapa, Z/X kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
 <script src="./driving-world-engine.js?v=20261201-bus-curves"></script>
 <script>
 (function browser(){
