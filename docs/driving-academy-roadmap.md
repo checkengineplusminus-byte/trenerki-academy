@@ -19,6 +19,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] 2026-12-01: ronda A-7/C-12 — wykrywanie pierwszeństwa na poprzednich krótkich odcinkach okręgu, odstęp mierzony po łuku, prędkość NPC na rondzie, wybór połączonego wylotu i dalszy obieg przy zablokowanym zjeździe. Testy pierwszeństwa, zajętego wlotu, przejazdu mimo oczekującego samochodu i wyboru wylotu. Podstawa § 36 ust. 2 rozporządzenia o znakach: https://eli.gov.pl/api/acts/DU/2019/454/text.html. Model podstawowy — pozostają pełne testy zjazdów, trajektorii i kolizji mieszanych.
 
+- [x] 2026-12-01: powrót NPC po wyprzedzeniu wymaga wolnego pasa docelowego; kontrola odstępu między zderzakami i przewidywanego zbliżenia z przodu i tyłu, zachowanie kierunkowskazu i wstrzymanie ruchu poprzecznego przy zajętym pasie. Regresja: 8 nowych asercji, pełny zestaw 612 asercji silnika i symulowanego interfejsu w środowisku JS z zastępczym odczytem plików i assert; rzeczywisty Node/Expo do potwierdzenia w CI. Pozostają wyprzedzanie przy końcu odcinka, widoczność i nagłe pojazdy z przeciwka.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Skrzyżowania: rozszerzenie modelu rozwiązywania zakleszczeń na inne typy węzłów, dłuższe kolejki i ruch mieszany z graczem; dalsze testy łączników na rondach, przy zawracaniu, z autobusami i ruchem z kilku stron.
 - [ ] Kolejki: dalsze testy zatłoczonych dróg, reakcja na nagłe włączenie się pojazdu do pasa, ruch poza zasięgiem i rozładowywanie korków.

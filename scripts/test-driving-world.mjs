@@ -265,6 +265,26 @@ console.log("PASS: four-way courtesy fallback, stable grant, blocked-exit and hu
 }
 console.log("PASS: roundabout priority across chords, arc-length following, circulating NPC progress and connected exits.");
 
+
+ // Returning from an overtake must wait for a safe gap in the destination lane.
+ {
+  const p=E.lane(passRoad,1,150,-passRoad.width*.25);
+  const car=(id,d,v,offset=passRoad.width*.25)=>({...E.lane(passRoad,1,d,offset),id,kind:"car",road:passRoad.id,dir:1,v,length:4.5});
+  assert.equal(E.returnLaneClear(passRoad,1,p,[car("alongside",151,10)],"merge",10),false);
+  assert.equal(E.returnLaneClear(passRoad,1,p,[car("fast-rear",115,25)],"merge",10),false);
+  assert.equal(E.returnLaneClear(passRoad,1,p,[car("slow-front",177,2)],"merge",15),false);
+  assert.equal(E.returnLaneClear(passRoad,1,p,[car("far",80,10)],"merge",10),true);
+  assert.equal(E.returnLaneClear(passRoad,1,p,[car("left",151,10,-passRoad.width*.25)],"merge",10),true);
+  const game=E.fresh(B);Object.assign(game,E.lane(passRoad,1,90));game.a=E.direct(passRoad,1).a;
+  const merging={id:"merge",kind:"car",road:passRoad.id,dir:1,d:150,v:10,wait:0,lateral:-passRoad.width*.25,pass:{id:"passed",age:5,returning:true},signal:1};
+  const blocking={id:"blocking",kind:"car",road:passRoad.id,dir:1,d:151,v:10,wait:0};
+  game.traffic=[merging,blocking];E.advanceWorld(game,.05);
+  assert.equal(merging.lateral,-passRoad.width*.25);assert.ok(merging.pass&&merging.signal===1);
+  game.traffic=[merging];E.advanceWorld(game,.05);
+  assert.ok(merging.lateral>-passRoad.width*.25,"merge resumes only after the destination lane clears");
+ }
+ console.log("PASS: safe return after overtaking, front/rear closing speed and actual NPC merge hold/resume.");
+
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script);
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 

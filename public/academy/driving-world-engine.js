@@ -608,6 +608,19 @@ function worldEngine(){
    return o.dir!==dir?rel.ahead>-15&&rel.ahead<range:side<-.45&&rel.ahead>-15&&rel.ahead<Math.max(25,range*.35);
   })());
  }
+ // Check the destination lane before moving laterally: bumper clearance and
+ // predicted closing distance during the merge, in metres and seconds.
+ function returnLaneClear(r,dir,p,actors,id,v,length=4.5){
+  const normal=r.width*.25;
+  return !actors.some(o=>{
+   if(o.id===id||o.road!==r.id||o.dir!==dir||!Number.isFinite(o.v))return false;
+   const side=projection(r,o.x,o.y).side*dir;
+   if(Math.abs(side-normal)>2.1)return false;
+   const rel=relative(r,dir,p,o),gap=Math.abs(rel.ahead)-(length+(o.length||actorLength(o.n||o)))/2;
+   const front=rel.ahead>=0,closing=front?Math.max(0,v-o.v):Math.max(0,o.v-v);
+   return gap<2.2+Math.max(0,front?v:o.v)*.8+closing*2.5;
+  });
+ }
  function busAt(route,t,which=0){let d=mod((t+route.phase)*8+which*route.total*.5,route.total),i=0;while(i<route.legs.length-1&&d>=roads[route.legs[i].road].len){d-=roads[route.legs[i].road].len;i++;}
   const leg=route.legs[i];return {id:"bus-"+route.id+"-"+which,kind:"bus",route:route.id,routeIndex:i,road:leg.road,dir:leg.dir,d,v:6,wait:0,dwell:0,served:false,signal:0,color:which?"#e5b64c":"#3c9aa0",line:route.name};
  }
@@ -679,7 +692,7 @@ function worldEngine(){
     if(n.pass){
      n.pass.age+=dt;const o=actors.find(o=>o.id===n.pass.id),rel=o?relative(r,n.dir,p,o):null;
      if(red||wait||conflict||!passZone(r,n.dir,n.d)||n.pass.age>18||!o||o.road!==r.id||rel.ahead< -10)n.pass.returning=true;
-     if(n.pass.returning){n.signal=1;desired=normal;if(Math.abs(n.lateral-normal)<.12){n.pass=null;n.signal=0;}}
+     if(n.pass.returning){n.signal=1;const clear=returnLaneClear(r,n.dir,p,actors,n.id,n.v,actorLength(n));desired=clear?normal:n.lateral;if(clear&&Math.abs(n.lateral-normal)<.12){n.pass=null;n.signal=0;}}
      else{desired=-r.width*.25;/* Never override a red light, queue or pedestrian braking cap. */}
     }
    }
@@ -807,7 +820,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit};
+ return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
