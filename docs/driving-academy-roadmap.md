@@ -1,0 +1,24 @@
+# TRENERKI Driving Academy — checklista rozbudowy
+
+Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali 1:1. Zmiany muszą przejść testy scripts/test-driving-world.mjs i produkcyjne kontrole Expo. Punkty treningowe nie są automatycznie punktami nagród.
+
+## Wykonane / pokryte testami
+- [x] 10 000 km², spójna sieć dróg, lasy, jeziora, 12 miejscowości, 22 stacje paliw i 12 rond.
+- [x] Zegar urządzenia i przybliżone sezonowe oświetlenie; ruch lokalny także w czasie postoju gracza.
+- [x] Rowerzyści, piesi, pojazdy o zróżnicowanym zachowaniu; wyprzedzanie i kontrola odstępu od rowerzysty (model podstawowy).
+- [x] 24 linie autobusowe, 120 przystanków, 12 tras tramwajowych, 84 przecięcia z drogami (model podstawowy; nie symulacja całej sieci naraz).
+- [x] 2026-12-01: rozróżnienie pierwszeństwa na skrzyżowaniach równorzędnych i oznakowanych, STOP od A-7, wykrywanie zablokowanego wylotu, hamowanie NPC bez nadpisania ograniczenia przez wyprzedzanie. Testy silnika i symulowanego interfejsu przeszły. Commit silnika 1cbd1173580f019eb33435bbfda0b5fc477eba1b; testy 14b6e6f07339d93aa520ac846bf26f374cf929a8. Podstawa: art. 25 PoRD, https://eli.gov.pl/api/acts/DU/2024/1251/text.html (sprawdzać nowelizacje).
+
+## Następne zadania (kolejność priorytetów)
+- [ ] Skrzyżowania: rzeczywiste trajektorie skrętu i pierwszeństwo przy skręcie w lewo; ruch z kilku stron, rozwiązywanie zakleszczeń i ostrożne ruszanie.
+- [ ] Kolejki: dynamiczny odstęp i hamowanie; odstęp na A/S z art. 19 ust. 3a; testy zatłoczonych dróg.
+- [ ] Wyprzedzanie: widoczność w zakrętach i na wzniesieniach, bezpieczny powrót na pas, ciągłe linie, zakazy i wyjątki, reakcja na nieprzewidywalny ruch.
+- [ ] Rowerzyści: przejazdy rowerowe, drogi rowerowe, skręt przez drogę dla rowerów, przepisy i oznakowanie.
+- [ ] Piesi: różne tempo i zachowania, osoby starsze, dzieci, wchodzący na przejście, omijanie pojazdu zatrzymanego przed przejściem.
+- [ ] Autobusy/tramwaje: stabilna ciągłość tras po oddaleniu gracza, synchronizacja, bezpieczne włączenie do ruchu, konflikty na skrzyżowaniach, pasażerowie, przystanki.
+- [ ] Nowe odcinki i sytuacje: przejazdy kolejowe, roboty, awarie, zdarzenia drogowe, pojazdy uprzywilejowane, pogoda i widoczność.
+- [ ] Katalog oznakowania: inwentaryzacja brakujących polskich znaków; wdrażanie w prawdziwym kontekście i min. 10 odrębnych miejsc na typ. Uzupełniać poziome oznakowanie i sygnalizację.
+- [ ] Pełne testy przeglądarkowe na telefonie i PC, wydajność, kontrola widoczności znaków i HUD.
+- [ ] Weryfikacja z aktualnym ELI/ISAP przed każdą zmianą reguł; punkty za naruszenia to wyłącznie wewnętrzne punkty szkoleniowe.
+
+Nie zmieniać cen, kursów, płatności, RLS ani mechanizmu nagród. Nie przywracać selektora tras ani map zewnętrznych. Zachować bak 50 l, rezerwę 60 km, tankowanie −10 pkt, zapis konta i jednorazową premię za udostępnienie. Po każdym przebiegu dopisać rzeczywiście wykonane pozycje i wyniki testów; nie oznaczać całej funkcji jako ukończonej po teście wycinka.
