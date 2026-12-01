@@ -98,7 +98,7 @@ function worldEngine(){
  const R=rules(),F=journey(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
  const SIZE=100000,WORLD_VERSION=3;
  const roads=[],nodes=[],stations=[],crossings=[],signs=[],hazards=[],keys=new Map(),raw=[];
- const towns=[],roundabouts=[],parkingAreas=[];const townNames=["Brzeziny","Nowe Łąki","Wierzbica","Sosnowe Pole","Różanów","Zielone Wzgórza","Dębowy Las","Jasny Brzeg","Kalinów","Zacisze","Kamienne Łąki","Borki"];
+ const towns=[],roundabouts=[],parkingAreas=[],urbanSites=[],parkedCars=[];const townNames=["Brzeziny","Nowe Łąki","Wierzbica","Sosnowe Pole","Różanów","Zielone Wzgórza","Dębowy Las","Jasny Brzeg","Kalinów","Zacisze","Kamienne Łąki","Borki"];
  let ti=0;for(const y of [22000,50000,78000])for(const x of [14000,38000,62000,86000])towns.push({id:ti,name:townNames[ti++],x,y,left:x-1000,right:x+1000,top:y-600,bottom:y+600});
  const townAt=(x,y)=>towns.find(t=>x>=t.left&&x<=t.right&&y>=t.top&&y<=t.bottom)||null;
  const urban=(x,y)=>!!townAt(x,y);
@@ -185,6 +185,56 @@ function worldEngine(){
    line("Droga przez las "+(row*4+i+1),[[x,y],[x+1100,y+dy],[mid,y+dy*1.25],[right-1100,y+dy],[right,y]],{wildlife:true,limit:70});
   }
  }
+ // Named mixed-use parcels and their own connected streets.
+ const layouts=[
+  ["market","Market spożywczy",-200,400,true,"SKLEP","S","#39917c",24],
+  ["mall","Centrum handlowe",-400,200,true,"GALERIA","CH","#be985a",42],
+  ["church","Kościół",-200,-200,false,"KOŚCIÓŁ","+","#d4bd9c",12],
+  ["estate","Osiedle mieszkaniowe",200,0,true,"OSIEDLE","O","#a1b4c1",32],
+  ["playground","Plac zabaw",400,0,false,"PLAC ZABAW","Z","#8eb568",12],
+  ["school","Szkoła",-600,0,false,"SZKOŁA","SZ","#c2b27d",16],
+  ["retail","Pasaż sklepów",200,400,true,"PASAŻ","P","#c48e64",24],
+  ["clinic","Przychodnia",-800,-200,false,"PRZYCHODNIA","M","#8cbab3",18]
+ ];
+ const tints=["#e2d7c5","#bfc9c9","#c9b6a1","#e1d5b4","#b5c3bc","#c2bbc9"];
+ const names2=["Pod Lipami","Zielony Zakątek","Słoneczne Tarasy","Parkowe","Nowe Domy","Dębowe"];
+ for(const town of towns){
+  for(const [k,[kind,name,dx,dy,oneway,short,icon,color,spaces]] of layouts.entries()){
+   const x=town.x+dx,y=town.y+dy,id=town.id*layouts.length+k,flip=(town.id+k)%2===1;
+   const coord=(u,v)=>[x+(flip?200-u:u),y+(flip?200-v:v)];
+   const rect=(u,v,w,h)=>({x:x+(flip?200-u-w:u),y:y+(flip?200-v-h:v),w,h});
+   const label=(kind==="estate"?"Osiedle "+names2[town.id%6]:kind==="mall"?"Galeria "+town.name:name)+" · "+town.name;
+   const site={id,town:town.id,kind,label,short,icon,color,x,y,w:200,h:200,buildings:[],courts:[],spaces:[],oneway,entrance:coord(0,0),exit:coord(200,200)};
+   const b=(u,v,w,h,height,wall,roof,label="",shape="flat")=>site.buildings.push({...rect(u,v,w,h),height,wall,roof,label,shape,flip});
+   const court=(u,v,w,h,kind)=>site.courts.push({...rect(u,v,w,h),kind});
+   const tint=tints[town.id%6];
+   if(kind==="market"){b(94,19,82,42,7.5,tint,"#56726b","MARKET","store");b(47,23,34,32,4.8,"#e0c7a0","#8c624b","PIEKARNIA","store");}
+   else if(kind==="mall"){b(43,18,136,83,11+town.id%3,tint,"#627987","GALERIA","mall");b(44,108,32,14,4.2,"#d9b67f","#7c7364","KAWIARNIA","store");}
+   else if(kind==="church"){b(82,32,27,69,10.5,"#d2bca0","#985e4c","","gable");b(87,18,17,20,19+town.id%3,"#d2bca0","#526866","KOŚCIÓŁ","spire");b(113,64,26,26,5.5,tint,"#9d6755","","gable");court(42,20,34,100,"garden");}
+   else if(kind==="estate"){for(let i=0;i<3;i++)b(46+i*47,19+(i%2)*8,33,88-(i%2)*16,12+3*((town.id+i)%4),tints[(town.id+i)%6],"#798d97",i===0?"OSIEDLE":"","apartments");court(83,111,51,24,"garden");}
+   else if(kind==="playground"){court(41,19,131,85,"playground");b(143,107,25,17,3.6,"#d4c7a0","#9e7959","PARK","gable");}
+   else if(kind==="school"){b(43,20,87,46,9.5,tint,"#8e6250","SZKOŁA","gable");b(138,25,37,37,8.4,"#c1c8bc","#6b8b83","SALA");court(45,74,129,53,"sport");}
+   else if(kind==="retail"){b(43,26,38,54,5.4,"#d9c4a3","#8e6554","PIEKARNIA","store");b(90,20,38,58,6.3,"#c5d4ce","#587e70","APTEKA","store");b(137,30,38,46,5.2,"#dfc0ad","#8a6c57","KAWIARNIA","store");}
+   else{b(61,24,111,61,8.6,tint,"#68958e","PRZYCHODNIA","store");court(47,93,119,31,"garden");}
+   const opts={parking:true,siteId:id,width:7,limit:20,oneway,localOneWay:oneway};
+   line("Dojazd · "+label,[coord(0,0),coord(26,29),coord(26,150)],opts);
+   line("Parking · "+label,[coord(26,150),coord(174,150)],{parking:true,siteId:id,siteAisle:true,width:20,limit:20});
+   line("Wyjazd · "+label,[coord(174,150),coord(200,200)],opts);
+   const perRow=spaces/2,start=100-perRow*3.05/2;
+   for(let row=0;row<2;row++)for(let n=0;n<perRow;n++){
+    const slot=rect(start+n*3.05,row?154:140.5,3.05,5.5);
+    slot.occupied=(town.id*13+k*7+n*3+row)%7<2;site.spaces.push(slot);
+    if(slot.occupied)parkedCars.push({id:"park-"+id+"-"+row+"-"+n,site:id,x:slot.x+slot.w/2,y:slot.y+slot.h/2,a:(row?-Math.PI/2:Math.PI/2)+(flip?Math.PI:0),kind:"car",color:["#c4d0d8","#a3aeba","#e8e4dc","#486785","#b46058"][(id+n+row)%5]});
+   }
+   const target=coord(100,150);site.targetX=target[0];site.targetY=target[1];urbanSites.push(site);
+  }
+  // Through streets usable by autonomous traffic, independent of parking entrances.
+  for(const [j,dx,dy] of [[0,-800,-400],[1,600,-200]]){
+   const x=town.x+dx,y=town.y+dy,pts=[[x,y],[x+38,y+32],[x+155,y+32],[x+174,y+165],[x+200,y+200]];
+   if((town.id+j)%2)pts.reverse();
+   line((j?"ul. Rzemieślnicza":"ul. Spacerowa")+" · "+town.name,pts,{oneway:true,localOneWay:true,urbanConnector:true,width:5.5,limit:30});
+  }
+ }
  const cuts=raw.map(()=>[0,1]),eps=1e-6;
  function param(s,p){let x=s.b[0]-s.a[0],y=s.b[1]-s.a[1];return ((p[0]-s.a[0])*x+(p[1]-s.a[1])*y)/(x*x+y*y);}
  const rawCells=new Map(),BIN=2000;
@@ -223,8 +273,14 @@ function worldEngine(){
  for(const r of roads)indexItem(roadCells,r,boundsKeys(Math.min(r.A.x,r.B.x)-20,Math.min(r.A.y,r.B.y)-20,Math.max(r.A.x,r.B.x)+20,Math.max(r.A.y,r.B.y)+20,CELL));
  function around(map,x,y,d){return [...new Set(boundsKeys(x-d,y-d,x+d,y+d,CELL).flatMap(k=>map.get(k)||[]))];}
  const roadsNear=(x,y,d=180)=>around(roadCells,x,y,d);
+ const urbanSiteCells=new Map(),parkedCells=new Map();
+ for(const s of urbanSites)indexItem(urbanSiteCells,s,boundsKeys(s.x,s.y,s.x+s.w,s.y+s.h,CELL));
+ for(const p of parkedCars)indexItem(parkedCells,p,[Math.floor(p.x/CELL)+":"+Math.floor(p.y/CELL)]);
+ const urbanSitesNear=(x,y,d=180)=>around(urbanSiteCells,x,y,d).filter(s=>s.x<=x+d&&s.x+s.w>=x-d&&s.y<=y+d&&s.y+s.h>=y-d);
+ const urbanParcelAt=(x,y,pad=0)=>urbanSitesNear(x,y,pad)[0]||null;
+ const parkedNear=(x,y,d=10)=>around(parkedCells,x,y,d).filter(p=>Math.abs(p.x-x)<=d&&Math.abs(p.y-y)<=d);
  function direct(r,dir){return {r,dir,from:dir===1?r.A:r.B,to:dir===1?r.B:r.A,a:ang(r.a+(dir===1?0:Math.PI))};}
- function lane(r,dir,d,offset){const u=dir===1?d:r.len-d,o=offset===undefined?(r.ramp||r.feature.roundabout?0:r.width*.25):offset;return {x:r.A.x+r.dx*u-r.dy*o*dir,y:r.A.y+r.dy*u+r.dx*o*dir};}
+ function lane(r,dir,d,offset){const u=dir===1?d:r.len-d,o=offset===undefined?(r.ramp||r.feature.roundabout?0:r.feature.siteAisle?1.8:r.width*.25):offset;return {x:r.A.x+r.dx*u-r.dy*o*dir,y:r.A.y+r.dy*u+r.dx*o*dir};}
  function rule(r,dir){const n=direct(r,dir).to;if(!n.type||r.station||r.motorway||r.expressway||r.ramp||r.feature.roundabout)return null;if(n.type==="roundabout")return "yield";if(n.type==="light"||n.type==="equal")return n.type;if(Math.abs(r.dy)>.7)return n.type;return null;}
  function addSign(r,dir,d,code,value){const p=lane(r,dir,clamp(d,0,r.len),r.width/2+1.7);signs.push({...p,code,value,r,dir,distance:clamp(d,0,r.len)});}
  for(const r of roads)for(const dir of r.oneway?[1]:[1,-1]){
@@ -346,6 +402,15 @@ function worldEngine(){
    if(!gpsAllowed(r,1,index)&&!gpsAllowed(r,-1,index))continue;
    const p=projection(r,x,y);if(best&&p.dist>=best.gap)continue;
    best={road:r.id,u:p.u,x:r.A.x+r.dx*p.u,y:r.A.y+r.dy*p.u,label:st?"Stacja paliw "+st.n:r.name,station:st?.n??null,gap:p.dist};
+  }
+  return best;
+ }
+ function gpsSiteTarget(id,index=def){
+  const s=urbanSites.find(s=>s.id===id);if(!s)return null;
+  let best=null;
+  for(const r of roadsNear(s.targetX,s.targetY,50)){
+   if(r.feature.siteId!==s.id||!r.feature.siteAisle||!gpsAllowed(r,1,index)&&!gpsAllowed(r,-1,index))continue;
+   const p=projection(r,s.targetX,s.targetY);if(!best||p.dist<best.gap)best={road:r.id,u:p.u,x:r.A.x+r.dx*p.u,y:r.A.y+r.dy*p.u,label:s.label,station:null,site:s.id,gap:p.dist};
   }
   return best;
  }
@@ -1025,7 +1090,7 @@ function worldEngine(){
   const bus=actors.find(o=>o.kind==="bus"&&r.urban&&o.road===r.id&&o.dir===dir&&o.n.signal===-1&&o.n.dwell>=9&&relative(r,dir,p,o).ahead>0&&relative(r,dir,p,o).ahead<30);
   if(bus){g.passWarning="Autobus sygnalizuje włączenie się do ruchu — zwolnij.";if(relative(r,dir,p,bus).ahead<8&&Math.abs(g.v)>3&&g.mergeFlag!==bus.id){fault(g,15,"Brak umożliwienia włączenia się autobusu z przystanku (art. 18 PoRD)");g.mergeFlag=bus.id;}}
   else g.mergeFlag=null;
-  if(!r.oneway&&!r.station&&Math.min(cur.u,r.len-cur.u)>=8&&onLeft&&Math.abs(g.v)>1&&!valid){g.wrong+=dt;if(g.wrong>.65&&!g.wrongFlag){fault(g,25,"Jazda lewym pasem bez bezpiecznego wyprzedzania (art. 16 i 24 PoRD)");g.wrongFlag=true;}}
+  if(!r.oneway&&!r.station&&!r.feature.siteAisle&&Math.min(cur.u,r.len-cur.u)>=8&&onLeft&&Math.abs(g.v)>1&&!valid){g.wrong+=dt;if(g.wrong>.65&&!g.wrongFlag){fault(g,25,"Jazda lewym pasem bez bezpiecznego wyprzedzania (art. 16 i 24 PoRD)");g.wrongFlag=true;}}
   else if(!onLeft){g.wrong=0;g.wrongFlag=false;}
  }
  function hitActor(g,o,a,len,width){const dx=g.x-o.x,dy=g.y-o.y,long=dx*Math.cos(a)+dy*Math.sin(a),lat=-dx*Math.sin(a)+dy*Math.cos(a);return Math.abs(long)<len/2+1.6&&Math.abs(lat)<width/2+.85;}
@@ -1139,7 +1204,7 @@ function worldEngine(){
     if(Math.abs(newSide)<7&&Math.abs(oldSide)>=7&&Math.abs(g.y-c.y)<7&&trams.some(t=>t.line===c.line&&Math.abs(t.y-c.y)<12+t.v*2)&&g.railFlag!==c.id){fault(g,30,"Nieustąpienie pierwszeństwa tramwajowi na przejeździe (art. 25 PoRD)");g.railFlag=c.id;}
     if(Math.abs(newSide)>18&&g.railFlag===c.id)g.railFlag=null;
    }
-   if(g.traffic.some(n=>hitActor(g,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)))||trams.some(n=>hitActor(g,n,n.a,24,2.55))||nearby(g,15).some(c=>{const p=ped(c,g.worldT);return Math.hypot(p.x-g.x,p.y-g.y)<1.4;})||walkersNear(g,12).some(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.2)){
+   if(parkedNear(g.x,g.y,7).some(p=>hitActor(g,p,p.a,4.5,1.85))||g.traffic.some(n=>hitActor(g,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)))||trams.some(n=>hitActor(g,n,n.a,24,2.55))||nearby(g,15).some(c=>{const p=ped(c,g.worldT);return Math.hypot(p.x-g.x,p.y-g.y)<1.4;})||walkersNear(g,12).some(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.2)){
     fault(g,100,"Kolizja — przejazd przerwany (bez rozstrzygania winy).");g.done=true;g.v=0;return;
    }
   }
@@ -1154,7 +1219,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,drivingOverview,gpsAllowed,gpsTarget,gpsPlan,gpsProgress,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,drivingOverview,gpsAllowed,gpsTarget,gpsSiteTarget,gpsPlan,gpsProgress,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

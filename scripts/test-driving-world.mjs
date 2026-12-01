@@ -106,6 +106,34 @@ console.log("PASS: separate strong handbrake, throttle priority, reverse, releas
  assert.ok(turnCount>=2);
 }
 console.log("PASS: station snapping, legal directed connected GPS route, next-turn arrows, arrival, off-route replanning and map inverse projection.");
+// Named destinations have real graph access, drivable marked bays and actual one-way links.
+{
+ const kinds=["market","mall","church","estate","playground","school","retail","clinic"];
+ assert.equal(E.urbanSites.length,96);assert.equal(new Set(E.urbanSites.map(s=>s.id)).size,96);
+ const origin=E.fresh(B),loc=E.locate(origin.x,origin.y,origin.a);
+ for(const town of E.towns){
+  const sites=E.urbanSites.filter(s=>s.town===town.id);
+  assert.equal(sites.length,8);assert.ok(kinds.every(k=>sites.some(s=>s.kind===k)));
+  const streets=E.roads.filter(r=>r.feature.urbanConnector&&r.name.endsWith(" · "+town.name));
+  assert.ok(streets.length>=8&&streets.every(r=>r.oneway&&!r.feature.parking&&E.gpsAllowed(r,1,B)&&!E.gpsAllowed(r,-1,B)));
+  assert.ok(E.signs.some(s=>streets.includes(s.r)&&s.code==="D-3"));assert.ok(E.signs.some(s=>streets.includes(s.r)&&s.code==="B-2"));
+  for(const site of sites){
+   assert.ok(site.buildings.length>0&&site.spaces.length>=12);
+   assert.equal(E.urbanParcelAt(site.x+100,site.y+100)?.id,site.id);
+   const t=E.gpsSiteTarget(site.id,B);assert.ok(t&&t.site===site.id&&t.gap<.01&&E.roads[t.road].feature.siteAisle);
+   const r=E.roads[t.road];
+   for(const slot of site.spaces){assert.ok(E.projection(r,slot.x+slot.w/2,slot.y+slot.h/2).dist<r.width/2);assert.ok(E.locate(slot.x+slot.w/2,slot.y+slot.h/2,r.a)?.r.feature.siteAisle);}
+   assert.ok(site.buildings.every(b=>b.x>=site.x&&b.y>=site.y&&b.x+b.w<=site.x+site.w&&b.y+b.h<=site.y+site.h&&b.height>0));
+   const route=E.gpsPlan(loc,t,B);assert.ok(route&&route.legs.at(-1).road===t.road&&route.legs.every(l=>E.gpsAllowed(E.roads[l.road],l.dir,B)));
+   if(site.oneway){const access=E.roads.filter(r=>r.feature.siteId===site.id&&!r.feature.siteAisle);assert.ok(access.length>=3&&access.every(r=>r.oneway));}
+  }
+ }
+ assert.ok(E.parkedCars.length>=100);const car=E.parkedCars[0];assert.ok(E.parkedNear(car.x,car.y,2).some(p=>p.id===car.id));
+ const crash=E.fresh(B);Object.assign(crash,{x:car.x,y:car.y,a:car.a,v:0});E.step(crash,{},.025,true);assert.ok(crash.done&&crash.events.some(e=>e.msg.includes("Kolizja")));
+ const site=E.urbanSites[0],target=E.gpsSiteTarget(site.id,B),r=E.roads[target.road],free=E.fresh(B);Object.assign(free,E.lane(r,1,target.u,0));free.a=r.a;free.mode="keyboard";E.step(free,{gas:true},.025,true);assert.ok(!free.done&&!free.off);
+ assert.equal(E.gpsSiteTarget(-1,B),null);
+}
+console.log("PASS: named urban destinations, drivable parking bays, parked-car collisions and directed street signs.");
 const wrong=E.fresh(B);wrong.x=13997.75;wrong.v=4;for(let i=0;i<40;i++)E.step(wrong,{gas:true},.025,false);assert.ok(wrong.events.some(e=>e.msg.includes("lewym pasem")));
 const traffic=E.fresh(B);for(let i=0;i<120;i++)E.step(traffic,{},.025,true);assert.ok(traffic.traffic.length>0);assert.ok(traffic.traffic.some(n=>n.v>0));
 const st=E.stations[0],f=E.fresh(B);f.x=st.x;f.y=st.y;f.a=-Math.PI/2;f.fuel=10;assert.ok(E.atStation(f));assert.ok(E.refuel(f));assert.equal(f.fuel,50);assert.equal(f.gameLost,10);assert.ok(!E.refuel(f));
@@ -666,6 +694,7 @@ assert.ok(doc.getElementById("gps-feedback").textContent.includes("Stacja paliw 
 assert.equal(doc.getElementById("gps-hud").hidden,false);assert.ok(doc.getElementById("gps-arrow").textContent.length>0);assert.ok(doc.getElementById("gps-distance").textContent.includes("Do celu"));
 doc.getElementById("map-go").onclick();assert.equal(doc.getElementById("overview").hidden,true);assert.equal(doc.getElementById("gps-hud").hidden,false);
 doc.getElementById("map-toggle").onclick();doc.getElementById("map-cancel").onclick();assert.equal(doc.getElementById("gps-hud").hidden,true);
+const place=E.urbanSites.find(s=>s.kind==="market"&&s.town===0);doc.getElementById("map-place").value=String(place.id);doc.getElementById("map-place").onchange();assert.ok(doc.getElementById("gps-feedback").textContent.includes(place.label));assert.equal(doc.getElementById("map-go").disabled,false);doc.getElementById("map-cancel").onclick();
 doc.getElementById("map-fuel").onclick();assert.ok(doc.getElementById("gps-feedback").textContent.includes("Stacja paliw"));assert.equal(doc.getElementById("map-go").disabled,false);
 doc.getElementById("map-cancel").onclick();
 doc.getElementById("map-local").onclick();assert.equal(doc.getElementById("map-plus").disabled,true);
