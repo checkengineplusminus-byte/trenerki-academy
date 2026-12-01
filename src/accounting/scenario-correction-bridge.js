@@ -8,7 +8,7 @@ import {readScenario,readJournalAttempts,checkJournalAttempt,readScenarioAnswers
 import {inspectScenarioInvoiceBridge} from './scenario-invoice-bridge.js';
 import {invoiceTotals,livePostings,validDate} from './lab-core-base.js';
 
-const signature=lines=>Array.isArray(lines)?lines.map(l=>[
+const signature=lines=>Array.isArray(lines)&&lines.every(l=>l&&typeof l.account==='string'&&Number.isSafeInteger(l.debit)&&Number.isSafeInteger(l.credit)&&l.debit>=0&&l.credit>=0)?lines.map(l=>[
  String(l.account),String(l.debit),String(l.credit)
 ].join(':')).sort().join('|'):'invalid';
 const periodOf=date=>validDate(date)?date.slice(0,7):null;
@@ -16,6 +16,7 @@ const fromAttempt=attempt=>(attempt?.lines||[]).map(l=>({
  account:l.account,debit:l.debit_cents,credit:l.credit_cents
 }));
 const correctionDocuments=scenario=>scenario.documents.filter(d=>d.kind==='correction');
+const claimsCorrection=(j,id)=>j?.source_id===id||[j?.scenario_invoice_ref,j?.scenario_bank_ref,j?.scenario_other_ref,j?.scenario_correction_ref].some(ref=>ref?.doc_id===id);
 
 function checkSource(state,scenario,doc,period){
  const original=scenario.documents.find(d=>
@@ -57,7 +58,7 @@ export function withScenarioCorrectionJournal(state,rawScenario,docId){
  const source=checkSource(state,scenario,doc,periodOf(doc.date));
  if(!source.valid)
   throw new Error('Najpierw powiąż i zaksięguj fakturę pierwotną, następnie samodzielnie rozwiąż Wn/Ma korekty. Kod: '+source.code);
- if(livePostings(state).some(j=>j.source_id===doc.id&&j.source_type==='manual'))
+ if(livePostings(state).some(j=>claimsCorrection(j,doc.id)))
   throw new Error('Korekta ma już zapis aktywny. Nie księguj jej drugi raz.');
  // Preserve the original and reversal. A new attempt is possible only
  // after the active correction has been reversed.
@@ -95,6 +96,7 @@ export function inspectScenarioCorrectionBridge(state,rawScenario,period=null){
   const entries=live.filter(j=>j.source_type==='manual'&&j.source_id===doc.id);
   const entry=entries[0],ref=entry?.scenario_correction_ref;
   if(entries.length!==1||typeof entry.id!=='string'||!entry.id.trim()||state.journals.filter(j=>j?.id===entry.id).length!==1||entry.date!==doc.date||
+    entry.scenario_invoice_ref||entry.scenario_bank_ref||entry.scenario_other_ref||live.some(j=>j!==entry&&claimsCorrection(j,doc.id))||
     ref?.doc_id!==doc.id||ref?.original_doc_id!==source.original.id||
     ref?.original_invoice_id!==source.invoice.id||
     signature(entry.lines)!==signature(source.lines)){
