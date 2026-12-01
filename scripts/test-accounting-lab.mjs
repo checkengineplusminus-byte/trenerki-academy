@@ -3043,3 +3043,53 @@ test('S03: D13 advance cannot coexist with an untagged manual claim of D11',()=>
  const conflict=makeJournal('CI-ADV-DUP',asset,{source_type:'manual',source_id:'D11'});
  assert.throws(()=>withScenarioInvoicePosting({...state,journals:[...state.journals,conflict]},manifest,'D13'),/zaliczkę D11/);
 });
+
+
+test('S02: untagged manual source claim prevents duplicate invoice posting and verification',()=>{
+ const {manifest,state,asset,makeJournal}=completionInvoiceFixture();
+ const posted=withScenarioInvoicePosting(state,manifest,'D13');
+ assert.equal(inspectScenarioInvoiceBridge(posted,manifest,'2026-01').passed,true);
+ const conflict=makeJournal('CF-MANUAL-INVOICE',asset,{source_id:'D13'});
+ assert.throws(()=>withScenarioInvoicePosting({...state,journals:[...state.journals,conflict]},manifest,'D13'),/aktywny dekret/);
+ assert.equal(inspectScenarioInvoiceBridge({...posted,journals:[...posted.journals,conflict]},manifest,'2026-01').passed,false);
+});
+test('S03: D13 cannot ignore the existing advance or misstate remaining receivable',()=>{
+ const {manifest,state}=completionInvoiceFixture();
+ assert.equal(inspectScenarioInvoiceBridge(withScenarioInvoicePosting(state,manifest,'D13'),manifest,'2026-01').passed,true);
+ for(const offset of [0,1000]){
+  const changed=JSON.parse(JSON.stringify(manifest));
+  const lines=[{account:'201',debit_cents:10000+offset,credit_cents:0},{account:'700',debit_cents:0,credit_cents:10000+offset}];
+  if(offset)lines.push({account:'840',debit_cents:2500,credit_cents:0},{account:'201',debit_cents:0,credit_cents:2500});
+  changed.journal_practice_v1.entries.D13.lines=lines;
+  const attempt=withJournalAttempt(state,changed,'D13',lines);
+  assert.throws(()=>withScenarioInvoicePosting(attempt,changed,'D13'),/zaliczkę D11/);
+ }
+});
+test('S04: other ledger rejects string amounts and null rows without crashing',()=>{
+ const {manifest,state,journal}=otherBridgeIntegrityFixture();
+ const linked=withOtherSourceRecord({...state,journals:[journal]},manifest,'D01',{journalId:journal.id});
+ assert.equal(inspectOtherSourceLedger(linked,manifest).recorded,1);
+ for(const lines of [journal.lines.map(l=>({...l,debit:String(l.debit)})),[...journal.lines,null]]){
+  const broken={...linked,journals:[{...journal,lines}]};
+  assert.equal(inspectOtherSourceLedger(broken,manifest).recorded,0);
+  assert.equal(inspectOtherSourceLedger(broken,manifest).rows[0].matching_journals.length,0);
+ }
+});
+test('S05: D06 cannot coexist with a conflicting claim in a different bridge',()=>{
+ const {manifest,state,acquisition,acquire,status}=chainedSourcesFixture();
+ const linked=acquire(state);
+ assert.equal(status(linked,'D06'),'recorded_journal');
+ const foreign={...acquisition,id:'CH-FOREIGN',source_type:'bank',source_id:'FOREIGN',scenario_bank_ref:{doc_id:'D06'}};
+ assert.equal(status({...linked,journals:[...linked.journals,foreign]},'D06'),'needs_source');
+ assert.throws(()=>withOtherSourceRecord({...state,journals:[acquisition,foreign]},manifest,'D06',{journalId:acquisition.id}));
+});
+test('S06: CSV export rejects amounts that the importer cannot represent',()=>{
+ const {manifest}=completionInvoiceFixture();
+ const changed=JSON.parse(JSON.stringify(manifest));
+ changed.documents[10].amount_pln=10000000000;
+ const ok=parseBankCSV(scenarioBankCSV(changed));
+ assert.equal(ok.errors.length,0);
+ assert.equal(ok.rows[0].amount_cents,1000000000000);
+ changed.documents[10].amount_pln++;
+ assert.throws(()=>scenarioBankCSV(changed),/Nieprawidłowa kwota/);
+});
