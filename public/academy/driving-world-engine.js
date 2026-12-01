@@ -136,7 +136,8 @@ function worldEngine(){
  const forests=[{x:6500,y:14500,rx:4800,ry:4600},{x:27000,y:13000,rx:7600,ry:3800},{x:52000,y:12500,rx:7500,ry:4200},{x:76000,y:15000,rx:7000,ry:4500},{x:94500,y:29000,rx:3500,ry:6800},{x:50000,y:41000,rx:8000,ry:4300},{x:25500,y:42000,rx:6500,ry:3600},{x:7000,y:62000,rx:4500,ry:6000},{x:26500,y:63000,rx:7400,ry:5000},{x:74000,y:65000,rx:8000,ry:4700},{x:50000,y:96000,rx:8500,ry:3000},{x:95500,y:90000,rx:3500,ry:7000}];
  const inside=(p,x,y)=>((x-p.x)/p.rx)**2+((y-p.y)/p.ry)**2<=1;
  function landAt(x,y){if(x<0||x>SIZE||y<0||y>SIZE)return "boundary";const coast=coastAt(x,y);if(coast)return coast;if(riverAt(x,y))return "water";if(airportAt(x,y))return "airport";if(villageAt(x,y))return "village";if(urban(x,y))return "town";if(lakes.some(p=>inside(p,x,y)))return "water";if(forests.some(p=>inside(p,x,y)))return "forest";return (Math.floor(x/900)+Math.floor(y/1200))%3===0?"meadow":"field";}
- function line(name,p,o={}){for(let i=1;i<p.length;i++)raw.push({name,a:p[i-1],b:p[i],o});}
+ let authoredPath=0;
+ function line(name,p,o={}){const path=authoredPath++;let start=0;for(let i=1;i<p.length;i++){const len=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);raw.push({name,a:p[i-1],b:p[i],o,path,start,len});start+=len;}}
  const H=(name,y,xs,o)=>line(name,xs.map(x=>[x,y]),o),V=(name,x,ys,o)=>line(name,ys.map(y=>[x,y]),o);
  const xs=[1000,14000,38000,62000,86000,99000],ys=[8000,22000,36000,50000,64000,78000,92000,99000];
  const ruralNames=["Droga Północna","Droga Leśna","Droga Jeziorna","Droga Dolinna","Droga Polna","Droga Wzgórz","Droga Łąkowa","Obwodnica Południowa"];
@@ -306,6 +307,22 @@ function worldEngine(){
   line("Dojazd · "+name,[[anchor,yy],[u(140),yy+65],[u(380),yy+90]],{coast:true,width:7,limit:30});line("Parking · "+name,[[u(380),yy+90],[u(380),yy+290]],{coast:true,parking:true,siteId:s.id,siteAisle:true,width:12,limit:20});line("Wyjazd · "+name,[[u(380),yy+290],[u(130),yy+345],[anchor,yy]],{coast:true,width:7,limit:30});
   building(s,Math.min(u(265),u(330)),yy+145,65,26,5,"#e4d1ad","#947356","BAR PLAŻOWY","store");building(s,Math.min(u(445),u(475)),yy+190,30,19,5,"#e6d4a8","#9b7350","RATOWNICY","flat");s.courts.push({x:Math.min(u(465),u(690)),y:yy+28,w:225,h:385,kind:"beach"});
  }
+ // Fictional Polish route numbers, stable across intersections and city limits.
+ // A/S carriageways share a common geographic chainage, increasing in one direction.
+ const numbered=new Map(ruralNames.map((name,i)=>[name,{ref:String([11,12,15,16,19,20,22,25][i]),kind:"national"}]));
+ for(const [i,name] of ["Obwodnica Zachodnia","Droga Regionalna 1","Droga Regionalna 2","Droga Regionalna 3","Droga Regionalna 4","Obwodnica Wschodnia","Droga Nadleśna","Obwodnica Północna"].entries())numbered.set(name,{ref:String(501+i),kind:"regional"});
+ for(let i=1;i<=12;i++)numbered.set("Droga przez las "+i,{ref:String(610+i-1),kind:"regional"});
+ for(const b of bypasses)numbered.set(b.name,{ref:String(701+b.town),kind:"regional"});
+ function routeChain(s,t0,t1,A,B){
+  const route=numbered.get(s.name),o=s.o;
+  if(o.motorway||o.expressway){
+   const ref=s.name.match(/^[AS][0-9]+/)?.[0];if(!ref)return null;
+   let at=p=>p.x-3000;
+   if(o.fastLink!==undefined){const c=fastCorridors[o.fastLink],dx=c.to[0]-c.from[0],dy=c.to[1]-c.from[1],len=Math.hypot(dx,dy);at=p=>((p.x-c.from[0])*dx+(p.y-c.from[1])*dy)/len-850;}
+   return {key:ref,ref,kind:o.motorway?"motorway":"expressway",start:Math.max(0,at(A)),end:Math.max(0,at(B))};
+  }
+  return {key:route?"R"+route.ref:"path-"+s.path,ref:route?.ref??null,kind:route?.kind??"local",start:s.start+s.len*t0,end:s.start+s.len*t1};
+ }
  const cuts=raw.map(()=>[0,1]),eps=1e-6;
  function param(s,p){let x=s.b[0]-s.a[0],y=s.b[1]-s.a[1];return ((p[0]-s.a[0])*x+(p[1]-s.a[1])*y)/(x*x+y*y);}
  const rawCells=new Map(),BIN=2000;
@@ -325,7 +342,7 @@ function worldEngine(){
    const A=at(ts[j-1]),B=at(ts[j]),dx=B.x-A.x,dy=B.y-A.y,len=Math.hypot(dx,dy),key=[A.id,B.id].sort((a,b)=>a-b).join(":");if(len<.1||seen.has(key))continue;seen.add(key);
    const o=s.o,u=urban((A.x+B.x)/2,(A.y+B.y)/2)&&!o.motorway&&!o.expressway&&!o.ramp,tag={highway:o.motorway?"motorway":o.expressway?"trunk":o.expressRamp?"trunk_link":o.ramp?"motorway_link":o.station||o.parking?"service":u?"residential":"secondary",training_zone:u?"urban":"rural"};if(o.expressway||o.expressRamp){tag.ref=o.fastLink!==undefined?"S8":"S7";tag.training_divided="yes";}if(o.roundabout)tag.junction="roundabout";if(o.closed)tag.access="no";
    if(o.oneway)tag.oneway="yes";if(o.ramp)tag.maxspeed="70";if(o.station)tag.maxspeed="20";if(o.slow&&u)tag.maxspeed="30";if(o.truckBan&&u)tag.hgv="no";if(o.limit)tag.maxspeed=String(o.limit);for(const k of ["maxheight","maxweight","maxwidth"])if(o[k])tag[k]=o[k];
-   const r={id:roads.length,A,B,dx:dx/len,dy:dy/len,len,a:Math.atan2(dy,dx),width:o.width||9,name:s.name,tag,urban:u,oneway:!!o.oneway,motorway:!!o.motorway,expressway:!!o.expressway,ramp:!!o.ramp,station:!!o.station,feature:o};roads.push(r);A.edges.push(r);B.edges.push(r);
+   const r={id:roads.length,A,B,dx:dx/len,dy:dy/len,len,a:Math.atan2(dy,dx),width:o.width||9,name:s.name,tag,urban:u,oneway:!!o.oneway,motorway:!!o.motorway,expressway:!!o.expressway,ramp:!!o.ramp,station:!!o.station,feature:o,chain:routeChain(s,ts[j-1],ts[j],A,B)};roads.push(r);A.edges.push(r);B.edges.push(r);
   }
  });
  for(const n of nodes){if(n.edges.some(r=>r.feature.roundabout)){n.type="roundabout";continue;}if(n.edges.filter(r=>!r.station&&!r.motorway&&!r.expressway&&!r.ramp&&!r.feature.parking&&!r.feature.deadend&&!r.feature.works).length>=3){const k=(Math.round(n.x/200)+Math.round(n.y/200))%4;n.type=urban(n.x,n.y)?(k===0?"light":k===1?"stop":k===2?"yield":"equal"):"yield";}}
@@ -380,9 +397,12 @@ function worldEngine(){
   if(r.feature.deadend&&pr.some(x=>!x.feature.deadend))addSign(r,dir,4,"D-4a");
   if(r.feature.parking&&pr.some(x=>!x.feature.parking))addSign(r,dir,5,"D-18");
   if(r.feature.works&&pr.some(x=>!x.feature.works)){addSign(r,dir,5,"B-1");for(const approach of pr.filter(x=>x.len>40&&!x.feature.works)){const ad=approach.B===n.from?1:-1;addSign(approach,ad,approach.len-25,"A-14");}}
-  if(pr.some(x=>x.urban!==r.urban)&&!r.station&&!r.motorway&&!r.ramp){
-   const t=fromTown||toTown||towns.reduce((a,b)=>Math.hypot(b.x-n.from.x,b.y-n.from.y)<Math.hypot(a.x-n.from.x,a.y-n.from.y)?b:a);
-   addSign(r,dir,5,r.urban?"D-42":"D-43");addSign(r,dir,11,r.urban?"E-17a":"E-18a",t.name);
+  if(!r.station&&!r.motorway&&!r.expressway&&!r.ramp&&!r.feature.parking&&!r.feature.closed){
+   const incoming=pr.flatMap(e=>e.B===n.from?[direct(e,1)]:!e.oneway?[direct(e,-1)]:[]).filter(e=>!e.r.station&&!e.r.ramp&&!e.r.feature.parking&&!e.r.feature.closed&&Math.abs(ang(n.a-e.a))<.75).sort((a,b)=>Number(b.r.chain?.key===r.chain?.key)-Number(a.r.chain?.key===r.chain?.key)||Math.abs(ang(n.a-a.a))-Math.abs(ang(n.a-b.a)))[0];
+   const here=townAt((r.A.x+r.B.x)/2,(r.A.y+r.B.y)/2),there=incoming?townAt((incoming.r.A.x+incoming.r.B.x)/2,(incoming.r.A.y+incoming.r.B.y)/2):null;
+   if(incoming&&incoming.r.urban!==r.urban){
+    const t=r.urban?here:there;if(t){addSign(r,dir,Math.min(5,r.len*.15),r.urban?"D-42":"D-43");addSign(r,dir,Math.min(11,r.len*.35),r.urban?"E-17a":"E-18a",t.name);}
+   }else if(r.feature.village!==undefined&&r.name.startsWith("Dojazd")&&dir===1&&r.urban&&!townAt(n.from.x,n.from.y)&&here){addSign(r,dir,25,"E-17a",here.name);addSign(r,dir,32,"D-42");}
   }
   if(r.tag.maxspeed&&!r.station&&pr.some(x=>x.tag.maxspeed!==r.tag.maxspeed))addSign(r,dir,14,"B-33",r.tag.maxspeed);
   if(r.tag.hgv==="no"&&pr.some(x=>x.tag.hgv!=="no"))addSign(r,dir,20,"B-5");
@@ -488,6 +508,50 @@ function worldEngine(){
     if(Math.hypot(xy.x-g.x,xy.y-g.y)<d)out.push({...xy,id:"walk-"+r.id+"-"+dir,kind:"pedestrian",walking:true,crossing:false,a:direct(r,dir).a+(p>span?Math.PI:0)});}
   }return out;
  }
+ // Direction signs derived from shortest paths in the directed public graph.
+ // The destination and turn are real graph data, never random place names.
+ const publicRoad=r=>!r.feature.closed&&!r.station&&!r.feature.parking&&!r.feature.deadend;
+ const signedPlaces=[...towns.map(t=>({name:t.name,x:t.x,y:t.y,town:t})),...villages.map(v=>({name:v.name,x:v.loop[0][0],y:v.loop[0][1],village:v}))];
+ function nearestPublicNode(x,y){let best=null,dist=Infinity;for(const n of nodes){if(!n.edges.some(publicRoad))continue;const d=Math.hypot(n.x-x,n.y-y);if(d<dist){best=n;dist=d;}}return best;}
+ function placeDistances(node){
+  const dist=new Float64Array(nodes.length);dist.fill(Infinity);const next=new Int32Array(nodes.length);next.fill(-1);const heap=[];
+  function push(id,cost){let i=heap.length;heap.push({id,cost});while(i){const p=(i-1)>>1;if(heap[p].cost<=cost)break;heap[i]=heap[p];i=p;}heap[i]={id,cost};}
+  function pop(){const top=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let c=i*2+1;if(c+1<heap.length&&heap[c+1].cost<heap[c].cost)c++;if(heap[c].cost>=last.cost)break;heap[i]=heap[c];i=c;}heap[i]=last;}return top;}
+  dist[node.id]=0;push(node.id,0);
+  while(heap.length){const {id,cost}=pop();if(cost!==dist[id])continue;const n=nodes[id];for(const r of n.edges){if(!publicRoad(r)||r.oneway&&r.B!==n)continue;const prev=r.B===n?r.A:r.B,c=cost+r.len;if(c>=dist[prev.id])continue;dist[prev.id]=c;next[prev.id]=r.id;push(prev.id,c);}}
+  return {dist,next};
+ }
+ for(const p of signedPlaces){p.node=nearestPublicNode(p.x,p.y);Object.assign(p,placeDistances(p.node));}
+ const signTurn=(a,b)=>{const diff=ang(b-a);return diff<-.42?"left":diff>.42?"right":"straight";};
+ const major=r=>publicRoad(r)&&!!r.chain?.ref&&!r.motorway&&!r.expressway&&!r.ramp;
+ for(const n of nodes){
+  const incoming=n.edges.flatMap(r=>!publicRoad(r)?[]:r.B===n?[direct(r,1)]:!r.oneway?[direct(r,-1)]:[]);
+  const outgoing=n.edges.flatMap(r=>!publicRoad(r)?[]:r.A===n?[direct(r,1)]:!r.oneway?[direct(r,-1)]:[]);
+  if(outgoing.length<2||n.type==="roundabout")continue;
+  const town=towns.find(t=>Math.abs(n.x-t.x)<=1755&&Math.abs(n.y-t.y)<=1060);
+  for(const a of incoming){
+   if(a.r.len<35||a.r.motorway||a.r.expressway||a.r.ramp)continue;
+   const options=outgoing.filter(b=>b.r!==a.r&&Math.abs(ang(b.a-a.a))<2.65);
+   if(!options.length)continue;
+   // Only major junctions, not every little driveway.
+   if(major(a.r)&&options.some(b=>major(b.r)&&b.r.chain.key!==a.r.chain.key)&&(!a.r.urban||n.edges.filter(major).length>=3)){
+    const rows=[];
+    for(const b of options){
+     if(!major(b.r)&&!b.r.ramp)continue;
+     const p=signedPlaces.filter(p=>p.node!==n&&p.dist[n.id]>=300&&p.next[n.id]===b.r.id&&p.name!==town?.name).sort((x,y)=>x.dist[n.id]-y.dist[n.id])[0];
+     if(!p)continue;
+     rows.push({label:p.name,km:Math.max(1,Math.round(p.dist[n.id]/1000)),meters:p.dist[n.id],turn:signTurn(a.a,b.a),road:b.r.id,dir:b.dir,ref:b.r.chain?.ref,kind:b.r.chain?.kind,targetNode:p.node.id});
+    }
+    if(rows.length){const keep=rows.sort((x,y)=>x.meters-y.meters).slice(0,3);addSign(a.r,a.dir,a.r.len-Math.min(32,a.r.len*.45),"E-2a",keep);}
+   }
+   const bypass=options.find(b=>b.r.feature.bypass&&!a.r.feature.bypass);
+   if(bypass&&major(a.r)){addSign(a.r,a.dir,a.r.len-Math.min(13,a.r.len*.22),"E-19a",{label:"Obwodnica",turn:signTurn(a.a,bypass.a),road:bypass.r.id,dir:bypass.dir,ref:bypass.r.chain?.ref,kind:bypass.r.chain?.kind});}
+   const center=town&&signedPlaces.find(p=>p.town===town),branch=center&&options.find(b=>b.r.id===center.next[n.id]);
+   if(center&&branch&&major(a.r)&&center.dist[n.id]>=180&&center.dist[n.id]<=1800&&(a.r.feature.bypass||!a.r.urban||Math.abs(n.x-town.x)>=990||Math.abs(n.y-town.y)>=590)){
+    addSign(a.r,a.dir,a.r.len-Math.min(bypass?24:13,a.r.len*.28),"E-5",{label:"Centrum",turn:signTurn(a.a,branch.a),road:branch.r.id,dir:branch.dir,targetNode:center.node.id});
+   }
+  }
+ }
  const signCells=new Map(),crossCells=new Map(),hazardCells=new Map();
  for(const [arr,map] of [[signs,signCells],[crossings,crossCells],[hazards,hazardCells]])for(const item of arr)indexItem(map,item,[Math.floor(item.x/CELL)+":"+Math.floor(item.y/CELL)]);
  const signsNear=(x,y,d)=>around(signCells,x,y,d),hazardsNear=(x,y,d)=>around(hazardCells,x,y,d);
@@ -535,6 +599,11 @@ function worldEngine(){
   let seed=0;for(const c of r.name)seed=(seed*31+c.charCodeAt(0))>>>0;
   return seed%5!==0;
  }
+ function roadChainage(r,u){
+  if(!r?.chain||!Number.isFinite(u))return null;
+  const m=Math.max(0,r.chain.start+(r.chain.end-r.chain.start)*clamp(u/r.len,0,1)),hm=Math.floor((m+.00001)/100);
+  return {key:r.chain.key,ref:r.chain.ref,kind:r.chain.kind,meters:m,km:Math.floor(hm/10),hm:hm%10};
+ }
  function guideSpacing(r){
   if(r.urban||r.station||r.ramp||r.feature.parking||r.feature.closed||r.feature.roundabout||r.len<24)return 0;
   // The graph represents bends by chords. Denser training posts on the curved
@@ -557,13 +626,23 @@ function worldEngine(){
     if(Math.hypot(base.x-x,base.y-y)>range||landAt(base.x,base.y)==="water")return;
     lamps.push({id:"lamp-"+r.id+"-"+i,road:r.id,u,side,...base,hx:head.x,hy:head.y,height:7});
    });
-   const spacing=guideSpacing(r);if(spacing)samples(r,p.u,spacing,(u,i)=>{
-    for(const side of [-1,1]){
-     const point=lane(r,1,u,side*(r.width/2+.65)),bridge=r.waterCrossings?.some(b=>u>=b.start&&u<=b.end);
-     if(Math.hypot(point.x-x,point.y-y)>range||!bridge&&landAt(point.x,point.y)==="water")continue;
-     posts.push({id:"post-"+r.id+"-"+i+"-"+side,road:r.id,u,side,...point,height:bridge?1.15:1,barrier:!!bridge,spacing});
+   const spacing=guideSpacing(r),chain=r.chain;
+   if(spacing&&chain&&Math.abs(chain.end-chain.start)>.001){
+    // Sample an absolute kilometre/hectometre grid, not a fresh grid for each edge.
+    const slope=(chain.end-chain.start)/r.len,m=chain.start+slope*p.u,low=Math.min(chain.start,chain.end),high=Math.max(chain.start,chain.end),lo=Math.ceil((Math.max(low,m-range)-.00001)/spacing),hi=Math.floor((Math.min(high,m+range)+.00001)/spacing);
+    for(let i=lo;i<=hi;i++){
+     const meters=i*spacing;if(meters>=high-.00001)continue;
+     const u=clamp((meters-chain.start)/slope,0,r.len),atNode=u<8?r.A:r.len-u<8?r.B:null;
+     // Do not plant a post inside a junction mouth. The same chainage resumes after it.
+     if(atNode&&atNode.edges.some(e=>e!==r&&e.chain?.key!==chain.key))continue;
+     const numbered=chain.ref!==null&&Math.abs(meters/100-Math.round(meters/100))<1e-7,km=Math.floor(meters/1000),hm=Math.floor((meters%1000)/100);
+     for(const side of [-1,1]){
+      const bridge=r.waterCrossings?.some(b=>u>=b.start&&u<=b.end),point=lane(r,1,u,side*(r.width/2+(bridge?.65:1)));
+      if(Math.hypot(point.x-x,point.y-y)>range||!bridge&&landAt(point.x,point.y)==="water")continue;
+      posts.push({id:"post-"+r.id+"-"+i+"-"+side,road:r.id,u,side,...point,height:bridge?1.15:1,barrier:!!bridge,spacing,meters,km:numbered?km:null,hm:numbered?hm:null,ref:numbered&&hm===0?chain.ref:null,routeRef:chain.ref,routeKind:chain.kind,chainKey:chain.key});
+     }
     }
-   });
+   }
   }
   return {lamps,posts};
  }
@@ -1406,7 +1485,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,drivingOverview,headlightAlpha,lowBeamGeometry,beamAt,roadLit,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,drivingOverview,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

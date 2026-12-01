@@ -190,8 +190,8 @@ console.log("PASS: asymmetrical dipped-beam falloff and visual pixel budget.");
  assert.ok(rural);assert.equal(E.roadLit(rural),false);
  const u=rural.len*.5,p=E.lane(rural,1,u,0),a=E.roadsideNear(p.x,p.y,220),b=E.roadsideNear(p.x+1,p.y,220);
  const posts=a.posts.filter(o=>o.road===rural.id&&o.side===1).sort((a,b)=>a.u-b.u);
- assert.ok(posts.length>=3);assert.ok(posts.every(o=>o.spacing===100&&Math.abs(Math.abs(E.projection(rural,o.x,o.y).side)-rural.width/2-.65)<.001));
- for(let i=1;i<posts.length;i++)assert.ok(posts[i].u-posts[i-1].u<=100.00001&&posts[i].u-posts[i-1].u>70);
+ assert.ok(posts.length>=3);assert.ok(posts.every(o=>o.spacing===100&&Math.abs(Math.abs(E.projection(rural,o.x,o.y).side)-rural.width/2-1)<.001));
+ for(let i=1;i<posts.length;i++)assert.ok(Math.abs(posts[i].meters-posts[i-1].meters-100)<.001);
  assert.ok(posts.slice(1,-1).every(o=>b.posts.some(q=>q.id===o.id&&q.x===o.x&&q.y===o.y)));
  assert.ok(!a.lamps.some(o=>o.road===rural.id));
  const post=posts[1],before=E.lane(rural,1,post.u-20,0),after=E.lane(rural,1,post.u+20,0);
@@ -204,6 +204,18 @@ console.log("PASS: asymmetrical dipped-beam falloff and visual pixel budget.");
  const bend=E.roads.find(r=>E.guideSpacing(r)===50);assert.ok(bend);
 }
 console.log("PASS: fixed streetlights, deliberately dark streets, local U-1-style posts, 100 m spacing and direction-dependent reflectors.");
+{
+ let linked=0;
+ for(const r of E.roads){if(!r.chain?.ref)continue;for(const n of [r.A,r.B])for(const b of n.edges){if(b.id<=r.id||b.chain?.key!==r.chain.key||r.oneway||b.oneway)continue;const a=E.roadChainage(r,n===r.A?0:r.len),z=E.roadChainage(b,n===b.A?0:b.len);assert.ok(Math.abs(a.meters-z.meters)<.002||r.feature.bypass&&Math.min(a.meters,z.meters)<.002);linked++;}}
+ assert.ok(linked>100);
+ const r=E.roads.find(r=>r.chain?.ref&&E.guideSpacing(r)===100&&r.len>1500&&!r.oneway&&!r.waterCrossings?.length),u=(1000-r.chain.start%1000+1000)%1000+1000,p=E.lane(r,1,Math.min(r.len-250,u),0),posts=E.roadsideNear(p.x,p.y,240).posts.filter(o=>o.road===r.id);
+ assert.ok(posts.length>=4);
+ for(const o of posts){assert.ok(Math.abs(o.meters%100)<.00001);assert.equal(o.km,Math.floor(o.meters/1000));assert.equal(o.hm,Math.floor(o.meters%1000/100));assert.equal(o.ref,o.hm===0?r.chain.ref:null);}
+ for(const c of E.fastCorridors){const [a,b]=E.roads.filter(r=>r.feature.fastLink===c.id&&!r.ramp);assert.ok(Math.abs(a.chain.start-b.chain.end)<.002&&Math.abs(a.chain.end-b.chain.start)<.002);}
+ for(const code of ["E-2a","E-19a","E-5"]){const signs=E.signs.filter(s=>s.code===code);assert.ok(new Set(signs.map(s=>s.r.id)).size>=10,code);for(const s of signs){const n=E.direct(s.r,s.dir).to;for(const row of Array.isArray(s.value)?s.value:[s.value]){const b=E.roads[row.road];assert.equal(E.direct(b,row.dir).from,n);assert.ok(!b.oneway||row.dir===1);if(row.targetNode!==undefined){const seen=new Set([n.id]),queue=[E.direct(b,row.dir).to];for(let i=0;i<queue.length&&!seen.has(row.targetNode);i++){const q=queue[i];if(seen.has(q.id))continue;seen.add(q.id);for(const e of q.edges)if(!e.feature.closed&&!e.station&&!e.feature.parking&&(!e.oneway||e.A===q)){const dest=e.A===q?e.B:e.A;if(!seen.has(dest.id))queue.push(dest);}}assert.ok(seen.has(row.targetNode),"signed destination reachable through indicated road");}}}}
+ assert.ok(E.signs.filter(s=>s.code==="E-17a").every(s=>[...E.towns,...E.villages].some(t=>t.name===s.value)));
+}
+console.log("PASS: continuous numbered road chainage, exact hectometres, paired carriageways and graph-connected direction signs.");
 const wrong=E.fresh(B);wrong.x=13997.75;wrong.v=4;for(let i=0;i<40;i++)E.step(wrong,{gas:true},.025,false);assert.ok(wrong.events.some(e=>e.msg.includes("lewym pasem")));
 const traffic=E.fresh(B);for(let i=0;i<120;i++)E.step(traffic,{},.025,true);assert.ok(traffic.traffic.length>0);assert.ok(traffic.traffic.some(n=>n.v>0));
 const st=E.stations[0],f=E.fresh(B);f.x=st.x;f.y=st.y;f.a=-Math.PI/2;f.fuel=10;assert.ok(E.atStation(f));assert.ok(E.refuel(f));assert.equal(f.fuel,50);assert.equal(f.gameLost,10);assert.ok(!E.refuel(f));
