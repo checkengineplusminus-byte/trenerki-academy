@@ -154,6 +154,16 @@ console.log("PASS: named urban destinations, drivable parking bays, parked-car c
  for(const stop of E.busStops){assert.ok(E.busStopsNear(stop.x,stop.y,5).some(s=>s.id===stop.id));assert.ok(stop.routes.length>0);assert.ok(E.signs.some(s=>s.code==="D-15"&&s.r.id===stop.road&&s.dir===stop.dir&&Math.abs(s.distance-stop.d)<.01));}
 }
 console.log("PASS: regional destinations, two fast corridors, twelve bypasses, 39 river crossings, coastal terrain and indexed bus stops.");
+{
+ const g=E.fresh(B),loc=E.locate(g.x,g.y,g.a);
+ for(const name of ["A1 · autostrada treningowa","S7 · droga ekspresowa",...E.fastCorridors.map(c=>c.name),...E.bypasses.map(b=>b.name)]){const t=E.gpsRoadTarget(name,loc,B);assert.ok(t&&E.gpsPlan(loc,t,B),name);assert.equal(E.roads[t.road].name,name);}
+ for(const c of E.fastCorridors)assert.equal(E.gpsRoadTarget(c.name,loc,AM),null);
+ for(const v of E.villages){const s=E.urbanSites[v.site],r=E.roads[E.gpsSiteTarget(s.id,B).road];assert.ok(r.feature.siteDestination&&!r.feature.siteAisle);}
+ const bridge=E.bridgeSpans.find(b=>b.kind==="bridge"&&!E.roads[b.road].oneway),r=E.roads[bridge.road],on=E.fresh(B);Object.assign(on,E.lane(r,1,bridge.d));on.a=r.a;on.v=3;on.mode="keyboard";E.step(on,{gas:true},.025,false);assert.ok(!on.done&&!on.off);
+ const water=E.riverSegments[0],bad=E.fresh(B);bad.x=(water.a[0]+water.b[0])/2;bad.y=(water.a[1]+water.b[1])/2;bad.v=2;bad.mode="keyboard";assert.ok(E.riverAt(bad.x,bad.y)&&!E.locate(bad.x,bad.y,bad.a));E.step(bad,{gas:true},.025,false);assert.ok(bad.done&&bad.events.some(e=>e.msg.includes("Wjazd do wody")));
+ const coast=E.fresh(B);Object.assign(coast,{x:100,y:50000,v:2,a:0,mode:"keyboard"});E.step(coast,{gas:true},.025,false);assert.ok(coast.done);
+}
+console.log("PASS: named road GPS, vehicle restrictions, normal village lanes, drivable bridges and off-road water barrier.");
 const wrong=E.fresh(B);wrong.x=13997.75;wrong.v=4;for(let i=0;i<40;i++)E.step(wrong,{gas:true},.025,false);assert.ok(wrong.events.some(e=>e.msg.includes("lewym pasem")));
 const traffic=E.fresh(B);for(let i=0;i<120;i++)E.step(traffic,{},.025,true);assert.ok(traffic.traffic.length>0);assert.ok(traffic.traffic.some(n=>n.v>0));
 const st=E.stations[0],f=E.fresh(B);f.x=st.x;f.y=st.y;f.a=-Math.PI/2;f.fuel=10;assert.ok(E.atStation(f));assert.ok(E.refuel(f));assert.equal(f.fuel,50);assert.equal(f.gameLost,10);assert.ok(!E.refuel(f));
@@ -715,6 +725,7 @@ assert.equal(doc.getElementById("gps-hud").hidden,false);assert.ok(doc.getElemen
 doc.getElementById("map-go").onclick();assert.equal(doc.getElementById("overview").hidden,true);assert.equal(doc.getElementById("gps-hud").hidden,false);
 doc.getElementById("map-toggle").onclick();doc.getElementById("map-cancel").onclick();assert.equal(doc.getElementById("gps-hud").hidden,true);
 const airportSite=E.urbanSites.find(s=>s.kind==="airport");doc.getElementById("map-place").value=String(airportSite.id);doc.getElementById("map-place").onchange();assert.ok(doc.getElementById("gps-feedback").textContent.includes(airportSite.label));doc.getElementById("map-cancel").onclick();
+doc.getElementById("map-place").value="road:A2 · autostrada centralna";doc.getElementById("map-place").onchange();assert.ok(doc.getElementById("gps-feedback").textContent.includes("A2"));assert.equal(doc.getElementById("map-go").disabled,false);doc.getElementById("map-cancel").onclick();
 const place=E.urbanSites.find(s=>s.kind==="market"&&s.town===0);doc.getElementById("map-place").value=String(place.id);doc.getElementById("map-place").onchange();assert.ok(doc.getElementById("gps-feedback").textContent.includes(place.label));assert.equal(doc.getElementById("map-go").disabled,false);doc.getElementById("map-cancel").onclick();
 doc.getElementById("map-fuel").onclick();assert.ok(doc.getElementById("gps-feedback").textContent.includes("Stacja paliw"));assert.equal(doc.getElementById("map-go").disabled,false);
 doc.getElementById("map-cancel").onclick();

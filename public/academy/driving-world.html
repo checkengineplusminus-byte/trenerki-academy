@@ -52,7 +52,7 @@
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj H: silne hamowanie">Ⓟ<br>RĘCZNY</button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools"><button id="tank" disabled>⛽ Tankuj · 10 pkt</button><button id="share">Udostępnij · +200 pkt</button><button id="view" aria-label="Przełącz widok kamery" aria-pressed="true">2.5D</button><button id="sound" aria-label="Dźwięk syreny" aria-pressed="true" title="Włącz / wyłącz dźwięk syreny">🔊</button><span class="small" id="world-size">100 × 100 km</span></div>
 <div class="toast" id="hint">PC: ↑ gaz, ↓ cofanie, ←/→ kierowanie, spacja hamulec, H ręczny, M mapa, Z/X kierunki. Telefon: przytrzymaj RĘCZNY, aby gwałtownie wyhamować.</div></div>
-<script src="./driving-world-engine.js?v=20261201-regional-world"></script>
+<script src="./driving-world-engine.js?v=20261201-regional-water-gps"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -116,9 +116,12 @@
   const select=$("map-place"),current=gpsDestination?.site;select.replaceChildren();
   const first=document.createElement("option");first.value="";first.textContent="Miejsca w okolicy…";select.append(first);
   for(const s of E.urbanSites.slice().sort((a,b)=>Math.hypot(a.targetX-g.x,a.targetY-g.y)-Math.hypot(b.targetX-g.x,b.targetY-g.y))){const o=document.createElement("option");o.value=String(s.id);o.textContent=s.label;select.append(o);}
-  select.value=current==null?"":String(current);
+  const group=document.createElement("optgroup");group.label="Obwodnice i szybkie drogi";
+  const names=["A1 · autostrada treningowa","A2 · autostrada centralna","S7 · droga ekspresowa","S8 · droga ekspresowa zachodnia",...E.bypasses.slice().sort((a,b)=>Math.hypot(a.x-g.x,a.y-g.y)-Math.hypot(b.x-g.x,b.y-g.y)).map(b=>b.name)];
+  for(const name of names){const o=document.createElement("option");o.value="road:"+name;o.textContent=name;group.append(o);}select.append(group);
+  select.value=current==null?(gpsDestination&&names.includes(gpsDestination.label)?"road:"+gpsDestination.label:""):String(current);
  }
- $("map-place").onchange=()=>{const value=$("map-place").value;if(value==="")return;const t=E.gpsSiteTarget(Number(value),g.index);if(t){gpsSet(t);drawOverview();}};
+ $("map-place").onchange=()=>{const value=$("map-place").value;if(value==="")return;const t=value.startsWith("road:")?E.gpsRoadTarget(value.slice(5),E.locate(g.x,g.y,g.a),g.index):E.gpsSiteTarget(Number(value),g.index);if(t){gpsSet(t);drawOverview();}else $("gps-feedback").textContent="Brak dostępnej trasy dla wybranego pojazdu.";};
  function setOverview(open){overviewOpen=open;$("overview").hidden=!open;$("map-toggle").setAttribute("aria-pressed",String(open));mapAt=-Infinity;if(open){mapPlaces();drawOverview();}}
  function drawOverview(){
   const rect=overviewCanvas.getBoundingClientRect(),W=Math.max(1,rect.width),H=Math.max(1,rect.height);if(W<2||H<2||!overviewCtx)return;

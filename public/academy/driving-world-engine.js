@@ -273,7 +273,7 @@ function worldEngine(){
   const b=rect(35,70,590,555),s=newSite("village","Wieś "+name,name,"W","#b2bd85",b.x,b.y,b.w,b.h,p(300,180),{village:id});
   const loop=[p(90,180),p(510,180),p(510,520),p(90,520),p(90,180)];
   line("Dojazd · "+name,[[xx,yy],p(90,180)],{village:id,width:7,limit:50});
-  for(let k=1;k<loop.length;k++)line("ul. Wiejska · "+name,[loop[k-1],loop[k]],{village:id,siteId:s.id,siteAisle:k===1,width:7,limit:40});
+  for(let k=1;k<loop.length;k++)line("ul. Wiejska · "+name,[loop[k-1],loop[k]],{village:id,siteId:s.id,siteDestination:k===1,width:7,limit:40});
   for(let k=0;k<7;k++){const q=rect(118+k*49,215+(k%2)*18,23,17);building(s,q.x,q.y,q.w,q.h,4.5+k%3,"#e4d3ad","#9e6651");const a=rect(118+k*49,436-(k%2)*16,27,21);building(s,a.x,a.y,a.w,a.h,5.5,"#c5bca1","#766756",k===0?"GOSPODARSTWO":"");}
   const shop=rect(330,92,45,35),barn=rect(184,300,79,41),yard=rect(300,300,130,84);building(s,shop.x,shop.y,shop.w,shop.h,4.6,"#d2ddc5","#657d69","SKLEP","store");building(s,barn.x,barn.y,barn.w,barn.h,7,"#c5b7a1","#957457","STODOŁA");s.courts.push({...yard,kind:"field"});v.loop=loop;v.site=s.id;
  }
@@ -499,9 +499,17 @@ function worldEngine(){
   const s=urbanSites.find(s=>s.id===id);if(!s)return null;
   let best=null;
   for(const r of roadsNear(s.targetX,s.targetY,50)){
-   if(r.feature.siteId!==s.id||!r.feature.siteAisle||!gpsAllowed(r,1,index)&&!gpsAllowed(r,-1,index))continue;
+   if(r.feature.siteId!==s.id||!(r.feature.siteAisle||r.feature.siteDestination)||!gpsAllowed(r,1,index)&&!gpsAllowed(r,-1,index))continue;
    const p=projection(r,s.targetX,s.targetY);if(!best||p.dist<best.gap)best={road:r.id,u:p.u,x:r.A.x+r.dx*p.u,y:r.A.y+r.dy*p.u,label:s.label,station:null,site:s.id,gap:p.dist};
   }
+  return best;
+ }
+ // A named-road target is a point on an allowed, reachable carriageway.
+ function gpsRoadTarget(name,loc,index=def){
+  if(!loc||typeof name!=="string")return null;
+  const x=loc.r.A.x+loc.r.dx*loc.u,y=loc.r.A.y+loc.r.dy*loc.u;
+  const list=roads.filter(r=>r.name===name&&(gpsAllowed(r,1,index)||gpsAllowed(r,-1,index))).map(r=>({r,p:projection(r,x,y)})).sort((a,b)=>a.p.dist-b.p.dist);
+  let best=null;for(const {r,p} of list.slice(0,12)){const u=clamp(p.u,Math.min(20,r.len*.25),Math.max(r.len-20,r.len*.75)),t={road:r.id,u,x:r.A.x+r.dx*u,y:r.A.y+r.dy*u,label:name,station:null,gap:p.dist};const plan=gpsPlan(loc,t,index);if(plan&&(!best||plan.meters<best.meters))best={...t,meters:plan.meters};}
   return best;
  }
  function gpsLeg(r,dir,start,end){return {road:r.id,dir,start,end,meters:Math.max(0,end-start)};}
@@ -1242,6 +1250,8 @@ function worldEngine(){
   const travel=Math.min(Math.abs(g.v)*dt,F.available(g))*Math.sign(g.v);g.x+=Math.cos(g.a)*travel;g.y+=Math.sin(g.a)*travel;
   let cur=locate(g.x,g.y,g.a);
   if(cur){const a=R.access(cur.r.tag,v,cur.r.oneway&&cur.dir===-1);if(a?.code&&(!old||old.r!==cur.r||cur.r.oneway&&cur.dir===-1)){if(g.blocked!==cur.r.id)fault(g,30,a.reason);g.blocked=cur.r.id;g.x=ox;g.y=oy;g.v=0;cur=old;}else g.blocked=null;}
+  // Do not allow off-road shortcuts through rivers, lakes or sea.
+  if(!cur&&Math.abs(travel)>1e-7&&g.x>=0&&g.x<=SIZE&&g.y>=0&&g.y<=SIZE&&landAt(g.x,g.y)==="water"){fault(g,100,"Wjazd do wody — przejazd przerwany.");g.done=true;g.v=0;return;}
   const moved=Math.hypot(g.x-ox,g.y-oy);if(cur)F.advance(g,moved);else{g.fuel=Math.max(0,g.fuel-moved*g.consumption/100000);if(!g.off){fault(g,10,"Zjazd z jezdni");g.off=true;}g.v=clamp(g.v,-2,2);}
   if(cur){
    g.off=false;const r=cur.r,dir=cur.dir,q=direct(r,dir),left=dir===1?r.len-cur.u:cur.u,kmh=Math.abs(g.v)*3.6,limit=R.speedLimit(r.tag,v);
@@ -1310,7 +1320,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,drivingOverview,gpsAllowed,gpsTarget,gpsSiteTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,drivingOverview,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
