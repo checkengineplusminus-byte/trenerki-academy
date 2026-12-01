@@ -2779,3 +2779,59 @@ test('S05: asset source requires a unique issued purchase invoice and matching a
  }
  assert.throws(()=>withOtherSourceRecord({...base,journals:[{...journal,source_type:'invoice',source_id:invoice.id}]},manifest,'D01',{journalId:journal.id}));
 });
+
+
+function completionInvoiceFixture(){
+ const manifest={id:'core-v3-firma-demo-2026-01-v1',month:'2026-01',tax_model:'exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending',documents:Array.from({length:36},(_,n)=>({id:'D'+String(n+1).padStart(2,'0'),date:'2026-01-01',title:'Fikcyjny dowód '+(n+1),kind:n===5||n===27?'asset':n===10?'bank_in':n===12?'sale':'formal',amount_pln:n===10?25:n===5||n===27||n===12?100:0,fictional:true,source_verification:'training_only'}))};
+ const asset=[{account:'010',debit_cents:10000,credit_cents:0},{account:'202',debit_cents:0,credit_cents:10000}],dep=[{account:'400',debit_cents:10000,credit_cents:0},{account:'070',debit_cents:0,credit_cents:10000}],advance=[{account:'130',debit_cents:2500,credit_cents:0},{account:'840',debit_cents:0,credit_cents:2500}],sale=[{account:'201',debit_cents:10000,credit_cents:0},{account:'700',debit_cents:0,credit_cents:10000},{account:'840',debit_cents:2500,credit_cents:0},{account:'201',debit_cents:0,credit_cents:2500}];
+ const entries={D06:asset,D28:dep,D11:advance,D13:sale};
+ manifest.journal_practice_v1={version:1,currency:'PLN',accounts:{'010':'Maszyna','070':'Umorzenie',400:'Koszt',202:'Dostawcy',130:'Bank',840:'Zaliczki',201:'Klienci',700:'Przychód'},entries:Object.fromEntries(manifest.documents.map(d=>[d.id,{lines:entries[d.id]||[],explanation:'Fikcyjny wzorzec do testu jednostkowego.'}]))};
+ const inv=invoiceTotals({id:'CF-SALE',kind:'sale',status:'issued',number:'CW/CF',date:'2026-01-01',lines:[{label:'Usługa szkoleniowa',qty_milli:1000,unit_cents:10000,tax_code:'NP'}]});
+ const purchase=invoiceTotals({...inv,id:'CF-ASSET',kind:'purchase',number:'CW/CF-A'});
+ let state={...EMPTY(),invoices:[inv,{...inv,id:'CF-SALE2',number:'CW/CF2'},purchase],bank:[{id:'D11',date:'2026-01-01',amount_cents:2500,description:'Zaliczka fikcyjna'}]};
+ for(const id of Object.keys(entries)){state=withScenarioAnswer(state,manifest,id,manifest.documents.find(d=>d.id===id).kind);state=withJournalAttempt(state,manifest,id,entries[id]);}
+ const makeJournal=(id,ls,extra={})=>({id,date:'2026-01-01',status:'posted',source_type:'manual',source_id:'',lines:ls.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents})),...extra});
+ state={...state,journals:[makeJournal('CF-ADV',advance,{source_type:'bank',source_id:'D11'})]};
+ state=withScenarioInvoiceLink(state,manifest,'D13',inv.id);
+ return {manifest,state,inv,purchase,asset,dep,makeJournal};
+}
+test('S02: changing an already posted Dxx invoice requires reversal',()=>{
+ const {manifest,state}=completionInvoiceFixture(),posted=withScenarioInvoicePosting(state,manifest,'D13'),entry=posted.journals.at(-1);
+ assert.throws(()=>withScenarioInvoiceLink(posted,manifest,'D13','CF-SALE2'),/storno/);
+ const reversed={...posted,journals:[...posted.journals,{id:'CF-REV',date:entry.date,status:'posted',reversal_of:entry.id,lines:entry.lines.map(l=>({...l,debit:l.credit,credit:l.debit}))}]};
+ assert.equal(withScenarioInvoiceLink(reversed,manifest,'D13','CF-SALE2').scenario_invoice_links_v1.links.D13,'CF-SALE2');
+ assert.equal(withScenarioInvoiceLink(posted,manifest,'D13','CF-SALE').scenario_invoice_links_v1.links.D13,'CF-SALE');
+});
+test('S02/S04: conflicting source declarations cannot be transferred or verified',()=>{
+ const {manifest,state,makeJournal,asset,inv}=completionInvoiceFixture(),posted=withScenarioInvoicePosting(state,manifest,'D13'),entry=posted.journals.at(-1);
+ assert.equal(inspectScenarioInvoiceBridge(posted,manifest,'2026-01').passed,true);
+ const wrong={...entry,scenario_invoice_ref:{doc_id:'D15'}};
+ assert.equal(inspectScenarioInvoiceBridge({...posted,journals:[posted.journals[0],wrong]},manifest,'2026-01').passed,false);
+ assert.equal(scenarioInvoiceModelLines(posted,manifest,inv,wrong),null);
+ const extra=makeJournal('CF-OTHER',asset,{scenario_other_ref:{doc_id:'D13'}});
+ assert.throws(()=>withScenarioInvoicePosting({...state,journals:[...state.journals,extra]},manifest,'D13'),/aktywny dekret/);
+ assert.equal(inspectScenarioInvoiceBridge({...posted,journals:[...posted.journals,extra]},manifest,'2026-01').passed,false);
+});
+test('S03: D13 cannot consume an advance claimed by another bridge',()=>{
+ const {manifest,state,asset,makeJournal}=completionInvoiceFixture(),posted=withScenarioInvoicePosting(state,manifest,'D13');
+ assert.equal(inspectScenarioInvoiceBridge(posted,manifest,'2026-01').passed,true);
+ for(const extra of [{scenario_bank_ref:{doc_id:'D17'}},{scenario_other_ref:{doc_id:'D11'}}])assert.throws(()=>withScenarioInvoicePosting({...state,journals:[{...state.journals[0],...extra}]},manifest,'D13'),/zaliczkę D11/);
+ const conflict=makeJournal('CF-DUP-ADV',asset,{scenario_other_ref:{doc_id:'D11'}});
+ assert.throws(()=>withScenarioInvoicePosting({...state,journals:[...state.journals,conflict]},manifest,'D13'),/zaliczkę D11/);
+});
+test('S06: conflicting CSV rows with the same new ID are not partially imported',()=>{
+ const head='id;data;kwota;opis\n',a='NEW;2026-01-01;1,00;A\n',b='NEW;2026-01-01;2,00;B\n',c='OK;2026-01-02;3,00;C\n';
+ for(const input of [a+a+b+c,b+a+c]){const r=parseBankCSV(head+input);assert.equal(r.rows.length,1);assert.equal(r.rows[0].id,'OK');assert.equal(r.skipped,0);assert.equal(r.errors.length,1);}
+ assert.equal(parseBankCSV(head+a+a+c).skipped,1);
+});
+test('S05: D06 follows no-VAT model and D28 cannot adopt a purchase invoice',()=>{
+ const {manifest,state,asset,dep,purchase,makeJournal}=completionInvoiceFixture(),j=makeJournal('CF-ACQ',asset,{source_type:'invoice',source_id:purchase.id}),good={...state,journals:[...state.journals,j]};
+ assert.equal(inspectOtherSourceLedger(withOtherSourceRecord(good,manifest,'D06',{journalId:j.id}),manifest).rows.find(r=>r.doc_id==='D06').status,'recorded_journal');
+ const vat=invoiceTotals({...purchase,lines:[{label:'Towar',qty_milli:1000,unit_cents:10000,tax_code:'23'}]});
+ const changed=JSON.parse(JSON.stringify(manifest));changed.documents[5].amount_pln=123;changed.journal_practice_v1.entries.D06.lines=asset.map(l=>({...l,debit_cents:l.debit_cents?12300:0,credit_cents:l.credit_cents?12300:0}));
+ let bad={...state,invoices:state.invoices.map(i=>i.id===purchase.id?vat:i),journals:[...state.journals,makeJournal('CF-VAT',changed.journal_practice_v1.entries.D06.lines,{source_type:'invoice',source_id:purchase.id})]};
+ bad=withScenarioAnswer(bad,changed,'D06','asset');bad=withJournalAttempt(bad,changed,'D06',changed.journal_practice_v1.entries.D06.lines);
+ assert.throws(()=>withOtherSourceRecord(bad,changed,'D06',{journalId:'CF-VAT'}));
+ const dj=makeJournal('CF-DEP',dep,{source_type:'invoice',source_id:purchase.id});
+ assert.throws(()=>withOtherSourceRecord({...state,journals:[...state.journals,dj]},manifest,'D28',{journalId:dj.id}));
+});
