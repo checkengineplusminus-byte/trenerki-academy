@@ -2,7 +2,7 @@ import React,{useEffect} from 'react';
 import {Platform,View,Text,Pressable,Linking} from 'react-native';
 import {getInitialAuthCallbackHash} from '../src/supabase';
 
-const LEGACY_SITE='/academy/index.html';
+import {marketEntry,MARKET_PICKER} from '../src/marketEntry.mjs';
 
 export function generateMetadata(){
   return {
@@ -17,21 +17,15 @@ export default function Home(){
   useEffect(()=>{
     if(Platform.OS==='web' && typeof window!=='undefined'){
       // Auth callbacks, including expired email links, belong on the account page.
-      const callbackHash=getInitialAuthCallbackHash();
-      if(callbackHash){
-        window.location.replace('/konto'+window.location.search+callbackHash);
-        return;
-      }
-      const target=LEGACY_SITE+window.location.search+window.location.hash;
-      window.location.replace(target);
+      window.location.replace(marketEntry(window.location.search,window.location.hash,getInitialAuthCallbackHash()));
     }
   },[]);
   return <View style={{flex:1,backgroundColor:'#fcfcf7',alignItems:'center',justifyContent:'center',padding:24}}>
     <Text style={{fontSize:28,fontWeight:'900',color:'#173228',marginBottom:18}}>TRENERKI Academy</Text>
-    <Text style={{color:'#567362',fontSize:16,marginBottom:14,textAlign:'center'}}>Otwieramy stronę akademii w oryginalnym wyglądzie.</Text>
-    <Pressable onPress={()=>Linking.openURL('https://trenerki.com'+LEGACY_SITE)}
+    <Text style={{color:'#567362',fontSize:16,marginBottom:14,textAlign:'center'}}>Wybierz kraj kursów / Velg kursland / Choose your course country.</Text>
+    <Pressable onPress={()=>Linking.openURL('https://trenerki.com'+MARKET_PICKER)}
       style={{backgroundColor:'#173228',borderRadius:12,paddingHorizontal:22,paddingVertical:15}}>
-      <Text style={{color:'white',fontWeight:'800'}}>Otwórz akademię →</Text>
+      <Text style={{color:'white',fontWeight:'800'}}>Wybierz kraj →</Text>
     </Pressable>
   </View>;
 }

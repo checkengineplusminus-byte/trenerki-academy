@@ -30,3 +30,8 @@ body > header.ta-course-header{display:block!important;position:sticky!important
  .ta-academy-mobile>div a{display:flex;justify-content:flex-start}
 }
 @media(max-width:370px){.ta-academy-bar .ta-academy-brand{gap:6px;font-size:14px}.ta-academy-inner{gap:2px}.ta-academy-bar summary,.ta-academy-bar .ta-academy-profile{padding-inline:9px}}
+
+/* One compact country/language entry in the shared menu; never a second banner. */
+.ta-academy-bar .ta-market-link{white-space:nowrap;color:#f2cd82!important;font-size:12px;border:1px solid #63798e;min-height:36px;padding:6px 9px}
+.ta-academy-mobile .ta-market-link{margin:5px 0;min-height:44px}
+@media(min-width:1071px) and (max-width:1280px){.ta-academy-inner{padding-inline:12px;gap:6px}.ta-academy-links{gap:1px}.ta-academy-bar .ta-academy-links a{padding-inline:7px;font-size:12px}.ta-academy-actions{gap:4px}.ta-academy-bar .nav-help{padding-inline:6px}.ta-academy-bar .nav-help-copy small{display:none}}

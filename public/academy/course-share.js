@@ -25,8 +25,8 @@ function academyMenuMarkup(signedIn,pathname='') {
   return '<nav class="ta-academy-bar" aria-label="Nawigacja akademii" data-academy-shortcuts>'+
     '<div class="ta-academy-inner"><a class="ta-academy-brand" href="/academy/index.html" aria-label="TRENERKI Academy">'+
     '<span class="ta-academy-mark" aria-hidden="true">T.</span><span>TRENERKI <small>ACADEMY</small></span></a>'+
-    '<div class="ta-academy-links">'+links+'</div>'+
-    '<details class="ta-academy-mobile"><summary>Menu <span aria-hidden="true">▾</span></summary><div>'+links+'<a href="/pomoc">Nie jesteś sam</a></div></details>'+
+    '<div class="ta-academy-links">'+links+'<a class="ta-market-link" href="/academy/wybierz-kraj.html" aria-label="Zmień kraj i język">PL · Polski ▾</a></div>'+
+    '<details class="ta-academy-mobile"><summary>Menu <span aria-hidden="true">▾</span></summary><div>'+links+'<a href="/academy/wybierz-kraj.html" class="ta-market-link">Zmień kraj i język · PL</a><a href="/pomoc">Nie jesteś sam</a></div></details>'+
     '<div class="ta-academy-actions">'+support+'<a class="ta-academy-profile" href="/konto"'+(pathname==='/konto'?' aria-current="page"':'')+'>'+profile+'</a></div></div></nav>';
 }
 
@@ -57,6 +57,11 @@ function initializeAcademyShortcuts() {
   for(const group of header.querySelectorAll('.ta-academy-links,.ta-academy-mobile > div')){
     if(!group.querySelector('a[href="/academy/driving-academy.html"]')){
       const link=document.createElement('a');link.href='/academy/driving-academy.html';link.textContent='Driving Academy';group.appendChild(link);
+    }
+  }
+  for(const group of header.querySelectorAll('.ta-academy-links,.ta-academy-mobile > div')){
+    if(!group.querySelector('a[href="/academy/wybierz-kraj.html"]')){
+      const link=document.createElement('a');link.href='/academy/wybierz-kraj.html';link.className='ta-market-link';link.setAttribute('aria-label','Zmień kraj i język');link.textContent=group.classList.contains('ta-academy-links')?'PL · Polski ▾':'Zmień kraj i język · PL';group.appendChild(link);
     }
   }
   header.className='ta-course-header';

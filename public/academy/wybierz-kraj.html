@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#14263b"><meta name="robots" content="noindex,follow"><title>TRENERKI Academy — Choose your country</title>
+<style>
+:root{color-scheme:light;--navy:#14263b;--muted:#51667b;--gold:#e6ba62;--line:#d9e3eb}*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse at 55% 0,#e3edf5,#f4f7fa 60%);color:var(--navy);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}a{color:inherit;text-decoration:none}a:focus-visible{outline:3px solid #ac781f;outline-offset:5px}a:hover{border-color:#a97625}.mast{padding:25px clamp(20px,5vw,60px);display:flex;align-items:center;justify-content:space-between;gap:18px}.brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:850;letter-spacing:-.035em}.mark{background:var(--navy);border-radius:10px;display:grid;place-items:center;color:var(--gold);width:42px;height:42px;font-size:25px}.brand small{display:block;font-size:10px;letter-spacing:.19em;color:var(--muted)}.account{font-size:13px;color:var(--muted);padding:10px;border:1px solid var(--line);border-radius:9px;background:#ffffffa6}.panel{width:min(760px,calc(100% - 36px));margin:auto;padding:40px 0 50px}.step{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.12em;font-weight:700}.dots{display:flex;gap:5px}.dots i{display:block;width:28px;height:5px;border-radius:5px;background:#cad6e0}.dots i.on{background:#ae7a26}h1{font-size:clamp(30px,5vw,46px);line-height:1.15;letter-spacing:-.045em;margin:18px 0 8px}.sub{color:var(--muted);margin:0 0 28px;font-size:15px}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.choice{background:white;border:1px solid var(--line);border-radius:18px;min-height:145px;padding:22px;display:flex;align-items:center;gap:17px;box-shadow:0 6px 24px #14263b09;transition:border-color .15s,transform .15s,box-shadow .15s}.choice:hover{transform:translateY(-2px);box-shadow:0 10px 26px #14263b12}.flag{width:54px;height:38px;flex-shrink:0;border:1px solid #cfd9e2;border-radius:5px;overflow:hidden}.choice .name{font-size:23px;line-height:1.2;font-weight:760;letter-spacing:-.02em}.choice small{display:block;font-size:13px;color:var(--muted);margin-top:5px}.arrow{margin-left:auto;font-size:23px;color:#96712e;flex-shrink:0}.language-list{grid-template-columns:1fr}.language-list .choice{min-height:84px;padding:18px 22px}.language-code{display:grid;place-items:center;font-size:15px;font-weight:800;color:#6a4d1c;background:#fbf2dd;border-radius:10px;width:44px;height:44px;flex-shrink:0}.language-list .name{font-size:19px}.back{display:inline-flex;padding:12px 0;margin-top:18px;font-size:14px;color:var(--muted)}.foot{text-align:center;font-size:12px;color:var(--muted);padding:20px}.languages{display:none}.languages:target{display:block}.languages:target~#countries{display:none}@media(max-width:580px){.mast{padding:18px}.brand{font-size:17px}.mark{width:36px;height:36px}.account{font-size:12px;padding:8px}.panel{padding:28px 0 36px}.cards{grid-template-columns:1fr}.choice{min-height:100px;padding:18px}.choice .name{font-size:21px}.language-list .choice{min-height:78px}.sub{margin-bottom:20px}}@media(prefers-reduced-motion:reduce){.choice{transition:none}.choice:hover{transform:none}}
+</style></head><body>
+<div class="mast"><a class="brand" href="/academy/wybierz-kraj.html"><span class="mark" aria-hidden="true">T.</span><span>TRENERKI<small>ACADEMY</small></span></a><a class="account" href="/konto">Moje konto / My account</a></div>
+<main class="panel">
+<section id="pl" class="languages" aria-labelledby="pl-heading">
+<div class="step"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i></span>2 / 2 · Polska</div>
+<h1 id="pl-heading" tabindex="-1">Wybierz język</h1><p class="sub">Kursy dla Polski są dostępne w języku polskim.</p>
+<div class="cards language-list"><a class="choice" data-destination="PL" href="/academy/index.html"><span class="language-code">PL</span><span><span class="name">Polski</span><small>Przejdź do kursów</small></span><span class="arrow" aria-hidden="true">→</span></a></div>
+<a class="back" href="#countries">← Wróć do wyboru kraju</a></section>
+<section id="no" class="languages" aria-labelledby="no-heading">
+<div class="step"><span class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i></span>2 / 2 · Norge</div>
+<h1 id="no-heading" tabindex="-1">Velg språk</h1><p class="sub">Wybierz język nauki · Choose your course language</p>
+<div class="cards language-list">
+<a class="choice" data-destination="NO" href="/academy/norge.html?lang=nb"><span class="language-code">NO</span><span><span class="name" lang="nb">Norsk (bokmål)</span><small lang="nb">Norske kurs på norsk</small></span><span class="arrow" aria-hidden="true">→</span></a>
+<a class="choice" data-destination="NO" href="/academy/norge.html?lang=pl"><span class="language-code">PL</span><span><span class="name">Polski</span><small>Norweskie kursy po polsku</small></span><span class="arrow" aria-hidden="true">→</span></a>
+<a class="choice" data-destination="NO" href="/academy/norge.html?lang=en"><span class="language-code">EN</span><span><span class="name" lang="en">English</span><small lang="en">Norwegian courses in English</small></span><span class="arrow" aria-hidden="true">→</span></a>
+</div><a class="back" href="#countries">← Tilbake / Wróć / Back</a></section>
+<section id="countries" aria-labelledby="country-heading">
+<div class="step"><span class="dots" aria-hidden="true"><i class="on"></i><i></i></span>1 / 2 · Country</div>
+<h1 id="country-heading" tabindex="-1">Wybierz kraj kursów</h1><p class="sub">Velg kursland · Choose your course country</p>
+<div class="cards">
+<a class="choice" href="#pl"><svg class="flag" viewBox="0 0 16 10" aria-hidden="true"><path fill="#fff" d="M0 0h16v5H0z"/><path fill="#dc143c" d="M0 5h16v5H0z"/></svg><span><span class="name">Polska</span><small>Poland</small></span><span class="arrow" aria-hidden="true">→</span></a>
+<a class="choice" href="#no"><svg class="flag" viewBox="0 0 22 16" aria-hidden="true"><path fill="#ba0c2f" d="M0 0h22v16H0z"/><path fill="#fff" d="M6 0h4v16H6zM0 6h22v4H0z"/><path fill="#00205b" d="M7 0h2v16H7zM0 7h22v2H0z"/></svg><span><span class="name" lang="nb">Norge</span><small>Norwegia · Norway</small></span><span class="arrow" aria-hidden="true">→</span></a>
+</div></section></main>
+<div class="foot">© 2026 TRENERKI Academy</div>
+<script>
+(function(){
+  const query=new URLSearchParams(location.search);
+  const campaign=/^(utm_[a-z_]{1,30}|gclid|msclkid|fbclid)$/i;
+  for(const link of document.querySelectorAll('[data-destination]')){
+    const dest=new URL(link.getAttribute('href'),location.origin);
+    for(const [key,value] of query)if(campaign.test(key)&&value.length<=512&&!dest.searchParams.has(key))dest.searchParams.set(key,value);
+    link.href=dest.pathname+dest.search;
+  }
+  const focusStep=()=>{const hash=location.hash;const heading=document.getElementById(hash==='#pl'?'pl-heading':hash==='#no'?'no-heading':'country-heading');if(hash)heading.focus({preventScroll:true});};
+  window.addEventListener('hashchange',focusStep);
+  focusStep();
+})();
+</script></body></html>
