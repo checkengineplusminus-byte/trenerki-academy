@@ -2,11 +2,11 @@
 Updated 2026-12-01. Track only measured work. Never mark a draft as a completed lesson. Update after each successful change.
 
 ## Course production
-All eight programmes have eight stage outlines in nb/pl/en. Private database contains 37 aligned lesson drafts (111 localized records); 30 SJA lessons and seven introductory drafts for the other programmes, each in all three languages. None has passed full editorial, human expert and platform acceptance. Each course needs at least 30 substantive distinct lessons in each language (240 aligned lessons / 720 localized versions minimum; increase lesson count as needed for realistic duration). Learning time must be substantiated by reading, practice, homework and assessment, not just declared.
+All eight programmes have eight stage outlines in nb/pl/en. Private database contains 42 aligned lesson drafts (126 localized records); 30 SJA lessons, six HMS for ledere lessons and six introductory drafts for the remaining programmes, each in all three languages. None has passed full editorial, human expert and platform acceptance. Each course needs at least 30 substantive distinct lessons in each language (240 aligned lessons / 720 localized versions minimum; increase lesson count as needed for realistic duration). Learning time must be substantiated by reading, practice, homework and assessment, not just declared.
 
 | Slug | All drafts nb/pl/en | Fully accepted lessons | Minimum minutes | Stage outlines | Published |
 |---|---|---|---|---|---|
-| no-hms-for-ledere | 1/1/1 | 0/30 | 480 | 8/8 | No |
+| no-hms-for-ledere | 6/6/6 | 0/30 | 480 | 8/8 | No |
 | no-verneombud-40 | 1/1/1 | 0/30 | 2400 | 8/8 | No |
 | no-lift-teori | 1/1/1 | 0/30 | 480 | 8/8 | No |
 | no-fallsikring-teori | 1/1/1 | 0/30 | 480 | 8/8 | No |
@@ -21,7 +21,7 @@ Per course acceptance (all unchecked initially): full trilingual texts and termi
 
 | Course | Structured drafts nb/pl/en | Estimated minutes per language (structured only) | Draft practice/homework/illustrations/self-check (aligned) | Expert acceptance | Final test results |
 |---|---|---:|---|---|---|
-| HMS for ledere | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
+| HMS for ledere | 5/5/5 | 156 | 5/5/5/5 | pending | 0/10; 0/64 |
 | Verneombud og AMU | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
 | Lift theory | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
 | Fall protection | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
@@ -93,3 +93,7 @@ Inspect HEAD and database state at start; avoid stale writes and preserve concur
 | no-internkontroll | 790 NOK | pending | pending | pending |
 
 Each course card must have a distinct original image (minimum 1600×900 pixels; optimized WebP; no third-party stock, watermark, repeated placeholders, or incorrect safety equipment; verify visual quality and deployed image loading on mobile and desktop), correct final NOK price backed by verified checkout and applicable consumer tax treatment, localized title/description/outcomes, and comprehensive course content with fact-checked curiosities. Check terminology and translation equivalence across nb/pl/en. Only show active sale pricing after full completion and acceptance. No generic accreditation paragraph in footer; retain relevant training limitations and legal information at individual courses and purchase terms. Country entry: Poland directly to Polish catalogue, Norway only has language selection. Preserve deep links and campaign parameters.
+
+## HMS for ledere — verified private content batch 2026-12-01
+
+Added lessons 2–6 (five aligned lessons, 15 localized records): employer's own training obligation, safety representative and management decisions, preventive objectives, assignment of responsibility/authority/resources, and risk-to-action planning. Stages represented: 1–3 of eight outlined stages. All 15 inserted rows passed SQL read-back: body >=600 characters, two tips, exercise and homework fields, private practice answer, illustration alt and well-formed SVG. Estimated time budget 156 minutes per locale (not measured). Diagrams are simple original text diagrams requiring further visual/editorial refinement; lesson 1 remains introductory. No validated checkpoint/final bank, observed learner timing, expert approval, checkout, cover or certificate acceptance. Source review: Arbeidstilsynet employer training guidance, AML §§3-1, 3-2, 3-5, 6-3, verneombud guidance and organisation/management/participation §7-1; internal control §5 requires final expert verification. Conflict-safe inserts only into Norway private lesson_drafts. SQL aggregate: 42/240 aligned drafts, 126/720 localized, all draft. RLS true, anon/authenticated SELECT false. SJA integration remains open; authoring other courses proceeds in parallel per owner's latest instruction. No paid content or answers in GitHub. No public UI change in this batch; no sale enabled.
