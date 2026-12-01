@@ -148,21 +148,27 @@
     },
     "mocny-charakter": {
       "file": "mocny-charakter.webp",
-      "alt": "Plansza przedmiotowa. Tarcza z symbolem wyboru oraz lista decyzji.",
+      "alt": "Notes, kompas, klepsydra i ciężarek na biurku jako motyw samodyscypliny",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "zwiazek-rozmowa": {
       "file": "zwiazek-rozmowa.webp",
-      "alt": "Plansza przedmiotowa. Dymek rozmowy oraz kalendarz spotkań.",
+      "alt": "Dwie filiżanki herbaty i otwarty notes przy stole przygotowanym do rozmowy",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "blizej-dziecka": {
       "file": "blizej-dziecka.webp",
-      "alt": "Plansza przedmiotowa. Drewniana kolejka oraz książka do czytania.",
+      "alt": "Kącik wspólnego czytania i zabawy z pluszowym misiem, książką i drewnianymi klockami",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "rodzice-50-50": {
       "file": "rodzice-50-50.webp",
@@ -171,15 +177,19 @@
     },
     "zaczynam-od-zera": {
       "file": "zaczynam-od-zera.webp",
-      "alt": "Plansza przedmiotowa. Schody z chorągiewką oraz portfel.",
+      "alt": "Planer, klucze, walizka i kartony w nowym mieszkaniu",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "obowiazki-domowe": {
       "file": "obowiazki-domowe.webp",
-      "alt": "Plansza przedmiotowa. Dom oraz szczotka.",
+      "alt": "Kosz z praniem, ręczniki, akcesoria do sprzątania i lista obowiązków domowych",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse"
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "lepszy-cukiernik": {
       "file": "lepszy-cukiernik.webp",
