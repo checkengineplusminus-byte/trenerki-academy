@@ -37,7 +37,7 @@ function eligibleJournal(state,j,doc,scenario){
   if(doc.kind!=='asset'||(scenario.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending'&&doc.id!=='D06')||Object.values(state?.scenario_invoice_links_v1?.links||{}).includes(j.source_id)||
      typeof j.source_id!=='string'||!j.source_id.trim()||!Array.isArray(state?.invoices))return false;
   const invoices=state.invoices.filter(i=>i?.id===j.source_id);
-  if(invoices.length!==1||livePostings(state).filter(x=>x.source_type==='invoice'&&x.source_id===j.source_id).length!==1)return false;
+  if(invoices.length!==1||livePostings(state).filter(x=>x.source_id===j.source_id).length!==1)return false;
   const invoice=invoices[0];
   try{
    const amounts=invoiceTotals(invoice);
@@ -116,7 +116,7 @@ export function inspectOtherSourceLedger(state,rawScenario){
   return {doc_id:doc.id,title:doc.title,kind:doc.kind,date:doc.date,status,dependency_error:dependency,
     requires_note:attempt?.length===0,solved:attempt!==null,
     matching_journals:attempt?.length&&!dependency&&Array.isArray(state?.journals)?
-      compatible(state,doc,attempt,scenario).filter(j=>exclusiveRecord(saved,doc.id,j.id)).map(j=>({id:j.id,memo:j.memo||j.id})):[]};
+      compatible(state,doc,attempt,scenario).filter(j=>exclusiveRecord(saved,doc.id,j.id)&&!live.some(x=>x.id!==j.id&&claimsOtherDoc(x,doc.id))).map(j=>({id:j.id,memo:j.memo||j.id})):[]};
  });
  return {total:rows.length,recorded:rows.filter(r=>r.status.startsWith('recorded_')).length,rows};
 }
