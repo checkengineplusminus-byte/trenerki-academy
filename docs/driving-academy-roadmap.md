@@ -110,6 +110,17 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] Usunięto udostępnianie i dźwięk spod pedałów; przeniesiono do osobnego menu opcji ⋯, zachowano jednorazową premię 200 pkt. Widoczna tylko następna dostępna misja; GPS wykorzystuje rzeczywiście obliczoną trasę od chwili startu. Test handlerów interfejsu i regresji: 214004 asercji (zastępczy DOM/Canvas). Test fizycznego iPhone nadal potrzebny.
 
+- [x] 01.12.2026: scentralizowano identyfikatory dotyku i zwalnianie na poziomie dokumentu, także gdy pointer capture zawiedzie; niezależne gaz/skręt, anulowanie kontaktu bez utraty pozostałych, krótki skręt zachowany po normalnym zwolnieniu capture. Mapa zatrzymuje gracza i blokuje sterowanie spod nakładki; wybór pojazdu/kategorii oddaje fokus klawiaturze. 214010 asercji JS (zastępczy assert/DOM/Canvas), rzeczywiste wywołania handlerów, nie fizyczny telefon. Poprzednie Expo 2cceeb1 oczekujące przy sprawdzeniu, publiczny URL nieosiągalny dla narzędzia web. Bez zmian fizyki, punktacji i zapisu.
+
+## Zaległości zgłoszone 01.12.2026 — do weryfikacji na publicznym wydaniu
+- [ ] 1. Sterowanie PC/telefon: równoczesny gaz/skręt, krótkie i długie naciśnięcia, wspomaganie toru bez teleportacji, rzeczywisty DOM/iframe.
+- [ ] 2. Pełna droga, tekstowy HUD, kategorie, układ pedałów, ogranicznik także między klatkami, tankowanie w górnym menu; sprawdzić na PC i telefonie.
+- [ ] 3. Wybrzeże: widok morza/plaży, dwa długie połączenia, sześć plaż, pętle, port i molo, GPS obustronny i graf, łuki.
+- [ ] 4. Autobusy: zatoki, styczne, włączanie się i ciasne ronda w rzeczywistym renderze.
+- [ ] 5. Wypadek: 3 pytania bez powtórzeń, odpowiedzi i wyjaśnienia, awaryjne, niezależny dojazd służb, laweta i zapis wraków.
+- [ ] 6. Policja: znaki radarów, bezpieczne zatrzymanie, dowody, recydywa i konsekwencje, aktualne ELI/ISAP.
+- [ ] 7. Publiczna strona startowa i karta katalogu po c7a0d02, desktop/mobile, globalny CSS i rzeczywisty iframe, ujawnienia nagród.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.

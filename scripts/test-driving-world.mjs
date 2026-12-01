@@ -1196,3 +1196,20 @@ console.log("PASS: mission pilot, category question, distance, route condition a
  doc.getElementById("mission-start").onclick();assert.equal(doc.getElementById("mission-panel").hidden,true);assert.equal(doc.getElementById("gps-hud").hidden,false);assert.ok(doc.getElementById("gps-distance").textContent.includes("Do celu"));assert.ok(posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.game.mission.target);
 }
 console.log("PASS: share outside driving controls, single available mission, live GPS start.");
+
+{
+ const category=doc.getElementById("category");category.value="B";category.onchange();
+ const samples=[],original=E.step;E.step=(g,k,dt,...rest)=>{samples.push({...k});return original(g,k,dt,...rest);};
+ pointer(gas,"pointerdown",201);pointer(right,"pointerdown",202);nextFrame(3730);nextFrame(3770);
+ assert.ok(samples.some(k=>k.gas&&k.right),"simultaneous pedals and steering");
+ documentHandlers.pointerup({pointerId:201});samples.length=0;nextFrame(3810);
+ assert.ok(samples.length>0&&samples.every(k=>!k.gas),"release outside gas button");
+ documentHandlers.pointercancel({pointerId:202});samples.length=0;nextFrame(3850);
+ assert.ok(samples.length>0&&samples.every(k=>!k.right),"cancel steering outside button");
+ pointer(gas,"pointerdown",203);doc.getElementById("map-toggle").onclick();pointer(gas,"pointerdown",204);
+ doc.getElementById("map-close").onclick();samples.length=0;nextFrame(3890);assert.equal(samples.length,0,"map blocks hidden driving input");
+ pointer(gas,"pointerdown",203);pointer(right,"pointerdown",205);pointer(right,"pointerup",205);pointer(right,"lostpointercapture",205);
+ nextFrame(3930);nextFrame(3970);assert.ok(samples.some(k=>k.gas&&k.right),"normal capture release preserves short tap");assert.ok(samples.some(k=>k.gas&&!k.right),"short tap expires");
+ pointer(gas,"pointerup",203);E.step=original;
+}
+console.log("PASS: document-level contact release, cancellation, map input isolation and short tap after normal capture loss.");
