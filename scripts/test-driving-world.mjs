@@ -236,6 +236,30 @@ console.log("PASS: continuous numbered road chainage, exact hectometres, paired 
  assert.ok(E.followingCap(20,{gap:45,v:5},false,false,.72)<E.followingCap(20,{gap:45,v:5},false,false,1));
 }
 console.log("PASS: Sunday weather windows, drying, light mist, actual longer stopping distance, keyboard/mobile release brake and wet following.");
+// The new signs describe an existing road, service or junction.
+{
+ const coverage=E.signCoverage();assert.equal(E.addedSignCodes.length,14);
+ for(const code of E.addedSignCodes){
+  assert.ok(coverage[code]?.sites>=10,code+" requires actual distinct sites");
+  for(const s of E.signs.filter(s=>s.code===code)){
+   const q=E.direct(s.r,s.dir);
+   if(["A-1","A-2","A-3","A-4"].includes(code)){
+    const bend=E.bendContinuation(q);assert.ok(bend&&bend.r.id===s.value.bend);
+    const a=E.ang(bend.a-q.a);assert.ok(Math.abs(a)>.4&&Math.abs(a)<2.4);assert.equal(a>0,code==="A-1"||code==="A-3");
+    if(code==="A-3"||code==="A-4"){const n=E.bendContinuation(bend);assert.ok(n&&n.r.id===s.value.next&&Math.abs(E.ang(n.a-bend.a))>.4);}
+    const d=s.r.len-s.distance,limit=E.R.speedLimit(s.r.tag,E.vehicle(B));assert.ok(limit>60?d>=150&&d<=300:d<=100);
+   }else if(code==="A-16"){
+    const c=E.crossings[s.value.crossing];assert.equal(c.r,s.r);assert.ok(c.school||c.r.feature.school);assert.ok((s.dir===1?c.d:c.r.len-c.d)>s.distance);
+   }else if(code==="A-29"){assert.equal(q.to.id,s.value.node);assert.equal(E.rule(s.r,s.dir),"light");}
+   else if(code.startsWith("D-")){const p=E.urbanSites[s.value.site];assert.ok(p&&p.buildings.some(b=>b.services?.includes(code)));assert.equal(s.r.feature.siteId,p.id);assert.ok(s.r.feature.siteAisle);}
+   else{assert.equal(s.value,s.r.chain.ref);assert.equal(s.r.chain.kind,code==="E-15c"?"motorway":code==="E-15d"?"expressway":"national");}
+  }
+ }
+ const origin=E.fresh(B),loc=E.locate(origin.x,origin.y,origin.a);
+ for(const p of E.urbanSites.filter(s=>s.buildings.some(b=>b.services))){assert.ok(E.gpsPlan(loc,E.gpsSiteTarget(p.id,B),B));assert.ok(p.buildings.every(b=>b.x>=p.x&&b.y>=p.y&&b.x+b.w<=p.x+p.w&&b.y+b.h<=p.y+p.h));}
+ assert.ok(html.includes('code==="A-29"')&&html.includes('code==="D-25"')&&html.includes('code==="D-29"'));
+}
+console.log("PASS: 14 additional warning/service/route sign families, linked curves, signal nodes, crossings, reachable services and numbered roads.");
 const wrong=E.fresh(B);wrong.x=13997.75;wrong.v=4;for(let i=0;i<40;i++)E.step(wrong,{gas:true},.025,false);assert.ok(wrong.events.some(e=>e.msg.includes("lewym pasem")));
 const traffic=E.fresh(B);for(let i=0;i<120;i++)E.step(traffic,{},.025,true);assert.ok(traffic.traffic.length>0);assert.ok(traffic.traffic.some(n=>n.v>0));
 const st=E.stations[0],f=E.fresh(B);f.x=st.x;f.y=st.y;f.a=-Math.PI/2;f.fuel=10;assert.ok(E.atStation(f));assert.ok(E.refuel(f));assert.equal(f.fuel,50);assert.equal(f.gameLost,10);assert.ok(!E.refuel(f));
