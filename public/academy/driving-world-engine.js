@@ -911,7 +911,7 @@ function worldEngine(){
   const turn=(k.right?1:0)-(k.left?1:0),prev=clamp(Number.isFinite(g.steering)?g.steering:0,-1,1);
   const rate=turn===0?9:turn*prev<0?7:3.2;
   g.steering=prev+clamp(turn-prev,-rate*dt,rate*dt);
-  const speed=Math.abs(g.v),yaw=Math.min(1.05,speed*.32,4.8/Math.max(5,speed));
+  const speed=Math.abs(g.v),yaw=Math.min(1.05,speed*.40,4.8/Math.max(5,speed));
   if(speed>.04)g.a=ang(g.a+g.steering*Math.sign(g.v)*yaw*(g.handbrake?.55:1)*dt);
   else g.steering=0;
  }

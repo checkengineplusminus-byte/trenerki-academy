@@ -129,10 +129,11 @@
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools"><button id="share">Udostępnij · +200 pkt</button><button id="sound" aria-label="Dźwięk syreny" aria-pressed="true" title="Włącz / wyłącz dźwięk syreny">🔊</button><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint" hidden>PC: ↑ gaz, ↓ cofanie, ←/→ kierowanie, puść gaz – hamulec, spacja – ręczny, M mapa, Z/X kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
-<script src="./driving-world-engine.js?v=20261201-mobile-full-road"></script>
+<script src="./driving-world-engine.js?v=20261201-tap-steering"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
+ let steerTap=null;
  let g=E.fresh(),running=false,ready=!embedded,restored=false,shared=false,sharing=false,zoom=1,last=0,carry=0,w=1,h=1,dpr=1,mode=matchMedia("(pointer:fine)").matches?"keyboard":"touch",saveAt=0,lastMessage="";
  let sunlight=E.daylight(),weather=E.weatherAt(),lightAt=0,oblique=true,cameraState=null,passed=[],lastSignLoc=null,signAt=-Infinity,signAhead=[];
  let soundOn=true,audio=null,siren=null,sirenGain=null,renderFailed=false;
@@ -288,7 +289,7 @@
  for(const [i,v] of E.R.vehicles.entries()){const opt=document.createElement("option");opt.value=i;opt.textContent=v.cat+" · "+v.label;$("vehicle").append(opt);}
  $("vehicle").value=String(E.defaultVehicle);
  function status(t){if(t!==lastMessage){$("status").textContent=t;lastMessage=t;}}
- function clearHeld(){held.clear();g.handbrake=false;g.braking=false;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;g.gasRepress=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
+ function clearHeld(){held.clear();steerTap=null;g.handbrake=false;g.braking=false;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;g.gasRepress=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
  function setControls(disabled){for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.disabled=disabled;}
  function pause(){running=false;g.v=0;clearInterpolation();clearHeld();silence();if(!g.done)status("Naciśnij gaz, aby wznowić.");save();}
  function save(){if(!ready)return;const {traffic,event,weather:ignoredWeather,...state}=g;const recent=g.events.slice(-50),past=g.events.slice(0,Math.max(0,g.events.length-50)).reduce((a,e)=>a+(e.roadPenalty||0),0);
@@ -807,7 +808,7 @@
  function input(k,id,m){if(!ready||g.done||E.accidentActive(g)||E.policeHold(g))return;mode=m;g.mode=m;
   if(k==="sl"||k==="sr"){E.signal(g,k==="sl"?-1:1);return;}
   // Gas starts/resumes the journey. Other held controls are independent and may be pressed first.
-  if(k==="gas"&&!begin())return;if(k==="gas"&&!Array.from(held.values()).includes("gas")&&g.gasReady)g.gasRepress=true;held.set(id,k);
+  if((k==="gas"||k==="reverse")&&!begin())return;if(k==="gas"&&!Array.from(held.values()).includes("gas")&&g.gasReady)g.gasRepress=true;if((k==="left"||k==="right")&&!held.has(id))steerTap={key:k,remaining:3};held.set(id,k);
  }
  document.addEventListener("keydown",e=>{if(ready&&!e.repeat&&!["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName)){if(e.code==="KeyM"||e.code==="Escape"&&overviewOpen){e.preventDefault();setOverview(e.code==="KeyM"?!overviewOpen:false);return;}}if(!ready||!keymap[e.code]||["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName))return;e.preventDefault();if(!e.repeat)input(keymap[e.code],e.code,"keyboard");});
  document.addEventListener("keyup",e=>held.delete(e.code));
@@ -817,7 +818,7 @@
   const up=id=>{active.delete(id);held.delete(id);if(!active.size)b.classList.remove("pressed");};
   if(typeof window.PointerEvent==="function"){
    b.addEventListener("pointerdown",e=>{e.preventDefault();if(e.pointerType==="mouse"&&e.button!==0)return;try{b.setPointerCapture(e.pointerId);}catch{}down("p"+e.pointerId);});
-   for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>{up("p"+e.pointerId);});
+   for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>{if(type==="pointercancel"&&steerTap?.key===k)steerTap=null;up("p"+e.pointerId);});
   }else{
    b.addEventListener("touchstart",e=>{e.preventDefault();for(const t of e.changedTouches)down("t"+t.identifier);},{passive:false});
    for(const type of ["touchend","touchcancel"])b.addEventListener(type,e=>{e.preventDefault();for(const t of e.changedTouches)up("t"+t.identifier);},{passive:false});
@@ -856,10 +857,10 @@
    else if(quality<(mobileDisplay?1:2)&&fastFrames>=240&&Math.abs(cameraState?.velocity||0)<.12&&!Array.from(held.values()).some(k=>k==='left'||k==='right')){quality++;fastFrames=slowFrames=0;resize();}
   }
   if(last&&running&&!g.done&&!E.accidentActive(g)&&!E.policeHold(g)){
-   carry+=elapsed;const keys={};for(const k of held.values())keys[k]=true;
+   carry+=elapsed;const heldKeys={};for(const k of held.values())heldKeys[k]=true;
    // Integer step count avoids floating-point threshold skips at 40/60/120 Hz.
    const steps=Math.min(8,Math.floor((carry+1e-9)/.025));
-   for(let i=0;i<steps;i++){if(i===steps-1)sampleBeforeStep();E.step(g,keys,.025);rememberSigns();carry=Math.max(0,carry-.025);if(g.done||E.accidentActive(g)||E.policeHold(g)){running=false;clearInterpolation();clearHeld();save();break;}}
+   for(let i=0;i<steps;i++){const keys={...heldKeys};if(steerTap){if(!keys.left&&!keys.right)keys[steerTap.key]=true;if(--steerTap.remaining<=0)steerTap=null;}if(i===steps-1)sampleBeforeStep();E.step(g,keys,.025);rememberSigns();carry=Math.max(0,carry-.025);if(g.done||E.accidentActive(g)||E.policeHold(g)){running=false;clearInterpolation();clearHeld();save();break;}}
    renderBlend=g.done?1:Math.min(1,Math.max(0,carry/.025));
    if(t-saveAt>10000){saveAt=t;save();}
   }else if(last){carry+=elapsed;const steps=Math.min(6,Math.floor((carry+1e-9)/.05));for(let i=0;i<steps;i++){if(i===steps-1)sampleBeforeStep();E.advanceWorld(g,.05);carry=Math.max(0,carry-.05);}renderBlend=Math.min(1,Math.max(0,carry/.05));}

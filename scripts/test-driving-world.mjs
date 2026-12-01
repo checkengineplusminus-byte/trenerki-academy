@@ -1050,7 +1050,15 @@ messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-dr
 const second=posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.game;
 assert.ok(second.dist>steered.dist&&E.ang(second.a-steered.a)<0,"keyboard gas and left also work");
 assert.ok(doc.getElementById("sign-ahead").textContent.length>0);assert.ok(doc.getElementById("coach").textContent.length>0);assert.equal(doc.getElementById("map-state").hidden,true);
-assert.ok(!html.includes('id="view"')&&!html.includes('$("view")'));nextFrame(1150);nextFrame(1200);assert.ok(doc.getElementById("gas-mode").textContent.length>0);
+// A complete touch tap between physics frames must still reach the engine.
+const originalStep=E.step,shortInputs=[];
+E.step=(g,k,dt,withTraffic)=>{shortInputs.push({...k});return originalStep(g,k,dt,withTraffic);};
+pointer(gas,"pointerdown",71);pointer(right,"pointerdown",72);pointer(right,"pointerup",72);
+nextFrame(1150);nextFrame(1200);
+assert.ok(shortInputs.some(k=>k.gas&&k.right),"sub-frame steering tap was lost");
+assert.ok(shortInputs.some(k=>k.gas&&!k.right),"tap must expire while accelerator stays held");
+pointer(gas,"pointerup",71);E.step=originalStep;
+assert.ok(!html.includes('id="view"')&&!html.includes('$("view")'));assert.ok(doc.getElementById("gas-mode").textContent.length>0);
 // Overview can open/zoom/close without resetting the journey. Physical controls remain usable.
 doc.getElementById("map-toggle").onclick();assert.equal(doc.getElementById("overview").hidden,false);
 assert.ok(doc.getElementById("overview-position").textContent.includes("X "));
