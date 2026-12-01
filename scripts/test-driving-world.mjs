@@ -155,6 +155,30 @@ const brakingCar=slowed.traffic.find(n=>n.id==="brake-probe");
 assert.ok(brakingCar&&brakingCar.v<24&&brakingCar.d<177,"NPC must begin slowing behind stationary player");
 console.log("PASS: bumper distances, adaptive following, A/S lane isolation and art. 19 training grace period.");
 
+// Left turn: a real connected branch, oncoming straight/right priority, opposing left turns,
+// and observable braking before the turn. The player indication alone does not charge a penalty.
+const leftExit=E.turnExit(inRoad.r,inRoad.dir,-1),rightExit=E.turnExit(inRoad.r,inRoad.dir,1);
+assert.ok(leftExit&&rightExit&&E.ang(leftExit.a-inRoad.a)<-.65&&E.ang(rightExit.a-inRoad.a)>.65);
+const opposite=equalNode.edges.map(r=>incoming(equalNode,r)).find(q=>Math.abs(E.ang(q.a-inRoad.a))>2.7);
+const oppositeActor=actor(opposite,opposite.r.len-13,5,"opposite");
+assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[oppositeActor],"player",leftExit,4.5,0),"oncoming");
+assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[oppositeActor],"player",exit,4.5,0),null);
+assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[oppositeActor],"player",rightExit,4.5,0),null);
+const otherLeftExit=E.turnExit(opposite.r,opposite.dir,-1);
+const leftOpponent={...oppositeActor,n:{kind:"car",road:opposite.r.id,dir:opposite.dir,nextRoad:otherLeftExit.r.id}};
+assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[leftOpponent],"player",leftExit,4.5,0),null);
+const otherRightExit=E.turnExit(opposite.r,opposite.dir,1);
+const rightOpponent={...oppositeActor,n:{kind:"car",road:opposite.r.id,dir:opposite.dir,nextRoad:otherRightExit.r.id}};
+assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[rightOpponent],"player",leftExit,4.5,0),"oncoming");
+const farOpponent=actor(opposite,opposite.r.len-40,2,"far");
+assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[farOpponent],"player",leftExit,4.5,0),null);
+const turnProbe=E.fresh(B);Object.assign(turnProbe,E.lane(opposite.r,opposite.dir,opposite.r.len-15));turnProbe.a=opposite.a;turnProbe.v=5;
+turnProbe.traffic=[{id:"turn-probe",kind:"car",road:inRoad.r.id,dir:inRoad.dir,d:inRoad.r.len-16,v:7,wait:0,color:"#789",nextRoad:leftExit.r.id}];
+for(let i=0;i<20;i++)E.advanceWorld(turnProbe,.05);
+const turning=turnProbe.traffic.find(n=>n.id==="turn-probe");assert.ok(turning&&turning.junctionSignal===-1&&turning.v<7&&turning.road===inRoad.r.id);
+assert.ok(html.includes("actor?.junctionSignal"));
+console.log("PASS: left-turn branch selection, opposite straight/right priority, opposing left turns and NPC braking/indicators.");
+
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script);
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
