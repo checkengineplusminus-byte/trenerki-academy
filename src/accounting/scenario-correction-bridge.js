@@ -18,7 +18,9 @@ const fromAttempt=attempt=>(attempt?.lines||[]).map(l=>({
 const correctionDocuments=scenario=>scenario.documents.filter(d=>d.kind==='correction');
 const claimsCorrection=(j,id)=>j?.source_id===id||[j?.scenario_invoice_ref,j?.scenario_bank_ref,j?.scenario_other_ref,j?.scenario_correction_ref].some(ref=>ref?.doc_id===id);
 
+const damagedJournalList=state=>Array.isArray(state?.journals)&&state.journals.some(j=>!j||typeof j!=='object'||Array.isArray(j));
 function checkSource(state,scenario,doc,period){
+ if(damagedJournalList(state))return {valid:false,code:'correction_journal_list_invalid'};
  const original=scenario.documents.find(d=>
   d.id===doc.corrects_doc_id&&['sale','purchase'].includes(d.kind));
  if(!original||!period||periodOf(original.date)!==period||
@@ -92,6 +94,7 @@ export function inspectScenarioCorrectionBridge(state,rawScenario,period=null){
  const docs=correctionDocuments(scenario),issues=[],verified_doc_ids=[];
  if(!docs.length)return {status:'not_tested',passed:false,matched:0,total:0,
   verified_doc_ids,issues,legal_review:'not_tested'};
+ if(damagedJournalList(state))return {status:'needs_work',passed:false,matched:0,total:docs.length,verified_doc_ids,issues:[{code:'correction_journal_list_invalid',invoice:'Dxx'}],legal_review:'not_tested'};
  const live=Array.isArray(state?.journals)?livePostings(state):[];
  for(const doc of docs){
   const source=checkSource(state,scenario,doc,period);
