@@ -625,6 +625,28 @@ function worldEngine(){
   }
   return null;
  }
+ // Follow only an unambiguous continuation of the same two-way road.
+ // Distances along its centreline also capture traffic approaching around bends.
+ function passCorridor(r,dir,p){
+  const u=projection(r,p.x,p.y).u,remaining=dir===1?r.len-u:u;
+  const legs=new Map([[r.id,{r,dir,base:remaining-r.len}]]);
+  let q=direct(r,dir),distance=remaining,bend=false;
+  while(distance<650&&legs.size<5&&q.to.edges.length===2&&!q.to.type){
+   const next=q.to.edges.find(e=>e!==q.r);
+   if(!next||legs.has(next.id)||next.oneway||next.name!==r.name||next.station||next.ramp||next.feature.closed||next.feature.roundabout)break;
+   const nd=next.A===q.to?1:-1,exit=direct(next,nd),angle=Math.abs(ang(exit.a-q.a));
+   if(angle>.65)break;
+   if(legs.size===1&&angle>.10)bend=true;
+   legs.set(next.id,{r:next,dir:nd,base:distance});distance+=next.len;q=exit;
+  }
+  return {legs,remaining,bend};
+ }
+ function opposingDistance(c,o){
+  const leg=c.legs.get(o.road);
+  if(!leg||o.dir!==-leg.dir)return null;
+  const proj=projection(leg.r,o.x,o.y);
+  return {ahead:leg.base+(leg.dir===1?proj.u:leg.r.len-proj.u),side:proj.side*leg.dir};
+ }
  // Art. 24(1)(1): estimate whether the entire manoeuvre fits before the
  // next graph vertex (conservative visibility on this piecewise-linear map).
  // Speeds in m/s, distances in m; margins are training parameters, not law.
@@ -635,11 +657,13 @@ function worldEngine(){
   const lead=relative(r,dir,p,candidate).ahead;
   const clearance=Math.max(0,lead)+(length+(candidate.length||actorLength(candidate.n||candidate)))/2+10;
   const duration=Math.max(4,clearance/gain+2.5);
-  const u=projection(r,p.x,p.y).u,remaining=dir===1?r.len-u:u;
-  if(remaining<v*duration+35)return "sight";
+  const corridor=passCorridor(r,dir,p),remaining=corridor.remaining;
+  // Keep a larger training margin before a bend, not a statutory distance.
+  if(remaining<v*duration+(corridor.bend?65:35))return "sight";
   for(const o of actors){
-   if(o.id===id||o.road!==r.id||o.dir===dir)continue;
-   const ahead=relative(r,dir,p,o).ahead;
+   if(o.id===id)continue;
+   const rel=opposingDistance(corridor,o);if(!rel)continue;
+   const ahead=rel.ahead;
    if(ahead>=-5&&ahead<(v+Math.max(0,o.v||0))*duration+15+(length+(o.length||actorLength(o.n||o)))/2)return "approach";
   }
   return null;
@@ -650,10 +674,11 @@ function worldEngine(){
   if(r.oneway||r.motorway||r.expressway)return null;
   const side=projection(r,p.x,p.y).side*dir;
   const laneTime=Math.max(4.5,Math.max(0,r.width*.25-side)/1.65+1.5);
-  let threat=null;
+  let threat=null;const corridor=passCorridor(r,dir,p);
   for(const o of actors){
-   if(o.id===id||o.road!==r.id||o.dir!==-dir||projection(r,o.x,o.y).side*dir>.45)continue;
-   const ahead=relative(r,dir,p,o).ahead,half=(length+(o.length||actorLength(o.n||o)))/2;
+   if(o.id===id)continue;
+   const rel=opposingDistance(corridor,o);if(!rel||rel.side>.45)continue;
+   const ahead=rel.ahead,half=(length+(o.length||actorLength(o.n||o)))/2;
    if(ahead< -half)continue;
    const gap=Math.max(0,ahead-half),closing=Math.max(0,v)+Math.max(0,o.v||0);
    if(gap>12+closing*laneTime)continue;
@@ -893,7 +918,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat};
+ return {R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,daylight,wildlife,defaultVehicle:def,vehicle,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,straightExit,followingLeader,followingCap,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

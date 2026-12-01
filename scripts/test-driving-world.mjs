@@ -384,6 +384,38 @@ console.log("PASS: complete overtaking window, remaining sight distance, speed d
 }
 console.log("PASS: emerging oncoming danger, safe abort, occupied return lane, braking and emergency HUD priority.");
 
+// Oncoming traffic along a connected woodland bend, in both travel directions.
+{
+ const pair=E.roads.flatMap(r=>[1,-1].map(dir=>({r,dir,q:E.direct(r,dir)}))).find(({r,q,dir})=>!r.oneway&&!r.urban&&r.len>500&&q.to.edges.length===2&&E.passCorridor(r,dir,E.lane(r,dir,r.len-200)).bend);
+ assert.ok(pair,"real authored bend");
+ for(const reverse of [false,true]){
+  const initial=E.passCorridor(pair.r,pair.dir,E.lane(pair.r,pair.dir,pair.r.len-200));
+  const continuation=[...initial.legs.values()][1];
+  const r=reverse?continuation.r:pair.r,dir=reverse?-continuation.dir:pair.dir;
+  const p=E.lane(r,dir,r.len-130,-r.width*.25),c=E.passCorridor(r,dir,p);
+  const next=[...c.legs.values()][1];assert.ok(c.bend&&next);
+  const opponent={...E.lane(next.r,-next.dir,next.r.len-15),id:"bend-opp",road:next.r.id,dir:-next.dir,v:28,kind:"car"};
+  assert.equal(E.passThreat(r,dir,p,[opponent],"me",15)?.id,"bend-opp");
+  assert.ok(Math.abs(E.passThreat(r,dir,p,[opponent],"me",15).gap-(145-4.5))<1);
+  assert.equal(E.passThreat(r,dir,p,[{...opponent,v:1}],"me",15),null);
+  assert.equal(E.passThreat(r,dir,p,[{...opponent,dir:next.dir}],"me",15),null);
+  assert.equal(E.passThreat(r,dir,p,[{...opponent,road:-1}],"me",15),null);
+  const lead={...E.lane(r,dir,r.len-105),id:"lead",road:r.id,dir,v:3,kind:"cycle"};
+  const farther=E.lane(r,dir,r.len-220,-r.width*.25);
+  const lead2={...E.lane(r,dir,r.len-195),id:"lead2",road:r.id,dir,v:3,kind:"cycle"};
+  assert.equal(E.passSpace(r,dir,farther,[lead2],"me",15,lead2),null);
+  assert.equal(E.passSpace(r,dir,farther,[lead2,opponent],"me",15,lead2),"approach");
+  assert.equal(E.passSpace(r,dir,p,[lead],"me",15,lead),"sight");
+  const g=E.fresh(B);Object.assign(g,p);g.a=E.direct(r,dir).a;g.v=15;g.signal=-1;g.pass={id:"lead",age:1,road:r.id};
+  g.traffic=[{id:"lead",kind:"cycle",road:r.id,dir,d:r.len-70,v:3,wait:0},{id:"bend-opp",kind:"car",road:next.r.id,dir:-next.dir,d:next.r.len-15,v:28,wait:0}];
+  E.playerPass(g,E.locate(g.x,g.y,g.a),.05);assert.ok(g.pass?.aborting&&g.passDanger.includes("z przeciwka"));
+  const n={id:"probe",kind:"car",road:r.id,dir,d:r.len-130,v:15,wait:0,lateral:-r.width*.25,pass:{id:"lead",age:1},signal:-1};
+  Object.assign(g,E.lane(r,dir,r.len-200));g.a=E.direct(r,dir).a;g.v=0;g.worldT=100.1;g.traffic.push(n);
+  E.advanceWorld(g,.05);assert.ok(n.pass?.aborting&&n.signal===1);
+ }
+}
+console.log("PASS: connected bend oncoming traffic, conservative sight margin, both directions, player and NPC abort.");
+
 const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script);
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
