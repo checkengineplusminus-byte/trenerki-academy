@@ -61,13 +61,20 @@ function modelLines(scenario,doc){
  if(!preliminaryModel(scenario))return null;
  const lines=readJournalPractice(scenario).entries[doc.id]?.lines;
  if(!Array.isArray(lines)||!lines.length)throw new Error('Brak zweryfikowanego wzorca modelowego.');
- return lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}));
+ const result=lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}));
+ if(doc.id==='D04'&&doc.kind==='purchase'){
+  const amount=doc.amount_pln*100;
+  const net=account=>result.filter(l=>l.account===account).reduce((n,l)=>n+l.debit-l.credit,0);
+  if(!Number.isSafeInteger(amount)||amount<=0||result.some(l=>!['300','202'].includes(l.account))||net('300')!==amount||net('202')!==-amount)throw new Error('D04: zakup materiałów wymaga konta 300 i zobowiązania 202, nie kosztu usługi.');
+ }
+ return result;
 }
 // The protected January model explicitly settles the advance D11 in D13.
 // Derive the amount and accounts from the private manifest, not from public fixtures.
 function advanceEvidence(state,scenario,doc){
  if(!preliminaryModel(scenario)||doc.id!=='D13'||doc.kind!=='sale')return true;
  const finalLines=modelLines(scenario,doc);
+ if(finalLines.some(l=>!['201','700','840'].includes(l.account)))return false;
  const revenue=finalLines.filter(l=>l.account==='700').reduce((sum,l)=>sum+l.credit-l.debit,0);
  if(!Number.isSafeInteger(revenue)||revenue!==doc.amount_pln*100)return false;
  const used=finalLines.filter(l=>l.account==='840').reduce((sum,l)=>sum+l.debit-l.credit,0);
