@@ -1277,7 +1277,7 @@ test('Jeden okres: dodatkowe faktury późniejszego miesiąca rozpoczynają nowy
 });
 
 
-import {taxCloseTrainingAudit,withScenarioBankPosting} from '../src/accounting/tax-close-training.js';
+import {taxCloseTrainingAudit,withScenarioBankPosting,inspectScenarioBankBridge as inspectBankIntegrity} from '../src/accounting/tax-close-training.js';
 import {inspectScenarioInvoiceBridge,withScenarioInvoiceLink,withScenarioInvoicePosting,scenarioInvoiceModelLines} from '../src/accounting/scenario-invoice-bridge.js';
 import {inspectScenarioCorrectionBridge,withScenarioCorrectionJournal} from '../src/accounting/scenario-correction-bridge.js';
 test('Zamknięcie szkoleniowe: sumy VAT z istniejącego miesiąca, bez wysyłki KSeF/JPK/UPO',()=>{
@@ -2903,4 +2903,49 @@ test('S08 D27: issue needs live receipt and cannot exceed received value',()=>{
  assert.equal(status(reverse(issued,received.journals.at(-1).id),'D27'),'needs_source');
  const excess=chainedSourcesFixture({usageAmount:9100});
  assert.throws(()=>excess.record(excess.record(excess.purchase(excess.state),'D07'),'D27'),/przekroczyć/);
+});
+
+// Independent bank-source regressions with invented values.
+
+function bankIntegrityFixture(){
+ const manifest={id:SCENARIO_ID,month:'2026-01',documents:Array.from({length:36},(_,i)=>({id:'D'+String(i+1).padStart(2,'0'),date:'2026-01-01',title:'Fikcyjny dowód '+(i+1),kind:i===0?'bank_in':'formal',amount_pln:i===0?100:0,fictional:true,source_verification:'training_only'}))};
+ const lines=[{account:'130',debit_cents:10000,credit_cents:0},{account:'240',debit_cents:0,credit_cents:10000}];
+ manifest.journal_practice_v1={version:1,currency:'PLN',accounts:{130:'Bank',240:'Pożyczka',800:'Kapitał'},entries:Object.fromEntries(manifest.documents.map(d=>[d.id,{lines:d.id==='D01'?lines:[],explanation:'Wyłącznie fikcyjny dowód szkoleniowy.'}]))};
+ const state={...EMPTY(),bank:[{id:'D01',date:'2026-01-01',amount_cents:10000,description:'Wpływ szkoleniowy'}],simulator_attempts_v1:{scenario_id:manifest.id,answers:{D01:'bank_in'}},simulator_journal_attempts_v1:{scenario_id:manifest.id,entries:{D01:{lines,tries:1}}}};
+ return {manifest,state};
+}
+
+test('S06: a bank journal bearing another bridge claim cannot verify',()=>{
+ const {manifest,state}=bankIntegrityFixture(),posted=withScenarioBankPosting(state,manifest,'D01'),j=posted.journals[0];
+ assert.equal(inspectBankIntegrity(posted,manifest,'2026-01').passed,true);
+ for(const field of ['scenario_invoice_ref','scenario_other_ref','scenario_correction_ref']){
+  assert.equal(inspectBankIntegrity({...posted,journals:[{...j,[field]:{doc_id:'D01'}}]},manifest,'2026-01').passed,false);
+ }
+});
+test('S04/S06: competing source claims block a new bank posting and invalidate proof',()=>{
+ const {manifest,state}=bankIntegrityFixture(),posted=withScenarioBankPosting(state,manifest,'D01'),j=posted.journals[0];
+ for(const manual of [{...j,id:'CONFLICT',source_type:'manual',source_id:'D01',scenario_bank_ref:null},
+ {...j,id:'CONFLICT',source_type:'manual',source_id:'',scenario_bank_ref:null,scenario_other_ref:{doc_id:'D01'}}]){
+  assert.throws(()=>withScenarioBankPosting({...state,journals:[manual]},manifest,'D01'),/aktywny dekret/);
+  assert.equal(inspectBankIntegrity({...posted,journals:[j,manual]},manifest,'2026-01').passed,false);
+ }
+});
+test('S06: nominal amounts outside the money range do not enter the bank journal',()=>{
+ const {manifest,state}=bankIntegrityFixture(),bad=JSON.parse(JSON.stringify(manifest));
+ bad.documents[0].amount_pln=10000000001;
+ assert.equal(inspectBankIntegrity(withScenarioBankPosting(state,manifest,'D01'),bad,'2026-01').issues[0].code,'scenario_bank_amount_or_period_invalid');
+ assert.throws(()=>withScenarioBankPosting({...state,bank:[{...state.bank[0],amount_cents:1000000000100}]},bad,'D01'),/CSV/);
+});
+test('S06: new postings carry bank provenance and reject a contradictory Dxx ID',()=>{
+ const {manifest,state}=bankIntegrityFixture(),posted=withScenarioBankPosting(state,manifest,'D01'),j=posted.journals[0];
+ assert.equal(j.scenario_bank_ref.doc_id,'D01');
+ assert.equal(inspectBankIntegrity(posted,manifest,'2026-01').passed,true);
+ assert.equal(inspectBankIntegrity({...posted,journals:[{...j,scenario_bank_ref:{doc_id:'D02'}}]},manifest,'2026-01').passed,false);
+});
+test('S21: malformed bank journal rows produce an audit error instead of crashing',()=>{
+ const {manifest,state}=bankIntegrityFixture(),posted=withScenarioBankPosting(state,manifest,'D01'),j=posted.journals[0];
+ for(const invalid of [null,5,{debit:1,credit:0}]){
+  const result=inspectBankIntegrity({...posted,journals:[{...j,lines:[...j.lines,invalid]}]},manifest,'2026-01');
+  assert.equal(result.passed,false);assert.equal(result.issues[0].code,'scenario_bank_ledger_130_mismatch');
+ }
 });
