@@ -2,13 +2,13 @@
 Updated 2026-12-02. Track only measured work. Never mark a draft as a completed lesson. Update after each successful change.
 
 ## Course production
-All eight programmes have eight stage outlines in nb/pl/en. Private database contains 95 aligned lesson drafts (285 localized records); 30 SJA lessons, 30 HMS for ledere lessons, 30 Verneombud og AMU drafts and five introductory drafts for the remaining programmes, each in all three languages. None has passed full editorial, human expert and platform acceptance. Each course needs at least 30 substantive distinct lessons in each language (240 aligned lessons / 720 localized versions minimum; increase lesson count as needed for realistic duration). Learning time must be substantiated by reading, practice, homework and assessment, not just declared.
+All eight programmes have eight stage outlines in nb/pl/en. Private database contains 100 aligned lesson drafts (300 localized records); 30 SJA lessons, 30 HMS for ledere lessons, 30 Verneombud og AMU drafts, six lift drafts and four introductory drafts for the remaining programmes, each in all three languages. None has passed full editorial, human expert and platform acceptance. Each course needs at least 30 substantive distinct lessons in each language (240 aligned lessons / 720 localized versions minimum; increase lesson count as needed for realistic duration). Learning time must be substantiated by reading, practice, homework and assessment, not just declared.
 
 | Slug | All drafts nb/pl/en | Fully accepted lessons | Minimum minutes | Stage outlines | Published |
 |---|---|---|---|---|---|
 | no-hms-for-ledere | 30/30/30 | 0/30 | 480 | 8/8 | No |
 | no-verneombud-40 | 30/30/30 | 0/30 | 2400 | 8/8 | No |
-| no-lift-teori | 1/1/1 | 0/30 | 480 | 8/8 | No |
+| no-lift-teori | 6/6/6 | 0/30 | 480 | 8/8 | No |
 | no-fallsikring-teori | 1/1/1 | 0/30 | 480 | 8/8 | No |
 | no-stillas-stiger-bruker | 1/1/1 | 0/30 | 480 | 8/8 | No |
 | no-sja-risikovurdering | 30/30/30 | 0/30 | 480 | 8/8 | No |
@@ -23,7 +23,7 @@ Per course acceptance (all unchecked initially): full trilingual texts and termi
 |---|---|---:|---|---|---|
 | HMS for ledere | 30/30/30 | 1051 | 30/30/30/30 | pending | 0/10; 0/64 |
 | Verneombud og AMU | 30/30/30 | 2410 | 30/30/30/30 | pending | 0/10; 0/64 |
-| Lift theory | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
+| Lift theory | 5/5/5 | 150 | 5/5/5/5 | pending | 0/10; 0/64 |
 | Fall protection | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
 | Scaffold and ladder user | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
 | SJA / risk assessment | 30/30/30 | 894 | 30/30/30/30 | pending | 0/10; 0/64 |
@@ -156,3 +156,8 @@ Expanded introductory lesson 1 and added lessons 27–30 (whistleblowing and ret
 ### Verneombud five workshop extensions — 2026-12-02
 
 Five existing lessons (1, 5, 22, 26, 29) expanded with distinct desk workshops in nb/pl/en: role and escalation decisions, AMU meeting and dissent minutes, psychosocial survey denominators and privacy, serious accident timeline and notification, and annual report indicators. Each adds 25 minutes of guided practice, 15 minutes of homework, 5 minutes of self-check, with original hypothetical case data and measurable deliverables. Conditional SQL update returned 15/15 records, preserving previous lesson content, diagrams, assessment and sequence. Independent SQL read-back: 30/30 structured drafts per locale, 8 stages, 5 workshop extensions per locale, 90/90 passed structural and time-budget arithmetic checks including SVG XML. Estimated study budget now 2410 minutes per language (40 h 10 min, +225); observed learner duration still unverified. Official sources checked 2026-12-02: https://www.arbeidstilsynet.no/hms/roller-i-hms-arbeidet/verneombud/ (AML §§6-2–3), https://www.arbeidstilsynet.no/hms/roller-i-hms-arbeidet/arbeidsmiljoutvalg-amu/ (AML §7-2), organisation/management regulation §3-16, performance of work regulation §§1A-2–3, https://www.arbeidstilsynet.no/kontakt-oss/melde-ulykke/ (AML §§5-1–2). Aggregate remains 95/240 aligned drafts and 285/720 localized drafts; all eight courses draft; both private tables RLS enabled, anon/authenticated schema and SELECT denied. No Polish or public UI writes, no sales or certificate changes. No paid content in repo. Human expert, native-language and visual acceptance, actual learning-time measurement, checkpoint and final exam implementation, SJA pilot UI/Anielka integration, NOK checkout, cover and end-to-end tests remain open. Next content priority: lift theory. No deployment verification claimed for content-only batch.
+
+
+### Lift theory — first substantive private batch, 2026-12-02
+
+Inserted five aligned lessons (2–6) in NB/PL/EN: employer release decision and accountability, theory versus documented practical and equipment-specific training, group A/B geometry, type 1/2/3 travel classifications and equipment selection. 15/15 SQL inserts, independent read-back 5/5 structural passes per locale, 6 distinct titles per locale, 2 populated stages, minimum body length 809 characters, 15 well-formed SVG documents, localized alt text, two tips, pitfalls, practice and homework, private self-check fields and consistent time budgets. Five distinct schematic layouts; rendering and actual learner timing still pending. Estimated 150 minutes per language, not observed duration. Official sources reviewed 2026-12-02: https://www.arbeidstilsynet.no/risikofylt-arbeid/arbeid-i-hoyden/bruk-av-personlofter/ and https://www.arbeidstilsynet.no/regelverk/forskrifter/forskrift-om-utforelse-av-arbeid/ (chapter 10). All practice is fictional desk work, no authorisation to operate equipment. Aggregate SQL confirms 300/720 localized drafts, 100/240 aligned, zero non-draft lessons, eight draft courses; both draft tables RLS enabled and anon/authenticated SELECT and schema usage denied. No Polish, public UI, checkout or certificate changes. No deployment or actual browser test claimed for private content. SJA pilot learner/reviewer UI and final Anielka integration not changed; human expert, protected assessments, cover, NOK checkout and full acceptance remain required. Next lift content: manuals, load limits, site and ground assessment; introductory expansion.
