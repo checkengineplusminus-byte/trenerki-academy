@@ -488,19 +488,19 @@
     },
     "powroznik": {
       "file": "powroznik.webp",
-      "alt": "Plansza przedmiotowa. Skręt liny oraz wóz.",
+      "alt": "Tradycyjna skręcarka powroźnicza, włókna i zwinięta lina konopna w warsztacie",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "snycerz": {
       "file": "snycerz.webp",
-      "alt": "Plansza przedmiotowa. Ornament w drewnie oraz struktura drewna.",
+      "alt": "Ręcznie rzeźbiony ornament drewniany, dłuta, pobijak i wióry na stole snycerskim",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "sitarz": {
       "file": "sitarz.webp",
