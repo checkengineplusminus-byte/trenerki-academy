@@ -2,12 +2,12 @@
 Updated 2026-12-02. Track only measured work. Never mark a draft as a completed lesson. Update after each successful change.
 
 ## Course production
-All eight programmes have eight stage outlines in nb/pl/en. Private database contains 86 aligned lesson drafts (258 localized records); 30 SJA lessons, 30 HMS for ledere lessons, twenty-one Verneombud og AMU drafts and five introductory drafts for the remaining programmes, each in all three languages. None has passed full editorial, human expert and platform acceptance. Each course needs at least 30 substantive distinct lessons in each language (240 aligned lessons / 720 localized versions minimum; increase lesson count as needed for realistic duration). Learning time must be substantiated by reading, practice, homework and assessment, not just declared.
+All eight programmes have eight stage outlines in nb/pl/en. Private database contains 91 aligned lesson drafts (273 localized records); 30 SJA lessons, 30 HMS for ledere lessons, twenty-six Verneombud og AMU drafts and five introductory drafts for the remaining programmes, each in all three languages. None has passed full editorial, human expert and platform acceptance. Each course needs at least 30 substantive distinct lessons in each language (240 aligned lessons / 720 localized versions minimum; increase lesson count as needed for realistic duration). Learning time must be substantiated by reading, practice, homework and assessment, not just declared.
 
 | Slug | All drafts nb/pl/en | Fully accepted lessons | Minimum minutes | Stage outlines | Published |
 |---|---|---|---|---|---|
 | no-hms-for-ledere | 30/30/30 | 0/30 | 480 | 8/8 | No |
-| no-verneombud-40 | 21/21/21 | 0/30 | 2400 | 8/8 | No |
+| no-verneombud-40 | 26/26/26 | 0/30 | 2400 | 8/8 | No |
 | no-lift-teori | 1/1/1 | 0/30 | 480 | 8/8 | No |
 | no-fallsikring-teori | 1/1/1 | 0/30 | 480 | 8/8 | No |
 | no-stillas-stiger-bruker | 1/1/1 | 0/30 | 480 | 8/8 | No |
@@ -22,7 +22,7 @@ Per course acceptance (all unchecked initially): full trilingual texts and termi
 | Course | Structured drafts nb/pl/en | Estimated minutes per language (structured only) | Draft practice/homework/illustrations/self-check (aligned) | Expert acceptance | Final test results |
 |---|---|---:|---|---|---|
 | HMS for ledere | 30/30/30 | 1051 | 30/30/30/30 | pending | 0/10; 0/64 |
-| Verneombud og AMU | 20/20/20 | 1280 | 20/20/20/20 | pending | 0/10; 0/64 |
+| Verneombud og AMU | 25/25/25 | 1695 | 25/25/25/25 | pending | 0/10; 0/64 |
 | Lift theory | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
 | Fall protection | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
 | Scaffold and ladder user | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
@@ -141,3 +141,8 @@ SQL verified 15/15 new localized drafts (lessons 12–16, stage 4): ergonomics, 
 ### Verneombud batch 4 — 2026-12-02
 
 Added lessons 17–21, stage 5 (role clarity, emotional demands, workload/capacity, harassment prevention and follow-up, violence/threats and lone work), in nb/pl/en. SQL inserted 15 localized rows conflict-safely; read-back 21 distinct titles per locale, 20 structured drafts per locale, 5 stages represented, 1280 estimated structured minutes per locale (+330). All 15 new rows pass field coverage and well-formed SVG XML tests; no visual or human expert acceptance claimed. Original localized diagrams and fictional desk exercises with homework/self-check are stored privately. Official source reviewed: https://www.arbeidstilsynet.no/regelverk/forskrifter/forskrift-om-utforelse-av-arbeid/ (chapters 1A, 2A, 3A effective 2026-01-01), AML §4-3. Total 258/720 localized drafts, all draft; RLS enabled on both draft tables and no anon/authenticated usage or read grants. No paid content in repo. Nine more numbered lessons and expansion of introductory lesson remain; at least 1120 additional estimated minutes required and actual learning time needs validation. SJA pilot integration unchanged, and no sale, certificate or Polish data changes made. Expert review, stage checkpoints, protected final exam, UI/browser tests, cover and NOK checkout remain pending.
+
+
+### Verneombud batch 5 — 2026-12-02
+
+Inserted lessons 22–26 in nb/pl/en: risk assessment with participation, safety walks, change control, stop-work right, serious accident reporting and learning. SQL inserted 15/15 draft records with conflict-safe inserts. Independent SQL read-back: 15/15 passed required field checks, body >=900 characters, two tips, substantial exercise and homework, private question/answer/feedback, localized alt and well-formed SVG XML; 15 distinct titles. SVGs are original localized process diagrams, visual quality review pending. Course now 26 drafts, 25 structured drafts, seven stages represented and 1695 estimated minutes per language (+415: reading 7, practice 40, homework 30, self-check 6 per lesson). Actual timing not tested; at least 705 additional estimated minutes remain, so expand or add lessons rather than inflate time. Four more numbered lessons and introductory expansion remain; no acceptance credit claimed. Official source review 2026-12-02: https://www.arbeidstilsynet.no/hms/risikovurdering/ (AML §3-1), organisation/management regulation §7-1, https://www.arbeidstilsynet.no/hms/roller-i-hms-arbeidet/verneombud/ (AML §§2-3, 6-3), https://www.arbeidstilsynet.no/kontakt-oss/melde-ulykke/ (AML §§5-1–2). Fictional exercises and regulator's generic safety examples, not invented actual incidents. Aggregate SQL: 273/720 localized records, eight draft courses, lesson RLS enabled and schema usage/table SELECT denied to anon and authenticated. No paid material or answer keys in repo. SJA pilot UI and expert/Anielka integration remain unresolved; no production learner flow or Expo deployment tested by this content-only change. No change to sale, Polish data or certificates. Next: reporting concerns, follow-up and integrated stage 8 workplace project; protected assessments, actual timing, human expert and UI tests, approved cover and NOK checkout remain required.
