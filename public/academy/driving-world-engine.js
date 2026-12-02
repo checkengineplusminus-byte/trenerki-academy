@@ -408,7 +408,7 @@ function worldEngine(){
    const A=at(ts[j-1]),B=at(ts[j]),dx=B.x-A.x,dy=B.y-A.y,len=Math.hypot(dx,dy),key=[A.id,B.id].sort((a,b)=>a-b).join(":");if(len<.1||seen.has(key))continue;seen.add(key);
    const o=s.o,u=urban((A.x+B.x)/2,(A.y+B.y)/2)&&!o.motorway&&!o.expressway&&!o.ramp,tag={highway:o.motorway?"motorway":o.expressway?"trunk":o.expressRamp?"trunk_link":o.ramp?"motorway_link":o.station||o.parking?"service":u?"residential":"secondary",training_zone:u?"urban":"rural"};if(o.expressway||o.expressRamp){tag.ref=o.fastLink!==undefined?"S8":"S7";tag.training_divided="yes";}if(o.roundabout)tag.junction="roundabout";if(o.closed)tag.access="no";
    if(o.oneway)tag.oneway="yes";if(o.ramp)tag.maxspeed="70";if(o.station)tag.maxspeed="20";if(o.slow&&u)tag.maxspeed="30";if(o.truckBan&&u)tag.hgv="no";if(o.limit)tag.maxspeed=String(o.limit);for(const k of ["maxheight","maxweight","maxwidth"])if(o[k])tag[k]=o[k];
-   const r={id:roads.length,A,B,dx:dx/len,dy:dy/len,len,a:Math.atan2(dy,dx),width:o.width||9,name:s.name,tag,urban:u,oneway:!!o.oneway,motorway:!!o.motorway,expressway:!!o.expressway,ramp:!!o.ramp,station:!!o.station,feature:o,chain:routeChain(s,ts[j-1],ts[j],A,B)};roads.push(r);A.edges.push(r);B.edges.push(r);
+   const r={id:roads.length,A,B,dx:dx/len,dy:dy/len,len,a:Math.atan2(dy,dx),width:(o.width||9)*(o.siteAisle?1:1.2),name:s.name,tag,urban:u,oneway:!!o.oneway,motorway:!!o.motorway,expressway:!!o.expressway,ramp:!!o.ramp,station:!!o.station,feature:o,chain:routeChain(s,ts[j-1],ts[j],A,B)};roads.push(r);A.edges.push(r);B.edges.push(r);
   }
  });
  for(const n of nodes){if(n.edges.some(r=>r.feature.roundabout)){n.type="roundabout";continue;}if(n.edges.filter(r=>!r.station&&!r.motorway&&!r.expressway&&!r.ramp&&!r.feature.parking&&!r.feature.deadend&&!r.feature.works).length>=3){const k=(Math.round(n.x/200)+Math.round(n.y/200))%4;n.type=urban(n.x,n.y)?(k===0?"light":k===1?"stop":k===2?"yield":"equal"):"yield";}}
@@ -1052,9 +1052,11 @@ function worldEngine(){
   if(Math.abs(g.v)<1e-8)g.v=0;
   // Progressive steering: avoid a full steering impulse on the first key sample.
   const turn=(k.right?1:0)-(k.left?1:0),prev=clamp(Number.isFinite(g.steering)?g.steering:0,-1,1);
-  const rate=turn===0?9:turn*prev<0?7:3.2;
+  // More steering authority for low-speed manoeuvres; high-speed response is unchanged.
+  const speed=Math.abs(g.v),slow=clamp((12-speed)/5,0,1),compact=!v.trailer&&["motorcar","quad","motorcycle","moped"].includes(v.type),boost=compact?slow:slow*.40;
+  const rate=turn===0?9:turn*prev<0?7+3*boost:3.2+3.3*boost;
   g.steering=prev+clamp(turn-prev,-rate*dt,rate*dt);
-  const speed=Math.abs(g.v),yaw=Math.min(1.05,speed*.40,4.8/Math.max(5,speed));
+  const yaw=Math.min(1.05+.50*boost,speed*(.40+.08*boost),(4.8+3.0*boost)/Math.max(5,speed));
   if(speed>.04)g.a=ang(g.a+g.steering*Math.sign(g.v)*yaw*(g.handbrake?.55:1)*dt);
   else g.steering=0;
  }
@@ -1622,7 +1624,7 @@ function worldEngine(){
   for(const n of g.traffic){
    if(n.crashed){n.v=0;n.braking=true;continue;}
    if(n.turn){turnSpeed(n,actors,dt,grip);continue;}
-   const r=roads[n.road],q=direct(r,n.dir),p=npcPoint(n),left=r.len-n.d,kind=rule(r,n.dir),normal=defaultOffset(r,n);
+   const r=roads[n.road],q=direct(r,n.dir),p=npcPoint(n),left=r.len-n.d,kind=rule(r,n.dir),normal=defaultOffset(r,n),junctionAhead=!r.oneway&&(!!q.to.type||q.to.edges.length>2);
    if(!Number.isFinite(n.lateral))n.lateral=normal;
    const limit=R.speedLimit(r.tag,vehicle(def))||50;let target=(n.kind==="emergency"?Math.min(limit+18,r.urban?65:100):n.kind==="cycle"?19:n.kind==="bus"?32:n.kind==="pirate"?limit+18:Math.min(limit,r.motorway?105:r.expressway?95:r.ramp?45:r.urban?42:72))/3.6;
    if(n.kind==="cycle")target=Math.min(target,6.1);
@@ -1663,12 +1665,12 @@ function worldEngine(){
    // Drivers may change lane and overtake; cautious drivers require a clear view and space.
    if(n.kind!=="bus"&&n.kind!=="cycle"&&n.kind!=="emergency"){
     const candidate=actors.filter(o=>o.id!==n.id&&o.road===r.id&&o.dir===n.dir&&(()=>{const rel=relative(r,n.dir,p,o);return rel.ahead>8&&rel.ahead<55&&Math.abs(projection(r,o.x,o.y).side*n.dir-normal)<r.width*.55&&o.v+1.7<target;})()).sort((a,b)=>relative(r,n.dir,p,a).ahead-relative(r,n.dir,p,b).ahead)[0];
-    if(!n.pass&&!red&&!wait&&!conflict&&candidate&&!passStartBlocked(r,n.dir,p,actors,n.id,n.v,candidate)&&passZone(r,n.dir,n.d)&&!passSpace(r,n.dir,p,actors,n.id,n.v,candidate,actorLength(n))&&clearLeft(r,n.dir,p,actors,n.id,Math.max(95,target*6))){
+    if(!n.pass&&!red&&!wait&&!conflict&&(!junctionAhead||left>Math.max(65,n.v*8+20))&&candidate&&!passStartBlocked(r,n.dir,p,actors,n.id,n.v,candidate)&&passZone(r,n.dir,n.d)&&!passSpace(r,n.dir,p,actors,n.id,n.v,candidate,actorLength(n))&&clearLeft(r,n.dir,p,actors,n.id,Math.max(95,target*6))){
      n.pass={id:candidate.id,age:0};n.signal=-1;
     }
     if(n.pass){
      n.pass.age+=dt;const o=actors.find(o=>o.id===n.pass.id),rel=o?relative(r,n.dir,p,o):null;
-     if(red||wait||conflict||!passZone(r,n.dir,n.d)||n.pass.age>18||!o||o.road!==r.id||rel.ahead< -10)n.pass.returning=true;
+     if(red||wait||conflict||junctionAhead&&left<Math.max(50,n.v*6+20)||!passZone(r,n.dir,n.d)||n.pass.age>18||!o||o.road!==r.id||rel.ahead< -10)n.pass.returning=true;
      const danger=passThreat(r,n.dir,p,actors,n.id,n.v,actorLength(n));
      const marking=markingAhead(r,n.dir,n.d)<=Math.max(12,n.v*4);
      if(danger||marking){n.pass.returning=true;n.pass.aborting=true;}
@@ -1677,6 +1679,8 @@ function worldEngine(){
       desired=clear?normal:n.lateral;
       // Do not cut into an occupied lane; brake rather than accelerate.
       if(danger||marking)target=Math.min(target,clear?n.v:0);
+       // Finish the merge before the junction, even if the destination lane is occupied.
+       if(junctionAhead&&Math.abs(n.lateral-normal)>.2)target=Math.min(target,Math.sqrt(Math.max(0,4*grip*(left-12))));
       if(clear&&Math.abs(n.lateral-normal)<.12){n.pass=null;n.signal=0;}
      }
      else{desired=-r.width*.25;/* Never override a red light, queue or pedestrian braking cap. */}
@@ -1695,7 +1699,10 @@ function worldEngine(){
    n.braking=target<n.v-.15;
    n.v=target>n.v?Math.min(target,n.v+(n.kind==="cycle"?.8:n.kind==="bus"?.95:1.6)*dt):Math.max(target,n.v-Math.min(braking,n.kind==="cycle"?6:n.kind==="bus"?7:8.5)*grip*dt);
    if(!atBus){
-    const travel=n.v*dt,connector=exit&&left<10&&!red&&!wait&&!conflict&&!n.pass?turnConnector(r,n.dir,exit,n):null;
+    const mustMerge=junctionAhead&&n.pass&&Math.abs(n.lateral-normal)>.2;
+    const travel=mustMerge?Math.min(n.v*dt,Math.max(0,left-12)):n.v*dt;
+    if(mustMerge&&travel<n.v*dt)n.v=travel/dt;
+    const connector=exit&&left<10&&!red&&!wait&&!conflict&&!n.pass?turnConnector(r,n.dir,exit,n):null;
     if(connector&&n.d<=connector.start+1e-6&&n.d+travel>=connector.start){
      const remaining=Math.max(0,n.d+travel-connector.start);
      n.turn=connector;n.d=connector.start;n.junctionSignal=Math.sign(connector.angle);moveTurn(n,remaining);continue;

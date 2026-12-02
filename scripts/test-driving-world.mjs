@@ -1458,3 +1458,29 @@ console.log("PASS: modal keyboard activation, no stacked map, discarded stale de
   pointer(gas,"pointerup",1007);E.step=original;
  }
  console.log("PASS: idle input taps expire, held steering and same-frame departure remain responsive.");
+
+// Regression: widened streets, complete manual 90-degree turns on both lanes,
+// and an overtaker may not cross a junction before completing its merge.
+{
+ for(const r of E.roads)assert.ok(Math.abs(r.width-(r.feature.width||9)*(r.feature.siteAisle?1:1.2))<1e-8,"20% carriageway width, fixed parking aisles");
+ for(const sign of [1,-1]){
+  let pair;
+  outer:for(const r of E.roads){if(r.oneway||r.width<8||r.len<80||!r.urban)continue;for(const dir of [1,-1]){const q=E.direct(r,dir);if(!q.to.type||q.to.edges.length!==4||q.to.type==="roundabout")continue;for(const out of q.to.edges){if(out===r||out.oneway||out.len<80||out.width<8)continue;const next=E.direct(out,out.A===q.to?1:-1);if(Math.abs(E.ang(next.a-q.a)-sign*Math.PI/2)<.001){pair={r,dir,next};break outer;}}}}
+  assert.ok(pair,"orthogonal junction exists");
+  const {r,dir,next}=pair,g=E.fresh(B);Object.assign(g,E.lane(r,dir,r.len-(sign===1?5.5:1)));g.a=E.direct(r,dir).a;g.v=4.2;E.signal(g,sign);
+  for(let i=0;i<120;i++){const remain=Math.abs(E.ang(next.a-g.a)),before={x:g.x,y:g.y};E.step(g,{gas:g.v<4.2,[sign===1?"right":"left"]:remain>.06},.025,false);
+   assert.ok(Math.hypot(g.x-before.x,g.y-before.y)<.14,"no teleport");
+   assert.ok(E.locate(g.x,g.y,g.a),"stay on carriageway");
+   if(remain<.06&&Math.abs(g.steering)<.08)break;
+  }
+  const loc=E.locate(g.x,g.y,g.a);assert.equal(loc.r.id,next.r.id);assert.equal(loc.dir,next.dir);assert.ok(loc.side*next.dir>.8&&loc.side*next.dir<next.r.width/2-1,"exit on right-hand lane");assert.ok(Math.abs(E.ang(next.a-g.a))<.08);
+ }
+ const r=E.roads.find(r=>!r.oneway&&!r.feature.school&&!r.feature.parking&&!r.station&&!r.feature.roundabout&&r.len>120&&r.B.type&&r.B.type!=="roundabout");
+ assert.ok(r);
+ const g=E.fresh(B),d=r.len-9;Object.assign(g,E.lane(r,1,r.len-50));g.a=r.a;g.worldT=.1;g.emergencyNext=1e9;
+ const n={id:"junction-pass",kind:"car",road:r.id,dir:1,d,v:8,wait:0,lateral:-r.width*.25,pass:{id:"blocker",age:1},signal:-1};
+ const block={id:"blocker",kind:"car",road:r.id,dir:1,d,v:0,wait:0,lateral:r.width*.25,crashed:true};g.traffic=[n,block];
+ E.advanceWorld(g,.05);
+ assert.equal(n.road,r.id);assert.ok(n.pass?.returning,"return before junction");assert.ok(n.d<=d+1e-9&&n.v===0,"no wrong-lane entry or backward teleport");
+}
+console.log("PASS: 20% road widths, manual left/right 90-degree turns, and no opposing-lane overtaker entry into junction.");

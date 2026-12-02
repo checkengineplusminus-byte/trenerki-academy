@@ -143,6 +143,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] 02.12.2026: usunięto zaległe impulsy skrętu i hamulca z postoju po kroku świata (50 ms); aktualnie trzymane przyciski działają nadal, a jednoczesny krótki skręt i gaz w tej samej klatce nie giną. Regresja przed poprawką: odjazd otrzymywał stare polecenia skrętu i hamowania; po poprawce 220573 asercji JS z zastępczym assert/DOM/Canvas. Poprzednie Expo b451eee: success. Publiczny HTML niedostępny w web; Browser wymaga originating browser context, lokalny Git nie rozwiązuje github.com. Rzeczywisty Node/CI, iframe i fizyczny telefon nadal do potwierdzenia. Bez zmian silnika, nagród i innych kursów.
 
+- [x] 02.12.2026 — zgłoszenie użytkownika: jezdnie +20% (bez zmiany geometrii miejsc parkingowych, identyfikatorów, ograniczeń i punktów), większa zwrotność pojazdów przy małej prędkości, zachowana reakcja przy dużej prędkości. NPC nie rozpoczyna wyprzedzania przy węźle, wcześniej wraca na prawy pas i nie wjeżdża na skrzyżowanie przed zakończeniem powrotu. Regresja: 224614 asercji w V8 z zastępczym DOM/Canvas, w tym dwa rzeczywiste manewry 90° w modelu fizycznym i zablokowany powrót NPC. Fizyczny telefon i konkretna misja użytkownika wymagają potwierdzenia.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.
