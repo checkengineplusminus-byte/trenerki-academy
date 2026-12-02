@@ -75,6 +75,16 @@ try{
   }
   const blocked=await f.locator('#map-state').isVisible();assert.equal(blocked,false);
   assert.ok(!errors.length,errors.join('; '));
+  if(width===390&&height===700){
+   await page.route('**/driving-accident-test',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}</style><script>addEventListener("message",e=>{if(e.origin!==location.origin||e.data?.type!=="trenerki-driving-ready")return;const E=e.source.worldEngine(),g=E.fresh();E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>.31);for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(0));E.nextAccidentQuestion(g)}g.accident.elapsed=3;e.source.postMessage({type:"trenerki-driving-restore",mode:"journey",snapshot:{version:1,world:E.WORLD_VERSION,geometryRevision:E.ROAD_GEOMETRY_REVISION,vehicle:g.index,bank:g.bank,game:g}},location.origin)})</script><iframe src="/academy/driving-world.html?account=1"></iframe>'}));
+   await page.goto(base+'/driving-accident-test');
+   const af=page.frameLocator('iframe');await af.locator('#accident').waitFor({state:'visible'});
+   for(const id of ['aid-0','aid-1','aid-2','aid-next','aid-question','aid-feedback'])assert.equal(await af.locator('#'+id).isVisible(),false,id+' hidden');
+   await af.locator('#accident').waitFor({state:'hidden',timeout:20000});
+   assert.equal(await af.locator('[data-key="gas"]').isEnabled(),true);
+   assert.equal(await af.locator('#road-quiz').isVisible(),false);
+   assert.ok(!errors.length,errors.join('; '));
+  }
   await page.screenshot({path:'/tmp/trenerki-driving-'+width+'x'+height+'.png'});
   console.log('PASS: driving Canvas full stage, non-interactive HUD overlay, iframe '+width+'x'+height+', '+a.colors+' colours');
   await context.close();

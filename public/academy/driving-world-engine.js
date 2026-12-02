@@ -2367,7 +2367,7 @@ function worldEngine(){
   }
   npcCollisionStep(g,actors);
  }
- function advanceWorld(g,dt){dt=clamp(dt,0,.25);g.worldT=(Number.isFinite(g.worldT)?g.worldT:g.t||0)+dt;tickSignal(g,dt);traffic(g,dt);tickAccident(g,dt);tickPolice(g,dt);}
+ function advanceWorld(g,dt,tickAid=true){dt=clamp(dt,0,.25);g.worldT=(Number.isFinite(g.worldT)?g.worldT:g.t||0)+dt;tickSignal(g,dt);traffic(g,dt);if(tickAid)tickAccident(g,dt);tickPolice(g,dt);}
  function playerPass(g,cur,dt){
   if(Number.isInteger(cur.r.feature.practicePad)){g.wrong=0;g.wrongFlag=false;g.pass=null;g.passWarning="";g.passDanger="";return;}
   const r=cur.r,dir=cur.dir,d=dir===1?cur.u:r.len-cur.u,side=cur.side*dir,onLeft=side<-.45,actors=localActors(g).filter(o=>o.id!=="player"),p={x:g.x,y:g.y};
@@ -2524,6 +2524,7 @@ function worldEngine(){
  function restoreAccidentQuiz(g){
   const a=g.accident;if(!a||g.tow||g.gameWon)return;
   if(a.phase==="failed"&&a.index<3){a.phase="quiz";delete a.answer;delete a.feedback;g.done=false;}
+  else if(a.index===3&&["failed","clearing","departure"].includes(a.phase)){a.phase="departure";g.done=false;delete a.answer;delete a.feedback;}
  }
  function accidentRecovery(g,a){
   const origin=locate(a.safe.x,a.safe.y,a.safe.a,50),len=playerLength(g),width=vehicle(g.index).width||1.85;
@@ -2554,8 +2555,31 @@ function worldEngine(){
     candidates.push({...q,a:direct(r,dir).a,road:r.id,dir});
    }
   }
+  // Widen the search after the handover if short access roads or a queue
+  // prevent the first recovery. Keep the same trip and do not remove traffic.
+  const extended=a.elapsed>=15;
+  if(extended){
+   const reach=new Set(),frontier=origin?[{r:origin.r,depth:0}]:[];
+   for(let i=0;i<frontier.length;i++){
+    const {r,depth}=frontier[i];if(reach.has(r.id))continue;reach.add(r.id);
+    if(depth<8)for(const node of [r.A,r.B])for(const next of node.edges)if(!reach.has(next.id)&&!next.feature.closed&&Math.hypot(node.x-a.safe.x,node.y-a.safe.y)<650)frontier.push({r:next,depth:depth+1});
+   }
+   for(const r of roadsNear(a.safe.x,a.safe.y,600)){
+    if(origin&&!reach.has(r.id)||r.station||r.feature.closed||r.feature.roundabout||r.feature.parking||r.len<len+8)continue;
+    const margin=len/2+4,proj=projection(r,a.safe.x,a.safe.y),preferred=Math.cos(a.safe.a-r.a)>=0?1:-1;
+    for(const dir of r.oneway?[1]:[preferred,-preferred]){
+     if(!gpsAllowed(r,dir,g.index))continue;
+     const at=dir===1?proj.u:r.len-proj.u;
+     for(const delta of [0,-15,15,-30,30,-60,60,-100,100,-180,180,-300,300,-500,500]){
+      const u=clamp(at+delta,margin,r.len-margin),p=lane(r,dir,u);
+      if(Math.hypot(p.x-a.safe.x,p.y-a.safe.y)<=600)candidates.push({...p,a:direct(r,dir).a,road:r.id,dir});
+     }
+    }
+   }
+   candidates.sort((p,q)=>Math.hypot(p.x-a.safe.x,p.y-a.safe.y)-Math.hypot(q.x-a.safe.x,q.y-a.safe.y));
+  }
   const traffic=g.traffic.map(n=>({...npcPoint(n),a:npcHeading(n),length:actorLength(n),width:actorWidth(n)}));
-  const trams=tramsNear(g,140),walkers=[...walkersNear(g,140),...cyclePathRidersNear(g,140),...nearby(g,140).map(c=>ped(c,g.worldT))];
+  const trams=tramsNear(g,extended?680:140),walkers=[...walkersNear(g,extended?680:140),...cyclePathRidersNear(g,extended?680:140),...nearby(g,extended?680:140).map(c=>ped(c,g.worldT))];
   for(const p of candidates){
    const r=roads[p.road],l=locate(p.x,p.y,p.a);
    if(!l||l.r!==r||!gpsAllowed(r,p.dir,g.index)||landAt(p.x,p.y)==="water"&&!r.waterCrossings?.length)continue;
@@ -2568,7 +2592,7 @@ function worldEngine(){
   return null;
  }
  function tickAccident(g,dt){
-  const a=g.accident;if(!accidentActive(g))return;g.v=0;a.elapsed+=dt;a.arrivalElapsed=Math.min(4,(a.arrivalElapsed||0)+dt);
+  const a=g.accident;if(!accidentActive(g))return;g.v=0;dt=Number.isFinite(dt)?Math.max(0,dt):0;a.elapsed=Math.min(3600,(Number.isFinite(a.elapsed)?a.elapsed:0)+dt);a.arrivalElapsed=Math.min(4,(a.arrivalElapsed||0)+dt);
   if(a.phase==="arrival"){a.phase="quiz";a.elapsed=0;}
   if(a.phase==="departure"&&a.wreck&&a.elapsed>=5&&!a.wreck.loaded){
    g.traffic=g.traffic.filter(n=>n.id!==a.wreck.id);

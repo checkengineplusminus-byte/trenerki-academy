@@ -2451,3 +2451,39 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   assert.ok(html.includes('label("STOP",0,13,"#fff")')&&html.includes('code==="B-33"?19:15'));
   console.log("PASS: readable sign faces at all three zooms and four viewport sizes; smaller reverse faces and larger STOP/speed labels.");
  }
+
+// User screenshot regression: restored 3/3 with wreck and slow RAF.
+{
+ const r=E.roads.find(r=>r.len>1800&&!r.oneway&&!r.feature.closed&&!r.station&&!r.feature.parking),g=E.fresh(B);
+ Object.assign(g,E.lane(r,1,300));g.a=r.a;g.dist=32100;g.fuel=37;g.bank=80;g.legalPoints=7;g.finesPLN=400;
+ const hit={id:"recovery-ui-wreck",kind:"car",road:r.id,dir:1,d:305,v:0};
+ g.traffic=[hit];assert.ok(E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>.31,hit));
+ for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(i===1?1:0));assert.ok(E.nextAccidentQuestion(g));}
+ assert.equal(g.accident.phase,"departure");assert.equal(g.bank,89);
+ const snapshot={version:1,world:E.WORLD_VERSION,geometryRevision:E.ROAD_GEOMETRY_REVISION,vehicle:B,bank:g.bank,game:{...g,traffic:[]},zoom:1,shared:true};
+ posted.length=0;
+ startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
+ messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-restore",mode:"journey",snapshot}});
+ assert.equal(doc.getElementById("accident").hidden,false);assert.equal(doc.getElementById("accident").dataset.phase,"departure");
+ for(const id of ["aid-0","aid-1","aid-2","aid-question","aid-next","aid-feedback"])assert.ok(doc.getElementById(id).hidden,id+" must not display");
+ assert.ok(html.includes("#accident[hidden],#accident [hidden]{display:none!important}"));
+ nextFrame(100);nextFrame(6100);assert.ok(!doc.getElementById("accident").hidden);
+ assert.ok(doc.getElementById("aid-status").textContent.includes("4 s"));
+ nextFrame(11100);assert.ok(doc.getElementById("accident").hidden,"3/3 departure must finish even with multi-second frames");
+ assert.ok(controls.every(b=>!b.disabled),"gas and steering unlocked");
+ assert.ok(doc.getElementById("road-quiz").hidden,"do not reopen the start quiz after restored accident");
+ const saved=posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot;
+ assert.equal(saved.game.accident,null);assert.equal(saved.game.dist,32100);assert.equal(saved.game.fuel,37);assert.equal(saved.bank,89);assert.equal(saved.game.legalPoints,7);assert.equal(saved.game.finesPLN,400);
+ const samples=[],original=E.step;E.step=(g,k,dt,...rest)=>{samples.push({...k});return original(g,k,dt,false);};
+ pointer(gas,"pointerdown",9901);nextFrame(11150);pointer(gas,"pointerup",9901);E.step=original;
+ assert.ok(samples.some(k=>k.gas),"gas really resumes the same trip");
+ const blocked=E.fresh(B);Object.assign(blocked,E.lane(r,1,300));blocked.a=r.a;blocked.dist=25000;blocked.fuel=32;
+ E.startAccident(blocked,{x:blocked.x,y:blocked.y,a:blocked.a},()=>0);
+ for(let i=0;i<3;i++){E.answerAccident(blocked,blocked.accident.orders[i].indexOf(0));E.nextAccidentQuestion(blocked);}
+ blocked.traffic=Array.from({length:51},(_,i)=>({id:"permanent-"+i,kind:"car",road:r.id,dir:1,d:175+i*5,v:0,crashed:true}));
+ E.tickAccident(blocked,5);assert.ok(blocked.accident?.waitingForClear);E.tickAccident(blocked,10);
+ assert.ok(!blocked.accident&&!blocked.done,"persistent local queue must not trap player after 3/3");
+ assert.ok(blocked.traffic.every(n=>Math.hypot(E.npcPoint(n).x-blocked.x,E.npcPoint(n).y-blocked.y)>8));
+ assert.equal(blocked.dist,25000);assert.equal(blocked.fuel,32);
+ console.log("PASS: restored collision, hidden buttons, slow RAF, no repeated quiz, gas resume and persistent queue recovery.");
+}
