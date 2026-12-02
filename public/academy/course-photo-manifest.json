@@ -456,19 +456,19 @@
     },
     "woznica": {
       "file": "woznica.webp",
-      "alt": "Plansza przedmiotowa. Wóz oraz koło szprychowe.",
+      "alt": "Woźnica powożący parą koni w drewnianym wozie na wiejskiej drodze",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "rymarz": {
       "file": "rymarz.webp",
-      "alt": "Plansza przedmiotowa. Pasek z klamrą oraz wóz zaprzęgowy.",
+      "alt": "Skórzane siodło, uprzęże, sprzączki i narzędzia w tradycyjnym warsztacie rymarskim",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "garncarz-tradycja": {
       "file": "garncarz-tradycja.webp",
