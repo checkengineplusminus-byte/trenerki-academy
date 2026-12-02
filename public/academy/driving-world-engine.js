@@ -788,7 +788,10 @@ function worldEngine(){
 
  function signCoverage(){const result={};for(const s of signs){if(!result[s.code])result[s.code]={count:0,sites:new Set()};result[s.code].count++;result[s.code].sites.add(s.r.id);}return Object.fromEntries(Object.entries(result).map(([code,r])=>[code,{count:r.count,sites:r.sites.size}]));}
  function projection(r,x,y){const dx=x-r.A.x,dy=y-r.A.y,t=dx*r.dx+dy*r.dy,u=clamp(t,0,r.len);return {t,u,side:-dx*r.dy+dy*r.dx,dist:Math.hypot(dx-r.dx*u,dy-r.dy*u)};}
- function locate(x,y,a,extra=0){let best=null;for(const r of roadsNear(x,y,20+extra)){if(x<Math.min(r.A.x,r.B.x)-12-extra||x>Math.max(r.A.x,r.B.x)+12+extra||y<Math.min(r.A.y,r.B.y)-12-extra||y>Math.max(r.A.y,r.B.y)+12+extra)continue;const p=projection(r,x,y);if(p.dist>r.width/2+extra)continue;const c=Math.cos(a-r.a),w=p.dist+2*(1-Math.abs(c));if(!best||w<best.w)best={r,...p,dir:c>=0?1:-1,w};}return best;}
+ // In a shared junction surface, the closest centreline alone is ambiguous.
+ // Prefer the carriageway aligned to the vehicle's actual heading. Use the
+ // unsigned axis for scoring but retain the signed direction for access checks.
+ function locate(x,y,a,extra=0){let best=null;for(const r of roadsNear(x,y,20+extra)){if(x<Math.min(r.A.x,r.B.x)-12-extra||x>Math.max(r.A.x,r.B.x)+12+extra||y<Math.min(r.A.y,r.B.y)-12-extra||y>Math.max(r.A.y,r.B.y)+12+extra)continue;const p=projection(r,x,y);if(p.dist>r.width/2+extra)continue;const c=Math.cos(a-r.a),angle=Math.acos(clamp(Math.abs(c),0,1)),w=p.dist+20*angle;if(!best||w<best.w)best={r,...p,dir:c>=0?1:-1,w};}return best;}
  const def=R.vehicles.findIndex(v=>v.cat==="B"),vehicle=i=>R.vehicles[i]||R.vehicles[def];
  // Local GPS over the authored directed graph. No external map, network or changes to physics.
  function gpsAllowed(r,dir,index){return !!r&&(!r.oneway||dir===1)&&!r.feature.closed&&!R.access(r.tag,vehicle(index),dir===-1);}

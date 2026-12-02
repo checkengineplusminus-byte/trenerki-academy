@@ -1777,3 +1777,38 @@ console.log("PASS: independent native touches, duplicate pointer rejection and s
  }
 }
 console.log("PASS: first simultaneous touch, independent targets, pointer fallback, native dedup and measurable first steering pulse.");
+
+
+// Global junction regression: a vehicle following a straight, legal lane
+// cannot be reassigned to a crossing road merely because its centreline is closer.
+// Includes both travel directions and shallow junction angles.
+{
+ let samples=0;
+ for(const node of E.nodes){
+  if(node.edges.length<3||node.type==="roundabout")continue;
+  for(const r of node.edges){
+   if(r.feature.parking||r.station||r.ramp||r.feature.roundabout||r.feature.closed||r.len<20)continue;
+   const q=E.direct(r,r.B===node?1:-1);
+   if(r.oneway&&q.dir===-1)continue;
+   const exit=node.edges.filter(b=>b!==r).map(b=>E.direct(b,b.A===node?1:-1)).find(b=>
+    Math.abs(E.ang(b.a-q.a))<.05&&(!b.r.oneway||b.dir===1)&&!b.r.feature.parking&&!b.r.feature.closed&&b.r.len>20);
+   if(!exit)continue;
+   for(const d of [.25,.75,1.5,2.5,3.5,5]){
+    for(const [road,dir,along] of [[r,q.dir,r.len-d],[exit.r,exit.dir,d]]){
+     const p=E.lane(road,dir,along),loc=E.locate(p.x,p.y,q.a);
+     assert.ok(loc&&(loc.r===r||loc.r===exit.r),"incorrect road assignment at node "+node.id+" on "+r.id+" to "+exit.r.id);
+     assert.ok(!loc.r.oneway||loc.dir===1,"false wrong-way assignment");
+     samples++;
+    }
+   }
+  }
+ }
+ assert.ok(samples>=40000,"global coverage of straight junction lanes");
+ // Actual opposite-direction travel on an isolated one-way carriageway
+ // must still be recognized as such; heading scoring is not a legal exemption.
+ const r=E.roads.find(r=>r.oneway&&!r.ramp&&!r.feature.roundabout&&r.len>100);
+ const p=E.lane(r,1,r.len/2),loc=E.locate(p.x,p.y,E.ang(r.a+Math.PI));
+ assert.equal(loc.r.id,r.id);assert.equal(loc.dir,-1);
+ assert.ok(E.R.access(r.tag,E.R.vehicles.find(v=>v.cat==="B"),true)?.code);
+ console.log("PASS: "+samples+" straight-junction samples, no false road switches; real wrong-way direction preserved.");
+}
