@@ -7,6 +7,8 @@ import {academyAction} from '../src/academyApi';
 import DiplomaRegistry from '../src/DiplomaRegistry';
 import CourseReader from '../src/norway/CourseReader';
 import CaseReviews from '../src/norway/CaseReviews';
+import StudyReviewQueue from '../src/norway/StudyReviewQueue';
+import SjaReviewQueue from '../src/norway/SjaReviewQueue';
 import CourseFeedbackPanel from '../src/CourseFeedbackPanel';
 import ContactEditor from '../src/support/ContactEditor';
 import {downloadGiftPdf,saveGiftPdf} from '../src/giftPdf';
@@ -851,8 +853,10 @@ export default function AdminPage(){
     {tab==='diplomas'&&<DiplomaRegistry/>}
     {tab==='support'&&<ContactEditor/>}
     {tab==='quality'&&<View style={card}>
-     <CourseReader/>
+     <SjaReviewQueue/>
+     <StudyReviewQueue/>
      <CaseReviews/>
+     <CourseReader/>
      <Text style={{fontSize:22,fontWeight:'900',color:ink,marginBottom:10}}>Spójność materiałów</Text>
      <Text style={{color:muted,lineHeight:23,marginBottom:15}}>Status dotyczy weryfikacji redakcyjnej. Kursy robocze służą do testów, nie do płatnej sprzedaży. Każda lekcja musi respektować wspólne zasady bezpieczeństwa, zakres kompetencji i rzeczywiste możliwości platformy.</Text>
      {courses.map(c=>{const review=reviews.find(v=>v.course_slug===c.slug);return <View key={c.slug} style={{paddingVertical:12,borderBottomWidth:1,borderColor:'#F4F6FA',gap:5}}>

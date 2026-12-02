@@ -1,0 +1,54 @@
+-- Complete the SJA participant workflow with isolated test data. Every change rolls back.
+begin;
+do $test$
+declare
+ learner uuid; reviewer uuid; position int; stage int; number int; kind text;
+ state jsonb; task jsonb; reply jsonb; send jsonb; review jsonb; target jsonb;
+ material jsonb; answers jsonb; grades jsonb;
+ ends int[]:=array[3,5,8,11,15,20,25,30];
+begin
+ select id into strict learner from auth.users where split_part(email,'@',1)='qa-preflight-1795788651405-b'
+ and split_part(email,'@',2) in ('example.test','example.invalid') and deleted_at is null;
+ select a.user_id into strict reviewer from public.ta_admins a join ta_norway_private.sja_pilot_reviewers r using(user_id) where a.role='owner' and r.active;
+ if learner=reviewer or exists(select 1 from ta_norway_private.sja_pilot_progress where user_id=learner) then raise exception 'Use an unused QA account'; end if;
+ insert into ta_norway_private.sja_pilot_learners(user_id) values(learner) on conflict do nothing;
+ for position in 1..38 loop
+  state:=public.ta_sja_pilot_v1(learner,'state','pl','{}');
+  stage:=(state->>'passedStage')::int+1;
+  number:=(state->>'nextLesson')::int;
+  if number>ends[stage] then
+   kind:='checkpoint';number:=stage;
+   task:=public.ta_sja_pilot_v1(learner,'checkpoint','pl',jsonb_build_object('stage',stage));
+   if task->>'task' is null then raise exception 'Missing stage task';end if;
+   send:=jsonb_build_object('stage',stage,'answer','Synthetic stage-specific review evidence for the isolated application test.');
+  else
+   task:=public.ta_sja_pilot_v1(learner,'lesson','pl',jsonb_build_object('lesson',number));
+   select l.material into strict material from ta_norway_private.lesson_drafts l where l.course_slug='no-sja-risikovurdering' and l.lesson_no=number and l.locale='pl';
+   if task->'lesson'->>'title' is null then raise exception 'Missing visible lesson';end if;
+   if number=30 then
+    kind:='capstone';
+    send:=jsonb_build_object('scenario',task->'lesson'->'assignedScenario'->'id','decision','hold','general',
+     (select jsonb_object_agg(k,'Synthetic response in the field '||k) from unnest(array['scope','participants','uncertainty','stop','emergency']) k),
+     'rows',(select jsonb_agg((select jsonb_object_agg(k,'Synthetic entry '||i||' '||k) from unnest(array['step','hazard','people','before','control','owner','verify','after']) k)) from generate_series(1,5) i));
+   else
+    kind:='lesson';
+    send:=jsonb_build_object('lesson',number,'exercise','A synthetic written exercise for this isolated lesson.','homework','A separate synthetic assignment for this rollback test.','answer',case when jsonb_typeof(material->'assessment'->'options')='array' then material->'assessment'->'correctOption' else to_jsonb('Synthetic written self-check response for this case.'::text) end);
+   end if;
+  end if;
+  reply:=public.ta_sja_pilot_v1(learner,'submit_'||kind,'pl',send);
+  if reply->>'status' is distinct from 'pending' then raise exception 'Submission % % failed: %',kind,number,reply;end if;
+  target:=jsonb_build_object('kind',kind,'number',number,'user_id',learner);
+  review:=public.ta_sja_pilot_v1(reviewer,'review_read','pl',target);
+  if review->'submission'->>'status' is distinct from 'pending' then raise exception 'No independent review';end if;
+  grades:=(select jsonb_object_agg(v->>'id',2) from jsonb_array_elements(review->'reviewMaterial'->'criteria') v);
+  reply:=public.ta_sja_pilot_v1(reviewer,'review_decide','pl',target||jsonb_build_object('submissionId',review->'submission'->'submissionId','levels',grades,'decision','accepted','feedback','Synthetic reviewer evaluation for rollback integration only.'));
+  if reply->>'status' is distinct from 'accepted' then raise exception 'Test decision failed %',reply;end if;
+ end loop;
+ task:=public.ta_sja_pilot_v1(learner,'exam_start','en','{}');
+ if jsonb_array_length(task->'questions') is distinct from 16 then raise exception 'Incomplete exam';end if;
+ select jsonb_object_agg(q->>'id',q->'localized'->'nb'->'correctOptionId') into answers from ta_norway_private.sja_pilot_progress p cross join lateral jsonb_array_elements(p.exam->'items') q where p.user_id=learner;
+ reply:=public.ta_sja_pilot_v1(learner,'exam_submit','en',jsonb_build_object('attempt',task->'attempt','answers',answers));
+ if reply->>'status' is distinct from 'passed' or reply->>'certificateEligible' is distinct from 'false' then raise exception 'Final result %',reply;end if;
+end $test$;
+rollback;
+select 'SJA simulated completion: 30 lessons including a capstone, 8 stage reviews and 16 final answers. All test grades rolled back.' as result;

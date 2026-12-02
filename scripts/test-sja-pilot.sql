@@ -3,8 +3,8 @@ begin;
 do $test$
 declare u uuid; v jsonb; w jsonb; a jsonb; sc text;
 begin
- if exists(select 1 from ta_norway_private.sja_pilot_progress) then raise exception 'Existing pilot progress: use staging'; end if;
  select user_id into strict u from public.ta_admins where role='owner';
+ if exists(select 1 from ta_norway_private.sja_pilot_progress where user_id=u) then raise exception 'Owner has existing pilot progress: use staging'; end if;
  if has_function_privilege('anon','public.ta_sja_pilot_v1(uuid,text,text,jsonb)','EXECUTE') or has_function_privilege('authenticated','public.ta_sja_pilot_v1(uuid,text,text,jsonb)','EXECUTE') or not has_function_privilege('service_role','public.ta_sja_pilot_v1(uuid,text,text,jsonb)','EXECUTE') then raise exception 'RPC grants'; end if;
  v:=public.ta_sja_pilot_v1(gen_random_uuid(),'state','nb','{}'); if v->>'error' is distinct from 'preview_only' then raise exception 'nonowner'; end if;
  v:=public.ta_sja_pilot_v1(u,'bogus','nb','{}'); if v->>'error' is distinct from 'invalid_action' then raise exception 'unknown action'; end if;
