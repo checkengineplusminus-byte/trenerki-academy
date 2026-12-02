@@ -392,6 +392,63 @@ export function supplierBalanceRecordMatches(rawScenario,state,record){
  return !!proof&&!!record&&Object.keys(proof).every(key=>record[key]===proof[key]);
 }
 
+/** In the protected model, contractual sources are confirmations, not
+ * additional postings. Each confirmation is invalidated by a missing,
+ * replaced or reversed underlying posting. The manifest remains private. */
+export function contractStageEvidence(rawScenario,state,docId){
+ const data=readScenario(rawScenario);
+ if(data.tax_model!=='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending'||!['D10','D12','D14'].includes(docId))return null;
+ const by=id=>data.documents.find(d=>d.id===id);
+ const contract=by('D10'),first=by('D12'),second=by('D14'),advance=by('D11'),invoice1=by('D13'),invoice2=by('D15');
+ if(contract?.kind!=='contract'||first?.kind!=='acceptance'||second?.kind!=='acceptance'||advance?.kind!=='bank_in'||invoice1?.kind!=='sale'||invoice2?.kind!=='sale')return null;
+ const values=[contract,first,second,advance,invoice1,invoice2].map(d=>d.amount_pln*100);
+ if(values.some(n=>!Number.isSafeInteger(n)||n<=0)||values[0]!==values[1]+values[2]||values[1]!==values[4]||values[2]!==values[5]||values[3]>values[1]||
+    !(contract.date<=advance.date&&advance.date<=first.date&&first.date<=invoice1.date&&invoice1.date<=second.date&&second.date<=invoice2.date)||
+    !['invoices','bank','journals'].every(k=>Array.isArray(state?.[k])))return null;
+ const links=state.scenario_invoice_links_v1;
+ if(links?.scenario_id!==data.id||!links.links||typeof links.links!=='object'||Array.isArray(links.links))return null;
+ const live=state.journals.filter(j=>j?.status==='posted'&&!j.reversal_of&&!state.journals.some(r=>r?.status==='posted'&&r.reversal_of===j.id));
+ const refs=['scenario_invoice_ref','scenario_bank_ref','scenario_correction_ref','scenario_other_ref'];
+ function posting(doc,type,id,refKey){
+  const candidates=live.filter(j=>j.source_type===type&&j.source_id===id);
+  if(candidates.length!==1)return null;
+  const j=candidates[0];
+  if(typeof j.id!=='string'||!j.id.trim()||state.journals.filter(x=>x?.id===j.id).length!==1||j.date!==doc.date||
+     !Array.isArray(j.lines)||refs.some(key=>j[key]&&(key!==refKey||j[key].doc_id!==doc.id))||
+     live.some(x=>x!==j&&(x.source_id===id||x.source_id===doc.id||refs.some(key=>x[key]?.doc_id===doc.id))))return null;
+  return checkJournalAttempt(data,doc.id,{lines:j.lines.map(l=>({account:l?.account,debit_cents:l?.debit,credit_cents:l?.credit}))}).correct?j:null;
+ }
+ function invoice(doc){
+  const id=links.links[doc.id];
+  if(typeof id!=='string'||!id.trim()||Object.values(links.links).filter(x=>x===id).length!==1)return null;
+  const rows=state.invoices.filter(x=>x?.id===id);
+  if(rows.length!==1||!validModelInvoice(rows[0],doc))return null;
+  const journal=posting(doc,'invoice',id,'scenario_invoice_ref');
+  return journal?{id,journal}:null;
+ }
+ const net=(j,a)=>j.lines.filter(l=>l.account===a).reduce((n,l)=>n+l.debit-l.credit,0);
+ const evidence={contract_doc_id:contract.id,contract_cents:values[0]};
+ if(docId!=='D14'){
+  const a=invoice(invoice1),rows=state.bank.filter(b=>b?.id===advance.id),b=posting(advance,'bank',advance.id,'scenario_bank_ref');
+  if(!a||!b||a.journal.id===b.id||rows.length!==1||rows[0].date!==advance.date||rows[0].amount_cents!==values[3]||
+     net(b,'130')!==values[3]||net(b,'840')!==-values[3]||net(a.journal,'840')!==values[3]||
+     net(a.journal,'700')!==-values[1]||net(a.journal,'201')!==values[1]-values[3])return null;
+  Object.assign(evidence,{first_protocol_doc_id:first.id,first_invoice_doc_id:invoice1.id,first_invoice_id:a.id,first_journal_id:a.journal.id,
+   advance_doc_id:advance.id,advance_journal_id:b.id,advance_cents:values[3],first_stage_cents:values[1],first_receivable_cents:values[1]-values[3]});
+ }
+ if(docId!=='D12'){
+  const a=invoice(invoice2);
+  if(!a||net(a.journal,'700')!==-values[2]||net(a.journal,'201')!==values[2]||
+     a.journal.id===evidence.first_journal_id||a.journal.id===evidence.advance_journal_id)return null;
+  Object.assign(evidence,{second_protocol_doc_id:second.id,second_invoice_doc_id:invoice2.id,second_invoice_id:a.id,second_journal_id:a.journal.id,second_stage_cents:values[2]});
+ }
+ return evidence;
+}
+export function contractStageRecordMatches(rawScenario,state,docId,record){
+ const proof=contractStageEvidence(rawScenario,state,docId);
+ return !!proof&&!!record&&Object.keys(proof).every(key=>record[key]===proof[key]);
+}
+
 /** Verify actual source records in the dedicated fictional month, not just saved quiz attempts. */
 export function auditIntegratedMonth(scenario,state={}){
  const data=readScenario(scenario),model=readJournalPractice(data);
@@ -434,6 +491,7 @@ export function auditIntegratedMonth(scenario,state={}){
    if(!record||record.doc_id!==doc.id||record.kind!==doc.kind||record.date!==doc.date)fail(doc,'other_source_missing');
    else if(expected.length===0){
     if(record.mode!=='no_entry'||record.journal_id||!validNote(record.note)||competing.length)fail(doc,'no_entry_reason_missing');
+    if(data.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending'&&((doc.id==='D10'&&doc.kind==='contract')||(['D12','D14'].includes(doc.id)&&doc.kind==='acceptance'))&&!contractStageRecordMatches(data,state,doc.id,record.contract_stage))fail(doc,'contract_stage_source_mismatch');
     if(data.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending'&&doc.id==='D35'&&doc.kind==='reconciliation'&&!supplierBalanceRecordMatches(data,state,record.reconciliation))fail(doc,'supplier_balance_source_mismatch');
    }else{
     if(record.mode!=='journal'||typeof record.journal_id!=='string')fail(doc,'other_journal_missing');
