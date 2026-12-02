@@ -1,3 +1,4 @@
+import LessonSupport from './LessonSupport';
 import CourseMotion from './CourseMotion';
 import React, {useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
@@ -106,6 +107,7 @@ export default function CourseReader(){
     <Section label={t.exercise} value={lesson.fields}/><Section label={t.steps} value={lesson.steps}/><Section label={t.tips} value={lesson.tips}/>
     <Section label={t.fact} value={lesson.curiosity}/><Section label={t.mistakes} value={lesson.commonMistakes}/>
     <Section label={t.exercise} value={lesson.exercise}/><Section label={t.homework} value={lesson.homework}/>
+    <LessonSupport key={[slug,number,locale].join('-')} locale={locale} material={lesson}/>
     <Section label={t.check} value={lesson.question}/>
     {Array.isArray(lesson.options)?lesson.options.map((option,i)=><Button key={i} label={option} selected={attempt===option} onPress={()=>{setAttempt(option);setReveal(false)}}/>)
      :<TextInput accessibilityLabel={t.answer} placeholder={t.answer} value={attempt} multiline

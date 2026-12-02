@@ -1,3 +1,4 @@
+import LessonSupport from '../src/norway/LessonSupport';
 import CourseMotion from '../src/norway/CourseMotion';
 import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Image,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
@@ -103,6 +104,7 @@ export default function Pilot(){
    <Block label={t.scenario} value={m.body?.startsWith((m.scenario??'')+'\n')?null:m.scenario}/>
    {(state.cases||[]).map((v:any,i:number)=><Block key={i} label={v.title} value={v.brief??v.description}/>)}
    <Block label={t.steps} value={m.steps}/><Block label={t.tips} value={m.tips}/><Block label={t.fact} value={m.curiosity}/><Block label={t.mistakes} value={m.commonMistakes}/><Block label={t.fields} value={m.fields}/>
+   {state.kind==='lesson'&&<LessonSupport key={[course,state.number,locale].join('-')} locale={locale} material={m}/>}
    <Block label={t.feedback} value={state.feedback}/>
    {state.status==='pending'&&<Text style={{fontWeight:'700'}}>{t.pending}</Text>}
    {writing&&state.kind==='lesson'&&<><Block label={t.exercise} value={m.exercise}/>{input('exercise',t.exercise,course===sja?5000:6000,false)}<Block label={t.homework} value={m.homework}/>{input('homework',t.homework,course===sja?5000:6000,false)}
