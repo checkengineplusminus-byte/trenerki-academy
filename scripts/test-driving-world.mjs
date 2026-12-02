@@ -2662,3 +2662,38 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.ok(html.includes("function classicVehicle(")&&html.includes('m.style==="micro"')&&html.includes('m.style==="scooter"'));
  console.log("PASS: "+M.length+" selectable original Polish vehicle profiles, diverse autonomous fleet, legal moped motorway exclusion and bus models.");
 }
+
+// Reproduce the user's exact M2 coast departure, both directions on all six beaches.
+{
+ let count=0;
+ for(const r of E.roads.filter(r=>r.name.startsWith("Wyjazd · Plaża")||r.name.startsWith("Dojazd · Plaża")))for(const dir of [1,-1]){
+  const g=E.fresh(B);Object.assign(g,E.lane(r,dir,r.len*.5));g.a=E.direct(r,dir).a;g.dist=100;g.missionCompleted={B:[1]};
+  assert.ok(E.startMission(g,2));g.dist+=50;
+  const route=E.missionPlan(g);assert.ok(route&&E.missionRouteCovers(route,"stop"),r.name+" "+dir);
+  assert.ok(route.meters>=2000);assert.equal(g.mission.start,100);assert.equal(g.dist,150);
+  assert.ok(E.gpsProgress(route,E.locate(g.x,g.y,g.a)));
+  for(let i=1;i<route.legs.length;i++){const a=route.legs[i-1],b=route.legs[i];assert.ok(E.gpsTransitionAllowed(E.direct(E.roads[a.road],a.dir),E.direct(E.roads[b.road],b.dir)));}
+  count++;
+ }
+ assert.ok(count>=48);
+ console.log("PASS: M2 finds reachable STOP route from "+count+" coastal starts, without forbidden U-turn or progress reset.");
+}
+{
+ const r=E.roads.find(r=>r.name==="Wyjazd · Plaża Zachodnia 1"&&r.len>200),g=E.fresh(B);
+ Object.assign(g,E.lane(r,1,85));g.a=r.a;
+ const n={id:"tow-beach-wreck",kind:"car",road:r.id,dir:1,d:92,v:0,color:"#99aabb"};
+ const other={id:"tow-beach-queue",kind:"car",road:r.id,dir:1,d:70,v:0,color:"#99aabb"};
+ g.traffic=[n,other];assert.ok(E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>0,n));
+ for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(0));E.nextAccidentQuestion(g);}
+ let shown=0;
+ for(let i=0;i<=90;i++){g.accident.elapsed=i/10;if(i>=50)g.accident.wreck.loaded=true;
+  for(const item of E.accidentVehicles(g).filter(o=>o.n.kind==="tow")){
+   shown++;const road=E.roads[g.accident.towPlan.road],p=E.projection(road,item.p.x,item.p.y);
+   assert.ok(Math.abs(p.side)>=road.width/2+1.2);
+   for(const car of [n,other])assert.ok(!E.npcContact({...item.p,length:8,width:2.4},{...E.npcPoint(car),a:E.npcHeading(car),length:E.actorLength(car),width:E.actorWidth(car)}));
+  }
+ }
+ assert.ok(shown>=70,"tow should be visible on clear shoulder");
+ assert.ok(html.includes(">Plac manewrowy</button>")&&html.includes('C.fillText("Plac manewrowy"'));
+ console.log("PASS: player-accident tow stays on clear shoulder and never overlaps queued cars; full map practice label.");
+}

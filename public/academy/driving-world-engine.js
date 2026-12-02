@@ -127,7 +127,7 @@ function overviewLabelLayout(items,w,h,reserved=[]){
  const boxes=reserved.slice(),out=[];
  for(const item of items.slice().sort((a,b)=>(b.priority||0)-(a.priority||0))){
   const width=item.width,height=item.height||12;
-  for(const dy of [-height-5,5,-height-18]){
+  for(const dy of (item.priority>=100?[-height-5,5,-height-18,22,-height-36,40,-height-54,58]:[-height-5,5,-height-18])){
    const x=Math.max(width/2+2,Math.min(w-width/2-2,item.x)),y=item.y+dy;
    const box={left:x-width/2-2,right:x+width/2+2,top:y,bottom:y+height};
    if(box.left<0||box.right>w||box.top<0||box.bottom>h||boxes.some(q=>box.left<q.right&&box.right>q.left&&box.top<q.bottom&&box.bottom>q.top))continue;
@@ -1625,6 +1625,37 @@ function worldEngine(){
   };
   for(const c of candidates.slice(0,130)){tryCandidate(c);if(best&&best.meters<need+30)break;}
   if(!best&&!m.seen){for(const c of candidates.filter(c=>c.special).sort((a,b)=>a.distance-b.distance).slice(0,90))tryCandidate(c);}
+  // A coastal/rural start can be many kilometres from the nearest STOP,
+  // crossing or roundabout. Try the actual required situation across the
+  // connected world, not merely targets in the local distance-radius.
+  if(!best&&!m.seen&&!checkpoint){
+   const remote=[];
+   const addRemote=(r,dir,end)=>{
+    if(!gpsAllowed(r,dir,g.index)||r.feature.closed||r.station)return;
+    const u=dir===1?end:r.len-end,q=lane(r,1,u,0),distance=Math.hypot(q.x-g.x,q.y-g.y);
+    remote.push({road:r.id,u,...q,label:"Misja "+m.id+" · "+r.name,distance});
+   };
+   if(spec.kind==="stop"||spec.kind==="roundabout"){
+    for(const r of roads)for(const dir of r.oneway?[1]:[1,-1]){
+     if(!gpsAllowed(r,dir,g.index)||r.len<20||!(spec.kind==="stop"?rule(r,dir)==="stop":r.feature.roundabout))continue;
+     const from=direct(r,dir),n=from.to;
+     for(const next of n.edges){
+      const nd=next.A===n?1:-1,to=direct(next,nd);
+      if(next.len<20||next.feature.parking||next.feature.roundabout||!gpsTransitionAllowed(from,to))continue;
+      addRemote(next,nd,Math.min(next.len*.65,55));
+     }
+    }
+   }else if(spec.kind==="ped"){
+    for(const c of crossings)for(const dir of c.r.oneway?[1]:[1,-1]){
+     const at=dir===1?c.d:c.r.len-c.d;
+     if(at+8<c.r.len)addRemote(c.r,dir,Math.min(at+20,c.r.len-2));
+    }
+   }else for(const r of roads)if(r.len>=40&&!r.feature.parking&&(spec.kind==="urban"?r.urban:!r.urban))for(const dir of r.oneway?[1]:[1,-1])addRemote(r,dir,r.len*.5);
+   remote.sort((a,b)=>a.distance-b.distance);
+   // The first valid nearby situation is preferable to a long series of
+   // redundant global searches on a mobile device.
+   for(const c of remote.slice(0,100)){tryCandidate(c);if(best||checkpoint)break;}
+  }
   const route=best||checkpoint;if(route)m.target={...route.target};return route;
  }
  function restoreMissionState(g,a){
@@ -2363,16 +2394,17 @@ function worldEngine(){
    if(!n.crashed||g.accident?.wreck?.id===n.id)return true;
    if(!Number.isFinite(n.crashAt)||n.crashAt>now)n.crashAt=now;
    if(now-n.crashAt<5-1e-7)return true;
-   const r=roads[n.road],d=clamp(n.d,0,r.len),p=lane(r,n.dir,d,r.width/2+3.2);
-   if(g.npcRecovery.length<12)g.npcRecovery.push({at:now,p,a:npcHeading(n),kind:n.kind,model:n.model,color:n.color||"#78909a"});
+   const w={id:n.id,road:n.road,dir:n.dir,...npcPoint(n),a:npcHeading(n)},plan=towShoulderPlan(g,w);
+   if(plan&&g.npcRecovery.length<12)g.npcRecovery.push({at:now,plan,id:n.id,kind:n.kind,model:n.model,color:n.color||"#78909a"});
    return false;
   });
  }
  function npcRecoveryVehicles(g){
   const now=g.worldT??g.t;
   return (g.npcRecovery||[]).filter(s=>now>=s.at&&now-s.at<5).flatMap(s=>{
-   const distance=(now-s.at)*4,dx=Math.cos(s.a),dy=Math.sin(s.a),p={x:s.p.x+dx*distance,y:s.p.y+dy*distance,a:s.a};
-   return [{n:{kind:"tow",color:"#d9a33d",v:4},p},{n:{kind:s.kind,model:s.model,color:s.color,towed:true,v:0},p:{x:p.x-dx*2,y:p.y-dy*2,a:s.a}}];
+   const p=towShoulderPose(s.plan,now-s.at+5,true);
+   if(!safeTowVisual(g,p,s))return [];
+   return [{n:{kind:"tow",color:"#d9a33d",v:4},p},{n:{kind:s.kind,model:s.model,color:s.color,towed:true,v:0},p:orientedPoint(p.x,p.y,p.a,-2,0)}];
   });
  }
  function traffic(g,dt){
@@ -2652,7 +2684,7 @@ function worldEngine(){
   if(hit){
    const parked=parkedById.get(hit.id);
    if(parked)g.accident.wreck={id:parked.id,kind:parked.kind,color:parked.color,x:parked.x,y:parked.y,a:parked.a,parked:true};
-   else{hit.crashed=true;hit.v=0;hit.braking=true;g.accident.wreck={id:hit.id,kind:hit.kind,model:hit.model,color:hit.color||"#75838c",...npcPoint(hit),a:npcHeading(hit)};}
+   else{hit.crashed=true;hit.v=0;hit.braking=true;g.accident.wreck={id:hit.id,kind:hit.kind,model:hit.model,road:hit.road,dir:hit.dir,color:hit.color||"#75838c",...npcPoint(hit),a:npcHeading(hit)};}
   }
   g.v=0;g.signal=0;g.signalGrace=0;g.lastSignal=0;g.braking=true;g.events.push({msg:"Kolizja — zabezpiecz miejsce. Symulacja wezwania 112 i pierwszej pomocy.",t:g.t});return true;
  }
@@ -2757,6 +2789,47 @@ function worldEngine(){
    g.events.push({msg:"Ratownicy przejęli pacjenta. Służby zakończyły działania. Możesz kontynuować jazdę.",t:g.t});
   }
  }
+ // Compressed rescue animation follows a clear shoulder corridor, never
+ // the wreck's travel lane. Check the actual truck footprint against the
+ // player, nearby traffic, parked vehicles, other carriageways and water.
+ function towShoulderPlan(g,w){
+  const nearby=roadsNear(w.x,w.y,95).filter(r=>r.len>=12&&!r.feature.roundabout&&!r.feature.closed);
+  const ordered=[...nearby].sort((a,b)=>Number(b.id===w.road)-Number(a.id===w.road)||projection(a,w.x,w.y).dist-projection(b,w.x,w.y).dist);
+  const actors=[{x:g.x,y:g.y,a:g.a,length:playerLength(g),width:vehicle(g.index).width},...g.traffic.filter(n=>n.id!==w.id).map(n=>({...npcPoint(n),a:npcHeading(n),length:actorLength(n),width:actorWidth(n)})),...parkedNear(w.x,w.y,100,g).filter(n=>n.id!==w.id).map(n=>({...n,length:actorLength(n),width:actorWidth(n)}))];
+  for(const r of ordered.slice(0,18)){
+   const pr=projection(r,w.x,w.y);if(pr.dist>80)continue;
+   const dir=Number.isInteger(w.dir)&&w.road===r.id?w.dir:Math.cos(w.a-r.a)>=0?1:-1,heading=direct(r,dir).a,at=dir===1?pr.u:r.len-pr.u,margin=5.5;
+   for(const length of [36,20,10,0])for(const shift of [0,-12,12,-24,24]){
+    const center=clamp(at+shift,margin,r.len-margin),start=clamp(center-length*.5,margin,r.len-margin),end=clamp(center+length*.5,margin,r.len-margin);
+    if(length>0&&end-start<length*.55)continue;
+    for(const side of [1,-1])for(const gap of [2.4,3.6,5.0,7.5]){
+     const offset=side*(r.width/2+gap);
+     let clear=true;
+     for(let i=0;i<=Math.max(1,Math.ceil((end-start)/3));i++){
+      const d=start+(end-start)*i/Math.max(1,Math.ceil((end-start)/3)),p=lane(r,dir,d,offset),pose={...p,a:heading,length:8,width:2.4};
+      if(actors.some(o=>npcContact(pose,o))){clear=false;break;}
+      for(const k of [-4,0,4]){
+       const q=orientedPoint(p.x,p.y,heading,k,0);
+       if(landAt(q.x,q.y)==="water"||railCorridor(q.x,q.y)||roadsNear(q.x,q.y,12).some(o=>o!==r&&projection(o,q.x,q.y).dist<o.width/2+1.5)){clear=false;break;}
+      }
+      if(!clear)break;
+     }
+     if(clear)return {road:r.id,dir,start,end,center:clamp(center,start,end),offset};
+    }
+   }
+  }
+  return null;
+ }
+ function towShoulderPose(plan,elapsed,loaded){
+  if(!plan)return null;const r=roads[plan.road];if(!r||!Number.isFinite(plan.offset))return null;
+  const d=loaded?plan.center+(plan.end-plan.center)*clamp((elapsed-5)/5,0,1):plan.start+(plan.center-plan.start)*clamp(elapsed/4,0,1);
+  return {...lane(r,plan.dir,d,plan.offset),a:direct(r,plan.dir).a};
+ }
+ function safeTowVisual(g,p,w){
+  if(!p)return false;const pose={...p,length:8,width:2.4};
+  if(npcContact(pose,{x:g.x,y:g.y,a:g.a,length:playerLength(g),width:vehicle(g.index).width}))return false;
+  return !g.traffic.some(n=>n.id!==w.id&&npcContact(pose,{...npcPoint(n),a:npcHeading(n),length:actorLength(n),width:actorWidth(n)}))&&!parkedNear(p.x,p.y,12,g).some(n=>n.id!==w.id&&npcContact(pose,{...n,length:actorLength(n),width:actorWidth(n)}));
+ }
  function accidentVehicles(g){const a=g.accident;if(!accidentActive(g))return [];const f=Math.cos(a.a),s=Math.sin(a.a),out=[];
   for(let i=0;i<3;i++){const info=rescueServices[i],progress=clamp(((a.arrivalElapsed??(a.phase==="arrival"?a.elapsed:4))-i*.6)/2.8,0,1),departure=a.phase==="departure"&&progress>=1?clamp((a.elapsed-i*.4-1)/3.5,0,1):0;if(progress<=0||departure>=1)continue;
    const longitudinal=-13-i*8-(1-progress)*45-departure*60,side=5;
@@ -2768,10 +2841,14 @@ function worldEngine(){
    const w=a.wreck;out.push({n:{id:w.id,kind:w.kind,model:w.model,color:w.color,crashed:true,v:0},p:{x:w.x,y:w.y,a:w.a}});
   }
   if(a.wreck&&a.phase==="departure"){
-   const w=a.wreck,approach=clamp(a.elapsed/4,0,1),leave=clamp((a.elapsed-5)/5,0,1),offset=-42*(1-approach)-48*leave,ca=Math.cos(w.a),sa=Math.sin(w.a);
-   const p={x:w.x+ca*offset,y:w.y+sa*offset,a:w.a};
-   out.push({n:{kind:"tow",color:"#e6a43b",v:approach<1||leave>0?8:0},p});
-   if(w.loaded)out.push({n:{kind:w.kind,model:w.model,color:w.color,crashed:true,v:0,towed:true},p:{x:p.x-ca*2,y:p.y-sa*2,a:p.a}});
+   const w=a.wreck;
+   if(a.towPlan===undefined)a.towPlan=towShoulderPlan(g,w);
+   const p=towShoulderPose(a.towPlan,a.elapsed,!!w.loaded);
+   if(safeTowVisual(g,p,w)){
+    const v=a.towPlan.end>a.towPlan.start&&(a.elapsed<4||a.elapsed>5)?4:0;
+    out.push({n:{kind:"tow",color:"#e6a43b",v},p});
+    if(w.loaded)out.push({n:{kind:w.kind,model:w.model,color:w.color,crashed:true,v:0,towed:true},p:orientedPoint(p.x,p.y,p.a,-2,0)});
+   }
   }
   return out;
  }
@@ -2945,7 +3022,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signFacePixels,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signFacePixels,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
