@@ -2067,6 +2067,48 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
 }
 console.log("PASS: coordinate hit-testing of retargeted iOS multi-touch, document capture, pointerup without touchend, sub-frame release/repress below cap, acceleration and brake re-arm.");
 
+
+ // Larger independent targets and recovery of a touch in a grid gutter.
+ {
+  assert.ok(html.includes("grid-template-rows:55.2px 55.2px"));
+  assert.ok(html.includes("grid-template-rows:43.7px 43.7px"));
+  assert.ok(html.includes("grid-template-columns:1.288fr .616fr .616fr 1.15fr 1.15fr"));
+  assert.ok(html.includes("max-width:552px"));
+  const savedNav=nav.maxTouchPoints;nav.maxTouchPoints=5;
+  const original=E.step,originalSignal=E.signal,samples=[],signals=[];
+  E.step=(g,k,dt,...rest)=>{samples.push({...k});return original(g,k,dt,false);};
+  E.signal=(g,d)=>{signals.push(d);return originalSignal(g,d);};
+  startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
+  messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-restore",mode:"journey",snapshot:null}});
+  doc.getElementById("road-quiz-0").onclick();
+  const panel={},sr=controls.find(b=>b.dataset.signal==="1"),oldRects=controls.map(b=>b.getBoundingClientRect);
+  for(const [i,b] of controls.entries()){b.parentElement=panel;b.getBoundingClientRect=()=>({left:1000+i*80,right:1070+i*80,top:100,bottom:150});}
+  gas.getBoundingClientRect=()=>({left:0,right:90,top:100,bottom:150});
+  right.getBoundingClientRect=()=>({left:220,right:290,top:100,bottom:150});
+  sr.getBoundingClientRect=()=>({left:220,right:290,top:155,bottom:205});
+  doc.elementFromPoint=(x,y)=>x===45?gas:x===255&&y===125?right:y>=100&&y<=205?panel:{};
+  const pe=(pointerId,x,y)=>({target:panel,pointerId,pointerType:"touch",button:0,buttons:1,pressure:.5,clientX:x,clientY:y,preventDefault(){}});
+  nextFrame(100);
+  documentHandlers.pointerdown(pe(8501,45,125));
+  documentHandlers.pointerdown(pe(8502,218,125));
+  documentHandlers.pointerdown(pe(8503,218,180));
+  nextFrame(150);
+  assert.ok(samples[0]?.gas&&samples[0]?.right,"first gutter touch steers with gas held");
+  assert.equal(signals.length,1,"gutter indicator responds once");
+  documentHandlers.pointerup(pe(8502,218,125));documentHandlers.pointerup(pe(8503,218,180));
+  nextFrame(200);nextFrame(250);samples.length=0;
+  documentHandlers.pointerdown(pe(8504,200,90));
+  documentHandlers.pointermove(pe(8504,255,125));
+  nextFrame(300);
+  assert.ok(samples[0]?.gas&&samples[0]?.right,"pointer-only first drag is acquired without lifting gas");
+  documentHandlers.pointerup(pe(8504,255,125));documentHandlers.pointerup(pe(8501,45,125));
+  samples.length=0;nextFrame(350);nextFrame(400);
+  assert.ok(samples.length&&samples.every(k=>!k.gas&&!k.right),"no stuck input after recovery");
+  for(const [i,b] of controls.entries()){delete b.parentElement;b.getBoundingClientRect=oldRects[i];}
+  delete doc.elementFromPoint;E.step=original;E.signal=originalSignal;nav.maxTouchPoints=savedNav;
+ }
+ console.log("PASS: enlarged independent controls, first gutter press, pointer-only contact recovery and release.");
+
 // Profile-start quiz, shuffled choices, persisted history, red-light visit and points.
 {
  const g=E.fresh(B),base=g.bank;

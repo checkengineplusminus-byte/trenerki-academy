@@ -23,6 +23,12 @@ try{
     const stage=document.querySelector('.stage').getBoundingClientRect();return {w:r.width,h:r.height,colors:colors.size,clear:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===c,full:Math.abs(r.width-stage.width)<=2&&Math.abs(r.height-stage.height)<=2,overlay:getComputedStyle(document.querySelector('.left-panel')).pointerEvents==='none'};
   });
   if(width<900){
+   const targets=await f.locator('.controls').evaluate(panel=>{
+    const box=sel=>panel.querySelector(sel).getBoundingClientRect();
+    const g=box('[data-key="gas"]'),l=box('[data-key="left"]'),r=box('[data-key="right"]'),s=box('[data-signal="1"]'),p=panel.getBoundingClientRect();
+    return {gas:g.height,left:l.height,right:r.height,signal:s.height,gasRatio:g.width/(p.width-20),steerRatio:r.width/(p.width-20),clear:g.right<l.left&&l.right<r.left&&r.bottom<s.top&&s.bottom<=p.bottom+1};
+   });
+   assert.ok(Math.min(targets.gas,targets.left,targets.right,targets.signal)>=(height<=430?43:55)&&targets.gasRatio>=.266&&targets.steerRatio>=.237&&targets.clear,JSON.stringify(targets));
    const clearance=await f.locator('#game').evaluate(game=>game.getBoundingClientRect().bottom-game.querySelector('.controls').getBoundingClientRect().bottom);
    assert.ok(clearance>=(height<=430?13:35),"controls too close to browser bottom: "+clearance);
   }
