@@ -2,13 +2,13 @@
 Updated 2026-12-02. Track only measured work. Never mark a draft as a completed lesson. Update after each successful change.
 
 ## Course production
-All eight programmes have eight stage outlines in nb/pl/en. Private database contains 105 aligned lesson drafts (315 localized records); 30 SJA lessons, 30 HMS for ledere lessons, 30 Verneombud og AMU drafts, eleven lift drafts and four introductory drafts for the remaining programmes, each in all three languages. None has passed full editorial, human expert and platform acceptance. Each course needs at least 30 substantive distinct lessons in each language (240 aligned lessons / 720 localized versions minimum; increase lesson count as needed for realistic duration). Learning time must be substantiated by reading, practice, homework and assessment, not just declared.
+All eight programmes have eight stage outlines in nb/pl/en. Private database contains 110 aligned lesson drafts (330 localized records); 30 SJA lessons, 30 HMS for ledere lessons, 30 Verneombud og AMU drafts, sixteen lift drafts and four introductory drafts for the remaining programmes, each in all three languages. None has passed full editorial, human expert and platform acceptance. Each course needs at least 30 substantive distinct lessons in each language (240 aligned lessons / 720 localized versions minimum; increase lesson count as needed for realistic duration). Learning time must be substantiated by reading, practice, homework and assessment, not just declared.
 
 | Slug | All drafts nb/pl/en | Fully accepted lessons | Minimum minutes | Stage outlines | Published |
 |---|---|---|---|---|---|
 | no-hms-for-ledere | 30/30/30 | 0/30 | 480 | 8/8 | No |
 | no-verneombud-40 | 30/30/30 | 0/30 | 2400 | 8/8 | No |
-| no-lift-teori | 11/11/11 | 0/30 | 480 | 8/8 | No |
+| no-lift-teori | 16/16/16 | 0/30 | 480 | 8/8 | No |
 | no-fallsikring-teori | 1/1/1 | 0/30 | 480 | 8/8 | No |
 | no-stillas-stiger-bruker | 1/1/1 | 0/30 | 480 | 8/8 | No |
 | no-sja-risikovurdering | 30/30/30 | 0/30 | 480 | 8/8 | No |
@@ -23,7 +23,7 @@ Per course acceptance (all unchecked initially): full trilingual texts and termi
 |---|---|---:|---|---|---|
 | HMS for ledere | 30/30/30 | 1051 | 30/30/30/30 | pending | 0/10; 0/64 |
 | Verneombud og AMU | 30/30/30 | 2410 | 30/30/30/30 | pending | 0/10; 0/64 |
-| Lift theory | 10/10/10 | 295 | 10/10/10/10 | pending | 0/10; 0/64 |
+| Lift theory | 15/15/15 | 465 | 15/15/15/15 | pending | 0/10; 0/64 |
 | Fall protection | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
 | Scaffold and ladder user | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
 | SJA / risk assessment | 30/30/30 | 894 | 30/30/30/30 | pending | 0/10; 0/64 |
@@ -165,3 +165,8 @@ Inserted five aligned lessons (2–6) in NB/PL/EN: employer release decision and
 ### Lift theory batch 2 — 2026-12-02
 
 Added lessons 7–11 in nb/pl/en: manual identity and limits, payload and distribution, wind and sail area, ground bearing capacity and hidden voids, work zones and simultaneous operations. SQL returned 15 inserted and 15/15 field coverage and well-formed SVG checks. Body lengths at least 600 characters; expand for full editorial acceptance. Lift now 11 drafts per language, 10 structured, stages 1–4 represented, 295 estimated minutes per language (145 added; not measured learner time). Exercises are fictional desk tasks, not practical machine training. Five original diagram designs localized; XML validity is not visual acceptance. Sources checked 2026-12-02: https://www.arbeidstilsynet.no/risikofylt-arbeid/arbeid-i-hoyden/bruk-av-personlofter/ and https://www.arbeidstilsynet.no/regelverk/forskrifter/forskrift-om-utforelse-av-arbeid/ (§10-2, chapters 12–13). Total 315/720 localized drafts; eight private draft courses; lesson table RLS enabled, anon/authenticated schema usage and SELECT absent. No public app or SJA integration change in this batch. Course acceptance, expert review, exam, mobile/desktop tests, price, cover and release gates remain pending.
+
+
+### Lift theory batch 3 — 2026-12-02
+
+Inserted lessons 12–16 in nb/pl/en: statutory expert inspection evidence and machine identification; visual inspection and damage signs; functional checks and safety systems; defect withdrawal and documented release; collective fall prevention versus personal restraint/arrest. SQL inserted 15/15 private drafts; independent read-back verified 5/5 structural passes per locale, minimum body length 922 characters, 15 valid SVG XML documents, localized alt, two tips/pitfalls, exercises, homework, private practice answers/feedback and time-budget arithmetic. Five distinct original diagrams; visual review pending. Fictional desk exercises only, not practical machine qualification. Lift now 16/16/16 drafts, 15/15/15 structured, six stages represented, 465 estimated minutes per language (+170); not observed learner time. Sources reviewed 2026-12-02: https://www.arbeidstilsynet.no/regelverk/forskrifter/forskrift-om-utforelse-av-arbeid/ (§§12-2–12-8, 13-1–13-4, 18-7), https://www.arbeidstilsynet.no/risikofylt-arbeid/arbeid-i-hoyden/bruk-av-personlofter/. Aggregate SQL: 330/720 localized drafts, eight draft courses, no non-draft lessons; both draft tables RLS enabled and anon/authenticated SELECT and schema USAGE denied. No changes to Polish data, public UI, purchase or certificate eligibility. SJA final learner/reviewer integration, protected assessments, actual learner timing, human expert/editorial and visual review, cover, NOK checkout and end-to-end tests remain open. No Expo deployment or device test claimed for content-only batch.
