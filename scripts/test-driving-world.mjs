@@ -1812,3 +1812,56 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
  assert.ok(E.R.access(r.tag,E.R.vehicles.find(v=>v.cat==="B"),true)?.code);
  console.log("PASS: "+samples+" straight-junction samples, no false road switches; real wrong-way direction preserved.");
 }
+
+
+// All twelve bypasses: no narrow fork at a shared junction; preserve the
+// directed graph, existing road IDs and legacy saved positions on changed roads.
+{
+ const oldLayout=[[[0,-600],[240,-860],[1450,-860],[1650,-280],[1280,0]],[[1280,0],[1750,120],[1750,1050],[350,1050],[0,600]],[[0,600],[-350,1050],[-1600,1050],[-1700,160],[-1000,0]],[[-1000,0],[-1700,-160],[-1600,-1050],[-350,-1050],[0,-600]]];
+ let migrated=0,junctions=0;
+ for(const town of E.towns){
+  const list=E.roads.filter(r=>r.feature.bypassTown===town.id);
+  assert.equal(list.length,16);
+  for(const [i,r] of list.entries()){
+   assert.equal(r.id,3166+town.id*16+i);
+   assert.equal(r.B.id,list[(i+1)%list.length].A.id);
+   assert.ok(E.gpsAllowed(r,1,B)&&E.gpsAllowed(r,-1,B));
+  }
+  const nodes=new Set(list.flatMap(r=>[r.A,r.B]));
+  for(const node of nodes){
+   if(node.edges.length<3)continue;
+   junctions++;
+   for(const a of node.edges.filter(r=>r.feature.bypass))for(const b of node.edges){
+    if(a===b||b.feature.roundabout)continue;
+    const p=E.direct(a,a.A===node?1:-1),q=E.direct(b,b.A===node?1:-1);
+    assert.ok(Math.abs(E.ang(p.a-q.a))>=35*Math.PI/180,"bypass acute junction "+node.id);
+   }
+  }
+  for(const dir of [1,-1]){
+   const from=dir===1?list[0]:list[1],to=dir===1?list[1]:list[0];
+   const pos=E.lane(from,dir,from.len*.5),targetU=to.len*.5,goal=E.lane(to,1,targetU,0);
+   const route=E.gpsPlan(E.locate(pos.x,pos.y,E.direct(from,dir).a),{road:to.id,u:targetU,...goal,label:to.name},B);
+   assert.ok(route&&route.legs.some(l=>l.road===to.id&&l.dir===dir),"bypass accessible both ways");
+  }
+  const prev=oldLayout.flatMap((p,i)=>i?p.slice(1):p).map(([x,y])=>({x:town.x+x,y:town.y+y}));
+  for(const [i,r] of list.entries()){
+   const a=prev[i],b=prev[i+1],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),angle=Math.atan2(dy,dx);
+   if(Math.hypot(a.x-r.A.x,a.y-r.A.y)<.01&&Math.hypot(b.x-r.B.x,b.y-r.B.y)<.01)continue;
+   for(const dir of [1,-1]){
+    const oldPose=E.orientedPoint(a.x+dx*.5,a.y+dy*.5,angle,0,dir*r.width*.25);
+    const saved={...oldPose,a:E.ang(angle+(dir===1?0:Math.PI)),dist:12345,earned:50,gameLost:20,fuel:37,mission:{id:1,target:{road:r.id,u:len*.75}}};
+    const restored=E.migrateRoadGeometry(saved,undefined),p=E.locate(restored.x,restored.y,restored.a);
+    assert.ok(p&&p.r.id===r.id&&p.dir===dir,"saved bypass position "+r.id);
+    assert.ok(Math.abs(p.u-r.len*.5)<.02&&Math.abs(p.side*dir-r.width*.25)<.02);
+    assert.ok(Math.abs(restored.mission.target.u-r.len*.75)<.02);
+    assert.equal(restored.dist,saved.dist);assert.equal(restored.fuel,saved.fuel);assert.equal(restored.earned,saved.earned);assert.equal(restored.gameLost,saved.gameLost);
+    assert.equal(E.migrateRoadGeometry(restored,E.ROAD_GEOMETRY_REVISION),restored);
+    migrated++;
+   }
+  }
+ }
+ assert.equal(junctions,50);assert.equal(migrated,192);
+ const townSave=E.fresh(B);const unchanged=E.migrateRoadGeometry(townSave,undefined);
+ assert.equal(unchanged.x,townSave.x);assert.equal(unchanged.y,townSave.y);assert.equal(unchanged.a,townSave.a);
+ console.log("PASS: 12 bypasses, 50 junctions without acute forks, 192 legacy lane positions migrated; stable IDs, both-way routing and progress.");
+}
