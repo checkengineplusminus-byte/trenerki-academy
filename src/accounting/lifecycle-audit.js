@@ -1,7 +1,8 @@
 /**
  * Fikcyjne biuro — odczytowa ścieżka kontroli między modułami.
  * Oznaczenie etapu oznacza TYLKO wykonanie zapisanych czynności ucznia.
- * Styczeń D01–D36 i listopadowe biuro są odrębnymi symulacjami.
+ * Chroniony styczeń D01–D36 używa własnych dowodów we wspólnym biurze;
+ * wcześniejsze ćwiczenia szczegółowe nadal pozostają osobnym wariantem.
  * Żaden wynik nie zastępuje KSeF/JPK/UPO, autoryzowanego E2E ani recenzji.
  */
 import {livePostings,expectedInvoiceLines,invoiceTotals,validDate} from './lab-core-base.js';
@@ -14,6 +15,7 @@ import {inspectInvoiceBankMatches} from './invoice-match.js';
 import {gradeFinalPractice} from './final-practice.js';
 import {auditMonthWorkflow} from './simulator-core.js';
 import {scenarioInvoiceModelLines} from './scenario-invoice-bridge.js';
+import {inspectScenarioPayroll,inspectScenarioWarehouse,inspectScenarioAssetCard} from './scenario-other-ledger.js';
 
 const signature=lines=>lines.map(l=>l.account+':'+l.debit+':'+l.credit).sort().join('|');
 // Okres szkoleniowy wynika z miesiąca wystawienia zapisanych faktur.
@@ -66,6 +68,8 @@ export function auditCompanyLifecycle(state,scenario=null){
  const allIssuedDatesValid=issued.every(i=>validDate(i.date));
  const periods=[...new Set(issued.map(i=>monthOf(i.date)).filter(Boolean))].sort();
  const period=periods.at(-1)||null;
+ const model=scenario?.scenario??scenario;
+ const protectedOffice=!!period&&model?.month===period&&model.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending'&&s.simulator_attempts_v1?.scenario_id===model.id;
  const sales=issued.filter(i=>i.kind==='sale'&&monthOf(i.date)===period&&postingForInvoice(i));
  const purchases=issued.filter(i=>i.kind==='purchase'&&monthOf(i.date)===period&&postingForInvoice(i));
  const periodInvoices=issued.filter(i=>monthOf(i.date)===period);
@@ -124,7 +128,8 @@ export function auditCompanyLifecycle(state,scenario=null){
    'Sprawdź wszystkie przelewy CSV, daty, kwoty i konta 130 oraz rozrachunki faktur.',
    'matches');
  let payrollReady=false;
- try{
+ if(protectedOffice){try{payrollReady=inspectScenarioPayroll(s,model)?.complete===true;}catch{payrollReady=false;}}
+ else try{
    const people=readPersonnelCases(s),cases=readPayrollPractices(s);
    const healthy=inspectPayrollLedger(s).length===0;
    payrollReady=healthy&&PERSONNEL_IDS.every(id=>{
@@ -135,12 +140,13 @@ export function auditCompanyLifecycle(state,scenario=null){
          j.payroll_ref?.period===c.period&&j.payroll_ref?.stage===stage).length===1);
    })&&PERSONNEL_IDS.some(id=>monthOf(people[id]?.ends_on)===period);
  }catch{payrollReady=false;}
- add('payroll','Kadry, dwie listy płac, CSV i zakończenie umowy',
-   payrollReady,payrollReady?'Dwie fikcyjne osoby: projekty dokumentów i aktywne dekrety bez wykrytych niespójności.':
-   'Uzupełnij obie kartoteki, projekty dokumentów, płace, wypłaty i dekrety; przećwicz odejście co najmniej jednej osoby.',
-   'payroll');
+ add('payroll',protectedOffice?'Płace D24–D26: koszt i rozrachunek':'Kadry, dwie listy płac, CSV i zakończenie umowy',
+   payrollReady,protectedOffice?(payrollReady?'Aktywna lista płac i dwa przelewy uzgodnione w chronionym miesiącu. Kwoty umowne, nie stawki prawne.':'Uzupełnij źródła D24–D26 we wspólnym miesiącu; nie dodawaj dekretów ćwiczenia P01/P02.'):
+   (payrollReady?'Dwie fikcyjne osoby: projekty dokumentów i aktywne dekrety bez wykrytych niespójności.':'Uzupełnij obie kartoteki, projekty dokumentów, płace, wypłaty i dekrety; przećwicz odejście co najmniej jednej osoby.'),
+   protectedOffice?'simulator':'payroll');
  let assetsReady=false;
- try{
+ if(protectedOffice){try{assetsReady=assetsControl(s).length===0&&Array.isArray(s.assets)&&s.assets.some(a=>inspectScenarioAssetCard(s,model,a)?.complete===true);}catch{assetsReady=false;}}
+ else try{
    assetsReady=assetsControl(s).length===0&&Array.isArray(s.assets)&&s.assets.some(a=>{
      if(a.status!=='active')return false;
      const p=assetPosition(a,s);
@@ -149,10 +155,14 @@ export function auditCompanyLifecycle(state,scenario=null){
        monthOf(p.disposal.date)===period);
    });
  }catch{assetsReady=false;}
- add('asset','Majątek: zakup, amortyzacja i sprzedaż',
-   assetsReady,assetsReady?'Zapisane przyjęcie, odpis i sprzedaż z wyksięgowaniem; formalna kontrola podatkowa osobno.':
-   'Przejdź do kartoteki majątku; nie wystarczy sam zakup lub sam harmonogram amortyzacji.',
-   null,'/majatek-ksiegowy');
+ add('asset',protectedOffice?'Majątek D06/D28/D29: zakup, amortyzacja, utrata wartości':'Majątek: zakup, amortyzacja i sprzedaż',
+   assetsReady,protectedOffice?(assetsReady?'Kartoteka i aktywne dowody D06/D28/D29 uzgodnione.':'Połącz przyjęcie maszyny z D06, następnie potwierdź odpisy D28 i D29; nie twórz sprzedaży maszyny w tym miesiącu.'):
+   (assetsReady?'Zapisane przyjęcie, odpis i sprzedaż z wyksięgowaniem; formalna kontrola podatkowa osobno.':'Przejdź do kartoteki majątku; nie wystarczy sam zakup lub sam harmonogram amortyzacji.'),
+   protectedOffice?'simulator':null,protectedOffice?null:'/majatek-ksiegowy');
+ if(protectedOffice){
+   let stockReady=false;try{stockReady=inspectScenarioWarehouse(s,model)?.complete===true;}catch{}
+   add('warehouse','Magazyn D04/D07/D27: ilość i wartość',stockReady,stockReady?'Kartoteka jednej partii uzgodniona z PZ/RW.':'Potwierdź zakup D04, PZ D07, RW D27 i zapisz własne ilości w kartotece miesiąca.','simulator');
+ }
  let monthReady=false;
  try{
    const model=scenario?.scenario??scenario;
@@ -178,10 +188,10 @@ export function auditCompanyLifecycle(state,scenario=null){
  const finished_training_stages=steps.filter(x=>x.status==='passed_training').length;
  return {steps,finished_training_stages,stage_count:steps.length,
    completed:false,period_scope:{month:period,date_basis:'invoice_issue_date_training_only',
-     seen_invoice_months:periods,jan_scenario_separate:true},
+     seen_invoice_months:periods,jan_scenario_separate:!protectedOffice},
    integrated_full_cycle:'not_tested',
    real_two_account_e2e:'not_tested',legal_review:'not_tested',
    warning:'Okres dokumentów biura: '+(period||'nieustalony')+
-     '. Oddzielny moduł D01–D36: '+(scenario?.month||'2026-01')+
-     '. Etapy innych miesięcy nie zaliczają wybranego okresu. Nawet gdy daty pokrywają się, są to dwa osobne ćwiczenia, nie jedno zamknięcie księgowe.'};
+     (protectedOffice?'. Wspólny chroniony model D01–D36: płace, magazyn i majątek z tych samych źródeł. Dodatkowe ćwiczenia P01/P02 i sprzedaż majątku wykonuj w odrębnym biurze.':
+     '. Moduł D01–D36: '+(model?.month||'2026-01')+'. Etapy innych miesięcy nie zaliczają wybranego okresu; wybierz wspólne biuro chronionego scenariusza.')};
 }
