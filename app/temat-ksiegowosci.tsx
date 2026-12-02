@@ -337,7 +337,7 @@ export default function TematKsiegowosci(){
   scroll.current?.scrollTo({y:0,animated:false});
  }
  return <ScrollView ref={scroll} style={s.page} contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
-  <View style={s.topBar}><Link href="/program-ksiegowosci" style={s.link}>← Program kursu</Link><Text style={s.small}>Temat {topic||'—'} / 100</Text></View>
+  <View style={s.topBar}><Link href={{pathname:'/program-ksiegowosci',params:topic===null?{}:{section:String(Math.ceil(topic/10))}}} style={s.link}>← Program kursu</Link><Text style={s.small}>Temat {topic||'—'} / 100</Text></View>
   {busy&&<ActivityIndicator accessibilityLabel="Odczytywanie lekcji"/>}
   {!!error&&<Text accessibilityRole="alert" style={s.warning}>{error}</Text>}
   {!!warning&&<Text style={s.warning}>{warning}</Text>}
@@ -563,7 +563,7 @@ export default function TematKsiegowosci(){
      <Link href="/biuro-ksiegowe" style={s.link}>Otwórz biuro — Zestawienia i sprawdzian końcowy</Link>
      <Link href="/program-ksiegowosci" style={s.link}>Sprawdź gotowość do egzaminu końcowego</Link>
     </>}
-    <Link href="/program-ksiegowosci" style={s.link}>Wróć do programu i swoich wyników</Link>
+    <Link href={{pathname:'/program-ksiegowosci',params:topic===null?{}:{section:String(Math.ceil(topic/10))}}} style={s.link}>Wróć do programu i swoich wyników</Link>
    </View>
 
    </View>}
