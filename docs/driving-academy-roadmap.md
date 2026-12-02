@@ -141,6 +141,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] 02.12.2026: wykluczono nakładanie mapy, misji i opcji przez przyciski górnego paska (poprzednia poprawka dotyczyła klawisza M). Escape zamyka aktywne opcje/menu misji, nie omija quizu ani zdarzenia; po zamknięciu gaz i skręt działają jednocześnie. Przed poprawką test odtwarzał nakładanie misji na mapę; po poprawce 220569 asercji JS (zastępczy assert/DOM/Canvas). Expo dla 450313f: success; publiczny HTML niedostępny w web, Browser wymaga originating browser context. Rzeczywisty iframe i fizyczny telefon do potwierdzenia. Bez zmian silnika, punktów, zapisu i innych kursów.
 
+- [x] 02.12.2026: usunięto zaległe impulsy skrętu i hamulca z postoju po kroku świata (50 ms); aktualnie trzymane przyciski działają nadal, a jednoczesny krótki skręt i gaz w tej samej klatce nie giną. Regresja przed poprawką: odjazd otrzymywał stare polecenia skrętu i hamowania; po poprawce 220573 asercji JS z zastępczym assert/DOM/Canvas. Poprzednie Expo b451eee: success. Publiczny HTML niedostępny w web; Browser wymaga originating browser context, lokalny Git nie rozwiązuje github.com. Rzeczywisty Node/CI, iframe i fizyczny telefon nadal do potwierdzenia. Bez zmian silnika, nagród i innych kursów.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.

@@ -1434,3 +1434,27 @@ console.log("PASS: modal keyboard activation, no stacked map, discarded stale de
   pointer(gas,"pointerup",901);pointer(right,"pointerup",902);E.step=original;
  }
  console.log("PASS: exclusive toolbar dialogs, Escape closes the active menu, independent gas and steering resume.");
+
+ // A short control tap while stopped must not survive into a later drive.
+ {
+  const category=doc.getElementById("category");category.value="B";category.onchange();
+  const original=E.step,samples=[];E.step=(g,k,dt,...rest)=>{samples.push({...k});return original(g,k,dt,...rest);};
+  const brake=controls.find(b=>b.dataset.key==="brake");
+  pointer(left,"pointerdown",1001);pointer(left,"pointerup",1001);
+  pointer(brake,"pointerdown",1002);pointer(brake,"pointerup",1002);
+  nextFrame(6035);nextFrame(6085);
+  assert.equal(samples.length,0,"parked controls do not start driving");
+  pointer(gas,"pointerdown",1003);nextFrame(6125);
+  assert.ok(samples.length&&samples.every(k=>k.gas&&!k.left&&!k.right&&!k.brake),"old parked taps must not steer or brake on departure");
+  pointer(gas,"pointerup",1003);
+  category.onchange();samples.length=0;
+  pointer(right,"pointerdown",1004);nextFrame(6175);nextFrame(6225);
+  pointer(gas,"pointerdown",1005);nextFrame(6265);
+  assert.ok(samples.length&&samples.every(k=>k.gas&&k.right),"held steering before departure still works");
+  pointer(gas,"pointerup",1005);pointer(right,"pointerup",1004);
+  category.onchange();samples.length=0;
+  pointer(left,"pointerdown",1006);pointer(left,"pointerup",1006);pointer(gas,"pointerdown",1007);nextFrame(6305);
+  assert.ok(samples[0]?.gas&&samples[0]?.left,"same-frame steering tap with gas is preserved");
+  pointer(gas,"pointerup",1007);E.step=original;
+ }
+ console.log("PASS: idle input taps expire, held steering and same-frame departure remain responsive.");
