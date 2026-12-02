@@ -3,6 +3,8 @@ import {ActivityIndicator,Image,Linking,Platform,Pressable,ScrollView,StyleSheet
 import {Link,useLocalSearchParams,useRouter} from 'expo-router';
 import {supabase} from '../src/supabase';
 import {DocumentDecision} from '../src/accounting/DocumentDecision';
+import {PhotoPractice} from '../src/accounting/PhotoPractice';
+import {WorksheetDemo} from '../src/accounting/WorksheetDemo';
 import {AccountingWalkthrough} from '../src/accounting/AccountingWalkthrough';
 // @ts-ignore — walidatory czytnika są wspólne z wcześniejszymi lekcjami.
 import {checkExercise,sourceURL,glossaryExplanation} from '../src/accounting/reader-core.js';
@@ -393,6 +395,7 @@ export default function TematKsiegowosci(){
       <Text style={s.curiosityTitle}>💡 Ciekawostka</Text><Text style={s.body}>{currentSection.curiosity.text}</Text>
      </View>}
      <SectionPhoto photo={currentSection.photo}/>
+     {Array.isArray(m.photo_practice)&&<PhotoPractice key={lesson.topic_no+'-section-'+sectionIndex} cards={m.photo_practice.slice(sectionIndex*2,sectionIndex*2+2)}/>}
     </View>}
     <View style={s.nextControls}>
      {!introComplete?<Pressable accessibilityRole="button" style={s.primaryButton} onPress={()=>{setIntroComplete(true);scroll.current?.scrollTo({y:0,animated:false});}}><Text style={s.primaryButtonText}>Rozumiem — pokaż pierwszą część →</Text></Pressable>:
@@ -405,10 +408,12 @@ export default function TematKsiegowosci(){
     </View>
    </View>}
    {step==='example'&&<View style={s.stageBody}>
+    {m.photo_practice&&<PhotoPractice key={lesson.topic_no+'-photos'} cards={m.photo_practice}/>}
+    {m.worksheet_demo&&<WorksheetDemo key={lesson.topic_no} value={m.worksheet_demo}/>}
     <Text style={s.bodySmall}>Czytaj po jednym kroku. Spróbuj przewidzieć kolejny zapis lub obliczenie, a potem porównaj swój tok rozumowania z rozwiązaniem.</Text>
     {example&&<WorkedExample key={lesson.topic_no+'-'+exampleIndex} example={example} index={exampleIndex} total={examples.length}/>}
     {currentTable&&<View style={s.card}><Text style={s.h2}>Tabela do przykładu</Text><Text style={s.label}>{currentTable.title}</Text>
-     <ScrollView horizontal><View><View style={s.tableRow}>{(currentTable.columns||[]).map((v:string,i:number)=><Text key={i} style={[s.cell,s.headCell]}>{v}</Text>)}</View>
+     <ScrollView horizontal><View><View style={s.tableRow}>{(currentTable.columns||currentTable.headers||[]).map((v:string,i:number)=><Text key={i} style={[s.cell,s.headCell]}>{v}</Text>)}</View>
       {(currentTable.rows||[]).map((row:any[],i:number)=><View key={i} style={s.tableRow}>{row.map((value:any,j:number)=><Text key={j} style={s.cell}>{String(value)}</Text>)}</View>)}
      </View></ScrollView>
     </View>}
