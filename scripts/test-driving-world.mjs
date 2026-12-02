@@ -2799,3 +2799,43 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.equal(g.dist,0);assert.equal(g.fuel,50);
  console.log("PASS: full-width crossing priority, wet braking, bus front bumper, autonomous stop and restart while player remains parked.");
 }
+
+ // Animal footprint and movement regression.
+ {
+  const p={x:0,y:0,a:0},cat={species:"cat",x:2.5,y:0,a:Math.PI/2,visible:true};
+  assert.ok(!E.animalContact(p,4.5,1.85,cat),"clear bumper");
+  assert.ok(E.animalContact(p,4.5,1.85,{...cat,x:2.2}),"contact bumper");
+  assert.ok(!E.animalContact(p,4.5,1.85,{...cat,x:0,y:1.6}),"safe lateral clearance");
+  assert.ok(E.animalContact(p,12,2.55,{...cat,x:5.9}),"long bus front");
+  assert.ok(!E.animalContact({...p,a:Math.PI/2},4.5,1.85,{...cat,x:0,y:2.5,a:0}),"rotated vehicle clear");
+  assert.ok(!E.animalContact(p,12,2.55,{...cat,visible:false}),"hidden animal");
+  const pets=E.hazards.filter(h=>h.type==="pet");
+  assert.ok(pets.some(h=>h.species==="cat")&&pets.some(h=>h.species==="dog"),"species coverage");
+  for(const h of pets){
+   const start=13+(h.id%7)*2,t=start-h.phase+1.5,a=E.wildlife(h,t);
+   assert.ok(a.visible&&a.v>0,"active pet");
+   for(const dir of [1,-1]){
+    const at=dir===1?h.d:h.r.len-h.d,crossing={...a,x:h.x,y:h.y,crossing:true};
+    assert.ok(Number.isFinite(E.animalYield(h.r,dir,at-25,4.5,h,crossing,1)),"brake");
+    assert.ok(E.animalYield(h.r,dir,at-25,4.5,h,crossing,.65)<E.animalYield(h.r,dir,at-25,4.5,h,crossing,1),"wet road");
+    assert.equal(E.animalYield(h.r,dir,at-6,12,h,crossing,1),0);
+    assert.equal(E.animalYield(h.r,dir,at-20,4.5,h,{...crossing,visible:false}),Infinity);
+    assert.equal(E.animalYield(h.r,dir,at+20,4.5,h,crossing),Infinity);
+   }
+  }
+  const h=pets.find(h=>h.species==="cat"),r=h.r,t=13+(h.id%7)*2-h.phase+(r.width+14)/4.2/2;
+  const a=E.wildlife(h,t),g=E.fresh(B),ahead=E.playerLength(g)/2-.12;
+  Object.assign(g,{x:a.x-Math.cos(r.a)*ahead,y:a.y-Math.sin(r.a)*ahead,a:r.a,v:0,worldT:t,emergencyNext:1e12});
+  E.step(g,{},.025,true);assert.ok(g.done&&g.events.some(z=>z.msg.includes("Kolizja ze zwierzęciem domowym.")),"physics cat contact");
+  const site=E.hazards.find(h=>h.type==="wildlife"&&!h.domestic&&E.faunaNear(h.x,h.y,100,0).some(a=>!a.domestic));
+  assert.ok(site,"resident site");
+  const initial=E.faunaNear(site.x,site.y,100,0).find(a=>!a.domestic);
+  let prev=initial,max=0,rest=false;
+  for(let i=1;i<=800;i++){
+   const a=E.faunaNear(site.x,site.y,100,i*.05).find(a=>a.id===initial.id);
+   assert.ok(a&&Math.hypot(a.x-prev.x,a.y-prev.y)<=.166,"continuous animal path");max=Math.max(max,a.v);rest ||= a.v===0;prev=a;
+  }
+  assert.ok(max>1.1&&rest,"run and rest");
+  assert.ok(html.includes("g.animalWarning"));
+  console.log("PASS: oriented animal contact, wet-road braking, actual cat collision, continuous wild running and rest.");
+ }
