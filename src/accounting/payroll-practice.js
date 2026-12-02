@@ -5,6 +5,18 @@
  */
 import {PERSONNEL_IDS,readPersonnelCases,personnelDraftReview,PERSONNEL_FLAGS} from './personnel-practice.js';
 const STORE='simulator_payroll_v1',SCENARIO='core-v3-payroll-training-2026-01-v1';
+import {SCENARIO_ID} from './simulator-core.js';
+// A separate personnel practice must never add a second wage accrual to the
+// protected month. Recognize its persisted source markers even before D24.
+export function isProtectedPayrollOffice(state){
+ if(!state||typeof state!=='object')return false;
+ return ['simulator_attempts_v1','simulator_bank_exercise_v1','simulator_journal_attempts_v1',
+  'scenario_invoice_links_v1','scenario_other_sources_v1'].some(k=>state[k]?.scenario_id===SCENARIO_ID)||
+  (Array.isArray(state.journals)&&state.journals.some(j=>[j?.scenario_other_ref,j?.scenario_invoice_ref,j?.scenario_bank_ref,j?.scenario_correction_ref].some(r=>r?.scenario_id===SCENARIO_ID)));
+}
+export function assertSeparatePayrollOffice(state){
+ if(isProtectedPayrollOffice(state))throw new Error('W biurze D01–D36 płace rozlicz przez D24–D26. P01/P02 wykonaj w osobnym fikcyjnym biurze, aby nie dublować kosztu ani przelewu.');
+}
 export const PAYROLL_FIELDS=Object.freeze({
  social_cents:'Składki społeczne pracownika – kwota z zadania',
  health_cents:'Składka zdrowotna – kwota z zadania',
@@ -98,6 +110,7 @@ export function readPayrollPractices(state){
   .map(([id,c])=>[id,{...c}]));
 }
 export function withPayrollPractice(state,c){
+ assertSeparatePayrollOffice(state);
  if(!validPayrollPractice(c))throw new Error('Kwoty, daty i suma potrąceń są nieprawidłowe. Sprawdź brutto, netto, wypłatę i miesiąc.');
  const people=readPersonnelCases(state);
  if(!eligibleEmployee(people[c.employee_id],c))
@@ -281,6 +294,7 @@ export function payrollLifecycleChecklist(state,employeeId){
  * Zachowuje odrębne koszty i wypłatę; nie oblicza stawek PIT/ZUS ani nie wysyła
  * przelewów. Uczeń świadomie weryfikuje i zatwierdza w istniejącym dzienniku. */
 export function payrollJournalDraft(state,employeeId,stage,journalId){
+ assertSeparatePayrollOffice(state);
  if(!PERSONNEL_IDS.includes(employeeId)||!['accrual','payment'].includes(stage)||
    typeof journalId!=='string'||!/^[A-Za-z0-9_/-]{1,100}$/.test(journalId))
   throw new Error('Wybierz pracownika, etap i identyfikator szkicu.');
