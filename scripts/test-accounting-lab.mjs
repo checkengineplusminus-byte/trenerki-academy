@@ -3394,7 +3394,7 @@ test('S06: CSV import and scenario export reject invalid control characters but 
 });
 
 import {assetLinkedToProtectedMonth,planDepreciation as protectedGuardDepreciation,planDisposal as protectedGuardDisposal} from '../src/accounting/assets-core.js';
-import {selectOwnedWorkspace} from '../src/accounting/lab-navigation.js';
+import {selectOwnedWorkspace,workspacePracticeHref} from '../src/accounting/lab-navigation.js';
 import {protectedAssetEvidence,auditIntegratedMonth} from '../src/accounting/simulator-core.js';
 test('Protected machine card shares the source records, preserves history and blocks ordinary depreciation',()=>{
  const {manifest,state,acquisition,record,reverse}=chainedSourcesFixture();
@@ -3503,4 +3503,17 @@ test('S09: D24-D26 use the same protected source records and actual bank posting
  assert.equal(actual.steps.find(x=>x.key==='payroll').status,'passed_training');
  assert.equal(actual.steps.find(x=>x.key==='warehouse').status,'needs_work');
  assert.equal(auditCompanyLifecycle(done,null).period_scope.jan_scenario_separate,true);
+});
+
+test('Company card round trip keeps the owned workspace and training stage',()=>{
+ const list=[{id:'first'},{id:'chosen'}];
+ assert.equal(workspacePracticeHref('/dane-biura','chosen','simulator'),'/dane-biura?workspace=chosen&returnTab=simulator');
+ assert.equal(workspacePracticeHref('/biuro-ksiegowe','chosen','report'),'/biuro-ksiegowe?workspace=chosen&tab=report');
+ assert.equal(workspacePracticeHref('/majatek-ksiegowy','chosen','report'),'/majatek-ksiegowy?workspace=chosen');
+ assert.equal(workspacePracticeHref('/biuro-ksiegowe','a&b','invalid'),'/biuro-ksiegowe?workspace=a%26b&tab=start');
+ assert.equal(workspacePracticeHref('/formularze-ksiegowego','chosen'),'/formularze-ksiegowego');
+ assert.equal(workspacePracticeHref('/dane-biura',undefined),'/dane-biura');
+ assert.equal(selectOwnedWorkspace(list,'chosen'),'chosen');
+ assert.equal(selectOwnedWorkspace(list,'foreign'),null);
+ assert.equal(selectOwnedWorkspace(list,['chosen']),null);
 });
