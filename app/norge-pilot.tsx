@@ -1,5 +1,5 @@
 import LessonSupport from '../src/norway/LessonSupport';
-import CourseMotion from '../src/norway/CourseMotion';
+import LessonPhotos from '../src/norway/LessonPhotos';
 import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Image,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
 import {useLocalSearchParams,useRouter} from 'expo-router';
@@ -99,7 +99,7 @@ export default function Pilot(){
    <Text style={{fontSize:20,fontWeight:'800'}}>{catalogue.find(c=>c.slug===course)?.title}</Text>
    <Text style={{fontWeight:'700'}}>{state.stage?t.stage+' '+state.stage+' / 8 · ':''}{({lesson:t.lesson,checkpoint:t.checkpoint,capstone:t.capstone,exam:t.exam} as Record<string,string>)[state.kind]} {state.number??''}{['lesson','capstone'].includes(state.kind)?' / 30':''}</Text>
    <Block value={m.title}/><Block label={t.goal} value={m.goal}/><Block value={m.body}/>
-   {['lesson','capstone'].includes(state.kind)&&<CourseMotion course={course} lesson={state.number} locale={locale}/>}
+   {['lesson','capstone'].includes(state.kind)&&<LessonPhotos course={course} lesson={state.number} locale={locale}/>}
    {m.illustration?.svg&&<Image accessibilityLabel={m.illustration.alt} resizeMode="contain" style={{height:240,width:'100%'}} source={{uri:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(m.illustration.svg)}}/>}
    <Block label={t.scenario} value={m.body?.startsWith((m.scenario??'')+'\n')?null:m.scenario}/>
    {(state.cases||[]).map((v:any,i:number)=><Block key={i} label={v.title} value={v.brief??v.description}/>)}

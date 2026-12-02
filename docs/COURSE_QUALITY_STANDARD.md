@@ -1,5 +1,5 @@
 # TRENERKI — OBOWIĄZUJĄCY STANDARD TWORZENIA I ODBIORU KAŻDEGO NOWEGO KURSU
-Wersja 1.0 · 17.11.2026 · decyzja właściciela projektu
+Wersja 2.0 · 02.12.2026 · decyzja właściciela projektu
 
 ## Zasada nadrzędna
 Najpierw uczymy naprawdę dobrze; sprzedaż nie zastępuje jakości. Te zasady dotyczą każdego nowego kursu, niezależnie od ceny, tematu i języka. Nie oznaczamy kursu jako sprawdzonego ani nie włączamy płatnej sprzedaży, dopóki wszystkie obowiązkowe bramki odbiorowe nie są spełnione. Istniejących kursów i postępów użytkowników nie kasujemy ani nie zmieniamy przy tworzeniu nowego.
@@ -8,16 +8,50 @@ Najpierw uczymy naprawdę dobrze; sprzedaż nie zastępuje jakości. Te zasady d
 1. Minimum **8 godzin rzeczywistej, oszacowanej nauki** (480 minut: czytanie + samodzielna praktyka + powtórki + sprawdziany; nie deklarujemy czasu bez obliczenia).
 2. Minimum **30 unikatowych, rozwiniętych lekcji**; każda ma własny cel, odpowiednie przykłady i co najmniej jedną stronę solidnego, tematycznie zróżnicowanego wyjaśnienia, nie wypełniacza.
 3. **8 etapów edukacyjnych**, od wprowadzenia do samodzielności; każdy etap kończy się obowiązkowym sprawdzeniem umiejętności. Kolejne wymagania rosną stopniowo.
-4. Każda lekcja: wprowadzenie dla początkującego, definicje pojęć, pochodzenie/kontekst lub historia (tam, gdzie to uzasadnione), szczegółowa instrukcja krok po kroku, scenariusz z życia, typowe błędy, co najmniej jedna ciekawostka, co najmniej 2 praktyczne wskazówki, opis oczekiwanego efektu, zadanie praktyczne oraz **zadanie domowe z samodzielną kontrolą**. Nie powtarzać szablonów bez wartości.
+4. Każda lekcja: wprowadzenie dla początkującego, definicje pojęć, pochodzenie/kontekst lub historia (tam, gdzie to uzasadnione), szczegółowa instrukcja krok po kroku, scenariusz z życia, typowe błędy, kilka sprawdzonych ciekawostek powiązanych z tematem, co najmniej 2 praktyczne wskazówki, opis oczekiwanego efektu, zadanie praktyczne oraz **zadanie domowe z samodzielną kontrolą**. Nie powtarzać szablonów bez wartości.
 5. Realna praktyka z mierzalnym rezultatem. Przy software: działający warsztat/symulator albo dokładna instrukcja na rzeczywistym oprogramowaniu; zadanie w kursie musi być technicznie wykonalne. Jeśli określone funkcje nie są symulowane, wyraźnie uczymy, jak wykonać je poza symulatorem i nie oceniamy funkcji, której nie ma.
 6. Wyjaśnienia i ćwiczenia mają uczyć, nie wymagać zgadywania odpowiedzi. Każdy oceniany test ma poprawną odpowiedź, prawidłowe uzasadnienie i feedback do błędów.
-7. Własne, tematycznie różne ilustracje/diagramy, adekwatne do treści; **bez cudzych zdjęć wymagających licencji** i bez obrazu tylko dla dekoracji. Nie generować zbędnych napisów na ilustracjach; zapewnić opisy alternatywne.
+7. Każda lekcja oraz każdy etap mają co najmniej 20 różnych, fotorealistycznych zdjęć wygenerowanych dla Trenerki. Materiały obejmują także własne realistyczne animacje pokazujące przebieg czynności. Zasady doboru materiału i odbioru określa poniższa checklista.
 8. **Anielka** pomaga wyjaśnić niezrozumiałe punkty i sugeruje ćwiczenia; nie jest obowiązkowa do ukończenia lekcji i nie podejmuje decyzji o poprawności egzaminu. Interfejs jest prosty i nie jest zaśmiecony etykietami technicznymi.
 9. Ukończenie wymaga wykonania obowiązkowych ćwiczeń i sprawdzianów (bez przycisku „Pomiń”). Finalny **egzamin losowany z banku poprawnych pytań**, zapis realnej oceny, dyplom dopiero po spełnieniu warunków. Zaświadczenie Trenerki nie udaje państwowej kwalifikacji ani uprawnień.
 10. Responsywność na telefonie i komputerze; zapis postępu, kontynuacja, zapisywanie odpowiedzi, powrót do lekcji, dostępność klawiatury/ekranu, jasne komunikaty błędów.
 11. Kwestie prawne, podatki, zdrowie i bezpieczeństwo: źródła pierwotne, konkretna jurysdykcja, data aktualizacji i kontrola ekspercka przed publikacją. Nie obiecywać kwalifikacji lub porad specjalistycznych.
 12. Spójność: tytuł, karta kursu, prawdziwa liczba lekcji, czas, cena w PLN, zadania, testy, egzamin, certyfikat i publiczne opisy muszą zgadzać się z rzeczywistym programem. Płatne treści nie mogą być opublikowane w publicznym repozytorium ani stronie bez zabezpieczeń. Polska pozostaje rynkiem startowym.
 13. Dokumentować źródła, założenia, datę przeglądu i zmiany; nie przepisywać chronionych treści. Treści nie mogą zawierać danych osobowych użytkowników ani sekretów.
+
+## Stała checklista lekcji Trenerki.com
+
+Dotyczy każdego kursu we wszystkich krajach i językach, przy tworzeniu nowej lekcji oraz przy odbiorze nowej wersji. Zespół prowadzi kartę odbioru dla konkretnej lekcji i jej wersji. W dokumentacji redakcyjnej zapisuje odnośniki do wykorzystanych materiałów, odpowiedzi z testów i wprowadzonych poprawek.
+
+### Od pierwszego pojęcia do samodzielnego wykonania
+
+- [ ] Zacznij od sytuacji, którą początkujący może rozpoznać. Wyjaśnij, czym jest przedmiot lekcji, do czego służy i kiedy się z nim spotyka. Rozwiń każdy nowy skrót przy pierwszym użyciu. Pokaż rzecz lub czynność, zanim poprosisz o jej ocenę.
+- [ ] Przeprowadź ucznia przez pełny przykład. Nazwij punkt wyjścia, kolejne decyzje, ich przyczyny, oczekiwany efekt i sposób sprawdzenia go w praktyce.
+- [ ] Dodaj kilka różnych przykładów z życia oraz zweryfikowane ciekawostki. Pokaż typowy przypadek, częsty błąd i przypadek ze zmianą warunków. Wyjaśnij, który szczegół zmienia decyzję. Fikcyjne osoby i sceny dydaktyczne opisuj zgodnie z prawdą.
+- [ ] Różnicuj ćwiczenia. Uczeń np. rozpoznaje szczegół na zdjęciu, porównuje przypadki, porządkuje czynności, diagnozuje błąd i sam przygotowuje rozwiązanie. Do pracy domowej dołącz warunki samokontroli. Po błędnej odpowiedzi wyjaśnij przyczynę i daj możliwość poprawy.
+- [ ] Po całym kursie uczeń potrafi samodzielnie rozwiązać nowe zadanie od początku do końca. Instruktaż i sprawdzian muszą odpowiadać sobie zakresem.
+
+### Zdjęcia i animacje własnej produkcji
+
+- [ ] Do każdej lekcji przypisz co najmniej **20 różnych fotorealistycznych zdjęć** wygenerowanych dla Trenerki. Sprawdź osobno, czy każdy etap ma zestaw co najmniej **20 różnych zdjęć** odpowiadających jego celom. Fotografie z lekcji mogą dokumentować pokrycie etapu, jeśli etap rzeczywiście je wykorzystuje. W liczniku jednego zestawu dany obraz występuje raz.
+- [ ] Najpierw zapisz, czego ma nauczyć każde ujęcie. Dobierz m.in. widok całego stanowiska, osobę wykonującą pracę, detal, kolejne fazy, poprawny wynik, typową pomyłkę i zmienione warunki. Zdjęcie pojawia się obok pytania, kroku lub zadania, do którego jest potrzebne. Każde ma opis alternatywny w języku ucznia.
+- [ ] Weryfikuj realia pracy, proporcje ludzi i sprzętu, dłonie, mocowania, otoczenie i prawidłowość pokazanej czynności. Usuń obraz, który mógłby nauczyć błędnego zachowania. Makiety izometryczne, generowane programowo bryły, ikony, schematy, bankowe zdjęcia, kolaż liczony jako wiele ujęć, kadrowanie jednego zdjęcia i klatki z jednego filmu nie wchodzą do minimum 20 zdjęć.
+- [ ] Dodaj realistyczne animacje własnej produkcji tam, gdzie znaczenie ma ruch, kolejność lub zmiana stanu. Przed publikacją obejrzyj całość, sprawdź ciągłość czynności i możliwość zatrzymania filmu. Sam ruch kamery po nieruchomym zdjęciu nie dowodzi wykonania animacji czynności.
+- [ ] Materiał ucznia zawiera treść edukacyjną. Usuń napisy o generowaniu, „AI”, źródle grafiki, autorze narzędzia, placeholderach oraz stanie produkcji („tymczasowe”, „nieskończone”, „w opracowaniu”). Metrykę produkcji i źródła weryfikacji faktów przechowuj w dokumentacji redakcyjnej. Zachowaj opisy dostępności, właściwy zakres szkolenia i prawdziwe warunki uzyskania dokumentu.
+
+### Pięć rund przed oficjalnym wydaniem lekcji
+
+Wykonaj **pięć pełnych rund w kolejności uczeń → nauczyciel → krytyk**. Oznacza to piętnaście udokumentowanych przejść ról na lekcję. Każda runda zawiera rzeczywistą próbę wykonania zadania, obserwację i wynik. Zaznacz, które przejścia wykonano w ramach testu modelowego, a które z udziałem człowieka.
+
+| Runda | Uczeń wykonuje zadania bez klucza | Nauczyciel sprawdza wyjaśnienia i ocenę | Krytyk sprawdza błędy i braki | Poprawki i wynik ponownej próby |
+| --- | --- | --- | --- | --- |
+| 1 · Pierwszy kontakt z tematem | □ | □ | □ | |
+| 2 · Zwykły przypadek z życia | □ | □ | □ | |
+| 3 · Pomyłka i informacja zwrotna | □ | □ | □ | |
+| 4 · Zmiana warunków | □ | □ | □ | |
+| 5 · Samodzielne zadanie od początku do końca | □ | □ | □ | |
+
+Przy każdej roli odnotuj wersję lekcji, zadanie, odpowiedź lub obserwację, wynik i dowód. Po poprawce wróć do miejsca, którego dotyczyła, i ponownie je sprawdź. Po istotnej zmianie sprawdź także wcześniejsze próby, których ta zmiana dotyka. Oficjalnie wydaj lekcję dopiero po ukończeniu pięciu rund, zamknięciu usterek i zaliczeniu pozostałych wymagań właściwych dla kursu. Wcześniejsze wyniki uczestników i ścieżka pilotażowa pozostają rozdzielone od odbioru redakcyjnego.
 
 ## Standardowy proces pracy
 Pomysł i research → mapa kompetencji → 8 etapów / minimum 30 lekcji → treści, ćwiczenia, ciekawostki i zadania domowe → ilustracje → bank pytań / egzamin → integracja → testy → poprawki → ponowny odbiór. **Do czasu odbioru kurs jest draft, published=false.** Jeśli testy nie są wykonalne w danym środowisku, odnotować brak testu (nie udawać jego zaliczenia).

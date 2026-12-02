@@ -1,5 +1,9 @@
 # NORWAY — delivery checklist / register
 
+## Korekta po odbiorze wizualnym, 2 grudnia 2026
+
+Osiem makiet izometrycznych oraz filmy z tymi makietami zostały odrzucone. Dawny opis odbioru poniżej opisuje wcześniejszą wersję. Na kartach przywrócono osiem autorskich fotografii. Okładki nie liczą się do minimum 20 zdjęć na lekcję. Każda lekcja i każdy etap podlegają aktualnej [checkliście odbioru](COURSE_QUALITY_STANDARD.md). Status ukończenia wymaga dowodów z pięciu pełnych rund odbioru danej wersji.
+
 ## Ponowny test pilotażu i poprawki materiałów — 2 grudnia 2026
 
 Osiem odrębnych przebiegów na izolowanym koncie testowym zakończyło się pobraniem danych dokumentu po zdanym egzaminie. Przed zaliczeniem ta sama funkcja odmawiała dostępu. Przejścia użyły symulowanych prac i decyzji recenzenta, objęły 240 lekcji, 64 zadania etapowe i 128 odpowiedzi egzaminacyjnych. Test odczytał treść ośmiu wynikowych PDF. Osobisty dyplom, pomiar nauki i niezależna ocena ekspercka pozostają odrębnymi warunkami odbioru.
