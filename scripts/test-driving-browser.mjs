@@ -56,7 +56,7 @@ try{
    await touches('touchEnd',[]);
    assert.equal(await f.locator('#gps-feedback').textContent(),'Wybierz cel na mapie.');
    const zoom=await f.locator('#overview-position').textContent();
-   assert.ok(Number(zoom.match(/widok ([\\d.]+) km/)?.[1])<95,'pinch must reduce visible world size');
+   assert.ok(Number(zoom.match(/widok ([\d.]+) km/)?.[1])<95,'pinch must reduce visible world size');
    await f.locator('#map-practice').click();assert.ok((await f.locator('#gps-feedback').textContent()).includes('Plac manewrowy'));
    assert.equal(await f.locator('#map-go').isEnabled(),true);
    await f.locator('#map-cancel').click();await f.locator('#map-close').click();

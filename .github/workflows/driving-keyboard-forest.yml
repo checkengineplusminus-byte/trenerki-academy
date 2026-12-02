@@ -8,6 +8,7 @@ on:
       - 'public/academy/driving-world*'
       - 'scripts/test-driving-keyboard*'
       - 'scripts/test-driving-rural*'
+      - 'scripts/test-driving-browser.mjs'
       - '.github/workflows/driving-keyboard-forest.yml'
   workflow_dispatch:
 permissions:
@@ -37,6 +38,7 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           node scripts/test-driving-keyboard-forest-browser.mjs
           node scripts/test-driving-rural-browser.mjs
+          node scripts/test-driving-browser.mjs
       - name: Save forest screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -45,5 +47,6 @@ jobs:
           path: |
             /tmp/trenerki-forest-reported-*.png
             /tmp/trenerki-rural-*.png
+            /tmp/trenerki-driving-*.png
           if-no-files-found: ignore
           retention-days: 7

@@ -168,6 +168,14 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 #road-quiz[hidden],#practice-quiz-feedback[hidden]{display:none!important}#road-quiz[data-kind="practice"]{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);max-height:calc(100% - 16px);width:min(95%,460px);padding:10px}#practice-quiz-feedback{font-size:11px;color:#a8e5bd;line-height:1.2}#road-quiz p{margin:3px 0 7px;font-size:13px;line-height:1.25}#road-quiz button{display:block;width:100%;text-align:left;margin:4px 0;min-height:34px;padding:6px;font-size:12px;touch-action:manipulation}
 #road-quiz-title{font-weight:700;font-size:13px;color:#d9f5ff}#road-quiz-result{position:absolute;z-index:7;top:5px;left:50%;transform:translateX(-50%);max-width:85%;background:#16354a;color:white;border-radius:7px;padding:5px 8px;font-size:11px;pointer-events:none}#road-quiz-result[hidden]{display:none}
 @media(max-height:430px){#road-quiz{padding:5px;width:min(85%,390px)}#road-quiz p{font-size:11px;margin:2px 0}#road-quiz button{min-height:25px;padding:3px;font-size:10px;margin:2px 0}}
+/* A short mobile viewport still needs room for the actual road. Keep the
+   selector toolbar on one row without shrinking the driving touch targets. */
+@media(max-height:430px) and (max-width:759px){
+ .bar{flex-wrap:nowrap;gap:2px}.bar #category{width:52px;font-size:10px}
+ .bar select#vehicle{flex:1 1 0;min-width:55px;font-size:10px;min-height:27px}
+ .bar button{flex:0 0 auto;min-height:27px;font-size:10px;padding:2px}
+ .bar #missions-toggle{font-size:9px}.bar #settings-toggle{min-width:25px}
+}
 </style></head><body><div id="game">
 <div class="bar"><select id="category" aria-label="Kategoria prawa jazdy"></select><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie">Zoom 2/3</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div><div id="vehicle-info" aria-live="polite"></div>
 <div class="stage"><div class="map-surface"><canvas id="map" tabindex="0" aria-label="Autorska mapa 2.5D z dwukierunkowym ruchem"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
