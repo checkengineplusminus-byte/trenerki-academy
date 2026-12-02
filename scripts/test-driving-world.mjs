@@ -1069,10 +1069,11 @@ startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn
 assert.ok(posted.some(m=>m.type==="trenerki-driving-ready"));
 assert.ok(!html.includes('id="go"'));assert.ok(controls.every(b=>b.disabled));
 messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-restore",mode:"journey",snapshot:null}});
+ doc.getElementById("road-quiz-0").onclick();
 assert.ok(controls.every(b=>!b.disabled));
 await doc.getElementById("share").onclick();await doc.getElementById("share").onclick();
 const saves=posted.filter(m=>m.type==="trenerki-driving-save");
-assert.ok(saves.length>=1);assert.equal(saves.at(-1).snapshot.bank,200);assert.equal(saves.at(-1).snapshot.shared,true);
+const startQuizBank=saves.at(-1).snapshot.bank-200;assert.ok(startQuizBank===5||startQuizBank===-1);assert.ok(saves.length>=1);assert.equal(saves.at(-1).snapshot.bank,200+startQuizBank);assert.equal(saves.at(-1).snapshot.shared,true);
 assert.equal(doc.getElementById("share").dataset.label,"Udostępnij");assert.ok(!/<div class="tools">[^\n]*id="share"/.test(html)&&html.includes('id="settings-panel"')&&html.includes('id="share" data-label='));
 const gas=controls.find(b=>b.dataset.key==="gas"),right=controls.find(b=>b.dataset.key==="right"),left=controls.find(b=>b.dataset.key==="left");
 const pointer=(b,type,id)=>b.handlers[type]({pointerType:"touch",pointerId:id,button:0,preventDefault(){}});
@@ -1133,7 +1134,7 @@ documentHandlers.keydown(key("Space"));for(let t=1900;t<=2150;t+=50)nextFrame(t)
 assert.equal(String(doc.getElementById("speed").textContent),"0");documentHandlers.keyup(key("Space"));pointer(gas,"pointerup",3);
 assert.ok(doc.getElementById("fuel").textContent.includes("50"));assert.ok(/^\d{2}:\d{2}$/.test(doc.getElementById("clock").textContent));
 messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-save-now",mode:"journey"}});
-assert.equal(posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.bank,200);
+assert.equal(posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.bank,200+startQuizBank);
 // Exercise the real night renderer with reusable textures; actor sampling needs a finite world clock.
 const oldDaylight=E.daylight,oldTrams=E.tramsNear,oldWalkers=E.walkersNear;let actorClockChecks=0;
 E.weatherAt=()=>realWeatherAt(new Date(2026,11,6,17,15));
@@ -1704,6 +1705,7 @@ console.log("PASS: gentle straight-line stability both directions, no teleport, 
  E.signal=(g,d)=>{signals.push(d);return originalSignal(g,d);};
  startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
  messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-restore",mode:"journey",snapshot:null}});
+ doc.getElementById("road-quiz-0").onclick();
  const sl=controls.find(b=>b.dataset.signal==="-1"),sr=controls.find(b=>b.dataset.signal==="1");
  const touch=(b,type,id)=>b.handlers[type]({changedTouches:[{identifier:id}],preventDefault(){}});
  nextFrame(100);
@@ -1738,6 +1740,7 @@ console.log("PASS: independent native touches, duplicate pointer rejection and s
  E.signal=(g,d)=>{signals.push(d);return originalSignal(g,d);};
  startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
  messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-restore",mode:"journey",snapshot:null}});
+ doc.getElementById("road-quiz-0").onclick();
  const sl=controls.find(b=>b.dataset.signal==="-1"),sr=controls.find(b=>b.dataset.signal==="1");
  const evt=(touches,target)=>({target,changedTouches:touches,preventDefault(){}});
  const finger=(identifier,target)=>({identifier,target});
@@ -2031,6 +2034,7 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
  E.signal=(g,d)=>{signals.push(d);return originalSignal(g,d);};
  startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
  messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-restore",mode:"journey",snapshot:null}});
+ doc.getElementById("road-quiz-0").onclick();
  const sr=controls.find(b=>b.dataset.signal==="1");
  const lookup=new Map([[15,gas],[220,right],[160,left],[230,sr]]);
  doc.elementFromPoint=(x,y)=>lookup.get(x)||null;
@@ -2062,3 +2066,49 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
  delete doc.elementFromPoint;E.step=original;E.signal=originalSignal;nav.maxTouchPoints=savedNav;
 }
 console.log("PASS: coordinate hit-testing of retargeted iOS multi-touch, document capture, pointerup without touchend, sub-frame release/repress below cap, acceleration and brake re-arm.");
+
+// Profile-start quiz, shuffled choices, persisted history, red-light visit and points.
+{
+ const g=E.fresh(B),base=g.bank;
+ assert.ok(E.offerRoadQuiz(g,"start",()=>.1));const q=E.roadQuizQuestion(g);
+ assert.equal(q.options.length,3);assert.ok(q.law&&q.explanation);
+ assert.equal(E.answerRoadQuiz(g,q.correct).delta,5);assert.equal(g.bank,base+5);
+ assert.equal(E.answerRoadQuiz(g,q.correct),null);assert.equal(g.bank,base+5);
+ assert.ok(E.offerRoadQuiz(g,"start",()=>.1));const q2=E.roadQuizQuestion(g);
+ assert.ok(q2.text!==q.text);assert.equal(E.answerRoadQuiz(g,(q2.correct+1)%3).delta,-1);assert.equal(g.bank,base+4);
+ assert.ok(E.offerRoadQuiz(g,"start",()=>.2));const saved=JSON.parse(JSON.stringify(g)),restored=E.fresh(B,false,"city",g.bank);
+ E.restoreRoadQuiz(restored,saved);assert.equal(E.roadQuizQuestion(restored).text,E.roadQuizQuestion(g).text);assert.equal(restored.roadQuizSeen.length,g.roadQuizSeen.length);
+ E.answerRoadQuiz(g,E.roadQuizQuestion(g).correct);
+ const r=E.roads.find(r=>r.len>80&&E.rule(r,1)==="light"),node=E.direct(r,1).to,stop=E.approachStopDistance(r,1);
+ Object.assign(g,E.lane(r,1,r.len-stop-5));g.a=r.a;g.v=0;
+ let red=0;while(E.light(node,red,r)!=="red")red++;
+ g.worldT=red;
+ for(let i=0;i<20;i++)E.roadQuizTick(g,.05,()=>.2);
+ assert.equal(E.roadQuizQuestion(g).kind,"red");const b=g.bank;
+ assert.equal(E.answerRoadQuiz(g,E.roadQuizQuestion(g).correct).delta,5);
+ for(let i=0;i<60;i++)E.roadQuizTick(g,.05);
+ assert.equal(E.roadQuizQuestion(g),null);assert.equal(g.bank,b+5);
+ Object.assign(g,E.lane(r,1,r.len-70));E.roadQuizTick(g,.05);
+ Object.assign(g,E.lane(r,1,r.len-stop-5));g.worldT=red;
+ for(let i=0;i<20;i++)E.roadQuizTick(g,.05,()=>.3);
+ assert.equal(E.roadQuizQuestion(g).kind,"red");
+ while(E.light(node,g.worldT,r)==="red")g.worldT++;
+ E.roadQuizTick(g,.05);assert.equal(E.roadQuizQuestion(g),null);assert.equal(g.bank,b+5);
+ assert.equal(g.legalPoints??0,0);assert.equal(g.earned,0);
+}
+{
+ const original=E.step,samples=[];
+ E.step=(g,k,dt,...rest)=>{samples.push({...k});return original(g,k,dt,false);};
+ startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
+ messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-restore",mode:"journey",snapshot:null}});
+ assert.equal(doc.getElementById("road-quiz").hidden,false);
+ assert.ok(controls.every(b=>b.disabled));
+ nextFrame(100);pointer(gas,"pointerdown",8301);nextFrame(150);assert.equal(samples.length,0,"start question prevents departure");
+ doc.getElementById("road-quiz-0").onclick();
+ assert.equal(doc.getElementById("road-quiz").hidden,true);assert.ok(controls.every(b=>!b.disabled));
+ const saved=posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot;assert.ok(saved.bank===5||saved.bank===-1);
+ doc.getElementById("road-quiz-0").onclick();assert.equal(posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.bank,saved.bank);
+ pointer(gas,"pointerdown",8302);nextFrame(200);assert.ok(samples.some(k=>k.gas));pointer(gas,"pointerup",8302);
+ E.step=original;
+}
+console.log("PASS: three shuffled choices, start lock, +5/-1 training bank, persisted history, one red question per visit and automatic expiry.");
