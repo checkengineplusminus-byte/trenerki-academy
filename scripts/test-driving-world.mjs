@@ -2697,3 +2697,38 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.ok(html.includes(">Plac manewrowy</button>")&&html.includes('C.fillText("Plac manewrowy"'));
  console.log("PASS: player-accident tow stays on clear shoulder and never overlaps queued cars; full map practice label.");
 }
+
+ // Ten nonrepeating five-question visits and an interrupted saved attempt.
+ {
+  const p=E.practiceSite,g=E.fresh(B),unique=new Set();
+  assert.equal(E.practiceExamBank.length,50);
+  for(let visit=0;visit<10;visit++){
+   Object.assign(g,{x:p.x+20,y:p.y+20});assert.ok(E.roadQuizTick(g,.05,()=>.37));
+   assert.equal(g.practiceExam.ids.length,5);
+   for(let i=0;i<5;i++){
+    const q=E.roadQuizQuestion(g);assert.equal(q.kind,"practice");assert.equal(q.number,i+1);assert.ok(!unique.has(q.text));unique.add(q.text);
+    if(visit===4&&i===2){const saved=JSON.parse(JSON.stringify(g)),r=E.fresh(B);E.restoreRoadQuiz(r,saved);assert.equal(E.roadQuizQuestion(r).text,q.text);assert.equal(r.practiceExam.index,2);}
+    const ans=E.answerRoadQuiz(g,q.correct);assert.ok(ans.ok);assert.equal(ans.complete,i===4);
+   }
+   assert.ok(!g.practiceExam&&!E.roadQuizTick(g,.05));
+   Object.assign(g,{x:p.x-20,y:p.y-20});E.roadQuizTick(g,.05);
+  }
+  assert.equal(unique.size,50);assert.equal(g.bank,250);
+  assert.ok(html.includes('Plac manewrowy · "+active.number+"/5"'));
+  console.log("PASS: ten nonrepeating five-question practice visits, persisted progress and no repeat inside a visit.");
+ }
+ // Casualties are transported by ambulance, never by the tow truck.
+ {
+  for(const kind of ["pedestrian","cyclist"]){
+   const g=E.fresh(B),r=E.locate(g.x,g.y,g.a).r,cy={id:"injured-rider",kind:"cycle",road:r.id,dir:1,d:Math.min(r.len-1,20),v:4};
+   if(kind==="cyclist")g.traffic=[cy];
+   assert.ok(E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>0,kind==="cyclist"?cy:null,kind==="pedestrian"?{kind,x:g.x,y:g.y,id:"person"}:null));
+   assert.equal(g.accident.victim.kind,kind);assert.ok(!g.accident.wreck);
+   for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(0));E.nextAccidentQuestion(g);}
+   E.tickAccident(g,2);assert.ok(g.accident.victim.collected);
+   const visuals=E.accidentVehicles(g);assert.ok(visuals.length&&visuals.every(o=>o.n.kind==="emergency"&&o.n.service===1));
+   assert.ok(!g.traffic.includes(cy));
+   const saved=JSON.parse(JSON.stringify(g)),restored=E.fresh(B);Object.assign(restored,saved);E.restoreAccidentQuiz(restored);assert.equal(restored.accident.victim.kind,kind);
+  }
+  console.log("PASS: injured cyclist and pedestrian ambulance only, no wreck or tow, pickup and save/restore.");
+ }
