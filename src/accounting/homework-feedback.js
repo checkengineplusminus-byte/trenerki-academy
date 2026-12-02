@@ -6,6 +6,11 @@ export function arithmeticMistakes(value){
  while((m=rx.exec(text))!==null&&errors.length<3){
   // Avoid false alarms when a number uses Polish thousand grouping, e.g. 1 000 or 1.000.
   if((m[1]&&/\s/u.test(m[1])&&m.index>0&&/\d/.test(text[m.index-1]))||[m[2],m[4],m[5]].some(x=>/^\d{1,3}\.\d{3}$/u.test(x)))continue;
+  // Judge only a whole, two-operand equality. A fragment of a multi-line ledger calculation
+  // or the first group in a formatted result cannot identify an arithmetic mistake.
+  const before=text.slice(0,m.index+m[1].length).trimEnd(), after=text.slice(rx.lastIndex);
+  if(/[+*/×÷=−–(²^%-]$/.test(before)||/^\s*(?:[+*/×÷=−–²^%]|-\s*\d)/.test(after)||
+     /^[ \u00a0\u202f]\d{3}(?!\d)|^[.,]\d/.test(after))continue;
   const op=m[3],a=Number(m[2].replace(',','.')),b=Number(m[4].replace(',','.')),given=Number(m[5].replace(',','.'));
   if(!Number.isFinite(a)||!Number.isFinite(b)||!Number.isFinite(given))continue;
   if((op==='/'||op==='÷'||op===':')&&b===0)continue;

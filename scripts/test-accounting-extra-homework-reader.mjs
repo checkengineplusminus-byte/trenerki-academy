@@ -36,3 +36,15 @@ test('Extra homework lives inside the existing authenticated course reader and u
  assert.match(screen,/saveHomework\(true\)/);
  assert.doesNotMatch(screen,/dangerouslySetInnerHTML/);
 });
+
+test('All written homework formats preserve instructions, clues and the separate self-check',()=>{
+ const material={practice:{homework:[{description:'Compare two records.',required_outputs:['Ledger','Explanation'],hint:'Check both IDs.'}]},
+  homework:[{task:'Compare two records.',self_check:'One record is repeated.',success_criteria:['Both dates recorded.']}]};
+ const [assignment,...rest]=accountingSupplements(material).homework;
+ assert.deepEqual(rest,[]);
+ assert.deepEqual(assignment.paragraphs,['Compare two records.']);
+ assert.equal(assignment.deliverable,'Ledger Explanation');
+ assert.equal(assignment.hint,'Check both IDs.');
+ assert.equal(assignment.criteria,'Both dates recorded.');
+ assert.equal(assignment.answer,'One record is repeated.');
+});

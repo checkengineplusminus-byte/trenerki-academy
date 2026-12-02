@@ -52,7 +52,7 @@ test('Stare linki księgowości przekierowują bez zmiany pozostałych kursów',
  assert.match(source.slice(enrollment,lessons),/\.eq\('user_id',u.id\)\.eq\('course_slug',slug\)\.eq\('status','active'\)\.gt\('expires_at',new Date\(\)\.toISOString\(\)\)/);
  assert.match(source.slice(enrollment,lessons),/if\(ee\)throw ee;\s*if\(!en\?\.length\)throw new Error/);
 });
-test('Karta kursu korzysta z właściwego RPC i nawigacji',()=>{const code=readFileSync(new URL('../app/moje-kursy.tsx',import.meta.url),'utf8');assert.ok(code.includes("supabase.rpc('ta_accounting_overview')"));assert.ok(code.includes('courseDestination(row.course_slug)'));assert.ok(code.includes('Przeczytanie nie jest zaliczeniem kursu.'));});
+test('Karta kursu korzysta z właściwego RPC i nawigacji',()=>{const code=readFileSync(new URL('../app/moje-kursy.tsx',import.meta.url),'utf8');assert.ok(code.includes("readAccountingRecords(supabase,user.id)"));assert.ok(code.includes('courseDestination(row.course_slug)'));assert.ok(code.includes('Tematy z ćwiczeniami i oddaną pracą'));});
 test('Podgląd właściciela nie zapisuje dostępu lub publikacji',()=>{const code=readFileSync(new URL('../app/moje-kursy.tsx',import.meta.url),'utf8');assert.ok(code.includes("academyAction('whoami')"));assert.ok(code.includes('Panel właściciela — księgowość'));assert.ok(!code.includes('service_role'));assert.ok(!code.includes(".update({published"));assert.ok(!code.includes(".insert({user_id"));});
 
 test('Kurs księgowości otwiera prosty widok ucznia; archiwum wymaga świadomego wyboru',()=>{
@@ -172,8 +172,9 @@ test('Postęp pomija nieznane odpowiedzi i odrzuca niejednoznaczne dane zamiast 
 });
 test('Mapa kursu czyta wyłącznie własne odpowiedzi przez RLS, nie wydaje dyplomu',()=>{
  const ui=readFileSync(new URL('../app/program-ksiegowosci.tsx',import.meta.url),'utf8');
- assert.ok(ui.includes(".from('ta_accounting_core_answers_v3')"));
- assert.ok(ui.includes(".eq('user_id',session.data.user.id)"));
+ const records=readFileSync(new URL('../src/accounting/program-records.js',import.meta.url),'utf8');
+ assert.ok(records.includes(".from('ta_accounting_core_answers_v3')"));
+ assert.ok(records.includes(".eq('user_id',userId)"));
  assert.ok(ui.includes("buildCorePracticeProgress(topics,practiceMaterials,savedAnswers"));
  assert.ok(!ui.includes("from('ta_certificates').insert"));
 });
@@ -238,8 +239,10 @@ test('Praktyka pisemna: ukryte tematy nie zawyżają oddanych prac i nie odbloko
 });
 test('Program księgowości pokazuje prace domowe i pierwszy niezakończony temat',()=>{
  const ui=readFileSync(new URL('../app/program-ksiegowosci.tsx',import.meta.url),'utf8');
- assert.ok(ui.includes(".from('ta_accounting_core_homework_v3')"));
- assert.ok(ui.includes(".eq('user_id',session.data.user.id)"));
+ const records=readFileSync(new URL('../src/accounting/program-records.js',import.meta.url),'utf8');
+ assert.ok(records.includes(".from('ta_accounting_core_homework_v3')"));
+ assert.ok(records.includes(".eq('user_id',userId)"));
+ assert.ok(ui.includes("readAccountingRecords(supabase,session.data.user.id,editor)"));
  assert.ok(ui.includes('programLearningOverview(topics,Object.keys(materialStats).map(Number),practice,homeworks)'));
  assert.ok(ui.includes('homeworks.submitted}/{homeworks.total'));
 });
@@ -306,4 +309,19 @@ test('Pulpit: dostęp do narzędzi, powrót do działu, odświeżanie konta i ni
  assert.ok(program.includes('setExpanded(returnSection)'));
  assert.ok(lesson.includes('section:String(Math.ceil(topic/10))'));
  assert.ok(lesson.includes('const nextReady=sectionProgress?.passed===true&&hasHomework;'));
+});
+
+import {accountingCardProgress} from '../src/accounting/program-records.js';
+test('Course card follows current exercises, written work and the final diploma',()=>{
+ const m={data:[{topic_no:5,material:{exercises:[{id:'q',type:'number',expected:3}]}}],error:null};
+ const saved={data:[{topic_no:5,exercise_id:'q',answer:'3'}],error:null};
+ const draft={topic_no:5,response:'Przykładowe wyliczenie. '.repeat(8),version:1,submitted_at:null};
+ const card=h=>accountingCardProgress({material:m,saved,homework:h});
+ assert.equal(card({data:[draft],error:null}).completedCount,0);
+ assert.equal(card({data:[draft],error:null}).started,true);
+ assert.equal(card({data:[{...draft,submitted_at:'2026-12-02T10:00:00Z'}],error:null}).completedCount,1);
+ assert.equal(card({data:null,error:'offline'}).progressAvailable,false);
+ assert.equal(courseFinished(A,100,100,false),false);
+ assert.equal(courseFinished(A,100,99,true),false);
+ assert.equal(courseFinished(A,100,100,true),true);
 });

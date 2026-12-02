@@ -1,5 +1,5 @@
 // Read all pages: the catalogue now has more rows than the Data API response cap.
-async function readPages(query) {
+export async function readPages(query) {
   const rows=[];
   let total=null;
   for (;;) {

@@ -2,6 +2,7 @@ import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Image,Pressable,ScrollView,StyleSheet,Text,TextInput,View,useWindowDimensions} from 'react-native';
 import {Link,useFocusEffect,useLocalSearchParams,useRouter} from 'expo-router';
 import {supabase} from '../src/supabase';
+import {readAccountingRecords} from '../src/accounting/program-records.js';
 import FinalExam from '../src/FinalExam';
 // @ts-ignore — niezależnie testowany pomocnik rozróżnia stan bazy i widoczność RLS.
 import {materialCoverageKnown,materialCount} from '../src/accounting/program-visibility.js';
@@ -91,17 +92,14 @@ export default function ProgramKsiegowosci(){
     const activeProgram=access.data?.active_program;
     const authored=activeProgram?.authored_topics;
     setOverviewAuthored(activeProgram?.topics===100&&Number.isSafeInteger(authored)&&authored>=0?authored:null);
-    const result=await supabase.from('ta_accounting_core_topics_v3')
+    const [result,{material,saved,homework}]=await Promise.all([supabase.from('ta_accounting_core_topics_v3')
      .select('topic_no,section_no,topic_in_section,title_pl,status,lesson_no')
-     .order('topic_no');
+     .order('topic_no'),readAccountingRecords(supabase,session.data.user.id,editor)]);
     if(!active)return;
     if(result.error)throw new Error('Nie udało się odczytać programu. Spróbuj ponownie.');
     setTopics((result.data||[]) as Topic[]);
 
     // Liczniki są liczone wyłącznie z zapisanej nowej treści, nigdy z linków do starszych lekcji.
-    const material=await supabase.from('ta_accounting_core_materials_v3')
-     .select('topic_no,editorial_status,material').order('topic_no');
-    if(!active)return;
     if(material.error){
      setMaterialError('Nie udało się pobrać liczników opracowań. Ich stan jest nieznany, nie wynosi zero.');
     }else{
@@ -121,14 +119,8 @@ export default function ProgramKsiegowosci(){
     }
     // Private learner answers are read only under the logged-in user ID AND RLS.
     // If the read fails, the progress is unknown, never zero or completed.
-    const saved=await supabase.from('ta_accounting_core_answers_v3')
-     .select('topic_no,exercise_id,answer').eq('user_id',session.data.user.id);
-    if(!active)return;
     if(saved.error)setAnswersError('Nie udało się odczytać Twoich ćwiczeń. Postęp jest nieznany — nie nadpisano odpowiedzi.');
     else{setSavedAnswers(saved.data||[]);setAnswersReady(true);}
-    const homework=await supabase.from('ta_accounting_core_homework_v3')
-     .select('topic_no,response,version,submitted_at').eq('user_id',session.data.user.id);
-    if(!active)return;
     if(homework.error)setHomeworksError('Nie udało się pobrać prac domowych. Licznik jest nieznany, żadne zadanie nie zostało usunięte.');
     else{setSubmittedHomeworks(homework.data||[]);setHomeworksReady(true);}
 

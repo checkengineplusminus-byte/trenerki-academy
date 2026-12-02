@@ -358,7 +358,7 @@ try{
   assert.equal(parsed.rows.length,docs.length);
   assert.deepEqual(parsed.rows.map(x=>x.id),docs.map(x=>x.id));
   assert.equal(f.model().version,prior,'Pobranie nie zapisuje stanu konta');
-  await f.page.getByRole('button',{name:'Otwórz import CSV'}).click();
+  await f.page.locator('.actions').filter({has:f.page.locator('button[data-action="sim-bank-csv"]')}).getByRole('button',{name:'Otwórz import CSV',exact:true}).click();
   await f.page.locator('#lab-file').setInputFiles({
    name:'D01-D36-fikcyjny.csv',mimeType:'text/csv',buffer
   });

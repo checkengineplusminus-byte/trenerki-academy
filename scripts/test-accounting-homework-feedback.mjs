@@ -29,7 +29,7 @@ test('Short or empty drafts are explained, not called wrong exam answers',()=>{
 test('Account lesson Anielka does not bypass server grading or saved-version authority',()=>{
  const screen=read('app/temat-ksiegowosci.tsx');
  const backend=read('supabase/functions/ta-accounting-lesson-coach/index.ts');
- for(const text of ["askAnielka('hint')","askAnielka('review')","draftGuidance(homeworkText)","ta-accounting-lesson-coach","coachMessage?.mode==='review'","saveHomework(true)"])
+ for(const text of ["askAnielka('hint')","askAnielka('review')","draftGuidance(homeworkText)","ta-accounting-lesson-coach","saveHomework(true)"])
   assert.ok(screen.includes(text),'Missing learner interaction: '+text);
  assert.ok(screen.includes("const nextReady=sectionProgress?.passed===true&&hasHomework;"));
  assert.ok(screen.includes("supabase.rpc('ta_accounting_core_homework_save'"));
@@ -55,4 +55,18 @@ test('Feedback button remains usable even if the work is shorter than 120 charac
  assert.match(screen,/homeworkCanSubmit\(homeworkText\)/);
  assert.match(screen,/draftCheck\.blocksSubmit/);
  assert.match(screen,/currentCoachMessage\.reply/);
+});
+
+test('Submitting uses the saved-version RPC independently of optional tutoring',()=>{
+ const screen=read('app/temat-ksiegowosci.tsx');
+ const save=screen.slice(screen.indexOf('async function saveHomework'),screen.indexOf('function downloadHomeworkWorksheet'));
+ assert.ok(save.includes('ta_accounting_core_homework_save'));
+ assert.doesNotMatch(save,/askAnielka|currentReview/);
+});
+
+test('Correct chained calculations and grouped results are never flagged as a partial equality',()=>{
+ for(const equation of ['4 + 5 + 6 = 15','1000 − 250 + 50 = 800','100+900=1 000','100+900=1 000','8+4=6+6']){
+  assert.deepEqual(arithmeticMistakes(equation),[],equation);
+ }
+ assert.equal(arithmeticMistakes('Przelew 250 + 50 = 210 zł')[0].suggested,'300');
 });

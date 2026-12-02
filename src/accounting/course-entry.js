@@ -16,7 +16,7 @@ export function accountingProgress(overview) {
 }
 export function courseFinished(slug,lessonCount,completedCount,hasDiploma=false) {
   // W encyklopedii „przeczytane” nie jest zaliczeniem ani dowodem gotowości zawodowej.
-  if (isAccountingCourse(slug)) return false;
+  if (isAccountingCourse(slug)) return lessonCount===100 && completedCount===100 && hasDiploma;
   // A prior diploma remains downloadable but does not complete new lessons.
   return lessonCount>0 && completedCount>=lessonCount;
 }

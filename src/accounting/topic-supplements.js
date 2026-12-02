@@ -32,18 +32,24 @@ export function accountingSupplements(material) {
   }
 
   const homework = [];
-  const tasks = new Set([key(m.practice?.task)]);
+  const tasks = new Map();
+  const combine = (...values) => [...new Set(values.flatMap(lines))].join(' ');
   for (const h of [...list(m.practice?.homework), ...list(m.homework)]) {
-    const task = clean(h?.task);
-    const items = lines(h?.instructions).filter(item => key(item) !== key(task));
-    const paragraphs = task ? [task, ...items] : items;
+    const task = clean(h?.task || h?.description);
+    const items = lines(h?.instructions);
+    // Some authors store the same instructions both as a paragraph and as individual steps.
+    const repeatsSteps = items.length > 0 && key(items.join(' ')) === key(task);
+    const paragraphs = repeatsSteps ? items : [...new Set([task, ...items].filter(Boolean))];
     if (!paragraphs.length) continue;
-    const signature = paragraphs.map(key).join('\n');
-    if (tasks.has(signature)) continue;
-    tasks.add(signature);
-    homework.push({title:clean(h.title || h.format), paragraphs,
-      deliverable:lines(h.deliverable || h.required_output).join(' '),
-      answer:lines(h.expected_output).join(' ')});
+    const signature = key(paragraphs.join(' '));
+    const existing = tasks.get(signature);
+    const entry = existing || {title:clean(h.title || h.format), paragraphs,
+      deliverable:'', hint:'', criteria:'', answer:''};
+    entry.deliverable = combine(entry.deliverable, h.deliverable, h.required_output, h.required_outputs);
+    entry.hint = combine(entry.hint, h.hint, h.review_hint);
+    entry.criteria = combine(entry.criteria, h.rubric, h.success_criteria);
+    entry.answer = combine(entry.answer, h.expected_output, h.self_check);
+    if (!existing) { tasks.set(signature, entry); homework.push(entry); }
   }
 
   const visible = new Set();

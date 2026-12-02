@@ -72,8 +72,8 @@ type Homework={response:string;version:number;submitted_at:string|null;updated_a
 type CoachResult={ok:true;verdict:'needs_revision'|'possibly_ready'|'uncertain';reply:string;next_step:string;agent_online?:boolean;math_error?:boolean};
 type CoachMessage=CoachResult&{mode:'hint'|'review'};
 function Task({exercise,topicNo,userId,initial,onSaved}:{exercise:any;topicNo:number;userId:string;initial:string;onSaved:(id:string,answer:string)=>void}){
- const [answer,setAnswer]=useState(initial),[feedback,setFeedback]=useState<any>(null);
- const [saving,setSaving]=useState(false),[saved,setSaved]=useState(false),[saveError,setSaveError]=useState('');
+ const [answer,setAnswer]=useState(initial),[feedback,setFeedback]=useState<any>(()=>initial ? checkExercise(exercise,initial) : null);
+ const [saving,setSaving]=useState(false),[saved,setSaved]=useState(Boolean(initial)),[saveError,setSaveError]=useState('');
  const [hint,setHint]=useState(''),[hintBusy,setHintBusy]=useState(false),[hintError,setHintError]=useState('');
  const lock=useRef(false),hintLock=useRef(false);
  const change=(v:string)=>{setAnswer(v);setFeedback(null);setSaved(false);setSaveError('');};
@@ -180,7 +180,8 @@ export default function TematKsiegowosci(){
      .eq('user_id',owner.current).eq('topic_no',topic);
    if(run!==serial.current)return;
    if(a.error)throw new Error('Nie udało się odczytać poprzednich odpowiedzi; zapis nowych jest wstrzymany, aby ich nie nadpisać.');
-   setAnswers(Object.fromEntries(((a.data||[]) as Answer[]).map(v=>[v.exercise_id,v.answer])));
+   const previousAnswers=Object.fromEntries(((a.data||[]) as Answer[]).map(v=>[v.exercise_id,v.answer]));
+   setAnswers(previousAnswers);
    const h=await supabase.from('ta_accounting_core_homework_v3')
      .select('response,version,submitted_at,updated_at')
      .eq('user_id',owner.current).eq('topic_no',topic).maybeSingle();
@@ -189,6 +190,13 @@ export default function TematKsiegowosci(){
    setHomework((h.data||null) as Homework);
    setHomeworkText(h.data?.response||'');homeworkTextRef.current=h.data?.response||'';
    setHomeworkReady(true);
+   const exercises=Array.isArray(r.data.material?.exercises)?r.data.material.exercises:[];
+   const firstOpen=exercises.findIndex((exercise:any)=>!checkExercise(exercise,previousAnswers[exercise.id]).correct);
+   if(exercises.length && (Object.keys(previousAnswers).length || h.data)){
+    setQuizIndex(Math.max(0,firstOpen));
+    if(firstOpen<0)setStep(homeworkSubmitted(h.data)?'summary':'homework');
+    else setStep(Object.keys(previousAnswers).length?'practice':'homework');
+   }
   }catch(e:any){if(run===serial.current)setError(e?.message||'Błąd odczytu lekcji.');}
   finally{if(run===serial.current)setBusy(false);}
  },[topic,router]);
@@ -252,30 +260,17 @@ export default function TematKsiegowosci(){
   }
   const run=serial.current,activeUser=userId;
   saveLock.current=true;setHomeworkBusy(true);
-  let notReviewed=false;
   try{
-   if(submit){
-    let currentReview=coachDraft===homeworkText.trim()&&coachMessage?.mode==='review'?coachMessage:null;
-    if(!currentReview){
-     currentReview=await askAnielka('review') as CoachMessage|null;
-     if(!currentReview)notReviewed=true;
-    }
-    if(run!==serial.current||owner.current!==activeUser)return;
-    if(currentReview?.verdict==='needs_revision'){
-     setHomeworkError('Anielka wskazała błąd lub brak w pracy. Popraw próbę i sprawdź ją ponownie przed oddaniem.');
-     return;
-    }
-   }
    const answer=await supabase.rpc('ta_accounting_core_homework_save',{
     p_topic_no:topic,p_response:homeworkText,p_submit:submit,
     p_expected_version:homeworkVersion(homework)
    });
    if(run!==serial.current||owner.current!==activeUser)return;
    if(answer.error||!answer.data||answer.data.user_id!==activeUser||answer.data.topic_no!==topic)
-    throw new Error(answer.error?.message||'Serwer nie potwierdził zapisu Twojej pracy. Zachowaj tekst przed odświeżeniem.');
+    throw answer.error||new Error('Serwer nie potwierdził zapisu Twojej pracy.');
    setHomework(answer.data as Homework);
-   const note=notReviewed?' Anielka nie mogła sprawdzić treści, dlatego porównaj wynik z przykładem i skontroluj obliczenia.':'';
-   setHomeworkMessage(submit?'Praca zapisana jako oddana do samokontroli. Nie jest to ocena ani zaliczenie kursu.'+note:
+   setHomeworkText(answer.data.response);homeworkTextRef.current=answer.data.response;
+   setHomeworkMessage(submit?'Praca oddana. Porównaj swoje obliczenia z kluczem poniżej.':
     'Szkic zapisany na Twoim koncie. '+(local.kind==='math_error'?'Uwaga: '+local.message:'Możesz poprosić Anielkę o wskazówkę.'));
   }catch(err:any){
    if(run===serial.current)setHomeworkError((err?.code==='40001'?
@@ -339,7 +334,7 @@ export default function TematKsiegowosci(){
  return <ScrollView ref={scroll} style={s.page} contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
   <View style={s.topBar}><Link href={{pathname:'/program-ksiegowosci',params:topic===null?{}:{section:String(Math.ceil(topic/10))}}} style={s.link}>← Program kursu</Link><Text style={s.small}>Temat {topic||'—'} / 100</Text></View>
   {busy&&<ActivityIndicator accessibilityLabel="Odczytywanie lekcji"/>}
-  {!!error&&<Text accessibilityRole="alert" style={s.warning}>{error}</Text>}
+  { !!error&&<View style={s.card}><Text accessibilityRole="alert" style={s.warning}>{error}</Text><Pressable accessibilityRole="button" onPress={()=>void load()} style={s.button}><Text style={s.buttonText}>Wczytaj ponownie</Text></Pressable></View>}
   {!!warning&&<Text style={s.warning}>{warning}</Text>}
   {!busy&&lesson&&!error&&<View style={s.lessonBody}>
    <View style={s.lessonHero}>
@@ -473,7 +468,7 @@ export default function TematKsiegowosci(){
        <Text style={s.buttonText}>{homeworkBusy?'Zapisywanie…':'💾 Zapisz szkic'}</Text>
       </Pressable>
       <Pressable accessibilityRole="button"
-       disabled={homeworkBusy||busy||!homeworkCanSubmit(homeworkText)||draftCheck.blocksSubmit||(currentCoachMessage?.mode==='review'&&currentCoachMessage?.verdict==='needs_revision')}
+       disabled={homeworkBusy||busy||!homeworkCanSubmit(homeworkText)||draftCheck.blocksSubmit}
        onPress={()=>void saveHomework(true)} style={[s.homeworkButton,s.homeworkButtonPrimary]}>
        <Text style={s.homeworkButtonPrimaryText}>{homeworkBusy?'Sprawdzanie…':'Oddaj pracę →'}</Text>
       </Pressable>
@@ -499,6 +494,8 @@ export default function TematKsiegowosci(){
         <Text style={s.label}>Zadanie {i+1}{h.title?' · '+h.title:''}</Text>
         {h.paragraphs.map((line,j)=><Text key={j} selectable style={s.body}>{line}</Text>)}
         {!!h.deliverable&&<Text style={s.small}>Co przygotować: {h.deliverable}</Text>}
+        {!!h.hint&&<Text style={s.small}>Wskazówka: {h.hint}</Text>}
+        {!!h.criteria&&<Text style={s.small}>Sprawdź w swojej pracy: {h.criteria}</Text>}
         {hasHomework&&!!h.answer&&<Text selectable style={s.small}>Klucz do samokontroli: {h.answer}</Text>}
        </View>)}
       </>}
@@ -552,7 +549,7 @@ export default function TematKsiegowosci(){
     </View>
     {!nextReady&&<View style={s.guideNotice}>
      <Text style={s.label}>Co zrobić, aby przejść dalej?</Text>
-     {sectionProgress?.passed!==true&&<Pressable accessibilityRole="button" onPress={()=>goStep('practice')} style={s.coachButton}><Text style={s.coachButtonText}>✍️ Wróć i popraw ćwiczenia →</Text></Pressable>}
+     {sectionProgress?.passed!==true&&<Pressable accessibilityRole="button" onPress={()=>{const missing=exercises.findIndex((e:any)=>!checkExercise(e,answers[e.id]).correct);setQuizIndex(Math.max(0,missing));goStep('practice');}} style={s.coachButton}><Text style={s.coachButtonText}>✍️ Wróć i popraw ćwiczenia →</Text></Pressable>}
      {!hasHomework&&<Pressable accessibilityRole="button" onPress={()=>goStep('homework')} style={s.coachButton}><Text style={s.coachButtonText}>🧰 Otwórz pracę domową →</Text></Pressable>}
      <Text style={s.small}>Następny temat odblokuje się po poprawnym zapisaniu wymaganych ćwiczeń i oddaniu pracy. Sama rozmowa z Anielką nie zalicza tematu.</Text>
     </View>}
