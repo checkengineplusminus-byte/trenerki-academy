@@ -295,7 +295,7 @@ export default function TematKsiegowosci(){
    setHomeworkMessage(submit?'Praca oddana. Porównaj swoje obliczenia z kluczem poniżej.':
     'Szkic zapisany na Twoim koncie. '+(local.kind==='math_error'?'Uwaga: '+local.message:'Możesz poprosić Anielkę o wskazówkę.'));
   }catch(err:any){
-   if(run===serial.current)setHomeworkError((err?.code==='40001'?
+   if(run===serial.current)setHomeworkError((['PT409','40001'].includes(err?.code)?
      'Konflikt wersji — ktoś zapisał nowszą pracę w drugim oknie. Skopiuj własny tekst przed odświeżeniem. ':
      'Nie udało się zapisać pracy. Skopiuj tekst przed odświeżeniem. ')+(err?.message||''));
   }finally{saveLock.current=false;if(run===serial.current)setHomeworkBusy(false);}

@@ -37,7 +37,7 @@ function NotePanel({userId,number}:{userId:string;number:number}){
   const snapshot=text;
   try{const r=await supabase.rpc('ta_accounting_note_save',{p_lesson:number,p_note:snapshot,p_expected_updated_at:base});
    if(r.error){
-    if(r.error.code==='40001'){
+    if(['PT409','40001'].includes(r.error.code)){
      const current=await supabase.from('ta_accounting_notes').select('note,updated_at').eq('user_id',userId).eq('lesson_no',number).maybeSingle();
      if(active.current){if(!current.error)setRemote(current.data as Note);else setLoadFailed(true);setConflict(true);setShowRemote(true);}
      throw new Error('W innym oknie zapisano nowszą notatkę. Twój szkic jest zachowany; niczego nie nadpisano.');

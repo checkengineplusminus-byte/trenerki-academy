@@ -44,7 +44,7 @@ export default function OfficialFormTrainingDraft({form,userId}:{form:Form;userI
    setVersion(data.version);setValues(fields);
    setMessage('✓ Zapisano na koncie · wersja '+data.version+'. To wyłącznie ćwiczenie, nie złożona deklaracja.');
   }catch(e:any){
-   const conflict=e?.code==='40001';
+   const conflict=['PT409','40001'].includes(e?.code);
    if(conflict)setReadError(true); // Freeze stale version until learner explicitly reloads.
    setError(conflict?
     'Zapis odrzucony — w innym oknie jest nowsza wersja. Skopiuj własne odpowiedzi przed wczytaniem nowej wersji.':
