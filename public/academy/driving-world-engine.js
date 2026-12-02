@@ -106,7 +106,14 @@ function vehicleSilhouette(length,width,van=false){
 function vegetationVariant(x,y,r,forest){
  const raw=(Math.imul(Math.round(x*10),73856093)^Math.imul(Math.round(y*10),19349663))>>>0,seed=(Math.imul(raw^(raw>>>16),0x45d9f3b)^(raw>>>8))>>>0;
  const fraction=(i)=>((Math.imul(seed^(i*2654435761),1597334677)>>>8)&65535)/65535;
- return {conifer:forest&&seed%4===0,height:r*(1.30+fraction(1)*.6),spread:r*(.74+fraction(2)*.19),tone:seed%4,lobes:Array.from({length:5},(_,i)=>({angle:i*2*Math.PI/5+fraction(i+3)*.44,size:.38+fraction(i+9)*.19}))};
+ const species=forest?["pine","spruce","birch","oak","pine","spruce"][seed%6]:["birch","oak","lime","maple"][seed%4];
+ return {species,conifer:["pine","spruce"].includes(species),height:r*(1.30+fraction(1)*.6),spread:r*(.74+fraction(2)*.19),tone:seed%4,lobes:Array.from({length:5},(_,i)=>({angle:i*2*Math.PI/5+fraction(i+3)*.44,size:.38+fraction(i+9)*.19}))};
+}
+function forestPlants(x,y,safe=()=>true){
+ const hash=(i)=>{let n=(Math.imul(x|0,73856093)^Math.imul(y|0,19349663)^Math.imul(i+1,83492791))>>>0;n=Math.imul(n^(n>>>16),0x45d9f3b)>>>0;return (n^(n>>>16))>>>0;};
+ const clearing=hash(79)%19===0,count=clearing?4:12+hash(80)%5,plants=[];
+ for(let i=0;i<count;i++){const h=hash(i),px=x+1+(h%2300)/100,py=y+1+((h>>>12)%2300)/100,r=2.6+((h>>>23)%20)/10;if(safe(px,py,r))plants.push([px,py,r]);}
+ return plants;
 }
 function cameraView(x,y,a,w,h,z,oblique=true){
  const f=Math.cos(a),s=Math.sin(a),tilt=oblique?.70:1,depth=oblique?.0018:0;
@@ -271,10 +278,10 @@ function worldEngine(){
  const R=rules(),F=journey(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
  const SIZE=100000,WORLD_VERSION=3;
  const roads=[],nodes=[],stations=[],crossings=[],signs=[],hazards=[],keys=new Map(),raw=[];
- const towns=[],roundabouts=[],parkingAreas=[],urbanSites=[],parkedCars=[],villages=[],bypasses=[],fastCorridors=[],bridgeSpans=[];const townNames=["Brzeziny","Nowe Łąki","Wierzbica","Sosnowe Pole","Różanów","Zielone Wzgórza","Dębowy Las","Jasny Brzeg","Kalinów","Zacisze","Kamienne Łąki","Borki"];
+ const towns=[],roundabouts=[],parkingAreas=[],urbanSites=[],parkedCars=[],villages=[],districts=[],frontages=[],bypasses=[],fastCorridors=[],bridgeSpans=[];const townNames=["Brzeziny","Nowe Łąki","Wierzbica","Sosnowe Pole","Różanów","Zielone Wzgórza","Dębowy Las","Jasny Brzeg","Kalinów","Zacisze","Kamienne Łąki","Borki"];
  let ti=0;for(const y of [22000,50000,78000])for(const x of [14000,38000,62000,86000])towns.push({id:ti,name:townNames[ti++],x,y,left:x-1000,right:x+1000,top:y-600,bottom:y+600});
  const villageAt=(x,y)=>villages.find(t=>x>=t.left&&x<=t.right&&y>=t.top&&y<=t.bottom)||null;
- const townAt=(x,y)=>towns.find(t=>x>=t.left&&x<=t.right&&y>=t.top&&y<=t.bottom)||villageAt(x,y);
+ const townAt=(x,y)=>towns.find(t=>x>=t.left&&x<=t.right&&y>=t.top&&y<=t.bottom)||districts.find(t=>x>=t.left&&x<=t.right&&y>=t.top&&y<=t.bottom)?.place||villageAt(x,y);
  const rivers=[
   {id:0,name:"Rzeka Brzeźna",width:76,points:[[28000,0],[29200,12000],[27000,23000],[30600,34000],[28600,47000],[31200,60000],[28500,75000],[31000,87000],[29500,SIZE]]},
   {id:1,name:"Rzeka Srebrna",width:102,points:[[50800,0],[49500,14000],[52500,28000],[50200,43000],[53100,57000],[51000,71000],[54400,85000],[51500,SIZE]]}
@@ -667,6 +674,95 @@ function worldEngine(){
   if(site?.entrance&&r.name.startsWith("Dojazd"))site.entrance=[p.join.x,p.join.y];
   if(site?.exit&&r.name.startsWith("Wyjazd"))site.exit=[p.join.x,p.join.y];
  }
+ // Individual outskirts: the existing connected centre remains usable, but each
+ // settlement now has its own street shape, parcels and route choices.
+ const settlementLayouts=[
+  [[0,0],[180,-100],[440,-100],[660,80],[700,330],[520,500],[180,530],[0,580]],
+  [[0,0],[220,0],[420,140],[620,140],[820,340],[820,550],[300,580],[0,580]],
+  [[0,0],[160,-80],[380,60],[500,260],[380,440],[160,580],[0,580]],
+  [[0,0],[300,-50],[620,0],[860,180],[620,360],[350,420],[200,580],[0,580]],
+  [[0,0],[180,130],[400,160],[680,80],[840,240],[640,460],[300,500],[0,580]],
+  [[0,0],[340,0],[550,180],[800,180],[960,350],[800,550],[350,580],[0,580]],
+  [[0,0],[160,-100],[400,-40],[580,140],[540,380],[780,480],[400,600],[0,580]],
+  [[0,0],[240,100],[540,0],[780,100],[860,350],[600,550],[200,450],[0,580]],
+  [[0,0],[300,-80],[650,-80],[920,130],[740,380],[480,380],[300,580],[0,580]],
+  [[0,0],[180,60],[460,60],[680,240],[460,420],[680,540],[280,620],[0,580]],
+  [[0,0],[220,-80],[480,0],[700,200],[900,420],[620,600],[260,520],[0,580]],
+  [[0,0],[300,40],[520,-60],[820,80],[1000,300],[800,500],[440,620],[0,580]]
+ ];
+ const districtStyles=["Stare Przedmieście","Ogrody","Podlesie","Rzemieślnicza","Zacisze","Nowe Osiedle","Wzgórze","Sady","Dolina","Zagórze","Łąki","Zielone Przedmieście"];
+ const newStreets=[];
+ function street(name,points,opts={}){const path=authoredPath++;let start=0;for(let i=1;i<points.length;i++){const len=Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]);newStreets.push({name,a:points[i-1],b:points[i],o:opts,path,start,len});start+=len;}}
+ for(const t of towns){
+  const x=t.x+1950,y=t.y+470,shape=settlementLayouts[t.id],pt=p=>[x+p[0],y+p[1]],label=districtStyles[t.id]+" · "+t.name;
+  districts.push({id:districts.length,kind:"town",name:label,left:x-10,right:x+1050,top:y-130,bottom:y+650,place:t});
+  const opts={district:t.id,settlement:true,width:[6.5,6,5.5][t.id%3],limit:30,surface:t.id%4===0?"cobblestone":"asphalt"};
+  const path=[[t.x+1750,y],...shape.map(pt),[t.x+1750,t.y+1050]];
+  street("ul. "+districtStyles[t.id],path,opts);
+  // Different chord locations produce staggered T junctions and unequal blocks.
+  const ai=1+t.id%2,bi=5+t.id%2,a=shape[ai],b=shape[bi],bend=[Math.max(a[0],b[0])+120+(t.id%3)*55,(a[1]+b[1])/2];
+  street("ul. "+["Kasztanowa","Brukowa","Leśna","Warsztatowa"][t.id%4],[pt(a),pt(bend),pt(b)],{...opts,width:5.2,limit:20,surface:t.id%2?"asphalt":"cobblestone"});
+ }
+ for(const v of villages){
+  const [x,y]=v.anchor,sy=v.sign,shape=settlementLayouts[(v.id+5)%12],pt=p=>[x+650+p[0]*.72,y+sy*(180+p[1]*.57)],label="Kolonia · "+v.name;
+  const pts=[[x+510,y+sy*180],...shape.map(pt),[x+510,y+sy*520]];
+  street("Droga zagrodowa · "+v.name,pts,{village:v.id,settlement:true,width:5,limit:30,surface:v.id%3===0?"gravel":"asphalt"});
+  // A second exit makes a genuine through village, not an isolated rectangle.
+  const exit=pt(shape[3]);street("Droga do pól · "+v.name,[exit,[x+1630,y+sy*230],[x+1770,y]],{village:v.id,settlement:true,width:4.5,limit:30,surface:"gravel"});
+  districts.push({id:districts.length,kind:"village",name:label,left:x+600,right:x+1500,top:Math.min(y+sy*90,y+sy*600),bottom:Math.max(y+sy*90,y+sy*600),place:v});
+ }
+ // Round only uninterrupted bends. Shared junction endpoints remain exact;
+ // chord streets and village exits must not be detached by smoothing a corner.
+ const junctionCounts=new Map(),pointKey=p=>p.map(v=>v.toFixed(4)).join(":");
+ for(const s of newStreets)for(const p of [s.a,s.b])junctionCounts.set(pointKey(p),(junctionCounts.get(pointKey(p))||0)+1);
+ const paths=new Map();for(const s of newStreets){if(!paths.has(s.path))paths.set(s.path,[]);paths.get(s.path).push(s);}
+ newStreets.length=0;
+ for(const rows of paths.values()){
+  const points=[rows[0].a,...rows.map(s=>s.b)],rounded=[points[0]];
+  for(let i=1;i<points.length-1;i++){
+   const a=points[i-1],b=points[i],c=points[i+1],la=Math.hypot(b[0]-a[0],b[1]-a[1]),lb=Math.hypot(c[0]-b[0],c[1]-b[1]),delta=Math.abs(ang(Math.atan2(c[1]-b[1],c[0]-b[0])-Math.atan2(b[1]-a[1],b[0]-a[0])));
+   if(junctionCounts.get(pointKey(b))!==2||delta<.06||delta>2.3){rounded.push(b);continue;}
+   const trim=Math.min(24,la*.23,lb*.23),p=[b[0]-(b[0]-a[0])*trim/la,b[1]-(b[1]-a[1])*trim/la],q=[b[0]+(c[0]-b[0])*trim/lb,b[1]+(c[1]-b[1])*trim/lb];rounded.push(p);
+   for(let j=1;j<=6;j++){const u=j/6,k=1-u;rounded.push([k*k*p[0]+2*k*u*b[0]+u*u*q[0],k*k*p[1]+2*k*u*b[1]+u*u*q[1]]);}
+  }
+  rounded.push(points.at(-1));street(rows[0].name,rounded,rows[0].o);
+ }
+ // Intersections split the original edge in place; all established road IDs
+ // stay stable. Saved targets on a split edge retain their original chainage.
+ const settlementSplits=new Map(),all=roads.map(r=>({a:[r.A.x,r.A.y],b:[r.B.x,r.B.y],r})).concat(newStreets),extraCuts=all.map(()=>[0,1]);
+ const oldCount=roads.length;
+ for(let i=oldCount;i<all.length;i++)for(let j=0;j<i;j++){
+  const a=all[i],b=all[j];if(Math.max(a.a[0],a.b[0])+1<Math.min(b.a[0],b.b[0])||Math.min(a.a[0],a.b[0])-1>Math.max(b.a[0],b.b[0])||Math.max(a.a[1],a.b[1])+1<Math.min(b.a[1],b.b[1])||Math.min(a.a[1],a.b[1])-1>Math.max(b.a[1],b.b[1]))continue;
+  const rx=a.b[0]-a.a[0],ry=a.b[1]-a.a[1],sx=b.b[0]-b.a[0],sy=b.b[1]-b.a[1],qx=b.a[0]-a.a[0],qy=b.a[1]-a.a[1],den=rx*sy-ry*sx;
+  if(Math.abs(den)<1e-7)continue;const t=(qx*sy-qy*sx)/den,u=(qx*ry-qy*rx)/den;
+  if(t>=-1e-7&&t<=1+1e-7&&u>=-1e-7&&u<=1+1e-7){extraCuts[i].push(clamp(t,0,1));extraCuts[j].push(clamp(u,0,1));}
+ }
+ for(const [i,s] of all.entries()){
+  const ts=[...new Set(extraCuts[i].map(t=>Math.round(t*1e9)/1e9))].sort((a,b)=>a-b);if(s.r&&ts.length===2)continue;
+  const old=s.r?{...s.r}:null,pieces=[];if(old)for(const n of [old.A,old.B])n.edges=n.edges.filter(r=>r!==s.r);
+  for(let j=1;j<ts.length;j++){
+   const start=ts[j-1],end=ts[j],A=node(s.a[0]+(s.b[0]-s.a[0])*start,s.a[1]+(s.b[1]-s.a[1])*start),B=node(s.a[0]+(s.b[0]-s.a[0])*end,s.a[1]+(s.b[1]-s.a[1])*end),dx=B.x-A.x,dy=B.y-A.y,len=Math.hypot(dx,dy);if(len<.1)continue;
+   const o=s.o,chain=old?.chain?{...old.chain,start:old.chain.start+(old.chain.end-old.chain.start)*start,end:old.chain.start+(old.chain.end-old.chain.start)*end}:null;
+   const r=old?(j===1?s.r:{...old,id:roads.length}):{id:roads.length,width:o.width*1.2,name:s.name,tag:{highway:o.surface==="gravel"?"unclassified":"residential",training_zone:"urban",maxspeed:String(o.limit),surface:o.surface},urban:true,oneway:false,motorway:false,expressway:false,ramp:false,station:false,feature:o,chain:{key:"settlement-"+s.path,ref:null,kind:"local",start:s.start+s.len*start,end:s.start+s.len*end}};
+   Object.assign(r,{A,B,dx:dx/len,dy:dy/len,len,a:Math.atan2(dy,dx),...(old?{chain}:{} )});if(!old||j>1)roads.push(r);A.edges.push(r);B.edges.push(r);pieces.push({r,start:start*(old?.len||len),end:end*(old?.len||len)});
+  }
+  if(old)settlementSplits.set(old.id,{old,pieces});
+ }
+ // Frontage buildings follow the new roads, with a real setback. Rectangular
+ // plots are rejected if any building corner intersects another carriageway.
+ const newRoads=roads.filter(r=>r.feature.settlement);
+ for(const r of newRoads){
+  if(r.len<60)continue;
+  for(let d=32;d<r.len-24;d+=55+(r.id%3)*13)for(const side of [-1,1]){
+   const q=lane(r,1,d,side*(r.width/2+23)),w=12+r.id%4,h=10+r.id%3,x=q.x-w/2,y=q.y-h/2;
+   if(roads.some(o=>Math.min(o.A.x,o.B.x)<x+w+5&&Math.max(o.A.x,o.B.x)>x-5&&Math.min(o.A.y,o.B.y)<y+h+5&&Math.max(o.A.y,o.B.y)>y-5&&[[x,y],[x+w,y],[x,y+h],[x+w,y+h],[q.x,q.y]].some(([px,py])=>projection(o,px,py).dist<o.width/2+6)))continue;
+   if(riverAt(q.x,q.y)||lakes.some(p=>inside(p,q.x,q.y)))continue;
+   const rural=Number.isInteger(r.feature.village),site=newSite(rural?"farmstead":"home",rural?"Zagroda":"Dom",rural?"ZAGRODA":"DOM","",rural?"#b2bd85":"#a9b792",x-6,y-6,w+12,h+12,[q.x,q.y]);
+   urbanSites.pop();site.id="frontage-"+frontages.length;site.scenery=true;frontages.push(site);
+   building(site,x,y,w,h,4+(r.id%3),["#e4d3b8","#cfb6a1","#c9d2c0","#d1c8b8"][r.id%4],["#9c6650","#686f6e","#876e53"][r.id%3]);site.courts.push({x:x-3,y:y+h+1,w:w+6,h:3,kind:"garden"});
+  }
+ }
+ for(const r of roads){if(r.urban&&!r.oneway&&!r.station&&!r.feature.parking&&!r.feature.settlement&&r.name.startsWith("ul. ")&&!r.feature.narrow){const t=towns.find(t=>Math.abs((r.A.x+r.B.x)/2-t.x)<=1000&&Math.abs((r.A.y+r.B.y)/2-t.y)<=600);if(t&&["ul. Kwiatowa","ul. Parkowa","ul. Lipowa","ul. Słoneczna"].includes(r.name)){r.width=6.4+(t.id%4)*.45;r.feature={...r.feature,width:r.width/1.2};r.tag.surface=(t.id+r.name.length)%4===0?"cobblestone":"asphalt";}}}
  for(const r of roads)if(Number.isInteger(r.feature.practicePad))practicePads[r.feature.practicePad].road=r.id;
  for(const n of nodes){if(n.edges.some(r=>r.feature.roundabout)){n.type="roundabout";continue;}if(n.edges.filter(r=>!r.station&&!r.motorway&&!r.expressway&&!r.ramp&&!r.feature.parking&&!r.feature.deadend&&!r.feature.works).length>=3){const k=(Math.round(n.x/200)+Math.round(n.y/200))%4;n.type=urban(n.x,n.y)?(k===0?"light":k===1?"stop":k===2?"yield":"equal"):"yield";}}
  // Authored crest zones on separate woodland routes. P-4 is stored in
@@ -701,7 +797,7 @@ function worldEngine(){
  }
  const roadsNear=(x,y,d=180)=>around(roadCells,x,y,d);
  const urbanSiteCells=new Map(),parkedCells=new Map();
- for(const s of urbanSites)indexItem(urbanSiteCells,s,boundsKeys(s.x,s.y,s.x+s.w,s.y+s.h,CELL));
+ for(const s of [...urbanSites,...frontages])indexItem(urbanSiteCells,s,boundsKeys(s.x,s.y,s.x+s.w,s.y+s.h,CELL));
  for(const p of parkedCars)indexItem(parkedCells,p,[Math.floor(p.x/CELL)+":"+Math.floor(p.y/CELL)]);
  const urbanSitesNear=(x,y,d=180)=>around(urbanSiteCells,x,y,d).filter(s=>s.x<=x+d&&s.x+s.w>=x-d&&s.y<=y+d&&s.y+s.h>=y-d);
  const urbanParcelAt=(x,y,pad=0)=>urbanSitesNear(x,y,pad)[0]||null;
@@ -763,7 +859,7 @@ function worldEngine(){
  }
  // Distinct animal encounters on existing roads; preserve original hazard IDs.
  const animalKinds=["deer","moose","boar","roe"];
- const animalSpeed={deer:6,moose:4.3,boar:3.1,roe:5.5,cow:1.1,sheep:1.6};
+ const animalSpeed={deer:6,moose:4.3,boar:3.1,roe:5.5,cow:1.1,sheep:1.6,cat:4.2,dog:3.4};
  function animalSite(r,d,species,domestic=false){
   const id=hazards.length,p=lane(r,1,d,0),code=domestic?"A-18a":"A-18b";
   hazards.push({id,type:"wildlife",r,d,...p,species,domestic,phase:(r.id*17+id*11)%97,period:83+id%5*13});
@@ -905,6 +1001,17 @@ function worldEngine(){
  function railCorridor(x,y){return tramLines.some(l=>Math.abs(x-l.x)<10&&y>=l.y0-8&&y<=l.y1+8);}
  // Separate footways and cycle tracks use the same metre coordinates as the actors.
  // PoRD art. 11 and 33: footway first, otherwise left shoulder; designated cycle track.
+ // Pedestrianised centre blocks break the repeated four-way traffic grid.
+ // Keep every frontage reachable around the block and leave bus/tram routes open.
+ const pedestrianStreets=[],transitRoads=new Set(busRoutes.flatMap(b=>b.legs.map(l=>l.road)));
+ for(const t of towns){
+  const eligible=roads.filter(r=>r.urban&&r.name.startsWith("ul. ")&&!r.oneway&&!r.feature.parking&&!r.feature.closed&&!r.feature.settlement&&!r.feature.school&&!r.feature.bump&&!r.feature.bridge&&!r.feature.narrow&&!r.feature.underpass&&r.len>=70&&r.len<=200&&Math.abs((r.A.x+r.B.x)/2-t.x)<850&&Math.abs((r.A.y+r.B.y)/2-t.y)<500&&!transitRoads.has(r.id)&&!crossings.some(c=>c.r===r)&&!tramCrossings.some(c=>c.road===r.id));
+  for(let i=0;i<Math.min(1+t.id%3,eligible.length);i++){
+   const r=eligible[(t.id*7+i*11)%eligible.length];if(r.feature.pedestrian)continue;
+   r.feature={...r.feature,closed:true,pedestrian:true};r.tag={...r.tag,access:"no",highway:"pedestrian"};pedestrianStreets.push(r);
+   for(const dir of [1,-1])addSign(r,dir,Math.min(5,r.len*.1),"B-1");
+  }
+ }
  const roadsideBusRoads=new Set(busStops.map(s=>s.road));
  const roadsideProfiles=new Map();
  for(const r of roads){
@@ -1160,7 +1267,7 @@ function worldEngine(){
  // The 12 revised bypasses retain their IDs and endpoints at junctions.
  // Migrate legacy saved coordinates once, preserving lane offset, heading and
  // fractional distance on the corresponding changed segment.
- const ROAD_GEOMETRY_REVISION=2,legacyBypass=new Map();
+ const ROAD_GEOMETRY_REVISION=3,legacyBypass=new Map();
  for(const town of towns){
   const points=previousRingLayout.flatMap((p,i)=>i?p.slice(1):p).map(([x,y])=>({x:town.x+x,y:town.y+y}));
   const list=roads.filter(r=>r.feature.bypassTown===town.id);
@@ -1190,8 +1297,10 @@ function worldEngine(){
    return {...value,...q,a:ang(value.a+r.a-old.a)};
   }
   const state={...pose(saved)};
+  if(revision<3){const here=locate(state.x,state.y,state.a);if(here?.r.feature.pedestrian){const candidates=roadsNear(state.x,state.y,230).filter(r=>!r.feature.closed&&!r.oneway&&!r.feature.parking&&r.urban).map(r=>({r,p:projection(r,state.x,state.y)})).sort((a,b)=>a.p.dist-b.p.dist);if(candidates.length){const {r,p}=candidates[0],dir=Math.cos(state.a-r.a)>=0?1:-1,q=lane(r,dir,dir===1?p.u:r.len-p.u);Object.assign(state,q,{a:direct(r,dir).a,v:0});}}}
+
   if(saved.mission?.target){
-   const target=saved.mission.target,old=legacyAccess.get(target.road)||(revision<1||revision==null?legacyBypass.get(target.road):null),split=streetSplits.get(target.road);
+   const target=saved.mission.target,old=legacyAccess.get(target.road)||(revision<1||revision==null?legacyBypass.get(target.road):null),split=revision<3?settlementSplits.get(target.road)||streetSplits.get(target.road):streetSplits.get(target.road);
    if(split&&Number.isFinite(target.u)){
     const piece=split.pieces.find(p=>target.u<=p.end+.0001)||split.pieces.at(-1),u=clamp(target.u-piece.start,0,piece.r.len);
     state.mission={...saved.mission,target:{...target,road:piece.r.id,u,...lane(piece.r,1,u,0)}};
@@ -1279,6 +1388,10 @@ function worldEngine(){
   for(let i=signs.length-1;i>=0;i--)if(signs[i].placementException)signs.splice(i,1);
  }
  signPlacement();
+ for(const v of villages){
+  const r=roads.find(r=>r.feature.village===v.id&&r.name.startsWith("ul. Wiejska")&&r.len>100);if(!r)continue;
+  const d=r.len*.43,p=lane(r,1,d,0);hazards.push({id:hazards.length,type:"pet",r,d,...p,species:v.id%2?"dog":"cat",domestic:true,phase:v.id*31,period:137+v.id*7});
+ }
  const signCells=new Map(),crossCells=new Map(),hazardCells=new Map();
  for(const [arr,map] of [[signs,signCells],[crossings,crossCells],[hazards,hazardCells]])for(const item of arr)indexItem(map,item,[Math.floor(item.x/CELL)+":"+Math.floor(item.y/CELL)]);
  const signsNear=(x,y,d)=>around(signCells,x,y,d),hazardsNear=(x,y,d)=>around(hazardCells,x,y,d);
@@ -1562,6 +1675,36 @@ function worldEngine(){
  // Original exam-style training questions, not a representation of the official live question catalogue.
  // Sources: gov.pl/web/infrastruktura/prawo-jazdy; ELI DU/2023/2659 Annex 1;
  // ELI DU/2024/1251 (PoRD). Training five-question sets, not the state examination.
+ // Review 2026-12-02: specify priority/signal context; do not teach that a
+ // green light or a turn signal grants unconditional priority. Preserve IDs.
+ roadQuizBank[3]=["Dojeżdżasz do B-20 i linii bezwzględnego zatrzymania P-12. Co robisz?","Zatrzymuję pojazd przed linią i ustępuję pierwszeństwa pojazdom na drodze z pierwszeństwem.","Zwalniam i jadę dalej, jeśli nie dostrzegam innego pojazdu.","Zatrzymuję się dopiero na środku skrzyżowania, aby poprawić widoczność.","§21 ust. 1–2; §89 ust. 1"];
+ roadQuizBank[5][0]="Pieszy idzie poboczem poza obszarem zabudowanym po zmierzchu; nie korzysta z drogi dla pieszych ani drogi dla rowerów. Czego wymaga przepis?";
+ roadQuizBank[7][0]="Jedziesz samochodem do przejścia, na którym ruch nie jest kierowany. Pieszy wchodzi na to przejście. Jak postępujesz?";
+ roadQuizBank[10][0]="Na skrzyżowaniu równorzędnym bez sygnalizacji jedziesz prosto; z prawej nadjeżdża samochód. Nie ma pojazdu uprzywilejowanego. Komu ustępujesz?";
+ roadQuizBank[10][2]="Samochód z prawej powinien ustąpić, bo jedziesz prosto.";roadQuizBank[10][3]="Pierwszeństwo ma samochód jadący drogą o szerszej jezdni.";
+ roadQuizBank[11]=["Na skrzyżowaniu równorzędnym bez sygnalizacji skręcasz w lewo. Z przeciwka samochód jedzie prosto. Który z was ma pierwszeństwo?","Samochód jadący prosto.","Twój samochód, jeśli wcześniej włączyłeś kierunkowskaz.","Twój samochód, jeśli wcześniej dojechałeś do skrzyżowania.","art. 25 ust. 1 PoRD"];
+ roadQuizBank.push(
+ ["Wyjeżdżasz z posesji na drogę publiczną. Z lewej nadjeżdża samochód. Czy musisz mu ustąpić?","Tak, włączając się do ruchu ustępuję innemu uczestnikowi ruchu.","Nie, ponieważ pojazd nadjeżdża z lewej strony.","Tylko wtedy, gdy na wyjeździe stoi znak A-7.","art. 17 ust. 1–2 PoRD"],
+ ["Na skrzyżowaniu niekierowanym skręcasz w prawo. Pieszy przechodzi przez jezdnię drogi, w którą wjeżdżasz, poza wyznaczonym przejściem. Co robisz?","Ustępuję mu pierwszeństwa.","Mam pierwszeństwo, bo pieszy nie idzie po pasach.","Ustępuję tylko wtedy, gdy stoi tam znak D-6.","art. 26 ust. 2 PoRD"],
+ ["Samochód przed Tobą zatrzymał się przed przejściem niekierowanym, aby przepuścić pieszego. Czy możesz go ominąć?","Nie.","Tak, jeśli są dwa pasy ruchu w Twoim kierunku.","Tak, jeżeli omijanie wykonasz z małą prędkością.","art. 26 ust. 3 pkt 2 PoRD"],
+ ["Masz zielone S-1 i skręcasz w lewo. Z przeciwka na zielonym S-1 jedzie prosto samochód. Czy zielone zwalnia Cię z ustąpienia mu?","Nie, muszę mu ustąpić.","Tak, zielone daje mi bezwzględne pierwszeństwo.","Tak, jeśli mój kierunkowskaz działał przez pięć sekund.","art. 25 ust. 1 PoRD; §95"],
+ ["Zbliżasz się do ronda oznaczonego C-12 i A-7. Po obwiedni nadjeżdża samochód. Co robisz?","Czekam, jeżeli mój wjazd zmusiłby go do zmiany prędkości lub toru jazdy.","Wjeżdżam, ponieważ nadjeżdżam z jego prawej strony.","Mam pierwszeństwo po włączeniu kierunkowskazu.","§36 ust. 2; definicja ustąpienia pierwszeństwa PoRD"],
+ ["Przed zmianą pasa włączasz kierunkowskaz, ale na docelowym pasie jedzie inny samochód. Czy sygnał daje Ci pierwszeństwo?","Nie, muszę ustąpić pojazdowi jadącemu po tym pasie.","Tak, jeśli sygnalizuję wystarczająco długo.","Tak, jeśli jadę szybciej od niego.","art. 22 ust. 4–5 PoRD"],
+ ["Na mokrej drodze jedziesz za samochodem. Co robisz z odstępem?","Zwiększam go odpowiednio do przyczepności, prędkości i widoczności.","Zmniejszam, aby inni nie wjeżdżali między pojazdy.","Pozostawiam zawsze taką samą liczbę metrów jak na suchej drodze.","art. 19 ust. 1–2 PoRD"],
+ ["Znak A-18b ostrzega o dzikich zwierzętach. Sarna stoi przy skraju lasu obok jezdni. Co jest właściwe?","Zmniejszyć prędkość stosownie do zagrożenia i przygotować się do zatrzymania.","Jechać bez zmiany prędkości, dopóki zwierzę nie znajdzie się na pasie.","Zjechać na przeciwny pas bez sprawdzenia sytuacji.","art. 3 i 19 PoRD; §9"],
+ ["Na jezdnię wbiega kot. Które zachowanie ogranicza zagrożenie?","Hamowanie z kontrolą toru; omijanie tylko wtedy, gdy można je wykonać bezpiecznie.","Gwałtowny skręt na przeciwny pas bez obserwacji.","Przyspieszenie, aby zdążyć przed zwierzęciem.","art. 3 i 19 PoRD — bezpieczna reakcja na zagrożenie"],
+ ["Dojeżdżasz do przejazdu kolejowego; za torami nie ma miejsca na cały Twój samochód. Czy możesz wjechać przy podniesionych zaporach?","Nie, muszę zaczekać przed przejazdem.","Tak, jeśli nie widzę pociągu.","Tak, jeżeli kolejka zazwyczaj szybko rusza.","art. 28 ust. 3 pkt 2 PoRD"],
+ ["Na drodze ekspresowej przejechałeś właściwy zjazd. Czy możesz cofnąć do niego poboczem?","Nie, jadę do kolejnego dozwolonego zjazdu.","Tak, po włączeniu świateł awaryjnych.","Tak, jeżeli cofanie odbywa się poza pasem ruchu.","art. 23 ust. 2 PoRD"],
+ ["W obszarze zabudowanym autobus na oznaczonym przystanku sygnalizuje zamiar wyjazdu na jezdnię. Jak reagujesz?","Zmniejszam prędkość, a w razie potrzeby zatrzymuję się, aby umożliwić mu wyjazd.","Zawsze przyspieszam, aby minąć go przed wyjazdem.","Nie mam żadnego obowiązku, bo autobus stoi.","art. 18 ust. 1 PoRD"],
+ ["Na skrzyżowaniu równorzędnym bez sygnalizacji tramwaj nadjeżdża z lewej. Nie jest pojazdem uprzywilejowanym. Czy jako kierowca samochodu ustępujesz?","Tak, pojazd szynowy ma w tej sytuacji pierwszeństwo.","Nie, tramwaj musi ustąpić pojazdowi z prawej.","Tylko wtedy, gdy tramwaj skręca w prawo.","art. 25 ust. 2 PoRD"],
+ ["Pieszy znajduje się już na przejściu przed nadjeżdżającym tramwajem. Czy motorniczy musi mu ustąpić?","Tak.","Nie, tramwaj ma zawsze pierwszeństwo przed pieszym.","Tylko na przejściu ze światłami.","art. 26 ust. 1a PoRD"],
+ ["Podczas cofania nie możesz dostatecznie obserwować przestrzeni za pojazdem. Co robisz?","Zapewniam sobie pomoc innej osoby.","Cofam na podstawie samych wskazań obrotomierza.","Używam klaksonu zamiast zapewnienia widoczności.","art. 23 ust. 1 pkt 3 PoRD"],
+ ["Jadący za Tobą samochód rozpoczął wyprzedzanie. Czy wolno Ci zwiększyć prędkość?","Nie.","Tak, jeśli nie przekroczę limitu.","Tak, jeśli manewr zaczęto bez kierunkowskazu.","art. 24 ust. 6 PoRD"],
+ ["Na drodze dwukierunkowej widzisz linię podwójną ciągłą P-4. Czy wolno ją przekroczyć, aby wyprzedzić wolno jadący pojazd?","Nie.","Tak, jeśli nie nadjeżdża nic z przeciwka.","Tak, jeżeli wyprzedzany pojazd jedzie poniżej 20 km/h.","§86 ust. 5"],
+ ["Zbliżasz się do niekierowanego przejazdu dla rowerów. Rowerzysta znajduje się już na przejeździe. Co robisz?","Zachowuję szczególną ostrożność i ustępuję mu pierwszeństwa.","Mam pierwszeństwo, jeśli jadę prosto.","Ustępuję wyłącznie, jeśli rowerzysta zsiądzie z roweru.","art. 27 ust. 1 PoRD"],
+ ["Jest mgła, a na drodze mogą pojawić się przeszkody. Czy sam limit ze znaku wystarcza do ustalenia bezpiecznej prędkości?","Nie, muszę uwzględnić również widoczność i pozostałe warunki.","Tak, jeżeli mam włączone światła mijania.","Tak, jeśli droga jest mi znana.","art. 19 ust. 1 i art. 30 PoRD"],
+ ["Masz pierwszeństwo, ale widzisz, że drugi kierowca nie ustępuje i grozi zderzenie. Jak reagujesz?","Podejmuję możliwe bezpieczne działania, aby uniknąć zagrożenia.","Kontynuuję bez reakcji, ponieważ mam pierwszeństwo.","Przyspieszam, aby zmusić go do zatrzymania.","art. 3 i 4 PoRD"]
+ );
  const practiceExamBank=[["Przed ruszeniem widzisz przez szybę parę wodną ograniczającą widoczność. Co należy zrobić?","Usunąć zaparowanie przed rozpoczęciem jazdy.","Ruszając, patrzeć przez uchyloną szybę.","Włączyć światła awaryjne i jechać.","art. 66 PoRD"],["Podczas sprawdzenia pojazdu wykrywasz wyciek płynu hamulcowego. Co robisz?","Nie rozpoczynam jazdy; usuwam usterkę.","Uzupełniam płyn i jadę bez sprawdzenia.","Jadę, używając wyłącznie hamulca postojowego.","art. 66 PoRD"],["Na oponie widoczna jest wypukłość ściany bocznej. Czy jest bezpieczna?","Nie, wymaga sprawdzenia i wymiany uszkodzonej opony.","Tak, jeśli bieżnik jest głęboki.","Tak, jeżeli pojazd jedzie wolno.","art. 66 PoRD"],["Kiedy najlepiej mierzyć ciśnienie w oponach zgodnie z zaleceniem producenta?","Gdy opony są zimne.","Bezpośrednio po długim szybkim przejeździe.","Tylko po deszczu.","Bezpieczne przygotowanie pojazdu"],["Co oznacza świecąca podczas pracy silnika czerwona kontrolka ciśnienia oleju?","Możliwy brak właściwego smarowania; zatrzymaj bezpiecznie silnik.","Włączono światła drogowe.","Zbiornik paliwa jest pełny.","Bezpieczne przygotowanie pojazdu"],["Jak sprawdzić poziom oleju, jeśli silnik ma bagnet pomiarowy?","Na równym podłożu, według instrukcji producenta, odczytać poziom między oznaczeniami.","Przy pracującym silniku w czasie jazdy.","Na podstawie koloru płynu spryskiwaczy.","Zał. 1, tabela 2 — przygotowanie do jazdy"],["Czy należy odkręcać korek układu chłodzenia, gdy silnik jest gorący?","Nie, grozi to poparzeniem.","Tak, zawsze przed ruszeniem.","Tak, o ile silnik pracuje.","Zał. 1, tabela 2 — przygotowanie do jazdy"],["Czym grozi brak płynu do spryskiwaczy przy zabrudzonej szybie?","Pogorszeniem widoczności.","Zwiększeniem przyczepności.","Samoczynnym włączeniem hamulca.","Zał. 1, tabela 2 — przygotowanie do jazdy"],["Jak ustawić lusterko boczne przed jazdą pojazdem z lusterkami?","Tak, by widzieć odpowiedni obszar za pojazdem oraz niewielką część jego boku.","Tak, by widzieć wyłącznie własną twarz.","Tak, by widzieć wyłącznie niebo.","Zał. 1, tabela 2 — przygotowanie do jazdy"],["Na stanowisku egzaminacyjnym zauważasz osobę za pojazdem przed cofaniem. Co robisz?","Czekam, aż cofanie będzie bezpieczne.","Cofam, jeśli osoba mnie widzi.","Cofam, używając klaksonu zamiast obserwacji.","art. 23 ust. 1 pkt 3 PoRD"],["Co należy zrobić, jeśli widoczność podczas cofania jest niewystarczająca?","Zapewnić sobie pomoc innej osoby.","Cofać szybciej.","Wyłączyć wszystkie światła.","art. 23 ust. 1 pkt 3 PoRD"],["Przy wyjeżdżaniu z placu na drogę publiczną komu ustępujesz pierwszeństwa?","Wszystkim uczestnikom ruchu, których tor jazdy przecinasz lub na których wpływasz.","Wyłącznie ciężarówkom.","Tylko samochodom nadjeżdżającym z prawej.","art. 17 PoRD"],["Pojazd stoi na wzniesieniu. Jak należy ruszyć?","Kontrolować ruszanie, nie dopuszczając do niebezpiecznego stoczenia.","Zwolnić wszystkie hamulce przed przygotowaniem napędu.","Stoczyć się do tyłu, aby nabrać prędkości.","Zał. 1 — ruszanie na wzniesieniu"],["Co należy zrobić z pasem bezpieczeństwa, jeżeli pojazd jest w niego wyposażony?","Zapiąć przed rozpoczęciem jazdy, o ile nie zachodzi ustawowy wyjątek.","Zapiąć dopiero na drodze szybkiego ruchu.","Trzymać go luźno w ręku.","art. 39 PoRD"],["Jak ustawiasz zagłówek w pojeździe, który go posiada?","Blisko głowy, na odpowiedniej wysokości.","Jak najniżej, niezależnie od wzrostu.","Całkowicie odsunięty od głowy.","Zał. 1, tabela 2"],["Jak sprawdzić światła hamowania STOP przed jazdą?","Uruchomić hamulec i sprawdzić działanie świateł, np. z pomocą drugiej osoby.","Włączyć wyłącznie światła drogowe.","Sprawdzić tylko kierunkowskazy.","Zał. 1, tabela 2"],["Czy światła awaryjne zastępują kierunkowskaz przy zwykłym skręcie?","Nie.","Tak, zawsze na placu.","Tak, po zmierzchu.","art. 22 ust. 5 PoRD"],["Na placu wykonujesz manewr, a pachołek znalazł się blisko boku pojazdu. Co jest właściwe?","Zwolnić lub zatrzymać się i ocenić położenie pojazdu.","Przyspieszyć, aby nie zahaczyć.","Patrzeć wyłącznie na licznik prędkości.","Bezpieczne wykonanie manewru"],["Co powinno się zrobić przed opuszczeniem pojazdu na pochyłym stanowisku?","Zabezpieczyć go przed samoczynnym przemieszczeniem.","Pozostawić niezabezpieczony.","Wyłączyć silnik i pozostawić pojazd na luzie bez hamulca.","art. 46 PoRD"],["Zamierzasz ruszyć z miejsca postojowego. Co sprawdzasz?","Czy możesz bezpiecznie włączyć się do ruchu.","Wyłącznie poziom paliwa.","Tylko położenie najbliższego znaku drogowego.","art. 17 PoRD"],["Skręcasz w prawo, a przez jezdnię drogi, w którą wjeżdżasz, przechodzi pieszy. Co robisz?","Ustępuję pieszemu pierwszeństwa.","Kontynuuję bez zwalniania.","Oczekuję, że pieszy ustąpi skręcającemu pojazdowi.","art. 26 ust. 2 PoRD"],["Przed przejazdem rowerowym widzisz rowerzystę już znajdującego się na przejeździe. Jak postąpisz?","Zachowam szczególną ostrożność i ustąpię mu pierwszeństwa.","Przejeżdżam przed nim bez zmiany prędkości.","Włączam światła drogowe, aby się zatrzymał.","art. 27 ust. 1 PoRD"],["Czy wolno ominąć pojazd zatrzymany przed przejściem, by przepuścić pieszego?","Nie.","Tak, jeśli jest miejsce z lewej.","Tak, na drodze z dwoma pasami.","art. 26 ust. 3 pkt 2 PoRD"],["Czy kierujący może zatrzymać się na przejściu dla pieszych, by wysadzić pasażera?","Nie.","Tak, jeśli trwa to mniej niż minutę.","Tak, po włączeniu awaryjnych.","art. 49 PoRD"],["Zbliżasz się do przejazdu kolejowego z opuszczonymi zaporami. Co robisz?","Zatrzymuję się i czekam na możliwość bezpiecznego przejazdu.","Omijam zaporę, jeśli nie widzę pociągu.","Przejeżdżam pod zaporą po zatrąbieniu.","art. 28 PoRD"],["Za torami kolejowymi stoi kolejka samochodów. Czy wjeżdżasz na tory, jeżeli brak miejsca do ich opuszczenia?","Nie, czekam przed przejazdem.","Tak, gdy zapory są podniesione.","Tak, jeśli kolejka zwykle rusza szybko.","art. 28 ust. 3 PoRD"],["Jak zareagować na zbliżający się pojazd uprzywilejowany używający wymaganych sygnałów?","Ułatwić mu przejazd, w razie potrzeby zatrzymać się.","Przyspieszyć przed nim.","Utrzymywać tor niezależnie od sytuacji.","art. 9 PoRD"],["Na drodze z dwoma pasami w jednym kierunku tworzy się korytarz życia. Gdzie zjeżdża pojazd z lewego pasa?","W lewo.","W prawo.","Na środek obu pasów.","art. 9 ust. 2 PoRD"],["Kierowca jadący za Tobą rozpoczyna wyprzedzanie. Czy możesz w tym czasie zwiększać prędkość?","Nie.","Tak, do wartości ograniczenia.","Tak, gdy dasz kierunkowskaz.","art. 24 ust. 6 PoRD"],["Co sprawdzasz przed wyprzedzaniem na drodze dwukierunkowej?","Widoczność, miejsce na manewr oraz sytuację przed i za pojazdem.","Wyłącznie prędkość pojazdu z przodu.","Tylko kolor oznakowania pionowego.","art. 24 ust. 1 PoRD"],["Czy linia podwójna ciągła pozwala przejechać na przeciwną stronę, gdy nikogo tam nie ma?","Nie.","Tak, jeżeli manewr trwa krótko.","Tak, jeśli jedziesz motocyklem.","Rozporządzenie o znakach i sygnałach — P-4"],["Gdy droga jest śliska, jak zmienia się bezpieczny odstęp od poprzedzającego pojazdu?","Należy go zwiększyć stosownie do warunków.","Należy go zmniejszyć.","Pozostaje zawsze dokładnie taki sam.","art. 19 PoRD"],["Wjeżdżasz na rondo oznaczone C-12 i A-7, a po obwiedni jedzie samochód. Co robisz?","Ustępuję mu pierwszeństwa.","Wjeżdżam przed nim, bo jestem z prawej.","Zatrzymuję pojazd jadący po rondzie klaksonem.","Rozporządzenie o znakach i sygnałach — C-12 z A-7"],["Chcesz zawrócić na autostradzie. Czy taki manewr jest dozwolony?","Nie.","Tak, przez pas awaryjny.","Tak, gdy droga jest pusta.","art. 22 ust. 6 PoRD"],["Czy możesz cofać na drodze ekspresowej?","Nie.","Tak, jeśli minąłeś zjazd.","Tak, po włączeniu świateł awaryjnych.","art. 23 ust. 2 PoRD"],["Kiedy powinno się wyłączyć światła drogowe przy zbliżaniu się do pojazdu z przeciwka?","Na tyle wcześnie, aby go nie oślepiać.","Dopiero po minięciu.","Nie trzeba ich wyłączać poza miastem.","art. 51 PoRD"],["Przejrzystość powietrza znacznie się poprawiła. Co robisz z tylnym światłem przeciwmgłowym?","Wyłączam je, gdy widoczność nie uzasadnia dalszego użycia.","Pozostawiam włączone do końca podróży.","Włączam dodatkowo awaryjne.","art. 30 ust. 3 PoRD"],["Czy znak zakazu wjazdu można zignorować, jeśli na ulicy nie ma innych pojazdów?","Nie.","Tak, przed świtem.","Tak, gdy wjazd jest bardzo krótki.","Rozporządzenie o znakach i sygnałach — B-2"],["Co nakazuje znak B-1, jeżeli nie ma wyjątku dotyczącego Twojego pojazdu?","Nie wjeżdżać na drogę objętą zakazem ruchu.","Jechać wyłącznie lewym pasem.","Użyć świateł drogowych.","Rozporządzenie o znakach i sygnałach — B-1"],["Widzisz znak A-11 ostrzegający o nierównościach. Co robisz?","Dostosowuję prędkość do nawierzchni.","Hamuję gwałtownie zawsze do zera.","Przyspieszam przed nierównością.","Rozporządzenie o znakach i sygnałach — A-11"],["Co oznacza znak D-1?","Początek lub kontynuację drogi z pierwszeństwem.","Obowiązek skrętu w lewo.","Przejście dla pieszych.","Rozporządzenie o znakach i sygnałach — D-1"],["Przy zmianie pasa inny pojazd już jedzie po docelowym pasie. Co robisz?","Ustępuję mu pierwszeństwa.","Zmuszam go do hamowania kierunkowskazem.","Wjeżdżam bez obserwacji, jeśli jadę szybciej.","art. 22 ust. 4 PoRD"],["Czy prędkość dopuszczalna zawsze jest prędkością bezpieczną?","Nie, zależy również od warunków.","Tak, przy każdym stanie drogi.","Tak, jeśli mam pierwszeństwo.","art. 19 ust. 1 PoRD"],["Pojazd uległ awarii. Czy wolno go zostawić w miejscu stwarzającym zagrożenie bez zabezpieczenia?","Nie, należy zabezpieczyć miejsce zgodnie z warunkami i przepisami.","Tak, jeżeli włączono radio.","Tak, jeśli jest dzień.","art. 50 PoRD"],["Przy wypadku z rannymi co należy zrobić z zawiadomieniem służb?","Wezwać odpowiednie służby i udzielić niezbędnej pomocy.","Odjechać po zapisaniu numeru auta.","Zaczekać, aż poszkodowany sam zadzwoni.","art. 44 ust. 2 PoRD"],["Czy można bezpiecznie prowadzić pojazd, gdy zmęczenie utrudnia skupienie?","Należy przerwać jazdę i odpocząć.","Tak, jeśli zwiększy się głośność radia.","Tak, gdy droga jest prosta.","art. 3 i 19 PoRD"],["Czy bagaż zasłaniający kierowcy widoczność można przewozić bez zabezpieczenia?","Nie, należy odpowiednio rozmieścić i zabezpieczyć ładunek.","Tak, przy otwartych oknach.","Tak, na krótkiej trasie.","art. 61 PoRD"],["Przed jazdą zauważasz, że hamulec roboczy nie działa prawidłowo. Co robisz?","Nie rozpoczynam jazdy.","Sprawdzam go dopiero przy dużej prędkości.","Jadę tylko po drogach z pierwszeństwem.","art. 66 PoRD"],["W czasie manewru na placu ograniczenia stanowiska stają się niewidoczne z powodu mgły. Co robisz?","Zatrzymuję się, jeśli nie mogę bezpiecznie kontynuować.","Przyspieszam według zapamiętanego toru.","Ignoruję linie stanowiska.","Bezpieczne wykonanie manewru"],["Przed rozpoczęciem ćwiczenia zauważasz przeszkodę na torze jazdy. Co jest właściwe?","Wstrzymać ruszanie do czasu bezpiecznego usunięcia przeszkody.","Najechać na przeszkodę z małą prędkością.","Przejechać obok bez upewnienia się, że jest miejsce.","art. 3 PoRD"]];
  function practiceExamTick(g,random=Math.random){
   const p=practiceSite,inside=g.x>=p.x&&g.x<=p.x+p.w&&g.y>=p.y&&g.y<=p.y+p.h;
@@ -2503,7 +2646,7 @@ function worldEngine(){
     }
    }
   }
-  const localHazards=hazardsNear(g.x,g.y,240),rough=localHazards.filter(h=>h.type==="rough"),people=crossingPeopleNear(g),animals=localHazards.filter(h=>h.type==="wildlife").map(h=>({h,animal:wildlife(h,now)})).filter(x=>x.animal.crossing),trams=tramsNear(g,230),actors=localActors(g),claims=courtesyClaims(g,actors,now,dt);
+  const localHazards=hazardsNear(g.x,g.y,240),rough=localHazards.filter(h=>h.type==="rough"),people=crossingPeopleNear(g),animals=localHazards.filter(h=>(h.type==="wildlife"||h.type==="pet")).map(h=>({h,animal:wildlife(h,now)})).filter(x=>x.animal.crossing),trams=tramsNear(g,230),actors=localActors(g),claims=courtesyClaims(g,actors,now,dt);
   for(const n of g.traffic){
    if(n.crashed){n.v=0;n.braking=true;continue;}
    if(n.turn){turnSpeed(n,actors,dt,grip);continue;}
@@ -2964,6 +3107,46 @@ function worldEngine(){
   if(!policeHold(g)||g.policeStop.elapsed<3)return false;
   g.policeStop=null;g.events.push({msg:"Kontrola zakończona. Możesz kontynuować jazdę.",t:g.t});return true;
  }
+ // Off-road home ranges: resident animals keep walking/grazing between
+ // crossings. Whole loops are checked once; runtime only evaluates nearby homes.
+ const faunaCells=new Map(),faunaHomes=[];
+ function habitat(x,y,species,seed){
+  const rx=species==="cow"||species==="sheep"?5:9,ry=rx*.65;
+  for(let i=0;i<24;i++){const a=i*Math.PI/12,px=x+rx*Math.cos(a),py=y+ry*Math.sin(a);if(["water","boundary","airport"].includes(landAt(px,py))||railCorridor(px,py)||urbanParcelAt(px,py,2)||roadsNear(px,py,20).some(r=>projection(r,px,py).dist<r.width/2+3))return;}
+  const h={id:faunaHomes.length,x,y,rx,ry,species,seed,speed:species==="cow"?.12:species==="sheep"?.18:.35};faunaHomes.push(h);indexItem(faunaCells,h,[Math.floor(x/CELL)+":"+Math.floor(y/CELL)]);
+ }
+ for(const h of hazards.filter(h=>h.type==="wildlife"&&!h.domestic))for(const side of [-1,1]){
+  const q=lane(h.r,1,h.d,side*(h.r.width/2+45));if(landAt(q.x,q.y)==="forest")habitat(q.x,q.y,animalKinds[h.id%4],h.id*3+side);
+ }
+ for(const v of villages)for(let i=0;i<7;i++){const [x,y]=v.anchor;habitat(x+720+(i%3)*23,y+v.sign*(290+Math.floor(i/3)*22),i%3===0?"sheep":"cow",v.id*13+i);}
+ function faunaNear(x,y,radius,t){return around(faunaCells,x,y,radius+15).filter(h=>Math.hypot(h.x-x,h.y-y)<radius+15).map(h=>{
+  const clock=t+h.seed*3,phase=mod(clock,23),pause=phase>17,elapsed=Math.floor(clock/23)*17+Math.min(phase,17),q=elapsed*h.speed/h.rx+h.seed;
+  const dx=-h.rx*Math.sin(q),dy=h.ry*Math.cos(q);return {id:"resident-"+h.id,x:h.x+h.rx*Math.cos(q),y:h.y+h.ry*Math.sin(q),a:Math.atan2(dy,dx),species:h.species,domestic:h.species==="cow"||h.species==="sheep",visible:true,crossing:false,v:pause?0:h.speed};
+ });}
+ // Heading help is armed by a deliberate matching steering input AND signal.
+ // It follows the existing lane connector without moving the vehicle position.
+ function assistJunctionTurn(g,k,loc,dt,headingBefore=g.a){
+  if(g.turnHelp===false||!loc||g.v<1||g.v>8.4*roadGrip(g)||k.reverse||k.brake||k.handbrake||g.pass||loc.r.feature.parking||loc.r.ramp||loc.r.feature.roundabout){g.turnAssist=null;return false;}
+  let a=g.turnAssist;
+  if(a&&(k.left&&a.sign===1||k.right&&a.sign===-1||g.signal&&g.signal!==a.sign)){g.turnAssist=null;return false;}
+  if(!a){
+   const sign=(k.right?1:0)-(k.left?1:0),q=direct(loc.r,loc.dir),offset=loc.side*loc.dir,d=loc.dir===1?loc.u:loc.r.len-loc.u,left=loc.r.len-d;
+   if(!sign||g.signal!==sign||offset<.5||offset>loc.r.width/2-.4||Math.abs(ang(headingBefore-q.a))>.36||left>11||left<1||!q.to.type||q.to.type==="roundabout")return false;
+   const out=turnExit(loc.r,loc.dir,sign),kind=rule(loc.r,loc.dir);
+   if(!out||!gpsAllowed(out.r,out.dir,g.index)||kind==="light"&&light(q.to,g.worldT,loc.r)!=="green")return false;
+   const c=turnConnector(loc.r,loc.dir,out,{kind:vehicle(g.index).type==="bus"?"bus":"car",d,lateral:offset});if(!c||left>loc.r.len-c.start+1.5)return false;
+   a=g.turnAssist={curve:c,sign,inRoad:loc.r.id,outRoad:out.r.id,outDir:out.dir,progress:0};
+  }
+  const c=a.curve;let best={s:a.progress,dist:Infinity};
+  for(let i=0;i<=32;i++){const d=c.length*i/32;if(d<a.progress-1)continue;const p=turnPoint(c,d),dist=Math.hypot(p.x-g.x,p.y-g.y);if(dist<best.dist)best={s:d,dist};}
+  if(best.dist>4.5||![a.inRoad,a.outRoad].includes(loc.r.id)){g.turnAssist=null;return false;}
+  a.progress=Math.max(a.progress,best.s);
+  const target=turnPoint(c,Math.min(c.length,a.progress+Math.max(2,g.v*.65))),error=ang(Math.atan2(target.y-g.y,target.x-g.x)-headingBefore),cap=Math.min(1.25,5.5/Math.max(2,g.v));
+  if(Math.abs(error)>1.7){g.turnAssist=null;return false;}
+  g.a=ang(headingBefore+clamp(error*2.8,-cap,cap)*dt);g.steering=0;
+  if(a.progress>=c.length-1&&loc.r.id===a.outRoad){g.turnAssist=null;g.laneManualUntil=g.t+.2;}
+  return true;
+ }
  // Limited heading assistance for an unambiguous continuation of the same road.
  // It never selects an intersection branch or moves the vehicle position.
  function assistRoadBend(g,k,loc,dt){
@@ -3017,7 +3200,7 @@ function worldEngine(){
   g.a=ang(g.a+clamp(error*2.1,-cap,cap)*dt);g.laneAssist=true;
  }
  function step(g,k,dt,withTraffic=true){
-  if(g.done)return;if(accidentActive(g)||policeHold(g)||g.practiceExam||g.roadQuiz?.kind==="start"||g.mission?.phase==="quiz"){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt,old?R.speedLimit(old.r.tag,v,old.dir===-1):null);assistRoadBend(g,k,old,dt);assistStraightLane(g,k,old,dt);
+  if(g.done)return;if(accidentActive(g)||policeHold(g)||g.practiceExam||g.roadQuiz?.kind==="start"||g.mission?.phase==="quiz"){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt,old?R.speedLimit(old.r.tag,v,old.dir===-1):null);if(!assistJunctionTurn(g,k,old,dt,oa)){assistRoadBend(g,k,old,dt);assistStraightLane(g,k,old,dt);}
   const travel=Math.min(Math.abs(g.v)*dt,F.available(g))*Math.sign(g.v);g.x+=Math.cos(g.a)*travel;g.y+=Math.sin(g.a)*travel;
   let cur=locate(g.x,g.y,g.a);
   if(cur){const a=R.access(cur.r.tag,v,cur.r.oneway&&cur.dir===-1);if(a?.code&&(!old||old.r!==cur.r||cur.r.oneway&&cur.dir===-1)){if(g.blocked!==cur.r.id)fault(g,30,a.reason);g.blocked=cur.r.id;g.x=ox;g.y=oy;g.v=0;cur=old;}else g.blocked=null;}
@@ -3068,7 +3251,7 @@ function worldEngine(){
    }
    if(hazard.type==="bump"&&distance<2.2&&Math.abs(g.v)*3.6>20&&g.hazardSeen!==hazard.id){fault(g,10,"Za szybki przejazd przez próg zwalniający");g.v*=.55;g.hazardSeen=hazard.id;}
    if(distance>12&&g.hazardSeen===hazard.id)g.hazardSeen=null;
-   if(withTraffic&&hazard.type==="wildlife"){const animal=wildlife(hazard,g.worldT);if(animal.crossing&&Math.hypot(g.x-animal.x,g.y-animal.y)<(animal.species==="moose"||animal.species==="cow"?2.3:1.8)){fault(g,100,hazard.domestic?"Kolizja ze zwierzęciem gospodarskim.":"Kolizja z dzikim zwierzęciem.");g.done=true;g.v=0;return;}}
+   if(withTraffic&&(hazard.type==="wildlife"||hazard.type==="pet")){const animal=wildlife(hazard,g.worldT);if(animal.crossing&&Math.hypot(g.x-animal.x,g.y-animal.y)<(animal.species==="moose"||animal.species==="cow"?2.3:1.8)){fault(g,100,hazard.type==="pet"?"Kolizja ze zwierzęciem domowym.":hazard.domestic?"Kolizja ze zwierzęciem gospodarskim.":"Kolizja z dzikim zwierzęciem.");g.done=true;g.v=0;return;}}
   }
   if(withTraffic){
    traffic(g,dt);
@@ -3108,7 +3291,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signFacePixels,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,assistJunctionTurn,faunaNear,forestPlants,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signFacePixels,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

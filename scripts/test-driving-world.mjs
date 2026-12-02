@@ -1878,10 +1878,10 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
    }
   }
  }
- assert.equal(junctions,51);assert.equal(migrated,192);
+ assert.equal(junctions,73);assert.equal(migrated,192);
  const townSave=E.fresh(B);const unchanged=E.migrateRoadGeometry(townSave,undefined);
  assert.equal(unchanged.x,townSave.x);assert.equal(unchanged.y,townSave.y);assert.equal(unchanged.a,townSave.a);
- console.log("PASS: 12 bypasses, 51 junctions including practice access without acute forks, 192 legacy lane positions migrated; stable IDs, both-way routing and progress.");
+ console.log("PASS: 12 bypasses, 73 junctions including new settlement access without acute forks, 192 legacy lane positions migrated; stable IDs, both-way routing and progress.");
 }
 
 

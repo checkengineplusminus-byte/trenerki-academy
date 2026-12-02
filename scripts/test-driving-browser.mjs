@@ -114,4 +114,14 @@ try{
   console.log('PASS: driving Canvas full stage, non-interactive HUD overlay, iframe '+width+'x'+height+', '+a.colors+' colours');
   await context.close();
  }
+ // Restored real Canvas views of new streets, woodland and village fauna.
+ for(const scene of ['district','forest','village']){
+  const context=await browser.newContext({viewport:{width:390,height:700},isMobile:true,hasTouch:true}),page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/driving-landscape-test',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0}</style><script>addEventListener('message',e=>{if(e.origin!==location.origin)return;if(e.data?.type==='trenerki-driving-save')window.lastDrivingSave=e.data.snapshot;if(e.data?.type!=='trenerki-driving-ready')return;const E=e.source.worldEngine(),g=E.fresh(),scene=${JSON.stringify(scene)};let r,d;if(scene==='district'){r=E.roads.find(r=>r.feature.settlement&&r.feature.district===0&&r.len>80);d=r.len/2;}else if(scene==='forest'){const h=E.hazards.find(h=>h.type==='wildlife'&&!h.domestic&&E.landAt(h.x,h.y)==='forest');r=h.r;d=Math.max(10,h.d-30);}else{r=E.roads.find(r=>r.feature.village===0&&r.feature.settlement&&r.len>90);d=r.len/2;}Object.assign(g,E.lane(r,1,d),{a:r.a});e.source.postMessage({type:'trenerki-driving-restore',mode:'journey',snapshot:{version:1,world:E.WORLD_VERSION,geometryRevision:E.ROAD_GEOMETRY_REVISION,vehicle:g.index,bank:0,game:g}},location.origin)})</script><iframe src="/academy/driving-world.html?account=1"></iframe>`}));
+  await page.goto(base+'/driving-landscape-test');const f=page.frameLocator('iframe');await f.locator('#road-quiz').waitFor({state:'visible'});await f.locator('#road-quiz-0').click();
+  await f.locator('#settings-toggle').click();assert.equal(await f.locator('#turn-help').getAttribute('aria-pressed'),'true');await f.locator('#turn-help').click();assert.equal(await f.locator('#turn-help').getAttribute('aria-pressed'),'false');
+  await f.locator('#settings-close').click();await f.locator('#map').waitFor({state:'visible'});assert.ok(!errors.length,errors.join('; '));
+  await page.screenshot({path:'/tmp/trenerki-driving-'+scene+'.png'});console.log('PASS new Canvas landscape '+scene+' and optional turn help');await context.close();
+ }
 }finally{await browser.close();}

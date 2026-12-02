@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),E=require('../public/academy/driving-world-engine.js')(),B=E.defaultVehicle;
+const report={roads:0,directions:0,surveySamples:0,physicsSteps:0,newFrontages:E.frontages.length,residentAnimals:0,questions:0,adversarial:0};
+// Survey every allowed carriageway in both directions at <=25m intervals;
+// exercise the actual player physics at three positions on every segment.
+// This is automated sampling, not a claimed full human drive or phone test.
+const start=E.locate(E.fresh(B).x,E.fresh(B).y,E.fresh(B).a),reached=new Set([start.r.A.id]),queue=[start.r.A];
+for(let i=0;i<queue.length;i++)for(const r of queue[i].edges){const dir=r.A===queue[i]?1:-1;if(!E.gpsAllowed(r,dir,B))continue;const n=E.direct(r,dir).to;if(!reached.has(n.id)){reached.add(n.id);queue.push(n);}}
+for(const r of E.roads){
+ let checked=false;
+ for(const dir of r.oneway?[1]:[1,-1]){
+  if(!E.gpsAllowed(r,dir,B))continue;checked=true;report.directions++;
+  assert.ok(reached.has(E.direct(r,dir).from.id),`unreachable road ${r.id} ${dir}`);
+  const count=Math.max(2,Math.ceil(r.len/25));
+  for(let i=1;i<count;i++){
+   const d=r.len*i/count,p=E.ringPose(r,d)||E.lane(r,dir,d),a=E.ringPose(r,d)?.a??E.direct(r,dir).a;
+   assert.ok(Number.isFinite(p.x)&&Number.isFinite(p.y));assert.ok(E.locate(p.x,p.y,a),`gap ${r.id} ${dir} ${d}`);report.surveySamples++;
+  }
+  if(r.len<8||r.feature.roundabout)continue;
+  for(const f of [.25,.5,.75]){
+   const g=E.fresh(B),p=E.lane(r,dir,r.len*f);Object.assign(g,p,{a:E.direct(r,dir).a,v:2,turnHelp:false});
+   // Suppress course interactions, keeping the actual motion/road physics.
+   g.practiceExamInside=true;
+   for(let i=0;i<4;i++){E.step(g,{gas:true},.025,false);assert.ok(!g.done&&!g.off,`physics road ${r.id} ${dir}`);report.physicsSteps++;}
+  }
+ }
+ if(checked)report.roads++;
+}
+// Preserve saved chainage when a new access road splits an old segment.
+for(const {old,pieces} of E.settlementSplits.values())for(const fraction of [.1,.5,.9]){
+ const u=old.len*fraction,p=E.lane(old,1,u),saved={...p,a:old.a,dist:12345,fuel:37,earned:50,gameLost:20,mission:{id:1,target:{road:old.id,u}}};
+ const m=E.migrateRoadGeometry(saved,2),r=E.roads[m.mission.target.road],q=E.lane(r,1,m.mission.target.u,0),expected=E.lane(old,1,u,0);
+ assert.ok(Math.hypot(q.x-expected.x,q.y-expected.y)<.01);assert.equal(m.dist,12345);assert.equal(m.fuel,37);assert.equal(m.earned,50);
+}
+assert.equal(E.pedestrianStreets.length,24);
+for(const r of E.pedestrianStreets){
+ assert.ok(!E.gpsAllowed(r,1,B)&&!E.gpsAllowed(r,-1,B));
+ const g=E.fresh(B);Object.assign(g,E.lane(r,1,r.len*.5),{a:r.a,dist:789,fuel:31,bank:52});
+ const m=E.migrateRoadGeometry(g,2),loc=E.locate(m.x,m.y,m.a);assert.ok(loc&&!loc.r.feature.closed);assert.equal(m.bank,52);assert.equal(m.dist,789);assert.equal(m.fuel,31);
+ assert.ok(!E.busRoutes.some(b=>b.legs.some(l=>l.road===r.id)));
+}
+let continuousBends=0;
+for(const r of E.roads.filter(r=>r.feature.settlement))for(const dir of [1,-1]){
+ const q=E.direct(r,dir),other=q.to.edges.find(s=>s!==r);if(q.to.type||q.to.edges.length!==2||other?.chain?.key!==r.chain.key)continue;
+ assert.equal(E.bendContinuation(q)?.r,other);continuousBends++;
+}
+assert.ok(continuousBends>1000);
+assert.equal(E.districts.length,24);assert.equal(new Set(E.settlementLayouts.map(p=>JSON.stringify(p))).size,12);
+assert.ok(E.frontages.length>1000);
+for(const b of E.frontages.flatMap(s=>s.buildings))for(const [x,y] of [[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]]){
+ assert.ok(!E.roadsNear(x,y,15).some(r=>E.projection(r,x,y).dist<r.width/2+2),'new house overlaps road');
+}
+// Dense forest placement must be deterministic and respect rejected positions.
+for(let i=0;i<100;i++){
+ const a=E.forestPlants(5000+i*25,14000),b=E.forestPlants(5000+i*25,14000);
+ assert.deepEqual(a,b);assert.ok(a.length>=4&&a.length<=16);
+ assert.ok(E.forestPlants(5000+i*25,14000,(x,y)=>x%25>12).every(p=>p[0]%25>12));
+}
+const animals=E.faunaNear(E.SIZE/2,E.SIZE/2,E.SIZE,0);report.residentAnimals=animals.length;
+const a0=new Map(E.faunaNear(E.SIZE/2,E.SIZE/2,E.SIZE,22.99).map(a=>[a.id,a]));for(const a of E.faunaNear(E.SIZE/2,E.SIZE/2,E.SIZE,23.01)){const b=a0.get(a.id);assert.ok(Math.hypot(a.x-b.x,a.y-b.y)<.02,'no jump after grazing');}
+assert.ok(animals.length>150&&animals.some(a=>a.species==='cow')&&animals.some(a=>a.species==='sheep'));
+for(const t of [0,5,12,19,23,41,77,129,499])for(const a of E.faunaNear(E.SIZE/2,E.SIZE/2,E.SIZE,t)){
+ assert.ok(!['water','boundary'].includes(E.landAt(a.x,a.y)));
+ assert.ok(!E.roadsNear(a.x,a.y,20).some(r=>E.projection(r,a.x,a.y).dist<r.width/2+2),'resident wanders onto a road');
+}
+assert.equal(E.hazards.filter(h=>h.type==='pet').length,12);
+// Every question, answer permutation and award; all practice histories survive.
+for(const [kind,bank] of [['start',E.roadQuizBank],['practice',E.practiceExamBank]]){
+ assert.equal(new Set(bank.map(q=>q[0])).size,bank.length);
+ for(const [id,row] of bank.entries()){
+  assert.equal(row.length,5);assert.equal(new Set(row.slice(1,4)).size,3);assert.ok(row.every(v=>typeof v==='string'&&v.trim()));
+  for(const order of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]])for(let choice=0;choice<3;choice++){
+   const g=E.fresh(B);if(kind==='practice')g.practiceExam={ids:[id,id,id,id,id],orders:[order,order,order,order,order],index:0,correct:0};else g.roadQuiz={id,kind,order};
+   const q=E.roadQuizQuestion(g),correct=order.indexOf(0);assert.equal(q.correct,correct);assert.equal(q.options[correct],row[1]);
+   const result=E.answerRoadQuiz(g,choice);assert.equal(result.ok,choice===correct);assert.equal(g.bank,choice===correct?5:-1);report.questions++;
+  }
+ }
+}
+// Deliberate turn assistance: input matrix and physical drive through both turns.
+const r=E.roads.find(r=>r.name==='Droga Regionalna 1'&&r.urban&&r.len>80&&E.direct(r,1).to.edges.filter(r=>!r.oneway).length>=4);
+assert.ok(r);
+const make=()=>{const g=E.fresh(B);Object.assign(g,E.lane(r,1,r.len-5),{a:r.a,v:3,signal:1,signalAt:0});return g;};
+for(const speed of [0,3,9,-2])for(const input of [{gas:true,right:true},{gas:true,left:true},{gas:true,right:true,brake:true},{gas:true,right:true,reverse:true}])for(const enabled of [true,false])for(const grip of [1,.6]){
+ const g=make();Object.assign(g,{v:speed,turnHelp:enabled,weather:{grip}});const {x,y}=g;
+ const engaged=E.assistJunctionTurn(g,input,E.locate(g.x,g.y,g.a),.025,g.a);
+ assert.equal(g.x,x);assert.equal(g.y,y);
+ if(speed<=0||speed>8.4*grip||!enabled||input.left||input.brake||input.reverse)assert.equal(engaged,false);
+ report.adversarial++;
+}
+assert.equal(report.adversarial,64);
+for(const sign of [-1,1]){
+ const g=make(),out=E.turnExit(r,1,sign);assert.ok(out);g.signal=sign;
+ let engaged=false;
+ for(let i=0;i<260;i++){
+  // Maintain a slow physical test speed; no positional snaps onto the curve.
+  g.v=3;g.signal=sign;g.signalAt=g.t;
+  E.step(g,{gas:true,[sign===1?'right':'left']:true},.025,false);engaged ||= !!g.turnAssist;
+  const loc=E.locate(g.x,g.y,g.a);
+  if(loc?.r===out.r&&Math.abs(E.ang(g.a-out.a))<.25){assert.ok(!g.off);break;}
+ }
+ const loc=E.locate(g.x,g.y,g.a);assert.ok(engaged&&loc?.r===out.r&&Math.abs(E.ang(g.a-out.a))<.3,`turn ${sign} failed`);
+}
+console.log('PASS settlements, every-road survey, sampled driving, 90 questions and turn assistance:',JSON.stringify(report));
