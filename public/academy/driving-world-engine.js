@@ -1029,6 +1029,7 @@ function worldEngine(){
  function steer(g,k,dt,limit=null){const v=vehicle(g.index),gas=!!k.gas&&!k.reverse,reverse=!!k.reverse&&!k.gas,grip=roadGrip(g);g.handbrake=!!k.handbrake;g.braking=g.handbrake||!!k.brake||!gas&&!reverse||(gas&&g.v<0)||(reverse&&g.v>0);
   // Release accelerator brakes normally on PC and mobile; Space is the separate handbrake.
   // Both brakes are traction-limited, without a full rear-axle skid model.
+  if(!gas&&g.gasManual){g.gasManual=false;g.gasReady=false;g.gasRepress=false;}
   if(g.handbrake)g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),8.5*grip*dt);
   else if(k.brake)g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),6*grip*dt);
   else if(gas&&g.v>=0){

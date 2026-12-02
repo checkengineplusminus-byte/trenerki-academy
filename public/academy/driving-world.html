@@ -145,7 +145,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint" hidden>PC: strzałki lub WASD, B – hamulec, spacja – mocny hamulec, M – mapa, Z/X – kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
-<script src="./driving-world-engine.js?v=20261202-input-axis"></script>
+<script src="./driving-world-engine.js?v=20261202-limiter-release"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -901,10 +901,19 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   }if((k==="left"||k==="right")&&!held.has(id))steerTap={key:k,id,remaining:3};if((k==="brake"||k==="handbrake")&&!held.has(id))brakeTaps.set(id,k);held.set(id,k);return true;
  }
  document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;if(ready&&!e.repeat&&!["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName)){if(e.code==="KeyM"||e.code==="Escape"&&overviewOpen){e.preventDefault();setOverview(e.code==="KeyM"?!overviewOpen:false);return;}}if(!ready||!keymap[e.code]||["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName))return;e.preventDefault();if(!e.repeat)input(keymap[e.code],e.code,"keyboard");});
- document.addEventListener("keyup",e=>held.delete(e.code));
+ // Last accelerator release re-arms a manual override even when release
+ // and re-press occur before the next fixed physics step. Other held gas
+ // contacts must not cancel manual mode.
+ function releaseHeld(id){
+  const wasGas=held.get(id)==="gas";held.delete(id);
+  if(wasGas&&g.gasManual&&![...held.values()].includes("gas")){
+   g.gasManual=false;g.gasReady=false;g.gasRepress=false;
+  }
+ }
+ document.addEventListener("keyup",e=>releaseHeld(e.code));
  // Central contact ownership keeps releases outside the button, capture
  // failures and modal cancellation from leaving a pedal or steering held.
- function releaseContact(id,cancel=false){const b=contacts.get(id);contacts.delete(id);held.delete(id);if(cancel&&b){if(steerTap?.id===id)steerTap=null;if(driveTap?.id===id){if(driveTap.key==='gas')g.gasRepress=false;driveTap=null;}brakeTaps.delete(id);}if(b&&![...contacts.values()].includes(b))b.classList.remove("pressed");}
+ function releaseContact(id,cancel=false){const b=contacts.get(id);contacts.delete(id);releaseHeld(id);if(cancel&&b){if(steerTap?.id===id)steerTap=null;if(driveTap?.id===id){if(driveTap.key==='gas')g.gasRepress=false;driveTap=null;}brakeTaps.delete(id);}if(b&&![...contacts.values()].includes(b))b.classList.remove("pressed");}
  document.addEventListener("pointerup",e=>releaseContact("p"+e.pointerId),true);
  document.addEventListener("pointercancel",e=>releaseContact("p"+e.pointerId,true),true);
  document.addEventListener("touchend",e=>{for(const t of e.changedTouches||[])releaseContact("t"+t.identifier);},true);

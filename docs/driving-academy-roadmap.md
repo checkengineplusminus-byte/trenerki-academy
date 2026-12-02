@@ -135,6 +135,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] 02.12.2026: szybkie przeciwne polecenie między klatkami podczas trzymania wcześniejszego kierunku (dotyk/klawiatura) wcześniej ginęło. Najnowszy niezrealizowany impuls ma pierwszeństwo na jeden krok 25 ms; następnie wraca nadal trzymany kierunek, bez powtórzenia już wykonanego skrętu. Przed poprawką test odtwarzał błąd, po poprawce 220543 asercji JS z zastępczym assert/DOM/Canvas, w tym 5 nowych kontroli handlerów. Poprzednie Expo 8dab5f0 i b670f12: success; publiczny URL niedostępny w web, Browser wymaga originating browser context. Rzeczywisty Node/CI, iframe i fizyczne urządzenia pozostają do potwierdzenia. Bez zmian mapy, fizyki, punktów i zapisu.
 
+- [x] 02.12.2026: ogranicznik prędkości po zwolnieniu gazu w trybie MANUAL ponownie działa od razu, także powyżej limitu i przy zwolnieniu/ponownym naciśnięciu pomiędzy klatkami. Dwa niezależne kontakty gazu nie wyłączają trybu ręcznego przed zwolnieniem ostatniego. Przed poprawką odtworzono błąd; po poprawce 220550 asercji JS (zastępczy assert/DOM/Canvas), z regresją silnika oraz handlerów klawiatury i dotyku. Poprzednie Expo b8ab06b i aef1a68: success. Publiczny HTML niedostępny w web; fizyczny telefon i rzeczywisty iframe nadal wymagają potwierdzenia. Bez zmian nagród, zapisu i kursów.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.

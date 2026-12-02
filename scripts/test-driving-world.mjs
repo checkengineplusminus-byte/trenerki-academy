@@ -1358,3 +1358,29 @@ console.log("PASS: mixed keyboard/touch axis precedence, restoration on release/
  documentHandlers.keyup(key("KeyW"));pointer(left,"pointerup",601);E.step=original;
 }
 console.log("PASS: sub-frame opposite-axis tap and immediate restoration of a held input.");
+
+ // Releasing gas during manual overspeed must re-arm the limiter immediately,
+ // even if speed is still above the sign and gas is pressed again.
+ {
+  const q=E.fresh(B),r=E.roads.find(r=>r.len>1000&&!r.oneway&&E.R.speedLimit(r.tag,E.vehicle(B))===90&&!r.feature.closed&&!r.station&&!r.feature.parking);
+  Object.assign(q,E.lane(r,1,100));q.a=r.a;q.v=28;q.gasManual=true;q.gasReady=true;q.gasHeld=true;q.gasLimit=90;
+  E.step(q,{},.025,false);assert.ok(!q.gasManual&&!q.gasReady&&q.v>25,"release immediately rearms limiter while above cap");
+  const speed=q.v;E.step(q,{gas:true},.025,false);assert.ok(!q.gasManual&&q.v<speed,"repress decelerates toward cap, not another override");
+  for(let i=0;i<180;i++)E.step(q,{gas:true},.025,false);
+  assert.ok(Math.abs(q.v-25)<1e-7&&q.gasReady&&!q.gasManual,"held gas settles at limit");
+  E.step(q,{},.025,false);E.step(q,{gas:true},.025,false);assert.ok(q.gasManual,"deliberate new override at cap remains possible");
+ }
+ {
+  const category=doc.getElementById("category");category.value="B";category.onchange();
+  const original=E.step;let state;const samples=[];
+  E.step=(g,k,dt,...rest)=>{state=g;samples.push({manual:g.gasManual,ready:g.gasReady,repress:g.gasRepress,gas:k.gas});};
+  pointer(gas,"pointerdown",701);nextFrame(5330);
+  state.gasManual=true;state.gasReady=true;state.gasHeld=true;
+  documentHandlers.keydown(key("KeyW"));pointer(gas,"pointerup",701);
+  assert.ok(state.gasManual,"another accelerator contact is still held");
+  documentHandlers.keyup(key("KeyW"));assert.ok(!state.gasManual&&!state.gasReady,"last gas release rearms before physics");
+  pointer(gas,"pointerdown",702);samples.length=0;nextFrame(5370);
+  assert.ok(samples.length&&samples.every(k=>k.gas&&!k.manual&&!k.ready&&!k.repress),"sub-frame release/repress does not reopen manual override");
+  pointer(gas,"pointerup",702);E.step=original;
+ }
+ console.log("PASS: release of manual overspeed re-arms limiter in physics and between frames, including multiple gas contacts.");
