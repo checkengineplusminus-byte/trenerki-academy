@@ -2768,3 +2768,34 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   assert.equal(g.x,x);assert.equal(g.y,y);assert.equal(g.dist,d);assert.equal(g.fuel,f);assert.ok(g.worldT>t);
   console.log("PASS: automatic cyclist ambulance, procedural pedestrian removed from active stream, isolated saved medical state and mandatory yard quiz input lock.");
  }
+
+// NPC yields before the zebra crossing even when the pedestrian is on the opposite half.
+{
+ const c=E.crossings.find(c=>c.r.len>170&&!c.r.oneway&&!c.school&&c.d>75&&c.r.len-c.d>60),r=c.r;
+ for(const dir of [1,-1])for(const length of [4.5,11.5])for(const grip of [.65,1]){
+  const at=dir===1?c.d:r.len-c.d;
+  const person=E.ped(c,(dir===1?6.1:34.1)-c.phase);
+  assert.ok(person.entering);assert.ok(Math.abs(E.projection(r,person.x,person.y).side)>r.width/4);
+  const stop=E.pedestrianYield(r,dir,at-30,length,[person],grip);
+  assert.ok(Number.isFinite(stop.cap)&&stop.cap>0);
+  assert.equal(E.pedestrianYield(r,dir,at-length/2-3,length,[person],grip).cap,0);
+  assert.equal(E.pedestrianYield(r,dir,at+length+5,length,[person],grip).cap,Infinity);
+  assert.equal(E.pedestrianYield(r,dir,at-30,length,[{...person,road:r.id+1}],grip).cap,Infinity);
+  assert.equal(E.pedestrianYield(r,dir,at-30,length,[{...person,crossing:false,entering:false}],grip).cap,Infinity);
+  if(grip<1)assert.ok(stop.cap<E.pedestrianYield(r,dir,at-30,length,[person],1).cap);
+ }
+ // Run actual world ticks from a stopped player on the other side of the road.
+ const g=E.fresh(B),at=c.d,start=at-30;
+ Object.assign(g,E.lane(r,-1,r.len-at+25));g.a=E.direct(r,-1).a;g.v=0;
+ g.worldT=56+6.1-c.phase;g.emergencyNext=1e9;
+ const npc={id:"crosswalk-full-width",kind:"car",road:r.id,dir:1,d:start,v:9,wait:0,signal:0};
+ g.traffic=[npc];let braked=false;
+ for(let i=0;i<95;i++){E.advanceWorld(g,.05);if(npc.braking)braked=true;}
+ assert.ok(braked);assert.ok(npc.d<at-E.actorLength(npc)/2,"front bumper must stop before zebra centre");
+ assert.ok(npc.v<.5,"car waits while pedestrian is crossing");
+ const before=npc.d;
+ for(let i=0;i<160;i++)E.advanceWorld(g,.05);
+ assert.ok(npc.d>before+3||npc.road!==r.id,"car resumes when pedestrian has cleared");
+ assert.equal(g.dist,0);assert.equal(g.fuel,50);
+ console.log("PASS: full-width crossing priority, wet braking, bus front bumper, autonomous stop and restart while player remains parked.");
+}
