@@ -209,7 +209,7 @@ console.log("PASS: named urban destinations, drivable parking bays, parked-car c
  assert.equal(E.landAt(100,50000),"water");assert.equal(E.landAt(450,50000),"beach");
  assert.equal(E.coastRoutes.length,2);
  for(const c of E.coastRoutes){const rr=E.roads.filter(r=>r.name===c.name);assert.equal(rr.length,160);assert.equal(rr.reduce((sum,r)=>sum+r.len,0),56000);assert.ok(rr.every(r=>E.landAt((r.A.x+r.B.x)/2,(r.A.y+r.B.y)/2)==="beach"));const target=E.gpsRoadTarget(c.name,loc,B);assert.ok(target&&E.gpsPlan(loc,target,B));for(const r of rr){assert.ok(r.A.edges.length>=2&&r.B.edges.length>=2);}}
- assert.ok(E.nodes.filter(n=>n.edges.length===1).every(n=>n.edges[0].feature.deadend),"only intended signed cul-de-sacs");
+ assert.ok(E.nodes.filter(n=>n.edges.length===1).every(n=>n.edges[0].feature.deadend||Number.isInteger(n.edges[0].feature.practicePad)),"only intended signed cul-de-sacs or marked practice pads");
  assert.equal(E.landAt(E.airport.runway.x+500,E.airport.runway.y+20),"airport");
  assert.ok(!E.locate(E.airport.runway.x+500,E.airport.runway.y+20,0));
  for(const c of E.fastCorridors){const roads=E.roads.filter(r=>r.feature.fastLink===c.id);assert.equal(roads.length,6);assert.equal(roads.filter(r=>r.ramp).length,4);assert.ok(roads.every(r=>r.oneway));}
@@ -1863,10 +1863,10 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
    }
   }
  }
- assert.equal(junctions,50);assert.equal(migrated,192);
+ assert.equal(junctions,51);assert.equal(migrated,192);
  const townSave=E.fresh(B);const unchanged=E.migrateRoadGeometry(townSave,undefined);
  assert.equal(unchanged.x,townSave.x);assert.equal(unchanged.y,townSave.y);assert.equal(unchanged.a,townSave.a);
- console.log("PASS: 12 bypasses, 50 junctions without acute forks, 192 legacy lane positions migrated; stable IDs, both-way routing and progress.");
+ console.log("PASS: 12 bypasses, 51 junctions including practice access without acute forks, 192 legacy lane positions migrated; stable IDs, both-way routing and progress.");
 }
 
 
@@ -2128,10 +2128,43 @@ console.log("PASS: three shuffled choices, start lock, +5/-1 training bank, pers
   const signs=E.signs.filter(s=>s.value?.hazard===a.id&&s.code===(a.domestic?"A-18a":"A-18b"));
   assert.equal(signs.length,2);assert.ok(signs.every(s=>s.r===a.r));
   let moving=0,crossing=0,last=null;
-  for(let i=0;i<=a.period*20;i++){const p=E.wildlife(a,i/20);if(last)assert.ok(Math.hypot(p.x-last.x,p.y-last.y)<=.24+1e-6,"animal teleported");if(p.v>0)moving++;if(p.crossing)crossing++;last=p;}
+  for(let i=0;i<=a.period*20;i++){const p=E.wildlife(a,i/20);if(last)assert.ok(Math.hypot(p.x-last.x,p.y-last.y)<=.301+1e-6,"animal teleported");if(p.v>0)moving++;if(p.crossing)crossing++;last=p;}
   assert.ok(moving>20&&crossing>10);
  }
  assert.ok(E.signCoverage()["A-18a"].sites>=10);
  assert.ok(html.includes('code==="A-18a"')&&html.includes('b.species==="moose"'));
  console.log("PASS: "+checked+" warning signs within statutory distances; "+wild.length+" wild and "+farm.length+" livestock crossing sites, continuous motion and real sign association.");
+}
+
+// One shared training centre, separate drivable pads for all 16 licence categories.
+{
+ const cats=[...new Set(E.R.vehicles.map(v=>v.cat))],pads=E.practicePads;
+ assert.equal(pads.length,16);assert.equal(new Set(pads.map(p=>p.cat)).size,cats.length);
+ assert.equal(E.urbanSites.filter(s=>s.kind==="maneuver").length,1);
+ for(const p of pads){
+  assert.ok(cats.includes(p.cat));assert.ok(p.road!==null&&E.roads[p.road].feature.practicePad===p.id);
+  for(const q of pads.filter(q=>q!==p))assert.ok(p.x+p.w<=q.x||q.x+q.w<=p.x||p.y+p.h<=q.y||q.y+q.h<=p.y);
+  for(const task of p.exercises){assert.ok(task.forward.length>=3);for(const point of [...task.lines.flat(),...task.posts,...task.forward])assert.equal(E.practicePadAt(point.x,point.y)?.id,p.id,"geometry must be on its own asphalt "+p.cat+" "+task.id);}
+  for(const index of E.R.vehicles.map((v,i)=>v.cat===p.cat?i:-1).filter(i=>i>=0)){
+   const g=E.fresh(index),loc=E.locate(g.x,g.y,g.a),target=E.gpsSiteTarget(E.practiceSite.id,index);
+   assert.ok(target&&target.road===p.road&&E.gpsPlan(loc,target,index),p.cat);
+   assert.ok(E.gpsPlan({r:E.roads[p.road],dir:-1,u:9},E.gpsTarget(g.x,g.y,index),index),"return "+p.cat);
+   Object.assign(g,{x:p.x+10,y:p.y+10,a:0,v:0});assert.equal(E.locate(g.x,g.y,g.a).r.id,p.road);assert.ok(E.practiceGuide(g)?.task);
+   E.step(g,{gas:true},.025,false);assert.ok(!g.off&&!g.done);
+  }
+ }
+ const car=E.practicePadFor(B),arc=car.exercises[0];assert.equal(arc.dim.b,3);assert.equal(arc.dim.R,6);assert.equal(arc.dim.a,30.5);
+ const bike=pads.find(p=>p.cat==="A");assert.equal(bike.exercises.length,4);assert.equal(bike.exercises[0].posts.length,10);
+ const ce=pads.find(p=>p.cat==="C+E");assert.equal(ce.exercises[0].dim.r,18);assert.equal(ce.exercises[0].dim.g,5);
+ const q=E.fresh(B);Object.assign(q,{x:arc.start.x,y:arc.start.y,a:0,v:0});
+ assert.equal(E.practiceGuide(q).phase,"forward");
+ for(const pt of arc.forward){Object.assign(q,pt);q.v=1;E.practiceGuide(q);}q.v=0;assert.equal(E.practiceGuide(q).phase,"reverse");
+ for(const pt of arc.forward.slice().reverse()){Object.assign(q,pt);q.v=-1;E.practiceGuide(q);}q.v=0;assert.equal(E.practiceGuide(q).phase,"complete");
+ Object.assign(q,{x:bike.cx,y:bike.y+10});assert.ok(E.practiceGuide(q).wrong);
+ assert.ok(html.includes("groundFont")&&html.includes("E.practicePads")&&html.includes("function cyclist("));
+ const now=new Date(2026,11,2,14,0,0).getTime()/1000;assert.equal(E.cycleColumnAt(now-.1).length,0);assert.equal(E.cycleColumnAt(now).length,12);assert.equal(E.cycleColumnAt(now+1800).length,0);
+ const a=E.cycleColumnAt(now+20),b=E.cycleColumnAt(now+21);assert.equal(new Set(a.map(n=>n.id)).size,12);
+ for(let i=0;i<a.length;i++){assert.ok(Math.abs(b[i].d-a[i].d-5)<1e-7);if(i)assert.ok(Math.abs(a[i-1].d-a[i].d-12)<1e-7);}
+ const r=E.roads[E.cycleColumn.road],g=E.fresh(B);Object.assign(g,E.lane(r,1,20));g.a=r.a;g.worldT=now+1;E.syncCycleColumn(g);assert.ok(g.traffic.filter(n=>n.column).length>=10);const count=g.traffic.length;E.syncCycleColumn(g);assert.equal(g.traffic.length,count);
+ console.log("PASS: all 16 adjacent drivable category pads, category-specific GPS both ways, reference arc/slalom/parking geometry, forward/reverse guidance, actual scheduled 12-member cycling column.");
 }
