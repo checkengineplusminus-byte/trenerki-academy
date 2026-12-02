@@ -139,6 +139,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] 02.12.2026: sterowanie podczas otwierania mapy/opcji: klawisz spacji nie blokuje już natywnej aktywacji przycisków w modalach, M nie nakłada mapy na inne okno, a zatrzymanie jazdy usuwa zaległe kroki symulacji sprzed pauzy. Odtworzono błąd na handlerach przed zmianą, następnie 220558 asercji JS z zastępczym assert/DOM/Canvas, w tym długa klatka 500 ms, wznowienie bez zaległych kroków, spacja i Escape w modalu. Poprzednie Expo eb6fde4 i 2d30a24: success; publiczny HTML niedostępny w web, Browser wymaga originating browser context. Rzeczywisty Node/CI, iframe i fizyczny telefon pozostają do potwierdzenia. Bez zmian silnika, punktów, zapisu, innych kursów.
 
+- [x] 02.12.2026: wykluczono nakładanie mapy, misji i opcji przez przyciski górnego paska (poprzednia poprawka dotyczyła klawisza M). Escape zamyka aktywne opcje/menu misji, nie omija quizu ani zdarzenia; po zamknięciu gaz i skręt działają jednocześnie. Przed poprawką test odtwarzał nakładanie misji na mapę; po poprawce 220569 asercji JS (zastępczy assert/DOM/Canvas). Expo dla 450313f: success; publiczny HTML niedostępny w web, Browser wymaga originating browser context. Rzeczywisty iframe i fizyczny telefon do potwierdzenia. Bez zmian silnika, punktów, zapisu i innych kursów.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.

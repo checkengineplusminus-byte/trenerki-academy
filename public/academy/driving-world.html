@@ -145,7 +145,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint" hidden>PC: strzałki lub WASD, B – hamulec, spacja – mocny hamulec, M – mapa, Z/X – kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
-<script src="./driving-world-engine.js?v=20261202-modal-input"></script>
+<script src="./driving-world-engine.js?v=20261202-exclusive-menus"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -351,7 +351,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  function clearSelection(){if(!["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName))window.getSelection?.()?.removeAllRanges();}
  document.addEventListener("selectionchange",clearSelection);document.addEventListener("touchstart",clearSelection,{capture:true,passive:true});document.addEventListener("touchend",clearSelection,{capture:true,passive:true});
  $("mission-select").onchange=missionTask;
- $("missions-toggle").onclick=()=>{if(!ready||E.accidentActive(g)||E.policeHold(g))return;pause();missionMenu();};
+ $("missions-toggle").onclick=()=>{if(!ready||E.accidentActive(g)||E.policeHold(g)||overviewOpen||!$("settings-panel").hidden||!$("mission-panel").hidden)return;pause();missionMenu();};
  $("mission-close").onclick=()=>{if(!E.missionQuestion(g))$("mission-panel").hidden=true;};
  $("mission-start").onclick=()=>{if(E.startMission(g,Number($("mission-select").value))){$("mission-panel").hidden=true;missionNavRetry=-Infinity;gpsClear();missionNavigate();missionHud();save();}};
  for(const [i,id] of ["mission-a","mission-b","mission-c"].entries())$(id).onclick=()=>{if(!E.missionQuestion(g))return;E.answerMission(g,i);gpsClear();missionMenu();hud();save();};
@@ -904,6 +904,10 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  document.addEventListener("keydown",e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName))return;
   if(ready&&!e.repeat&&overviewOpen&&(e.code==="KeyM"||e.code==="Escape")){e.preventDefault();setOverview(false);return;}
+  if(ready&&!e.repeat&&e.code==="Escape"&&!E.accidentActive(g)&&!E.policeHold(g)){
+   if(!$("settings-panel").hidden){e.preventDefault();$("settings-panel").hidden=true;return;}
+   if(!$("mission-panel").hidden&&!E.missionQuestion(g)){e.preventDefault();$("mission-panel").hidden=true;return;}
+  }
   // Modal buttons retain native keyboard activation (especially Space).
   // Do not open another overlay or queue a pedal behind an existing dialog.
   if(drivingInputBlocked())return;
@@ -948,7 +952,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  $("tank").onclick=()=>{if(E.refuel(g)){status("Zatankowano do 50 l · −10 pkt");save();}};
  function shareLabel(){const label=shared?"Udostępnij":"Udostępnij · +200 pkt";$("share").dataset.label=label;$("share").setAttribute("aria-label",label);}
  $("settings-panel").hidden=true;
- $("settings-toggle").onclick=()=>{if(!ready||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz")return;pause();$("settings-panel").hidden=false;};
+ $("settings-toggle").onclick=()=>{if(!ready||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"||overviewOpen||!$("mission-panel").hidden||!$("settings-panel").hidden)return;pause();$("settings-panel").hidden=false;};
  $("settings-close").onclick=()=>{$("settings-panel").hidden=true;};
  $("share").onclick=async()=>{
   if(!ready||sharing)return;sharing=true;const url="https://trenerki.com/academy/driving-academy.html",text="Spróbuj za darmo swoich sił w ruchu drogowym! TRENERKI Driving Academy 🚗";

@@ -1411,3 +1411,26 @@ console.log("PASS: sub-frame opposite-axis tap and immediate restoration of a he
  E.step=original;E.advanceWorld=originalAdvance;
 }
 console.log("PASS: modal keyboard activation, no stacked map, discarded stale debt and clean driving resume.");
+
+ // Toolbar is outside the map/mission/settings overlays. Test actual click handlers,
+ // not only keyboard M; direct taps must never stack a second blocking panel.
+ {
+  const category=doc.getElementById("category");category.value="B";category.onchange();
+  const map=doc.getElementById("overview"),mission=doc.getElementById("mission-panel"),settings=doc.getElementById("settings-panel");
+  const click=id=>doc.getElementById(id).onclick();
+  click("map-toggle");assert.equal(map.hidden,false);
+  click("missions-toggle");assert.equal(mission.hidden,true,"mission tap must not stack over open map");
+  click("settings-toggle");assert.equal(settings.hidden,true,"settings tap must not stack over open map");
+  documentHandlers.keydown(key("Escape"));assert.equal(map.hidden,true);
+  click("missions-toggle");assert.equal(mission.hidden,false);
+  click("settings-toggle");click("map-toggle");assert.ok(settings.hidden&&map.hidden,"mission is exclusive");
+  documentHandlers.keydown(key("Escape"));assert.equal(mission.hidden,true,"Escape closes mission menu");
+  click("settings-toggle");assert.equal(settings.hidden,false);
+  click("missions-toggle");click("map-toggle");assert.ok(mission.hidden&&map.hidden,"settings is exclusive");
+  documentHandlers.keydown(key("Escape"));assert.equal(settings.hidden,true,"Escape closes settings");
+  const original=E.step,samples=[];E.step=(g,k,dt,...rest)=>{samples.push({...k});return original(g,k,dt,...rest);};
+  pointer(gas,"pointerdown",901);pointer(right,"pointerdown",902);nextFrame(5985);
+  assert.ok(samples.length&&samples.every(k=>k.gas&&k.right),"one close restores driving without hidden blocker");
+  pointer(gas,"pointerup",901);pointer(right,"pointerup",902);E.step=original;
+ }
+ console.log("PASS: exclusive toolbar dialogs, Escape closes the active menu, independent gas and steering resume.");
