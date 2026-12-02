@@ -3555,3 +3555,89 @@ test('S08/S09: same protected office retains source-linked stock and refuses unr
  assert.throws(()=>guardedPayrollDraft(restored,'P01','accrual','QA-DUP'),/D01–D36/);
  assert.throws(()=>inspectSameOfficeWarehousePractice(restored,inspectScenarioWarehouse(reverse(restored,opening.issue_journal_id),manifest)));
 });
+
+
+// Full integration regression with invented amounts, never the private course manifest.
+import {inspectProtectedReceivables as qaOpenItems} from '../src/accounting/scenario-other-ledger.js';
+import {prepareCompany as qaCompany,prepareLabInvoice as qaInvoice} from '../src/accounting/identity-core.js';
+import {planAcquisition as qaAcquisition} from '../src/accounting/assets-core.js';
+import {scenarioSummary as qaScenarioSummary,scenarioBankCSV as qaBankCSV,withScenarioAnswer as qaAnswer,withJournalAttempt as qaAttempt,withBankExercise as qaBankExercise,auditIntegratedMonth as qaIntegrated} from '../src/accounting/simulator-core.js';
+import {EMPTY as qaEmpty,parseBankCSV as qaParseBank} from '../src/accounting/lab-core-base.js';
+import {withScenarioBankPosting as qaPostBank,taxCloseTrainingAudit as qaClose} from '../src/accounting/tax-close-training.js';
+import {withScenarioInvoiceLink as qaLinkInvoice,withScenarioInvoicePosting as qaPostInvoice} from '../src/accounting/scenario-invoice-bridge.js';
+import {withScenarioCorrectionJournal as qaCorrection} from '../src/accounting/scenario-correction-bridge.js';
+import {withOtherSourceRecord as qaRecord,withScenarioWarehouseQuantities as qaStock} from '../src/accounting/scenario-other-ledger.js';
+import {auditCompanyLifecycle as qaLifecycle} from '../src/accounting/lifecycle-audit.js';
+
+test('Protected month reconciles partial payments, advances, corrections and active ledger without duplicate matches',()=>{
+ const definitions={
+  D03:['bank_in',1000,[['130',1000],['800',-1000]]],
+  D04:['purchase',90,[['300',90],['202',-90]]],
+  D05:['purchase',15,[['400',15],['202',-15]]],
+  D06:['asset',120,[['010',120],['202',-120]]],
+  D07:['warehouse',90,[['310',90],['300',-90]]],
+  D08:['purchase',25,[['400',25],['202',-25]]],
+  D09:['purchase',35,[['400',35],['202',-35]]],
+  D10:['contract',270,[]],D11:['bank_in',50,[['130',50],['840',-50]]],
+  D12:['acceptance',150,[]],D13:['sale',150,[['201',100],['840',50],['700',-150]]],
+  D14:['acceptance',120,[]],D15:['sale',120,[['201',120],['700',-120]]],
+  D16:['correction',-20,[['700',20],['201',-20]]],
+  D17:['bank_in',70,[['130',70],['201',-70]]],D18:['bank_in',80,[['130',80],['201',-80]]],
+  D19:['bank_out',40,[['202',40],['130',-40]]],D20:['bank_out',15,[['202',15],['130',-15]]],
+  D21:['bank_out',120,[['202',120],['130',-120]]],D22:['bank_out',25,[['202',25],['130',-25]]],
+  D23:['bank_out',35,[['202',35],['130',-35]]],D24:['payroll',70,[['404',70],['231',-70]]],
+  D25:['bank_out',55,[['231',55],['130',-55]]],D26:['bank_out',15,[['231',15],['130',-15]]],
+  D27:['warehouse',60,[['401',60],['310',-60]]],
+  D28:['asset',10,[['400',10],['070',-10]]],D29:['asset',20,[['400',20],['079',-20]]],
+  D35:['reconciliation',50,[]],D36:['closing',0,[]]
+ };
+ const docs=Array.from({length:36},(_,n)=>{
+  const id='D'+String(n+1).padStart(2,'0'),[kind,amount]=definitions[id]||['formal',0,[]];
+  return {id,date:'2026-01-'+String(Math.min(n+1,31)).padStart(2,'0'),title:'Niezależny dowód testowy '+id,kind,amount_pln:amount,fictional:true,source_verification:'training_only',...(id==='D16'?{corrects_doc_id:'D15'}:{})};
+ });
+ const entries=Object.fromEntries(docs.map(d=>[d.id,{lines:(definitions[d.id]?.[2]||[]).map(([account,v])=>({account,debit_cents:Math.max(v,0)*100,credit_cents:Math.max(-v,0)*100})),explanation:'Wyłącznie niezależne dane regresji.'}]));
+ const accounts=Object.fromEntries([...new Set(Object.values(entries).flatMap(e=>e.lines.map(l=>l.account)))].map(a=>[a,'Konto testowe '+a]));
+ const manifest={id:'core-v3-firma-demo-2026-01-v1',month:'2026-01',company:'Biuro testowe sp. z o.o.',tax_model:'exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending',documents:docs,journal_practice_v1:{version:1,currency:'PLN',accounts,entries,reconciliation:{bank:895,receivables:50,inventory:30,machine:90,trade_payables:50,loan:0,profit:15}}};
+ const doc=id=>docs.find(d=>d.id===id);
+ const nip=prefix=>{const weights=[6,5,7,2,3,4,5,6,7],n=prefix.split('').reduce((a,b,i)=>a+Number(b)*weights[i],0)%11;return n===10?null:prefix+n};
+ const validNips=['999000001','999000002','999000003','999000004'].map(nip).filter(Boolean);
+ const company=qaCompany({entity_type:'zoo',record_system:'books',vat_status:'exempt',identity:{legal_name:manifest.company,nip:validNips[0],krs:'0000000001',address:'Fikcyjna 1, 00-000 Demo',country:'PL'}},'ready');
+ let state={...qaEmpty(),company};
+ for(const d of docs){state=qaAnswer(state,manifest,d.id,d.kind);state=qaAttempt(state,manifest,d.id,entries[d.id].lines);}
+ const summary=qaScenarioSummary(manifest);
+ state=qaBankExercise(state,manifest,{bank_in_cents:summary.bankIn*100,bank_out_cents:summary.bankOut*100,bank_net_cents:summary.bankNet*100});
+ state={...state,bank:qaParseBank(qaBankCSV(manifest)).rows};
+ for(const d of docs.filter(d=>['purchase','sale'].includes(d.kind)||d.id==='D06')){
+  const draft={id:'QA-'+d.id,kind:d.kind==='sale'?'sale':'purchase',number:'CW/QA/'+d.id,party:'Kontrahent demonstracyjny '+d.id,party_address:'Fikcyjna 2, 00-000 Demo',party_nip:validNips[1],party_kind:'business',seller:manifest.company,date:d.date,due:d.date,lines:[{label:'Dowód ćwiczeniowy '+d.id,qty:'1',price:String(d.amount_pln),code:'NP'}]};
+  state={...state,invoices:[...state.invoices,qaInvoice(draft,state.company,'issued')]};
+ }
+ for(const d of docs.filter(d=>d.kind==='bank_in'||d.kind==='bank_out'))state=qaPostBank(state,manifest,d.id);
+ for(const d of docs.filter(d=>['purchase','sale'].includes(d.kind))){
+  state=qaLinkInvoice(state,manifest,d.id,'QA-'+d.id);state=qaPostInvoice(state,manifest,d.id);
+ }
+ state=qaAcquisition(state,{id:'QA-MACHINE',inventory_no:'QA/1',name:'Maszyna ćwiczeniowa',category:'machine',invoice_id:'QA-D06',in_service_date:doc('D06').date,start_month:'2026-01',months:12,residual_cents:0,deductible_bps:0,status:'draft'},'QA-ACQUIRE').state;
+ state=qaRecord(state,manifest,'D06',{journalId:'QA-ACQUIRE'});
+ state=qaCorrection(state,manifest,'D16');
+ for(const d of docs.filter(d=>!['purchase','sale','bank_in','bank_out','correction'].includes(d.kind)&&d.id!=='D06'))state=qaRecord(state,manifest,d.id,{note:'Niezależny dowód testowy uzgodniony źródłowo.'});
+ state=qaStock(state,manifest,9,6);
+ const restored=JSON.parse(JSON.stringify(state)),audit=qaIntegrated(manifest,restored),open=qaOpenItems(restored,manifest);
+ assert.equal(audit.complete,true);assert.equal(audit.documents_verified,36);
+ assert.equal(open.complete,true);assert.equal(open.receivables_cents,5000);assert.equal(open.payables_cents,5000);
+ assert.equal(open.rows.find(r=>r.doc_id==='D13').balance_cents,3000);
+ assert.equal(open.rows.find(r=>r.doc_id==='D15').balance_cents,2000);
+ assert.equal(qaLifecycle(restored,manifest).steps.find(s=>s.key==='source_close').status,'passed_training');
+ assert.equal(qaClose(restored,manifest).ready_for_training_review,true);
+ assert.equal(qaClose(restored,manifest).completed,false);
+ const missing={...restored,journals:restored.journals.filter(j=>!(j.source_type==='bank'&&j.source_id==='D17'))};
+ assert.equal(qaOpenItems(missing,manifest).complete,false);
+ assert.equal(qaIntegrated(manifest,missing).complete,false);
+ assert.equal(qaLifecycle(missing,manifest).steps.find(s=>s.key==='source_close').status,'needs_work');
+ const bad={...restored,matches:[{id:'QA-BAD',bank_id:'D17',invoice_id:'QA-D15',amount_cents:1000}]};
+ assert.equal(qaOpenItems(bad,manifest).complete,false);
+ const tooMuch={...restored,matches:[{id:'QA-EXCESS',bank_id:'D17',invoice_id:'QA-D13',amount_cents:7001}]};
+ assert.equal(qaOpenItems(tooMuch,manifest).complete,false);
+ const valid={...restored,matches:[{id:'QA-OLD',bank_id:'D17',invoice_id:'QA-D13',amount_cents:7000}]};
+ assert.equal(qaOpenItems(valid,manifest).complete,true);
+ const duplicate={...restored,matches:[{id:'QA-DUP',bank_id:'D17',invoice_id:'QA-D13',amount_cents:1000},{id:'QA-DUP',bank_id:'D17',invoice_id:'QA-D13',amount_cents:1000}]};
+ assert.equal(qaOpenItems(duplicate,manifest).complete,false);
+});
