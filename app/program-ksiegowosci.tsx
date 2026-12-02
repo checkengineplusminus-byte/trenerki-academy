@@ -1,6 +1,6 @@
-import React,{useEffect,useState} from 'react';
+import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Image,Pressable,ScrollView,StyleSheet,Text,TextInput,View,useWindowDimensions} from 'react-native';
-import {Link,useRouter} from 'expo-router';
+import {Link,useFocusEffect,useLocalSearchParams,useRouter} from 'expo-router';
 import {supabase} from '../src/supabase';
 import FinalExam from '../src/FinalExam';
 // @ts-ignore — niezależnie testowany pomocnik rozróżnia stan bazy i widoczność RLS.
@@ -8,7 +8,7 @@ import {materialCoverageKnown,materialCount} from '../src/accounting/program-vis
 // @ts-ignore — read-only per-exercise progress, checked against visible materials and private answers.
 import {buildCorePracticeProgress} from '../src/accounting/core-progress.js';
 // @ts-ignore — private homework counts are calculated from visible topics, not hidden drafts.
-import {homeworkProgress,firstUnfinishedPracticeTopic} from '../src/accounting/homework-core.js';
+import {homeworkProgress,programLearningOverview} from '../src/accounting/homework-core.js';
 
 type Status='planned'|'in_progress'|'review_needed'|'blocked'|'complete';
 type Filter='all'|'draft'|'review'|'missing';
@@ -45,6 +45,10 @@ const count=(v:unknown)=>Array.isArray(v)?v.length:0;
 
 export default function ProgramKsiegowosci(){
  const router=useRouter();
+ const params=useLocalSearchParams<{section?:string}>();
+ const returnSection=typeof params.section==='string'&&/^(?:[1-9]|10)$/.test(params.section)?Number(params.section):null;
+ const scroll=useRef<React.ComponentRef<typeof ScrollView>>(null);
+ const examPosition=useRef(0);
  const {width}=useWindowDimensions();
  const mobile=width<720;
  const [topics,setTopics]=useState<Topic[]>([]);
@@ -69,10 +73,12 @@ export default function ProgramKsiegowosci(){
  const [busy,setBusy]=useState(true);
  const [error,setError]=useState('');
 
- useEffect(()=>{
+ useEffect(()=>{if(returnSection!==null)setExpanded(returnSection);},[returnSection]);
+ // Reload after returning from the lesson or simulator.
+ useFocusEffect(useCallback(()=>{
   let active=true;
   (async()=>{
-   setBusy(true);setError('');setMaterialError('');setMaterialsReady(false);setIsEditor(false);setOverviewAuthored(null);setAnswersError('');setAnswersReady(false);setSavedAnswers([]);setPracticeMaterials([]);setSubmittedHomeworks([]);setHomeworksReady(false);setHomeworksError('');
+   setBusy(true);setError('');setMaterialError('');setMaterialsReady(false);setIsEditor(false);setOverviewAuthored(null);setAnswersError('');setAnswersReady(false);setSavedAnswers([]);setPracticeMaterials([]);setMaterialStats({});setSubmittedHomeworks([]);setHomeworksReady(false);setHomeworksError('');
    try{
     const session=await supabase.auth.getUser();
     if(!active)return;
@@ -130,12 +136,13 @@ export default function ProgramKsiegowosci(){
    finally{if(active)setBusy(false);}
   })();
   return()=>{active=false;};
- },[router,reload]);
+ },[router,reload]));
 
  const practice=buildCorePracticeProgress(topics,practiceMaterials,savedAnswers,{materialsReady,answersReady});
  const homeworks=homeworksReady&&practice.known?
   homeworkProgress(submittedHomeworks,Object.keys(practice.byTopic).map(Number)):null;
- const nextActual=firstUnfinishedPracticeTopic(practice,homeworks);
+ const navigation=programLearningOverview(topics,Object.keys(materialStats).map(Number),practice,homeworks);
+ const nextActual=navigation.known?navigation.resumeTopic:null;
  const total=topics.length;
  const finished=topics.filter(t=>t.status==='complete').length;
  const toReview=topics.filter(t=>t.status==='review_needed').length;
@@ -158,8 +165,9 @@ export default function ProgramKsiegowosci(){
   return !term||String(topic.topic_no).includes(term)||topic.title_pl.toLocaleLowerCase('pl').includes(term);
  });
  const filtering=filter!=='all'||term.length>0;
- const firstAvailable=topics.find(t=>!!materialStats[t.topic_no])?.topic_no??null;
- const nextLesson=nextActual??firstAvailable;
+ const nextLesson=navigation.resumeTopic;
+ const submittedSet=new Set(homeworks?.topics??[]);
+ const goToExam=()=>{if(examPosition.current>0)scroll.current?.scrollTo({y:Math.max(0,examPosition.current-12),animated:true});else scroll.current?.scrollToEnd({animated:true});};
  const hasStarted=savedAnswers.length>0||submittedHomeworks.some((r:any)=>!!r.submitted_at);
 
  function renderTopic(topic:Topic){
@@ -169,7 +177,8 @@ export default function ProgramKsiegowosci(){
        <View style={s.lessonBadge}><Text style={s.lessonBadgeText}>{String(topic.topic_no).padStart(2,'0')}</Text></View>
        <View style={{flex:1,gap:7,minWidth:0}}>
         <Text style={s.lessonTitle}>{topic.title_pl}</Text>
-        {exercise&&<Text style={s.small}>Ćwiczenia: {exercise.correct}/{exercise.total} poprawnych</Text>}
+        {exercise&&<Text style={s.small}>Ćwiczenia: {exercise.correct}/{exercise.total} poprawnych · Praca domowa: {homeworks?submittedSet.has(topic.topic_no)?'oddana':'do oddania':'nieznana'}</Text>}
+        {navigation.done[topic.topic_no]&&<Text style={s.lessonDone}>✓ Ćwiczenia i praca domowa wykonane</Text>}
         {stats
          ?<Link href={{pathname:'/temat-ksiegowosci',params:{temat:String(topic.topic_no)}}} accessibilityLabel={'Otwórz lekcję '+topic.topic_no+': '+topic.title_pl} style={s.lessonLink}>Otwórz lekcję →</Link>
          :<Text style={s.lessonUnavailable}>Materiał obecnie niedostępny</Text>}
@@ -177,7 +186,7 @@ export default function ProgramKsiegowosci(){
        </View>
       </View>;
  }
- return <ScrollView style={s.page} contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
+ return <ScrollView ref={scroll} style={s.page} contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
   <View style={s.nav}><Link href="/moje-kursy" style={s.link}>← Moje kursy</Link></View>
 
   <Text accessibilityRole="header" style={s.h1}>Księgowość</Text>
@@ -188,16 +197,31 @@ export default function ProgramKsiegowosci(){
   {!!materialError&&<Text accessibilityRole="alert" style={s.warning}>{materialError}</Text>}
   {!!answersError&&<Text accessibilityRole="alert" style={s.warning}>{answersError}</Text>}
   {!!homeworksError&&<Text accessibilityRole="alert" style={s.warning}>{homeworksError}</Text>}
+  {!busy&&!!(error||materialError||answersError||homeworksError)&&<Pressable accessibilityRole="button" onPress={()=>setReload(x=>x+1)} style={s.refresh}><Text style={s.link}>Spróbuj ponownie</Text></Pressable>}
   {!busy&&!error&&<>
    <View style={[s.startCard,{flexDirection:mobile?'column':'row-reverse'}]}>
     <View style={mobile?{width:'100%',height:104}:{width:'38%',alignSelf:'stretch'}}><Image accessible={false} resizeMode="cover" source={require('../assets/accounting/generated/accounting-workshop-cover.webp')} style={{width:'100%',height:'100%',position:'absolute'}}/></View>
     <View style={s.startCopy}>
-     <Text style={s.startKicker}>{hasStarted?'TWOJA NAUKA':'PIERWSZA LEKCJA'}</Text>
-     <Text accessibilityRole="header" style={s.startTitle}>{topics.find(t=>t.topic_no===nextLesson)?.title_pl||'Program kursu'}</Text>
-     <Text style={s.startBody}>W lekcji poznasz pojęcia, zobaczysz przykład i samodzielnie rozwiążesz zadanie.</Text>
-     {nextLesson!==null&&<Link href={{pathname:'/temat-ksiegowosci',params:{temat:String(nextLesson)}}} style={s.startLink}>{hasStarted?'Kontynuuj naukę':'Rozpocznij od zera'} · temat {nextLesson} →</Link>}
+     <Text style={s.startKicker}>{navigation.complete?'PRAKTYKA I EGZAMIN':hasStarted?'TWOJA NAUKA':'PIERWSZA LEKCJA'}</Text>
+     <Text accessibilityRole="header" style={s.startTitle}>{navigation.complete?'Ćwiczenia i prace domowe wykonane':topics.find(t=>t.topic_no===nextLesson)?.title_pl||'Program kursu'}</Text>
+     <Text style={s.startBody}>{navigation.complete?'Sprawdź jeszcze praktykę w biurze i warunki dopuszczenia do egzaminu.':nextLesson===null&&navigation.known?'Nie ma następnego dostępnego tematu. Pełny program nie został potwierdzony.':'Poznaj pojęcia, przećwicz przykład, rozwiąż zadania i oddaj pracę domową.'}</Text>
+     {nextLesson!==null&&<Link href={{pathname:'/temat-ksiegowosci',params:{temat:String(nextLesson)}}} style={s.startLink}>{!navigation.known?'Otwórz dostępną lekcję':hasStarted?'Kontynuuj naukę':'Rozpocznij od zera'} · temat {nextLesson} →</Link>}
+     {navigation.complete&&<Pressable accessibilityRole="button" onPress={goToExam} style={s.startLink}><Text style={s.startActionText}>Sprawdź gotowość do egzaminu →</Text></Pressable>}
     </View>
    </View>
+   <View style={s.learningSummary}>
+    <Text style={s.label}>Twój program</Text>
+    <Text style={s.progressHeadline}>{navigation.known?`${navigation.completed}/100`:'— / 100'} tematów z wykonanymi ćwiczeniami i oddaną pracą</Text>
+    <View accessibilityRole="progressbar" accessibilityLabel="Postęp ćwiczeń i prac domowych" accessibilityValue={navigation.known?{min:0,max:100,now:navigation.completed??0}:{text:'Nieznany'}} style={s.progressTrack}><View style={[s.progressFill,{width:`${navigation.completed??0}%`}]}/></View>
+    <Text style={s.small}>{materialsReady?`${navigation.available} dostępnych tematów`:'Dostępność tematów nieznana'} · {practice.known?`${practice.correctAnswers}/${practice.totalQuestions} poprawnych odpowiedzi`:'Wynik ćwiczeń nieznany'}</Text>
+   </View>
+   <Text accessibilityRole="header" style={s.h2}>Narzędzia księgowego</Text>
+   <View style={[s.toolsGrid,{flexDirection:mobile?'column':'row'}]}>
+    <Link href={{pathname:'/biuro-ksiegowe',params:{tab:'simulator'}}} style={[s.toolTile,mobile&&{flexBasis:'auto'}]}><Text style={s.toolTitle}>Symulator księgowy →</Text>{'\n'}<Text style={s.toolBody}>Miesiąc firmy · dokumenty D01–D36</Text></Link>
+    <Link href="/formularze-ksiegowego" style={[s.toolTile,mobile&&{flexBasis:'auto'}]}><Text style={s.toolTitle}>Formularze →</Text>{'\n'}<Text style={s.toolBody}>Ćwiczenia z deklaracjami</Text></Link>
+    <Link href="/majatek-ksiegowy" style={[s.toolTile,mobile&&{flexBasis:'auto'}]}><Text style={s.toolTitle}>Kartoteka majątku →</Text>{'\n'}<Text style={s.toolBody}>Zakup, amortyzacja i likwidacja</Text></Link>
+   </View>
+   <Pressable accessibilityRole="button" onPress={goToExam} style={s.examShortcut}><Text style={s.link}>Egzamin końcowy — sprawdź gotowość →</Text></Pressable>
    <Pressable accessibilityRole="button" accessibilityState={{expanded:showProgress}} aria-expanded={showProgress} onPress={()=>setShowProgress(v=>!v)} style={s.progressToggle}><Text style={s.link}>{showProgress?'Ukryj postęp':'Mój postęp'}</Text></Pressable>
    {showProgress&&<View style={s.card}>
     <Text style={s.label}>Twoje ćwiczenia i prace domowe — zapisane na koncie</Text>
@@ -246,12 +270,12 @@ export default function ProgramKsiegowosci(){
    </View>:<>
     <Text accessibilityRole="header" style={s.h2}>Wybierz dział</Text>
     {sections.map((name,index)=>{
-     const no=index+1,open=expanded===no,items=topics.filter(t=>t.section_no===no);
+     const no=index+1,open=expanded===no,items=topics.filter(t=>t.section_no===no),sectionProgress=navigation.sections[index];
      return <View key={no} style={[s.chapter,open&&s.chapterOpen]}>
       <Pressable accessibilityRole="button" accessibilityLabel={'Otwórz dział '+no+': '+name} accessibilityState={{expanded:open}} aria-expanded={open}
        onPress={()=>setExpanded(open?null:no)} style={s.chapterControl}>
        <Text style={s.chapterNumber}>{String(no).padStart(2,'0')}</Text>
-       <Text style={s.chapterName}>{name}</Text><Text style={s.chapterSign}>{open?'−':'+'}</Text>
+       <View style={{flex:1,minWidth:0,gap:3}}><Text style={s.chapterName}>{name}</Text><Text style={s.small}>{items.length} tematów{sectionProgress&&navigation.known?` · ${sectionProgress.done}/${items.length} z wykonanymi ćwiczeniami i pracą domową`:''}</Text></View><Text style={s.chapterSign}>{open?'−':'+'}</Text>
       </Pressable>
       {open&&<View style={s.lessonList}>{items.map(renderTopic)}</View>}
      </View>;
@@ -261,7 +285,7 @@ export default function ProgramKsiegowosci(){
    {isEditor&&<Pressable accessibilityRole="button" onPress={()=>{setShowEditorial(v=>!v);setFilter('all');setExpanded(null);}} style={s.editorToggle}><Text style={s.small}>{showEditorial?'Ukryj panel redakcyjny':'Panel redakcyjny'}</Text></Pressable>}
    <Text style={s.small}>Ćwiczenia korzystają z fikcyjnych danych i nie zastępują porady księgowej ani podatkowej.</Text>
    <Link href="/biuro-ksiegowe" style={s.link}>🧰 Otwórz biuro ćwiczeniowe</Link>
-   <FinalExam courseSlug="ksiegowosc-od-podstaw"/>
+   <View onLayout={e=>{examPosition.current=e.nativeEvent.layout.y;}}><FinalExam courseSlug="ksiegowosc-od-podstaw"/></View>
   </>}
  </ScrollView>;
 }
@@ -272,6 +296,15 @@ const s=StyleSheet.create({
  chapterOpen:{borderColor:'#486D81'},chapterControl:{flexDirection:'row',alignItems:'center',gap:13,padding:15,minHeight:60},
  chapterNumber:{fontSize:13,color:'#53667A',fontWeight:'700'},chapterName:{flex:1,fontSize:16,color:'#17344A',fontWeight:'700'},chapterSign:{fontSize:23,color:'#36576F'},
  lessonList:{paddingHorizontal:16},startCopy:{flexGrow:1,minWidth:0,flexShrink:1,padding:20,gap:10},
+ startActionText:{color:'#192E3F',fontWeight:'900',fontSize:15},
+ learningSummary:{backgroundColor:'white',borderWidth:1,borderColor:'#DDE4EC',padding:15,borderRadius:14,gap:8},
+ progressHeadline:{fontSize:17,lineHeight:24,fontWeight:'800',color:'#17344A'},
+ progressTrack:{height:9,borderRadius:6,backgroundColor:'#E5EBEE',overflow:'hidden'},
+ progressFill:{height:9,backgroundColor:'#32735B',borderRadius:6},
+ toolsGrid:{gap:9},toolTile:{flexGrow:1,flexBasis:0,minWidth:0,backgroundColor:'#E8F0EF',color:'#17344A',borderRadius:12,padding:15,borderWidth:1,borderColor:'#D4E1DF',overflow:'hidden',lineHeight:21},
+ toolTitle:{fontSize:16,lineHeight:24,fontWeight:'800',color:'#17344A'},toolBody:{fontSize:13,color:'#405D66'},
+ examShortcut:{backgroundColor:'#fff',paddingHorizontal:12,paddingVertical:7,borderRadius:10,borderWidth:1,borderColor:'#DDE4EC'},
+ lessonDone:{fontSize:12,lineHeight:18,color:'#286346',fontWeight:'700'},
  startTitle:{color:'white',fontSize:23,lineHeight:29,fontWeight:'800'},startKicker:{color:'#F5CE8D',fontWeight:'800',fontSize:11,letterSpacing:1.3},startBody:{color:'#DCE8F1',lineHeight:21,fontSize:14},
  activeChapter:{backgroundColor:'#fff',borderWidth:1,borderColor:'#D8E2EB',borderRadius:18,padding:14,gap:8,marginBottom:15,shadowColor:'#17354D',shadowOpacity:0.06,shadowRadius:8,elevation:2},
  closeChapter:{width:42,height:42,borderRadius:13,backgroundColor:'#EFF3F8',alignItems:'center',justifyContent:'center'},
