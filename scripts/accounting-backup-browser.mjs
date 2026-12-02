@@ -35,6 +35,8 @@ await context.addInitScript(({user})=>{
   expires_in:3600,token_type:'bearer',user}));
 },{user});
 const page=await context.newPage(),errors=[];
+const decline=page.getByRole('button',{name:'Odrzuć',exact:true});
+await page.addLocatorHandler(decline,()=>decline.click());
 page.on('pageerror',e=>errors.push(e.message));
 const pass=async(name,fn)=>{await fn();console.log('OK '+(++checks)+' — '+name)};
 await page.route(url=>url.origin!==origin&&url.origin!==api,

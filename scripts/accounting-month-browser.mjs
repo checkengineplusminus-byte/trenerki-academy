@@ -97,6 +97,8 @@ async function fixture(viewport,manifestOverride=manifest,initialState={}){
    expires_in:3600,token_type:'bearer',user}));
  },{user});
  const page=await context.newPage();
+ const decline=page.getByRole('button',{name:'Odrzuć',exact:true});
+ await page.addLocatorHandler(decline,()=>decline.click());
  let workspace=initial(),saves=0;workspace.state={...workspace.state,...structuredClone(initialState)};const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.route(url=>url.origin!==origin&&url.origin!==api,route=>route.fulfill({status:200,body:''}));
