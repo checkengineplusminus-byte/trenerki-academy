@@ -5,6 +5,14 @@ export async function practice(action:string,language:Locale,arg:Record<string,u
  const {data,error}=await supabase.rpc('ta_no_fall_practice',{p_action:action,p_lang:language,p_arg:arg});
  if(error)throw Error(error.message);return data;
 }
+export async function createInstructorLink(locale:Locale){
+ const {data,error}=await supabase.rpc('ta_no_practice_invite');
+ if(error)throw Error(error.message);
+ const link=new URL('/academy/forms/fallsikring-instruktor.html',window.location.origin);
+ link.searchParams.set('lang',locale);
+ link.hash='k='+data.token;
+ return link.toString();
+}
 export async function downloadPracticePdf(definition:any,name:string){
  const [pdf,fonts]=await Promise.all([import('pdfmake/build/pdfmake'),import('pdfmake/build/vfs_fonts')]);
  const maker=(pdf as any).default||pdf, files=(fonts as any).default||fonts;
