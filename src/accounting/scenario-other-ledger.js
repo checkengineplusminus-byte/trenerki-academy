@@ -309,8 +309,12 @@ export function inspectProtectedReceivables(state,rawScenario,integrated=null){
  // retain it for explicit user correction rather than silently deleting it.
  const matchConflicts=state.matches.filter(m=>{
   const row=rows.find(x=>x.bank_id===m?.bank_id);
+   const related=state.matches.filter(x=>x?.bank_id===m?.bank_id);
   return !row||!row.invoice_id||row.invoice_id!==m.invoice_id||
-   !Number.isSafeInteger(m.amount_cents)||m.amount_cents<=0;
+   typeof m.id!=='string'||!m.id.trim()||state.matches.filter(x=>x?.id===m.id).length!==1||
+   !Number.isSafeInteger(m.amount_cents)||m.amount_cents<=0||
+   related.some(x=>!Number.isSafeInteger(x?.amount_cents)||x.amount_cents<=0)||
+   (row.complete&&related.reduce((n,x)=>n+x.amount_cents,0)>row.paid_cents);
  });
  const allRows=rows.every(x=>x.complete);
  const receivables=allRows?rows.filter(x=>x.kind==='sale').reduce((n,x)=>n+x.balance_cents,0):null;
