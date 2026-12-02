@@ -62,8 +62,8 @@ for(let i=0;i<160;i++)E.step(g,{gas:true},.025,false);
 assert.ok(g.dist>10&&g.y<22450&&g.fuel<50);
 const heading=g.a;for(let i=0;i<8;i++)E.step(g,{gas:true,right:true},.025,false);assert.ok(g.a!==heading);
 E.signal(g,-1);assert.equal(g.signal,-1);assert.ok(E.blink(g));E.signal(g,-1);assert.equal(g.signal,0);
-const timed=E.fresh(B);E.signal(timed,1);for(let i=0;i<119;i++)E.step(timed,{},.025,false);assert.equal(timed.signal,1);E.step(timed,{},.025,false);assert.equal(timed.signal,0);assert.ok(!E.blink(timed));
-E.signal(timed,-1);for(let i=0;i<60;i++)E.advanceWorld(timed,.05);assert.equal(timed.signal,0);
+const timed=E.fresh(B);E.signal(timed,1);for(let i=0;i<199;i++)E.step(timed,{},.025,false);assert.equal(timed.signal,1);E.step(timed,{},.025,false);assert.equal(timed.signal,0);assert.ok(!E.blink(timed));
+E.signal(timed,-1);for(let i=0;i<100;i++)E.advanceWorld(timed,.05);assert.equal(timed.signal,0);
 const dual=E.fresh(B);dual.v=3;const baseHeading=dual.a;E.step(dual,{gas:true,right:true},.05,false);assert.ok(dual.v>3);assert.ok(E.ang(dual.a-baseHeading)>0);const heading2=dual.a;E.step(dual,{gas:true,left:true},.05,false);assert.ok(E.ang(dual.a-heading2)<0);
 // Directionality is fixed in world space for every sign, not a billboard.
 {
@@ -1640,3 +1640,30 @@ console.log("PASS: continuous roundabout entry/exit on all 36 arms, car and bus,
  }
 }
 console.log("PASS: continuous missions, negative training points, and nine real bus-bay departures without collisions.");
+
+// Signal lamps: 5 seconds, short grace for assessment, not a permanent exemption.
+{
+ const g=E.fresh(B);E.signal(g,-1);
+ for(let i=0;i<199;i++)E.step(g,{},.025,false);
+ assert.equal(g.signal,-1);E.step(g,{},.025,false);assert.equal(g.signal,0);assert.equal(E.signalEvidence(g),-1);
+ for(let i=0;i<39;i++)E.advanceWorld(g,.05);
+ assert.equal(E.signalEvidence(g),-1);E.advanceWorld(g,.05);assert.equal(E.signalEvidence(g),0);
+ E.signal(g,1);E.signal(g,1);assert.equal(E.signalEvidence(g),0);
+ E.signal(g,-1);E.signal(g,1);assert.equal(E.signalEvidence(g),1);
+ const a=passGame();E.signal(a,-1);E.signal(a,-1); // start from a clean signal
+ E.signal(a,-1);
+ for(let i=0;i<100;i++)E.advanceWorld(a,.05);
+ // Keep the exact safe test geometry independent of NPC motion during the clock.
+ const probe=passGame();probe.signal=0;probe.lastSignal=-1;probe.signalGrace=1.5;
+ E.startMission(probe,1);
+ for(let i=0;i<20;i++)E.playerPass(probe,E.locate(probe.x,probe.y,probe.a),.05);
+ assert.ok(probe.pass,"cyclist pass recognized after automatic expiry");
+ assert.equal(probe.score,100);assert.equal(probe.mission.phase,"drive");
+ const unsafe=passGame(true);unsafe.signal=0;unsafe.lastSignal=-1;unsafe.signalGrace=1.5;
+ for(let i=0;i<20;i++)E.playerPass(unsafe,E.locate(unsafe.x,unsafe.y,unsafe.a),.05);
+ assert.ok(!unsafe.pass&&unsafe.score<100,"oncoming danger remains penalized");
+ const stale=passGame();stale.signal=0;stale.lastSignal=-1;stale.signalGrace=0;
+ for(let i=0;i<20;i++)E.playerPass(stale,E.locate(stale.x,stale.y,stale.a),.05);
+ assert.ok(!stale.pass&&stale.score<100,"expired evidence is not perpetual");
+}
+console.log("PASS: five-second signals, two-second automatic grace, cyclist overtaking and mission continuity, cancellation and opposing hazards.");
