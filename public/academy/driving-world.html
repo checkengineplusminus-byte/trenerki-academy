@@ -196,7 +196,10 @@ body:has(#overview:not([hidden])) .controls{visibility:hidden;pointer-events:non
 #sign-passed small{display:block;color:#bbd0d6;font-size:10px;margin-bottom:2px}
 #passed-sign-icon{flex:none;width:50px;height:36px;pointer-events:none}
 #passed-sign-icon[data-wide="true"]{width:72px}
-@media(pointer:coarse),(max-width:759px){.left-panel #sign-passed:not([hidden]){background:#132833ed;border-radius:6px;padding:4px;gap:4px;text-shadow:none;font-size:12px}}
+@media(pointer:coarse),(max-width:759px){
+ .left-panel #sign-passed:not([hidden]){background:#132833ed;border-radius:6px;padding:4px;gap:4px;text-shadow:none;font-size:12px}
+}
+body:has(#sign-passed:not([hidden])) #road-quiz-result{top:auto;bottom:60px;left:6px;transform:none;max-width:44%}
 </style></head><body><div id="game">
 <div class="bar"><select id="category" aria-label="Kategoria prawa jazdy"></select><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie jazdy, poziom 2 z 5" data-level="2/5">Zoom 2/5</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div><div id="vehicle-info" aria-live="polite"></div>
 <div class="stage"><div class="map-surface"><canvas id="map" tabindex="0" aria-label="Autorska mapa 2.5D z dwukierunkowym ruchem"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>

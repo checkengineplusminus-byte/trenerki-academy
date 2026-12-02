@@ -32,9 +32,11 @@ try{
      if(pixels[i]>pixels[i+1]*1.5)red++;
      if(pixels[i+1]>pixels[i]*1.5)green++;
     }
-    const image=icon.getBoundingClientRect(),text=label.getBoundingClientRect();
+    const image=icon.getBoundingClientRect(),text=label.getBoundingClientRect(),panel=card.getBoundingClientRect();
+    const toast=document.querySelector('#road-quiz-result'),box=toast.getBoundingClientRect();
+    const unobstructed=toast.hidden||box.right<=panel.left||box.left>=panel.right||box.bottom<=panel.top||box.top>=panel.bottom;
     window.signEvents.push({label:label.textContent,t:performance.now(),red,green,
-     visible:image.width>0&&text.width>0&&image.right<=text.left+1&&text.right<=innerWidth+1});
+     visible:unobstructed&&image.width>0&&text.width>0&&image.right<=text.left+1&&text.right<=innerWidth+1});
    }).observe(card,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
   });
   let touch;
