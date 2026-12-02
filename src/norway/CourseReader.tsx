@@ -1,3 +1,4 @@
+import CourseMotion from './CourseMotion';
 import React, {useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {supabase} from '../supabase';
@@ -97,6 +98,7 @@ export default function CourseReader(){
     <Text accessibilityRole="header" style={styles.header}>{number}. {lesson.title}</Text>
     <Section label={t.goal} value={lesson.goal}/>
     <Text selectable style={styles.body}>{lesson.body}</Text>
+    {slug&&number&&<CourseMotion course={slug} lesson={number} locale={locale}/>}
     {lesson.illustration?.svg&&<Image accessibilityLabel={lesson.illustration.alt} resizeMode="contain" style={styles.image}
       source={{uri:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(lesson.illustration.svg)}}/>}
     <Section label={t.scenario} value={lesson.body.startsWith((lesson.scenario??'')+'\n')?undefined:lesson.scenario}/>

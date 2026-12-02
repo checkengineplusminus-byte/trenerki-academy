@@ -1,5 +1,13 @@
 # NORWAY — delivery checklist / register
 
+## Ponowny test pilotażu i poprawki materiałów — 2 grudnia 2026
+
+Osiem odrębnych przebiegów na izolowanym koncie testowym zakończyło się pobraniem danych dokumentu po zdanym egzaminie. Przed zaliczeniem ta sama funkcja odmawiała dostępu. Przejścia użyły symulowanych prac i decyzji recenzenta, objęły 240 lekcji, 64 zadania etapowe i 128 odpowiedzi egzaminacyjnych. Test odczytał treść ośmiu wynikowych PDF. Osobisty dyplom, pomiar nauki i niezależna ocena ekspercka pozostają odrębnymi warunkami odbioru.
+
+W sześciu kursach pisemnych uzupełniono 48 sprawdzianów o opis przypadku i odrębne kryteria oraz przeredagowano 144 pytania w trzech językach. Dotychczas oddane zadania etapowe zachowują pierwotne kryteria. Poprawiono treść i materiały o niewłaściwej tematyce w 14 lekcjach oraz diagramy porównania przypadków w 122 lekcjach. SJA wprost wymaga kontroli zabezpieczenia przejścia przed jego ponownym otwarciem.
+
+Katalog ma osiem oryginalnych okładek WebP 1920 × 1080 i zachowuje wcześniejsze fotografie w szczegółach. Osiem autorskich niemych animacji dydaktycznych jest dostępnych w katalogu i w 24 powiązanych lekcjach, wraz z opisem w NB, PL i EN. Odtwarzanie rozpoczyna uczestnik.
+
 ## Stan po przejściu redakcyjnym programu, 2 grudnia 2026
 
 W prywatnej bazie jest 240 lekcji roboczych (720 wersji NB/PL/EN). Każdy z ośmiu programów ma 30 kolejnych lekcji, osiem etapów, osiem zadań etapowych i 24 pozycje w prywatnym banku egzaminacyjnym. SJA i HMS dla kierowników mają pytania wyboru. Pozostałe sześć kursów ma pisemne studia przypadku z kryteriami do oceny przez recenzenta. Nowe materiały wykorzystują wspólne, opisane lektury tematyczne oraz osobne scenariusze i decyzje dla poszczególnych kursów.
