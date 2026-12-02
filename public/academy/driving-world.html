@@ -965,15 +965,22 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  document.addEventListener("pointercancel",e=>releaseContact("p"+e.pointerId,true),true);
  document.addEventListener("touchend",e=>{for(const t of e.changedTouches||[])releaseContact("t"+t.identifier);},true);
  document.addEventListener("touchcancel",e=>{for(const t of e.changedTouches||[])releaseContact("t"+t.identifier,true);},true);
+ // On touch-capable devices, own fingers by native Touch identifier rather
+ // than relying on Safari's pointer capture across a multitouch gesture.
+ // Mouse/pen still use PointerEvents; never dispatch both for one finger.
+ const nativeTouch=Number(navigator.maxTouchPoints||0)>0||"ontouchstart" in window||typeof window.PointerEvent!=="function";
  document.querySelectorAll("[data-key],[data-signal]").forEach(b=>{
   const k=b.dataset.key||(b.dataset.signal==="-1"?"sl":"sr");
   const down=id=>{if(contacts.has(id)||!input(k,id,"touch"))return;contacts.set(id,b);b.classList.add("pressed");};
+  if(nativeTouch){
+   b.addEventListener("touchstart",e=>{e.preventDefault();for(const t of e.changedTouches||[])down("t"+t.identifier);},{passive:false});
+   b.addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
+   for(const type of ["touchend","touchcancel"])b.addEventListener(type,e=>{e.preventDefault();for(const t of e.changedTouches||[])releaseContact("t"+t.identifier,type==="touchcancel");},{passive:false});
+  }
   if(typeof window.PointerEvent==="function"){
-   b.addEventListener("pointerdown",e=>{e.preventDefault();if(e.pointerType==="mouse"&&e.button!==0)return;down("p"+e.pointerId);if(contacts.has("p"+e.pointerId))try{b.setPointerCapture(e.pointerId);}catch{}});
+   b.addEventListener("pointerdown",e=>{if(nativeTouch&&e.pointerType==="touch")return;e.preventDefault();if(e.pointerType==="mouse"&&e.button!==0)return;down("p"+e.pointerId);if(contacts.has("p"+e.pointerId))try{b.setPointerCapture(e.pointerId);}catch{}});
    for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>releaseContact("p"+e.pointerId,type!=="pointerup"));
   }else{
-   b.addEventListener("touchstart",e=>{e.preventDefault();for(const t of e.changedTouches)down("t"+t.identifier);},{passive:false});
-   for(const type of ["touchend","touchcancel"])b.addEventListener(type,e=>{e.preventDefault();for(const t of e.changedTouches)releaseContact("t"+t.identifier,type==="touchcancel");},{passive:false});
    b.addEventListener("mousedown",e=>{e.preventDefault();if(e.button===0)down("mouse");});
    window.addEventListener("mouseup",()=>releaseContact("mouse"));
   }

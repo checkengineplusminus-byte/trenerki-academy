@@ -1667,3 +1667,64 @@ console.log("PASS: continuous missions, negative training points, and nine real 
  assert.ok(!stale.pass&&stale.score<100,"expired evidence is not perpetual");
 }
 console.log("PASS: five-second signals, two-second automatic grace, cyclist overtaking and mission continuity, cancellation and opposing hazards.");
+
+// Straight road: recover from modest heading drift in either direction without
+// movement correction, wrong-lane attraction, or interference with the driver.
+{
+ const r=E.roads.find(r=>!r.oneway&&!r.station&&!r.ramp&&!r.feature.parking&&!r.feature.closed&&!r.feature.roundabout&&!r.feature.narrow&&r.len>1200&&r.width>=9);
+ assert.ok(r);
+ for(const dir of [1,-1])for(const error of [-.095,.095]){
+  const g=E.fresh(B),q=E.direct(r,dir),offset=r.width*.25;
+  Object.assign(g,E.lane(r,dir,250,offset));g.a=q.a+error;g.v=10;
+  let assisted=false;
+  for(let i=0;i<320;i++){
+   const x=g.x,y=g.y;E.step(g,{gas:true},.025,false);assisted||=g.laneAssist;
+   assert.ok(Math.hypot(g.x-x,g.y-y)<=g.v*.025+1e-6,"no position correction");
+   const p=E.locate(g.x,g.y,g.a);assert.ok(p&&p.r===r&&p.side*dir>.35,"stay in correct lane");
+  }
+  assert.ok(assisted);assert.ok(Math.abs(E.ang(g.a-q.a))<.02);
+  const before=g.a;E.step(g,{gas:true,right:true},.025,false);assert.ok(!g.laneAssist&&E.ang(g.a-before)>0);
+ }
+ const q=E.direct(r,1),wrong=E.fresh(B);
+ Object.assign(wrong,E.lane(r,1,250,-r.width*.25));wrong.a=q.a+.05;wrong.v=5;
+ E.step(wrong,{gas:true},.025,false);assert.ok(!wrong.laneAssist);
+ const passing=E.fresh(B);Object.assign(passing,E.lane(r,1,250));passing.a=q.a+.08;passing.v=5;E.signal(passing,-1);
+ E.step(passing,{gas:true},.025,false);assert.ok(!passing.laneAssist);
+ passing.signal=0;passing.lastSignal=-1;passing.signalGrace=1.5;
+ E.step(passing,{gas:true},.025,false);assert.ok(!passing.laneAssist);
+}
+console.log("PASS: gentle straight-line stability both directions, no teleport, manual priority and no wrong-lane attraction.");
+
+// iOS native touch stream, with duplicate PointerEvents and capture loss.
+// Reuse the actual browser script and synthetic DOM; this is not physical Safari.
+{
+ const savedNav=nav.maxTouchPoints;nav.maxTouchPoints=5;
+ const sent=[],signals=[],original=E.step,originalSignal=E.signal;
+ E.step=(g,k,dt,...rest)=>{sent.push({...k});return original(g,k,dt,...rest);};
+ E.signal=(g,d)=>{signals.push(d);return originalSignal(g,d);};
+ startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
+ messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-restore",mode:"journey",snapshot:null}});
+ const sl=controls.find(b=>b.dataset.signal==="-1"),sr=controls.find(b=>b.dataset.signal==="1");
+ const touch=(b,type,id)=>b.handlers[type]({changedTouches:[{identifier:id}],preventDefault(){}});
+ nextFrame(100);
+ pointer(gas,"pointerdown",2001);touch(gas,"touchstart",41);
+ nextFrame(150);
+ assert.ok(sent.some(k=>k.gas));
+ sent.length=0;
+ for(let j=0;j<3;j++){
+  const b=j%2?left:right,indicator=j%2?sl:sr,id=50+j;
+  pointer(b,"pointerdown",2100+j);touch(b,"touchstart",id);
+  pointer(indicator,"pointerdown",2200+j);touch(indicator,"touchstart",70+j);
+  documentHandlers.pointercancel({pointerId:2100+j});
+  pointer(b,"lostpointercapture",2100+j);
+  touch(indicator,"touchend",70+j);touch(b,"touchend",id);
+  nextFrame(200+j*100);nextFrame(250+j*100);
+  assert.ok(sent.some(k=>k.gas&&(j%2?k.left:k.right)),"touch steering with held gas");
+  assert.equal(signals.length,j+1,"one signal per native touch, not duplicate pointer");
+  sent.length=0;
+ }
+ documentHandlers.touchend({changedTouches:[{identifier:41}]});
+ nextFrame(500);assert.ok(sent.length&&sent.every(k=>!k.gas&&!k.left&&!k.right),"released all touch input");
+ E.step=original;E.signal=originalSignal;nav.maxTouchPoints=savedNav;
+}
+console.log("PASS: independent native touches, duplicate pointer rejection and steering/signals while holding gas.");

@@ -2112,8 +2112,28 @@ function worldEngine(){
   g.a=ang(g.a+clamp(angle*1.9,-cap,cap)*dt);
   if(loc.r===out&&d>=look&&Math.abs(ang(g.a-direct(out,dir).a))<.055)g.bendAssist=null;
  }
+ // Gentle straight-line stability: only assist while already aligned on
+ // the correct lane. No teleport, no forced turn or crossing of the centreline.
+ function assistStraightLane(g,k,loc,dt){
+  g.laneAssist=false;
+  if(k.left||k.right||k.reverse||k.brake||k.handbrake||signalEvidence(g)||g.pass){
+   g.laneManualUntil=g.t+.45;return;
+  }
+  if(!loc||g.bendAssist||g.v<2||g.t<(g.laneManualUntil||0)||Math.abs(g.steering||0)>.06)return;
+  const r=loc.r,dir=loc.dir,offset=loc.side*dir,heading=direct(r,dir).a,delta=ang(heading-g.a);
+  if(r.oneway||r.ramp||r.station||r.feature.roundabout||r.feature.parking||r.feature.closed||r.feature.narrow||offset<.35||offset>r.width/2-.25||Math.abs(delta)>.22)return;
+  // Do not recenter in the overlap of a junction. Resume once on the road.
+  const margin=Math.max(8,g.v*.65);
+  if(Math.min(loc.u,r.len-loc.u)<margin)return;
+  const centre=r.width*.25,desired=clamp(offset,centre-.60,centre+.60);
+  const look=clamp(g.v*1.3,8,24),targetAngle=heading+Math.atan2(desired-offset,look);
+  const error=ang(targetAngle-g.a);
+  if(Math.abs(error)<.0005)return;
+  const cap=Math.min(.32,3.0/Math.max(5,g.v));
+  g.a=ang(g.a+clamp(error*2.1,-cap,cap)*dt);g.laneAssist=true;
+ }
  function step(g,k,dt,withTraffic=true){
-  if(g.done)return;if(accidentActive(g)||policeHold(g)||g.mission?.phase==="quiz"){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt,old?R.speedLimit(old.r.tag,v,old.dir===-1):null);assistRoadBend(g,k,old,dt);
+  if(g.done)return;if(accidentActive(g)||policeHold(g)||g.mission?.phase==="quiz"){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt,old?R.speedLimit(old.r.tag,v,old.dir===-1):null);assistRoadBend(g,k,old,dt);assistStraightLane(g,k,old,dt);
   const travel=Math.min(Math.abs(g.v)*dt,F.available(g))*Math.sign(g.v);g.x+=Math.cos(g.a)*travel;g.y+=Math.sin(g.a)*travel;
   let cur=locate(g.x,g.y,g.a);
   if(cur){const a=R.access(cur.r.tag,v,cur.r.oneway&&cur.dir===-1);if(a?.code&&(!old||old.r!==cur.r||cur.r.oneway&&cur.dir===-1)){if(g.blocked!==cur.r.id)fault(g,30,a.reason);g.blocked=cur.r.id;g.x=ox;g.y=oy;g.v=0;cur=old;}else g.blocked=null;}
