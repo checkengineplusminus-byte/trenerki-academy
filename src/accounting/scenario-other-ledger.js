@@ -250,7 +250,8 @@ export function inspectScenarioPayroll(state,rawScenario){
   const rows=state.bank.filter(b=>b?.id===id),journals=live.filter(j=>j.source_type==='bank'&&j.source_id===id);
   if(rows.length!==1||rows[0].date!==doc.date||rows[0].amount_cents!==-amount||journals.length!==1)return 0;
   const j=journals[0];
-  if(!uniqueJournal(state,j)||j.date!==doc.date||!Array.isArray(j.lines)||!checkJournalAttempt(scenario,id,{lines:j.lines.map(l=>({account:l.account,debit_cents:l.debit,credit_cents:l.credit}))}).correct||
+  if(!uniqueJournal(state,j)||j.date!==doc.date||j.scenario_invoice_ref||j.scenario_other_ref||j.scenario_correction_ref||(j.scenario_bank_ref&&j.scenario_bank_ref.doc_id!==id)||
+    live.some(x=>x!==j&&claimsOtherDoc(x,id))||!Array.isArray(j.lines)||signature(j.lines)==='invalid'||!checkJournalAttempt(scenario,id,{lines:j.lines.map(l=>({account:l.account,debit_cents:l.debit,credit_cents:l.credit}))}).correct||
     debitNet(j.lines,'231')!==amount||debitNet(j.lines,'130')!==-amount||
     (Array.isArray(state.matches)&&state.matches.some(m=>m?.bank_id===id)))return 0;
   return amount;
