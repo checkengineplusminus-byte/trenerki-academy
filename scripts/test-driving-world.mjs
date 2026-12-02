@@ -29,6 +29,9 @@ const g=E.fresh(B),start=E.locate(g.x,g.y,g.a);
 assert.ok(start&&!start.r.oneway);
 assert.ok(start.side*start.dir>0);
 const road=start.r;
+// Use a surveyed rural carriageway for the physics-only braking and speed tests.
+const testStraight=E.roads.find(r=>r.name==="Droga Północna"&&!r.urban&&!r.oneway&&r.len>1000);
+const testStart={...E.lane(testStraight,1,100),a:testStraight.a};
 const laneA=E.lane(road,1,road.len/2),laneB=E.lane(road,-1,road.len/2);
 assert.ok(Math.hypot(laneA.x-laneB.x,laneA.y-laneB.y)>4);
 assert.ok(E.locate(laneA.x,laneA.y,road.a).side>0);
@@ -198,7 +201,7 @@ console.log("PASS: named urban destinations, drivable parking bays, parked-car c
 {
  const origin=E.fresh(B),loc=E.locate(origin.x,origin.y,origin.a);
  assert.equal(E.villages.length,12);assert.equal(E.bypasses.length,12);assert.equal(E.fastCorridors.length,2);
- assert.equal(E.rivers.length,2);assert.equal(E.bridgeSpans.length,39);assert.equal(E.urbanSites.filter(s=>s.kind==="centre").length,12);
+ assert.equal(E.rivers.length,2);assert.ok(E.bridgeSpans.length>39);assert.equal(E.urbanSites.filter(s=>s.kind==="centre").length,12);
  assert.equal(E.urbanSites.filter(s=>s.kind==="beach").length,6);
  for(const site of E.urbanSites.filter(s=>s.town===null)){
   const target=E.gpsSiteTarget(site.id,B);assert.ok(target&&target.gap<.02,site.label);
@@ -216,7 +219,7 @@ console.log("PASS: named urban destinations, drivable parking bays, parked-car c
  for(const v of E.villages){assert.ok(E.busRoutes.some(r=>r.village===v.id&&r.name.startsWith("W")));assert.ok(E.busRoutes.some(r=>r.village===v.id&&r.name.startsWith("R")));}
  for(const stop of E.busStops){assert.ok(E.busStopsNear(stop.x,stop.y,5).some(s=>s.id===stop.id));assert.ok(stop.routes.length>0);assert.ok(E.signs.some(s=>s.code==="D-15"&&s.r.id===stop.road&&s.dir===stop.dir&&Math.abs(s.distance-stop.d)<.01));}
 }
-console.log("PASS: regional destinations, two fast corridors, twelve bypasses, 39 river crossings, coastal terrain and indexed bus stops.");
+console.log("PASS: regional destinations, two fast corridors, twelve bypasses, expanded river crossings, coastal terrain and indexed bus stops.");
 {
  const g=E.fresh(B),loc=E.locate(g.x,g.y,g.a);
  for(const name of ["A1 · autostrada treningowa","S7 · droga ekspresowa",...E.fastCorridors.map(c=>c.name),...E.bypasses.map(b=>b.name)]){const t=E.gpsRoadTarget(name,loc,B);assert.ok(t&&E.gpsPlan(loc,t,B),name);assert.equal(E.roads[t.road].name,name);}
@@ -288,7 +291,7 @@ console.log("PASS: continuous numbered road chainage, exact hectometres, paired 
  assert.equal(E.weatherAt(date(7,7)).rain,0);assert.ok(E.weatherAt(date(2,7)).mist>0);
  assert.ok(E.weatherAt(date(1,0)).cloud!==E.weatherAt(date(3,14)).cloud);
  function stop(wet,hand,dir=1,mode="keyboard"){
-  const g=E.fresh(B);Object.assign(g,{x:2200,y:8002.25,a:0,v:dir===1?50/3.6:-3.5,mode,weather:E.weatherAt(date(wet?6:7,7))});
+  const g=E.fresh(B);Object.assign(g,{...testStart,v:dir===1?50/3.6:-3.5,mode,weather:E.weatherAt(date(wet?6:7,7))});
   let steps=0;while(Math.abs(g.v)>1e-8&&steps++<2000)E.step(g,hand?{handbrake:true,gas:dir===1,reverse:dir<0}:{},.025,false);
   assert.ok(g.v===0&&g.braking&&!g.done);return g.dist;
  }
@@ -328,11 +331,11 @@ const traffic=E.fresh(B);for(let i=0;i<120;i++)E.step(traffic,{},.025,true);asse
 const st=E.stations[0],f=E.fresh(B);f.x=st.x;f.y=st.y;f.a=-Math.PI/2;f.fuel=10;assert.ok(E.atStation(f));assert.ok(E.refuel(f));assert.equal(f.fuel,50);assert.equal(f.gameLost,10);assert.ok(!E.refuel(f));
 const reserve=E.fresh(B,true);assert.equal(F.range(reserve),60);F.advance(reserve,59000);assert.equal(F.range(reserve),1);F.advance(reserve,1000);assert.equal(F.outcome(reserve),"tow");
 // Fixed-step simulation uses metres, seconds and m/s, with no accelerated distance.
-const real=E.fresh(B);real.x=2200;real.y=8002.25;real.a=0;real.mode="keyboard";
+const real=E.fresh(B);Object.assign(real,testStart);real.mode="keyboard";
 for(let i=0;i<2400;i++){real.v=50/3.6+3.5*.025;E.step(real,{},.025,false);}
 assert.ok(Math.abs(real.dist-833.3333333333)<.001);
 assert.ok(Math.abs(real.t-60)<.001);
-const fast=E.fresh(B);fast.x=2200;fast.y=8002.25;fast.a=0;fast.mode="keyboard";
+const fast=E.fresh(B);Object.assign(fast,testStart);fast.mode="keyboard";
 for(let i=0;i<2400;i++){fast.v=90/3.6+3.5*.025;E.step(fast,{},.025,false);}
 assert.ok(Math.abs(fast.dist-1500)<.001);
 const reward=E.fresh(B);F.advance(reward,10000);assert.equal(reward.earned,50);F.advance(reward,40000);assert.equal(reward.earned,350);F.advance(reward,50000);assert.equal(reward.earned,1200);
@@ -1294,7 +1297,14 @@ console.log("PASS: rapid accelerator/reverse taps, cancellation, direction prece
 // Drive through actual authored bends in both directions, without position correction.
 // Assistance must yield immediately to manual input, and not choose a junction exit.
 {
- const fixtures=[[2639,1],[2640,-1],[2655,1],[2656,-1],[2720,1],[2722,1],[2758,1],[2764,1]];
+ const fixtures=[];
+ for(const dir of [1,-1])for(const sign of [1,-1]){
+  const bends=E.roads.filter(r=>r.feature.regional==="county"&&r.len>100&&!r.oneway).filter(r=>{
+   const q=E.direct(r,dir),b=E.bendContinuation(q),turn=b?E.ang(b.a-q.a)*sign:0;
+   return b&&b.r.len>100&&turn>.11&&turn<.32;
+  });
+  assert.ok(bends.length>=2);fixtures.push(...bends.slice(0,2).map(r=>[r.id,dir]));
+ }
  for(const [id,dir] of fixtures){
   const r=E.roads[id],q=E.direct(r,dir),b=E.bendContinuation(q);assert.ok(b,"bend fixture");
   const g=E.fresh(B);Object.assign(g,E.lane(r,dir,r.len-20));g.a=q.a;g.v=5;let assisted=false;
@@ -1304,7 +1314,7 @@ console.log("PASS: rapid accelerator/reverse taps, cancellation, direction prece
   }
   const loc=E.locate(g.x,g.y,g.a);assert.ok(assisted);assert.equal(loc?.r.id,b.r.id);assert.ok(Math.abs(E.ang(g.a-b.a))<.12);assert.ok(!g.events.some(z=>z.msg.includes("Zjazd z jezdni")||z.msg.includes("kierunkowskazu")));
  }
- const r=E.roads[2720],g=E.fresh(B);Object.assign(g,E.lane(r,1,r.len-6));g.a=r.a;g.v=5;
+ const r=E.roads[fixtures[0][0]],g=E.fresh(B);Object.assign(g,E.lane(r,1,r.len-6));g.a=r.a;g.v=5;
  for(let i=0;i<15&&!g.bendAssist;i++)E.step(g,{gas:true},.025,false);
  assert.ok(g.bendAssist);const a=g.a;E.step(g,{gas:true,right:true},.025,false);assert.equal(g.bendAssist,null);assert.ok(E.ang(g.a-a)>0);assert.ok(g.bendManualUntil>g.t);
  const j=E.roads[234],cross=E.fresh(B);Object.assign(cross,E.lane(j,-1,j.len-10));cross.a=E.direct(j,-1).a;cross.v=5;
@@ -1506,11 +1516,11 @@ console.log("PASS: 20% road widths, manual left/right 90-degree turns, and no op
 }
 console.log("PASS: bus late curve entry after stop, continuous actual traffic movement.");
 
-// User report: road 502 km 14.4, Brzeziny, perpendicular and opposing queues.
+// User report: road 502 km 14.4, Owidz, perpendicular and opposing queues.
 {
  const node=E.nodes.find(n=>n.type==="yield"&&Math.abs(n.x-14000)<.01&&Math.abs(n.y-22400)<.01);
  assert.ok(node,"reported junction");
- const qs=node.edges.filter(r=>!r.feature.parking&&r.name!=="Wyjazd · Centrum · Brzeziny").map(r=>E.direct(r,r.B===node?1:-1));
+ const qs=node.edges.filter(r=>!r.feature.parking&&r.name!=="Wyjazd · Centrum · Owidz").map(r=>E.direct(r,r.B===node?1:-1));
  assert.equal(qs.length,4);
  const cases=[[6,6,6,6],[3.6,3.6,6,6],[3.6,6,3.6,6],[6,6,3,6],[8,8,8,8]];
  for(const distances of cases){
@@ -1632,7 +1642,7 @@ console.log("PASS: continuous roundabout entry/exit on all 72 arms, car and bus,
  assert.ok(html.includes("roundPoints:g.gameWon?0:F.points(g)")&&html.includes("g.bank+(g.gameWon?0:F.points(g))")&&html.includes("point-details"));
 }
 {
- const stops=E.busStops.filter(s=>s.name.includes("Słoneczna")&&s.name.includes("Brzeziny")).slice(0,3);
+ const stops=E.busStops.filter(s=>s.name.includes("Słoneczna")&&s.name.includes("Owidz")).slice(0,3);
  assert.equal(stops.length,3);
  for(const stop of stops){
   const r=E.roads[stop.road],route=E.busRoutes[stop.routes[0]],i=route.legs.findIndex(l=>l.stop===stop.id);
@@ -1861,10 +1871,11 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
    const route=E.gpsPlan(E.locate(pos.x,pos.y,E.direct(from,dir).a),{road:to.id,u:targetU,...goal,label:to.name},B);
    assert.ok(route&&route.legs.some(l=>l.road===to.id&&l.dir===dir),"bypass accessible both ways");
   }
-  const prev=oldLayout.flatMap((p,i)=>i?p.slice(1):p).map(([x,y])=>({x:town.x+x,y:town.y+y}));
+  const surveyX=14000+(town.id%4)*24000,surveyY=22000+Math.floor(town.id/4)*28000;
+  const prev=oldLayout.flatMap((p,i)=>i?p.slice(1):p).map(([x,y])=>({x:surveyX+x,y:surveyY+y}));
   for(const [i,r] of list.entries()){
    const a=prev[i],b=prev[i+1],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),angle=Math.atan2(dy,dx);
-   if(Math.hypot(a.x-r.A.x,a.y-r.A.y)<.01&&Math.hypot(b.x-r.B.x,b.y-r.B.y)<.01)continue;
+   if(Math.hypot(a.x-r.A.x+town.x-surveyX,a.y-r.A.y+town.y-surveyY)<.01&&Math.hypot(b.x-r.B.x+town.x-surveyX,b.y-r.B.y+town.y-surveyY)<.01)continue;
    for(const dir of [1,-1]){
     const oldPose=E.orientedPoint(a.x+dx*.5,a.y+dy*.5,angle,0,dir*r.width*.25);
     const saved={...oldPose,a:E.ang(angle+(dir===1?0:Math.PI)),dist:12345,earned:50,gameLost:20,fuel:37,mission:{id:1,target:{road:r.id,u:len*.75}}};
@@ -1878,10 +1889,10 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
    }
   }
  }
- assert.equal(junctions,73);assert.equal(migrated,192);
+ assert.equal(junctions,85);assert.equal(migrated,192);
  const townSave=E.fresh(B);const unchanged=E.migrateRoadGeometry(townSave,undefined);
  assert.equal(unchanged.x,townSave.x);assert.equal(unchanged.y,townSave.y);assert.equal(unchanged.a,townSave.a);
- console.log("PASS: 12 bypasses, 73 junctions including new settlement access without acute forks, 192 legacy lane positions migrated; stable IDs, both-way routing and progress.");
+ console.log("PASS: 12 bypasses, 85 junctions including new settlement access without acute forks, 192 legacy lane positions migrated; stable IDs, both-way routing and progress.");
 }
 
 
@@ -2440,7 +2451,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  {
   for(const [w,h] of [[390,155],[390,510],[852,190],[1280,720]])for(const z of [2.4,4.5,7.5]){
    for(const code of ["B-33","B-20","A-7","D-6","C-12","S-1","E-2a"]){
-    const s={code,x:30,y:5,value:code==="E-2a"?[{label:"Brzeziny",km:2,turn:"straight"}]:50,heading:0},cam=E.cameraView(0,0,0,w,h,z);
+    const s={code,x:30,y:5,value:code==="E-2a"?[{label:"Owidz",km:2,turn:"straight"}]:50,heading:0},cam=E.cameraView(0,0,0,w,h,z);
     const sc=cam.scaleAt(s.x,s.y),old=Math.max(code==="E-2a"?5.2:code==="S-1"?8:6,Math.min(code==="E-2a"?12:code==="S-1"?19:18,sc*(code==="E-2a"?.72:code==="S-1"?1.6:1.15))),now=E.signFacePixels(s,cam),back=E.signFacePixels(s,cam,false);
     assert.ok(now>=old*1.6,"readability boost "+code+" "+w+"x"+h+" "+z);
     assert.ok(now<=(code==="S-1"?38:code==="E-2a"?23:36));

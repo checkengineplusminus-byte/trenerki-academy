@@ -279,7 +279,7 @@ function worldEngine(options={}){
  const R=rules(),F=journey(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
  const SIZE=100000,WORLD_VERSION=3;
  const roads=[],nodes=[],stations=[],crossings=[],signs=[],hazards=[],keys=new Map(),raw=[];
- const towns=[],roundabouts=[],parkingAreas=[],urbanSites=[],parkedCars=[],villages=[],districts=[],frontages=[],bypasses=[],fastCorridors=[],bridgeSpans=[];const townNames=["Brzeziny","Nowe Łąki","Wierzbica","Sosnowe Pole","Różanów","Zielone Wzgórza","Dębowy Las","Jasny Brzeg","Kalinów","Zacisze","Kamienne Łąki","Borki"];
+ const towns=[],roundabouts=[],parkingAreas=[],urbanSites=[],parkedCars=[],villages=[],districts=[],frontages=[],bypasses=[],fastCorridors=[],bridgeSpans=[];const townNames=["Owidz","Nowe Łąki","Wierzbica","Sosnowe Pole","Różanów","Zielone Wzgórza","Dębowy Las","Jasny Brzeg","Kalinów","Zacisze","Kamienne Łąki","Borki"];
  let ti=0;for(const y of [22000,50000,78000])for(const x of [14000,38000,62000,86000])towns.push({id:ti,name:townNames[ti++],x,y,left:x-1000,right:x+1000,top:y-600,bottom:y+600});
  const villageAt=(x,y)=>villages.find(t=>x>=t.left&&x<=t.right&&y>=t.top&&y<=t.bottom)||null;
  const townAt=(x,y)=>towns.find(t=>x>=t.left&&x<=t.right&&y>=t.top&&y<=t.bottom)||districts.find(t=>x>=t.left&&x<=t.right&&y>=t.top&&y<=t.bottom)?.place||villageAt(x,y);
@@ -292,11 +292,21 @@ function worldEngine(options={}){
  function coastAt(x,y){const side=Math.min(x,SIZE-x),edge=Math.min(y,SIZE-y);const shore=300+80*clamp(Math.min((y-18000)/3000,(82000-y)/3000),0,1);return side<shore||edge<300?"water":side<600||edge<600?"beach":null;}
  const airport={x:95800,y:36200,w:2800,h:1250,name:"Lotnisko Regionalne Srebrna",runway:{x:95900,y:36850,w:1900,h:46}};
  const airportAt=(x,y)=>x>=airport.x&&x<=airport.x+airport.w&&y>=airport.y&&y<=airport.y+airport.h;
+ const hamlets=[];
  const urban=(x,y)=>!!townAt(x,y);
  // Water is placed entirely inside rural blocks; ordinary roads do not cross the lakes.
  const lakes=[{x:23500,y:30500,rx:4300,ry:2700},{x:72000,y:42500,rx:3400,ry:2400},{x:50000,y:85000,rx:3100,ry:1900}];
  const forests=[{x:6500,y:14500,rx:4800,ry:4600},{x:27000,y:13000,rx:7600,ry:3800},{x:52000,y:12500,rx:7500,ry:4200},{x:76000,y:15000,rx:7000,ry:4500},{x:94500,y:29000,rx:3500,ry:6800},{x:50000,y:41000,rx:8000,ry:4300},{x:25500,y:42000,rx:6500,ry:3600},{x:7000,y:62000,rx:4500,ry:6000},{x:26500,y:63000,rx:7400,ry:5000},{x:74000,y:65000,rx:8000,ry:4700},{x:50000,y:96000,rx:8500,ry:3000},{x:95500,y:90000,rx:3500,ry:7000}];
+ // Wooded ridges and riverbank copses grow in groups around the larger forests.
+ for(const [x,y,rx,ry] of [[11,11,4,1.8],[32,16,4,2],[43,8.7,4,1.4],[60,16,3,2],[67,19,5,1.4],[83,23,3,3],[9,39,4,2],[19,37,3,2],[34,45,4,2.5],[40,32,3,2],[57,40,4,2],[66,40,3,2.5],[79,34,3.5,2],[89,43,4,2],[14,55,3,2],[21,57,4,2],[37,61,3,2.2],[56,60,4.3,2.2],[69,55,3,2],[83,61,4,3],[91,65,3,3],[17,73,6,2],[31,80,4,2.2],[44,75,4.5,2],[61,81,3,2.5],[77,85,4,2],[86,88,3,2.3],[33,93,4.5,1.8]]){
+  forests.push({x:x*1000,y:y*1000,rx:rx*1000,ry:ry*1000});
+ }
  const inside=(p,x,y)=>((x-p.x)/p.rx)**2+((y-p.y)/p.ry)**2<=1;
+ function woodland(p,x,y){
+  const dx=(x-p.x)/p.rx,dy=(y-p.y)/p.ry;if(Math.abs(dx)>1.14||Math.abs(dy)>1.14)return false;
+  const a=Math.atan2(dy,dx),seed=p.x*.00031+p.y*.00014,k=1+.095*Math.sin(3*a+seed)+.054*Math.cos(5*a-seed)+.025*Math.sin(9*a+seed);
+  return dx*dx+dy*dy<=k*k;
+ }
  const baseForests=forests.slice(),groveCells=new Map();
  function addGrove(p){
   forests.push(p);
@@ -304,7 +314,7 @@ function worldEngine(options={}){
    const k=i+":"+j;if(!groveCells.has(k))groveCells.set(k,[]);groveCells.get(k).push(p);
   }
  }
- function landAt(x,y){if(x<0||x>SIZE||y<0||y>SIZE)return "boundary";const coast=coastAt(x,y);if(coast)return coast;if(riverAt(x,y))return "water";if(airportAt(x,y))return "airport";if(villageAt(x,y)||districts.some(d=>d.kind==="village"&&x>=d.left&&x<=d.right&&y>=d.top&&y<=d.bottom))return "village";if(urban(x,y))return "town";if(lakes.some(p=>inside(p,x,y)))return "water";if(baseForests.some(p=>inside(p,x,y))||(groveCells.get(Math.floor(x/1000)+":"+Math.floor(y/1000))||[]).some(p=>inside(p,x,y)))return "forest";return (Math.floor(x/900)+Math.floor(y/1200))%3===0?"meadow":"field";}
+ function landAt(x,y){if(x<0||x>SIZE||y<0||y>SIZE)return "boundary";const coast=coastAt(x,y);if(coast)return coast;if(riverAt(x,y))return "water";if(airportAt(x,y))return "airport";if(villageAt(x,y)||districts.some(d=>d.kind==="village"&&x>=d.left&&x<=d.right&&y>=d.top&&y<=d.bottom))return "village";if(urban(x,y))return "town";if(lakes.some(p=>inside(p,x,y)))return "water";if(baseForests.some(p=>woodland(p,x,y))||(groveCells.get(Math.floor(x/1000)+":"+Math.floor(y/1000))||[]).some(p=>inside(p,x,y)))return "forest";return (Math.sin(x/2400+y/4550)+.74*Math.cos(y/1700-x/7300)+.36*Math.sin((x+y)/850))>1.03?"meadow":"field";}
  let authoredPath=0;
  function line(name,p,o={}){const path=authoredPath++;let start=0;for(let i=1;i<p.length;i++){const len=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);raw.push({name,a:p[i-1],b:p[i],o,path,start,len});start+=len;}}
  const H=(name,y,xs,o)=>line(name,xs.map(x=>[x,y]),o),V=(name,x,ys,o)=>line(name,ys.map(y=>[x,y]),o);
@@ -387,13 +397,6 @@ function worldEngine(options={}){
  // The named forest road must actually run through woodland, including the
  // reported DK12 km 0.2 near the western boundary. Continuous overlapping belts
  // also follow the authored woodland detours; cities/water retain precedence.
- for(const s of raw.filter(s=>s.name==="Droga Leśna"||s.o.wildlife)){
-  const count=Math.max(1,Math.ceil(s.len/650));
-  for(let i=0;i<=count;i++){
-   const u=i/count,x=s.a[0]+(s.b[0]-s.a[0])*u,y=s.a[1]+(s.b[1]-s.a[1])*u;
-   addGrove({x,y,rx:620,ry:430+(i%3)*45});
-  }
- }
  // Named mixed-use parcels and their own connected streets.
  const layouts=[
   ["market","Market spożywczy",-200,400,true,"SKLEP","S","#39917c",24],
@@ -774,12 +777,209 @@ function worldEngine(options={}){
   }
  }
  for(const r of roads){if(r.urban&&!r.oneway&&!r.station&&!r.feature.parking&&!r.feature.settlement&&r.name.startsWith("ul. ")&&!r.feature.narrow){const t=towns.find(t=>Math.abs((r.A.x+r.B.x)/2-t.x)<=1000&&Math.abs((r.A.y+r.B.y)/2-t.y)<=600);if(t&&["ul. Kwiatowa","ul. Parkowa","ul. Lipowa","ul. Słoneczna"].includes(r.name)){r.width=6.4+(t.id%4)*.45;r.feature={...r.feature,width:r.width/1.2};r.tag.surface=(t.id+r.name.length)%4===0?"cobblestone":"asphalt";}}}
+ // New regional itineraries are authored in kilometres in the original survey
+ // coordinate system. Intersections are cut BEFORE alignment, so a GPS route,
+ // a school vehicle and the road renderer all traverse the same nodes.
+ const regionalPaths=[];
+ function itinerary(name,points,kind="county",place=null){
+  const metres=points.map(([x,y])=>[x*1000,y*1000]),smooth=[metres[0]];
+  for(let i=1;i<metres.length-1;i++){
+   const a=metres[i-1],b=metres[i],c=metres[i+1];
+   const ab=Math.hypot(b[0]-a[0],b[1]-a[1]),bc=Math.hypot(c[0]-b[0],c[1]-b[1]);
+   const trim=Math.min(kind==="street"?120:720,ab*.32,bc*.32);
+   const p=b.map((v,k)=>v+(a[k]-v)*trim/ab),q=b.map((v,k)=>v+(c[k]-v)*trim/bc);
+   smooth.push(p);
+   for(let j=1;j<=4;j++){const u=j/4,t=1-u;smooth.push(b.map((v,k)=>t*t*p[k]+2*t*u*v+u*u*q[k]));}
+  }
+  smooth.push(metres.at(-1));
+  regionalPaths.push({name,points:smooth,feature:{regional:kind,place,width:(kind==="county"?6.8:kind==="lane"?4.8:5.6)/1.2,limit:kind==="street"?30:kind==="lane"?40:70,surface:kind==="lane"?"gravel":"asphalt"}});
+ }
+ const itineraries=[
+  ["Trakt Młyński",[[5,22],[8,19.6],[10.4,17.7],[16.5,16.8],[20,13.5],[24.8,13],[31,8]]],
+  ["Droga przez Buczynę",[[14,10.8],[16.2,13.4],[20,16],[23.6,18.3],[28,18.7],[32,22]]],
+  ["Szosa Wierzbicka",[[32,22],[36,18.5],[41,16.5],[47.3,17.8],[50.5,16.6],[56,12],[62,11.2]]],
+  ["Trakt Bartników",[[58.3,22],[59.1,20.2],[60.8,18.8],[64,19],[68.7,18.4],[72,14.5],[77,13],[80,9.8],[86,12]]],
+  ["Droga do Tartaku",[[74,22],[78,18.8],[84,18.4],[90,15.5],[94.5,14.3],[99,16]]],
+  ["Szosa nad Jeziorem",[[1,28],[6.5,27],[13.5,29.4],[17,31.8],[21,34],[26,34.9],[31,36]]],
+  ["Trakt Garncarski",[[31,36],[33.4,31.3],[37.8,29.6],[42.6,30.8],[46.4,27.5],[51.6,26.8],[56,22]]],
+  ["Droga pod Dębami",[[55,36],[58.5,33.5],[64,33.3],[69.8,29.8],[74.3,30.6],[81,28],[86,26]]],
+  ["Szosa Folwarczna",[[83,36],[86,32.6],[90.4,31.8],[94.1,28.3],[99,26.8]]],
+  ["Trakt Ceglany",[[4,50],[7.5,47],[13,45.5],[17.6,41.9],[24,41.2],[29,36]]],
+  ["Droga Sadowa",[[28,50],[32.6,46.5],[38.8,45.4],[43.4,41.6],[50,40.5],[54,36]]],
+  ["Szosa Kociewska",[[48,50],[54.5,46.8],[60.5,47.2],[65.4,44.2],[66.8,40.4],[74,36]]],
+  ["Droga Żwirowa",[[74,50],[78,47],[83.6,45.2],[88.8,45.7],[93.2,41.5],[99,40]],"lane"],
+  ["Trakt Mokradłowy",[[1,59],[5.5,57],[9.8,57.2],[12,54.5],[14,53]]],
+  ["Szosa Łąkowa",[[68,64],[72,59.6],[77,59],[80.5,55.5],[85,55.6],[90,50]]],
+  ["Gościniec Zachodni",[[4,78],[9,74.8],[14.4,73.6],[19.3,69.8],[24.5,68.9],[27,64]]],
+  ["Trakt Bednarzy",[[25,78],[28.6,74.4],[35.6,74.8],[40,70.4],[44.5,69],[50,64]]],
+  ["Droga Wrzosowa",[[49,78],[53.6,74],[58.8,73.4],[61.6,69.9],[66,69.5],[71,64]]],
+  ["Szosa Kamienna",[[72,78],[75.6,74.5],[81.6,74.6],[86.8,70.1],[92,69.4],[96,64]]],
+  ["Droga do Przystani",[[1,85],[7.8,83.8],[13.2,85.8],[19.5,83.4],[23.9,83.6],[29,78]]],
+  ["Trakt Południowy",[[19,92],[24.7,89],[30,89.5],[36.8,85],[42.6,85.5],[47,78]]],
+  ["Droga Słonecznikowa",[[54,92],[58.7,87.3],[64.1,87.5],[69.2,83.1],[73,83.5],[78,78]]],
+  ["Szosa Brzozowa",[[76,92],[80.3,88.3],[85.4,88.9],[89.7,85.6],[94.4,85.8],[99,83]]]
+ ];
+ // Radial and valley roads link the east-west market routes. Forks at
+ // different distances give each district distinct through journeys.
+ itineraries.push(
+  ["Szlak Doliny Brzeźnej",[[31,8],[30.2,13.6],[28.8,18],[30.2,23.9],[28.2,29.6],[31,36],[32.8,41.6],[30.7,45.3],[32,50]]],
+  ["Gościniec Bursztynowy",[[9,8],[7.3,13.8],[9.2,17.4],[7.8,23.4],[9.1,27.1],[7.4,31.9],[10.3,36]]],
+  ["Trakt Pszczelarzy",[[45.8,8],[46.2,13.7],[44.6,19.7],[46.7,25.8],[44.5,32.3],[46,36],[43.4,42.8],[45.6,50]]],
+  ["Droga pod Wiatrakami",[[73,8],[71.4,13.6],[74.3,19.4],[72.4,24.5],[74.5,30.2],[73.4,36]]],
+  ["Droga Kolejarzy",[[92,8],[89.8,13.4],[92.1,18.1],[90.8,23.4],[93.5,29.7],[90.9,35.3],[93.4,42],[91.8,50]]],
+  ["Droga Mleczarska",[[6,36],[9,41.2],[8.1,46.6],[10.4,53.3],[8.3,58.9],[9.7,64],[8.3,70.3],[11.5,76.7],[7.7,85.6],[8.9,92]]],
+  ["Szosa Żuławska",[[68,36],[65.6,41.9],[68.7,47.4],[67.1,53.6],[69.4,60.2],[67.6,64],[71.5,70],[69.6,78]]],
+  ["Trakt Kowalski",[[94.2,50],[90.8,56.4],[92.3,62.3],[90.1,68.8],[92,73.6],[89.3,78],[91.3,83.8],[89.4,92]]],
+  ["Droga Starych Sadów",[[31,64],[33.7,69.4],[31.6,75.2],[34.4,81.4],[32.7,85.7],[34.5,92]]],
+  ["Gościniec Pielgrzymów",[[57,64],[54.8,70.1],[56.3,75.9],[53.9,80.4],[55.4,86.9],[53.8,92]]],
+  ["Szosa na Grodzisko",[[19,50],[20.9,47.6],[24,46],[26.6,46.6],[29,46.1],[31,50]],"county"],
+  ["Aleja Lipowa",[[68.3,64],[70.5,66.4],[74,67.1],[77.1,68.8],[80.7,68.2],[86,70.1]],"county"]
+ );
+ for(const args of itineraries)itinerary(...args);
+ // Join the suburbs to the town bypass and to a different rural approach.
+ // Staggered junctions, side streets and a lane form traversable blocks.
+ for(const t of towns){
+  const x=t.x/1000,y=t.y/1000,k=t.id%4,h=1.9+(t.id*7%11)*.13;
+  const p=(u,v)=>[x+u,y+v],market=p(.8+k*.18,-h),fork=p(2.2+k*.12,-h-.45);
+  itinerary("ul. Podmiejska · "+t.name,[p(-.35,-1.05),p(-.55,-1.4),market],"street",t.name);
+  itinerary("ul. Podmiejska · "+t.name,[market,p(1.65,-h-.05),fork],"street",t.name);
+  itinerary("ul. Wylotowa · "+t.name,[fork,p(2.95,-h+.25),p(3.65,-1.25),p(4.55+k*.37,0)],"street",t.name);
+  itinerary("ul. Akacjowa · "+t.name,[market,p(.65,-h-.55),p(1.3,-h-1.1),p(2,-h-.9),fork],"street",t.name);
+  itinerary("ul. Kolejowa Górna · "+t.name,[fork,p(2.3,-h-1.15),p(1.1,-h-1.65),p(0,-h-2)],"street",t.name);
+ }
+ const surveyed=roads.slice(),regionalStart=roads.length,sourceByRoad=new Map(),regionalSplits=new Map();
+ for(const route of regionalPaths){
+  let distance=0;
+  for(let i=1;i<route.points.length;i++){
+   const A=node(...route.points[i-1]),B=node(...route.points[i]),f=route.feature,len=Math.hypot(B.x-A.x,B.y-A.y);
+   if(len<.1)continue;
+   const r={id:roads.length,name:route.name,feature:f,width:f.width*1.2,urban:f.regional==="street",station:false,oneway:false,motorway:false,expressway:false,ramp:false,tag:{highway:f.regional==="street"?"residential":"unclassified",surface:f.surface,maxspeed:String(f.limit),training_zone:f.regional==="street"?"urban":"rural"}};
+   regeometry(r,A,B,{key:route.name,ref:null,kind:"local",start:distance,end:distance+len});distance+=len;
+   roads.push(r);A.edges.push(r);B.edges.push(r);
+  }
+ }
+ const routesBeforeAlignment=roads.slice(),joins=new Map(),surveyBins=new Map();
+ function cutAt(r,u){if(u>.001&&u<r.len-.001){if(!joins.has(r))joins.set(r,[]);joins.get(r).push(u/r.len);}}
+ for(const r of routesBeforeAlignment){
+  const boxes=boundsKeys(Math.min(r.A.x,r.B.x),Math.min(r.A.y,r.B.y),Math.max(r.A.x,r.B.x),Math.max(r.A.y,r.B.y),2000);
+  if(r.id>=regionalStart)for(const other of new Set(boxes.flatMap(k=>surveyBins.get(k)||[]))){
+   const cross=r.dx*other.dy-r.dy*other.dx;if(Math.abs(cross)<1e-7)continue;
+   const x=other.A.x-r.A.x,y=other.A.y-r.A.y,u=(x*other.dy-y*other.dx)/cross,v=(x*r.dy-y*r.dx)/cross;
+   if(u<-.001||u>r.len+.001||v<-.001||v>other.len+.001)continue;
+   if(other.motorway||other.expressway||other.ramp)throw Error("Regional road intersects limited access route: "+r.name);
+   cutAt(r,u);cutAt(other,v);
+  }
+  for(const k of boxes){if(!surveyBins.has(k))surveyBins.set(k,[]);surveyBins.get(k).push(r);}
+ }
+ // Smooth regional offsets are zero inside existing developed parcels. The
+ // shared alignment field keeps adjacent carriageways and their slip roads paired.
+ const smoothStep=x=>{const t=clamp(x,0,1);return t*t*(3-2*t);};
+ const fixedAreas=[...lakes.map(l=>[l.x-l.rx-250,l.y-l.ry-250,l.x+l.rx+250,l.y+l.ry+250]),...towns.map(t=>[t.x-2100,t.y-1400,t.x+3200,t.y+1900]),...villages.map(v=>[v.anchor[0]-80,v.anchor[1]-900,v.anchor[0]+1850,v.anchor[1]+900]),...stations.map(s=>[s.x-150,s.y-100,s.x+150,s.y+100]),[95000,35700,99500,37800],...urbanSites.filter(s=>s.kind==="beach").map(s=>[s.x-350,s.y-300,s.x+s.w+350,s.y+s.h+200])];
+ const townSurvey=towns.map(t=>({x:t.x,y:t.y}));
+ const townOffsets=[[0,0],[-1700,3500],[2500,-3300],[-1700,2100],[0,0],[0,0],[2500,3200],[-1800,-3300],[2600,2100],[-2100,-3400],[-2200,3300],[2200,-2400]];
+ function townShift(x,y){
+  let dx=0,dy=0;
+  for(let i=0;i<townSurvey.length;i++){
+   const c=townSurvey[i],distance=Math.hypot(x-c.x,y-c.y);
+   if(distance>=12200)continue;const weight=1-smoothStep((distance-5100)/7100);
+   dx+=townOffsets[i][0]*weight;dy+=townOffsets[i][1]*weight;
+  }
+  return [x+dx,y+dy];
+ }
+ function alignment(x,y){
+  let distance=7000;
+  for(const [left,top,right,bottom] of fixedAreas){const dx=Math.max(left-x,0,x-right),dy=Math.max(top-y,0,y-bottom);if(dx<distance&&dy<distance)distance=Math.min(distance,Math.hypot(dx,dy));}
+  const weight=smoothStep(distance/7000);
+  const sideways=(1900*Math.sin(y/7500+x/18200)+1150*Math.sin(y/4100-x/14300))*weight;
+  const rise=(2250*Math.sin(x/8200+y/24500)+1100*Math.sin(x/4900-y/13700))*weight;
+  const coast=smoothStep((Math.min(x,SIZE-x)-1250)/9500);
+  const inland=[x+coast*sideways,y+rise*coast*smoothStep((rise<0?y:SIZE-y)/5500)];
+  if(y>=20100)return townShift(...inland);
+  // One continuous profile for both A1 carriageways, interchange ramps and
+  // parallel service roads. Elevations here are plan offsets in kilometres.
+  const marks=[1,8,17,26,35,44,53,62,71,80,89,99],offsets=[0,.9,2.8,3.6,1.5,1,-.9,-.2,2,3,1.8,0];
+  const j=Math.max(1,marks.findIndex(k=>k*1000>=x)),from=marks[j-1]*1000,to=marks[j]*1000;
+  const offset=x<=1000||x>=99000?0:1000*(offsets[j-1]+(offsets[j]-offsets[j-1])*smoothStep((x-from)/(to-from)));
+  const f=smoothStep((y-8300)/11800),northY=y+offset*(offset<0?smoothStep((y-300)/3700):1);
+  return townShift(x+(inland[0]-x)*f,northY+(inland[1]-northY)*f);
+ }
+ const legacyNode=n=>({x:n.x,y:n.y}),movedNodes=new Map();
+ function mapNode(n){if(!movedNodes.has(n)){const [x,y]=alignment(n.x,n.y);movedNodes.set(n,x===n.x&&y===n.y?n:node(x,y));}return movedNodes.get(n);}
+ for(const r of routesBeforeAlignment){
+  const old={...r,A:legacyNode(r.A),B:legacyNode(r.B)},breaks=[0,...(joins.get(r)||[]),1];
+  // Keep the two straight diagonal high-speed corridors, whose entries and
+  // exits are already fixed. The paired northern and southern routes bend.
+  const fixedDiagonal=r.feature.fastLink!==undefined;
+  const at=u=>alignment(old.A.x+old.dx*u*old.len,old.A.y+old.dy*u*old.len);
+  function sampleBend(s,t){
+   const a=at(s),b=at(t),span=(t-s)*old.len;
+   if(span<320)return;
+   const error=Math.max(...[.25,.5,.75].map(v=>{const p=at(s+(t-s)*v);return Math.hypot(p[0]-a[0]-(b[0]-a[0])*v,p[1]-a[1]-(b[1]-a[1])*v);}));
+   if(error<3.5)return;
+   const middle=(s+t)/2;breaks.push(middle);sampleBend(s,middle);sampleBend(middle,t);
+  }
+  if(!fixedDiagonal){const bounds=breaks.slice().sort((a,b)=>a-b);for(let j=1;j<bounds.length;j++)sampleBend(bounds[j-1],bounds[j]);}
+  const ts=breaks.sort((a,b)=>a-b).filter((t,i,a)=>!i||t-a[i-1]>.001/old.len);
+  const A=fixedDiagonal?r.A:mapNode(r.A),B=fixedDiagonal?r.B:mapNode(r.B);
+  if(ts.length===2&&A===r.A&&B===r.B)continue;
+  detach(r);let start=A;const pieces=[];
+  for(let i=1;i<ts.length;i++){
+   const t=ts[i],s=ts[i-1],end=i===ts.length-1?B:node(...at(t)),part=i===1?r:{...r,id:roads.length};
+   const chain=old.chain&&{...old.chain,start:old.chain.start+(old.chain.end-old.chain.start)*s,end:old.chain.start+(old.chain.end-old.chain.start)*t};
+   regeometry(part,start,end,chain);if(i>1)roads.push(part);start.edges.push(part);end.edges.push(part);
+   pieces.push({r:part,start:s*old.len,end:t*old.len});sourceByRoad.set(part.id,{old,start:s*old.len,end:t*old.len});start=end;
+  }
+  if(r.id<regionalStart)regionalSplits.set(r.id,{old,pieces});
+ }
+
+ function translate(item,dx,dy){
+  for(const key of ["x","left","right","targetX"])if(Number.isFinite(item[key]))item[key]+=dx;
+  for(const key of ["y","top","bottom","targetY"])if(Number.isFinite(item[key]))item[key]+=dy;
+  for(const key of ["entrance","exit"])if(item[key]){item[key][0]+=dx;item[key][1]+=dy;}
+ }
+ for(const t of towns){
+  const [dx,dy]=townOffsets[t.id];if(!dx&&!dy)continue;
+  for(const s of urbanSites.filter(s=>s.town===t.id||s.centreTown===t.id)){
+   translate(s,dx,dy);for(const b of [...s.buildings,...s.courts,...s.spaces])translate(b,dx,dy);
+  }
+  for(const p of parkedCars)if(urbanSites[p.site]?.town===t.id||urbanSites[p.site]?.centreTown===t.id)translate(p,dx,dy);
+  for(const s of frontages.filter(f=>Math.hypot(f.x-t.x,f.y-t.y)<4800)){
+   translate(s,dx,dy);for(const b of [...s.buildings,...s.courts])translate(b,dx,dy);
+  }
+  for(const d of districts.filter(d=>d.place===t))translate(d,dx,dy);
+  for(const p of roundabouts.filter(p=>p.town===t.id))translate(p,dx,dy);
+  translate(parkingAreas[t.id],dx,dy);const ring=bypasses[t.id];translate(ring,dx,dy);
+  for(const p of ring.points){p[0]+=dx;p[1]+=dy;}
+  translate(t,dx,dy);
+ }
+ for(const station of stations){const [x,y]=alignment(station.x,station.y);Object.assign(station,{x,y});}
+ const retainedNodes=nodes.filter(n=>n.edges.length),renumber=new Map(retainedNodes.map((n,i)=>[n.id,i]));
+ for(const c of accessChanges){c.node=renumber.get((movedNodes.get(nodes[c.node])||nodes[c.node]).id);c.oldNode=renumber.get((movedNodes.get(nodes[c.oldNode])||nodes[c.oldNode]).id);}
+ nodes.length=0;for(const n of retainedNodes){n.id=nodes.length;nodes.push(n);}
+ for(const r of roads.filter(r=>r.name==="Droga Leśna"||r.feature.wildlife)){
+  const count=Math.max(1,Math.ceil(r.len/650));
+  for(let i=0;i<=count;i++){
+   const d=r.len*i/count,x=r.A.x+r.dx*d,y=r.A.y+r.dy*d;
+   if(r.name==="Droga Leśna"&&x<3200||Math.sin(x/3400+y/5100)+.55*Math.cos(y/2600-x/7800)>.65){
+    addGrove({x,y,rx:560+180*Math.sin(x/1550),ry:480+180*Math.cos(y/1250+x/1600)});
+   }
+  }
+ }
  for(const r of roads)if(Number.isInteger(r.feature.practicePad))practicePads[r.feature.practicePad].road=r.id;
  for(const n of nodes){if(n.edges.some(r=>r.feature.roundabout)){n.type="roundabout";continue;}if(n.edges.filter(r=>!r.station&&!r.motorway&&!r.expressway&&!r.ramp&&!r.feature.parking&&!r.feature.deadend&&!r.feature.works).length>=3){const k=(Math.round(n.x/200)+Math.round(n.y/200))%4;n.type=urban(n.x,n.y)?(k===0?"light":k===1?"stop":k===2?"yield":"equal"):"yield";}}
+ // Establish one priority route at each new rural junction, including oblique
+ // three-way junctions where compass bearing alone cannot describe priority.
+ for(const n of nodes){
+  if(n.type!=="yield"||!n.edges.some(r=>r.feature.regional))continue;
+  const order=r=>r.chain?.kind==="national"?5:r.chain?.kind==="regional"?4:r.feature.regional==="county"?3:r.feature.regional==="street"?2:1;
+  const groups=new Map();for(const r of n.edges){const key=r.chain?.key||r.name;groups.set(key,(groups.get(key)||0)+1);}
+  const best=n.edges.slice().sort((a,b)=>order(b)-order(a)||(groups.get(b.chain?.key||b.name)-groups.get(a.chain?.key||a.name))||a.id-b.id)[0];
+  n.priorityRoute=best.chain?.key||best.name;
+ }
  // Authored crest zones on separate woodland routes. P-4 is stored in
  // centreline metres. This is a 2D approximation, not terrain elevation.
  const crestRoads=new Map();
- for(const r of roads)if(r.feature.wildlife&&!r.urban&&!r.oneway&&r.len>1000&&(!crestRoads.has(r.name)||crestRoads.get(r.name).len<r.len))crestRoads.set(r.name,r);
+ for(const r of roads)if(r.feature.wildlife&&!r.urban&&!r.oneway&&r.len>650&&(!crestRoads.has(r.name)||crestRoads.get(r.name).len<r.len))crestRoads.set(r.name,r);
  for(const r of crestRoads.values())r.crest={u:r.len*.5,start:r.len*.5-140,end:r.len*.5+140};
  function markingAhead(r,dir,d){
   if(!r.crest)return Infinity;
@@ -807,6 +1007,28 @@ function worldEngine(options={}){
   return out.slice();
  }
  const roadsNear=(x,y,d=180)=>around(roadCells,x,y,d);
+ const hamletNames=["Młyniska","Buczyna","Bartniki","Tartak","Garncary","Podlesie","Sady","Olszynki","Mokradła","Bednary","Wrzosy","Przystań","Kolonia Brzozowa"];
+ const countyRoads=itineraries.slice(0,23).filter((_,i)=>i%2===0);
+ for(const [i,[name]] of countyRoads.entries()){
+  const list=roads.filter(r=>r.name===name&&r.len>90).sort((a,b)=>a.chain.start-b.chain.start);
+  const r=list.slice(Math.floor(list.length*.4)).find(r=>{const p=lane(r,1,r.len/2,0);return ["meadow","field"].includes(landAt(p.x,p.y));});if(!r)continue;
+  const p=lane(r,1,r.len/2,0);hamlets.push({...p,name:hamletNames[i],road:name});
+ }
+ const houses=new Map();
+ for(const r of roads.filter(r=>r.feature.regional)){
+  const hamlet=hamlets.find(h=>h.road===r.name&&projection(r,h.x,h.y).dist<550);
+  if(!hamlet&&r.feature.regional!=="street")continue;
+  for(let d=22;d<r.len-12;d+=hamlet?62:52){
+   const side=(r.id+Math.floor(d/10))%2?1:-1,p=lane(r,1,d,side*(r.width*.5+20)),w=11+r.id%5,h=9+r.id%4;
+   if(hamlet&&Math.hypot(p.x-hamlet.x,p.y-hamlet.y)>480||["water","boundary","airport"].includes(landAt(p.x,p.y)))continue;
+   if(roadsNear(p.x,p.y,32).some(o=>projection(o,p.x,p.y).dist<o.width*.5+11))continue;
+   const cell=Math.floor(p.x/32)+":"+Math.floor(p.y/32);
+   if(houses.has(cell))continue;houses.set(cell,true);
+   const site={id:"regional-home-"+frontages.length,kind:hamlet?"farmstead":"home",x:p.x-w/2-2,y:p.y-h/2-2,w:w+4,h:h+4,scenery:true,buildings:[],spaces:[],courts:[]};
+   building(site,p.x-w/2,p.y-h/2,w,h,5+r.id%3,["#e3d8c1","#c5c9b7","#ddcbb6"][r.id%3],["#975f49","#6c7471","#875e4b"][r.id%3]);
+   frontages.push(site);
+  }
+ }
  const urbanSiteCells=new Map(),parkedCells=new Map();
  for(const s of [...urbanSites,...frontages])indexItem(urbanSiteCells,s,boundsKeys(s.x,s.y,s.x+s.w,s.y+s.h,CELL));
  for(const p of parkedCars)indexItem(parkedCells,p,[Math.floor(p.x/CELL)+":"+Math.floor(p.y/CELL)]);
@@ -830,7 +1052,7 @@ function worldEngine(options={}){
  function parkedCollision(g){return parkedNear(g.x,g.y,7,g).find(p=>hitActor(g,p,p.a,4.5,1.85))||null;}
  function direct(r,dir){return {r,dir,from:dir===1?r.A:r.B,to:dir===1?r.B:r.A,a:ang(r.a+(dir===1?0:Math.PI))};}
  function lane(r,dir,d,offset){const u=dir===1?d:r.len-d,o=offset===undefined?(r.ramp||r.feature.roundabout?0:r.feature.siteAisle?1.8:r.width*.25):offset;return {x:r.A.x+r.dx*u-r.dy*o*dir,y:r.A.y+r.dy*u+r.dx*o*dir};}
- function rule(r,dir){const n=direct(r,dir).to;if(!n.type||r.station||r.motorway||r.expressway||r.ramp||r.feature.roundabout)return null;if(n.type==="roundabout")return "yield";if(n.type==="light"||n.type==="equal")return n.type;if(Math.abs(r.dy)>.7)return n.type;return null;}
+ function rule(r,dir){const n=direct(r,dir).to;if(!n.type||r.station||r.motorway||r.expressway||r.ramp||r.feature.roundabout)return null;if(n.type==="roundabout")return "yield";if(n.type==="light"||n.type==="equal")return n.type;if(n.priorityRoute)return (r.chain?.key||r.name)===n.priorityRoute?null:n.type;if(Math.abs(r.dy)>.7)return n.type;return null;}
  function addSign(r,dir,d,code,value){const p=lane(r,dir,clamp(d,0,r.len),r.width/2+1.7);signs.push({...p,code,value,r,dir,heading:direct(r,dir).a,distance:clamp(d,0,r.len)});}
  for(const r of roads)for(const dir of r.oneway?[1]:[1,-1]){
   const n=direct(r,dir),pr=n.from.edges.filter(x=>x!==r),q=rule(r,dir),fromTown=townAt(n.from.x,n.from.y),toTown=townAt(n.to.x,n.to.y);
@@ -849,7 +1071,15 @@ function worldEngine(options={}){
     const t=r.urban?here:there;if(t){addSign(r,dir,Math.min(5,r.len*.15),r.urban?"D-42":"D-43");addSign(r,dir,Math.min(11,r.len*.35),r.urban?"E-17a":"E-18a",t.name);}
    }else if(r.feature.village!==undefined&&r.name.startsWith("Dojazd")&&dir===1&&r.urban&&!townAt(n.from.x,n.from.y)&&here){addSign(r,dir,25,"E-17a",here.name);addSign(r,dir,32,"D-42");}
   }
-  if(r.tag.maxspeed&&!r.station&&pr.some(x=>x.tag.maxspeed!==r.tag.maxspeed))addSign(r,dir,14,"B-33",r.tag.maxspeed);
+  if(r.tag.maxspeed&&!r.station&&pr.some(x=>x.tag.maxspeed!==r.tag.maxspeed)){
+   let entry=n,d=14;
+   while(d>entry.r.len&&entry.to.edges.length===2){
+    const next=entry.to.edges.find(e=>e!==entry.r&&e.name===r.name&&e.tag.maxspeed===r.tag.maxspeed);
+    if(!next||next.oneway&&next.A!==entry.to)break;
+    d-=entry.r.len;entry=direct(next,next.A===entry.to?1:-1);
+   }
+   addSign(entry.r,entry.dir,d,"B-33",r.tag.maxspeed);
+  }
   if(r.tag.hgv==="no"&&pr.some(x=>x.tag.hgv!=="no"))addSign(r,dir,20,"B-5");
   if(r.ramp&&["Wjazd A1","Wjazd A2"].includes(r.name)&&pr.some(x=>!x.ramp&&!x.motorway))addSign(r,dir,7,"D-9");
   if(r.ramp&&["Zjazd A1","Zjazd A2"].includes(r.name)&&pr.some(x=>x.motorway))addSign(r,dir,7,"D-10");
@@ -897,7 +1127,7 @@ function worldEngine(options={}){
  // A-11: transverse unevenness, not an invented speed limit. A-18b: real
  // woodland crossing sites, not warning signs sprinkled on empty roads.
  const ruralScenarios=[];
- for(const r of roads.filter(r=>!r.urban&&!r.oneway&&!r.station&&!r.ramp&&!r.feature.parking&&!r.feature.closed&&!r.feature.coast&&!r.feature.bypass&&!r.feature.wildlife&&r.len>=3500)){
+ for(const r of roads.filter(r=>!r.urban&&!r.oneway&&!r.station&&!r.ramp&&!r.feature.parking&&!r.feature.closed&&!r.feature.coast&&!r.feature.bypass&&!r.feature.wildlife&&(r.len>=3500||r.len>=900&&r.id%2===0))){
   const count=Math.ceil(r.len/3400);
   for(let i=0;i<count;i++){
    const center=(i+.5)*r.len/count;
@@ -910,7 +1140,7 @@ function worldEngine(options={}){
     d=u;break;
    }
    if(d===null)continue;
-   const p=lane(r,1,d,0),wild=(i+r.id)%3===0;
+   const p=lane(r,1,d,0),wild=(i+r.id)%3===0&&[-105,105].every(offset=>{const bank=lane(r,1,d,offset);return ["field","meadow","forest"].includes(landAt(bank.x,bank.y));});
    if(wild){
     // Irregular woodland patches reach the actual visible verge, not the sea.
     for(const side of [-1,1]){
@@ -977,8 +1207,15 @@ function worldEngine(options={}){
  for(const v of villages){
   const loop=roadChain(v.loop,r=>r.feature.village===v.id);if(!loop.length)continue;
   addBusRoute(loop,"W"+(v.id+1),null,v.id);
-  const access=roadChain([v.anchor,v.loop[0]],r=>r.feature.village===v.id),t=towns[v.town],x=v.anchor[0],min=t.y+400,max=v.anchor[1];
-  const spine=roads.filter(r=>!r.oneway&&!r.feature.closed&&Math.abs(r.A.x-x)<.02&&Math.abs(r.B.x-x)<.02&&Math.min(r.A.y,r.B.y)>=min-.02&&Math.max(r.A.y,r.B.y)<=max+.02).map(r=>({road:r.id,dir:r.B.y>r.A.y?1:-1})).sort((a,b)=>direct(roads[a.road],a.dir).from.y-direct(roads[b.road],b.dir).from.y);
+  const access=roadChain([v.anchor,v.loop[0]],r=>r.feature.village===v.id),t=towns[v.town],x=v.anchor[0],min=townSurvey[t.id].y+400,max=v.anchor[1];
+  const spine=[];
+  for(const r of surveyed){
+   const split=regionalSplits.get(r.id),original=split?.old||r;
+   if(original.oneway||original.feature.closed||Math.abs(original.A.x-x)>.02||Math.abs(original.B.x-x)>.02||Math.min(original.A.y,original.B.y)<min-.02||Math.max(original.A.y,original.B.y)>max+.02)continue;
+   const dir=original.B.y>original.A.y?1:-1;
+   for(const p of split?.pieces||[{r,start:0,end:original.len}])spine.push({road:p.r.id,dir,order:original.A.y+original.dy*(dir===1?p.start:p.end)});
+  }
+  spine.sort((a,b)=>a.order-b.order);
   const trunk=[...spine,...access];if(!trunk.length)continue;
   const city=busRoutes.find(r=>r.town===v.town&&r.name===String(v.town+1)+"A");
   const anchor=direct(roads[trunk[0].road],trunk[0].dir).from,idx=city?.legs.findIndex(p=>direct(roads[p.road],p.dir).from===anchor)??-1;
@@ -1278,14 +1515,16 @@ function worldEngine(options={}){
  // The 12 revised bypasses retain their IDs and endpoints at junctions.
  // Migrate legacy saved coordinates once, preserving lane offset, heading and
  // fractional distance on the corresponding changed segment.
- const ROAD_GEOMETRY_REVISION=3,legacyBypass=new Map();
+ const ROAD_GEOMETRY_REVISION=4,legacyBypass=new Map();
  for(const town of towns){
-  const points=previousRingLayout.flatMap((p,i)=>i?p.slice(1):p).map(([x,y])=>({x:town.x+x,y:town.y+y}));
+  const center=townSurvey[town.id];
+  const points=previousRingLayout.flatMap((p,i)=>i?p.slice(1):p).map(([x,y])=>({x:center.x+x,y:center.y+y}));
   const list=roads.filter(r=>r.feature.bypassTown===town.id);
   if(list.length!==points.length-1)continue;
   for(const [i,r] of list.entries()){
    const A=points[i],B=points[i+1],len=Math.hypot(B.x-A.x,B.y-A.y);
-   if(Math.hypot(A.x-r.A.x,A.y-r.A.y)<.01&&Math.hypot(B.x-r.B.x,B.y-r.B.y)<.01)continue;
+   const prior=regionalSplits.get(r.id)?.old||r;
+   if(Math.hypot(A.x-prior.A.x,A.y-prior.A.y)<.01&&Math.hypot(B.x-prior.B.x,B.y-prior.B.y)<.01)continue;
    legacyBypass.set(r.id,{r,A,B,len,dx:(B.x-A.x)/len,dy:(B.y-A.y)/len,a:Math.atan2(B.y-A.y,B.x-A.x),width:r.width});
   }
  }
@@ -1294,7 +1533,7 @@ function worldEngine(options={}){
   function pose(value){
    if(!value||![value.x,value.y,value.a].every(Number.isFinite))return value;
    let best=null;
-   for(const old of [...(revision<1||revision==null?legacyBypass.values():[]),...legacyAccess.values()]){
+   for(const old of [...(revision<1||revision==null?legacyBypass.values():[]),...(revision<2||revision==null?legacyAccess.values():[])]){
     const p=projection(old,value.x,value.y);
     if(p.dist>old.width/2||p.t<-.01||p.t>old.len+.01)continue;
     const angle=Math.acos(clamp(Math.abs(Math.cos(value.a-old.a)),0,1)),w=p.dist+20*angle;
@@ -1304,24 +1543,66 @@ function worldEngine(options={}){
    if(!best)return value;
    const current=locate(value.x,value.y,value.a);
    if(current&&current.r!==best.old.r&&current.w<best.w-.1)return value;
-   const {old,p}=best,r=old.r,q=lane(r,1,p.u/old.len*r.len,p.side);
+   const {old,p}=best,r=regionalSplits.get(old.r.id)?.old||old.r,q=lane(r,1,p.u/old.len*r.len,p.side);
    return {...value,...q,a:ang(value.a+r.a-old.a)};
   }
   const state={...pose(saved)};
   if(revision<3){const here=locate(state.x,state.y,state.a);if(here?.r.feature.pedestrian){const candidates=roadsNear(state.x,state.y,230).filter(r=>!r.feature.closed&&!r.oneway&&!r.feature.parking&&r.urban).map(r=>({r,p:projection(r,state.x,state.y)})).sort((a,b)=>a.p.dist-b.p.dist);if(candidates.length){const {r,p}=candidates[0],dir=Math.cos(state.a-r.a)>=0?1:-1,q=lane(r,dir,dir===1?p.u:r.len-p.u);Object.assign(state,q,{a:direct(r,dir).a,v:0});}}}
 
   if(saved.mission?.target){
-   const target=saved.mission.target,old=legacyAccess.get(target.road)||(revision<1||revision==null?legacyBypass.get(target.road):null),split=revision<3?settlementSplits.get(target.road)||streetSplits.get(target.road):streetSplits.get(target.road);
+   const target=saved.mission.target,old=(revision<2||revision==null?legacyAccess.get(target.road):null)||(revision<1||revision==null?legacyBypass.get(target.road):null),split=revision<3?settlementSplits.get(target.road)||streetSplits.get(target.road):null;
    if(split&&Number.isFinite(target.u)){
-    const piece=split.pieces.find(p=>target.u<=p.end+.0001)||split.pieces.at(-1),u=clamp(target.u-piece.start,0,piece.r.len);
+    const piece=split.pieces.find(p=>target.u<=p.end+.0001)||split.pieces.at(-1),u=clamp(target.u-piece.start,0,piece.end-piece.start);
     state.mission={...saved.mission,target:{...target,road:piece.r.id,u,...lane(piece.r,1,u,0)}};
    }else if(old&&Number.isFinite(target.u)){
-    const u=clamp(target.u/old.len,0,1)*old.r.len;
-    state.mission={...saved.mission,target:{...target,u,...lane(old.r,1,u,0)}};
+    const prior=regionalSplits.get(old.r.id)?.old||old.r,u=clamp(target.u/old.len,0,1)*prior.len;
+    state.mission={...saved.mission,target:{...target,u,...lane(prior,1,u,0)}};
    }
   }
   if(saved.accident)state.accident={...pose(saved.accident),safe:pose(saved.accident.safe),...(saved.accident.wreck?{wreck:pose(saved.accident.wreck)}:{})};
-  return state;
+  function onAlignment(id,u){
+   const split=regionalSplits.get(id);if(!split||!Number.isFinite(u))return null;
+   const part=split.pieces.find(p=>u<=p.end+.0001)||split.pieces.at(-1);
+   return {r:part.r,u:clamp((u-part.start)/(part.end-part.start),0,1)*part.r.len};
+  }
+  function regionalPose(value){
+   if(!value||![value.x,value.y,value.a].every(Number.isFinite))return value;
+   let best=null;
+   for(const {old} of regionalSplits.values()){
+    const p=projection(old,value.x,value.y);if(p.dist>old.width/2+2)continue;
+    const weight=p.dist+20*Math.acos(clamp(Math.abs(Math.cos(value.a-old.a)),0,1));
+    if(!best||weight<best.weight)best={old,p,weight};
+   }
+   if(!best)return value;
+   const {old,p}=best,at=onAlignment(old.id,p.u);
+   return {...value,...lane(at.r,1,at.u,p.side),a:ang(value.a+at.r.a-old.a)};
+  }
+  function regionalMission(m){
+   if(!m?.target)return m;
+   const at=onAlignment(m.target.road,m.target.u);
+   return at?{...m,target:{...m.target,road:at.r.id,u:at.u,...lane(at.r,1,at.u,0)}}:m;
+  }
+  const result=regionalPose(state);
+  if(state.mission)result.mission=regionalMission(state.mission);
+  if(state.categoryMissions)result.categoryMissions=Object.fromEntries(Object.entries(state.categoryMissions).map(([cat,m])=>[cat,regionalMission(m)]));
+  if(state.accident){const a=state.accident;result.accident={...regionalPose(a),safe:regionalPose(a.safe),...(a.wreck?{wreck:regionalPose(a.wreck)}:{})};delete result.accident.towPlan;}
+  if(Array.isArray(state.schoolState))result.schoolState=state.schoolState.map(z=>{
+   if(!Array.isArray(z))return z;const split=regionalSplits.get(z[0]);if(!split)return z;
+   const at=onAlignment(z[0],z[1]===1?z[2]:split.old.len-z[2]);return at?[at.r.id,z[1],z[1]===1?at.u:at.r.len-at.u,z[3],null,z[5]]:z;
+  });
+  const oldFarmRoads=[0,4,10,13,29,30,33,83,100,140,141,192,193,195,196,197,199,200,203,206,210,211,213,217,221,222,238,247,248,257,268,277,278,287,288,297,298,307,308,317,318,327,328,337,338,347,350,351,357,359,362,366,368,369,370,371,372,373,374,376,377,378,379,3172,3180,3188,3196,3199,3204,3207,3215,3220,3223,3234,3239,3242,3252,3255,3263,3268,3271,3276,3279,3287,3292,3295,3303,3311,3319,3322,3327,3338,3343,3348,3354,4510,4511,4514,4517,4518];
+  function migratedFarm(id){
+   const road=oldFarmRoads[id];if(road===undefined)return null;
+   const route=regionalSplits.get(road),old=route?.old||roads[road],at=onAlignment(road,old.len*.51),point=lane(at?.r||old,1,at?.u??old.len*.51,0);
+   return farmSites.filter(s=>(sourceByRoad.get(s.road)?.old.id??s.road)===road).sort((a,b)=>Math.hypot(a.x-point.x,a.y-point.y)-Math.hypot(b.x-point.x,b.y-point.y))[0];
+  }
+  if(Array.isArray(state.farmRetired))result.farmRetired=state.farmRetired.map(id=>migratedFarm(id)?.id).filter(Number.isInteger);
+  if(Array.isArray(state.farmState))result.farmState=state.farmState.flatMap(z=>{
+   if(!Array.isArray(z))return [];const site=migratedFarm(z[0]);if(!site)return [];
+   const r=roads[site.road],v=z[4]*z[3],u=z[5];
+   return [[site.id,z[1],z[2],z[3],z[4],u,site.x+r.dx*u-r.dy*v,site.y+r.dy*u+r.dx*v,r.a-z[3]*Math.PI/2]];
+  });
+  return result;
  }
 
  function approachStopDistance(r,dir){
@@ -2584,22 +2865,28 @@ function worldEngine(options={}){
   }
   return Number.isFinite(gap)?gap:null;
  }
- const columnRoad=roads.find(r=>r.name==="Droga Regionalna 1"&&!r.urban&&!r.oneway&&r.len>12000);
+ const columnSurvey=surveyed.find(r=>{const source=regionalSplits.get(r.id)?.old||r;return source.name==="Droga Regionalna 1"&&!source.urban&&source.len>12000;});
+ const columnRoute=(regionalSplits.get(columnSurvey.id)?.pieces||[{r:columnSurvey}]).map(p=>p.r);
+ const columnRoad=columnRoute[0];
+ function columnPosition(distance){
+  for(const r of columnRoute){if(distance<=r.len)return {road:r.id,d:distance};distance-=r.len;}
+  return {road:columnRoute.at(-1).id,d:columnRoute.at(-1).len};
+ }
  const cycleColumn={road:columnRoad.id,dir:1,count:12,spacing:12,speed:5,start:190,duration:1800};
  function cycleColumnAt(now){
   if(!Number.isFinite(now)||now<946684800)return [];
   const date=new Date(now*1000),start=new Date(date.getFullYear(),date.getMonth(),date.getDate(),14,0,0).getTime()/1000,elapsed=now-start;
   if(elapsed<0||elapsed>=cycleColumn.duration)return [];
   const day=date.getFullYear()+"-"+(date.getMonth()+1)+"-"+date.getDate(),head=cycleColumn.start+elapsed*cycleColumn.speed;
-  return Array.from({length:cycleColumn.count},(_,i)=>({id:"cycle-column-"+day+"-"+i,kind:"cycle",column:day,columnIndex:i,road:columnRoad.id,dir:1,d:head-i*cycleColumn.spacing,v:cycleColumn.speed,wait:0,signal:0,color:["#e6b83e","#386d9f","#c34b47","#51a07a","#b6b9c2","#795a9d"][i%6]}));
+  return Array.from({length:cycleColumn.count},(_,i)=>({id:"cycle-column-"+day+"-"+i,kind:"cycle",column:day,columnIndex:i,...columnPosition(head-i*cycleColumn.spacing),dir:1,v:cycleColumn.speed,wait:0,signal:0,color:["#e6b83e","#386d9f","#c34b47","#51a07a","#b6b9c2","#795a9d"][i%6]}));
  }
  function syncCycleColumn(g){
   const nominal=cycleColumnAt(g.worldT??g.t);if(!nominal.length)return;
-  const ref=g.traffic.find(n=>n.column===nominal[0].column&&n.road===columnRoad.id&&n.dir===1),occupied=g.traffic.map(n=>npcPoint(n));
+  const ref=g.traffic.find(n=>n.column===nominal[0].column&&n.dir===1&&nominal.some(z=>z.road===n.road)),occupied=g.traffic.map(n=>npcPoint(n));
   for(const n of nominal){
    if(casualtyUnavailable(g,n.id)||g.traffic.some(a=>a.id===n.id))continue;
-   if(ref)n.d=ref.d+(ref.columnIndex-n.columnIndex)*cycleColumn.spacing;
-   if(n.d<9||n.d>columnRoad.len-9)continue;
+   if(ref&&ref.road===n.road)n.d=ref.d+(ref.columnIndex-n.columnIndex)*cycleColumn.spacing;
+   if(n.d<9||n.d>roads[n.road].len-9)continue;
    const p=npcPoint(n),distance=Math.hypot(p.x-g.x,p.y-g.y);
    if(distance<26||distance>225||occupied.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<7))continue;
    g.traffic.push(n);occupied.push(p);
@@ -3344,7 +3631,24 @@ function worldEngine(options={}){
   {id:"beet",label:"Buraki",color:"#6c874e",row:"#426235",height:.5},
   {id:"ploughed",label:"Zaorane pole",color:"#927151",row:"#6d5039",height:0}
  ];
- function cropAt(x,y){const col=Math.floor(x/375),row=Math.floor(y/500),seed=(Math.imul(col+91,73856093)^Math.imul(row+73,19349663))>>>0;return {...crops[seed%crops.length],vertical:!!(seed&16),parcel:col+":"+row};}
+ const farmDistricts=new Map();
+ function farmHash(x,y){
+  let h=Math.imul(x+91,73856093)^Math.imul(y+73,19349663);
+  h=Math.imul(h^(h>>>16),0x45d9f3b);return (h^(h>>>16))>>>0;
+ }
+ function cropAt(x,y){
+  // Long field strips share a bearing around each farm. Adjacent estates
+  // meet along irregular boundaries and cultivate independently.
+  const bx=Math.floor(x/4800),by=Math.floor(y/4800);let nearest=null,best=Infinity;
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+   const ix=bx+dx,iy=by+dy,key=ix*101+iy;let estate=farmDistricts.get(key);
+   if(!estate){const h=farmHash(ix,iy),a=(h%180)*Math.PI/180;estate={x:(ix+.23+((h>>>8)%53)/100)*4800,y:(iy+.23+((h>>>16)%53)/100)*4800,c:Math.cos(a),s:Math.sin(a),key};farmDistricts.set(key,estate);}
+   const dist=(x-estate.x)**2+(y-estate.y)**2;if(dist<best){best=dist;nearest=estate;}
+  }
+  const u=x-nearest.x,v=y-nearest.y,east=u*nearest.c+v*nearest.s+65*Math.sin(v/710),north=v*nearest.c-u*nearest.s+80*Math.sin(u/1050);
+  const row=Math.floor(north/610),col=Math.floor((east+row*71)/(190+farmHash(row,nearest.key)%145)),seed=farmHash(col+nearest.key,row);
+  return {...crops[seed%crops.length],vertical:!!(seed&16),parcel:nearest.key+":"+col+":"+row};
+ }
  const trainingCategories=[...new Set(R.vehicles.map(v=>v.cat))];
  const learnerCatalog=trainingCategories.flatMap((cat,c)=>{
   const trainingIndex=R.vehicles.findIndex(v=>v.cat===cat),v=vehicle(trainingIndex);
@@ -3427,7 +3731,7 @@ function worldEngine(options={}){
  function farmSave(g){return Object.entries(g.farmActive||{}).filter(([,n])=>n.state!=="work"&&!n.crashed).map(([id,n])=>[Number(id),n.state,n.cycle,n.side,n.offset,n.forward||0,n.x,n.y,n.a]);}
  function restoreFarms(g,data,retired=[]){g.farmRetired=Array.isArray(retired)?[...new Set(retired.filter(id=>Number.isInteger(id)&&farmSites[id]))].slice(0,farmSites.length):[];if(!Array.isArray(data))return;g.farmActive={};for(const z of data.slice(0,farmSites.length)){const site=Array.isArray(z)&&farmSites[z[0]],r=site&&roads[site.road];if(!site||!["approach","wait","cross"].includes(z[1])||![-1,1].includes(z[3])||!z.slice(2).every(Number.isFinite)||Math.hypot(z[6]-site.x,z[7]-site.y)>100||Math.abs(z[4])>70||Math.abs(z[5])>30)continue;g.farmActive[site.id]={...farmPose(site,g.worldT),state:z[1],cycle:z[2],side:z[3],offset:z[4],forward:z[5],x:z[6],y:z[7],a:z[8],crossing:z[1]==="cross"};}}
  function trainingWorldReport(g){const list=initLearners(g);return {total:list.length,categories:trainingCategories.map(cat=>({category:cat,count:list.filter(n=>vehicle(n.trainingIndex).cat===cat).length})),local:g.traffic.filter(n=>n.learner!==undefined).length,transitions:g.schoolTransitions||0,deadEnds:g.schoolDeadEnds||0,turnarounds:g.schoolTurnarounds||0,collisions:g.schoolIncidents||0,awaitingRecovery:list.filter(n=>n.crashed).length,farmCrossings:g.farmCrossings||0};}
- return {farmSave,restoreFarms,syncRuralWorld,crops,cropAt,learnerCatalog,initLearners,worldPopulationSave,restoreWorldPopulation,switchVehicle,farmSites,farmPose,farmMachinesNear,trainingWorldReport,npcTrainingVehicle,pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,assistJunctionTurn,faunaNear,forestPlants,animalDimensions,animalContact,animalYield,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signFacePixels,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {hamlets,farmSave,restoreFarms,syncRuralWorld,crops,cropAt,learnerCatalog,initLearners,worldPopulationSave,restoreWorldPopulation,switchVehicle,farmSites,farmPose,farmMachinesNear,trainingWorldReport,npcTrainingVehicle,pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,assistJunctionTurn,faunaNear,forestPlants,animalDimensions,animalContact,animalYield,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signFacePixels,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

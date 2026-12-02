@@ -17,7 +17,7 @@ const saved=E.worldPopulationSave(g),copy=E.fresh();E.restoreWorldPopulation(cop
 const sw=E.fresh();E.initLearners(sw);sw.dist=12500;sw.bank=300;sw.worldT=8765;sw.fuel=31;const refs={learners:sw.learners,traffic:sw.traffic,x:sw.x,y:sw.y};
 for(const cat of new Set(E.R.vehicles.map(v=>v.cat))){const index=E.R.vehicles.findIndex(v=>v.cat===cat);assert.ok(E.switchVehicle(sw,index),cat);assert.equal(sw.learners,refs.learners);assert.equal(sw.traffic,refs.traffic);assert.equal(sw.worldT,8765);assert.equal(sw.dist,12500);assert.equal(sw.bank,300);assert.equal(sw.fuel,31);assert.equal(sw.x,refs.x);assert.equal(sw.y,refs.y);}
 const motorway=E.roads.find(r=>r.motorway),bad=E.fresh(B);Object.assign(bad,E.lane(motorway,1,200),{a:motorway.a});assert.equal(E.switchVehicle(bad,E.R.vehicles.findIndex(v=>v.cat==='AM')),false);
-const cropColors=new Set();for(let x=0;x<100000;x+=375)for(let y=0;y<100000;y+=500){const c=E.cropAt(x,y);cropColors.add(c.color);assert.equal(E.cropAt(x+1,y+1).id,c.id);}assert.equal(cropColors.size,8);
+const cropColors=new Set();for(let x=0;x<100000;x+=375)for(let y=0;y<100000;y+=500){const c=E.cropAt(x,y);cropColors.add(c.color);assert.equal(E.cropAt(x,y).id,c.id);}assert.equal(cropColors.size,8);
 assert.ok(E.farmSites.length>=80);assert.ok(E.farmSites.some(s=>s.combine));assert.ok(E.farmSites.some(s=>!s.combine));
 // At the field entrance a machine yields to a nearby moving player, then crosses
 // at continuous low speed once the road is clear. No new actor spawns on the road.

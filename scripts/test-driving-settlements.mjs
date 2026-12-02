@@ -5,6 +5,31 @@ const report={roads:0,directions:0,surveySamples:0,physicsSteps:0,newFrontages:E
 // Survey every allowed carriageway in both directions at <=25m intervals;
 // exercise the actual player physics at three positions on every segment.
 // This is automated sampling, not a claimed full human drive or phone test.
+// Junctions have a single shared node. A geometric crossing with no node
+// would look driveable but make the GPS route or traffic pass straight through.
+const bins=new Map(),regionalNames=new Set();
+for(const r of E.roads){
+ if(r.feature.regional==="county"||r.feature.regional==="lane")regionalNames.add(r.name);
+ const keys=[];
+ for(let x=Math.floor(Math.min(r.A.x,r.B.x)/500);x<=Math.floor(Math.max(r.A.x,r.B.x)/500);x++){
+  for(let y=Math.floor(Math.min(r.A.y,r.B.y)/500);y<=Math.floor(Math.max(r.A.y,r.B.y)/500);y++)keys.push(x+":"+y);
+ }
+ for(const b of new Set(keys.flatMap(k=>bins.get(k)||[]))){
+  if(r.A===b.A||r.A===b.B||r.B===b.A||r.B===b.B)continue;
+  const cross=r.dx*b.dy-r.dy*b.dx;if(Math.abs(cross)<1e-6)continue;
+  const dx=b.A.x-r.A.x,dy=b.A.y-r.A.y,u=(dx*b.dy-dy*b.dx)/cross,v=(dx*r.dy-dy*r.dx)/cross;
+  assert.ok(u<=.01||u>=r.len-.01||v<=.01||v>=b.len-.01,`unconnected crossing: ${r.name} / ${b.name}`);
+ }
+ for(const k of keys){if(!bins.has(k))bins.set(k,[]);bins.get(k).push(r);}
+ for(const u of [.1,.3,.5,.7,.9]){const p=E.lane(r,1,r.len*u,0);assert.ok(!E.lakes.some(l=>((p.x-l.x)/l.rx)**2+((p.y-l.y)/l.ry)**2<1),"road through lake: "+r.name);}
+}
+assert.equal(regionalNames.size,35);
+assert.equal(E.hamlets.length,12);
+assert.ok(new Set(E.towns.map(t=>t.y)).size>=9,"towns must occupy different latitudes");
+const savedTown=E.towns[1],savedGame={x:38002.7,y:22450,a:-Math.PI/2,fuel:24,dist:15200,bank:275};
+const restoredGame=E.migrateRoadGeometry(savedGame,3);
+assert.ok(Math.hypot(restoredGame.x-(savedTown.x+2.7),restoredGame.y-(savedTown.y+450))<.01);
+assert.deepEqual([restoredGame.fuel,restoredGame.dist,restoredGame.bank],[24,15200,275]);
 const start=E.locate(E.fresh(B).x,E.fresh(B).y,E.fresh(B).a),reached=new Set([start.r.A.id]),queue=[start.r.A];
 for(let i=0;i<queue.length;i++)for(const r of queue[i].edges){const dir=r.A===queue[i]?1:-1;if(!E.gpsAllowed(r,dir,B))continue;const n=E.direct(r,dir).to;if(!reached.has(n.id)){reached.add(n.id);queue.push(n);}}
 for(const r of E.roads){
@@ -30,7 +55,7 @@ for(const r of E.roads){
 // Preserve saved chainage when a new access road splits an old segment.
 for(const {old,pieces} of E.settlementSplits.values())for(const fraction of [.1,.5,.9]){
  const u=old.len*fraction,p=E.lane(old,1,u),saved={...p,a:old.a,dist:12345,fuel:37,earned:50,gameLost:20,mission:{id:1,target:{road:old.id,u}}};
- const m=E.migrateRoadGeometry(saved,2),r=E.roads[m.mission.target.road],q=E.lane(r,1,m.mission.target.u,0),expected=E.lane(old,1,u,0);
+ const m=E.migrateRoadGeometry(saved,2),r=E.roads[m.mission.target.road],q=E.lane(r,1,m.mission.target.u,0),expected=E.migrateRoadGeometry({...E.lane(old,1,u,0),a:old.a},2);
  assert.ok(Math.hypot(q.x-expected.x,q.y-expected.y)<.01);assert.equal(m.dist,12345);assert.equal(m.fuel,37);assert.equal(m.earned,50);
 }
 assert.equal(E.pedestrianStreets.length,24);
