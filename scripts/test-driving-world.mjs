@@ -2632,6 +2632,13 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   doc.getElementById("map-practice").onclick();
   assert.ok(feedback.textContent.includes("Plac manewrowy · kat. B"));
   assert.equal(doc.getElementById("map-go").disabled,false);
+  const site=E.practiceSite,view=E.drivingOverview(site.x+site.w/2,site.y+site.h/2,390,510,4**3.5,E.SIZE);
+  const pad=E.practicePadFor(B),point=view.project(pad.cx,pad.y+pad.h/2);
+  doc.getElementById("map-cancel").onclick();
+  if(native){send("touchstart",[p(4,...point)],[p(4,...point)]);send("touchend",[p(4,...point)],[]);}
+  else{map.handlers.pointerdown(p(4,...point));map.handlers.pointerup(p(4,...point));}
+  assert.ok(feedback.textContent.includes("Plac manewrowy · kat. B"),"tap on compound must select category B rather than an arbitrary street");
+  assert.equal(doc.getElementById("map-go").disabled,false);
   doc.getElementById("map-cancel").onclick();doc.getElementById("map-close").onclick();
  }
  delete win.ontouchstart;E.overviewGesture=original;
