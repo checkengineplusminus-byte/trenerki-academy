@@ -390,7 +390,7 @@ assert.ok(!/overpass|openstreetmap|driving-map-packs|api\/driving-map/i.test(htm
  for(let i=0;i<3;i++){assert.equal(E.accidentQuestion(q).number,i+1);assert.ok(E.answerAccident(q,q.accident.orders[i].indexOf(0)));assert.ok(E.accidentQuestion(q).result.ok);assert.equal(E.accidentQuestion(q).number,i+1);assert.ok(E.nextAccidentQuestion(q));}
  assert.equal(q.accident.phase,"departure");q.traffic=[];E.tickAccident(q,5);assert.ok(!q.accident&&!q.done&&!E.hazardLights(q));
  assert.ok(E.startAccident(q,{x:q.x,y:q.y,a:q.a},()=>0));assert.ok(q.accident.ids.every(i=>!prior.includes(i)));
- E.tickAccident(q,4);assert.equal(E.answerAccident(q,q.accident.orders[0].indexOf(1)),false);assert.ok(!q.done&&!E.accidentQuestion(q).result.ok);assert.equal(E.nextAccidentQuestion(q),false);assert.ok(q.done&&q.accident.feedback&&E.hazardLights(q));assert.ok(html.includes('[data-key="left"]{grid-column:4;grid-row:1}')&&html.includes('[data-key="right"]{grid-column:5;grid-row:1}'));q.worldT=0;assert.ok(E.blink(q));q.worldT=.5;assert.ok(!E.blink(q));
+ E.tickAccident(q,4);const bank=q.bank;assert.equal(E.answerAccident(q,q.accident.orders[0].indexOf(1)),false);assert.equal(q.bank,bank-1);assert.ok(!q.done&&!E.accidentQuestion(q).result.ok);assert.equal(E.nextAccidentQuestion(q),true);assert.ok(!q.done&&q.accident.index===1&&E.hazardLights(q));assert.ok(html.includes('[data-key="left"]{grid-column:4;grid-row:1}')&&html.includes('[data-key="right"]{grid-column:5;grid-row:1}'));q.worldT=0;assert.ok(E.blink(q));q.worldT=.5;assert.ok(!E.blink(q));
  assert.ok(html.includes('id="accident"')&&html.includes("E.answerAccident(g,i)")&&html.includes("E.accidentVehicles(g)")&&html.includes('id="aid-next"'));
 }
 
@@ -1168,7 +1168,7 @@ assert.equal(doc.getElementById("map-state").hidden,true);
  E.signsNear=(x,y,d)=>{
   const r=E.locate(x,y,0,100)?.r||E.roads[0],p=E.roadsNear(x,y,15)[0]||r;
   const n=E.nodes.find(n=>n.type==="light")||p.B;
-  return [{x,y,code:"B-20",r:p,dir:1,heading:p.a},{x:x+1,y:y+1,code:"S-1",r:p,dir:1,heading:p.a,value:n.id}];
+  return [{x,y,code:"B-20",r:p,dir:1,heading:p.a},{x:x+15,y:y+15,code:"S-1",r:p,dir:1,heading:p.a,value:n.id}];
  };
  E.signBoardView=(s,camera,yaw,oblique)=>{faces++;return {...project(s,camera,yaw,oblique),face:mode,ux:mode==="edge"?.055:1,uy:0};};
  const light=E.light;E.light=(...args)=>{lights++;return light(...args);};
@@ -1204,7 +1204,7 @@ console.log("PASS: all category selections, persisted indices, legal limits and 
   assert.ok(E.answerMission(g,q.correct));assert.equal(g.bank,1);assert.ok(!E.answerMission(g,q.correct));assert.ok(!E.startMission(g,1));
  }
  const g=E.fresh(B);assert.ok(E.startMission(g,1));const route=E.missionPlan(g);assert.ok(route&&route.meters>=1000&&E.missionRouteCovers(route,"urban"));const cur=E.locate(g.x,g.y,g.a);g.v=2;g.dist=1000;E.missionObserve(g,cur,cur);assert.equal(g.mission.phase,"drive","distance alone is not arrival");
- const dest=g.mission.target,road=E.roads[dest.road],last=route.legs.at(-1),p=E.lane(road,last.dir,last.dir===1?dest.u:road.len-dest.u);g.x=p.x;g.y=p.y;g.a=E.direct(road,last.dir).a;const goal={r:road,u:dest.u,dir:last.dir};g.dist=route.meters;E.missionObserve(g,goal,goal);assert.equal(g.mission.phase,"quiz");assert.ok(!E.answerMission(g,(E.missionQuestion(g).correct+1)%3));assert.equal(g.bank,0);assert.equal(g.mission.phase,"failed");
+ const dest=g.mission.target,road=E.roads[dest.road],last=route.legs.at(-1),p=E.lane(road,last.dir,last.dir===1?dest.u:road.len-dest.u);g.x=p.x;g.y=p.y;g.a=E.direct(road,last.dir).a;const goal={r:road,u:dest.u,dir:last.dir};g.dist=route.meters;E.missionObserve(g,goal,goal);assert.equal(g.mission.phase,"quiz");assert.ok(!E.answerMission(g,(E.missionQuestion(g).correct+1)%3));assert.equal(g.bank,-1);assert.equal(g.mission.phase,"complete");assert.ok(!g.done&&g.missionCompleted.B.includes(1));
  for(const spec of E.missions){const a=E.fresh(B);a.missionCompleted={B:E.missions.filter(q=>q.id<spec.id).map(q=>q.id)};assert.ok(E.startMission(a,spec.id));const r=E.missionPlan(a);assert.ok(r&&E.missionRouteCovers(r,spec.kind),"route missing situation "+spec.id);assert.ok(r.legs.every(l=>E.gpsAllowed(E.roads[l.road],l.dir,B)));const copy=E.fresh(B);copy.dist=a.dist;E.restoreMissionState(copy,JSON.parse(JSON.stringify(a)));assert.equal(copy.mission.target.road,a.mission.target.road);assert.ok(E.startMission(copy,spec.id));assert.equal(copy.mission.start,a.mission.start);}
  const saved=E.fresh(B);assert.ok(E.startMission(saved,1));saved.mission.phase="quiz";assert.ok(E.answerMission(saved,E.missionQuestion(saved).correct));const restored=E.fresh(B,false,"city",saved.bank);E.restoreMissionState(restored,JSON.parse(JSON.stringify(saved)));assert.equal(E.nextMission(restored).id,2);assert.ok(!E.startMission(restored,1));assert.ok(E.startMission(restored,2));
  let prevented=0;documentHandlers.selectstart({target:{tagName:"BUTTON"},preventDefault(){prevented++;}});documentHandlers.contextmenu({target:{tagName:"BUTTON"},preventDefault(){prevented++;}});assert.equal(prevented,2);
@@ -1613,7 +1613,7 @@ console.log("PASS: continuous roundabout entry/exit on all 36 arms, car and bus,
  assert.ok(F.points(g)<0);const debt=F.deductions(g);
  F.advance(g,10000);assert.equal(g.earned,50);assert.equal(F.points(g),50-debt);
  g.mission.phase="failed";const resumed=E.fresh(B);resumed.dist=g.dist;E.restoreMissionState(resumed,JSON.parse(JSON.stringify(g)));assert.equal(resumed.mission.phase,"drive");
- g.mission.reason="Niepoprawna odpowiedź ABC.";const failed=E.fresh(B);failed.dist=g.dist;E.restoreMissionState(failed,g);assert.equal(failed.mission.phase,"failed");
+ g.mission.reason="Niepoprawna odpowiedź ABC.";const failed=E.fresh(B);failed.dist=g.dist;E.restoreMissionState(failed,g);assert.equal(failed.mission.phase,"complete");assert.equal(failed.mission.quizOk,false);
  assert.ok(html.includes("roundPoints:g.gameWon?0:F.points(g)")&&html.includes("g.bank+(g.gameWon?0:F.points(g))")&&html.includes("point-details"));
 }
 {
@@ -2202,7 +2202,7 @@ console.log("PASS: separated cycle signs, reduced sign scale, parked red-light t
  const blocker={id:"block-recovery",kind:"car",road:r.id,dir:1,d:288,v:0,lateral:r.width*.25,crashed:true};
  q.traffic=[blocker];E.tickAccident(q,5);
  assert.ok(!q.accident&&!q.done,"correct answers must resume despite occupied first position");
- assert.equal(q.bank,73);assert.equal(q.dist,23456);assert.equal(q.fuel,31);assert.equal(q.earned,100);
+ assert.equal(q.bank,88);assert.equal(q.dist,23456);assert.equal(q.fuel,31);assert.equal(q.earned,100);
  assert.ok(Math.hypot(q.x-E.npcPoint(blocker).x,q.y-E.npcPoint(blocker).y)>8);
  const blocked=E.fresh(B);Object.assign(blocked,E.lane(r,1,300));blocked.a=r.a;
  assert.ok(E.startAccident(blocked,{x:blocked.x,y:blocked.y,a:blocked.a},()=>0));
@@ -2212,3 +2212,39 @@ console.log("PASS: separated cycle signs, reduced sign scale, parked red-light t
  blocked.traffic=[];E.tickAccident(blocked,.1);assert.ok(!blocked.accident&&!blocked.done);
 }
 console.log("PASS: successful 3/3 waits or finds another nearby legal lane, retains trip/fuel/points and never resets for occupied recovery.");
+
+ // All possible results of three first-aid questions, including a blocked lane.
+ {
+  const r=E.roads.find(r=>r.len>1800&&!r.oneway&&!r.feature.closed&&!r.station&&!r.feature.parking);
+  for(let mask=0;mask<8;mask++){
+   const g=E.fresh(B);Object.assign(g,E.lane(r,1,300));g.a=r.a;g.dist=12450;g.fuel=32;g.earned=50;g.bank=80;
+   assert.ok(E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>.31));let expected=80;
+   for(let i=0;i<3;i++){
+    const correct=!!(mask&(1<<i)),choice=g.accident.orders[i].indexOf(correct?0:1);
+    expected+=correct?5:-1;assert.equal(E.answerAccident(g,choice),correct);assert.equal(g.bank,expected);
+    E.answerAccident(g,choice);assert.equal(g.bank,expected,"no double score");
+    assert.ok(E.nextAccidentQuestion(g));assert.ok(!g.done);
+   }
+   assert.equal(g.accident.phase,"departure");
+   g.traffic=Array.from({length:51},(_,i)=>({id:"quiz-block-"+i,kind:"car",road:r.id,dir:1,d:175+i*5,v:0,lateral:r.width*.25,crashed:true}));
+   E.tickAccident(g,5);assert.ok(!g.done&&g.accident?.waitingForClear&&E.accidentActive(g));
+   assert.equal(g.dist,12450);assert.equal(g.fuel,32);assert.equal(g.bank,expected);
+   const restored=E.fresh(B);Object.assign(restored,JSON.parse(JSON.stringify(g)));restored.traffic=[];E.restoreAccidentQuiz(restored);
+   E.tickAccident(restored,.1);assert.ok(!restored.done&&!restored.accident);assert.equal(restored.dist,12450);assert.equal(restored.fuel,32);assert.equal(restored.bank,expected);
+  }
+  const old=E.fresh(B);E.startAccident(old,{x:old.x,y:old.y,a:old.a},()=>0);old.accident.phase="failed";old.done=true;E.restoreAccidentQuiz(old);assert.ok(E.accidentQuestion(old)&&!old.done);
+  assert.ok(!html.includes("3/3 poprawne.")&&!html.includes(':"Zakończ przejazd"'));
+  console.log("PASS: all eight answer patterns, exact +5/-1, no duplicate award, waiting/recovery and saved-trip continuation.");
+ }
+
+ // Projected sign faces are non-overlapping on mobile and desktop views.
+ {
+  const r=E.roads.find(r=>r.name==="Droga Regionalna 1"&&r.urban&&r.len>65);
+  assert.ok(r);let tested=0;
+  for(const dir of [1,-1])for(const at of [8,18,35,65])for(const [w,h,z] of [[390,510,5],[852,330,4],[1280,720,6]]){
+   const p=E.lane(r,dir,Math.min(r.len-1,at)),a=E.direct(r,dir).a,cam=E.cameraView(p.x,p.y,a,w,h,z),near=E.signsNear(cam.x,cam.y,80).filter(s=>Math.hypot(s.x-cam.x,s.y-cam.y)<80),laid=E.signBoardLayout(near,cam,a,true,{r,dir});
+   for(const x of laid){assert.ok(x.size<=19&&Number.isFinite(x.x));for(const y of laid)if(x!==y)assert.ok(x.box.right<=y.box.left||x.box.left>=y.box.right||x.box.bottom<=y.box.top||x.box.top>=y.box.bottom);}
+   assert.ok(!near.length||laid.length);tested++;
+  }
+  assert.ok(html.includes("E.signBoardLayout("));console.log("PASS: "+tested+" urban camera views with non-overlapping sign faces.");
+ }
