@@ -130,4 +130,41 @@ try{
   await f.locator('#settings-close').click();await f.locator('#map').waitFor({state:'visible'});assert.ok(!errors.length,errors.join('; '));
   await page.screenshot({path:'/tmp/trenerki-driving-'+scene+'.png'});console.log('PASS new Canvas landscape '+scene+' and optional turn help');await context.close();
  }
+ // Drive through the full intersection with native input, then read the normal
+ // account checkpoint to verify lane position after the driver releases steering.
+ {
+  const E=worldEngine({population:false});
+  const road=E.roads.find(r=>r.name==='Droga Regionalna 1'&&r.urban&&r.len>80&&E.direct(r,1).to.edges.filter(e=>!e.oneway).length>=4);
+  for(const touch of [false,true]){
+   const context=await browser.newContext({viewport:touch?{width:390,height:700}:{width:1150,height:740},hasTouch:touch,isMobile:touch});
+   try{
+    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const g=E.fresh(),sign=touch?-1:1,out=E.turnExit(road,1,sign);
+    Object.assign(g,E.lane(road,1,road.len-14),{a:road.a});
+    const snap={version:1,world:E.WORLD_VERSION,geometryRevision:E.ROAD_GEOMETRY_REVISION,vehicle:g.index,bank:0,game:g};
+    await page.route('**/driving-turn-test',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0}iframe{width:100vw;height:100dvh;border:0}</style><script>addEventListener('message',e=>{if(e.origin!==location.origin)return;if(e.data.type==='trenerki-driving-ready')e.source.postMessage({type:'trenerki-driving-restore',mode:'journey',snapshot:${JSON.stringify(snap)}},location.origin);if(e.data.type==='trenerki-driving-save')window.lastSave=e.data.snapshot})</script><iframe src="/academy/driving-world.html?account=1"></iframe>`}));
+    await page.goto(base+'/driving-turn-test',{waitUntil:'domcontentloaded'});
+    const frame=page.frameLocator('iframe');await frame.locator('#road-quiz-0').click();
+    const cdp=await context.newCDPSession(page);
+    const controlPoint=async(key,id)=>{const b=await frame.locator('[data-key="'+key+'"]').boundingBox();return {x:b.x+b.width/2,y:b.y+b.height/2,id};};
+    const gas=await controlPoint('gas',1),turn=await controlPoint('left',2);
+    const contacts=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+    if(touch)await contacts('touchStart',[gas]);
+    else{await frame.locator('#map').click();await page.keyboard.down('ArrowUp');}
+    await page.waitForFunction(()=>Number(document.querySelector('iframe').contentDocument.querySelector('#speed').textContent)>=6);
+    if(touch){await contacts('touchStart',[gas,turn]);await page.waitForTimeout(130);await contacts('touchEnd',[turn]);assert.ok(await frame.locator('[data-key="gas"]').evaluate(b=>b.classList.contains('pressed')));}
+    else await page.keyboard.down('ArrowRight');
+    await frame.locator('#coach').filter({hasText:'Skręt na prawy pas'}).waitFor({state:'attached',timeout:6000});
+    await page.waitForFunction(()=>!document.querySelector('iframe').contentDocument.querySelector('#coach').textContent.includes('Skręt na prawy pas'),null,{timeout:18000});
+    await page.waitForTimeout(420);
+    if(touch)await contacts('touchEnd',[]);else{await page.keyboard.up('ArrowRight');await page.keyboard.up('ArrowUp');}
+    await page.evaluate(()=>{window.lastSave=null;document.querySelector('iframe').contentWindow.postMessage({type:'trenerki-driving-save-now',mode:'journey'},location.origin);});
+    await page.waitForFunction(()=>window.lastSave?.game);
+    const end=await page.evaluate(()=>window.lastSave.game),p=E.projection(out.r,end.x,end.y),side=p.side*out.dir;
+    assert.ok(!end.accident&&!end.done&&end.dist>12&&side>0&&Math.abs(side-out.r.width*.25)<1.1&&Math.abs(E.ang(end.a-out.a))<.2,JSON.stringify({touch,side,a:end.a,dist:end.dist,accident:end.accident?.phase}));
+    assert.deepEqual(errors,[]);
+    console.log('PASS native '+(touch?'touch tap left':'held PC right')+' through intersection, signed lane offset '+side.toFixed(2)+' m');
+   }finally{await context.close();}
+  }
+ }
 }finally{await browser.close();}

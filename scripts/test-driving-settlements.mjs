@@ -110,7 +110,7 @@ for(const speed of [0,3,9,-2])for(const input of [{gas:true,right:true},{gas:tru
  const g=make();Object.assign(g,{v:speed,turnHelp:enabled,weather:{grip}});const {x,y}=g;
  const engaged=E.assistJunctionTurn(g,input,E.locate(g.x,g.y,g.a),.025,g.a);
  assert.equal(g.x,x);assert.equal(g.y,y);
- if(speed<=0||speed>8.4*grip||!enabled||input.left||input.brake||input.reverse)assert.equal(engaged,false);
+ assert.equal(engaged,speed>0&&enabled&&!input.left&&!input.brake&&!input.reverse);
  report.adversarial++;
 }
 assert.equal(report.adversarial,64);
@@ -127,6 +127,58 @@ for(const sign of [-1,1]){
  const loc=E.locate(g.x,g.y,g.a);assert.ok(engaged&&loc?.r===out.r&&Math.abs(E.ang(g.a-out.a))<.3,`turn ${sign} failed`);
 }
 console.log('PASS settlements, every-road survey, sampled driving, 90 questions and turn assistance:',JSON.stringify(report));
+
+// Sample ordinary intersections across the actual atlas, including narrow,
+// angled and offset roads, one-way exits, short taps and continuously held keys.
+{
+ const arms=[];
+ for(const r of E.roads){
+  if(r.len<55||r.feature.parking||r.station||r.ramp||r.motorway||r.expressway||r.feature.closed||r.feature.roundabout)continue;
+  for(const dir of r.oneway?[1]:[1,-1]){
+   const q=E.direct(r,dir);
+   if(q.to.edges.length<3||q.to.type==='roundabout'||E.rule(r,dir)==='light')continue;
+   for(const sign of [-1,1]){
+    const out=E.turnExit(r,dir,sign);
+    if(out&&out.r.len>45&&!out.r.feature.roundabout&&Math.abs(E.ang(out.a-q.a))<2.6&&E.gpsAllowed(out.r,out.dir,B))arms.push({r,q,dir,sign,out});
+   }
+  }
+ }
+ const towns=new Set(),fleet=[B,B,'C+E','D','A2'].map(c=>typeof c==='number'?c:E.R.vehicles.findIndex(v=>v.cat===c));
+ for(let i=0;i<160;i++){
+  const {r,q,dir,sign,out}=arms[(i*5791+123)%arms.length],lead=[4,11,17,23][i%4],v=[4.5,7,10,13.8][Math.floor(i/2)%4];
+  let index=fleet[i%fleet.length];
+  if(!E.gpsAllowed(r,dir,index)||!E.gpsAllowed(out.r,out.dir,index))index=B;
+  const g=E.fresh(index),offset=r.width*.25+(i%3-1)*.44;
+  Object.assign(g,E.lane(r,dir,r.len-lead,offset),{a:q.a+(i%3-1)*.085,v,weather:{grip:i%3===0?.68:1},worldT:100});
+  if(i%3>0||lead>15)E.signal(g,sign);
+  let engaged=false,finished=false;
+  for(let tick=0;tick<400;tick++){
+   const before={x:g.x,y:g.y,v:g.v};
+   E.step(g,{gas:true,[sign===1?'right':'left']:tick<(i%3===1?400:4)},.025,false);
+   engaged||=!!g.turnAssist;
+   assert.ok(Math.hypot(g.x-before.x,g.y-before.y)<=Math.max(before.v+2.1*.025,g.v)*.025+.0001,'unexpected position correction');
+   assert.ok(!g.off&&!g.done,'left the road at '+r.name+' / '+out.r.name);
+   const p=E.projection(out.r,g.x,g.y),along=out.dir===1?p.t:out.r.len-p.t,side=p.side*out.dir;
+   if(along>Math.max(8,r.width/2+2)&&Math.abs(E.ang(g.a-out.a))<.7&&!out.r.ramp)assert.ok(side>=-.3,'drifted across exit centreline');
+   if(along>=30&&Math.abs(E.ang(g.a-out.a))<.18){
+    assert.ok(Math.abs(side-(out.r.ramp?0:out.r.width*.25))<1.2,'missed outbound lane');finished=true;break;
+   }
+  }
+  assert.ok(engaged&&finished,'failed assisted turn on road '+r.id+' into '+out.r.id);
+  const nearest=E.towns.reduce((a,b)=>Math.hypot(a.x-q.to.x,a.y-q.to.y)<Math.hypot(b.x-q.to.x,b.y-q.to.y)?a:b);towns.add(nearest.id);
+ }
+ assert.ok(towns.size>=10);
+ const manual=make();E.step(manual,{gas:true,right:true},.025,false);assert.ok(manual.turnAssist);
+ E.step(manual,{gas:true,left:true},.025,false);assert.equal(manual.turnAssist,null);
+ for(const cancel of ['brake','reverse','handbrake']){
+  const g=make();E.step(g,{gas:true,right:true},.025,false);E.step(g,{[cancel]:true},.025,false);assert.equal(g.turnAssist,null);
+ }
+ const redRoad=E.roads.find(r=>r.urban&&r.len>50&&E.rule(r,1)==='light'&&E.turnExit(r,1,1));
+ const red=E.fresh(B);Object.assign(red,E.lane(redRoad,1,redRoad.len-8),{a:redRoad.a,v:6,signal:1});
+ while(E.light(redRoad.B,red.worldT,redRoad)!=='red')red.worldT++;
+ assert.equal(E.assistJunctionTurn(red,{right:true},E.locate(red.x,red.y,red.a),.025),false);
+ console.log('PASS 160 physical turns across '+towns.size+' town areas, right-hand exits, late taps, held steering, wet grip and manual takeover');
+}
 
 // Optional longer test: actually integrate every non-roundabout segment from
 // end to end, in every allowed direction. Junction/ring transitions are covered
