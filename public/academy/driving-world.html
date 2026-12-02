@@ -277,7 +277,9 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  }
  function mapApply(oldPoint,newPoint,ratio){
   if(!mapProjection)return;const r=overviewCanvas.getBoundingClientRect(),v=E.overviewGesture(mapProjection,r.width,r.height,oldPoint,newPoint,ratio,E.SIZE);
-  mapZoom=Math.log(v.zoom)/Math.log(4);mapCenter={x:v.cx,y:v.cy};mapAt=-Infinity;drawOverview();
+  const nextZoom=Math.log(v.zoom)/Math.log(4);
+  if(Math.abs(nextZoom-mapZoom)<1e-7&&Math.abs(v.cx-mapProjection.cx)<.0001&&Math.abs(v.cy-mapProjection.cy)<.0001)return;
+  mapZoom=nextZoom;mapCenter={x:v.cx,y:v.cy};mapAt=-Infinity;drawOverview();
  }
  function mapMove(updates){
   if(!mapContacts.size)return;const old=[...mapContacts.values()].slice(0,2);
@@ -288,8 +290,8 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  function mapEnd(id,p,cancel,touch){
   const known=mapContacts.has(id);mapContacts.delete(id);
   if(!known||mapContacts.size)return;
-  if(mapMoved||mapMultiple||cancel||touch)mapSkipClick=nowMs()+450;
-  if(touch&&!cancel&&!mapMoved&&!mapMultiple)selectMapPoint(p);
+  mapSkipClick=nowMs()+450;
+  if(!cancel&&!mapMoved&&!mapMultiple)selectMapPoint(p);
  }
  overviewCanvas.addEventListener("pointerdown",e=>{if(!overviewOpen||e.pointerType==="touch"&&nativeMapTouch||e.button!==undefined&&e.button!==0)return;e.preventDefault();mapStart(e.pointerId,mapPoint(e));try{overviewCanvas.setPointerCapture(e.pointerId);}catch{}});
  overviewCanvas.addEventListener("pointermove",e=>{if(e.pointerType==="touch"&&nativeMapTouch||!mapContacts.has(e.pointerId))return;e.preventDefault();mapMove([[e.pointerId,mapPoint(e)]]);});

@@ -2597,3 +2597,43 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.ok(E.npcRecoveryVehicles(g).every(v=>Math.abs(E.projection(r,v.p.x,v.p.y).side)>r.width/2));
  console.log("PASS: autonomous wreck removed exactly after 5s, visual tow on roadside, no player penalty.");
 }
+
+// Exercise the real overview event handlers in both pointer and native-touch
+// branches. A completed pinch/drag must never select a GPS destination.
+{
+ const map=doc.getElementById("overview-canvas"),mapButton=doc.getElementById("map-toggle"),feedback=doc.getElementById("gps-feedback"),position=doc.getElementById("overview-position");
+ const original=E.overviewGesture;
+ for(const native of [false,true]){
+  if(native)win.ontouchstart=null;else delete win.ontouchstart;
+  const gestures=[];E.overviewGesture=(...args)=>{const v=original(...args);gestures.push(v);return v;};
+  startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
+  messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-restore",mode:"journey",snapshot:null}});
+  doc.getElementById("road-quiz-0").onclick();
+  mapButton.onclick();const initial=position.textContent;
+  const p=(id,x,y)=>({pointerId:id,identifier:id,pointerType:"touch",clientX:x,clientY:y,button:0,preventDefault(){}});
+  const send=(type,changed,touches)=>map.handlers[type]({changedTouches:changed,touches,preventDefault(){}});
+  if(native){
+   send("touchstart",[p(1,140,230),p(2,240,230)],[p(1,140,230),p(2,240,230)]);
+   send("touchmove",[p(1,80,230),p(2,300,230)],[p(1,80,230),p(2,300,230)]);
+   send("touchend",[p(1,80,230),p(2,300,230)],[]);
+  }else{
+   map.handlers.pointerdown(p(1,140,230));map.handlers.pointerdown(p(2,240,230));
+   map.handlers.pointermove(p(1,80,230));map.handlers.pointermove(p(2,300,230));
+   map.handlers.pointerup(p(1,80,230));map.handlers.pointerup(p(2,300,230));
+  }
+  assert.ok(gestures.at(-1).zoom>2,"pinch zooms through actual event handlers");
+  assert.ok(position.textContent!==initial);map.onclick(p(1,190,230));
+  assert.equal(feedback.textContent,"Wybierz cel na mapie.","no synthetic destination after pinch");
+  const before=gestures.at(-1);
+  if(native){send("touchstart",[p(3,190,230)],[p(3,190,230)]);send("touchmove",[p(3,220,250)],[p(3,220,250)]);send("touchend",[p(3,220,250)],[]);}
+  else{map.handlers.pointerdown(p(3,190,230));map.handlers.pointermove(p(3,220,250));map.handlers.pointerup(p(3,220,250));}
+  assert.ok(gestures.at(-1).cx<before.cx||gestures.at(-1).cy<before.cy,"pan changes map center");
+  assert.equal(feedback.textContent,"Wybierz cel na mapie.");
+  doc.getElementById("map-practice").onclick();
+  assert.ok(feedback.textContent.includes("Plac manewrowy · kat. B"));
+  assert.equal(doc.getElementById("map-go").disabled,false);
+  doc.getElementById("map-cancel").onclick();doc.getElementById("map-close").onclick();
+ }
+ delete win.ontouchstart;E.overviewGesture=original;
+ console.log("PASS: actual pointer/native TouchEvent map pinch and drag handlers, no accidental waypoint, reachable category B practice pad.");
+}

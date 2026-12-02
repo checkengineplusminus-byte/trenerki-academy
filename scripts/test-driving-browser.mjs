@@ -45,6 +45,22 @@ try{
    return {size:E.signFacePixels(s,cam),back:E.signFacePixels(s,cam,false),hud:parseFloat(getComputedStyle(document.querySelector('#sign-ahead')).fontSize)};
   });
   assert.ok(signs.size>=19.3&&signs.size<=36&&signs.back<signs.size&&signs.hud>=12,JSON.stringify(signs));
+  // Real mobile iframe pinch and drag (not a synthetic coordinate-only test).
+  if(width===390&&height===700){
+   await f.locator('#map-toggle').click();
+   const map=f.locator('#overview-canvas'),box=await map.boundingBox(),cdp=await context.newCDPSession(page);
+   const touches=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+   const x=box.x+box.width/2,y=box.y+box.height/2;
+   await touches('touchStart',[{x:x-30,y,id:91},{x:x+30,y,id:92}]);
+   await touches('touchMove',[{x:x-85,y,id:91},{x:x+85,y,id:92}]);
+   await touches('touchEnd',[]);
+   assert.equal(await f.locator('#gps-feedback').textContent(),'Wybierz cel na mapie.');
+   const zoom=await f.locator('#overview-position').textContent();
+   assert.ok(Number(zoom.match(/widok ([\\d.]+) km/)?.[1])<95,'pinch must reduce visible world size');
+   await f.locator('#map-practice').click();assert.ok((await f.locator('#gps-feedback').textContent()).includes('Plac manewrowy'));
+   assert.equal(await f.locator('#map-go').isEnabled(),true);
+   await f.locator('#map-cancel').click();await f.locator('#map-close').click();
+  }
   // Actual touch steering while the accelerator is held; assert canvas remains
   // visible and the frame does not fall back to 2D during the moving turn.
   if(width<900){
