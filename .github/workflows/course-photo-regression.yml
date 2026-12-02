@@ -5,7 +5,7 @@ on:
     paths:
       - 'public/academy/index.html'
       - 'public/academy/driving-academy.html'
-      - 'public/academy/assets/driving-lublin-20261202.webp'
+      - 'public/academy/assets/driving-owidz-rain-20261202.webp'
       - 'scripts/test-driving-landing.mjs'
       - 'public/academy/premium-theme.css'
       - 'public/academy/course-photo-manifest.json'
@@ -20,7 +20,7 @@ on:
     paths:
       - 'public/academy/index.html'
       - 'public/academy/driving-academy.html'
-      - 'public/academy/assets/driving-lublin-20261202.webp'
+      - 'public/academy/assets/driving-owidz-rain-20261202.webp'
       - 'scripts/test-driving-landing.mjs'
       - 'public/academy/premium-theme.css'
       - 'public/academy/course-photo-manifest.json'
