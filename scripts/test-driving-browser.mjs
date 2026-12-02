@@ -40,6 +40,11 @@ try{
   assert.equal(await f.locator('#vehicle').isVisible(),true);
   const orientation=await f.locator('#map').evaluate(()=>{const E=worldEngine(),s=E.signs.find(s=>s.code==="B-20"),a=s.heading;return [0,Math.PI/2,Math.PI,-Math.PI/2].map(delta=>{const yaw=a+delta,c=E.cameraView(s.x-20*Math.cos(yaw),s.y-20*Math.sin(yaw),yaw,390,510,4.5);return E.signBoardView(s,c,yaw).face;});});
   assert.deepEqual(orientation,["front","edge","back","edge"]);
+  const signs=await f.locator('#map').evaluate(c=>{
+   const E=worldEngine(),s=E.signs.find(s=>s.code==="B-20"),r=c.getBoundingClientRect(),cam=E.cameraView(s.x-20*Math.cos(s.heading),s.y-20*Math.sin(s.heading),s.heading,r.width,r.height,4.5);
+   return {size:E.signFacePixels(s,cam),back:E.signFacePixels(s,cam,false),hud:parseFloat(getComputedStyle(document.querySelector('#sign-ahead')).fontSize)};
+  });
+  assert.ok(signs.size>=19.3&&signs.size<=36&&signs.back<signs.size&&signs.hud>=12,JSON.stringify(signs));
   // Actual touch steering while the accelerator is held; assert canvas remains
   // visible and the frame does not fall back to 2D during the moving turn.
   if(width<900){

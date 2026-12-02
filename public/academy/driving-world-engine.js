@@ -21,9 +21,14 @@ function roadFace(heading,viewerHeading){
 }
 // A sign's normal points toward oncoming traffic on its own directed approach.
 // In north-up 2D mode use player heading for its symbolic face, never mirror text.
-function signFacePixels(sign,camera){
- const sc=camera.scaleAt(sign.x,sign.y),direction=["E-2a","E-19a","E-5"].includes(sign.code),signal=sign.code==="S-1";
- return Math.max(direction?5.2:signal?8:6,Math.min(direction?12:signal?19:18,sc*(direction?.72:signal?1.6:1.15)));
+// Screen-space readability aid; physical post coordinates and legal sight distances
+// stay unchanged. Direction boards already use a wider artwork template.
+function signFacePixels(sign,camera,front=true){
+ const sc=camera.scaleAt(sign.x,sign.y),direction=["E-2a","E-19a","E-5"].includes(sign.code),signal=sign.code==="S-1",town=["E-17a","E-18a","D-42","D-43"].includes(sign.code);
+ const compact=Number.isFinite(camera.height)&&camera.height<230?.88:1;
+ const min=direction?13:signal?22:town?18:22,max=direction?23:signal?38:town?30:36,gain=direction?2.6:signal?4.7:town?3.5:4.5;
+ const size=Math.max(min,Math.min(max,sc*gain))*compact;
+ return front?size:Math.min(size*.66,21);
 }
 function signBoardView(sign,camera,viewerHeading,oblique=true){
  const a=sign.heading??(sign.r.a+(sign.dir===-1?Math.PI:0));
@@ -48,12 +53,14 @@ function signBoardLayout(signs,camera,heading,oblique=true,loc=null,project=sign
   else if(s.code==="D-3"){ww=20;hh=34;}
   const own=loc?.r===s.r&&loc.dir===s.dir&&!s.visualOnly;
   const score=(own?100:0)+(board.face==="front"?45:0)+(important.has(s.code)?25:0)-(s.visualOnly?12:0)-Math.hypot(s.x-camera.x,s.y-camera.y)*.05;
-  const size=signFacePixels(s,camera),unit=size/32,rx=ww*unit*board.ux/2+1,ry=(hh+ww*Math.abs(board.uy))*unit/2+1;
+  const size=signFacePixels(s,camera,board.face==="front"),unit=size/32,rx=ww*unit*board.ux/2+1.5,ry=(hh+ww*Math.abs(board.uy))*unit/2+1.5;
   return {s,board,ground,x,y,size,score,box:{left:x-rx,right:x+rx,top:y-ry,bottom:y+ry}};
  }).sort((a,b)=>b.score-a.score);
  const visible=[];
  for(const a of entries){
-  const b=a.box;if(visible.some(o=>b.left<o.box.right&&b.right>o.box.left&&b.top<o.box.bottom&&b.bottom>o.box.top))continue;
+  const b=a.box;
+  if(Number.isFinite(camera.width)&&Number.isFinite(camera.height)&&(b.right<0||b.left>camera.width||b.bottom<0||b.top>camera.height))continue;
+  if(visible.some(o=>b.left<o.box.right&&b.right>o.box.left&&b.top<o.box.bottom&&b.bottom>o.box.top))continue;
   visible.push(a);
  }
  return visible;
@@ -70,7 +77,7 @@ function cameraView(x,y,a,w,h,z,oblique=true){
  }
  function scaleAt(px,py){return oblique?z/Math.max(.58,1+((px-cx)*f+(py-cy)*s)*depth):z;}
  const radius=Math.hypot(w,h)/(2*z*tilt)*(oblique?1.28:1)+35;
- return {x:cx,y:cy,project,scaleAt,radius,tilt};
+ return {x:cx,y:cy,width:w,height:h,project,scaleAt,radius,tilt};
 }
 // North-up overview of the same authored world. Zoom follows the actual player.
 function drivingOverview(x,y,w,h,zoom=1,size=100000){

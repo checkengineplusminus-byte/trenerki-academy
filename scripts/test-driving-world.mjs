@@ -2234,7 +2234,7 @@ console.log("PASS: three shuffled choices, start lock, +5/-1 training bank, pers
  }
 
  const g=E.fresh(B),cam=E.cameraView(g.x,g.y,g.a,390,510,4.5);
- for(const s of E.signsNear(g.x,g.y,80))assert.ok(E.signFacePixels(s,cam)<=19);
+ for(const s of E.signsNear(g.x,g.y,80))assert.ok(E.signFacePixels(s,cam)<=38);
  const r=E.roads.find(r=>r.len>80&&E.rule(r,1)==="light"),node=E.direct(r,1).to,stop=E.approachStopDistance(r,1);
  Object.assign(g,E.lane(r,1,r.len-stop+1.4));g.a=r.a;g.v=0;
  let time=0;while(E.light(node,time,r)!=="red")time++;g.worldT=time;
@@ -2300,8 +2300,8 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   assert.ok(r);let tested=0;
   for(const dir of [1,-1])for(const at of [8,18,35,65])for(const [w,h,z] of [[390,510,5],[852,330,4],[1280,720,6]]){
    const p=E.lane(r,dir,Math.min(r.len-1,at)),a=E.direct(r,dir).a,cam=E.cameraView(p.x,p.y,a,w,h,z),near=E.signsNear(cam.x,cam.y,80).filter(s=>Math.hypot(s.x-cam.x,s.y-cam.y)<80),laid=E.signBoardLayout(near,cam,a,true,{r,dir});
-   for(const x of laid){assert.ok(x.size<=19&&Number.isFinite(x.x));for(const y of laid)if(x!==y)assert.ok(x.box.right<=y.box.left||x.box.left>=y.box.right||x.box.bottom<=y.box.top||x.box.top>=y.box.bottom);}
-   assert.ok(!near.length||laid.length);tested++;
+   for(const x of laid){assert.ok(x.size<=38&&Number.isFinite(x.x));for(const y of laid)if(x!==y)assert.ok(x.box.right<=y.box.left||x.box.left>=y.box.right||x.box.bottom<=y.box.top||x.box.top>=y.box.bottom);}
+   assert.ok(laid.every(x=>x.box.right>=0&&x.box.left<=w&&x.box.bottom>=0&&x.box.top<=h));tested++;
   }
   assert.ok(html.includes("E.signBoardLayout("));console.log("PASS: "+tested+" urban camera views with non-overlapping sign faces.");
  }
@@ -2434,3 +2434,20 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   delete doc.elementFromPoint;E.step=original;E.signal=originalSignal;nav.maxTouchPoints=savedNav;
  }
  console.log("PASS: paired, pointer-only and native-only held-finger steering/pedal transfers; no stuck gas or accidental signals.");
+
+ // Sign size is specified in CSS pixels, not backing-buffer pixels.
+ // At default zoom the usual board is now roughly triple its old 6px size.
+ {
+  for(const [w,h] of [[390,155],[390,510],[852,190],[1280,720]])for(const z of [2.4,4.5,7.5]){
+   for(const code of ["B-33","B-20","A-7","D-6","C-12","S-1","E-2a"]){
+    const s={code,x:30,y:5,value:code==="E-2a"?[{label:"Brzeziny",km:2,turn:"straight"}]:50,heading:0},cam=E.cameraView(0,0,0,w,h,z);
+    const sc=cam.scaleAt(s.x,s.y),old=Math.max(code==="E-2a"?5.2:code==="S-1"?8:6,Math.min(code==="E-2a"?12:code==="S-1"?19:18,sc*(code==="E-2a"?.72:code==="S-1"?1.6:1.15))),now=E.signFacePixels(s,cam),back=E.signFacePixels(s,cam,false);
+    assert.ok(now>=old*1.6,"readability boost "+code+" "+w+"x"+h+" "+z);
+    assert.ok(now<=(code==="S-1"?38:code==="E-2a"?23:36));
+    if(code!=="E-2a")assert.ok(now>=19.3,"visible ordinary face at every zoom");
+    assert.ok(back<now&&back<=21,"rear side does not dominate foreground");
+   }
+  }
+  assert.ok(html.includes('label("STOP",0,13,"#fff")')&&html.includes('code==="B-33"?19:15'));
+  console.log("PASS: readable sign faces at all three zooms and four viewport sizes; smaller reverse faces and larger STOP/speed labels.");
+ }
