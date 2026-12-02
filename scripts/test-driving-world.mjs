@@ -1564,3 +1564,41 @@ console.log("PASS: five stopped-traffic scenarios at reported road 502 junction 
  assert.ok(html.includes('rings.label="Ronda"')&&html.includes('E.approachStopDistance(r,dir)'));
 }
 console.log("PASS: all road marking bounds, all roadside signs, and all 12 reachable roundabouts.");
+
+// Roundabout entry/exit previously bypassed the lane connector entirely,
+// moving the vehicle sideways by the approach's lane offset at a graph node.
+{
+ const arms=E.roads.filter(r=>!r.feature.roundabout&&[r.A,r.B].some(n=>n.type==="roundabout"));
+ assert.equal(arms.length,36);
+ for(const arm of arms){
+  const dir=arm.B.type==="roundabout"?1:-1,node=E.direct(arm,dir).to;
+  const next=node.edges.find(r=>r.feature.roundabout&&r.A===node),prev=node.edges.find(r=>r.feature.roundabout&&r.B===node);
+  for(const [r,d,out,signal] of [[arm,dir,E.direct(next,1),0],[prev,1,E.direct(arm,-dir),1]])for(const kind of ["car","bus"]){
+   const nominal=kind==="bus"?7.5:5.25,n={kind,road:r.id,dir:d,d:r.len-Math.min(nominal,r.len*.43)};
+   const c=E.turnConnector(r,d,out,n);assert.ok(c,"roundabout connector "+arm.id);assert.equal(c.signal,signal);
+   const first=E.turnPoint(c,0),last=E.turnPoint(c,c.length),origin=E.npcPoint(n),destination=E.lane(out.r,out.dir,c.end,out.r.feature.roundabout?0:out.r.width*.25);
+   assert.ok(Math.hypot(first.x-origin.x,first.y-origin.y)<1e-7);
+   assert.ok(Math.hypot(last.x-destination.x,last.y-destination.y)<1e-7);
+   assert.ok(Math.abs(E.ang(first.a-E.direct(r,d).a))<1e-7&&Math.abs(E.ang(last.a-out.a))<1e-7);
+   for(let i=0;i<=32;i++){const p=E.turnPoint(c,c.length*i/32);assert.ok(E.roadsNear(p.x,p.y,20).some(r=>E.projection(r,p.x,p.y).dist<=r.width/2+.1),"roundabout curve stays on pavement");}
+  }
+ }
+ // Exercise real autonomous entry and exit, not only curve construction.
+ for(const kind of ["car","bus"]){
+  const arm=arms[0],dir=arm.B.type==="roundabout"?1:-1,q=E.direct(arm,dir),g=E.fresh(B);
+  Object.assign(g,E.lane(arm,dir,arm.len-60));g.a=q.a;g.worldT=.1;g.emergencyNext=1e9;
+  const n={id:"smooth-ring-"+kind,kind,road:arm.id,dir,d:arm.len-14,v:3,wait:2};g.traffic=[n];
+  let prior=E.npcPoint(n),entry=false,exit=false,ring=false;
+  for(let i=0;i<2400;i++){
+   E.advanceWorld(g,.025);g.traffic=g.traffic.filter(o=>o.id===n.id);
+   const p=E.npcPoint(n);assert.ok(Math.hypot(p.x-prior.x,p.y-prior.y)<.35,"no lateral teleport at roundabout");prior=p;
+   assert.ok(!n.crashed);
+   if(n.turn&&n.turn.signal===0&&E.roads[n.turn.road].feature.roundabout)entry=true;
+   if(E.roads[n.road].feature.roundabout)ring=true;
+   if(n.turn&&n.turn.signal===1&&E.roads[n.road].feature.roundabout&&!E.roads[n.turn.road].feature.roundabout)exit=true;
+   if(ring&&!E.roads[n.road].feature.roundabout)break;
+  }
+  assert.ok(entry&&ring&&exit&&!E.roads[n.road].feature.roundabout,"autonomous entry and exit "+kind);
+ }
+}
+console.log("PASS: continuous roundabout entry/exit on all 36 arms, car and bus, correct signals and real NPC motion.");

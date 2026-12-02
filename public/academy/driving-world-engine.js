@@ -1135,15 +1135,20 @@ function worldEngine(){
  // Lane-to-lane cubic connector, sampled by travelled metres rather than time.
  function turnConnector(r,dir,next,n){
   const q=direct(r,dir),angle=ang(next.a-q.a);
-  if(next.from!==q.to||Math.abs(angle)<.45||Math.abs(angle)>2.7||r.feature.roundabout||next.r.feature.roundabout||r.ramp||next.r.ramp)return null;
-  const trim=Math.min(n.kind==="bus"?7.5:5.25,r.len*.35,next.r.len*.35);
-  if(trim<1.5)return null;
+  const entering=!!next.r.feature.roundabout&&!r.feature.roundabout,leaving=!!r.feature.roundabout&&!next.r.feature.roundabout,ringChange=entering||leaving;
+  if(next.from!==q.to||Math.abs(angle)<.45||Math.abs(angle)>2.7||r.feature.roundabout&&next.r.feature.roundabout||r.ramp||next.r.ramp)return null;
+  const nominal=n.kind==="bus"?7.5:5.25;
+  const trim=Math.min(nominal,r.len*(ringChange?.43:.35),ringChange?Infinity:next.r.len*.35);
+  const end=ringChange?Math.min(nominal,next.r.len*.43):trim;
+  if(trim<1.5||end<1.5)return null;
   // A vehicle held at the stop line may already be past the nominal entry.
   // Start at its actual position instead of skipping the connector or jumping backwards.
-  const start=clamp(Number.isFinite(n.d)?n.d:r.len-trim,r.len-trim,r.len),end=trim,p0=lane(r,dir,start,Number.isFinite(n.lateral)?n.lateral:defaultOffset(r,n)),p3=lane(next.r,next.dir,end,defaultOffset(next.r,n));
+  // Short ring chords get their own trim: never use a tiny approach radius
+  // simply because the ring is represented by many short segments.
+  const start=clamp(Number.isFinite(n.d)?n.d:r.len-trim,r.len-trim,r.len),p0=lane(r,dir,start,Number.isFinite(n.lateral)?n.lateral:defaultOffset(r,n)),p3=lane(next.r,next.dir,end,defaultOffset(next.r,n));
   const reach=Math.max(1,Math.hypot(p3.x-p0.x,p3.y-p0.y)*.48);
   const p1={x:p0.x+Math.cos(q.a)*reach,y:p0.y+Math.sin(q.a)*reach},p2={x:p3.x-Math.cos(next.a)*reach,y:p3.y-Math.sin(next.a)*reach};
-  const curve={p0,p1,p2,p3,start,end,node:q.to.id,road:next.r.id,dir:next.dir,angle,s:0,arc:[0],length:0};
+  const curve={p0,p1,p2,p3,start,end,node:q.to.id,road:next.r.id,dir:next.dir,angle,signal:entering?0:leaving?1:Math.sign(angle),s:0,arc:[0],length:0};
   let prev=p0;
   for(let i=1;i<=32;i++){const p=turnSample(curve,i/32);curve.length+=Math.hypot(p.x-prev.x,p.y-prev.y);curve.arc.push(curve.length);prev=p;}
   return curve;
@@ -1222,6 +1227,7 @@ function worldEngine(){
   if(!ringNext(node))return null;
   for(const o of actors){
    if(o.id===id)continue;
+   if(o.n?.turn?.node===node.id)return "occupied";
    const back=ringDistance(node,o,true),front=ringDistance(node,o,false),half=(o.length||actorLength(o.n||o))/2;
    if(front<length/2+half+3)return "occupied";
    if(back<Math.max(10,half+Math.max(0,o.v||0)*Math.min(6,eta+3.2)))return "priority";
@@ -1818,7 +1824,7 @@ function worldEngine(){
     const connector=exit&&left<10&&!red&&!wait&&!conflict&&!n.pass?turnConnector(r,n.dir,exit,n):null;
     if(connector&&n.d<=connector.start+1e-6&&n.d+travel>=connector.start){
      const remaining=Math.max(0,n.d+travel-connector.start);
-     n.turn=connector;n.d=connector.start;n.junctionSignal=Math.sign(connector.angle);moveTurn(n,remaining);continue;
+     n.turn=connector;n.d=connector.start;n.junctionSignal=connector.signal;moveTurn(n,remaining);continue;
     }
     n.d+=travel;
    }
