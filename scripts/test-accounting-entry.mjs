@@ -189,7 +189,7 @@ test('Czytnik tematu wymaga zapisania wszystkich poprawnych zadań przed przycis
  assert.ok(!code.includes("supabase.from('ta_certificates').insert"));
 });
 
-import {homeworkCanSubmit,homeworkSubmitted,homeworkVersion,homeworkProgress,firstUnfinishedPracticeTopic} from '../src/accounting/homework-core.js';
+import {homeworkCanSubmit,homeworkSubmitted,homeworkVersion,homeworkProgress,firstUnfinishedPracticeTopic,programLearningOverview} from '../src/accounting/homework-core.js';
 test('Zadania domowe: nie wolno uznać pustej pracy lub samego szkicu za oddanie',()=>{
  const words='Moja analiza dokumentów i obliczeń. '.repeat(5);
  assert.equal(homeworkCanSubmit(words),true);
@@ -240,7 +240,7 @@ test('Program księgowości pokazuje prace domowe i pierwszy niezakończony tema
  const ui=readFileSync(new URL('../app/program-ksiegowosci.tsx',import.meta.url),'utf8');
  assert.ok(ui.includes(".from('ta_accounting_core_homework_v3')"));
  assert.ok(ui.includes(".eq('user_id',session.data.user.id)"));
- assert.ok(ui.includes('firstUnfinishedPracticeTopic(practice,homeworks)'));
+ assert.ok(ui.includes('programLearningOverview(topics,Object.keys(materialStats).map(Number),practice,homeworks)'));
  assert.ok(ui.includes('homeworks.submitted}/{homeworks.total'));
 });
 
@@ -277,4 +277,33 @@ test('Księgowość: standardowy zakup chroni zgodę, konto i potwierdzenie pła
  assert.match(webhook,/ta_enrollments/);
  assert.match(view,/termsAccepted/);
  assert.match(view,/earlyAccessConsent/);
+});
+
+
+test('Pulpit księgowości wznawia pierwszy brakujący temat, nie zaczyna ponownie po pełnym wykonaniu',()=>{
+ const topics=Array.from({length:100},(_,i)=>({topic_no:i+1,section_no:Math.floor(i/10)+1}));
+ const ids=topics.map(t=>t.topic_no),quiz={known:true,byTopic:Object.fromEntries(ids.map(n=>[n,{passed:true}]))};
+ const all={topics:ids};
+ let x=programLearningOverview(topics,ids,quiz,all);
+ assert.equal(x.complete,true);assert.equal(x.resumeTopic,null);assert.equal(x.completed,100);
+ assert.ok(x.sections.every(section=>section.done===10));
+ x=programLearningOverview(topics,ids,quiz,{topics:ids.filter(n=>n!==27)});
+ assert.equal(x.complete,false);assert.equal(x.resumeTopic,27);assert.equal(x.sections[2].done,9);
+ x=programLearningOverview([...topics].reverse(),ids,{...quiz,byTopic:{...quiz.byTopic,4:{passed:false}}},all);
+ assert.equal(x.resumeTopic,4);assert.equal(x.completed,99);
+ x=programLearningOverview(topics,ids.filter(n=>n!==50),quiz,all);
+ assert.equal(x.complete,false);assert.equal(x.available,99);assert.equal(x.resumeTopic,null);
+ x=programLearningOverview(topics,ids,{known:false},null);
+ assert.equal(x.known,false);assert.equal(x.completed,null);assert.equal(x.resumeTopic,1);
+ assert.equal(programLearningOverview([],[],quiz,all).complete,false);
+ assert.equal(programLearningOverview([...topics.slice(1),topics[1]],ids,quiz,all).complete,false);
+});
+test('Pulpit: dostęp do narzędzi, powrót do działu, odświeżanie konta i niezmieniona bramka egzaminu',()=>{
+ const program=readFileSync(new URL('../app/program-ksiegowosci.tsx',import.meta.url),'utf8');
+ const lesson=readFileSync(new URL('../app/temat-ksiegowosci.tsx',import.meta.url),'utf8');
+ for(const target of ["tab:'simulator'",'href="/formularze-ksiegowego"','href="/majatek-ksiegowy"','useFocusEffect(useCallback(','<FinalExam courseSlug="ksiegowosc-od-podstaw"/>','Spróbuj ponownie'])assert.ok(program.includes(target),target);
+ assert.ok(program.indexOf('Narzędzia księgowego')<program.indexOf('Wybierz dział'));
+ assert.ok(program.includes('setExpanded(returnSection)'));
+ assert.ok(lesson.includes('section:String(Math.ceil(topic/10))'));
+ assert.ok(lesson.includes('const nextReady=sectionProgress?.passed===true&&hasHomework;'));
 });
