@@ -56,3 +56,15 @@ export function selectOwnedWorkspace(workspaces,requested){
  if(requested===undefined||requested===null||requested==='')return list[0]?.id??null;
  return typeof requested==='string'&&list.some(w=>w.id===requested)?requested:null;
 }
+
+// Internal workbench links must carry the chosen fictional company. Never
+// accept an arbitrary destination or put a workspace ID on an external URL.
+export function workspacePracticeHref(path,workspace,returnTab='start'){
+ const allowed=['/biuro-ksiegowe','/dane-biura','/majatek-ksiegowy'];
+ if(!allowed.includes(path))return path;
+ if(typeof workspace!=='string'||!workspace)return path;
+ const query='workspace='+encodeURIComponent(workspace);
+ if(path==='/biuro-ksiegowe')return path+'?'+query+'&tab='+normalizeLabTab(returnTab);
+ if(path==='/dane-biura')return path+'?'+query+'&returnTab='+normalizeLabTab(returnTab);
+ return path+'?'+query;
+}
