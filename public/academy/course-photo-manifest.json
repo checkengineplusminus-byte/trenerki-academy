@@ -440,19 +440,19 @@
     },
     "kolodziej": {
       "file": "kolodziej.webp",
-      "alt": "Plansza przedmiotowa. Koło szprychowe oraz wóz.",
+      "alt": "Drewniane koło szprychowe, młotek i narzędzia w warsztacie kołodzieja.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "bednarz": {
       "file": "bednarz.webp",
-      "alt": "Plansza przedmiotowa. Beczka klepkowa oraz dzban ceramiczny.",
+      "alt": "Dębowe beczki z metalowymi obręczami i narzędzia w warsztacie bednarza.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "woznica": {
       "file": "woznica.webp",
