@@ -147,3 +147,59 @@ test('The actual model requires a source-reconciled ledger, not just answers to 
  const wrong=structuredClone(own);wrong.journals[0].date='2026-01-16';
  assert.equal(auditIntegratedMonth(canonical,wrong).complete,false);
 });
+
+
+import {withOtherSourceRecord,inspectOtherSourceLedger} from '../src/accounting/scenario-other-ledger.js';
+import {withScenarioInvoiceLink,withScenarioInvoicePosting} from '../src/accounting/scenario-invoice-bridge.js';
+import {invoiceTotals} from '../src/accounting/lab-core-base.js';
+test('Supplier confirmation D35 requires actual D04 and D19 postings and invalidates stale evidence',()=>{
+ // Synthetic amounts only. The production manifest is never committed here.
+ const m=structuredClone(scenario);m.month='2026-01';m.tax_model='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending';
+ Object.assign(m.journal_practice_v1.accounts,{'202':'Zobowiązania','300':'Rozliczenie zakupu'});
+ const d=id=>m.documents.find(x=>x.id===id),entry=id=>m.journal_practice_v1.entries[id];
+ Object.assign(d('D04'),{kind:'purchase',date:'2026-01-05',amount_pln:250});
+ Object.assign(d('D19'),{kind:'bank_out',date:'2026-01-22',amount_pln:100});
+ Object.assign(d('D35'),{kind:'reconciliation',date:'2026-01-31',amount_pln:150});
+ entry('D04').lines=[{account:'300',debit_cents:25000,credit_cents:0},{account:'202',debit_cents:0,credit_cents:25000}];
+ entry('D19').lines=[{account:'202',debit_cents:10000,credit_cents:0},{account:'130',debit_cents:0,credit_cents:10000}];
+ let s={invoices:[],bank:[],journals:[]};
+ for(const id of ['D04','D19','D35']){
+  s=withScenarioAnswer(s,m,id,d(id).kind);
+  s=withJournalAttempt(s,m,id,entry(id).lines);
+ }
+ const invoice={id:'QA-PURCHASE',kind:'purchase',status:'issued',date:d('D04').date,
+  lines:[{qty_milli:1000,unit_cents:25000,tax_code:'NP'}]};
+ Object.assign(invoice,invoiceTotals(invoice));s.invoices=[invoice];
+ s=withScenarioInvoiceLink(s,m,'D04',invoice.id);s=withScenarioInvoicePosting(s,m,'D04');
+ const note='Fikcyjne uzgodnienie faktury dostawcy i częściowej zapłaty.';
+ const save=x=>withOtherSourceRecord(x,m,'D35',{note});
+ const accepted=x=>inspectOtherSourceLedger(x,m).rows.find(r=>r.doc_id==='D35').status==='recorded_no_entry';
+ const audited=x=>auditIntegratedMonth(m,x).records.find(r=>r.doc_id==='D35').passed;
+ assert.throws(()=>save(s));
+ const payment={id:'QA-PAYMENT',date:d('D19').date,status:'posted',source_type:'bank',source_id:'D19',
+  scenario_bank_ref:{doc_id:'D19'},lines:entry('D19').lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}))};
+ s={...s,bank:[{id:'D19',date:d('D19').date,amount_cents:-10000}],journals:[...s.journals,payment]};
+ const verified=save(s);
+ assert.equal(verified.journals.length,s.journals.length);
+ assert.equal(verified.scenario_other_sources_v1.records.D35.reconciliation.balance_cents,15000);
+ assert.equal(accepted(structuredClone(verified)),true);assert.equal(audited(verified),true);
+ assert.throws(()=>save(verified));
+ for(const mutate of [
+  x=>x.invoices=[],x=>x.bank=[],x=>x.bank[0].amount_cents++,
+  x=>x.bank.push(structuredClone(x.bank[0])),
+  x=>x.scenario_invoice_links_v1.links.D05=invoice.id,
+  x=>x.journals.push({...structuredClone(payment),id:'DUPLICATE'}),
+  x=>x.journals[1].scenario_bank_ref.doc_id='D20',
+  x=>x.journals[1].lines[0].debit++,
+  x=>delete x.scenario_other_sources_v1.records.D35.reconciliation,
+  x=>x.scenario_other_sources_v1.records.D35.reconciliation.balance_cents++,
+  x=>x.journals.push({id:'REV',status:'posted',reversal_of:payment.id,lines:[]}),
+ ]){
+  const invalid=structuredClone(verified);mutate(invalid);
+  assert.equal(accepted(invalid),false);assert.equal(audited(invalid),false);
+ }
+ const again=structuredClone(verified);
+ again.journals.push({id:'REV',status:'posted',reversal_of:payment.id,lines:[]},{...payment,id:'QA-PAYMENT-2'});
+ assert.equal(accepted(again),false);
+ const confirmed=save(again);assert.equal(accepted(confirmed),true);assert.equal(audited(confirmed),true);
+});
