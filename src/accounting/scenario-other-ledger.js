@@ -254,10 +254,14 @@ export function inspectScenarioPayroll(state,rawScenario){
     live.some(x=>x!==j&&claimsOtherDoc(x,id))||!Array.isArray(j.lines)||signature(j.lines)==='invalid'||!checkJournalAttempt(scenario,id,{lines:j.lines.map(l=>({account:l.account,debit_cents:l.debit,credit_cents:l.credit}))}).correct||
     debitNet(j.lines,'231')!==amount||debitNet(j.lines,'130')!==-amount||
     (Array.isArray(state.matches)&&state.matches.some(m=>m?.bank_id===id)))return 0;
-  return amount;
+  return {amount,journal_id:j.id,date:j.date};
  }
- const net=settlement('D25'),deductions=settlement('D26'),balance=validAccrual?gross-net-deductions:null;
+ const netEvidence=settlement('D25'),deductionEvidence=settlement('D26');
+ const net=netEvidence?.amount||0,deductions=deductionEvidence?.amount||0,balance=validAccrual?gross-net-deductions:null;
  return {accrual_verified:validAccrual,net_verified:net>0,deductions_verified:deductions>0,
+   accrual_journal_id:validAccrual?accrual.id:null,accrual_date:validAccrual?accrual.date:null,
+   net_journal_id:netEvidence?.journal_id||null,net_date:netEvidence?.date||null,
+   deductions_journal_id:deductionEvidence?.journal_id||null,deductions_date:deductionEvidence?.date||null,
    gross_cents:validAccrual?gross:null,net_paid_cents:net,deductions_paid_cents:deductions,
    balance_cents:balance,employer_cost_cents:validAccrual?gross:null,
    complete:validAccrual&&net>0&&deductions>0&&balance===0};
