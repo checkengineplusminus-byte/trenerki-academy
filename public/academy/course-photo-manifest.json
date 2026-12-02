@@ -472,19 +472,19 @@
     },
     "garncarz-tradycja": {
       "file": "garncarz-tradycja.webp",
-      "alt": "Plansza przedmiotowa. Naczynie oraz koło garncarskie.",
+      "alt": "Dłonie garncarza formujące gliniane naczynie na kole garncarskim w tradycyjnym warsztacie",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "plecionkarz": {
       "file": "plecionkarz.webp",
-      "alt": "Plansza przedmiotowa. Kosz pleciony oraz osnowa i wątek.",
+      "alt": "Dłonie plecionkarza przeplatające pędy wikliny podczas tworzenia kosza",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "powroznik": {
       "file": "powroznik.webp",
