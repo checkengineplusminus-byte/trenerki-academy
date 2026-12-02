@@ -1189,7 +1189,7 @@ console.log("PASS: soft light texture reuse, real time for visual actors, FPS di
   category.value=v.cat;category.onchange();assert.equal(select.children.length,E.R.vehicles.filter(q=>q.cat===v.cat).length);assert.ok(select.children.some(o=>o.value===String(i)&&o.textContent.includes(v.icon)));select.value=String(i);select.onchange();
   const s=posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot;
   assert.equal(s.vehicle,i);assert.equal(s.game.index,i);assert.equal(select.value,String(i));assert.ok(doc.getElementById("vehicle-info").textContent.includes(v.label));
-  const before=canvasStats.fills;nextFrame(3000+i*40);assert.ok(canvasStats.fills>before);assert.equal(doc.getElementById("map-state").hidden,true);
+  const before=canvasStats.fills;nextFrame(3000+i*16);assert.ok(canvasStats.fills>before);assert.equal(doc.getElementById("map-state").hidden,true);
  }
 }
 console.log("PASS: all category selections, persisted indices, legal limits and category-specific Canvas drawing.");
@@ -2643,4 +2643,22 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  }
  delete win.ontouchstart;E.overviewGesture=original;
  console.log("PASS: actual pointer/native TouchEvent map pinch and drag handlers, no accidental waypoint, reachable category B practice pad.");
+}
+// Polish automotive fleet: separate silhouettes and stable persisted old indices.
+{
+ const M=E.classicModels,ids=M.map(m=>m.id);
+ assert.equal(new Set(ids).size,20);assert.ok(["126p","125p","polonez","zuk","lublin","star","jelcz","wsk","komar"].every(id=>ids.includes(id)));
+ assert.equal(E.R.vehicles[B].label,"Samochód osobowy");assert.equal(E.R.vehicles[0].label,"Motorower");
+ for(const m of M){
+  const v=E.R.vehicles.find(v=>v.model===m.id);assert.ok(v&&v.cat===m.cat&&v.length===m.length&&v.width===m.width,m.id);
+  assert.ok(E.practicePadFor(E.R.vehicles.indexOf(v)));
+  assert.equal(E.classicProfile(m.id),m);
+  if(!["D","T"].includes(m.cat)){assert.equal(E.actorLength({kind:"car",model:m.id}),m.length);assert.equal(E.actorWidth({kind:"car",model:m.id}),m.width);}
+ }
+ const road=E.roads.find(r=>!r.oneway&&!r.urban&&!r.feature.parking&&!r.station&&r.width>=9&&r.len>1500),motorway=E.roads.find(r=>r.motorway),seen=new Set();
+ for(let i=0;i<100;i++){const m=E.classicModelForRoad(road,i,"car");seen.add(m.id);assert.ok(E.npcModelAllowed({model:m.id},road,1));const fast=E.classicModelForRoad(motorway,i,"car");assert.ok(fast.cat!=="AM"&&fast.cat!=="T");}
+ assert.ok(seen.size>=17);assert.ok(!E.npcModelAllowed({model:"komar"},motorway,1));
+ const bus=E.busAt(E.busRoutes[0],0);assert.ok(["jelcz043","autosan"].includes(bus.model));
+ assert.ok(html.includes("function classicVehicle(")&&html.includes('m.style==="micro"')&&html.includes('m.style==="scooter"'));
+ console.log("PASS: "+M.length+" selectable original Polish vehicle profiles, diverse autonomous fleet, legal moped motorway exclusion and bus models.");
 }
