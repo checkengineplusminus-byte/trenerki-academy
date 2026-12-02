@@ -171,3 +171,27 @@ export function withOtherSourceRecord(state,rawScenario,docId,{note='',journalId
  }
  return {...state,journals,scenario_other_sources_v1:{scenario_id:scenario.id,records:{...previous,[doc.id]:record}}};
 }
+
+// Read the protected machine card from the very same live D06/D28/D29
+// source records. This does not post depreciation or write the workspace.
+export function inspectScenarioAssetCard(state,rawScenario,asset){
+ const scenario=readScenario(rawScenario);
+ if(!protectedMonth(scenario)||!asset||asset.status!=='active'||!Array.isArray(state?.journals))return null;
+ const saved=records(state,scenario),acquisitionRecord=saved.D06;
+ if(!acquisitionRecord?.journal_id)return null;
+ const tagged=state.journals.filter(j=>j?.id===acquisitionRecord.journal_id&&j.asset_id===asset.id&&j.asset_action==='acquire'&&j.source_type==='invoice'&&j.source_id===asset.invoice_id);
+ if(!tagged.length)return null;
+ const docs=Object.fromEntries(scenario.documents.filter(d=>['D06','D28','D29'].includes(d.id)&&d.kind==='asset').map(d=>[d.id,d]));
+ const live=livePostings(state);
+ const acquire=docs.D06?recordedJournal(state,scenario,docs.D06,saved,live):null;
+ if(tagged.length!==1||!acquire||acquire.id!==tagged[0].id)return {linked:true,valid:false,complete:false,reason:'Przyjęcie D06 wymaga ponownego uzgodnienia.'};
+ const cost=debitNet(acquire.lines,'010');
+ const depreciation=docs.D28?recordedJournal(state,scenario,docs.D28,saved,live):null;
+ const impairment=docs.D29?recordedJournal(state,scenario,docs.D29,saved,live):null;
+ const accumulated=depreciation?-debitNet(depreciation.lines,'070'):0;
+ const loss=impairment?-debitNet(impairment.lines,'079'):0;
+ const ordinary=live.some(j=>j.asset_id===asset.id&&j.asset_action!=='acquire');
+ if(ordinary||!Number.isSafeInteger(cost)||cost<=0||accumulated<0||loss<0||accumulated+loss>cost)
+  return {linked:true,valid:false,complete:false,reason:'Konflikt zapisu kartoteki z modelem D06/D28/D29. Uzgodnij aktywne dekrety.'};
+ return {linked:true,valid:true,complete:!!depreciation&&!!impairment,cost,accumulated,impairment:loss,carrying:cost-accumulated-loss,documents:[{id:'D06',verified:true},{id:'D28',verified:!!depreciation},{id:'D29',verified:!!impairment}]};
+}
