@@ -45,7 +45,7 @@ try{
    return {elapsed:g.worldT-time,moved:Math.hypot(g.x-pose.x,g.y-pose.y)};
   });
   assert.ok(Math.abs(hiddenAdvance.elapsed-60)<.001&&hiddenAdvance.moved===0,'hidden-tab time must advance without relocating the player');
-  await page.locator('#settings-toggle').click();assert.equal(await page.locator('#mirrors').isVisible(),false);
+  await page.locator('#settings-toggle').click();await page.locator('#mirrors').waitFor({state:'hidden'});
   await page.locator('#settings-close').click();await page.locator('#mirrors').waitFor({state:'visible'});
   assert.deepEqual(errors,[]);
   console.log('PASS '+viewport.width+'px: real rear traffic in both mirrors, live colour change, front exclusion, no clock jump after a stalled frame, menu isolation');

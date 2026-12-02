@@ -52,5 +52,6 @@ jobs:
             /tmp/trenerki-forest-reported-*.png
             /tmp/trenerki-rural-*.png
             /tmp/trenerki-driving-*.png
+            /tmp/driving-close-*.png
           if-no-files-found: ignore
           retention-days: 7
