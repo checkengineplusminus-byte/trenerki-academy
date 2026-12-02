@@ -1245,18 +1245,19 @@ function worldEngine(){
    const acceleration=["hgv","bus","agricultural"].includes(v.type)?1.25:2.1;
    const cap=Number.isFinite(limit)&&limit>0?Math.min(v.top,limit)/3.6:null;
    if(cap===null||g.gasLimit!==limit){g.gasManual=false;g.gasReady=false;}
-   if(cap!==null&&g.gasManual&&g.v<cap-.05)g.gasManual=false;
-   if(cap!==null&&(!g.gasHeld||g.gasRepress)&&g.gasReady&&g.v>=cap-1.5)g.gasManual=true;
+   // Deliberate second accelerator press after moving in LIMIT mode,
+   // including below the cap. Braking and releasing MANUAL re-arm LIMIT.
+   if(cap!==null&&(!g.gasHeld||g.gasRepress)&&g.gasReady&&g.v>.5)g.gasManual=true;
    if(cap!==null&&!g.gasManual){
     g.v=g.v>cap?Math.max(cap,g.v-2.0*grip*dt):Math.min(cap,g.v+acceleration*dt);
-    if(g.v>=cap-.01)g.gasReady=true;
+    if(g.v>.5&&g.v<=cap+.01)g.gasReady=true;
    }else g.v=Math.min(v.top/3.6,g.v+acceleration*dt);
   }
   else if(reverse&&g.v<=0)g.v=Math.max(-3.8,g.v-1.1*dt);
   else g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),3.5*grip*dt);
   const cap=Number.isFinite(limit)&&limit>0?Math.min(v.top,limit)/3.6:null;
-  if(k.brake||k.handbrake||reverse||cap===null||(!gas&&g.gasLimit!==limit)||(!gas&&g.v<cap-1.5)){g.gasReady=false;g.gasManual=false;}
-  if(g.gasManual&&cap!==null&&g.v<cap-.05){g.gasManual=false;g.gasReady=false;}
+  if(k.brake||k.handbrake||reverse||cap===null||(!gas&&g.gasLimit!==limit)||(!gas&&g.v<=.5)){g.gasReady=false;g.gasManual=false;}
+  if(g.gasManual&&g.v<=.5){g.gasManual=false;g.gasReady=false;}
   g.gasHeld=gas&&!k.brake&&!k.handbrake;g.gasLimit=limit;g.gasRepress=false;
   if(Math.abs(g.v)<1e-8)g.v=0;
   // Progressive steering: avoid a full steering impulse on the first key sample.

@@ -2007,3 +2007,58 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
  assert.ok(html.includes("E.roadsideRanges(r)")&&html.includes("Transverse paver joints")&&html.includes("P-23 bicycle silhouettes"));
  console.log("PASS: "+arterials.length+" arterial cycle sections including default spawn; "+approach.length+" rural approach roads, "+gateways+" villages, "+samples+" left-shoulder samples; bus shelter clearance.");
 }
+
+// User regression: release/repress substantially below the sign and brake re-arm.
+{
+ const r=E.roads.find(r=>r.len>3000&&!r.oneway&&E.R.speedLimit(r.tag,E.vehicle(B))===90&&!r.feature.closed&&!r.station&&!r.feature.parking);
+ for(const initial of [8,15,24.95]){
+  const q=E.fresh(B);Object.assign(q,E.lane(r,1,300));q.a=r.a;q.v=initial;
+  for(let i=0;i<10;i++)E.step(q,{gas:true},.025,false);
+  assert.ok(q.gasReady&&!q.gasManual);
+  for(let i=0;i<20;i++)E.step(q,{},.025,false);
+  E.step(q,{gas:true},.025,false);assert.ok(q.gasManual,"second press below sign must unlock");
+  for(let i=0;i<420;i++)E.step(q,{gas:true},.025,false);
+  assert.ok(q.v>25.2,"manual gas actually exceeds sign");
+  E.step(q,{gas:true,brake:true},.025,false);assert.ok(!q.gasManual&&!q.gasReady);
+  for(let i=0;i<650;i++)E.step(q,{gas:true},.025,false);
+  assert.ok(Math.abs(q.v-25)<1e-7&&!q.gasManual,"brake restores sign cap");
+ }
+}
+{
+ const savedNav=nav.maxTouchPoints;nav.maxTouchPoints=5;
+ const original=E.step,samples=[],signals=[],originalSignal=E.signal;
+ E.step=(g,k,dt,...rest)=>{samples.push({g,k:{...k},before:g.v});return original(g,k,dt,false);};
+ E.signal=(g,d)=>{signals.push(d);return originalSignal(g,d);};
+ startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
+ messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-restore",mode:"journey",snapshot:null}});
+ const sr=controls.find(b=>b.dataset.signal==="1");
+ const lookup=new Map([[15,gas],[220,right],[160,left],[230,sr]]);
+ doc.elementFromPoint=(x,y)=>lookup.get(x)||null;
+ const f=(identifier,x,target=gas)=>({identifier,clientX:x,clientY:50,target});
+ const ev=(changed,touches)=>({target:gas,changedTouches:changed,touches,preventDefault(){}});
+ const pe=(pointerId,x)=>({target:gas,pointerId,pointerType:"touch",button:0,clientX:x,clientY:50,preventDefault(){}});
+ const foot=f(701,15),turn=f(702,220),signal=f(703,230);
+ nextFrame(100);
+ documentHandlers.pointerdown(pe(901,15));documentHandlers.touchstart(ev([foot],[foot]));
+ documentHandlers.pointerdown(pe(902,220));documentHandlers.touchstart(ev([turn],[foot,turn]));
+ documentHandlers.pointerdown(pe(903,230));documentHandlers.touchstart(ev([signal],[foot,turn,signal]));
+ nextFrame(150);
+ assert.ok(samples[0]?.k.gas&&samples[0]?.k.right&&samples[0]?.k.touchSteerStart,"retargeted second finger on first step");
+ assert.equal(signals.length,1);
+ documentHandlers.pointercancel(pe(902,220));
+ nextFrame(200);assert.ok(samples.at(-1).k.right&&samples.at(-1).k.gas,"paired touch survives pointer cancellation");
+ documentHandlers.pointerup(pe(901,15));documentHandlers.touchend(ev([turn,signal],[]));
+ samples.length=0;nextFrame(350);assert.ok(samples.length&&samples.every(s=>!s.k.gas),"normal pointerup releases paired accelerator");
+ const q=samples.at(-1).g,r=E.locate(q.x,q.y,q.a).r;q.v=9;q.gasLimit=E.R.speedLimit(r.tag,E.vehicle(q.index));q.gasReady=false;q.gasHeld=false;
+ const second=f(704,15);documentHandlers.pointerdown(pe(904,15));documentHandlers.touchstart(ev([second],[second]));nextFrame(400);
+ assert.ok(q.gasReady&&!q.gasManual);
+ documentHandlers.pointerup(pe(904,15));
+ const third=f(705,15);documentHandlers.pointerdown(pe(905,15));documentHandlers.touchstart(ev([third],[third]));nextFrame(450);
+ assert.ok(q.gasManual,"release and re-press between frames unlocks below cap");
+ const steer=f(706,160);documentHandlers.touchstart(ev([steer],[third,steer]));samples.length=0;nextFrame(500);
+ assert.ok(samples[0]?.k.gas&&samples[0]?.k.left);
+ documentHandlers.touchend(ev([steer],[third]));documentHandlers.touchend(ev([third],[]));nextFrame(650);
+ assert.ok(!q.gasManual);
+ delete doc.elementFromPoint;E.step=original;E.signal=originalSignal;nav.maxTouchPoints=savedNav;
+}
+console.log("PASS: coordinate hit-testing of retargeted iOS multi-touch, document capture, pointerup without touchend, sub-frame release/repress below cap, acceleration and brake re-arm.");
