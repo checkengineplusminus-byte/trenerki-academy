@@ -1,8 +1,8 @@
 # AGENTS.md — TRENERKI Academy
 
-**Nadrzędne, obowiązkowe kryteria dla każdego nowo tworzonego lub rozbudowywanego kursu** znajdują się w [docs/COURSE_QUALITY_STANDARD.md](docs/COURSE_QUALITY_STANDARD.md). Traktuj je jako warunek przyjęcia pracy, a nie sugestię.
+**Nadrzędne, obowiązkowe kryteria dla wszystkich kursów Trenerki.com, nowych i istniejących** znajdują się w [docs/COURSE_QUALITY_STANDARD.md](docs/COURSE_QUALITY_STANDARD.md). Traktuj je jako warunek przyjęcia pracy, a nie sugestię.
 
-Przy każdej nowej lub przebudowywanej lekcji zastosuj stałą checklistę z tego standardu. Ucz od podstaw na różnorodnych przykładach z życia. Wymagane są fotorealistyczne zdjęcia wygenerowane dla Trenerki (minimum 20 różnych na lekcję oraz 20 na etap), realistyczne animacje i pięć pełnych rund uczeń → nauczyciel → krytyk przed oficjalnym wydaniem lekcji. Sprawdzaj faktyczne media i dowody przejścia, nie tylko liczniki. Dane o produkcji zapisuj po stronie redakcji.
+Podczas pisania, aktualizacji i przeglądu każdej lekcji zastosuj stałą checklistę z tego standardu. Ucz od podstaw na różnorodnych przykładach z życia. Wymagane są fotorealistyczne zdjęcia wygenerowane dla Trenerki (minimum 20 różnych na lekcję oraz 20 na etap), realistyczne animacje i pięć pełnych rund uczeń → nauczyciel → krytyk przed oficjalnym wydaniem lekcji. Sprawdzaj faktyczne media i dowody przejścia, nie tylko liczniki. Dane o produkcji zapisuj po stronie redakcji.
 
 Nie wolno opublikować nowego płatnego kursu bez minimum 8 godzin faktycznej nauki, 30 dopracowanych lekcji, 8 etapów ze sprawdzeniem wiedzy, ciekawostek i zadania domowego na każdej lekcji, realnej praktyki, przetestowanych pytań i kompletnego procesu dyplomu.
 

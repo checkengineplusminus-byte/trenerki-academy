@@ -1,8 +1,8 @@
-# TRENERKI — OBOWIĄZUJĄCY STANDARD TWORZENIA I ODBIORU KAŻDEGO NOWEGO KURSU
+# TRENERKI — OBOWIĄZUJĄCY STANDARD TWORZENIA I ODBIORU KAŻDEGO KURSU
 Wersja 2.0 · 02.12.2026 · decyzja właściciela projektu
 
 ## Zasada nadrzędna
-Najpierw uczymy naprawdę dobrze; sprzedaż nie zastępuje jakości. Te zasady dotyczą każdego nowego kursu, niezależnie od ceny, tematu i języka. Nie oznaczamy kursu jako sprawdzonego ani nie włączamy płatnej sprzedaży, dopóki wszystkie obowiązkowe bramki odbiorowe nie są spełnione. Istniejących kursów i postępów użytkowników nie kasujemy ani nie zmieniamy przy tworzeniu nowego.
+Standard obowiązuje wszystkie kursy Trenerki.com, we wszystkich językach i niezależnie od ceny. Przy nowej lekcji stosujemy go od pierwszego szkicu. Istniejące lekcje podlegają tym samym kryteriom podczas przeglądu i przed oficjalnym wydaniem ich kolejnej wersji. W karcie odbioru wpisujemy konkretną wersję i wykonane próby. Wydanie i uruchomienie sprzedaży wymagają spełnienia wszystkich obowiązkowych kryteriów. Aktualizując kurs, zachowujemy zakupy, oddane zadania i dotychczasowe postępy uczestników.
 
 ## Wymagania merytoryczne — muszą być spełnione wszystkie
 1. Minimum **8 godzin rzeczywistej, oszacowanej nauki** (480 minut: czytanie + samodzielna praktyka + powtórki + sprawdziany; nie deklarujemy czasu bez obliczenia).
