@@ -3450,3 +3450,57 @@ test('Protected machine chain is independently verified by the month audit',()=>
  const legacy=structuredClone(done);delete legacy.journals[0].asset_id;delete legacy.journals[0].asset_action;
  assert.equal(protectedAssetEvidence(manifest,legacy,'D29').carrying_cents,9000);
 });
+
+
+import {inspectScenarioWarehouse,withScenarioWarehouseQuantities,inspectScenarioPayroll} from '../src/accounting/scenario-other-ledger.js';
+test('S08: quantities in the protected month follow active PZ/RW without another journal',()=>{
+ const {manifest,state,purchase,record,reverse}=chainedSourcesFixture();
+ const received=record(purchase(state),'D07');
+ assert.throws(()=>withScenarioWarehouseQuantities(received,manifest,9,6),/D27/);
+ const saved=withScenarioWarehouseQuantities(received,manifest,9);
+ const issued=record(saved,'D27');
+ assert.equal(inspectScenarioWarehouse(issued,manifest).complete,false);
+ assert.throws(()=>withScenarioWarehouseQuantities(issued,manifest,9,10));
+ assert.throws(()=>withScenarioWarehouseQuantities(issued,manifest,9,5));
+ const done=withScenarioWarehouseQuantities(issued,manifest,9,6);
+ const view=inspectScenarioWarehouse(JSON.parse(JSON.stringify(done)),manifest);
+ assert.equal(view.complete,true);assert.equal(view.balance_units,3);
+ assert.equal(view.balance_cents,3000);assert.equal(view.unit_cost_cents,1000);
+ assert.deepEqual(done.journals,issued.journals);
+ assert.equal(inspectScenarioWarehouse(reverse(done,view.receipt_journal_id),manifest).complete,false);
+ assert.equal(inspectScenarioWarehouse(reverse(done,view.issue_journal_id),manifest).complete,false);
+});
+test('S09: D24-D26 use the same protected source records and actual bank posting function',()=>{
+ const {manifest,state,purchase,record,reverse}=chainedSourcesFixture();
+ for(const [id,kind,amount,lines] of [
+  ['D24','payroll',70,[['404',7000],['231',-7000]]],
+  ['D25','bank_out',55,[['231',5500],['130',-5500]]],
+  ['D26','bank_out',15,[['231',1500],['130',-1500]]]
+ ]){
+  const doc=manifest.documents.find(d=>d.id===id);doc.kind=kind;doc.amount_pln=amount;
+  manifest.journal_practice_v1.entries[id].lines=lines.map(([account,value])=>({account,debit_cents:Math.max(0,value),credit_cents:Math.max(0,-value)}));
+ }
+ for(const account of ['404','231','130'])manifest.journal_practice_v1.accounts[account]='Konto '+account;
+ let next=purchase(state);
+ for(const id of ['D24','D25','D26']){
+  const doc=manifest.documents.find(d=>d.id===id);
+  next=withScenarioAnswer(next,manifest,id,doc.kind);
+  next=withJournalAttempt(next,manifest,id,manifest.journal_practice_v1.entries[id].lines);
+ }
+ next=record(next,'D24');
+ assert.equal(inspectScenarioPayroll(next,manifest).balance_cents,7000);
+ next={...next,bank:parseBankCSV(scenarioBankCSV(manifest)).rows};
+ for(const id of ['D25','D26'])next=withScenarioBankPosting(next,manifest,id);
+ const done=JSON.parse(JSON.stringify(next)),pay=inspectScenarioPayroll(done,manifest);
+ assert.equal(pay.complete,true);assert.equal(pay.gross_cents,7000);
+ assert.equal(pay.net_paid_cents,5500);assert.equal(pay.deductions_paid_cents,1500);assert.equal(pay.balance_cents,0);
+ const j=done.journals.find(x=>x.source_id==='D25');
+ assert.equal(inspectScenarioPayroll(reverse(done,j.id),manifest).complete,false);
+ assert.equal(inspectScenarioPayroll({...done,bank:[...done.bank,done.bank[0]]},manifest).complete,false);
+ assert.equal(inspectScenarioPayroll({...done,journals:done.journals.map(x=>x.id===j.id?{...x,lines:[null]}:x)},manifest).complete,false);
+ const actual=auditCompanyLifecycle(done,manifest);
+ assert.equal(actual.period_scope.jan_scenario_separate,false);
+ assert.equal(actual.steps.find(x=>x.key==='payroll').status,'passed_training');
+ assert.equal(actual.steps.find(x=>x.key==='warehouse').status,'needs_work');
+ assert.equal(auditCompanyLifecycle(done,null).period_scope.jan_scenario_separate,true);
+});
