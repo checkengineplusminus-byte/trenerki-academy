@@ -1602,3 +1602,41 @@ console.log("PASS: all road marking bounds, all roadside signs, and all 12 reach
  }
 }
 console.log("PASS: continuous roundabout entry/exit on all 36 arms, car and bus, correct signals and real NPC motion.");
+
+// User report: signed training balance, errors do not end a road mission,
+// and a bus leaving an actual bay cooperates with stopped and moving followers.
+{
+ const g=E.fresh(B);assert.ok(E.startMission(g,1));const originalStart=g.mission.start;
+ g.x=13997.75;g.v=4;for(let i=0;i<40;i++)E.step(g,{gas:true},.025,false);
+ assert.ok(g.mission.errors>0&&g.score<100);assert.equal(g.mission.phase,"drive");assert.equal(g.mission.start,originalStart);
+ assert.ok(F.points(g)<0);const debt=F.deductions(g);
+ F.advance(g,10000);assert.equal(g.earned,50);assert.equal(F.points(g),50-debt);
+ g.mission.phase="failed";const resumed=E.fresh(B);resumed.dist=g.dist;E.restoreMissionState(resumed,JSON.parse(JSON.stringify(g)));assert.equal(resumed.mission.phase,"drive");
+ g.mission.reason="Niepoprawna odpowiedź ABC.";const failed=E.fresh(B);failed.dist=g.dist;E.restoreMissionState(failed,g);assert.equal(failed.mission.phase,"failed");
+ assert.ok(html.includes("roundPoints:g.gameWon?0:F.points(g)")&&html.includes("g.bank+(g.gameWon?0:F.points(g))")&&html.includes("point-details"));
+}
+{
+ const stops=E.busStops.filter(s=>s.name.includes("Słoneczna")&&s.name.includes("Brzeziny")).slice(0,3);
+ assert.equal(stops.length,3);
+ for(const stop of stops){
+  const r=E.roads[stop.road],route=E.busRoutes[stop.routes[0]],i=route.legs.findIndex(l=>l.stop===stop.id);
+  assert.ok(i>=0);
+  for(const [distance,speed] of [[10,0],[12,0],[28,7]]){
+   const g=E.fresh(B);Object.assign(g,E.lane(r,stop.dir,stop.d-42));g.a=E.direct(r,stop.dir).a;g.worldT=.1;g.emergencyNext=1e9;
+   const bus={id:"bus-merge",kind:"bus",route:route.id,routeIndex:i,road:r.id,dir:stop.dir,d:stop.d,v:0,dwell:9,wait:0,served:false,signal:-1};
+   const car={id:"bus-follow",kind:"car",road:r.id,dir:stop.dir,d:stop.d-distance,v:speed,wait:0,signal:0};
+   g.traffic=[bus,car];
+   let merged=false;
+   for(let j=0;j<500;j++){
+    E.advanceWorld(g,.05);g.traffic=g.traffic.filter(n=>n===bus||n===car);
+    assert.ok(!bus.crashed&&!car.crashed,"bus/car collision "+stop.id+" "+distance);
+    if(bus.served&&bus.d>=stop.d+E.busBayPose(bus,r).span-.2){merged=true;break;}
+   }
+   assert.ok(merged,"bus must leave bay "+stop.id+" "+distance);
+  }
+  const n={id:"blocked-bus",kind:"bus",route:route.id,routeIndex:i,road:r.id,dir:stop.dir,d:stop.d,v:0,dwell:12,served:false,signal:-1};
+  const blocked={id:"occupied-lane",kind:"car",road:r.id,dir:stop.dir,v:0,...E.lane(r,stop.dir,stop.d+2),length:4.5,width:1.85,a:E.direct(r,stop.dir).a};
+  assert.equal(E.busMergeBlocked(r,n,[blocked]),true);
+ }
+}
+console.log("PASS: continuous missions, negative training points, and nine real bus-bay departures without collisions.");
