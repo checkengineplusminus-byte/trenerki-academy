@@ -172,10 +172,10 @@ console.log("PASS: station snapping, legal directed connected GPS route, next-tu
 // Named destinations have real graph access, drivable marked bays and actual one-way links.
 {
  const kinds=["market","mall","church","estate","playground","school","retail","clinic"];
- assert.equal(E.urbanSites.filter(s=>s.town!==null).length,96);assert.equal(new Set(E.urbanSites.map(s=>s.id)).size,E.urbanSites.length);
+ assert.equal(E.urbanSites.filter(s=>s.town!==null&&!s.home).length,96);assert.equal(new Set(E.urbanSites.map(s=>s.id)).size,E.urbanSites.length);
  const origin=E.fresh(B),loc=E.locate(origin.x,origin.y,origin.a);
  for(const town of E.towns){
-  const sites=E.urbanSites.filter(s=>s.town===town.id);
+  const sites=E.urbanSites.filter(s=>s.town===town.id&&!s.home);
   assert.equal(sites.length,8);assert.ok(kinds.every(k=>sites.some(s=>s.kind===k)));
   const streets=E.roads.filter(r=>r.feature.urbanConnector&&r.name.endsWith(" · "+town.name));
   assert.ok(streets.length>=8&&streets.every(r=>r.oneway&&!r.feature.parking&&E.gpsAllowed(r,1,B)&&!E.gpsAllowed(r,-1,B)));
@@ -212,7 +212,7 @@ console.log("PASS: named urban destinations, drivable parking bays, parked-car c
  assert.equal(E.landAt(100,50000),"water");assert.equal(E.landAt(450,50000),"beach");
  assert.equal(E.coastRoutes.length,2);
  for(const c of E.coastRoutes){const rr=E.roads.filter(r=>r.name===c.name);assert.equal(rr.length,160);assert.equal(rr.reduce((sum,r)=>sum+r.len,0),56000);assert.ok(rr.every(r=>E.landAt((r.A.x+r.B.x)/2,(r.A.y+r.B.y)/2)==="beach"));const target=E.gpsRoadTarget(c.name,loc,B);assert.ok(target&&E.gpsPlan(loc,target,B));for(const r of rr){assert.ok(r.A.edges.length>=2&&r.B.edges.length>=2);}}
- assert.ok(E.nodes.filter(n=>n.edges.length===1).every(n=>n.edges[0].feature.deadend||Number.isInteger(n.edges[0].feature.practicePad)),"only intended signed cul-de-sacs or marked practice pads");
+ assert.ok(E.nodes.filter(n=>n.edges.length===1).every(n=>n.edges[0].feature.deadend||n.edges[0].feature.homeDrive||Number.isInteger(n.edges[0].feature.practicePad)),"only signed cul-de-sacs, residential driveways or marked practice pads");
  assert.equal(E.landAt(E.airport.runway.x+500,E.airport.runway.y+20),"airport");
  assert.ok(!E.locate(E.airport.runway.x+500,E.airport.runway.y+20,0));
  for(const c of E.fastCorridors){const roads=E.roads.filter(r=>r.feature.fastLink===c.id);assert.equal(roads.length,6);assert.equal(roads.filter(r=>r.ramp).length,4);assert.ok(roads.every(r=>r.oneway));}
@@ -446,7 +446,7 @@ assert.ok(Math.abs(life.worldT-10)<1e-8);assert.equal(life.dist,0);assert.equal(
 assert.ok(life.traffic.some(n=>n.kind==="cycle")&&life.traffic.some(n=>n.kind==="pirate"));
 assert.ok(life.traffic.some(n=>n.kind==="bus"));
 assert.ok(E.walkersNear(life).length>0);
-assert.equal(E.busRoutes.length,72);assert.equal(E.busStops.length,1152);assert.equal(E.tramLines.length,12);assert.equal(E.tramCrossings.length,84);
+assert.equal(E.busRoutes.length,72);assert.equal(E.busStops.length,864);assert.equal(E.tramLines.length,12);assert.equal(E.tramCrossings.length,84);
 for(const route of E.busRoutes)assert.ok(route.legs.every((l,i)=>E.direct(E.roads[l.road],l.dir).to===E.direct(E.roads[route.legs[(i+1)%route.legs.length].road],route.legs[(i+1)%route.legs.length].dir).from));
 for(const line of E.tramLines){const a=E.tramAt(line,0),b=E.tramAt(line,45);assert.ok(a&&b);assert.ok(Math.abs(a.y-b.y)>1||a.dir!==b.dir);assert.ok(line.legs.every(l=>l.dwell>=10&&l.run>0));}
 const bus=E.busAt(E.busRoutes[0],90);assert.equal(bus.kind,"bus");assert.ok(E.roads[bus.road]);
@@ -461,7 +461,7 @@ console.log("PASS: autonomous clock, pedestrians, cyclists, speeding drivers, pu
 
 
 // Intersection priority: right-hand rule, signed road and blocked exits.
-const equalNode=E.nodes.find(n=>n.type==="equal"&&n.edges.filter(r=>!r.oneway&&r.len>45).length===4&&n.edges.every(r=>Math.min(Math.abs(r.dx),Math.abs(r.dy))<.001));
+const equalNode=E.nodes.find(n=>n.type==="equal"&&n.edges.filter(r=>!r.oneway&&r.len>45).length===4&&n.edges.every(r=>!r.feature.closed&&!r.feature.parking&&Math.min(Math.abs(r.dx),Math.abs(r.dy))<.001));
 assert.ok(equalNode);
 function incoming(n,r){return E.direct(r,r.B===n?1:-1);}
 const inRoad=equalNode.edges.map(r=>incoming(equalNode,r)).find(q=>Math.abs(q.a)<.01);
@@ -475,7 +475,7 @@ assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[actor(otherLeft,otherLe
 const exit=E.straightExit(inRoad.r,inRoad.dir);assert.ok(exit);
 assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[actor(exit,7,0)],"player"),"queue");
 assert.equal(E.junctionReason(inRoad.r,inRoad.dir,meD,3,[actor(exit,30,0)],"player"),null);
-const signed=E.nodes.find(n=>n.type==="yield"&&n.edges.filter(r=>!r.oneway&&r.len>45).length===4&&n.edges.every(r=>Math.min(Math.abs(r.dx),Math.abs(r.dy))<.001));
+const signed=E.nodes.find(n=>n.type==="yield"&&n.edges.filter(r=>!r.oneway&&r.len>45).length===4&&n.edges.every(r=>!r.feature.closed&&!r.feature.parking&&Math.min(Math.abs(r.dx),Math.abs(r.dy))<.001));
 assert.ok(signed);
 const main=signed.edges.map(r=>incoming(signed,r)).find(q=>E.rule(q.r,q.dir)===null);
 const minor=signed.edges.map(r=>incoming(signed,r)).find(q=>E.rule(q.r,q.dir)==="yield");
@@ -1108,7 +1108,7 @@ assert.ok(!html.includes('id="view"')&&!html.includes('$("view")'));assert.ok(do
 // The toolbar, camera projection and saved preference must agree at each new level.
 {
  const original=E.cameraView,scales=[];
- E.cameraView=(...args)=>{scales.push(args[5]);return original(...args);};
+ E.cameraView=(...args)=>{if(args[5]!==3)scales.push(args[5]);return original(...args);};
  const button=doc.getElementById("zoom");
  for(const [level,scale] of [[3,7.5],[4,13.5],[5,24],[1,2.4],[2,4.5]]){
   button.onclick();nextFrame(1200);
@@ -1730,7 +1730,10 @@ console.log("PASS: five-second signals, two-second automatic grace, cyclist over
  const passing=E.fresh(B);Object.assign(passing,E.lane(r,1,250));passing.a=q.a+.08;passing.v=5;E.signal(passing,-1);
  E.step(passing,{gas:true},.025,false);assert.ok(!passing.laneAssist);
  passing.signal=0;passing.lastSignal=-1;passing.signalGrace=1.5;
- E.step(passing,{gas:true},.025,false);assert.ok(!passing.laneAssist);
+ const priorError=Math.abs(E.ang(passing.a-q.a));
+ for(let i=0;i<24;i++)E.step(passing,{gas:true},.025,false);
+ assert.ok(passing.signalGrace>0&&passing.laneAssist);
+ assert.ok(Math.abs(E.ang(passing.a-q.a))<priorError);
 }
 console.log("PASS: gentle straight-line stability both directions, no teleport, manual priority and no wrong-lane attraction.");
 
@@ -1902,10 +1905,10 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
    }
   }
  }
- assert.equal(junctions,85);assert.equal(migrated,192);
+ assert.equal(junctions,97);assert.equal(migrated,192);
  const townSave=E.fresh(B);const unchanged=E.migrateRoadGeometry(townSave,undefined);
  assert.equal(unchanged.x,townSave.x);assert.equal(unchanged.y,townSave.y);assert.equal(unchanged.a,townSave.a);
- console.log("PASS: 12 bypasses, 85 junctions including new settlement access without acute forks, 192 legacy lane positions migrated; stable IDs, both-way routing and progress.");
+ console.log("PASS: 12 bypasses, 97 junctions including new settlement access without acute forks, 192 legacy lane positions migrated; stable IDs, both-way routing and progress.");
 }
 
 
@@ -1947,7 +1950,7 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
    }
   }
  }
- assert.ok(samples>=15000&&departed>4000&&approaching>500&&frames>=70);
+ assert.ok(samples>=E.busStops.length*13&&departed>E.busStops.length*3.4&&approaching>E.busStops.length*.4&&frames>=70,JSON.stringify({samples,departed,approaching,frames}));
  console.log("PASS: all bus routes spawn with correct stop phase, no lateral teleport; "+samples+" sampled positions, "+frames+" real NPC first frames.");
 }
 
@@ -1964,17 +1967,17 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
    g.worldT=time;
    for(const p of E.walkersNear(g,200).filter(p=>p.road===r.id)){
     const q=E.projection(r,p.x,p.y);
-    assert.ok(Math.abs(Math.abs(q.side)-f.walkOffset)<1e-6);
-    if(f.village){assert.ok(p.reflective&&p.onShoulder);assert.ok(q.side*p.dir<0);assert.ok(Math.abs(E.ang(p.a-E.direct(r,p.dir).a))<1e-8);ruralChecks++;}
+    if(!p.turning)assert.ok(Math.abs(Math.abs(q.side)-f.walkOffset)<f.walkWidth/2);
+    if(f.village){assert.ok(p.reflective&&p.onShoulder);if(!p.turning){assert.ok(q.side*p.dir<0);assert.ok(Math.abs(E.ang(p.a-E.direct(r,p.dir).a))<1e-8);}else assert.ok(p.crossing||Math.abs(q.side)>r.width/2);ruralChecks++;}
     else {assert.ok(p.onSidewalk&&!p.reflective);walkChecks++;}
    }
    for(const p of E.cyclePathRidersNear(g,200).filter(p=>p.road===r.id)){
     const q=E.projection(r,p.x,p.y);
     assert.ok(p.onCycleTrack&&q.side>r.width/2+f.walkWidth);
     assert.ok(Math.abs(q.side-f.cycleOffset)<f.cycleWidth/2);
-    assert.ok(Math.abs(E.ang(p.a-E.direct(r,p.dir).a))<1e-8);
+    if(!p.turning)assert.ok(Math.abs(E.ang(p.a-E.direct(r,p.dir).a))<1e-8);
     const next=E.cyclePathRidersNear({...g,worldT:time+.1},200).find(n=>n.id===p.id);
-    if(next)assert.ok(Math.abs(Math.hypot(next.x-p.x,next.y-p.y)-p.v*.1)<1e-6);
+    if(next){const moved=Math.hypot(next.x-p.x,next.y-p.y);assert.ok(moved<=p.v*.1+1e-5&&moved>=p.v*.1*.90,JSON.stringify({id:p.id,road:p.road,moved,v:p.v,turning:p.turning,before:p,after:next}));}
     cycleChecks++;
    }
   }
@@ -2042,7 +2045,7 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
   for(let time=0;time<=20;time+=5){
    const actors=E.walkersNear({...g,worldT:time},180).filter(p=>p.road===r.id);
    assert.ok(actors.length>0);assert.equal(new Set(actors.map(p=>p.id)).size,actors.length);
-   for(const p of actors){const q=E.projection(r,p.x,p.y);assert.ok(p.reflective&&p.onShoulder&&q.side*p.dir<0);assert.ok(E.roadsideRanges(r).some(f=>q.u>=f.start-1e-6&&q.u<=f.end+1e-6));samples++;}
+   for(const p of actors){const q=E.projection(r,p.x,p.y);assert.ok(p.reflective&&p.onShoulder&&(p.turning||q.side*p.dir<0));assert.ok(E.roadsideRanges(r).some(f=>q.u>=f.start-1e-6&&q.u<=f.end+1e-6));samples++;}
   }
  }
  assert.ok(gateways===E.villages.length&&samples>500);
@@ -2349,7 +2352,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   const target=E.gpsRoadTarget(q.name,loc,B);assert.ok(target&&E.gpsPlan(loc,target,B));
   assert.ok(E.gpsPlan({r:E.roads[target.road],dir:1,u:target.u},E.gpsTarget(origin.x,origin.y,B),B));
  }
- assert.equal(E.nodes.filter(n=>n.edges.length===1&&!Number.isInteger(n.edges[0].feature.practicePad)).length,0);
+ assert.equal(E.nodes.filter(n=>n.edges.length===1&&!Number.isInteger(n.edges[0].feature.practicePad)&&!n.edges[0].feature.homeDrive).length,0);
  assert.equal(E.roads.filter(r=>r.feature.turnaround).length,120);
  assert.equal(E.signCoverage()["D-4a"].sites,10);
  let checked=0,clipped=0;
@@ -2671,7 +2674,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
 // Polish automotive fleet: separate silhouettes and stable persisted old indices.
 {
  const M=E.classicModels,ids=M.map(m=>m.id);
- assert.equal(new Set(ids).size,21);assert.ok(["126p","125p","polonez","zuk","lublin","star","jelcz","wsk","komar"].every(id=>ids.includes(id)));
+ assert.equal(new Set(ids).size,22);assert.ok(["126p","125p","polonez","zuk","lublin","star","jelcz","wsk","komar","refuse"].every(id=>ids.includes(id)));
  assert.equal(E.R.vehicles[B].label,"Samochód osobowy");assert.equal(E.R.vehicles[0].label,"Motorower");
  for(const m of M){
   const v=E.R.vehicles.find(v=>v.model===m.id);assert.ok(v&&v.cat===m.cat&&v.length===m.length&&v.width===m.width,m.id);

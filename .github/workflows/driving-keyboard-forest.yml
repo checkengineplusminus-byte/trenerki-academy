@@ -9,6 +9,8 @@ on:
       - 'scripts/test-driving-keyboard*'
       - 'scripts/test-driving-rural*'
       - 'scripts/test-driving-browser.mjs'
+      - 'scripts/test-driving-living-city.mjs'
+      - 'scripts/test-driving-close-view.mjs'
       - '.github/workflows/driving-keyboard-forest.yml'
   workflow_dispatch:
 permissions:
@@ -31,6 +33,7 @@ jobs:
         run: |
           node scripts/test-driving-keyboard-bridge.mjs
           node scripts/test-driving-rural-world.mjs
+          node scripts/test-driving-living-city.mjs
       - name: Render reported forest and drive from outer toolbar
         run: |
           python3 -m http.server 8787 --directory public >/tmp/driving-http.log 2>&1 &
@@ -39,6 +42,7 @@ jobs:
           node scripts/test-driving-keyboard-forest-browser.mjs
           node scripts/test-driving-rural-browser.mjs
           node scripts/test-driving-browser.mjs
+          node scripts/test-driving-close-view.mjs
       - name: Save forest screenshots
         if: always()
         uses: actions/upload-artifact@v4

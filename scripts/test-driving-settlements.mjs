@@ -71,7 +71,7 @@ for(const r of E.roads.filter(r=>r.feature.settlement))for(const dir of [1,-1]){
  assert.equal(E.bendContinuation(q)?.r,other);continuousBends++;
 }
 assert.ok(continuousBends>1000);
-assert.equal(E.districts.length,24);assert.equal(new Set(E.settlementLayouts.map(p=>JSON.stringify(p))).size,12);
+assert.equal(E.districts.length,36);assert.equal(E.districts.filter(d=>d.housing).length,12);assert.equal(new Set(E.settlementLayouts.map(p=>JSON.stringify(p))).size,12);
 assert.ok(E.frontages.length>1000);
 for(const b of E.frontages.flatMap(s=>s.buildings))for(const [x,y] of [[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]]){
  assert.ok(!E.roadsNear(x,y,15).some(r=>E.projection(r,x,y).dist<r.width/2+2),'new house overlaps road');
