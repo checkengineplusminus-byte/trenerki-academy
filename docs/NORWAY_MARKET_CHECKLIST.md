@@ -1,4 +1,11 @@
 # NORWAY — delivery checklist / register
+
+## Stan po przejściu redakcyjnym programu, 2 grudnia 2026
+
+W prywatnej bazie jest 240 lekcji roboczych (720 wersji NB/PL/EN). Każdy z ośmiu programów ma 30 kolejnych lekcji, osiem etapów, osiem zadań etapowych i 24 pozycje w prywatnym banku egzaminacyjnym. SJA i HMS dla kierowników mają pytania wyboru. Pozostałe sześć kursów ma pisemne studia przypadku z kryteriami do oceny przez recenzenta. Nowe materiały wykorzystują wspólne, opisane lektury tematyczne oraz osobne scenariusze i decyzje dla poszczególnych kursów.
+
+Test wywołał funkcję czytnika dla wszystkich 720 wersji, sprawdził kolejność, pola ćwiczeń i pytań, poprawność XML ilustracji, 192 pozycje banków oraz 64 zadania etapowe. Zapisano osiem rzeczywistych rozwiązań redakcyjnych studiów końcowych do niezależnej oceny. Odczyt materiałów, samokontrola i prace do oceny są dostępne w sekcji jakości panelu właściciela. Ocena pracy redakcyjnej nie daje zaliczenia uczestnikowi ani wpisu do rejestru dyplomów. Produkcyjne przejścia kursanta zakończone dyplomem: 0/8. Czas nauki pozostaje szacunkiem. Odbiór ekspertów, pełne testy środowisk, ścieżka uczestnika i dyplomy NB/EN nadal wymagają weryfikacji. Poniższe raporty przedstawiają kolejne wcześniejsze etapy prac.
+
 Updated 2026-12-02. Track only measured work. Never mark a draft as a completed lesson. Update after each successful change.
 
 ## Course production
