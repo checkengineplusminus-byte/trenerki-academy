@@ -92,6 +92,25 @@
 }
 #accident{background:#111e2966}#accident>div{align-self:start;justify-self:center;margin-top:4px}
 #accident button.aid-correct{background:#166534;color:white;border-color:#86efac}#accident button.aid-wrong{background:#991b1b;color:white;border-color:#fca5a5}#aid-feedback{font-size:13px;line-height:1.35;padding:5px}#aid-next{background:#245b75;color:white}
+ /* Quiz uses the available iframe; the next button never scrolls out of view. */
+ #accident[data-phase="quiz"]{position:fixed;inset:0;padding:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#111e29b8}
+ #accident[data-phase="quiz"]>div{display:flex;flex-direction:column;min-height:0;max-height:100%;width:min(100%,460px);max-width:460px;margin:0;align-self:center;padding:12px;overflow:hidden}
+ #accident[data-phase="quiz"] h2{flex:none;font-size:clamp(14px,4vw,19px);margin:0 0 5px}
+ #aid-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+ #aid-footer{flex:none;padding-top:4px;background:#1b2c39}#aid-footer small{display:block;font-size:10px;line-height:1.2;color:#b9ccd6}
+ #accident #aid-next{margin:2px 0 5px;min-height:40px;text-align:center;font-weight:700}
+ #accident button.aid-correct:disabled,#accident button.aid-wrong:disabled{opacity:1}
+ #accident[data-phase="departure"] #aid-footer{display:none}
+ @media(max-width:500px),(max-height:500px){
+  #accident[data-phase="quiz"]>div{padding:8px 10px}
+  #accident[data-phase="quiz"] p{font-size:12px;line-height:1.22;margin:4px 0}
+  #accident[data-phase="quiz"] button{font-size:12px;line-height:1.2;min-height:32px;margin:3px 0;padding:6px 8px}
+  #accident[data-phase="quiz"][data-answered="true"] #aid-body button:disabled:not(.aid-correct):not(.aid-wrong){display:none}
+  #accident #aid-next{min-height:38px;font-size:14px}
+  #aid-footer small{display:none}
+ }
+ .gps-actions #map-practice{background:#2d5264;color:#d8f6ff;font-weight:700;flex:0 0 auto}
+
 .brake-mobile{display:none}.bar #tank{font-size:11px;white-space:nowrap;color:#b7e8db}.bar #tank:not(:disabled){background:#27634b;color:#fff}
 /* Mobile: the road fills the entire stage; information overlays never reserve a side column. */
 @media(pointer:coarse), (max-width:759px){
@@ -156,14 +175,14 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 <div class="dash"><div class="cluster"><div><span class="small">km/h · <span id="clock">--:--</span></span><div class="speed" id="speed">0</div><span class="small" id="gas-mode">LIMIT</span></div><div class="limit" id="limit">50</div></div><div class="cluster"><div class="fuel"><span class="small" id="fuel-label">PALIWO</span><b id="fuel">50,0 l</b><div class="track"><i id="fuelbar"></i></div><span class="small" id="range">714 km</span><span class="small" id="consumption">7 l/100 km</span></div><div class="points"><span class="small">PUNKTY GRY</span><b id="points">0 / 1000</b><span class="small" id="point-details">+0 / −0</span><span class="small" id="distance">0,00 km</span><span class="small" id="bank">Konto: 0</span><span class="small" id="legal-points">Karne: 0 / 24</span><span class="small" id="fines-pln">Mandaty: 0 zł</span><span class="small" id="light-mode">Dzień</span><span class="small" id="weather-mode">Pogodnie</span></div></div></div>
 <aside class="left-panel" aria-label="Informacje drogowe"><div class="sign-panel" aria-label="Znaki na Twojej drodze"><div class="panel-label">ZNAKI DROGOWE</div><div id="sign-ahead">Brak znaków w pobliżu</div><div id="sign-passed" hidden></div></div>
 <div class="notice" aria-live="polite"><span id="street"></span><span id="rescue-alert" hidden></span><span id="police-request" hidden></span><span id="alert" hidden></span><span id="coach">Naciśnij gaz, aby ruszyć.</span><span id="last-fault" hidden></span><span id="station"></span><span id="status">Naciśnij gaz, aby ruszyć.</span></div></aside>
-<section id="overview" class="overview" aria-label="Mapa świata" hidden><div class="overview-bar"><strong>MAPA · PÓŁNOC ↑</strong><button id="map-minus" aria-label="Oddal mapę">−</button><button id="map-plus" aria-label="Przybliż mapę">+</button><button id="map-local" aria-label="Przybliż moją pozycję">JA</button><button id="map-close" aria-label="Zamknij mapę">×</button></div><div class="overview-canvas"><canvas id="overview-canvas" aria-label="Mapa autorskiego świata z pozycją gracza"></canvas></div><div class="overview-info"><div id="overview-position" class="overview-status"></div><div class="overview-legend">▲ Ty · ● CPN · niebieska trasa · złota A · zielona S · błękitna rzeka.</div><div id="gps-feedback">Wybierz cel na mapie.</div><select id="map-place" aria-label="Wybierz miejsce w mieście"><option value="">Miejsca w okolicy…</option></select><div class="gps-actions"><button id="map-fuel" title="Wybierz pobliską dostępną stację paliw">⛽ CPN</button><button id="map-cancel" disabled>Anuluj cel</button><button id="map-go" disabled>JEDŹ →</button></div></div></section>
-<div id="police" class="tow" role="dialog" aria-modal="true" aria-labelledby="police-title" hidden><div><h2 id="police-title">Kontrola drogowa</h2><p id="police-details"></p><button id="police-release" disabled>Kontynuuj jazdę</button></div></div><div id="accident" class="tow" role="dialog" aria-modal="true" aria-labelledby="aid-title" hidden><div><h2 id="aid-title">Wypadek · pierwsza pomoc</h2><p id="aid-status" role="status" aria-live="polite"></p><p id="aid-question" hidden></p><button id="aid-0" hidden></button><button id="aid-1" hidden></button><button id="aid-2" hidden></button><p id="aid-feedback" role="status" hidden></p><button id="aid-next" hidden>Następne pytanie</button><small>Symulacja szkoleniowa · w rzeczywistym zdarzeniu stosuj instrukcje 112.</small></div></div>
+<section id="overview" class="overview" aria-label="Mapa świata" hidden><div class="overview-bar"><strong>MAPA · PÓŁNOC ↑</strong><button id="map-minus" aria-label="Oddal mapę">−</button><button id="map-plus" aria-label="Przybliż mapę">+</button><button id="map-local" aria-label="Przybliż moją pozycję">JA</button><button id="map-close" aria-label="Zamknij mapę">×</button></div><div class="overview-canvas"><canvas id="overview-canvas" aria-label="Mapa autorskiego świata z pozycją gracza"></canvas></div><div class="overview-info"><div id="overview-position" class="overview-status"></div><div class="overview-legend">▲ Ty · ● CPN · niebieska trasa · złota A · zielona S · błękitna rzeka.</div><div id="gps-feedback">Wybierz cel na mapie.</div><select id="map-place" aria-label="Wybierz miejsce w mieście"><option value="">Miejsca w okolicy…</option></select><div class="gps-actions"><button id="map-fuel" title="Wybierz pobliską dostępną stację paliw">⛽ CPN</button><button id="map-practice" aria-label="Wyznacz trasę na plac manewrowy">L Plac</button><button id="map-cancel" disabled>Anuluj cel</button><button id="map-go" disabled>JEDŹ →</button></div></div></section>
+<div id="police" class="tow" role="dialog" aria-modal="true" aria-labelledby="police-title" hidden><div><h2 id="police-title">Kontrola drogowa</h2><p id="police-details"></p><button id="police-release" disabled>Kontynuuj jazdę</button></div></div><div id="accident" class="tow" role="dialog" aria-modal="true" aria-labelledby="aid-title" hidden><div><h2 id="aid-title">Wypadek · pierwsza pomoc</h2><div id="aid-body"><p id="aid-status" role="status" aria-live="polite"></p><p id="aid-question" hidden></p><button id="aid-0" hidden></button><button id="aid-1" hidden></button><button id="aid-2" hidden></button><p id="aid-feedback" role="status" hidden></p></div><div id="aid-footer"><button id="aid-next" hidden>Następne pytanie</button><small>Symulacja szkoleniowa · w rzeczywistym zdarzeniu stosuj instrukcje 112.</small></div></div></div>
 <section id="road-quiz" aria-label="Pytanie treningowe" hidden><div id="road-quiz-title"></div><p id="road-quiz-question"></p><button id="road-quiz-0"></button><button id="road-quiz-1"></button><button id="road-quiz-2"></button></section><div id="road-quiz-result" role="status" hidden></div><section id="settings-panel" class="mission-panel" hidden aria-label="Opcje gry"><div class="mission-header"><strong>Opcje gry</strong><button id="settings-close" aria-label="Zamknij opcje">×</button></div><button id="share" data-label="Udostępnij · +200 pkt" aria-label="Udostępnij · +200 pkt"></button><button id="sound" aria-label="Dźwięk syreny" aria-pressed="true" title="Włącz / wyłącz dźwięk syreny">🔊 Dźwięk</button><small id="release-version">Wersja: lokalna</small></section><section id="mission-panel" class="mission-panel" hidden aria-label="Misje szkoleniowe"><div class="mission-header"><strong>Misje · Driving Academy</strong><button id="mission-close">×</button></div><select id="mission-select" aria-label="Wybierz misję"></select><p id="mission-task"></p><button id="mission-start" class="start">Rozpocznij misję</button><p id="mission-progress"></p><div id="mission-quiz" hidden><p id="mission-question"></p><button id="mission-a"></button><button id="mission-b"></button><button id="mission-c"></button></div><p id="mission-feedback"></p></section><div id="end" class="tow" hidden><div><div id="endart"></div><h2 id="endtitle"></h2><p id="endtext"></p><button id="endnew" class="start">Rozpocznij od nowa</button></div></div>
 </div>
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint" hidden>PC: strzałki lub WASD, B – hamulec, spacja – mocny hamulec, M – mapa, Z/X – kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
-<script src="./driving-world-engine.js?v=20261202-accident-resume"></script>
+<script src="./driving-world-engine.js?v=20261202-legal-gps-quiz"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -208,10 +227,10 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  let gpsDestination=null,gpsRoute=null,gpsCursor=0,gpsGuide=null,gpsLostAt=null,gpsArrived=false,gpsRetryAt=-Infinity,mapProjection=null;
  const gpsArrows={straight:"M32 53V12M16 28L32 12 48 28",left:"M46 52V31Q46 19 34 19H12M24 7L12 19 24 31",right:"M18 52V31Q18 19 30 19H52M40 7L52 19 40 31",roundabout:"M32 54V45M32 45A17 17 0 1 1 48 25M48 10V25H33",exit:"M22 52V34A13 13 0 0 1 35 21H53M41 9L53 21 41 33",uturn:"M18 54V25A14 14 0 0 1 46 25V45M34 33L46 45 58 33",arrival:"M16 55V9H51L43 21 51 33H16",pending:"M32 51V34M32 21V13"};
  function drawGpsArrow(kind){
-  const path=gpsArrows[kind]||gpsArrows.pending;
+  const path=gpsArrows[kind==="bend-left"?"left":kind==="bend-right"?"right":kind]||gpsArrows.pending;
   const el=$("gps-arrow");el.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="'+path+'" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
  }
- const gpsInstructions={straight:"Jedź prosto",left:"Skręć w lewo",right:"Skręć w prawo",roundabout:"Wjedź na rondo",exit:"Zjedź z ronda",uturn:"Zawróć, gdy dozwolone",arrival:"Cel osiągnięty"};
+ const gpsInstructions={straight:"Jedź prosto",left:"Skręć w lewo",right:"Skręć w prawo",roundabout:"Wjedź na rondo",exit:"Zjedź z ronda","bend-left":"Łuk w lewo","bend-right":"Łuk w prawo",arrival:"Cel osiągnięty"};
  function gpsDistance(m){return m>=1000?(m/1000).toFixed(1).replace(".",",")+" km":Math.max(0,Math.round(m))+" m";}
  function gpsUpdateUI(){
   const active=!!gpsDestination;$("gps-hud").hidden=!active;$("map-cancel").disabled=!active;$("map-go").disabled=!gpsRoute;
@@ -219,7 +238,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   const guide=gpsGuide;$("gps-hud").dataset.kind=guide?.kind||"pending";$("gps-hud").setAttribute("aria-label",guide?(gpsInstructions[guide.kind]+" "+gpsDistance(guide.distance)):"Przeliczanie trasy");
   drawGpsArrow(guide?.kind);
   $("gps-instruction").textContent=guide?(guide.kind==="arrival"?"Cel":gpsDistance(guide.distance)):"Przeliczanie…";
-  $("gps-distance").textContent=guide?(guide.kind==="arrival"?(gpsDestination.station?"Zatrzymaj się przy dystrybutorze.":"Jesteś na miejscu."):gpsInstructions[guide.kind]+" · Do celu "+gpsDistance(guide.remaining)):"Wróć na jezdnię";
+  $("gps-distance").textContent=guide?(guide.kind==="arrival"?(gpsDestination.station?"Zatrzymaj się przy dystrybutorze.":"Jesteś na miejscu."):gpsInstructions[guide.kind]+" · Do celu "+gpsDistance(guide.remaining)):gpsRoute?"Wróć na wyznaczoną trasę":"Jedź zgodnie ze znakami — brak bezpiecznej trasy";
   $("gps-feedback").textContent=gpsDestination.label+" · "+(guide?gpsDistance(guide.remaining):gpsRoute?gpsDistance(gpsRoute.meters):"brak dostępnej trasy");
  }
  function gpsClear(){gpsDestination=null;gpsRoute=null;gpsCursor=0;gpsGuide=null;gpsLostAt=null;gpsArrived=false;gpsRetryAt=-Infinity;gpsUpdateUI();mapAt=-Infinity;}
@@ -262,7 +281,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  function mapPlaces(){
   const select=$("map-place"),current=gpsDestination?.site;select.replaceChildren();
   const first=document.createElement("option");first.value="";first.textContent="Miejsca w okolicy…";select.append(first);
-  for(const s of E.urbanSites.slice().sort((a,b)=>Math.hypot(a.targetX-g.x,a.targetY-g.y)-Math.hypot(b.targetX-g.x,b.targetY-g.y))){const o=document.createElement("option");o.value=String(s.id);o.textContent=s.label;select.append(o);}
+  for(const s of E.urbanSites.slice().sort((a,b)=>Number(b.kind==="maneuver")-Number(a.kind==="maneuver")||Math.hypot(a.targetX-g.x,a.targetY-g.y)-Math.hypot(b.targetX-g.x,b.targetY-g.y))){const o=document.createElement("option");o.value=String(s.id);o.textContent=s.kind==="maneuver"?"Plac manewrowy · kat. "+E.vehicle(g.index).cat:s.label;select.append(o);}
   const group=document.createElement("optgroup");group.label="Obwodnice i szybkie drogi";
   const names=["A1 · autostrada treningowa","A2 · autostrada centralna","S7 · droga ekspresowa","S8 · droga ekspresowa zachodnia",...E.bypasses.slice().sort((a,b)=>Math.hypot(a.x-g.x,a.y-g.y)-Math.hypot(b.x-g.x,b.y-g.y)).map(b=>b.name)];
   for(const name of names){const o=document.createElement("option");o.value="road:"+name;o.textContent=name;group.append(o);}select.append(group);
@@ -292,13 +311,18 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
    C.strokeStyle="#63e5ff";C.lineWidth=3;C.beginPath();
    for(let i=gpsCursor;i<gpsRoute.legs.length;i++){const leg=gpsRoute.legs[i],r=E.roads[leg.road],p=E.lane(r,leg.dir,i===gpsCursor&&gpsGuide?gpsGuide.at:leg.start,0),q=E.lane(r,leg.dir,leg.end,0);C.moveTo(...P(p.x,p.y));C.lineTo(...P(q.x,q.y));}C.stroke();
   }
+  const labels=[],marker=P(g.x,g.y);
+  const queueLabel=(name,p,priority,font,color)=>{const width=Math.max(14,name.length*font*.58);labels.push({text:name,x:p[0],y:p[1],priority,width,height:font+2,font,color});};
   C.font="10px system-ui";C.textAlign="center";C.textBaseline="bottom";
-  for(const t of E.towns){if(!inside(t.x,t.y))continue;const p=P(t.x,t.y);C.fillStyle="#e1e7da";C.beginPath();C.arc(...p,2.5,0,Math.PI*2);C.fill();C.fillText(t.name,p[0],p[1]-4);}
-  if(mapZoom>=2)for(const q of E.roundabouts){if(!inside(q.x,q.y))continue;const [x,y]=P(q.x,q.y);C.strokeStyle="#93e5fa";C.lineWidth=1.4;C.beginPath();C.arc(x,y,5,0,Math.PI*2);C.stroke();C.fillStyle="#d5f7ff";if(mapZoom>=3)C.fillText("Rondo",x,y-7);}
-   C.font="9px system-ui";for(const v of E.villages){if(!inside(v.x,v.y))continue;const p=P(v.x,v.y);C.fillStyle="#b9ce9b";C.fillRect(p[0]-1.5,p[1]-1.5,3,3);C.fillText(v.name,p[0],p[1]-3);}
+  for(const t of E.towns){if(!inside(t.x,t.y))continue;const p=P(t.x,t.y);C.fillStyle="#e1e7da";C.beginPath();C.arc(...p,2.5,0,Math.PI*2);C.fill();queueLabel(t.name,p,50,10,"#e1e7da");}
+  if(mapZoom>=2)for(const q of E.roundabouts){if(!inside(q.x,q.y))continue;const [x,y]=P(q.x,q.y);C.strokeStyle="#93e5fa";C.lineWidth=1.4;C.beginPath();C.arc(x,y,5,0,Math.PI*2);C.stroke();C.fillStyle="#d5f7ff";if(mapZoom>=3)queueLabel("Rondo",[x,y],25,9,"#d5f7ff");}
+   C.font="9px system-ui";for(const v of E.villages){if(!inside(v.x,v.y))continue;const p=P(v.x,v.y);C.fillStyle="#b9ce9b";C.fillRect(p[0]-1.5,p[1]-1.5,3,3);if(mapZoom>=1)queueLabel(v.name,p,15,9,"#b9ce9b");}
   if(mapZoom>=3)for(const stop of E.busStopsNear(m.cx,m.cy,Math.max(m.right-m.left,m.bottom-m.top)/2+30)){if(!inside(stop.x,stop.y))continue;const p=P(stop.x,stop.y);C.fillStyle="#9bbfee";C.fillRect(p[0]-2,p[1]-2,4,4);}
   for(const st of E.stations){if(!inside(st.x,st.y))continue;const p=P(st.x,st.y);C.fillStyle="#80e2b5";C.beginPath();C.arc(...p,mapZoom>=2?4:2.5,0,Math.PI*2);C.fill();}
-  for(const s of E.urbanSites){if(mapZoom<2&&!["airport","beach"].includes(s.kind))continue;if(!inside(s.targetX,s.targetY))continue;const p=P(s.targetX,s.targetY);C.fillStyle=s.color;C.fillRect(p[0]-5,p[1]-5,10,10);C.strokeStyle="#e4ebeb";C.lineWidth=.8;C.strokeRect(p[0]-5,p[1]-5,10,10);C.font="bold 7px system-ui";C.fillStyle="#112a32";C.textBaseline="middle";C.fillText(s.icon,p[0],p[1]);if(mapZoom>=4||s.kind==="airport"||s.kind==="maneuver"){C.font="9px system-ui";C.fillStyle="#e2eef0";C.textBaseline="bottom";C.fillText(s.short,p[0],p[1]-7);}}
+  for(const s of E.urbanSites){if(mapZoom<2&&!["airport","beach","maneuver"].includes(s.kind))continue;if(!inside(s.targetX,s.targetY))continue;const p=P(s.targetX,s.targetY);C.fillStyle=s.color;C.fillRect(p[0]-5,p[1]-5,10,10);C.strokeStyle="#e4ebeb";C.lineWidth=.8;C.strokeRect(p[0]-5,p[1]-5,10,10);C.font="bold 7px system-ui";C.fillStyle="#112a32";C.textBaseline="middle";C.fillText(s.icon,p[0],p[1]);if(mapZoom>=4||s.kind==="airport"||s.kind==="maneuver"){C.font="9px system-ui";C.fillStyle="#e2eef0";C.textBaseline="bottom";queueLabel(s.short,p,s.kind==="maneuver"?100:s.kind==="airport"?60:10,9,"#e2eef0");}}
+  const reserved=[{left:marker[0]-18,right:marker[0]+18,top:marker[1]-28,bottom:marker[1]+16}];
+  if(gpsDestination){const p=P(gpsDestination.x,gpsDestination.y);reserved.push({left:p[0]-12,right:p[0]+12,top:p[1]-22,bottom:p[1]+8});}
+  C.textBaseline="middle";for(const l of E.overviewLabelLayout(labels,W,H,reserved)){C.font=l.font+"px system-ui";C.fillStyle="#172932";C.fillRect(l.box.left,l.box.top,l.box.right-l.box.left,l.box.bottom-l.box.top);C.fillStyle=l.color;C.fillText(l.text,l.x,l.y);}
   C.textBaseline="bottom";
   if(gpsDestination&&inside(gpsDestination.x,gpsDestination.y)){const q=P(gpsDestination.x,gpsDestination.y);C.fillStyle="#f5d07b";C.beginPath();C.arc(...q,6,0,Math.PI*2);C.fill();C.fillStyle="#fff3d2";C.fillText("CEL",q[0],q[1]-8);}
   const p=P(g.x,g.y),x=p[0],y=p[1],dx=Math.cos(g.a),dy=Math.sin(g.a);
@@ -436,7 +460,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   return "Zachowaj odstęp i obserwuj drogę.";
  }
  function accidentHud(){
-  const active=E.accidentActive(g),a=g.accident,q=E.accidentQuestion(g);$("accident").hidden=!active;$("accident").dataset.phase=active?a.phase:"";$("accident").setAttribute("aria-modal",String(active&&a.phase!=="departure"));
+  const active=E.accidentActive(g),a=g.accident,q=E.accidentQuestion(g);$("accident").hidden=!active;$("accident").dataset.phase=active?a.phase:"";$("accident").dataset.answered=String(!!q?.result);$("accident").setAttribute("aria-modal",String(active&&a.phase!=="departure"));
   $("restart").disabled=!ready||active;$("vehicle").disabled=$("category").disabled=!ready||active;$("map-toggle").disabled=active;
   if(active){if(overviewOpen)setOverview(false);setControls(true);$("aid-status").textContent=a.phase==="arrival"?"Zabezpieczono miejsce · policja, straż i karetka w drodze…":a.phase==="departure"?(a.waitingForClear?"3/3 odpowiedzi. Czekamy na wolne miejsce do wznowienia jazdy…":a.wreck?"3/3 odpowiedzi. Karetka zabiera pacjenta. Laweta "+(a.wreck.loaded?"usuwa wrak z drogi.":"jedzie po uszkodzony pojazd."):"3/3 odpowiedzi. Ratownicy przejmują pacjenta, służby kończą działania."):"Awaryjne włączone · służby w drodze · pytanie "+q.number+" z 3";
    if(a.phase==="departure"){const remaining=Math.max(0,Math.ceil((a.wreck?10:5)-a.elapsed));$("aid-status").textContent=remaining>0?"3/3 odpowiedzi · "+(a.wreck?"laweta i służby kończą działania":"służby kończą działania")+" · "+remaining+" s":a.waitingForClear?"3/3 odpowiedzi · szukamy wolnego miejsca do wznowienia jazdy…":"3/3 odpowiedzi · wznawianie jazdy…";}
@@ -1238,7 +1262,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   }
  }
  $("restart").onclick=()=>reset(true);$("endnew").onclick=()=>reset(true);$("vehicle").onchange=()=>{$("vehicle").blur();reset();};$("category").onchange=()=>{$("category").blur();const i=E.R.vehicles.findIndex(v=>v.cat===$("category").value);if(i<0||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}syncCategory(i);reset();};$("zoom").onclick=()=>{zoom=(zoom+1)%3;$("zoom").textContent="Zoom "+(zoom+1)+"/3";save();};
- $("map-fuel").onclick=gpsFuel;$("map-cancel").onclick=()=>{gpsClear();drawOverview();};$("map-go").onclick=()=>{if(gpsRoute)setOverview(false);};
+ $("map-fuel").onclick=gpsFuel;$("map-practice").onclick=()=>{const target=E.gpsSiteTarget(E.practiceSite.id,g.index);if(target){gpsSet(target);$("map-place").value=String(E.practiceSite.id);drawOverview();}};$("map-cancel").onclick=()=>{gpsClear();drawOverview();};$("map-go").onclick=()=>{if(gpsRoute)setOverview(false);};
  $("map-toggle").onclick=()=>setOverview(!overviewOpen);$("map-close").onclick=()=>setOverview(false);$("map-minus").onclick=()=>{mapZoom=Math.max(0,mapZoom-1);mapAt=-Infinity;drawOverview();};$("map-plus").onclick=()=>{mapZoom=Math.min(zoomLevels.length-1,mapZoom+1);mapAt=-Infinity;drawOverview();};$("map-local").onclick=()=>{mapZoom=zoomLevels.length-1;mapAt=-Infinity;drawOverview();};
 
  $("sound").onclick=()=>{soundOn=!soundOn;$("sound").textContent=soundOn?"🔊":"🔇";$("sound").setAttribute("aria-pressed",String(soundOn));if(soundOn)initSiren();else silence();};

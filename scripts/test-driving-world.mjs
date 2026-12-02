@@ -2516,3 +2516,24 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   delete doc.elementFromPoint;E.step=original;nav.maxTouchPoints=previous;
  }
  console.log("PASS: nearest physical pairing of close simultaneous contacts, independent pedal transfer and release.");
+
+// No arbitrary U-turn instructions, map collision avoidance and pinned next action.
+{
+ const g=E.fresh(B),loc=E.locate(g.x,g.y,g.a);
+ const targets=[...E.stations.map(s=>E.gpsTarget(s.x,s.y,B,s.n)),...E.urbanSites.map(s=>E.gpsSiteTarget(s.id,B))].filter(Boolean);
+ let checked=0;
+ for(const target of targets){const route=E.gpsPlan(loc,target,B);assert.ok(route,target.label);
+  for(let i=1;i<route.legs.length;i++){const a=route.legs[i-1],b=route.legs[i],from=E.direct(E.roads[a.road],a.dir),to=E.direct(E.roads[b.road],b.dir);assert.ok(E.gpsTransitionAllowed(from,to),target.label);assert.ok(E.junctionManeuver(from,to)!=="uturn");checked++;}
+ }
+ const r=E.roads.find(r=>r.len>80&&!r.oneway&&r.urban&&!r.feature.parking&&!r.station);
+ const plan=E.gpsPlan({r,dir:1,u:r.len*.8},{road:r.id,u:r.len*.2,label:r.name},B);assert.ok(plan&&plan.legs.length>2);
+ assert.ok(!E.gpsTransitionAllowed(E.direct(r,1),E.direct(r,-1)));
+ const bend=E.roads.flatMap(r=>[1,-1].filter(d=>E.gpsAllowed(r,d,B)).map(d=>E.direct(r,d))).find(q=>q.to.edges.length===2&&!q.r.feature.roundabout&&q.to.edges.some(r=>r!==q.r&&!r.feature.roundabout&&E.gpsAllowed(r,r.A===q.to?1:-1,B)&&Math.abs(E.ang(E.direct(r,r.A===q.to?1:-1).a-q.a))>.48&&Math.abs(E.ang(E.direct(r,r.A===q.to?1:-1).a-q.a))<1.8));
+ assert.ok(bend);const br=bend.to.edges.find(r=>r!==bend.r),bd=br.A===bend.to?1:-1,bl={r:bend.r,dir:bend.dir,u:bend.dir===1?bend.r.len-2:2};
+ const bp=E.gpsPlan(bl,{road:br.id,u:bd===1?br.len*.4:br.len*.6,label:br.name},B);
+ assert.ok(bp&&["bend-left","bend-right"].includes(E.gpsProgress(bp,bl).kind));
+ const labels=E.overviewLabelLayout([{x:50,y:60,text:"Plac",width:48,priority:100},{x:52,y:60,text:"Miasto",width:54,priority:20},{x:55,y:60,text:"Wieś",width:55,priority:10}],100,100,[]);
+ assert.ok(labels.some(l=>l.text==="Plac"));for(const a of labels)for(const b of labels)if(a!==b)assert.ok(a.box.right<=b.box.left||a.box.left>=b.box.right||a.box.bottom<=b.box.top||a.box.top>=b.box.bottom);
+ assert.ok(html.includes('id="map-practice"')&&html.includes('id="aid-footer"')&&html.includes('#accident[data-phase="quiz"]{position:fixed'));
+ console.log("PASS: "+checked+" safe GPS transitions, no U-turn, upcoming bend arrows, map label separation and fixed quiz footer.");
+}
