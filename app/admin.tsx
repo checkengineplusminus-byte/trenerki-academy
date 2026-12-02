@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {ScrollView,View,Text,TextInput,Pressable,ActivityIndicator,Platform,Share,Linking,useWindowDimensions} from 'react-native';
-import {useRouter} from 'expo-router';
+import {useLocalSearchParams,useRouter} from 'expo-router';
 import {FunctionsHttpError} from '@supabase/supabase-js';
 import {supabase} from '../src/supabase';
 import {academyAction} from '../src/academyApi';
@@ -43,6 +43,7 @@ const formatDate=(s?:string|null)=>s?new Date(s).toLocaleDateString('pl-PL'):'â€
 const card={padding:20,borderWidth:1,borderColor:'#D5DFEA',backgroundColor:'white',borderRadius:16} as const;
 export default function AdminPage(){
  const router=useRouter();
+ const {section}=useLocalSearchParams<{section?:string}>();
  const {width}=useWindowDimensions();
  const desktop=width>=1000;
  const [navOpen,setNavOpen]=useState(false);
@@ -79,7 +80,7 @@ export default function AdminPage(){
  const [analytics,setAnalytics]=useState<SalesAnalytics|null>(null),[analyticsError,setAnalyticsError]=useState(''),[salesInterval,setSalesInterval]=useState<'daily'|'monthly'|'yearly'>('daily');
  const [stats,setStats]=useState<any>(null),[courses,setCourses]=useState<Course[]>([]),[reviews,setReviews]=useState<{course_slug:string,review_status:string}[]>([]),[filter,setFilter]=useState('');
  const [selectedStudent,setSelectedStudent]=useState<Student|null>(null),[selectedCourse,setSelectedCourse]=useState<Course|null>(null);
- const [tab,setTab]=useState<'sales'|'accounting'|'users'|'orders'|'gifts'|'giveaway'|'credit-card'|'discount'|'drafts'|'quality'|'feedback'|'diplomas'|'support'>('accounting');
+ const [tab,setTab]=useState<'sales'|'accounting'|'users'|'orders'|'gifts'|'giveaway'|'credit-card'|'discount'|'drafts'|'quality'|'feedback'|'diplomas'|'support'>(section==='norwegia'?'quality':'accounting');
  const [giftSearch,setGiftSearch]=useState(''),[giftQty,setGiftQty]=useState<Record<string,number>>({});
  const [giftEmail,setGiftEmail]=useState(''),[giftCompany,setGiftCompany]=useState(false),[giftSent,setGiftSent]=useState(false),[giftCompanyName,setGiftCompanyName]=useState(''),[giftCompanyPanel,setGiftCompanyPanel]=useState('');
  const [giftTransferable,setGiftTransferable]=useState(true),[giftDedication,setGiftDedication]=useState('');

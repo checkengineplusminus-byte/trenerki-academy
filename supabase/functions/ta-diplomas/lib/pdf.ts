@@ -5,8 +5,9 @@ import { sans, serif } from './fonts.ts';
 export type Diploma = {
  id: string; certificate_no: string; holder_name: string;
  title_pl: string; title_en: string; issued_at: string; is_demo: boolean;
+ title_nb?: string; scope_nb?: string; scope_en?: string;
 };
-export type DiplomaLanguage = 'pl'|'en';
+export type DiplomaLanguage = 'pl'|'nb'|'en';
 const gold=rgb(.67,.49,.20);
 const lightGold=rgb(.86,.75,.52);
 const navy=rgb(.055,.10,.17);
@@ -18,12 +19,15 @@ const bytes=(b64:string)=>Uint8Array.from(atob(b64),x=>x.charCodeAt(0));
 const copy={
  pl:{heading:'DYPLOM',lead:'Niniejszym potwierdza się, że',complete:'ukończył(a) kurs',
  date:'DATA UKOŃCZENIA',number:'NUMER DYPLOMU',founder:'Założyciel TRENERKI Academy',sample:'WZÓR — NIEWAŻNY'},
+ nb:{heading:'KURSBEVIS',lead:'Det bekreftes at',complete:'har fullført kurset',
+ date:'FULLFØRT DATO',number:'BEVISNUMMER',founder:'Grunnlegger av TRENERKI Academy',sample:'EKSEMPEL – UGYLDIG'},
  en:{heading:'DIPLOMA',lead:'This certifies that',complete:'has successfully completed the course',
  date:'COMPLETION DATE',number:'DIPLOMA NUMBER',founder:'Founder, TRENERKI Academy',sample:'SAMPLE — NOT VALID'}
 } as const;
 
 function cleanTitle(d:Diploma,language:DiplomaLanguage){
- return (language==='pl'?d.title_pl:d.title_en)
+ if(language==='nb'&&!d.title_nb?.trim())throw new Error('missing_norwegian_title');
+ return (language==='nb'?d.title_nb!:language==='pl'?d.title_pl:d.title_en)
  .replace(/^Ukończenie (?:prywatnego )?(?:kursu(?: teoretycznego)?|szkolenia(?: teoretycznego)?|programu)\s*:\s*/i,'')
  .replace(/^(?:Completion of (?:the )?(?:private )?(?:course|programme)|Certificate of completion)\s*:\s*/i,'')
  .trim();
@@ -44,7 +48,8 @@ export async function buildDiplomaPdf(d:Diploma, language:DiplomaLanguage){
  ]);
  doc.setTitle(terms.heading+' '+d.certificate_no+' — TRENERKI Academy');
  doc.setAuthor('TRENERKI Academy');
- doc.setLanguage(language==='pl'?'pl-PL':'en-GB');
+ const locale=language==='nb'?'nb-NO':language==='pl'?'pl-PL':'en-GB';
+ doc.setLanguage(locale);
  const stamp=new Date(d.issued_at);if(!Number.isNaN(stamp.valueOf())){doc.setCreationDate(stamp);doc.setModificationDate(stamp);}
  const page=doc.addPage([842,595]);const center=421;
  const t=(value:string,x:number,y:number,size:number,font:PDFFont=body,color=navy)=>
@@ -82,8 +87,10 @@ export async function buildDiplomaPdf(d:Diploma, language:DiplomaLanguage){
  t(terms.complete,center,238,12,body,muted);
  fit(cleanTitle(d,language),205,19,660,2,display);
  line(230,612,145,.65,lightGold);
- const date=new Intl.DateTimeFormat(language==='pl'?'pl-PL':'en-GB',
-  {day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Warsaw'}).format(stamp);
+ const scope=language==='nb'?d.scope_nb:language==='en'?d.scope_en:undefined;
+ if(scope)fit(scope,159,9,658,2,body);
+ const date=new Intl.DateTimeFormat(locale,
+  {day:'numeric',month:'long',year:'numeric',timeZone:d.title_nb?'Europe/Oslo':'Europe/Warsaw'}).format(stamp);
  // Date and serial are kept visible even if the course title wraps.
  t(terms.date,274,124,8,body,muted);
  t(date,274,106,11.5,display,navy);
@@ -134,6 +141,7 @@ export async function buildDiplomaPdf(d:Diploma, language:DiplomaLanguage){
  // Deliberately half the usual 12-pt caption size.
  t(terms.founder,612,37,6,body,muted);
  if(d.is_demo){
+  if(d.title_nb)t(terms.sample,center,423,14,body,rgb(.55,.24,.14));
   page.drawRectangle({x:309,y:14,width:224,height:18,color:rgb(.996,.92,.86)});
   t(terms.sample,center,19,9,body,rgb(.55,.24,.14));
  }

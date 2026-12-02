@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {supabase} from '../supabase';
+import {saveDiplomaFile} from '../diplomaApi';
 
 type Locale = 'pl' | 'nb' | 'en';
 type Course = {slug:string; title:string; count:number};
@@ -40,11 +41,14 @@ export default function CourseReader(){
  const [attempt,setAttempt]=useState('');
  const [reveal,setReveal]=useState(false);
  const [retry,setRetry]=useState(0);
- const top=useRef<View>(null);
+ const [pdfBusy,setPdfBusy]=useState(false);
+ const [pdfError,setPdfError]=useState(false);
+ const pdfLock=useRef(false);
+ const top=useRef<React.ComponentRef<typeof View>>(null);
  const t=copy[locale];
  useEffect(()=>{
   let alive=true;
-  setLoading(true);setFailed(false);setLesson(null);setAttempt('');setReveal(false);
+  setLoading(true);setFailed(false);setPdfError(false);setLesson(null);setAttempt('');setReveal(false);
   async function read(){
    try{
     const {data,error}=await supabase.rpc('ta_no_reader',{p_locale:locale,p_course:slug,p_lesson:number});
@@ -64,6 +68,15 @@ export default function CourseReader(){
   const element=top.current as unknown as {scrollIntoView?:(opts:object)=>void};
   element?.scrollIntoView?.({block:'start'});
  }
+ async function previewPdf(language:'nb'|'en'){
+  if(!slug||pdfLock.current)return;
+  pdfLock.current=true;setPdfBusy(true);setPdfError(false);
+  try{
+   const {data,error}=await supabase.functions.invoke('ta-no-diploma-preview',{body:{slug,language}});
+   if(error||!data?.pdf||!data.filename)throw new Error('preview');
+   saveDiplomaFile(data.filename,data.pdf);
+  }catch{setPdfError(true)}finally{pdfLock.current=false;setPdfBusy(false)}
+ }
  const position=contents?.lessons.findIndex(l=>l.number===number)??-1;
  return <View ref={top} style={styles.panel}>
   <Text accessibilityRole="header" style={styles.header}>{t.title}</Text>
@@ -71,6 +84,10 @@ export default function CourseReader(){
   <Text style={styles.note}>{t.note}</Text>
   {slug&&<View style={styles.row}><Button label={t.back} onPress={()=>{setSlug(null);go(null);setContents(null)}}/>
    {number!==null&&<Button label={t.contents} onPress={()=>go(null)}/>}</View>}
+  {slug&&number===null&&!loading&&!failed&&Platform.OS==='web'&&<View style={styles.row}>
+   {(['nb','en'] as const).map(l=><Button key={l} label={({'pl':'Wzór dyplomu','nb':'Eksempel på kursbevis','en':'Sample certificate'})[locale]+' · PDF '+l.toUpperCase()} disabled={pdfBusy} onPress={()=>void previewPdf(l)}/>)}
+   {pdfError&&<Text accessibilityRole="alert">{t.error}</Text>}
+  </View>}
   {loading?<ActivityIndicator accessibilityLabel={t.title}/>:failed?<View><Text accessibilityRole="alert">{t.error}</Text><Button label={t.retry} onPress={()=>setRetry(v=>v+1)}/></View>
    :!slug?catalogue.map(c=><Button key={c.slug} label={c.title+' · '+c.count} onPress={()=>{setContents(null);setSlug(c.slug)}}/>)
    :number===null&&contents?contents.stages.map((stage,i)=><View key={i} style={styles.section}>

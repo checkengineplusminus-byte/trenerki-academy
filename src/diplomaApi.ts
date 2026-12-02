@@ -22,6 +22,10 @@ export async function diplomaAction<T>(action: string, fields: Record<string, st
 
 export async function downloadDiploma(id: string, language: DiplomaLanguage) {
   const { filename, pdf } = await diplomaAction<{ filename: string; pdf: string }>('download', { id, language });
+  saveDiplomaFile(filename, pdf);
+}
+
+export function saveDiplomaFile(filename:string, pdf:string) {
   if (!filename || !pdf) throw new Error('Plik PDF jest chwilowo niedostępny.');
   const bytes = Uint8Array.from(atob(pdf), character => character.charCodeAt(0));
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
