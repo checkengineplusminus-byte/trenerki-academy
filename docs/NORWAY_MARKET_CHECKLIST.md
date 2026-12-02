@@ -1,12 +1,12 @@
 # NORWAY — delivery checklist / register
-Updated 2026-12-01. Track only measured work. Never mark a draft as a completed lesson. Update after each successful change.
+Updated 2026-12-02. Track only measured work. Never mark a draft as a completed lesson. Update after each successful change.
 
 ## Course production
-All eight programmes have eight stage outlines in nb/pl/en. Private database contains 62 aligned lesson drafts (186 localized records); 30 SJA lessons, twenty-six HMS for ledere lessons and six introductory drafts for the remaining programmes, each in all three languages. None has passed full editorial, human expert and platform acceptance. Each course needs at least 30 substantive distinct lessons in each language (240 aligned lessons / 720 localized versions minimum; increase lesson count as needed for realistic duration). Learning time must be substantiated by reading, practice, homework and assessment, not just declared.
+All eight programmes have eight stage outlines in nb/pl/en. Private database contains 66 aligned lesson drafts (198 localized records); 30 SJA lessons, thirty HMS for ledere lessons and six introductory drafts for the remaining programmes, each in all three languages. None has passed full editorial, human expert and platform acceptance. Each course needs at least 30 substantive distinct lessons in each language (240 aligned lessons / 720 localized versions minimum; increase lesson count as needed for realistic duration). Learning time must be substantiated by reading, practice, homework and assessment, not just declared.
 
 | Slug | All drafts nb/pl/en | Fully accepted lessons | Minimum minutes | Stage outlines | Published |
 |---|---|---|---|---|---|
-| no-hms-for-ledere | 26/26/26 | 0/30 | 480 | 8/8 | No |
+| no-hms-for-ledere | 30/30/30 | 0/30 | 480 | 8/8 | No |
 | no-verneombud-40 | 1/1/1 | 0/30 | 2400 | 8/8 | No |
 | no-lift-teori | 1/1/1 | 0/30 | 480 | 8/8 | No |
 | no-fallsikring-teori | 1/1/1 | 0/30 | 480 | 8/8 | No |
@@ -17,11 +17,11 @@ All eight programmes have eight stage outlines in nb/pl/en. Private database con
 
 Per course acceptance (all unchecked initially): full trilingual texts and terminology; time budget and real tasks; practical scenario, two useful tips, curiosity, homework and self-check per lesson; original diagrams and alt text; eight checkpoints; validated protected randomized assessment bank; learner access and progress tests; certificate scope; documented source review; real domain expert approval; 10 environment and 64 adversarial tests as defined in COURSE_QUALITY_STANDARD.md.
 
-## Measured content quality — 2026-12-01
+## Measured content quality — 2026-12-02
 
 | Course | Structured drafts nb/pl/en | Estimated minutes per language (structured only) | Draft practice/homework/illustrations/self-check (aligned) | Expert acceptance | Final test results |
 |---|---|---:|---|---|---|
-| HMS for ledere | 25/25/25 | 856 | 25/25/25/25 | pending | 0/10; 0/64 |
+| HMS for ledere | 30/30/30 | 1051 | 30/30/30/30 | pending | 0/10; 0/64 |
 | Verneombud og AMU | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
 | Lift theory | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
 | Fall protection | 0/0/0 | 0 | 0/0/0/0 | pending | 0/10; 0/64 |
@@ -117,3 +117,8 @@ Added lessons 17–21: violence and threats; working time and fatigue; accident 
 ## HMS for ledere — fifth verified private batch (2026-12-01)
 
 Added lessons 22–26: evidence-based corrective action closure, inter-company coordination, preventive BHT assistance, internal-control review using sampling, and resourced action plans. Five aligned lessons, 15 localized private rows inserted and independently verified (15/15 required-field, minimum body length 882 characters, two tips and pitfalls, private practice question/answer/feedback, time-budget sum and well-formed SVG XML checks). Original topic-specific diagrams with localized alt; visual and human editorial checks remain pending. HMS now has 26 distinct titles per locale, 25 structured drafts, 8/8 stages represented and 856 estimated minutes per locale (175 added; not measured learner time). Overall 62/240 aligned drafts, 186/720 localized rows, no non-drafts. Both private tables have RLS enabled and no anon/authenticated schema usage or SELECT privileges. Official source review 2026-12-01: Arbeidstilsynet internal control regulation §5 points 6–8 and §6, coordination guidance (AML §2-2), BHT guidance (AML §3-3 and organisation/management regulation §§13-1–13-3), risk assessment guidance. All exercises fictional. No public UI, Polish data, sale or certificate changes. SJA learner integration not advanced in this content-only batch. Next: four new HMS lessons, expand introductory lesson, checkpoint/exam implementation, independent expert/editorial review, actual learner timing, cover, checkout, NB/EN certificates and full platform acceptance. No completed-course credit claimed.
+
+
+## HMS for ledere — sixth verified private batch (2026-12-02)
+
+Completed authoring coverage of the planned 30-lesson curriculum: expanded introductory lesson 1 and inserted lessons 27–30 (AMU case preparation, inclusive work adaptation, management indicators, final integrated fictional company case). 12 new localized rows and three conditional introductory upgrades; SQL returned all 15 with body lengths 940–1144 characters and valid SVG XML. Independent read-back: 30 distinct titles, 30 structural passes, eight represented stages and 1051 estimated minutes per language (195 additional minutes, not observed learner time). Exercises, homework, practical self-check answers and original localized schematic diagrams present; actual visual and linguistic acceptance pending. Final case is formative, not an implemented final assessment. Aggregate SQL: 66/240 aligned drafts, 198/720 localized records, eight draft courses, no non-draft lessons; RLS enabled on both draft tables and anon/authenticated SELECT denied on lesson drafts. Official review 2026-12-02: Arbeidstilsynet employer training guidance, AML §§2-1, 2-3, 3-1, 3-5, 4-1, 4-2, 4-6, 7-1, 7-2 and internkontrollforskriften §5. All cases hypothetical. No course acceptance, purchase, certificate or public UI change; no Polish data touched. Next HMS gates: protected final bank, eight checkpoints, independent expert/editorial review, observed duration, cover, checkout, certificates and full learner tests. Continue Verneombud/AMU content alongside outstanding SJA private integration. No paid lesson content or answer keys in repository.
