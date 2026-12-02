@@ -7,9 +7,10 @@ import {normalizeLabTab} from '../src/accounting/lab-navigation.js';
 import {mountLab} from '../src/accounting/lab-ui.js';
 export default function AccountingLab(){
  const root=useRef<HTMLDivElement>(null);
- const params=useLocalSearchParams<{tab?:string}>();
+ const params=useLocalSearchParams<{tab?:string;workspace?:string}>();
+ const requestedWorkspace=params.workspace;
  const selectedTab=normalizeLabTab(typeof params.tab==='string'?params.tab:'start');
- useEffect(()=>root.current?mountLab(root.current,supabase,selectedTab):undefined,[selectedTab]);
+ useEffect(()=>root.current?mountLab(root.current,supabase,selectedTab,requestedWorkspace):undefined,[selectedTab,requestedWorkspace]);
  return <div style={{height:'100%',overflowY:'auto'}}>
   <div ref={root}/>
  </div>;
