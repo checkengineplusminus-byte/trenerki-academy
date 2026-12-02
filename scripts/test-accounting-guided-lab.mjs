@@ -72,7 +72,7 @@ test('All official form cards now have independent owner-only editable worksheet
   ".eq('user_id',userId)","eq('form_code',form.code)","eq('tax_year',year)",
   'Wypełnij krok po kroku','Nie udało się odczytać wcześniejszej wersji',
   "if(problem||!data||!Number.isSafeInteger(data.version))",
-  "e?.code==='40001'",'Tylko dane fikcyjne'
+  "e?.code==='40001'","e?.code==='PT409'",'Tylko dane fikcyjne'
  ]){
   if(pattern==='Tylko dane fikcyjne')continue;
   assert(form.includes(pattern),'Missing safe workbook property '+pattern);
