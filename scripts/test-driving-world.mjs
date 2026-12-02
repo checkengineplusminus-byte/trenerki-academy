@@ -1212,8 +1212,8 @@ console.log("PASS: all category selections, persisted indices, legal limits and 
 
 // Mission engine pilot: actual condition, distance, category, failure, one-time credit.
 {
- assert.equal(E.missions.length,5);
- for(const [i,spec] of E.missions.entries()){assert.equal(spec.id,i+1);assert.equal(spec.km,i+1);}
+ assert.equal(E.missions.length,15);
+ for(const [i,spec] of E.missions.entries()){assert.equal(spec.id,i+1);if(i<5)assert.equal(spec.km,i+1);else assert.ok(spec.stages.length>=2);}
  for(const [i,v] of E.R.vehicles.entries()){
   const g=E.fresh(i);assert.ok(E.startMission(g,1));g.mission.phase="quiz";
   const q=E.missionQuestion(g);assert.equal(q.category,v.cat);assert.equal(q.options.length,3);
@@ -1221,7 +1221,7 @@ console.log("PASS: all category selections, persisted indices, legal limits and 
  }
  const g=E.fresh(B);assert.ok(E.startMission(g,1));const route=E.missionPlan(g);assert.ok(route&&route.meters>=1000&&E.missionRouteCovers(route,"urban"));const cur=E.locate(g.x,g.y,g.a);g.v=2;g.dist=1000;E.missionObserve(g,cur,cur);assert.equal(g.mission.phase,"drive","distance alone is not arrival");
  const dest=g.mission.target,road=E.roads[dest.road],last=route.legs.at(-1),p=E.lane(road,last.dir,last.dir===1?dest.u:road.len-dest.u);g.x=p.x;g.y=p.y;g.a=E.direct(road,last.dir).a;const goal={r:road,u:dest.u,dir:last.dir};g.dist=route.meters;E.missionObserve(g,goal,goal);assert.equal(g.mission.phase,"quiz");assert.ok(!E.answerMission(g,(E.missionQuestion(g).correct+1)%3));assert.equal(g.bank,-1);assert.equal(g.mission.phase,"complete");assert.ok(!g.done&&g.missionCompleted.B.includes(1));
- for(const spec of E.missions){const a=E.fresh(B);a.missionCompleted={B:E.missions.filter(q=>q.id<spec.id).map(q=>q.id)};assert.ok(E.startMission(a,spec.id));const r=E.missionPlan(a);assert.ok(r&&E.missionRouteCovers(r,spec.kind),"route missing situation "+spec.id);assert.ok(r.legs.every(l=>E.gpsAllowed(E.roads[l.road],l.dir,B)));const copy=E.fresh(B);copy.dist=a.dist;E.restoreMissionState(copy,JSON.parse(JSON.stringify(a)));assert.equal(copy.mission.target.road,a.mission.target.road);assert.ok(E.startMission(copy,spec.id));assert.equal(copy.mission.start,a.mission.start);}
+ for(const spec of E.missions.filter(s=>!s.stages)){const a=E.fresh(B);a.missionCompleted={B:E.missions.filter(q=>q.id<spec.id).map(q=>q.id)};assert.ok(E.startMission(a,spec.id));const r=E.missionPlan(a);assert.ok(r&&E.missionRouteCovers(r,spec.kind),"route missing situation "+spec.id);assert.ok(r.legs.every(l=>E.gpsAllowed(E.roads[l.road],l.dir,B)));const copy=E.fresh(B);copy.dist=a.dist;E.restoreMissionState(copy,JSON.parse(JSON.stringify(a)));assert.equal(copy.mission.target.road,a.mission.target.road);assert.ok(E.startMission(copy,spec.id));assert.equal(copy.mission.start,a.mission.start);}
  const saved=E.fresh(B);assert.ok(E.startMission(saved,1));saved.mission.phase="quiz";assert.ok(E.answerMission(saved,E.missionQuestion(saved).correct));const restored=E.fresh(B,false,"city",saved.bank);E.restoreMissionState(restored,JSON.parse(JSON.stringify(saved)));assert.equal(E.nextMission(restored).id,2);assert.ok(!E.startMission(restored,1));assert.ok(E.startMission(restored,2));
  let prevented=0;documentHandlers.selectstart({target:{tagName:"BUTTON"},preventDefault(){prevented++;}});documentHandlers.contextmenu({target:{tagName:"BUTTON"},preventDefault(){prevented++;}});assert.equal(prevented,2);
  assert.ok(html.includes('id="missions-toggle"')&&html.includes('id="mission-select"'));
