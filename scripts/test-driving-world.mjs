@@ -1340,3 +1340,21 @@ console.log("PASS: continuous bend assist, no position teleport, manual override
  E.step=original;
 }
 console.log("PASS: mixed keyboard/touch axis precedence, restoration on release/cancel and independent braking.");
+
+// Regression: a newer opposite tap entirely between frames must be seen
+// even while the original direction stays held. Restore the held input
+// on the next step; do not replay a long-held input after release.
+{
+ const samples=[],original=E.step;E.step=(g,k,dt,...rest)=>{samples.push({...k});return original(g,k,dt,...rest);};
+ documentHandlers.keydown(key("KeyW"));pointer(left,"pointerdown",601);nextFrame(5050);
+ samples.length=0;pointer(right,"pointerdown",602);pointer(right,"pointerup",602);nextFrame(5090);nextFrame(5130);
+ assert.ok(samples[0]?.right&&!samples[0].left&&samples[0].gas,"newer opposite short steering tap must reach first step");
+ assert.ok(samples.slice(1).length&&samples.slice(1).every(k=>k.left&&!k.right&&k.gas),"restore older held steer after one step");
+ samples.length=0;documentHandlers.keydown(key("KeyS"));documentHandlers.keyup(key("KeyS"));nextFrame(5170);nextFrame(5210);
+ assert.ok(samples[0]?.reverse&&!samples[0].gas&&samples[0].left,"newer opposite short drive tap must reach first step");
+ assert.ok(samples.slice(1).length&&samples.slice(1).every(k=>k.gas&&!k.reverse&&k.left),"restore older held accelerator after one step");
+ samples.length=0;pointer(right,"pointerdown",603);nextFrame(5250);pointer(right,"pointerup",603);samples.length=0;nextFrame(5290);
+ assert.ok(samples.length&&samples.every(k=>k.left&&!k.right),"already-sampled held turn must not replay on release");
+ documentHandlers.keyup(key("KeyW"));pointer(left,"pointerup",601);E.step=original;
+}
+console.log("PASS: sub-frame opposite-axis tap and immediate restoration of a held input.");
