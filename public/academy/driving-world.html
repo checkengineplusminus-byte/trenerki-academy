@@ -145,7 +145,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint" hidden>PC: strzałki lub WASD, B – hamulec, spacja – mocny hamulec, M – mapa, Z/X – kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
-<script src="./driving-world-engine.js?v=20261202-limiter-release"></script>
+<script src="./driving-world-engine.js?v=20261202-modal-input"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -251,7 +251,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   select.value=current==null?(gpsDestination&&names.includes(gpsDestination.label)?"road:"+gpsDestination.label:""):String(current);
  }
  $("map-place").onchange=()=>{const value=$("map-place").value;if(value==="")return;const t=value.startsWith("road:")?E.gpsRoadTarget(value.slice(5),E.locate(g.x,g.y,g.a),g.index):E.gpsSiteTarget(Number(value),g.index);if(t){gpsSet(t);drawOverview();}else $("gps-feedback").textContent="Brak dostępnej trasy dla wybranego pojazdu.";};
- function setOverview(open){if(open&&(E.accidentActive(g)||E.policeHold(g)))return;overviewOpen=open;$("overview").hidden=!open;$("map-toggle").setAttribute("aria-pressed",String(open));mapAt=-Infinity;if(open){pause();mapPlaces();drawOverview();}}
+ function setOverview(open){if(open&&(E.accidentActive(g)||E.policeHold(g)||g.done||!$("settings-panel").hidden||!$("mission-panel").hidden))return;overviewOpen=open;$("overview").hidden=!open;$("map-toggle").setAttribute("aria-pressed",String(open));mapAt=-Infinity;if(open){pause();mapPlaces();drawOverview();}}
  function drawOverview(){
   const rect=overviewCanvas.getBoundingClientRect(),W=Math.max(1,rect.width),H=Math.max(1,rect.height);if(W<2||H<2||!overviewCtx)return;
   const pixel=Math.min(1.5,devicePixelRatio||1),cw=Math.round(W*pixel),ch=Math.round(H*pixel);
@@ -315,7 +315,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  }
  syncCategory(E.defaultVehicle);
  function status(t){if(t!==lastMessage){$("status").textContent=t;lastMessage=t;}}
- function clearHeld(){held.clear();contacts.clear();steerTap=null;driveTap=null;brakeTaps.clear();g.handbrake=false;g.braking=false;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;g.gasRepress=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
+ function clearHeld(){carry=0;held.clear();contacts.clear();steerTap=null;driveTap=null;brakeTaps.clear();g.handbrake=false;g.braking=false;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;g.gasRepress=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
  function setControls(disabled){for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.disabled=disabled;}
  function pause(){running=false;g.v=0;clearInterpolation();clearHeld();silence();if(!g.done)status("Naciśnij gaz, aby wznowić.");save();}
  let missionNavRetry=-Infinity,lastMissionResult="";
@@ -893,14 +893,23 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   }
  }
  const keymap={ArrowUp:"gas",KeyW:"gas",ArrowDown:"reverse",KeyS:"reverse",ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",KeyB:"brake",Space:"handbrake",KeyH:"handbrake",KeyZ:"sl",KeyX:"sr"};
- function input(k,id,m){if(!ready||g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"||overviewOpen||!$("mission-panel").hidden||!$("settings-panel").hidden)return false;mode=m;g.mode=m;
+ function drivingInputBlocked(){return !ready||g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"||overviewOpen||!$("mission-panel").hidden||!$("settings-panel").hidden;}
+ function input(k,id,m){if(drivingInputBlocked())return false;mode=m;g.mode=m;
   if(k==="sl"||k==="sr"){E.signal(g,k==="sl"?-1:1);return true;}
   // Gas starts/resumes the journey. Other held controls are independent and may be pressed first.
   if(k==="gas"||k==="reverse"){if(!begin())return false;
    if(!held.has(id)){driveTap={key:k,id};if(k==="gas"&&!Array.from(held.values()).includes("gas")&&g.gasReady)g.gasRepress=true;else if(k==="reverse")g.gasRepress=false;}
   }if((k==="left"||k==="right")&&!held.has(id))steerTap={key:k,id,remaining:3};if((k==="brake"||k==="handbrake")&&!held.has(id))brakeTaps.set(id,k);held.set(id,k);return true;
  }
- document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;if(ready&&!e.repeat&&!["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName)){if(e.code==="KeyM"||e.code==="Escape"&&overviewOpen){e.preventDefault();setOverview(e.code==="KeyM"?!overviewOpen:false);return;}}if(!ready||!keymap[e.code]||["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName))return;e.preventDefault();if(!e.repeat)input(keymap[e.code],e.code,"keyboard");});
+ document.addEventListener("keydown",e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName))return;
+  if(ready&&!e.repeat&&overviewOpen&&(e.code==="KeyM"||e.code==="Escape")){e.preventDefault();setOverview(false);return;}
+  // Modal buttons retain native keyboard activation (especially Space).
+  // Do not open another overlay or queue a pedal behind an existing dialog.
+  if(drivingInputBlocked())return;
+  if(!e.repeat&&e.code==="KeyM"){e.preventDefault();setOverview(true);return;}
+  if(!keymap[e.code])return;e.preventDefault();if(!e.repeat)input(keymap[e.code],e.code,"keyboard");
+ });
  // Last accelerator release re-arms a manual override even when release
  // and re-press occur before the next fixed physics step. Other held gas
  // contacts must not cancel manual mode.

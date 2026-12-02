@@ -1384,3 +1384,30 @@ console.log("PASS: sub-frame opposite-axis tap and immediate restoration of a he
   pointer(gas,"pointerup",702);E.step=original;
  }
  console.log("PASS: release of manual overspeed re-arms limiter in physics and between frames, including multiple gas contacts.");
+
+// Modal keyboard controls and stale physics debt after a slow frame.
+{
+ const category=doc.getElementById("category");category.value="B";category.onchange();
+ const original=E.step,originalAdvance=E.advanceWorld,samples=[],idle=[];
+ E.step=(g,k,dt,...rest)=>{samples.push({...k,dt});return original(g,k,dt,...rest);};
+ E.advanceWorld=(g,dt)=>{idle.push(dt);return originalAdvance(g,dt);};
+ pointer(gas,"pointerdown",801);nextFrame(5870);
+ assert.equal(samples.length,8,"slow frame leaves bounded simulation debt");
+ doc.getElementById("settings-toggle").onclick();
+ let swallowed=0;const modalKey=code=>({...key(code),target:{tagName:"BUTTON"},preventDefault(){swallowed++;}});
+ documentHandlers.keydown(modalKey("Space"));
+ assert.equal(swallowed,0,"modal Space must retain native button activation");
+ documentHandlers.keydown(modalKey("KeyM"));
+ assert.equal(doc.getElementById("overview").hidden,true,"M must not open a map over settings");
+ idle.length=0;nextFrame(5920);
+ assert.equal(idle.length,1,"pause discards stale driving debt instead of replaying it into the idle world");
+ doc.getElementById("settings-close").onclick();pointer(gas,"pointerdown",802);
+ samples.length=0;nextFrame(5945);assert.equal(samples.length,1,"resume only advances the current frame");
+ assert.ok(samples[0].gas&&!samples[0].handbrake,"modal Space must not leak into driving");
+ pointer(gas,"pointerup",802);
+ doc.getElementById("map-toggle").onclick();swallowed=0;
+ documentHandlers.keydown(modalKey("Space"));assert.equal(swallowed,0,"map buttons keep native Space activation");
+ documentHandlers.keydown(modalKey("Escape"));assert.equal(doc.getElementById("overview").hidden,true);
+ E.step=original;E.advanceWorld=originalAdvance;
+}
+console.log("PASS: modal keyboard activation, no stacked map, discarded stale debt and clean driving resume.");
