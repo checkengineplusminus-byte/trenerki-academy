@@ -499,7 +499,7 @@ console.log("PASS: right-hand priority, signed priority, blocked junction exit a
    if(from.to.edges.length===2&&Math.abs(delta)>.65&&Math.abs(delta)<2.7){assert.equal(kind,"straight");assert.equal(E.playerJunctionManeuver(g,old,near),null);g.a=q.a;assert.equal(E.playerJunctionManeuver(g,near,far),null);bendCount++;}
    if(Math.abs(delta)<.30&&from.to.edges.length>=3){assert.equal(kind,"straight");assert.equal(E.playerJunctionManeuver(g,old,near),null);assert.equal(E.playerJunctionManeuver(g,near,far),null);straightCount++;}
    if(["left","right"].includes(kind)&&Math.abs(delta)>.75&&Math.abs(delta)<2.3){
-    assert.equal(E.playerJunctionManeuver(g,old,near),null);assert.equal(E.playerJunctionManeuver(g,near,far),null,"straight heading must not trigger signal fault");g.a=q.a;const result=E.playerJunctionManeuver(g,near,far);assert.ok(result&&result.required===Math.sign(delta)&&result.signal===0);assert.equal(E.playerJunctionManeuver(g,far,far),null);turnCount++;
+    assert.equal(E.playerJunctionManeuver(g,old,near),null);assert.equal(E.playerJunctionManeuver(g,near,far),null,"straight heading must not trigger signal fault");g.a=q.a;const result=E.playerJunctionManeuver(g,near,far);assert.ok(result&&result.required===Math.sign(delta)&&result.signal===0,JSON.stringify({r:r.id,b:b.id,node:from.to.id,fromLen:r.len,toLen:b.len,turn:g.pendingTurn,approach:g.turnApproach,result}));assert.equal(E.playerJunctionManeuver(g,far,far),null);turnCount++;
    }
   }
   if(bendCount>=3&&turnCount>=3&&straightCount>=3)break;
@@ -2364,4 +2364,20 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   assert.ok(E.ang(g.a-a)>0,"manual steering has priority");
  }
  console.log("PASS: player drives all 24 rings with gentle assistance, no teleport or manual lock.");
+}
+
+// Midblock property entrances: true orthogonal graph joints, not corner spokes.
+{
+ assert.equal(E.accessChanges.length,216);
+ for(const c of E.accessChanges){
+  const r=E.roads[c.road],n=E.nodes[c.node],old=E.nodes[c.oldNode];
+  assert.ok(!old.edges.includes(r)&&n.edges.includes(r));
+  assert.ok(Math.hypot(n.x-old.x,n.y-old.y)>=25);
+  const street=n.edges.filter(s=>s!==r&&!s.feature.parking);
+  assert.equal(street.length,2);
+  for(const s of street)assert.ok(Math.abs(r.dx*s.dx+r.dy*s.dy)<.001);
+  const p=E.lane(r,1,r.len*.5),l=E.locate(p.x,p.y,r.a);
+  assert.ok(l?.r===r);
+ }
+ console.log("PASS: 216 relocated perpendicular entrances; original road IDs retained.");
 }
