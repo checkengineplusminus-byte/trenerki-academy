@@ -13,9 +13,9 @@ import {inspectPayrollLedger} from './payroll-ledger-audit.js';
 import {assetsControl,assetPosition,acquisitionLines} from './assets-core.js';
 import {inspectInvoiceBankMatches} from './invoice-match.js';
 import {gradeFinalPractice} from './final-practice.js';
-import {auditMonthWorkflow} from './simulator-core.js';
+import {auditMonthWorkflow,auditIntegratedMonth} from './simulator-core.js';
 import {scenarioInvoiceModelLines} from './scenario-invoice-bridge.js';
-import {inspectScenarioPayroll,inspectScenarioWarehouse,inspectScenarioAssetCard} from './scenario-other-ledger.js';
+import {inspectScenarioPayroll,inspectScenarioWarehouse,inspectScenarioAssetCard,inspectProtectedReceivables} from './scenario-other-ledger.js';
 
 const signature=lines=>lines.map(l=>l.account+':'+l.debit+':'+l.credit).sort().join('|');
 // Okres szkoleniowy wynika z miesiąca wystawienia zapisanych faktur.
@@ -70,6 +70,8 @@ export function auditCompanyLifecycle(state,scenario=null){
  const period=periods.at(-1)||null;
  const model=scenario?.scenario??scenario;
  const protectedOffice=!!period&&model?.month===period&&model.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending'&&s.simulator_attempts_v1?.scenario_id===model.id;
+ let integrated=null,openItems=null;
+ if(protectedOffice){try{integrated=auditIntegratedMonth(model,s);openItems=inspectProtectedReceivables(s,model,integrated);}catch{}}
  const sales=issued.filter(i=>i.kind==='sale'&&monthOf(i.date)===period&&postingForInvoice(i));
  const purchases=issued.filter(i=>i.kind==='purchase'&&monthOf(i.date)===period&&postingForInvoice(i));
  const periodInvoices=issued.filter(i=>monthOf(i.date)===period);
@@ -122,9 +124,9 @@ export function auditCompanyLifecycle(state,scenario=null){
    return !touches130||(j.source_type==='bank'&&bankIds.has(j.source_id));
  });
  const bankReady=invoicesReady&&allBankDatesValid&&matchesClean&&bankSourcesCovered&&
-   noUnmatched130&&sales.some(paid)&&purchases.some(paid);
+   noUnmatched130&&(protectedOffice?openItems?.complete===true:sales.some(paid)&&purchases.some(paid));
  add('bank','CSV, rozrachunki i osobne dekrety bankowe',bankReady,
-   bankReady?'Każdy fikcyjny wiersz CSV okresu ma jeden zgodny dekret bankowy, z uzgodnionymi fakturami.':
+   bankReady?(protectedOffice?'Aktywne przelewy, zaliczka i korekta uzgodnione z saldami 201/202; prawidłowe salda mogą być niezerowe.':'Każdy fikcyjny wiersz CSV okresu ma jeden zgodny dekret bankowy, z uzgodnionymi fakturami.'): 
    'Sprawdź wszystkie przelewy CSV, daty, kwoty i konta 130 oraz rozrachunki faktur.',
    'matches');
  let payrollReady=false;
@@ -169,12 +171,17 @@ export function auditCompanyLifecycle(state,scenario=null){
    const samePeriod=!!period&&(!model?.month||model.month===period)&&
      Array.isArray(model.documents)&&model.documents.length===36&&
      model.documents.every(d=>monthOf(d.date)===period);
-   monthReady=samePeriod&&auditMonthWorkflow(scenario,s).training_consistent===true;
+   monthReady=samePeriod&&(protectedOffice?integrated?.complete===true:auditMonthWorkflow(scenario,s).training_consistent===true);
  }catch{monthReady=false;}
  add('month','D01–D36: decyzje, bank, dekretacja, uzgodnienie',
-   monthReady,monthReady?'D01–D36 uzgodnione w tym samym miesiącu ćwiczeniowym co biuro; nadal brak powiązania każdego źródła z dziennikiem.':
+   monthReady,monthReady?(protectedOffice?'Wszystkie dowody D01–D36 oraz aktywne dekrety i zamknięcie liczbowe modelu uzgodnione.':'D01–D36 uzgodnione w tym samym miesiącu ćwiczeniowym co biuro; nadal brak powiązania każdego źródła z dziennikiem.'): 
    'Rozwiąż 36 dokumentów i pięć kontroli, ale pamiętaj: ich miesiąc musi być zgodny z okresem faktur, banku i płac biura.',
    'simulator');
+ if(protectedOffice){
+  const linked=integrated?.complete===true&&steps.every(x=>x.status==='passed_training');
+  add('source_close','Zamknięcie liczbowe chronionego miesiąca',linked,
+   linked?'Aktywne źródła, kartoteki, rozrachunki i bilans uzgodnione. Rozliczenia urzędowe pozostają osobnym ćwiczeniem.':'Dokończ brakujące źródła i kartoteki, uzgodnij salda i bilans w Zestawieniach.','report');
+ }
  const practice=gradeFinalPractice(s);
  add('final_practice','Końcowy sprawdzian: 8 pytań ze zrozumienia księgowości',
    practice.passed,
@@ -182,8 +189,8 @@ export function auditCompanyLifecycle(state,scenario=null){
    'Otwórz Zestawienia i rozwiąż osiem końcowych pytań. Wynik: '+practice.correct+'/'+practice.total+'. Własny wynik nie zastępuje pełnej kontroli źródeł.',
    'report');
  steps.push({key:'tax_and_close',
-   label:'Pełne zamknięcie jednego okresu, KSeF/JPK/UPO',
-   status:'not_implemented',detail:'Brak kompletnego jednego procesu przez wszystkie moduły i pełnej symulacji rozliczeń. Nie wolno oznaczyć tego jako zaliczone.',
+   label:protectedOffice?'Rozliczenia urzędowe KSeF/JPK/UPO (odrębny etap)':'Pełne zamknięcie jednego okresu, KSeF/JPK/UPO',
+   status:'not_implemented',detail:protectedOffice?'Model liczbowy nie zastępuje kwalifikacji podatkowej, poprawnych formularzy ani prawdziwego UPO.':'Brak kompletnego jednego procesu przez wszystkie moduły i pełnej symulacji rozliczeń. Nie wolno oznaczyć tego jako zaliczone.',
    tab:'report',href:null});
  const finished_training_stages=steps.filter(x=>x.status==='passed_training').length;
  return {steps,finished_training_stages,stage_count:steps.length,
