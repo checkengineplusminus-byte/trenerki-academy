@@ -1,5 +1,6 @@
 import {ACCOUNTS,EMPTY,uid,money,decimal,cents,scaled,invoiceTotals,expectedInvoiceLines,journalTotals,balanceReport,inspect,reverseJournal,parseBankCSV,BANK_TEMPLATE,escapeHTML as e,invoiceHTML} from './lab-core.js';
 import {normalizeLabTab,selectOwnedWorkspace,workspacePracticeHref} from './lab-navigation.js';
+import {inspectWarehousePractice,appendWarehouseMovement} from './warehouse-practice.js';
 import {CLASS_KINDS,readScenario,readScenarioAnswers,checkScenarioAnswer,withScenarioAnswer,scenarioSummary,readBankExercise,withBankExercise,checkBankExercise,readJournalPractice,readJournalAttempts,withJournalAttempt,checkJournalAttempt,journalPracticeSummary,journalClosingPreview,auditMonthWorkflow,auditIntegratedMonth,inspectReferenceMonth,scenarioBankCSV} from './simulator-core.js';
 import {PERSONNEL_IDS,PERSONNEL_FLAGS,readPersonnelCases,withPersonnelCase,personnelDraftReview} from './personnel-practice.js';
 import {PAYROLL_FIELDS,readPayrollPractices,withPayrollPractice,payrollReview,payrollPeriodSummary,payrollBankMatch,bankRowAvailableForInvoice,payrollJournalPreview,payrollJournalDraft,payrollLifecycleChecklist} from './payroll-practice.js';
@@ -653,7 +654,30 @@ export function mountLab(root,db,initialTab='start',requestedWorkspace){
     (w.receipt_verified?'<p>Wzorzec miesiąca nie podaje ilości sztuk. Ustal własną jednorodną partię ćwiczeniową, o koszcie jednostkowym w pełnych groszach. To dodatkowa kartoteka ilościowa, a nie zmiana dokumentów źródłowych.</p><div class="row">'+quantityInput('month-stock-received','Przyjęto (szt.)',w.received_units)+(w.issue_verified?quantityInput('month-stock-issued','Rozchodowano (szt.)',w.issued_units):'')+'</div><div class="actions">'+button('sim-warehouse-save','Sprawdź i zapisz ilości','','primary')+'</div>'+
       (w.receipt_quantity_verified?'<p>Koszt jednostkowy: '+money(w.unit_cost_cents)+' · stan: '+(w.balance_units===null?'uzupełnij ilość RW':e(String(w.balance_units))+' szt.')+'</p>':'')+
       (w.complete?'<p class="notice">Kartoteka ilościowa i wartościowa PZ/RW uzgodniona.</p>':'<p class="muted">Wymagane są zgodne ilości i aktywne źródła. Storno unieważnia powiązanie.</p>'):'<p class="muted">Kartoteka czeka na aktywny dowód PZ D07.</p>')+
-    '<p class="small muted">Jedna partia: koszt FIFO i średniej ważonej są równe; WZ, MM i wiele partii wymagają osobnego ćwiczenia.</p></section>';
+    '<p class="small muted">Jedna partia: koszt FIFO i średniej ważonej są równe. Po uzgodnieniu D07/D27 kontynuuj poniżej.</p></section>'+warehouseContinuationCard(w);
+ }
+ function warehouseContinuationCard(w){
+  if(!w?.complete)return '';
+  let v;
+  try{v=inspectWarehousePractice(ws.state,w);}catch(x){return '<section class="card"><h2>Magazyn — dalsza praktyka</h2><p class="error">'+e(x.message)+'</p></section>';}
+  const rows=v.movements.map((m,i)=>{
+   const f=v.fifo.rows[i],a=v.average.rows[i];
+   return '<tr><td>'+e(String(i+1))+'</td><td>'+e(m.kind+' · '+m.location+(m.destination?' → '+m.destination:''))+'</td><td>'+e(String(m.quantity))+'</td><td>'+money(f.value_cents)+'</td><td>'+money(a.value_cents)+'</td><td>'+money(f.balances.A.value_cents+f.balances.B.value_cents)+'</td><td>'+money(a.balances.A.value_cents+a.balances.B.value_cents)+'</td></tr>';
+  });
+  const balances=['A','B'].map(k=>'<tr><td>'+k+'</td><td>'+e(String(v.fifo.balances[k].quantity))+'</td><td>'+money(v.fifo.balances[k].value_cents)+'</td><td>'+money(v.average.balances[k].value_cents)+'</td></tr>');
+  const disabled=!canWrite||busy?' disabled':'';
+  return '<section class="card"><span class="pill">DALSZA PRAKTYKA · PZ / RW / WZ / MM</span><h2>Magazyn wielopartiowy tej firmy</h2>'+
+   '<p>Stan początkowy pochodzi z aktywnych D07/D27: '+e(String(w.balance_units))+' szt. · '+money(w.balance_cents)+'. Wariant porównawczy po chronionym miesiącu. Nie zmienia jego bilansu i nie tworzy drugich dekretów. Zapisuje się w tym samym biurze.</p>'+
+   '<p>Najpierw przyjmij drugą partię po innej cenie (PZ), przesuń część na magazyn B (MM), potem wydaj materiały na zużycie (RW) i na zewnątrz (WZ). Porównaj FIFO (pierwsze przyjęte w danym magazynie — pierwsze wydane) i ruchomą średnią ważoną. MM przenosi ilość i koszt, nie powoduje kosztu rozchodu.</p>'+
+   '<div class="row"><div><label for="stock-move-kind">Dokument</label><select id="stock-move-kind"'+disabled+'><option>PZ</option><option>RW</option><option>WZ</option><option>MM</option></select></div>'+
+   '<div><label for="stock-move-location">Magazyn źródłowy / PZ</label><select id="stock-move-location"'+disabled+'><option>A</option><option>B</option></select></div>'+
+   '<div><label for="stock-move-destination">Cel (tylko MM)</label><select id="stock-move-destination"'+disabled+'><option>B</option><option>A</option></select></div>'+
+   '<div><label for="stock-move-quantity">Ilość sztuk</label><input id="stock-move-quantity" type="number" inputmode="numeric" min="1" max="1000000" step="1"'+disabled+'></div>'+
+   '<div><label for="stock-move-cost">Koszt PLN/szt. (tylko PZ)</label><input id="stock-move-cost" inputmode="decimal" placeholder="np. 125,00"'+disabled+'></div></div>'+
+   '<div class="actions">'+button('sim-warehouse-move','Zapisz dokument ćwiczeniowy','','primary')+'</div>'+
+   table(['Magazyn','Szt.','Wartość FIFO','Wartość średnia'],balances)+
+   (rows.length?table(['Nr','Dowód','Szt.','Koszt FIFO','Koszt średni','Stan FIFO','Stan średni'],rows):'<p class="muted">Nie wprowadzono jeszcze dodatkowych dokumentów.</p>')+
+   '<p class="small muted">Wartości w groszach, średnia przeliczana po każdym przyjęciu i przesunięciu. Wydania z rozliczeniem do pełnego grosza; ostatnie jednostki przejmują resztę. Brak stanów ujemnych. To dodatkowy wariant nauki, nie dokument magazynowy wysłany do rzeczywistej firmy.</p></section>';
  }
  function protectedPayrollCard(){
   if(!scenario||!ws)return '';
@@ -741,7 +765,7 @@ export function mountLab(root,db,initialTab='start',requestedWorkspace){
  function render(){if(disposed)return;
   root.innerHTML=`<style>${css+appCss}</style><div class="tlab"><main><div class="labCrumbs"><a href="/program-ksiegowosci">← Program nauki</a><a href="/moje-kursy">Moje kursy</a><a href="/formularze-ksiegowego">📄 Formularze urzędowe</a>${ws?`<a href="${e(workspacePracticeHref('/dane-biura',ws.id,tab))}">Karta tej firmy</a><a href="/majatek-ksiegowy?workspace=${encodeURIComponent(ws.id)}">Kartoteka tej firmy</a>`:''}</div><header class="appHero"><span class="eyebrow">TRENERKI · TWOJA PRACOWNIA</span><h1>🏢 Moje biuro księgowe</h1><p>Wybierz kafelek, wykonaj jedno zadanie i sprawdź wynik z Anielką. Wszystko zapisujesz na fikcyjnej firmie.</p></header><div class="status" role="status" aria-live="polite">${e(busy?'Trwa zapis lub odczyt…':status)}</div>${error?`<div class="error" role="alert">${e(error)}</div>`:''}${localWarning?`<p class="error">${e(localWarning)}</p>`:''}${conflictNotice()}${!user?'<section class="card"><a href="/konto">Zaloguj się do swojego konta</a></section>':`<section class="card"><div class="row"><div><label for="workspace">Twoje firmy</label><select id="workspace" ${busy?'disabled':''}><option value="">Wybierz biuro</option>${workspaces.map(w=>`<option value="${e(w.id)}" ${ws?.id===w.id?'selected':''}>${e(w.name)} · zapis ${w.version}</option>`).join('')}</select></div><div><label for="new-name">Nowa fikcyjna firma</label><input id="new-name" maxlength="100" placeholder="Np. Studio Przykład" ${!canWrite||busy?'disabled':''}></div><div>${button('create','Utwórz biuro','','primary')}</div></div>${ws?`<div class="actions">${button('refresh','Pobierz najnowszy zapis')}${button('export','Pobierz kopię swojej bazy')}</div>`:''}</section>${recoveryPanel()}${ws?`<div class="labChoose"><h2>Wybierz stanowisko</h2><span class="muted">Przewiń kafelki w bok →</span></div><nav class="labTileNav" aria-label="Działy pracowni">${Object.entries(tabs).map(([id,title],i)=>'<button type="button" class="labTile '+(tab===id?'active':'')+'" aria-pressed="'+(tab===id)+'" data-action="tab" data-id="'+e(id)+'"><span class="labTileIcon">'+tabMeta[id].icon+'</span><span class="labTileTitle">'+e(tabMeta[id].short)+'</span><span class="labTileNum">'+String(i+1).padStart(2,'0')+' / 10</span></button>').join('')}</nav><div class="labActiveTop" data-lab-current><div><h2>${tabMeta[tab].icon} ${e(tabMeta[tab].short)}</h2><p>${e(tabMeta[tab].note)}</p></div><button type="button" data-action="coach-open" class="primary">💬 Anielka</button></div><div class="labQuickHelp">${(quickCoaching[tab]||[]).map((q,i)=>button('coach-question','💡 '+(i+1)+'. '+q,String(i))).join('')}</div><div class="labWorkspace">${({start,simulator:()=>simulator()+bankExercise()+journalPractice()+bankBridgeCard()+invoiceBridgeCard()+correctionBridgeCard()+otherSourceLedgerCard()+warehouseMonthCard()+protectedPayrollCard()+closingScreen()+integratedAuditScreen(),personnel,payroll:()=>protectedPayrollCard()+payroll(),invoices,bank,journal,matches,report:()=>report()+taxAndCloseCard()+finalPracticeCard(),history:()=>`<section class="card"><h2>Historia zapisów</h2><p class="muted">Ostatnie 50 zapisów. Historia jest zapisywana w tej samej bazie; nie zastępuje zewnętrznej kopii zapasowej.</p>${table(['Wersja','Kiedy','Zakres zmian'],history.map(h=>`<tr><td>${h.version}</td><td>${e(new Date(h.created_at).toLocaleString('pl-PL'))}</td><td>${['invoices','bank','journals','matches'].map((k,n)=>`${['Faktury','Bank','Dziennik','Powiązania'][n]}: ${(h.changes[k]||[]).length}`).join(' · ')}</td></tr>`))}</section>`}[tab]||start)()}</div><details class="labCoachShell" id="lab-anielka" ${coachOpen?'open':''}><summary>💬 Anielka — pomoc przy tym kroku <span class="coachText">Otwórz wskazówki i rozmowę ▼</span></summary>${coach()}</details>`:''}`}</main></div>`;
   if(busy)root.querySelectorAll('button').forEach(b=>b.disabled=true);
-  if(!canWrite)root.querySelectorAll('[data-action="create"],[data-action="reverse"],[data-action="unmatch"],[data-action="sim-save"],[data-action="sim-invoice-link-save"],[data-action="sim-invoice-post"],[data-action="sim-correction-post"],[data-action="sim-other-source"],[data-action="sim-warehouse-save"],[data-action="sim-bank-post"],[data-action="sim-bank-save"],[data-action="hr-save"],[data-action="payroll-save"],[data-action="payroll-to-journal"],[data-action="sim-journal-save"],[data-action="sim-journal-none"],[data-action="sim-journal-add"],[data-action="sim-journal-remove"]').forEach(b=>b.disabled=true);
+  if(!canWrite)root.querySelectorAll('[data-action="create"],[data-action="reverse"],[data-action="unmatch"],[data-action="sim-save"],[data-action="sim-invoice-link-save"],[data-action="sim-invoice-post"],[data-action="sim-correction-post"],[data-action="sim-other-source"],[data-action="sim-warehouse-save"],[data-action="sim-warehouse-move"],[data-action="sim-bank-post"],[data-action="sim-bank-save"],[data-action="hr-save"],[data-action="payroll-save"],[data-action="payroll-to-journal"],[data-action="sim-journal-save"],[data-action="sim-journal-none"],[data-action="sim-journal-add"],[data-action="sim-journal-remove"]').forEach(b=>b.disabled=true);
  }
  async function run(fn){if(busy)return;busy=true;error='';render();try{await fn();}catch(x){error=x.message||'Operacja nie powiodła się. Formularz pozostaje zapisany lokalnie.';}finally{busy=false;render();}}
  function currentInvoice(statusValue){return prepareLabInvoice(drafts.invoice,ws.state.company,statusValue);}
@@ -912,6 +936,20 @@ export function mountLab(root,db,initialTab='start',requestedWorkspace){
      if(!canWrite||!scenario||!ws)throw new Error('Otwórz uprawnione, fikcyjne biuro oraz scenariusz.');
      await commit(withScenarioCorrectionJournal(ws.state,scenario,id));
      status='Zaksięgowano Twoją poprawną próbę korekty jako osobny dekret szkoleniowy. Bez wysyłki do urzędu.';
+    });
+    return;
+   }
+   if(a==='sim-warehouse-move'){
+    const field=id=>root.querySelector('#stock-move-'+id)?.value||'';
+    const raw=field('quantity'),kind=field('kind'),location=field('location'),destination=field('destination');
+    const quantity=/^[0-9]+$/.test(raw)?Number(raw):NaN;
+    let unit_cents;
+    try{if(kind==='PZ')unit_cents=cents(field('cost'));}catch{error='Podaj dodatni koszt jednostkowy, np. 125,00.';render();return;}
+    await run(async()=>{
+     if(!canWrite||!scenario||!ws)throw new Error('Otwórz uprawnione fikcyjne biuro.');
+     const opening=inspectScenarioWarehouse(ws.state,scenario);
+     await commit(appendWarehouseMovement(ws.state,opening,{kind,location,destination,quantity,unit_cents}));
+     status='Zapisano dodatkowy dokument magazynowy w tej firmie. Bilans D01–D36 bez zmian.';
     });
     return;
    }
