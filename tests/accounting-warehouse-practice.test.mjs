@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {appendWarehouseMovement,inspectWarehousePractice} from '../src/accounting/warehouse-practice.js';
+const opening={complete:true,balance_units:30,balance_cents:300000,unit_cost_cents:10000,receipt_journal_id:'D07-active',issue_journal_id:'D27-active'};
+test('PZ, MM, RW and WZ reuse opening, conserve value, and persist across JSON reload',()=>{
+ const base={journals:[{id:'D07-active'},{id:'D27-active'}],invoices:[],bank:[]};
+ const moves=[{kind:'PZ',location:'A',quantity:20,unit_cents:15000},{kind:'MM',location:'A',destination:'B',quantity:15},{kind:'RW',location:'A',quantity:20},{kind:'WZ',location:'B',quantity:10}];
+ const state=moves.reduce((s,m)=>appendWarehouseMovement(s,opening,m),base);
+ const v=inspectWarehousePractice(JSON.parse(JSON.stringify(state)),opening);
+ assert.equal(v.movements.length,4);
+ assert.equal(v.fifo.rows[1].value_cents,150000);
+ assert.equal(v.average.rows[1].value_cents,180000);
+ assert.equal(v.fifo.rows[2].value_cents,225000);
+ assert.equal(v.average.rows[2].value_cents,240000);
+ assert.deepEqual(v.fifo.balances,{A:{quantity:15,value_cents:225000},B:{quantity:5,value_cents:50000}});
+ assert.deepEqual(v.average.balances,{A:{quantity:15,value_cents:180000},B:{quantity:5,value_cents:60000}});
+ assert.deepEqual(state.journals,base.journals);
+ assert.deepEqual(state.invoices,base.invoices);
+ assert.deepEqual(state.bank,base.bank);
+ assert.throws(()=>appendWarehouseMovement(state,opening,{kind:'WZ',location:'A',quantity:16}),/przekracza/);
+ assert.throws(()=>appendWarehouseMovement(state,opening,{kind:'MM',location:'A',destination:'A',quantity:1}),/docelowego/);
+ assert.throws(()=>appendWarehouseMovement(state,opening,{kind:'PZ',location:'A',quantity:1,unit_cents:-1}),/koszt/);
+ assert.throws(()=>inspectWarehousePractice(state,{...opening,issue_journal_id:'replaced'}),/zmieniło/);
+});
+test('moving average allocates rounding remainder when all units issued',()=>{
+ const w={...opening,balance_units:0,balance_cents:0};
+ let s={};
+ for(const m of [{kind:'PZ',location:'A',quantity:1,unit_cents:1},{kind:'PZ',location:'A',quantity:2,unit_cents:2},{kind:'RW',location:'A',quantity:1},{kind:'RW',location:'A',quantity:1},{kind:'WZ',location:'A',quantity:1}])s=appendWarehouseMovement(s,w,m);
+ const v=inspectWarehousePractice(s,w);
+ assert.equal(v.average.issues_cents,5);
+ assert.equal(v.fifo.issues_cents,5);
+ assert.equal(v.average.balances.A.value_cents,0);
+ assert.equal(v.fifo.balances.A.value_cents,0);
+ assert.equal(v.average.balances.A.quantity,0);
+});
