@@ -2,7 +2,7 @@
  * These are model source records, not a substitute for detailed payroll, stock
  * cards or asset registers, nor a tax declaration. All edits go through the
  * existing owner/version checked workspace save RPC. */
-import {readScenario,readScenarioAnswers,checkScenarioAnswer,readJournalAttempts,checkJournalAttempt,supplierBalanceEvidence,supplierBalanceRecordMatches,contractStageEvidence,contractStageRecordMatches} from './simulator-core.js';
+import {readScenario,readScenarioAnswers,checkScenarioAnswer,readJournalAttempts,checkJournalAttempt,supplierBalanceEvidence,supplierBalanceRecordMatches,contractStageEvidence,contractStageRecordMatches,auditIntegratedMonth} from './simulator-core.js';
 import {livePostings,invoiceTotals} from './lab-core-base.js';
 import {inspectScenarioInvoiceBridge} from './scenario-invoice-bridge.js';
 const protectedMonth=scenario=>scenario.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending';
@@ -265,4 +265,55 @@ export function inspectScenarioPayroll(state,rawScenario){
    gross_cents:validAccrual?gross:null,net_paid_cents:net,deductions_paid_cents:deductions,
    balance_cents:balance,employer_cost_cents:validAccrual?gross:null,
    complete:validAccrual&&net>0&&deductions>0&&balance===0};
+}
+
+
+// The protected month contains an advance, a correction and partial payments.
+// Its open items must follow the actual active source-linked postings, not the
+// ordinary gross-minus-cash helper intended for separate simple exercises.
+// Each row remains unknown until ALL its source documents have been verified.
+export function inspectProtectedReceivables(state,rawScenario,integrated=null){
+ const scenario=readScenario(rawScenario);
+ if(!protectedMonth(scenario)||!Array.isArray(state?.invoices)||!Array.isArray(state?.matches)||damagedJournalList(state))return null;
+ const audit=integrated||auditIntegratedMonth(scenario,state);
+ const verified=new Set(audit.records.filter(r=>r.passed).map(r=>r.doc_id));
+ const by=id=>scenario.documents.find(d=>d.id===id);
+ const links=state.scenario_invoice_links_v1?.scenario_id===scenario.id?state.scenario_invoice_links_v1.links||{}:{};
+ const other=records(state,scenario);
+ const acquisition=livePostings(state).find(j=>j.id===other.D06?.journal_id&&j.source_type==='invoice');
+ const pairs=[['D04','D19'],['D05','D20'],['D06','D21'],['D08','D22'],['D09','D23'],['D13','D17'],['D15','D18']];
+ const rows=pairs.map(([docId,bankId])=>{
+  const doc=by(docId),bankDoc=by(bankId),invoiceId=docId==='D06'?acquisition?.source_id:links[docId];
+  const invoice=state.invoices.find(i=>i.id===invoiceId),sale=doc?.kind==='sale';
+  const bank=Array.isArray(state.bank)?state.bank.find(b=>b.id===bankId):null;
+  const amount=doc?.amount_pln*100;
+  const advance=docId==='D13'?by('D11'):null,correction=docId==='D15'?by('D16'):null;
+  const advanceCents=advance&&verified.has('D11')?advance.amount_pln*100:0;
+  const correctionCents=correction&&verified.has('D16')?correction.amount_pln*100:0;
+  const dependencies=docId==='D13'?['D11','D12']:docId==='D15'?['D14','D16']:docId==='D04'?['D35']:[];
+  const valid=!!invoice&&invoice.status==='issued'&&invoice.kind===(sale?'sale':'purchase')&&
+   Number.isSafeInteger(amount)&&amount>0&&invoice.gross_cents===amount&&
+   bankDoc?.kind===(sale?'bank_in':'bank_out')&&verified.has(docId)&&verified.has(bankId)&&
+   dependencies.every(id=>verified.has(id))&&
+   (!correction||correction.corrects_doc_id===docId)&&
+   Number.isSafeInteger(bank?.amount_cents)&&bank.amount_cents===bankDoc.amount_pln*100*(sale?1:-1);
+  const paid=valid?Math.abs(bank.amount_cents):null;
+  const balance=valid?amount-advanceCents+correctionCents-paid:null;
+  const complete=valid&&Number.isSafeInteger(balance)&&balance>=0;
+  return {doc_id:docId,bank_id:bankId,invoice_id:invoiceId||null,invoice_number:invoice?.number||null,
+   kind:sale?'sale':'purchase',gross_cents:valid?amount:null,advance_cents:valid?advanceCents:null,
+   correction_cents:valid?correctionCents:null,paid_cents:paid,balance_cents:complete?balance:null,complete};
+ });
+ // Ordinary optional cash matches are not additional postings. Reject a
+ // contradictory old match (including advance or payroll assigned to invoices);
+ // retain it for explicit user correction rather than silently deleting it.
+ const matchConflicts=state.matches.filter(m=>{
+  const row=rows.find(x=>x.bank_id===m?.bank_id);
+  return !row||!row.invoice_id||row.invoice_id!==m.invoice_id||
+   !Number.isSafeInteger(m.amount_cents)||m.amount_cents<=0;
+ });
+ const complete=rows.every(x=>x.complete)&&matchConflicts.length===0;
+ return {rows,complete,conflicting_match_ids:matchConflicts.map(m=>m?.id||null),
+  receivables_cents:complete?rows.filter(x=>x.kind==='sale').reduce((n,x)=>n+x.balance_cents,0):null,
+  payables_cents:complete?rows.filter(x=>x.kind==='purchase').reduce((n,x)=>n+x.balance_cents,0):null};
 }
