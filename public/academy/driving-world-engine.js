@@ -604,13 +604,29 @@ function worldEngine(){
   const village=r.feature.village!==undefined||!!villageAt((r.A.x+r.B.x)/2,(r.A.y+r.B.y)/2);
   if(!r.urban&&!village)continue;
   // City corridors without bus bays: a two-way track is outside the footway.
-  const cycle=!village&&!r.oneway&&r.len>=48&&!roadsideBusRoads.has(r.id)&&["ul. Ogrodowa","ul. Ratuszowa","ul. Kolejowa"].includes(r.name);
+  const arterial=!village&&r.name.startsWith("Droga Regionalna ");
+  const cycle=!village&&!r.oneway&&(arterial||r.len>=48&&!roadsideBusRoads.has(r.id)&&["ul. Ogrodowa","ul. Ratuszowa","ul. Kolejowa"].includes(r.name));
   const trim=n=>Math.max(5,...n.edges.map(x=>x.width/2+1));
   const start=trim(r.A),end=r.len-trim(r.B);
   if(end-start<9)continue;
-  roadsideProfiles.set(r.id,{start,end,village,sidewalk:!village,walkOffset:r.width/2+(village?.75:1.25),walkWidth:village?1.5:2.2,cycle,cycleOffset:r.width/2+3.95,cycleWidth:2.6});
+  // A shelter extends 4.75 m from the road edge. Leave 0.4 m or more beyond it.
+  const setback=!village&&roadsideBusRoads.has(r.id)?5:0;
+  roadsideProfiles.set(r.id,{start,end,village,sidewalk:!village,walkOffset:r.width/2+(village?.75:1.25+setback),walkWidth:village?1.5:2.2,cycle,cycleOffset:r.width/2+3.95+setback,cycleWidth:2.6});
+ }
+ // Walkable shoulders near each village gateway, not along the entire 100 km world.
+ for(const r of roads){
+  if(roadsideProfiles.has(r.id)||r.urban||r.motorway||r.expressway||r.ramp||r.oneway||r.station||r.feature.closed||r.feature.parking||r.feature.roundabout||r.feature.narrow||r.feature.bridge||r.feature.underpass||r.feature.bypass||r.len<100||r.width<6)continue;
+  const at=n=>villages.some(v=>Math.hypot(n.x-v.anchor[0],n.y-v.anchor[1])<.05);
+  const ranges=[];
+  if(at(r.A))ranges.push({start:Math.max(7,...r.A.edges.map(x=>x.width/2+1)),end:Math.min(320,r.len-7)});
+  if(at(r.B))ranges.push({start:Math.max(7,r.len-320),end:r.len-Math.max(7,...r.B.edges.map(x=>x.width/2+1))});
+  const safe=ranges.filter(f=>f.end-f.start>=24&&!r.waterCrossings?.some(b=>b.start<f.end+5&&b.end>f.start-5));
+  if(!safe.length)continue;
+  if(safe.length===2&&safe[0].end>=safe[1].start)safe.splice(0,2,{start:safe[0].start,end:safe[1].end});
+  roadsideProfiles.set(r.id,{...safe[0],ranges:safe,village:true,villageApproach:true,sidewalk:false,walkOffset:r.width/2+.75,walkWidth:1.5,cycle:false});
  }
  function roadsideProfile(r){return roadsideProfiles.get(r.id)||null;}
+ function roadsideRanges(r){const f=roadsideProfile(r);return f?(f.ranges||[f]):[];}
  // Signs belong to the cycle track, not the motor carriageway or driver's HUD.
  for(const r of roads){
   const f=roadsideProfile(r);if(!f?.cycle)continue;
@@ -644,8 +660,14 @@ function worldEngine(){
    for(const dir of [1,-1]){
     if(f.village){
      // Left of the actual walking direction, even on a one-way motor road.
-     const p=roadsideStream(r,f,dir,t,1.15+(r.id%3)*.1,-dir*f.walkOffset,"pedestrian");
-     if(p&&Math.hypot(p.x-g.x,p.y-g.y)<d)out.push({...p,reflective:true,onShoulder:true});
+     for(const range of roadsideRanges(r)){
+      const speed=1.15+(r.id%3)*.1,period=(range.end-range.start)/speed+12;
+      const count=f.villageApproach?Math.max(1,Math.ceil((range.end-range.start)/105)):1;
+      for(let i=0;i<count;i++){
+       const p=roadsideStream(r,range,dir,t,speed,-dir*f.walkOffset,"pedestrian",i*period/count);
+       if(p&&Math.hypot(p.x-g.x,p.y-g.y)<d)out.push({...p,id:p.id+"-"+range.start+"-"+i,reflective:true,onShoulder:true});
+      }
+     }
     }else{
      const span=f.end-f.start,p=mod(t*(1.15+(r.id%3)*.1)+r.id*13+dir*19,2*span),u=f.start+(p>span?2*span-p:p),xy=lane(r,1,u,dir*f.walkOffset);
      if(Math.hypot(xy.x-g.x,xy.y-g.y)<d)out.push({...xy,id:"walk-"+r.id+"-"+dir,road:r.id,kind:"pedestrian",walking:true,crossing:false,a:r.a+(p>span?Math.PI:0),onSidewalk:true});
@@ -2348,7 +2370,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,cameraFollow,drivingOverview,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,orientedPoint,roadFace,signBoardView,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,cameraFollow,drivingOverview,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,orientedPoint,roadFace,signBoardView,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,roadsNear,signsNear,hazardsNear,signCoverage,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

@@ -594,15 +594,33 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   // Draw footways, rural shoulders and physically separate two-way cycle tracks.
   for(const r of span){
    const f=E.roadsideProfile(r);if(!f)continue;
-   const strip=(off,width,color,dash=[])=>{const p=E.lane(r,1,f.start,off),q=E.lane(r,1,f.end,off);line(p.x,p.y,q.x,q.y,color,width,dash);};
-   for(const dir of [1,-1]){
-    strip(dir*f.walkOffset,f.walkWidth,f.village?"#b8af91":"#c9c5bd");
-    if(f.sidewalk){strip(dir*(f.walkOffset-f.walkWidth/2),.14,"#ece6dc");strip(dir*(f.walkOffset+f.walkWidth/2),.12,"#a4a39a");}
-   }
-   if(f.cycle){
-    strip(f.cycleOffset,f.cycleWidth,"#985751");
-    strip(f.cycleOffset-f.cycleWidth/2+.08,.10,"#efe9dc");strip(f.cycleOffset+f.cycleWidth/2-.08,.10,"#efe9dc");
-    strip(f.cycleOffset,.09,"#eee9df",[2,3]);
+   for(const range of E.roadsideRanges(r)){
+    const strip=(off,width,color,dash=[])=>{const p=E.lane(r,1,range.start,off),q=E.lane(r,1,range.end,off);line(p.x,p.y,q.x,q.y,color,width,dash);};
+    const local=E.projection(r,camera.x,camera.y).u,lo=Math.max(range.start,local-sight-10),hi=Math.min(range.end,local+sight+10);
+    for(const dir of [1,-1]){
+     if(f.sidewalk&&f.walkOffset-r.width/2>2){const verge=f.walkOffset-f.walkWidth/2-r.width/2;strip(dir*(r.width/2+verge/2),verge,"#8fa379");}
+     strip(dir*f.walkOffset,f.walkWidth,f.village?"#b8af91":"#ded9ce");
+     if(f.sidewalk){
+      strip(dir*(f.walkOffset-f.walkWidth/2),.20,"#f4f0e5");strip(dir*(f.walkOffset+f.walkWidth/2),.16,"#a09d94");
+      // Transverse paver joints, clipped to the visible area.
+      for(let u=Math.ceil(lo/2.5)*2.5;u<hi;u+=2.5){const a=E.lane(r,1,u,dir*(f.walkOffset-f.walkWidth/2+.13)),b=E.lane(r,1,u,dir*(f.walkOffset+f.walkWidth/2-.13));line(a.x,a.y,b.x,b.y,"#b9b5ac",.045);}
+     }
+    }
+    if(f.cycle){
+     strip(f.cycleOffset,f.cycleWidth,"#ad5048");
+     strip(f.cycleOffset-f.cycleWidth/2+.08,.12,"#f5f0e5");strip(f.cycleOffset+f.cycleWidth/2-.08,.12,"#f5f0e5");
+     strip(f.cycleOffset,.10,"#f5f0e5",[2,3]);
+     // P-23 bicycle silhouettes on both directions, using the same geometry as riders.
+     for(let u=Math.ceil((lo+2)/25)*25;u<hi-2;u+=25)for(const dir of [1,-1]){
+      const at=(long,lat)=>E.lane(r,1,u+long*dir,f.cycleOffset+dir*.62+lat);
+      const ink=(a,b,width=.075)=>line(a.x,a.y,b.x,b.y,"#f5f0e5",width);
+      for(const long of [-.56,.56]){
+       let p=at(long+.22,0);for(let i=1;i<=10;i++){const angle=i*Math.PI/5,q=at(long+Math.cos(angle)*.22,Math.sin(angle)*.19);ink(p,q);p=q;}
+      }
+      const a=at(-.56,0),b=at(-.15,.19),c=at(.20,0),d=at(.56,0),k=at(.31,.21);
+      ink(a,b);ink(b,c);ink(c,a);ink(c,k);ink(k,d);ink(at(-.25,.19),at(-.04,.19));ink(at(.23,.21),at(.42,.21));
+     }
+    }
    }
   }
   // Highlight only the legal route lane in the visible area; markings are drawn over it.

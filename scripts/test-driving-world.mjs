@@ -1973,3 +1973,37 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
  assert.ok(html.includes("E.restoreParkedDamage(g,a)")&&html.includes("E.parkedNear(camera.x,camera.y,sight+15,g)"));
  console.log("PASS: parked collision, wreck visibility across save/reload, tow removes collision and rendered car, no global mutation.");
 }
+
+// First-frame cycle track, shelter clearance, visible shoulders at every village gateway.
+{
+ const g=E.fresh(B),r=E.locate(g.x,g.y,g.a).r,f=E.roadsideProfile(r);
+ assert.ok(f?.sidewalk&&f.cycle,"cycle track visible from the default city spawn");
+ assert.ok(E.projection(r,g.x,g.y).u>f.start&&E.projection(r,g.x,g.y).u<f.end);
+ const arterials=E.roads.filter(r=>r.name.startsWith("Droga Regionalna ")&&E.roadsideProfile(r)?.cycle);
+ assert.ok(arterials.length>=72);
+ const busRoads=new Set(E.busStops.map(s=>s.road));
+ for(const r of E.roads){
+  const f=E.roadsideProfile(r);if(!f?.sidewalk||!busRoads.has(r.id))continue;
+  assert.ok(f.walkOffset-f.walkWidth/2>=r.width/2+4.75+.1,"footway outside shelter");
+  if(f.cycle)assert.ok(f.cycleOffset-f.cycleWidth/2>f.walkOffset+f.walkWidth/2);
+ }
+ const approach=E.roads.filter(r=>E.roadsideProfile(r)?.villageApproach);
+ assert.ok(approach.length>=30);
+ let samples=0,gateways=0;
+ for(const v of E.villages){
+  const local=approach.filter(r=>[r.A,r.B].some(n=>Math.hypot(n.x-v.anchor[0],n.y-v.anchor[1])<.05));
+  assert.ok(local.length>=2,"village "+v.name+" has no walkable approach");gateways++;
+ }
+ for(const r of approach)for(const f of E.roadsideRanges(r)){
+  assert.ok(f.end-f.start<=640&&f.end<=r.len);
+  const g={...E.lane(r,1,(f.start+f.end)/2,0),worldT:0};
+  for(let time=0;time<=20;time+=5){
+   const actors=E.walkersNear({...g,worldT:time},180).filter(p=>p.road===r.id);
+   assert.ok(actors.length>0);assert.equal(new Set(actors.map(p=>p.id)).size,actors.length);
+   for(const p of actors){const q=E.projection(r,p.x,p.y);assert.ok(p.reflective&&p.onShoulder&&q.side*p.dir<0);assert.ok(E.roadsideRanges(r).some(f=>q.u>=f.start-1e-6&&q.u<=f.end+1e-6));samples++;}
+  }
+ }
+ assert.ok(gateways===E.villages.length&&samples>500);
+ assert.ok(html.includes("E.roadsideRanges(r)")&&html.includes("Transverse paver joints")&&html.includes("P-23 bicycle silhouettes"));
+ console.log("PASS: "+arterials.length+" arterial cycle sections including default spawn; "+approach.length+" rural approach roads, "+gateways+" villages, "+samples+" left-shoulder samples; bus shelter clearance.");
+}
