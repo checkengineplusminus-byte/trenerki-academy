@@ -3,7 +3,7 @@ import fs from "node:fs";
 const source=fs.readFileSync(new URL("../public/academy/driving-world-engine.js",import.meta.url),"utf8");
 const html=fs.readFileSync(new URL("../public/academy/driving-world.html",import.meta.url),"utf8");
 
-const E=new Function(source+"\nreturn worldEngine();")(),F=E.F;
+const E=new Function(source+"\nreturn worldEngine({population:false});")(),F=E.F;
 const B=E.defaultVehicle,AM=E.R.vehicles.findIndex(v=>v.cat==="AM"),C=E.R.vehicles.findIndex(v=>v.cat==="C");
 assert.equal(E.SIZE,100000);
 assert.equal(E.SIZE*E.SIZE/1e6,10000);
@@ -2647,7 +2647,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
 // Polish automotive fleet: separate silhouettes and stable persisted old indices.
 {
  const M=E.classicModels,ids=M.map(m=>m.id);
- assert.equal(new Set(ids).size,20);assert.ok(["126p","125p","polonez","zuk","lublin","star","jelcz","wsk","komar"].every(id=>ids.includes(id)));
+ assert.equal(new Set(ids).size,21);assert.ok(["126p","125p","polonez","zuk","lublin","star","jelcz","wsk","komar"].every(id=>ids.includes(id)));
  assert.equal(E.R.vehicles[B].label,"Samochód osobowy");assert.equal(E.R.vehicles[0].label,"Motorower");
  for(const m of M){
   const v=E.R.vehicles.find(v=>v.model===m.id);assert.ok(v&&v.cat===m.cat&&v.length===m.length&&v.width===m.width,m.id);

@@ -7,6 +7,7 @@ on:
       - 'src/drivingKeyboardBridge.mjs'
       - 'public/academy/driving-world*'
       - 'scripts/test-driving-keyboard*'
+      - 'scripts/test-driving-rural*'
       - '.github/workflows/driving-keyboard-forest.yml'
   workflow_dispatch:
 permissions:
@@ -26,18 +27,23 @@ jobs:
           ln -s /tmp/driving-qa/node_modules node_modules
           node node_modules/playwright/cli.js install --with-deps chromium
       - name: Verify host key isolation
-        run: node scripts/test-driving-keyboard-bridge.mjs
+        run: |
+          node scripts/test-driving-keyboard-bridge.mjs
+          node scripts/test-driving-rural-world.mjs
       - name: Render reported forest and drive from outer toolbar
         run: |
           python3 -m http.server 8787 --directory public >/tmp/driving-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           node scripts/test-driving-keyboard-forest-browser.mjs
+          node scripts/test-driving-rural-browser.mjs
       - name: Save forest screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: driving-forest-keyboard
-          path: /tmp/trenerki-forest-reported-*.png
+          path: |
+            /tmp/trenerki-forest-reported-*.png
+            /tmp/trenerki-rural-*.png
           if-no-files-found: ignore
           retention-days: 7

@@ -1,0 +1,35 @@
+# Shared rural world — 2 December 2026
+
+Implemented in the existing world/version 3, with stable roads and saved vehicle indices:
+
+- Eight deterministic crop profiles: wheat, rye, barley, maize, rape, potatoes, beet and ploughed soil. Parcel colors, row direction and near maize stalks differ; generic shrubs are removed from cultivated fields.
+- One hundred surveyed farm sites with clearance from other roads, buildings, rails and water. Tractors and combines work continuous field paths, approach an entrance, wait for a traffic gap, cross slowly and resume work on the other side. Crossing machines enter ordinary collision geometry; autonomous traffic brakes for them. Ongoing crossings have compact validated checkpoints.
+- Selectable C-category fuel tanker and autonomous tankers. Cylindrical tank, orange 33/1203 panels front/rear, class-3 flame diamond. Truck HUD shows modeled mass, width, height and length. Existing category, weight, height and width restrictions remain active.
+- Sixteen categories × ten persistent learners = 160 agents, initially distributed across 19 large regions of the map. Nearby learners join ordinary traffic physics (priority, signals, pedestrian yielding, braking and collisions) with category dimensions and slower practice speeds; far learners advance at one-second intervals over the same legal road graph. The latter is a coarse traffic simulation, not full offscreen collision physics. No paid external agents or separate worlds are created.
+- All learners appear on the map; the player's category is highlighted. Saved population positions take approximately 4.5 KB. Changing category preserves the game object, position, distance, fuel, score, world clock and population. A switch to a vehicle prohibited on the current road is rejected with an explanation.
+
+## Findings and corrections
+
+An initial 15-minute population test exposed stopped learners at dead ends. Legal reverse departures now allow them to continue; the repeated-stall counter became a unique blocked-direction count. Final test: all 160 moved over 100 m, 5,099 directed transitions, 15 turnaround events, zero blocked directions or forbidden-road entries. These are simulated events with the player away from the population, not 160 human driving sessions.
+
+Long learner vehicles now receive a larger corner connector allowance. Learners do not initiate opportunistic overtaking. Removed crashed learner vehicles can resume from their original area only after a recovery delay and outside the player's view. Farm crossings cannot begin beside the player or approaching traffic. No claim of complete articulated trailer tracking or a finished ADR training course is made.
+
+## Executed checks
+
+- `node scripts/test-driving-rural-world.mjs`: 160 unique learners, ten per category, geographic spread, 15 simulated minutes, legal roads, save round-trip, all-category switching without world reset, eight crop palettes, 100 farm sites, yielding/continuous farm crossing, active local learners and tanker dimensions/restriction checks PASS.
+- `node scripts/test-driving-world.mjs`: existing JS and substituted DOM/Canvas regression PASS. Fixture engine uses `population:false` to isolate established physics scenarios from the new autonomous population; the dedicated test above uses the production default.
+- `node scripts/test-driving-settlements.mjs`: 5,731 roads / 10,542 allowed directions, 228,164 geometry samples, 98,256 sampled player-physics steps, 1,620 question permutations and 64 adverse scenarios PASS.
+- Existing outer-toolbar keyboard browser test passed in real Chromium in day/night with a forced 1.15 s render stall before this rural extension (workflow 46926505003).
+- New Chromium farm/tanker/learner scenes and category switching are included in CI; results are recorded after execution. Physical iPhone/Android and ten-native-device acceptance are not claimed.
+
+This is a free simulator extension, not a new paid course or certificate. No prices, course purchases or database migrations changed.
+
+## ADR reference
+
+BAM DGG-Info, UN 1203 Motor spirit, class 3 / hazard identification 33:
+https://dgg.bam.de/dgginfo/detailinfo/adr/ck8lzv86?lang=en
+
+Polish government firefighter vehicle-construction training, tanker marking examples:
+https://www.gov.pl/attachment/38cd8655-293f-4793-a531-d241e06392bb
+
+Markings describe the modeled petrol load; selecting category C alone is not represented as obtaining an ADR qualification.
