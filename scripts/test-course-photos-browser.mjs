@@ -39,6 +39,24 @@ for(const [name,viewport] of [['iphone',{width:390,height:844}],['desktop',{widt
   assert.equal(await photo.evaluate(el=>el.naturalWidth>0),true);
   assert.equal(await photo.evaluate(el=>getComputedStyle(el).opacity),'1','Loaded photo must be visible');
   assert.equal(await waiting.isVisible(),false,'Loading title should disappear after successful image load');
+  const driving=page.locator('.driving-feature-image img');
+  await driving.waitFor({state:'visible'});
+  await driving.scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>{const img=document.querySelector('.driving-feature-image img');return img?.complete&&img.naturalWidth===1600&&img.naturalHeight===900;},null,{timeout:20000});
+  assert.equal(await driving.getAttribute('loading'),'eager');
+  assert((await driving.boundingBox()).height>80,name+': Driving Academy photo must be visibly rendered');
+  const drivingPage=await ctx.newPage();
+  try{
+   const response=await drivingPage.goto(base+'/academy/driving-academy.html',{waitUntil:'domcontentloaded'});
+   assert.equal(response?.status(),200);
+   const art=drivingPage.locator('.driving-art img');
+   await art.waitFor({state:'visible'});
+   await drivingPage.waitForFunction(()=>{const img=document.querySelector('.driving-art img');return img?.complete&&img.naturalWidth===1600&&img.naturalHeight===900;},null,{timeout:20000});
+   assert((await art.boundingBox()).height>80,name+': landing image must be visible');
+  }finally{await drivingPage.close();}
+  await page.evaluate(()=>window.scrollTo(0,0));
+
+
   assert.equal(await page.locator('#course-cards .course-card').count(),6);
   const courseImages=page.locator('#course-cards img.card-photo');
   const missing=await courseImages.evaluateAll(nodes=>nodes.filter(img=>!img.getAttribute('src')).map(x=>x.dataset.coursePhoto));

@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'public/academy/index.html'
+      - 'public/academy/driving-academy.html'
+      - 'public/academy/assets/driving-lublin-20261202.webp'
+      - 'scripts/test-driving-landing.mjs'
       - 'public/academy/premium-theme.css'
       - 'public/academy/course-photo-manifest.json'
       - 'public/academy/photos/**'
@@ -16,6 +19,9 @@ on:
     branches: [main]
     paths:
       - 'public/academy/index.html'
+      - 'public/academy/driving-academy.html'
+      - 'public/academy/assets/driving-lublin-20261202.webp'
+      - 'scripts/test-driving-landing.mjs'
       - 'public/academy/premium-theme.css'
       - 'public/academy/course-photo-manifest.json'
       - 'public/academy/photos/**'
@@ -85,3 +91,5 @@ jobs:
           node-version: '22'
       - name: Check deployed manifest and every public cover after Expo
         run: node scripts/audit-course-cover-assets.mjs --live
+      - name: Verify actual Driving Academy image and both public pages
+        run: node scripts/test-driving-landing.mjs --live
