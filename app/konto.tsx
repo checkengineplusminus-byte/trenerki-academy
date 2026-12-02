@@ -34,6 +34,7 @@ export default function AccountPage(){
  },[resendWait]);
  function deferConfirmation(){nextConfirmationAt.current=Date.now()+60000;setResendWait(60);}
  const isCompanyLogin=params.next==='company';
+ const norwayPilot=params.next==='norge-pilot';
  const continueToSelectedCourse=async()=>{
     if(params.next==='norge-pilot'){router.replace({pathname:'/norge-pilot',params:{lang:params.lang==='pl'||params.lang==='en'?params.lang:'nb'}});return;}
     if(params.next==='driving'){router.replace('/driving');return;}
@@ -272,7 +273,7 @@ export default function AccountPage(){
    </View>
  </View>}
  {(!activeEmail||mode==='new-password')&&<>
-  <Text style={{color:'#58677b',lineHeight:compact?21:22,marginBottom:compact?14:20}}>{mode==='new-password'?'Ustaw nowe hasło, powtórz je w drugim polu i zapisz. Następnie zalogujesz się ponownie.':mode==='reset'?'Wpisz adres e-mail użyty przy zakładaniu konta. Wyślemy instrukcję zmiany hasła. Sprawdź również folder SPAM.':gift?'Zaloguj się, żeby odebrać prezent od bliskiej osoby. Twoja karta podarunkowa pozostanie wybrana.':course==='zaufany-wolontariusz'?'Zaloguj się, aby zapisać bezpłatny kurs na swoim koncie.':course?'Zaloguj się lub utwórz konto. Po zalogowaniu wrócisz do wybranego kursu i zobaczysz jego cenę oraz przycisk zakupu.':isCompanyLogin?'Konto opiekuna firmy. Przydzielaj kursy pracownikom i sprawdzaj wykorzystanie miejsc.':'Zaloguj się, aby zobaczyć swoje kursy i zapisany postęp. Wybierz kurs, a następnie zapłać bezpiecznie przez Stripe.'}</Text>
+  <Text style={{color:'#58677b',lineHeight:compact?21:22,marginBottom:compact?14:20}}>{mode==='new-password'?'Ustaw nowe hasło, powtórz je w drugim polu i zapisz. Następnie zalogujesz się ponownie.':mode==='reset'?'Wpisz adres e-mail użyty przy zakładaniu konta. Wyślemy instrukcję zmiany hasła. Sprawdź również folder SPAM.':gift?'Zaloguj się, żeby odebrać prezent od bliskiej osoby. Twoja karta podarunkowa pozostanie wybrana.':course==='zaufany-wolontariusz'?'Zaloguj się, aby zapisać bezpłatny kurs na swoim koncie.':course?'Zaloguj się lub utwórz konto. Po zalogowaniu wrócisz do wybranego kursu i zobaczysz jego cenę oraz przycisk zakupu.':norwayPilot?'Zaloguj się na zaproszone konto, aby wrócić do swoich kursów norweskich.':isCompanyLogin?'Konto opiekuna firmy. Przydzielaj kursy pracownikom i sprawdzaj wykorzystanie miejsc.':'Zaloguj się, aby zobaczyć swoje kursy i zapisany postęp. Wybierz kurs, a następnie zapłać bezpiecznie przez Stripe.'}</Text>
  {mode==='register'&&<TextInput style={input} accessibilityLabel="Imię i nazwisko" placeholder="Imię i nazwisko" value={name} onChangeText={setName} autoComplete="name"/>}
  {mode!=='new-password'&&<TextInput style={input} accessibilityLabel="Adres e-mail" placeholder="Adres e-mail" value={email} onChangeText={value=>{setEmail(value);setCanResend(false);setResendWait(0);nextConfirmationAt.current=0}} autoCapitalize="none" autoComplete="email" keyboardType="email-address" onSubmitEditing={()=>{if(mode==='reset')void submit()}} returnKeyType={mode==='reset'?'go':'next'}/>}
  {mode!=='reset'&&<TextInput style={input} accessibilityLabel={mode==='new-password'?'Nowe hasło':mode==='register'?'Hasło (minimum 8 znaków)':'Hasło'} placeholder={mode==='new-password'?'Nowe hasło (min. 8 znaków)':mode==='register'?'Hasło (minimum 8 znaków)':'Hasło'} value={password} onChangeText={setPassword} secureTextEntry={!showPassword} autoComplete={mode==='register'||mode==='new-password'?'new-password':'current-password'} onSubmitEditing={()=>{if(mode!=='new-password')void submit()}} returnKeyType={mode==='new-password'?'next':'go'}/>}
@@ -302,6 +303,6 @@ export default function AccountPage(){
   </View>
  </View>
  {isAdmin&&<Pressable accessibilityRole="button" onPress={()=>router.push('/admin')} style={{alignSelf:'center',padding:11,marginTop:15}}><Text style={{color:'#6b788d',fontSize:11}}>Staff</Text></Pressable>}
- <Text style={{fontSize:12,color:'#687789',marginTop:14}}>Rejestracja jest bezpłatna. Dostęp do płatnego kursu jest nadawany dopiero po potwierdzeniu zapłaty Stripe i obowiązuje przez 12 miesięcy. Darmowy kurs można odebrać po zalogowaniu.</Text>
+ {!norwayPilot&&<Text style={{fontSize:12,color:'#687789',marginTop:14}}>Rejestracja jest bezpłatna. Dostęp do płatnego kursu jest nadawany dopiero po potwierdzeniu zapłaty Stripe i obowiązuje przez 12 miesięcy. Darmowy kurs można odebrać po zalogowaniu.</Text>}
  </View></ScrollView>
 }

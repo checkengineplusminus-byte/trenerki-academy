@@ -3,6 +3,7 @@ import {ActivityIndicator,Image,Pressable,ScrollView,Text,TextInput,View} from '
 import {useLocalSearchParams,useRouter} from 'expo-router';
 import {supabase} from '../src/supabase';
 import {courses,read,startExam,submit,sja,riskKeys,planKeys,type Locale} from '../src/norway/studyClient';
+import {draftKey,loadDraft,writeDraft,clearDraft,clearAccountDrafts} from '../src/norway/pilotDraft';
 import {labels} from '../src/norway/studyLabels';
 
 const box={padding:12,borderRadius:8,borderWidth:1,borderColor:'#b6c6c9',backgroundColor:'#fff'} as const;
@@ -15,55 +16,79 @@ function Block({label,value}:{label?:string;value:unknown}){
  return <View style={{gap:4}}>{!!label&&<Text style={{fontWeight:'700',fontSize:16}}>{label}</Text>}<Text selectable style={{fontSize:16,lineHeight:25}}>{content}</Text></View>;
 }
 export default function Pilot(){
- const params=useLocalSearchParams<{lang?:string}>(), router=useRouter();
+ const params=useLocalSearchParams<{lang?:string;kurs?:string}>(), router=useRouter();
  const [locale,setLocale]=useState<Locale>(params.lang==='pl'||params.lang==='en'?params.lang:'nb');
- const [user,setUser]=useState<string|null|undefined>();const [course,setCourse]=useState('');
+ const [user,setUser]=useState<string|null|undefined>();const course=typeof params.kurs==='string'&&/^no-[a-z0-9-]{1,70}$/.test(params.kurs)?params.kurs:'';
+ const setCourse=(slug:string)=>router.setParams({kurs:slug||undefined,lang:locale});
  const [catalogue,setCatalogue]=useState<{slug:string;title:string}[]>([]);
  const [state,setState]=useState<any>(null);const [form,setForm]=useState<Record<string,string>>({});
  const [rows,setRows]=useState(5);const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);
  const [error,setError]=useState(''); const [success,setSuccess]=useState(false);
  const [refresh,setRefresh]=useState(0);const lock=useRef(false);const scroller=useRef<React.ComponentRef<typeof ScrollView>>(null);
  const [dirty,setDirty]=useState(false);
+ const [draftSaved,setDraftSaved]=useState(false);
+ const signedAccount=useRef<string|null>(null);
+ const draftForm=useRef<Record<string,string>>({});
+ const key=user&&course?draftKey(user,course,locale):'';
  const t=labels[locale];
- useEffect(()=>{const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>setUser(session?.user.id??null));return()=>subscription.unsubscribe()},[]);
+ useEffect(()=>{const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+  const id=session?.user.id??null;
+  if(signedAccount.current&&signedAccount.current!==id)clearAccountDrafts(signedAccount.current);
+  signedAccount.current=id;setUser(id);
+ });return()=>subscription.unsubscribe()},[]);
  useEffect(()=>{
   let alive=true;
-  setState(null);setLoading(true);setForm({});setRows(5);setDirty(false);setError('');
+  setState(null);setLoading(true);setForm({});setRows(5);setDirty(false);setDraftSaved(false);setError('');draftForm.current={};
   if(!user){setCatalogue([]);setLoading(false);return}
   async function load(){
    try{if(!course){const list=await courses(locale);if(alive)setCatalogue(list)}else{
-    const v=await read(locale,course);if(alive){setState(v);const response=v.response||{};setForm(Object.fromEntries(['exercise','homework','answer'].filter(k=>typeof response[k]==='string').map(k=>[k,response[k]])))}
+    const [v,list]=await Promise.all([read(locale,course),courses(locale)]);
+    if(alive){
+     setCatalogue(list);setState(v);
+     const draft=loadDraft(key,v), response=v.response||{};
+     const previous=Object.fromEntries(['exercise','homework','answer'].filter(k=>typeof response[k]==='string').map(k=>[k,response[k]]));
+     draftForm.current=draft?.form??previous;setForm(draftForm.current);
+     if(draft){setRows(draft.rows);setDirty(true);setDraftSaved(true)}
+    }
    }}catch{if(alive)setError(t.error)}finally{if(alive){setLoading(false);scroller.current?.scrollTo({y:0,animated:false})}}
   }
   void load();return()=>{alive=false};
  },[user,course,locale,refresh]);
  const m=state?.material||{};
- function change(fn:()=>void){if(dirty){setError(t.draft);return}setSuccess(false);fn()}
- function update(k:string,v:string){setForm(old=>({...old,[k]:v}));setDirty(true);setSuccess(false)}
+ function change(fn:()=>void){if(dirty&&!draftSaved){setError(t.draft);return}setSuccess(false);fn()}
+ function persist(next:Record<string,string>,count:number){
+  draftForm.current=next;setForm(next);setRows(count);setDirty(true);setSuccess(false);setError('');
+  setDraftSaved(!!key&&writeDraft(key,state,{form:next,rows:count}));
+ }
+ function update(k:string,v:string){persist({...draftForm.current,[k]:v},rows)}
+ function discard(){if(key)clearDraft(key);setDirty(false);setDraftSaved(false);setRefresh(x=>x+1)}
  async function save(start=false){
   if(lock.current||!state)return;lock.current=true;setBusy(true);setError('');setSuccess(false);
-  try{if(start)await startExam(locale,course);else await submit(locale,course,state,form,rows);setSuccess(!start);setDirty(false);setRefresh(x=>x+1)}
+  try{if(start)await startExam(locale,course);else await submit(locale,course,state,form,rows);if(key)clearDraft(key);setSuccess(!start);setDirty(false);setDraftSaved(false);setRefresh(x=>x+1)}
   catch(e){const msg=(e as Error).message;setError(msg==='self_check_incorrect'?t.incorrect:/required|incomplete|invalid|distinct|five_rows|duplicate|scenario_or_decision/.test(msg)?t.invalid:t.error)}
   finally{lock.current=false;setBusy(false)}
  }
- function input(key:string,label:string,max=6000){
-  return <View key={key} style={{gap:5}}><Text style={{fontWeight:'600'}}>{label}</Text><TextInput accessibilityLabel={label} multiline editable={!busy} value={form[key]??''} onChangeText={v=>update(key,v)} style={[box,{minHeight:82,textAlignVertical:'top'}]} maxLength={max}/></View>;
+ function input(key:string,label:string,max=6000,showLabel=true){
+  const lessonMin=course===sja&&key!=='answer'?30:15;
+  const minimum=state?.kind==='lesson'?lessonMin:undefined;
+  return <View key={key} style={{gap:5}}>{showLabel&&<Text style={{fontWeight:'600'}}>{label}</Text>}<TextInput accessibilityLabel={label} multiline editable={!busy} value={form[key]??''} onChangeText={v=>update(key,v)} style={[box,{minHeight:82,textAlignVertical:'top'}]} maxLength={max}/>{minimum&&<Text style={{color:'#486060'}}>{t.minimum} {minimum} · {t.written} {Array.from((form[key]??'').trim()).length}</Text>}</View>;
  }
  function choices(key:string,options:{id:string;text:string}[]){return <View style={{gap:6}}>{options.map(o=><Action key={o.id} label={o.text} selected={form[key]===o.id} disabled={busy} fn={()=>update(key,o.id)}/>)}</View>}
  const writing=state&&['open','revise'].includes(state.status);
  return <ScrollView ref={scroller} contentContainerStyle={{padding:20,alignItems:'center',backgroundColor:'#f5f8f7',flexGrow:1}}><View style={{width:'100%',maxWidth:820,gap:14,paddingVertical:12}}>
   <Text accessibilityRole="header" style={{fontSize:28,fontWeight:'800'}}>{t.title}</Text>
-  <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>{(['nb','pl','en'] as const).map((l,i)=><Action key={l} label={['Norsk','Polski','English'][i]} selected={l===locale} disabled={busy} fn={()=>change(()=>setLocale(l))}/>)}</View>
+  <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>{(['nb','pl','en'] as const).map((l,i)=><Action key={l} label={['Norsk','Polski','English'][i]} selected={l===locale} disabled={busy} fn={()=>change(()=>{setLocale(l);router.setParams({lang:l})})}/>)}</View>
   <Text>{t.intro}</Text>
   {!!course&&<Action label={t.back} disabled={busy} fn={()=>change(()=>setCourse(''))}/>}
   {!!error&&<Text accessibilityRole="alert" style={{color:'#802523'}}>{error}</Text>}
   {success&&<Text accessibilityLiveRegion="polite">{t.saved}</Text>}
-  {dirty&&error===t.draft&&<Action label={t.discard} fn={()=>{setDirty(false);setRefresh(x=>x+1)}}/>}
+  {dirty&&<Text accessibilityLiveRegion="polite">{draftSaved?t.localDraft:t.memoryDraft}</Text>}
+  {dirty&&<Action label={t.discard} disabled={busy} fn={discard}/>}
   {user===undefined||loading?<ActivityIndicator/>:!user?<Action label={t.login} fn={()=>router.push({pathname:'/konto',params:{next:'norge-pilot',lang:locale}})}/>:!course?<View style={{gap:8}}>
    {!catalogue.length&&!error&&<Text>{t.empty}</Text>}{catalogue.map(c=><Action key={c.slug} label={c.title} fn={()=>change(()=>setCourse(c.slug))}/>)}
   </View>:state&&<View style={{gap:14}}>
    <Text style={{fontSize:20,fontWeight:'800'}}>{catalogue.find(c=>c.slug===course)?.title}</Text>
-   <Text style={{fontWeight:'700'}}>{state.stage?t.stage+' '+state.stage+' / 8 · ':''}{({lesson:t.lesson,checkpoint:t.checkpoint,capstone:t.capstone,exam:t.exam} as Record<string,string>)[state.kind]} {state.number??''}</Text>
+   <Text style={{fontWeight:'700'}}>{state.stage?t.stage+' '+state.stage+' / 8 · ':''}{({lesson:t.lesson,checkpoint:t.checkpoint,capstone:t.capstone,exam:t.exam} as Record<string,string>)[state.kind]} {state.number??''}{['lesson','capstone'].includes(state.kind)?' / 30':''}</Text>
    <Block value={m.title}/><Block label={t.goal} value={m.goal}/><Block value={m.body}/>
    {m.illustration?.svg&&<Image accessibilityLabel={m.illustration.alt} resizeMode="contain" style={{height:240,width:'100%'}} source={{uri:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(m.illustration.svg)}}/>}
    <Block label={t.scenario} value={m.body?.startsWith((m.scenario??'')+'\n')?null:m.scenario}/>
@@ -71,12 +96,12 @@ export default function Pilot(){
    <Block label={t.steps} value={m.steps}/><Block label={t.tips} value={m.tips}/><Block label={t.fact} value={m.curiosity}/><Block label={t.mistakes} value={m.commonMistakes}/><Block label={t.fields} value={m.fields}/>
    <Block label={t.feedback} value={state.feedback}/>
    {state.status==='pending'&&<Text style={{fontWeight:'700'}}>{t.pending}</Text>}
-   {writing&&state.kind==='lesson'&&<><Block label={t.exercise} value={m.exercise}/>{input('exercise',t.exercise,course===sja?5000:6000)}<Block label={t.homework} value={m.homework}/>{input('homework',t.homework,course===sja?5000:6000)}
+   {writing&&state.kind==='lesson'&&<><Block label={t.exercise} value={m.exercise}/>{input('exercise',t.exercise,course===sja?5000:6000,false)}<Block label={t.homework} value={m.homework}/>{input('homework',t.homework,course===sja?5000:6000,false)}
     <Block value={state.question}/>{course===sja&&state.options?.length?choices('answer',state.options.map((text:string,i:number)=>({id:String(i),text}))):<><Block value={state.options}/>{input('answer',t.answer,course===sja?2500:6000)}</>}</>}
    {writing&&state.kind==='checkpoint'&&<><Block label={t.task} value={m.task}/>{input('answer',t.answer,course===sja?10000:6000)}</>}
    {writing&&state.caseForm&&<><Block label={state.caseForm.scenario.title} value={state.caseForm.scenario.description}/>{state.caseForm.fields.map((f:string,i:number)=>input('section-'+i,f,3000))}{Array.from({length:6},(_,i)=>input('risk-'+i,t.risk+' '+(i+1),3000))}<Text>{t.decision}</Text>{choices('decision',[{id:'hold',text:t.hold},{id:'start',text:t.go}])}</>}
    {writing&&state.kind==='capstone'&&<>{planKeys.map((k,i)=>input(k,t.plan[i],650))}{Array.from({length:rows},(_,i)=><View key={i} style={{gap:8}}><Text style={{fontWeight:'800'}}>{t.risk} {i+1}</Text>{riskKeys.map((k,j)=>input(i+'-'+k,t.row[j],650))}</View>)}
-    {rows<12&&<Action label={t.add} fn={()=>setRows(x=>x+1)}/>}{rows>5&&<Action label={t.remove} fn={()=>setRows(x=>x-1)}/>}
+    {rows<12&&<Action label={t.add} fn={()=>persist(draftForm.current,rows+1)}/>}{rows>5&&<Action label={t.remove} fn={()=>persist(Object.fromEntries(Object.entries(draftForm.current).filter(([k])=>!k.startsWith((rows-1)+'-'))),rows-1)}/>}
     <Text>{t.decision}</Text>{choices('decision',[{id:'hold',text:t.hold},{id:'start',text:t.go}])}</>}
    {writing&&state.kind==='exam'&&state.questions.map((q:any,i:number)=><View key={q.id} style={{gap:8}}><Block label={String(i+1)} value={q.question}/>{q.options?choices(q.id,q.options):input(q.id,t.answer,4000)}</View>)}
    {writing&&<Action label={t.send} disabled={busy||!dirty||(course===sja&&state.kind==='lesson'&&state.options?.length&&form.answer===undefined)} fn={()=>void save()}/>}
