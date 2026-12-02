@@ -1293,6 +1293,39 @@ function worldEngine(){
   }
   return false;
  }
+ // If two NPCs have already entered and stopped, choose a clear straight
+ // escape path instead of asking both to yield forever. Never grant against
+ // the player, an actual moving cross-traffic vehicle, or a blocked footprint.
+ function junctionEscapeOwner(node,actors,now){
+  const inside=actors.map(o=>({o,ap:junctionApproach(o,node)})).filter(({ap})=>ap&&ap.d<4.5);
+  if(inside.length<2||inside.some(({o})=>!o.n||o.n.turn||o.n.crashed||o.n.pass))return null;
+  if(actors.some(o=>o.n?.turn?.node===node.id))return null;
+  if(!inside.some((a,i)=>inside.slice(i+1).some(b=>Math.abs(Math.sin(a.ap.q.a-b.ap.q.a))>.35)))return null;
+  const moving=inside.filter(({o})=>o.v>.35);
+  if(moving.length>1)return null;
+  const candidates=(moving.length?moving:inside).filter(({o,ap})=>{
+   const out=plannedExit(o.n,ap.q,now);
+   if(!out||Math.abs(ang(out.a-ap.q.a))>.12||exitQueueBlocked(out,actors,o.id,o.length,o.width,0,o.kind))return false;
+   // Check the full oriented footprint along the short clearance path.
+   const len=o.length||actorLength(o.n),width=o.width||actorWidth(o.n);
+   return !actors.some(p=>{
+    if(p.id===o.id)return false;
+    if(Math.hypot(p.x-o.x,p.y-o.y)>28)return false;
+    const pr=roads[p.road],pa=Number.isFinite(p.a)?p.a:pr?direct(pr,p.dir).a:null;
+    if(pa===null)return true;
+    const other={...p,a:pa,length:p.length||actorLength(p.n||p),width:p.width||actorWidth(p.n||p)};
+    // A moving vehicle outside the conflict zone might reach the path.
+    const apOther=junctionApproach(p,node);
+    if(apOther&&apOther.d<Math.max(10,p.v*4+6)&&p.v>.45&&Math.abs(Math.sin(pa-ap.q.a))>.35)return true;
+    for(let d=0;d<=14;d+=.75){const q=orientedPoint(o.x,o.y,ap.q.a,d,0);
+     if(npcContact({...q,a:ap.q.a,length:len+.25,width:width+.20},other))return true;
+    }
+    return false;
+   });
+  });
+  candidates.sort((a,b)=>Number(a.ap.kind!==null)-Number(b.ap.kind!==null)||String(a.o.id).localeCompare(String(b.o.id)));
+  return candidates[0]?.o.id||null;
+ }
  function junctionReason(r,dir,d,v,actors,id,exit=straightExit(r,dir),length=4.5,now=0,width=1.85){
   const q=direct(r,dir),node=q.to,kind=rule(r,dir),left=r.len-d;
   if(!node.type||left>85||left<0||r.station||r.ramp||r.motorway||r.expressway)return null;
@@ -1311,8 +1344,19 @@ function worldEngine(){
    if(o.road===r.id)continue;
    const ap=junctionApproach(o,node);
    if(!ap)continue;
-   // A vehicle already inside the junction must be allowed to clear it.
-   if(ap.d<4.5)return "occupied";
+   // Opposing straight movements in their own lanes can clear together.
+   const otherExit=o.n?plannedExit(o.n,ap.q,now):turnExit(ap.r,ap.q.dir,o.signal||0);
+   const ownLane=!own||projection(r,own.x,own.y).side*dir>.45;
+   const oppositeStraight=Math.abs(ang(ap.q.a-q.a))>2.7&&exit&&otherExit&&Math.abs(ang(exit.a-q.a))<.30&&Math.abs(ang(otherExit.a-ap.q.a))<.30&&ownLane&&projection(ap.r,o.x,o.y).side*ap.q.dir>.45&&!own?.n?.pass&&!o.n?.pass;
+   if(ap.d<4.5&&!oppositeStraight){
+    if(!own?.n||left>=4.5||junctionEscapeOwner(node,actors,now)!==id)return "occupied";
+    continue;
+   }
+   // A vehicle already inside can clear while the other approach is outside.
+   if(own?.n&&left<4.5&&ap.d>=4.5)continue;
+   // Yield to a ready NPC on the priority road, even before it accelerates.
+   // A blocked exit is not a reason to hold all minor-road traffic.
+   if(own?.n&&o.n&&(node.type==="stop"||node.type==="yield")&&kind!==null&&ap.kind===null&&ap.d<=10&&otherExit&&!exitQueueBlocked(otherExit,others,o.id,o.length||4.5,o.width||1.85,0,o.kind))return "priority";
    if(ap.v<.35||ap.d>Math.max(16,ap.v*3.5+6))continue;
    const otherEta=Math.max(0,ap.d-6)/Math.max(ap.v,1);
    if(otherEta>eta+3.2||eta>otherEta+4.0)continue;

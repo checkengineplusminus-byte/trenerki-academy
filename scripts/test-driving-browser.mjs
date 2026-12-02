@@ -19,6 +19,10 @@ try{
     for(let i=0;i<data.length;i+=Math.max(4,Math.floor(data.length/1500/4)*4))colors.add(data[i]+','+data[i+1]+','+data[i+2]);
     const stage=document.querySelector('.stage').getBoundingClientRect();return {w:r.width,h:r.height,colors:colors.size,clear:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===c,full:Math.abs(r.width-stage.width)<=2&&Math.abs(r.height-stage.height)<=2,overlay:getComputedStyle(document.querySelector('.left-panel')).pointerEvents==='none'};
   });
+  if(width<900){
+   const clearance=await f.locator('#game').evaluate(game=>game.getBoundingClientRect().bottom-game.querySelector('.controls').getBoundingClientRect().bottom);
+   assert.ok(clearance>=(height<=430?13:35),"controls too close to browser bottom: "+clearance);
+  }
   const a=await check();assert.ok(a.w>=170&&a.h>=85&&a.colors>=8&&a.clear&&a.full&&a.overlay,JSON.stringify({width,height,a}));
   const layout=await f.locator('.stage').evaluate(stage=>{const q=sel=>stage.querySelector(sel),rect=el=>el.getBoundingClientRect(),map=rect(q('#map')),dash=rect(q('.dash'));return {dashOverlay:dash.left>=map.left&&dash.right<=map.right+1&&dash.bottom<=map.bottom+1,speedFont:parseFloat(getComputedStyle(q('#speed')).fontSize),labelFont:parseFloat(getComputedStyle(q('#sign-ahead')).fontSize)};});
   assert.ok(layout.dashOverlay&&layout.speedFont>=30&&layout.labelFont>=10,JSON.stringify(layout));

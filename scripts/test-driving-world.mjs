@@ -1504,3 +1504,26 @@ console.log("PASS: 20% road widths, manual left/right 90-degree turns, and no op
  assert.ok(maxJump<.30,"no lane jump after bus restarts");
 }
 console.log("PASS: bus late curve entry after stop, continuous actual traffic movement.");
+
+// User report: road 502 km 14.4, Brzeziny, perpendicular and opposing queues.
+{
+ const node=E.nodes.find(n=>n.type==="yield"&&Math.abs(n.x-14000)<.01&&Math.abs(n.y-22400)<.01);
+ assert.ok(node,"reported junction");
+ const qs=node.edges.filter(r=>!r.feature.parking&&r.name!=="Wyjazd · Centrum · Brzeziny").map(r=>E.direct(r,r.B===node?1:-1));
+ assert.equal(qs.length,4);
+ const cases=[[6,6,6,6],[3.6,3.6,6,6],[3.6,6,3.6,6],[6,6,3,6],[8,8,8,8]];
+ for(const distances of cases){
+  const g=E.fresh(B),q=qs[1];Object.assign(g,E.lane(q.r,q.dir,q.r.len-30));g.a=q.a;g.worldT=.1;g.emergencyNext=1e9;
+  g.traffic=qs.map((q,i)=>({id:"502-"+i,kind:"car",road:q.r.id,dir:q.dir,d:q.r.len-distances[i],v:0,wait:1,nextRoad:E.straightExit(q.r,q.dir).r.id}));
+  const original=new Map(g.traffic.map(n=>[n.id,n.road])),passed=new Set();
+  for(let i=0;i<800&&passed.size<4;i++){
+   E.advanceWorld(g,.05);g.traffic=g.traffic.filter(n=>original.has(n.id));
+   for(const n of g.traffic){assert.ok(!n.crashed,"no collision in reported gridlock");if(n.road!==original.get(n.id))passed.add(n.id);}
+  }
+  assert.equal(passed.size,4,"four cars must clear while player remains parked");
+  assert.equal(g.v,0);
+ }
+ assert.ok(html.includes("padding-bottom:max(36px,calc(env(safe-area-inset-bottom,0px) + 12px))"));
+ assert.ok(html.includes("padding-bottom:max(14px,calc(env(safe-area-inset-bottom,0px) + 6px))"));
+}
+console.log("PASS: five stopped-traffic scenarios at reported road 502 junction and mobile control clearance.");
