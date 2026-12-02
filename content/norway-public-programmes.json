@@ -1,0 +1,3170 @@
+[
+  {
+    "slug": "no-fallsikring-teori",
+    "locale": "nb",
+    "lessons": [
+      [
+        1,
+        "Forebygg fall før du velger sele"
+      ],
+      [
+        1,
+        "Veien til arbeidsstedet"
+      ],
+      [
+        1,
+        "Hvem er nedenfor?"
+      ],
+      [
+        2,
+        "Montering på bakken"
+      ],
+      [
+        2,
+        "Åpning i rekkverk"
+      ],
+      [
+        2,
+        "Overlys under snø"
+      ],
+      [
+        2,
+        "Kontroll av tildekking"
+      ],
+      [
+        3,
+        "Bevegelsesbegrensning"
+      ],
+      [
+        3,
+        "Falloppfanging"
+      ],
+      [
+        3,
+        "Overgang mellom soner"
+      ],
+      [
+        4,
+        "Systemkompatibilitet"
+      ],
+      [
+        4,
+        "Riktig bruksanvisning"
+      ],
+      [
+        4,
+        "Tilpasning til bruker"
+      ],
+      [
+        5,
+        "Uleselig merking"
+      ],
+      [
+        5,
+        "Skade på bånd"
+      ],
+      [
+        5,
+        "Manglende kontrollhistorikk"
+      ],
+      [
+        5,
+        "Utstyr etter hendelse"
+      ],
+      [
+        5,
+        "Lagringshistorikk"
+      ],
+      [
+        6,
+        "Ukjent festepunkt"
+      ],
+      [
+        6,
+        "Nødvendig klaring"
+      ],
+      [
+        6,
+        "Pendelfall"
+      ],
+      [
+        6,
+        "Endret kantkontakt"
+      ],
+      [
+        7,
+        "Redningsplan før oppstart"
+      ],
+      [
+        7,
+        "Bytte av redningsbemanning"
+      ],
+      [
+        7,
+        "Veivisning for hjelp"
+      ],
+      [
+        7,
+        "Trygg bordøvelse"
+      ],
+      [
+        7,
+        "Læring etter nestenulykke"
+      ],
+      [
+        8,
+        "Plan for veiledet praksis"
+      ],
+      [
+        8,
+        "Gjennomgang av takplan"
+      ],
+      [
+        8,
+        "Overlevering med åpne punkter"
+      ]
+    ],
+    "concepts": [
+      "Hva betyr fallsikring?\nFall beskriver at en person faller til et lavere nivå. Sikring betyr beskyttelse mot dette. Se for deg en åpning i et gulv. Begynn med stedet: hvor kan en person miste underlaget?",
+      "Hva endres når arbeidet flyttes?\nNoen deler kan klargjøres på en benk på bakken. Hvis ingen lenger må bort til åpningen for denne delen av jobben, forsvinner en situasjon med fallfare. Finn ut hvilke arbeidssteg som faktisk kan flyttes.",
+      "Hvem beskytter tiltaket?\nEt rekkverk beskytter dem som beveger seg langs kanten. En sele bæres av én person og inngår i et system. Senere skiller vi mellom kollektiv og personlig sikring. Praktisk bruk av det aktuelle utstyret øves med en kompetent instruktør."
+    ],
+    "example": "En montør skal arbeide nær kanten av et dekke der rekkverk mangler. Sammenlign endret arbeidsmetode, kollektiv sikring og personlig utstyr før oppstart.\n\nLaget utsetter arbeidet ved den usikrede åpningen og flytter klargjøring av delen til en benk på bakken. De resterende oppgavene og nødvendige tiltak planlegges med en kompetent person."
+  },
+  {
+    "slug": "no-grunnleggende-hms",
+    "locale": "nb",
+    "lessons": [
+      [
+        1,
+        "HMS i den første arbeidsdagen"
+      ],
+      [
+        1,
+        "Fare, hendelse og konsekvens"
+      ],
+      [
+        1,
+        "HMS på skiftet"
+      ],
+      [
+        2,
+        "Hvem har hvilket ansvar?"
+      ],
+      [
+        2,
+        "Gjengi instruksen med egne ord"
+      ],
+      [
+        2,
+        "Avbryt farlig arbeid"
+      ],
+      [
+        2,
+        "Spill inn en forbedring"
+      ],
+      [
+        3,
+        "Ny arbeidsstasjon"
+      ],
+      [
+        3,
+        "Trygg gangvei i hallen"
+      ],
+      [
+        3,
+        "Møteplass og adkomst for hjelp"
+      ],
+      [
+        3,
+        "Oppgave utenfor opplæringen"
+      ],
+      [
+        4,
+        "Fare ved kilden og PVU"
+      ],
+      [
+        4,
+        "Skadet utstyr"
+      ],
+      [
+        4,
+        "Orden og gangvei"
+      ],
+      [
+        4,
+        "Overlevering ved rydding"
+      ],
+      [
+        5,
+        "Gjentatt håndtering"
+      ],
+      [
+        5,
+        "Støy på tvers av lag"
+      ],
+      [
+        5,
+        "Støv fra nabostasjon"
+      ],
+      [
+        5,
+        "Vibrasjoner og brukstid"
+      ],
+      [
+        6,
+        "Motstridende beskjeder"
+      ],
+      [
+        6,
+        "Tidspress mot skiftslutt"
+      ],
+      [
+        6,
+        "Reaksjon på krenkelser"
+      ],
+      [
+        6,
+        "Støtte etter krevende samtale"
+      ],
+      [
+        7,
+        "Hendelse uten skade"
+      ],
+      [
+        7,
+        "Hvem varsles ved ulykke?"
+      ],
+      [
+        7,
+        "Alternativ rømningsvei"
+      ],
+      [
+        7,
+        "Varsling og gjengjeldelse"
+      ],
+      [
+        8,
+        "Levering i kryssende ferdsel"
+      ],
+      [
+        8,
+        "Virker tiltaket?"
+      ],
+      [
+        8,
+        "Første vakt for vikaren"
+      ]
+    ],
+    "concepts": [
+      "Hva står HMS for?\nHMS betyr helse, miljø og sikkerhet. Start med din egen arbeidsplass. Første gang du går inn i en hall, trenger du å vite hvor du skal gå, og hvem du kan spørre om veien.",
+      "Hva er første oppgave?\nEn nyansatt får beskjeden «ta denne til verkstedet». Det finnes to haller. Be om å få vist riktig inngang før du går mot varemottaket.",
+      "Hvordan viser du at beskjeden er forstått?\nForklar med egne ord hvor du skal, og hva du gjør dersom gangveien er stengt. Da kan arbeidslederen oppdage en misforståelse."
+    ],
+    "example": "En ny medarbeider får en beskjed på et språk hun ikke forstår. Hun ser at kollegaene starter. Hva må avklares?\n\nDen nyansatte ber om å få se ruten. Deretter peker hun ut riktig hall, gjentar oppgaven og sier hvem hun kontakter dersom døren er stengt."
+  },
+  {
+    "slug": "no-hms-for-ledere",
+    "locale": "nb",
+    "lessons": [
+      [
+        1,
+        "Hvem har ansvaret?"
+      ],
+      [
+        1,
+        "Arbeidsgivers egen HMS-opplæring"
+      ],
+      [
+        1,
+        "Verneombud og lederens beslutninger"
+      ],
+      [
+        2,
+        "HMS-mål som kan styre arbeidet"
+      ],
+      [
+        2,
+        "Ansvar, myndighet og ressurser"
+      ],
+      [
+        3,
+        "Fra risikokartlegging til handlingsplan"
+      ],
+      [
+        3,
+        "Tiltak ved kilden og kontroll av barrierer"
+      ],
+      [
+        3,
+        "Endringsstyring før ny drift"
+      ],
+      [
+        4,
+        "Kompetansematrise og reell opplæring"
+      ],
+      [
+        4,
+        "Forståelig sikkerhetskommunikasjon"
+      ],
+      [
+        4,
+        "Medvirkning som faktisk påvirker beslutninger"
+      ],
+      [
+        5,
+        "Ergonomi: planlegg belastningen, ikke bare løftet"
+      ],
+      [
+        5,
+        "Støy: fra kilde til dokumentert kontroll"
+      ],
+      [
+        5,
+        "Kjemisk eksponering: produkt og arbeidsprosess"
+      ],
+      [
+        6,
+        "Arbeidsmengde, tidspress og uklare krav"
+      ],
+      [
+        6,
+        "Trygg rapportering ved trakassering og konflikter"
+      ],
+      [
+        6,
+        "Vold og trusler: forebygging og oppfølging"
+      ],
+      [
+        6,
+        "Arbeidstid, tretthet og forsvarlig drift"
+      ],
+      [
+        7,
+        "Ulykker: varsling, registrering og første beslutninger"
+      ],
+      [
+        7,
+        "Nestenulykker og årsaksanalyse"
+      ],
+      [
+        7,
+        "Beredskap og øvelser som virker"
+      ],
+      [
+        7,
+        "Lukk avvik med bevis for effekt"
+      ],
+      [
+        7,
+        "Samordning mellom virksomheter"
+      ],
+      [
+        8,
+        "Bruk bedriftshelsetjenesten forebyggende"
+      ],
+      [
+        8,
+        "Gjennomgå internkontrollen med stikkprøver"
+      ],
+      [
+        8,
+        "Prioriter en handlingsplan med reelle ressurser"
+      ],
+      [
+        8,
+        "AMU som beslutningsarena"
+      ],
+      [
+        8,
+        "Tilrettelegging og inkluderende arbeid"
+      ],
+      [
+        8,
+        "Styringsinformasjon uten falsk trygghet"
+      ],
+      [
+        8,
+        "Avsluttende virksomhetscase: fra ansvar til kontroll"
+      ]
+    ],
+    "concepts": [
+      "Hva står HMS for?\nHMS betyr helse, miljø og sikkerhet. Dette er et felles navn på tre områder virksomheten arbeider med. Kurset handler om oppgavene til den som organiserer andres arbeid.",
+      "Hva ser lederen?\nLaget skal ta inn en levering. Tegningen viser fri passasje. Den som åpner bygget, ser paller i gangveien. Skill planen fra det dere vet om stedet i dag.",
+      "Hvem tar beslutningen?\nÉn person kan melde problemet, en annen finne en ny rute og en tredje kontrollere den før leveransen. Avklar hvem som har tid og myndighet til å handle. Arbeidsgiveren har ansvaret for å organisere arbeidet forsvarlig."
+    ],
+    "example": "En fiktiv montasjeleder finner en åpen dekkekant før levering. Kunden ønsker oppstart straks.\n\nLederen utsetter delen av leveransen ved kanten, utpeker en person til å få sikringen på plass og avtaler hvem som skal kontrollere den før ny leveringstid fastsettes."
+  },
+  {
+    "slug": "no-internkontroll",
+    "locale": "nb",
+    "lessons": [
+      [
+        1,
+        "Internkontroll skal virke, ikke bare ligge i en mappe"
+      ],
+      [
+        1,
+        "Systemgrense i liten bedrift"
+      ],
+      [
+        1,
+        "Regelverksoversikt"
+      ],
+      [
+        2,
+        "Oppgave- og kompetansematrise"
+      ],
+      [
+        2,
+        "Rutineendring på flere språk"
+      ],
+      [
+        2,
+        "Medvirkning før beslutning"
+      ],
+      [
+        2,
+        "Bestilling til BHT"
+      ],
+      [
+        3,
+        "Etterprøvbart mål"
+      ],
+      [
+        3,
+        "Ansvar og ressurser"
+      ],
+      [
+        3,
+        "Tiltaksbudsjett"
+      ],
+      [
+        3,
+        "Indikatorer uten meldepress"
+      ],
+      [
+        4,
+        "Hvem er eksponert?"
+      ],
+      [
+        4,
+        "Usikkerhet i matrisen"
+      ],
+      [
+        4,
+        "Handlingsplan med bevis"
+      ],
+      [
+        4,
+        "Ny vurdering etter endring"
+      ],
+      [
+        5,
+        "Én gjeldende versjon"
+      ],
+      [
+        5,
+        "Avgrens en rutine"
+      ],
+      [
+        5,
+        "Dokumentere gjennomføring"
+      ],
+      [
+        5,
+        "Tilgang på nattskift"
+      ],
+      [
+        6,
+        "Registrere avvik"
+      ],
+      [
+        6,
+        "Gjentatte avvik"
+      ],
+      [
+        6,
+        "Retting og forebygging"
+      ],
+      [
+        6,
+        "Når avvik må gjenåpnes"
+      ],
+      [
+        7,
+        "Felles område for to virksomheter"
+      ],
+      [
+        7,
+        "Samtidig arbeid i tidsplan"
+      ],
+      [
+        7,
+        "Utvalg til revisjon"
+      ],
+      [
+        7,
+        "Spor fra krav til praksis"
+      ],
+      [
+        8,
+        "Ledelsens gjennomgang"
+      ],
+      [
+        8,
+        "Plan for neste periode"
+      ],
+      [
+        8,
+        "Helhetlig gjennomgang av lager"
+      ]
+    ],
+    "concepts": [
+      "Hva er internkontroll?\nHer betyr internkontroll måten virksomheten oppdager et problem, avtaler en forbedring og undersøker virkningen. Start med en enkel feil: lampen over døren virker ikke.",
+      "Hva skriver vi ned?\n«Mørkt i hallen» kan gjelde mange steder. «Lampen over vareporten lyser ikke på kveldsskiftet» angir sted og forhold. Mottakeren vet hvor undersøkelsen bør begynne.",
+      "Hvordan ser vi virkningen?\nElektrikeren skifter lampen. På neste kveldsskift sjekker noen lyset i passasjen. Før inn hvem som så resultatet og når."
+    ],
+    "example": "Et lite montasjefirma har mange HMS-filer, men ingen vet hvem som følger opp avvik. Et avvik gjentar seg på tre prosjekter. Hvordan kan systemet forbedres?\n\nLederen fordeler én melding til en navngitt ansvarlig. Etter utbedringen kontrollerer en ansatt på samme skift virkningen. Ved en ny feil kan laget finne registreringen og sammenligne forholdene."
+  },
+  {
+    "slug": "no-lift-teori",
+    "locale": "nb",
+    "lessons": [
+      [
+        1,
+        "Hva betyr dokumentert liftopplæring?"
+      ],
+      [
+        1,
+        "Arbeidsgiverens beslutning før oppstart"
+      ],
+      [
+        1,
+        "Fra teori til dokumentert opplæring"
+      ],
+      [
+        2,
+        "Gruppe A og B: plattformens bevegelse"
+      ],
+      [
+        2,
+        "Type 1, 2 og 3: forflytning"
+      ],
+      [
+        2,
+        "Velge personløfter etter arbeidsoppgaven"
+      ],
+      [
+        3,
+        "Bruksanvisning og maskinidentitet"
+      ],
+      [
+        3,
+        "Nyttelast og lastfordeling"
+      ],
+      [
+        3,
+        "Vind og seilflate"
+      ],
+      [
+        4,
+        "Bæreevne og skjulte hulrom"
+      ],
+      [
+        4,
+        "Arbeidsområde og samtidige operasjoner"
+      ],
+      [
+        5,
+        "Kontrollhistorikk og sakkyndig attest"
+      ],
+      [
+        5,
+        "Visuell kontroll og tegn på skade"
+      ],
+      [
+        5,
+        "Funksjonskontroll og sikkerhetssystemer"
+      ],
+      [
+        5,
+        "Avvik, sperring og frigivelse etter feil"
+      ],
+      [
+        6,
+        "Fallforebygging: rekkverk og personlig sikring"
+      ],
+      [
+        6,
+        "Ferdsel under kurven"
+      ],
+      [
+        6,
+        "Rekkevidde og arbeidsstilling"
+      ],
+      [
+        6,
+        "Blindsone ved porten"
+      ],
+      [
+        7,
+        "Hvem er ved bakkebetjeningen?"
+      ],
+      [
+        7,
+        "Bortfall av samband"
+      ],
+      [
+        7,
+        "Nødinstruks for riktig maskin"
+      ],
+      [
+        7,
+        "Tilkomst for hjelp"
+      ],
+      [
+        7,
+        "Feil under arbeidet"
+      ],
+      [
+        7,
+        "Evaluering av redningsøvelse"
+      ],
+      [
+        8,
+        "Hva dokumenterer instruktøren?"
+      ],
+      [
+        8,
+        "Modellbytte etter opplæring"
+      ],
+      [
+        8,
+        "Overlevering til neste skift"
+      ],
+      [
+        8,
+        "Beslutningsgrunnlag før tildeling"
+      ],
+      [
+        8,
+        "Samlet oppstartsbeslutning"
+      ]
+    ],
+    "concepts": [
+      "Hva mener vi med lift?\nI dette kurset betyr lift en personløfter som fører personer til arbeidsstedet. På bildet er plattformen senket. Finn delen personen står på, og delen som står på underlaget.",
+      "Hvorfor betyr modellen noe?\nTo personløftere kan se like ut på avstand og ha forskjellige bruksområder. Finn ut hvilken maskin spørsmålet gjelder før du leter etter svaret i bruksanvisningen.",
+      "Hva lærer du i teorien?\nTeorien hjelper deg å kjenne igjen utstyret, stille spørsmål om stedet og lese dokumentasjon. Betjening må øves med en kompetent person. Arbeidsgiveren avklarer opplæringsbehovet for det aktuelle utstyret. Den første oppgaven løses med dokumenter."
+    ],
+    "example": "En person har brukt en sakselift tidligere, men møter en annen liftmodell på en ny byggeplass. Avgjør hvilke opplysninger og opplæring arbeidsgiver må kontrollere før bruk.\n\nDen som organiserer oppgaven leser maskinens merking, finner riktig bruksanvisning og sammenholder tidligere opplæring med oppgaven på stedet. Mangler avklares før bruk."
+  },
+  {
+    "slug": "no-sja-risikovurdering",
+    "locale": "nb",
+    "lessons": [
+      [
+        1,
+        "Forstå hensikten med SJA"
+      ],
+      [
+        1,
+        "Fare, hendelse, konsekvens og risiko"
+      ],
+      [
+        1,
+        "SJA og virksomhetens risikovurdering"
+      ],
+      [
+        2,
+        "Avgrens jobben før analysen"
+      ],
+      [
+        2,
+        "Deltakere, språk og reell medvirkning"
+      ],
+      [
+        3,
+        "Kartlegg eksponering – også utenfor laget"
+      ],
+      [
+        3,
+        "Systematisk kartlegging av akutte farer"
+      ],
+      [
+        3,
+        "Langvarig eksponering og skjulte helsefarer"
+      ],
+      [
+        4,
+        "Sannsynlighet: vurder hyppighet og forutsetninger"
+      ],
+      [
+        4,
+        "Konsekvens: fra mindre skade til varig helsetap"
+      ],
+      [
+        4,
+        "Risikomatrise, usikkerhet og beslutninger"
+      ],
+      [
+        5,
+        "Tiltakshierarkiet"
+      ],
+      [
+        5,
+        "Barrierer og felles svikt"
+      ],
+      [
+        5,
+        "Handlingsplan og ansvar"
+      ],
+      [
+        5,
+        "Kontroll av virkning"
+      ],
+      [
+        6,
+        "Restrisiko og usikkerhet"
+      ],
+      [
+        6,
+        "Oppstartsvilkår og holdpunkter"
+      ],
+      [
+        6,
+        "Forståelseskontroll i oppstartsbrief"
+      ],
+      [
+        6,
+        "Beredskap før oppstart"
+      ],
+      [
+        6,
+        "SJA, instrukser og arbeidstillatelse"
+      ],
+      [
+        7,
+        "Endringer som utløser ny vurdering"
+      ],
+      [
+        7,
+        "Stans, meldeplikt og verneombudets rolle"
+      ],
+      [
+        7,
+        "Avvik og nestenulykker som læring"
+      ],
+      [
+        7,
+        "Samtidige aktiviteter og samordning"
+      ],
+      [
+        7,
+        "Skiftbytte og versjonskontroll"
+      ],
+      [
+        8,
+        "Case: logistikk i et lager"
+      ],
+      [
+        8,
+        "Case: organisatorisk og psykososial risiko"
+      ],
+      [
+        8,
+        "Case: planlagt vedlikehold"
+      ],
+      [
+        8,
+        "Kvalitetskontroll av en ferdig SJA"
+      ],
+      [
+        8,
+        "Avsluttende praktisk prøve – skriv din egen SJA"
+      ]
+    ],
+    "concepts": [
+      "Hva betyr SJA?\nSJA står for sikker jobb-analyse. Laget går gjennom én konkret jobb før den starter. Tenk på en levering som er på vei til porten. Det første spørsmålet er enkelt: Hva skal faktisk skje akkurat her?",
+      "Hvem bruker samme rute?\nSjåføren ser losseplassen. En renholder går ut gjennom den samme porten etter morgenskiftet. Først når begge beskriver veien sin, blir krysningspunktet synlig. Pek på krysset på bildet. Hva ser du selv, og hva må du spørre de ansatte om?",
+      "Hvordan sjekker vi avtalen?\nLaget avtaler at gående passerer før leveransen. Nå trenger de en konkret kontroll: Hvem ved porten kan bekrefte at passasjen er fri? Skriv hvem som sjekker og når. Neste leksjon skiller mellom fare, hendelse og konsekvens."
+    ],
+    "example": "Klokka sju kommer lastebilen til porten samtidig som renholderen går mot garderoben. Laget avtaler at gående passerer før innkjøringen. Varemottakeren venter på bekreftelse fra porten. Når et nytt lag kommer fra parkeringsplassen, avventer mottakeren til det er avklart om de kjenner den avtalte ruten."
+  },
+  {
+    "slug": "no-stillas-stiger-bruker",
+    "locale": "nb",
+    "lessons": [
+      [
+        1,
+        "Bruker er ikke montør"
+      ],
+      [
+        1,
+        "Opplæring i dette stillaset"
+      ],
+      [
+        1,
+        "Hvem kan endre konstruksjonen?"
+      ],
+      [
+        2,
+        "Adkomst til riktig nivå"
+      ],
+      [
+        2,
+        "Luke i plattform"
+      ],
+      [
+        2,
+        "Materialer blokkerer trappen"
+      ],
+      [
+        2,
+        "Forskjøvet plattformdel"
+      ],
+      [
+        3,
+        "Hva viser skiltet?"
+      ],
+      [
+        3,
+        "Rapport og faktisk oppstilling"
+      ],
+      [
+        3,
+        "Skilt med bruksforbud"
+      ],
+      [
+        4,
+        "Konsentrert last"
+      ],
+      [
+        4,
+        "To leveranser til samme felt"
+      ],
+      [
+        4,
+        "Mottakspunkt for materiell"
+      ],
+      [
+        4,
+        "Lagring og ferdsel"
+      ],
+      [
+        5,
+        "Manglende fotlist"
+      ],
+      [
+        5,
+        "Åpning mot fasade"
+      ],
+      [
+        5,
+        "Småverktøy over inngang"
+      ],
+      [
+        5,
+        "Åpen port etter lossing"
+      ],
+      [
+        6,
+        "Stige eller annen arbeidsplass?"
+      ],
+      [
+        6,
+        "Kontroll av stigen"
+      ],
+      [
+        6,
+        "Oppstilling ved dør"
+      ],
+      [
+        6,
+        "Transport av verktøy"
+      ],
+      [
+        7,
+        "Etter uvær"
+      ],
+      [
+        7,
+        "Setning ved fot"
+      ],
+      [
+        7,
+        "Påkjørsel"
+      ],
+      [
+        7,
+        "Overlevering etter ombygging"
+      ],
+      [
+        8,
+        "Introduksjon for nytt lag"
+      ],
+      [
+        8,
+        "Runde med brukeren"
+      ],
+      [
+        8,
+        "Avvik med bekreftet lukking"
+      ],
+      [
+        8,
+        "Overtakelse etter endringer"
+      ]
+    ],
+    "concepts": [
+      "Hva er stillas og stige?\nEt stillas gir en plattform å stå og arbeide på. En stige har trinn. Valg av utstyr avhenger av oppgaven og stedet. Dette kurset handler om den som skal bruke utstyret.",
+      "Hvor er arbeidsstedet ditt?\nPek fra bakken på plattformen, planlagt adkomst og arbeidsstedet. Ved det aktuelle stillaset kan instruktøren vise adkomsten, begrensningene og informasjonen til brukerne.",
+      "Når melder du en endring?\nEtter pausen ser du en åpning i rekkverket. Oppgi nivå og side til den ansvarlige. Brukeren melder fra og lar det utsatte området stå ubrukt. Endringer i konstruksjonen krever riktig kompetanse."
+    ],
+    "example": "En håndverker finner en åpning i rekkverket og ønsker å flytte en del for å få materialer inn. Hva bør skje før arbeidet fortsetter?\n\nArbeidstakeren blir ved trygg adkomst og melder hvor åpningen er. Den ansvarlige for stillaset organiserer vurderingen og formidler beslutningen til laget."
+  },
+  {
+    "slug": "no-verneombud-40",
+    "locale": "nb",
+    "lessons": [
+      [
+        1,
+        "Verneombudets rolle og grenser"
+      ],
+      [
+        1,
+        "Verneområder og valg"
+      ],
+      [
+        1,
+        "Tid og arbeidsvilkår for vervet"
+      ],
+      [
+        1,
+        "Opplæring, kompetanse og dokumentasjon"
+      ],
+      [
+        2,
+        "AMU som beslutnings- og samarbeidsarena"
+      ],
+      [
+        2,
+        "Samarbeid med bedriftshelsetjenesten"
+      ],
+      [
+        3,
+        "Internkontroll som levende system"
+      ],
+      [
+        3,
+        "HMS-mål og tydelig ansvar"
+      ],
+      [
+        3,
+        "Medvirkning før beslutninger"
+      ],
+      [
+        3,
+        "Avvik fra melding til verifisert lukking"
+      ],
+      [
+        3,
+        "HMS-gjennomgang med bevis og utvalg"
+      ],
+      [
+        4,
+        "Ergonomisk belastning og arbeidsdesign"
+      ],
+      [
+        4,
+        "Støy: eksponering, måling og medvirkning"
+      ],
+      [
+        4,
+        "Vibrasjoner fra verktøy og kjøretøy"
+      ],
+      [
+        4,
+        "Kjemiske farer og stoffkartotek i praksis"
+      ],
+      [
+        4,
+        "Biologiske faktorer og uventet eksponering"
+      ],
+      [
+        5,
+        "Rolleklarhet og motstridende krav"
+      ],
+      [
+        5,
+        "Emosjonelle krav, støtte og restitusjon"
+      ],
+      [
+        5,
+        "Arbeidsmengde, tidspress og kapasitet"
+      ],
+      [
+        5,
+        "Trakassering og forsvarlig oppfølging"
+      ],
+      [
+        5,
+        "Vold, trusler og alenearbeid"
+      ],
+      [
+        6,
+        "Risikovurdering med reell medvirkning"
+      ],
+      [
+        6,
+        "Vernerunde som gir etterprøvbare funn"
+      ],
+      [
+        6,
+        "Endringskontroll og oppdatert risikovurdering"
+      ],
+      [
+        7,
+        "Stansingsrett og trygg gjenopptakelse"
+      ],
+      [
+        7,
+        "Arbeidsulykker, melding og læring"
+      ],
+      [
+        7,
+        "Varsling og vern mot gjengjeldelse"
+      ],
+      [
+        7,
+        "Tilsyn, pålegg og etterprøvbar oppfølging"
+      ],
+      [
+        8,
+        "AMUs årsrapport og forbedringsprogram"
+      ],
+      [
+        8,
+        "Integrert arbeidsplassprosjekt: fra signal til forbedring"
+      ]
+    ],
+    "concepts": [
+      "Hva er et verneombud?\nVerneombudet, ofte kalt VO, er arbeidstakernes valgte representant i arbeidsmiljøsaker. Hvis flere på et skift beskriver vedvarende tidspress, kan verneombudet hjelpe dem med å ta det opp.",
+      "Hva er AMU?\nAMU står for arbeidsmiljøutvalg. Her deltar representanter fra arbeidsgiver- og arbeidstakersiden. Et mønster på tvers av avdelinger er en annen sak enn en hendelse som krever handling på stedet nå.",
+      "Hvem tar saken videre?\nStart med en observasjon. Når to skift bruker en sperret gangvei, kan verneombudet samle opplysninger. Arbeidsgiveren organiserer løsningen. Senere møter du også BHT, bedriftshelsetjenesten, som bistår med arbeidshelsefaglig kompetanse."
+    ],
+    "example": "Fiktiv virksomhet: et lager har nattarbeid, innleide arbeidstakere og gjentatte nestenulykker. En ansatt spør VO om lønn, en annen melder om farlige transportveier, og lederen vil ha VO til å signere at alt er trygt.\n\nVerneombudet innhenter hver sin beskrivelse fra nattskiftet og leverandøren. Lederen får et konkret krysningspunkt å undersøke. Lønnsspørsmålet tar arbeidstakeren opp med rett kontakt eller fagforeningen."
+  },
+  {
+    "slug": "no-fallsikring-teori",
+    "locale": "pl",
+    "lessons": [
+      [
+        1,
+        "Zapobiegaj upadkom przed wyborem szelek"
+      ],
+      [
+        1,
+        "Droga do stanowiska"
+      ],
+      [
+        1,
+        "Kto znajduje się poniżej?"
+      ],
+      [
+        2,
+        "Montaż na ziemi"
+      ],
+      [
+        2,
+        "Przerwa w barierce"
+      ],
+      [
+        2,
+        "Świetlik pod śniegiem"
+      ],
+      [
+        2,
+        "Odbiór osłony otworu"
+      ],
+      [
+        3,
+        "Ograniczenie dojścia do krawędzi"
+      ],
+      [
+        3,
+        "Powstrzymanie upadku"
+      ],
+      [
+        3,
+        "Przejście między strefami"
+      ],
+      [
+        4,
+        "Dobór zestawu według instrukcji"
+      ],
+      [
+        4,
+        "Dobór instrukcji do wyrobu"
+      ],
+      [
+        4,
+        "Dopasowanie do użytkownika"
+      ],
+      [
+        5,
+        "Nieczytelna etykieta"
+      ],
+      [
+        5,
+        "Ślad uszkodzenia taśmy"
+      ],
+      [
+        5,
+        "Brak historii kontroli"
+      ],
+      [
+        5,
+        "Sprzęt po zdarzeniu"
+      ],
+      [
+        5,
+        "Historia przechowywania"
+      ],
+      [
+        6,
+        "Punkt przypięcia bez dokumentacji"
+      ],
+      [
+        6,
+        "Potrzebna wolna przestrzeń"
+      ],
+      [
+        6,
+        "Efekt wahadła"
+      ],
+      [
+        6,
+        "Zmiana krawędzi"
+      ],
+      [
+        7,
+        "Plan ratowania przed rozpoczęciem"
+      ],
+      [
+        7,
+        "Zmiana obsady ratunkowej"
+      ],
+      [
+        7,
+        "Wezwanie pomocy z właściwej strony"
+      ],
+      [
+        7,
+        "Ćwiczenie bez narażania ludzi"
+      ],
+      [
+        7,
+        "Wnioski po zdarzeniu"
+      ],
+      [
+        8,
+        "Program praktyki pod nadzorem"
+      ],
+      [
+        8,
+        "Przegląd decyzji dla dachu"
+      ],
+      [
+        8,
+        "Przekazanie stanowiska z otwartymi kwestiami"
+      ]
+    ],
+    "concepts": [
+      "Co oznacza fallsikring?\nPo norwesku fall to upadek, a sikring to zabezpieczenie. Fallsikring oznacza ochronę przed upadkiem. Wyobraź sobie pracę przy otworze w podłodze. Pierwsze pytanie dotyczy samego miejsca: gdzie człowiek mógłby stracić podparcie?",
+      "Co zmienia miejsce pracy?\nDetal da się czasem przygotować na stole na parterze. Jeżeli w tej części zadania nikt już nie zbliża się do otworu, znika jedna sytuacja narażenia. Ustal, które czynności rzeczywiście można tak przenieść.",
+      "Kogo chroni zabezpieczenie?\nBarierka osłania osoby poruszające się wzdłuż krawędzi. Szelki nosi konkretna osoba i stanowią tylko część systemu. W dalszej części poznasz różnicę między rozwiązaniem zbiorowym i indywidualnym. Zastosowanie sprzętu dla konkretnej pracy ćwiczysz z kompetentnym prowadzącym."
+    ],
+    "example": "Monter ma pracować przy krawędzi stropu bez barierek. Porównaj zmianę sposobu wykonania, ochronę zbiorową i sprzęt indywidualny przed rozpoczęciem.\n\nEkipa odkłada pracę przy niezabezpieczonym otworze. Przygotowanie detalu przenosi na stół na parterze. Osobno planuje pozostałe czynności i potrzebne zabezpieczenie z osobą kompetentną."
+  },
+  {
+    "slug": "no-grunnleggende-hms",
+    "locale": "pl",
+    "lessons": [
+      [
+        1,
+        "HMS pierwszego dnia pracy"
+      ],
+      [
+        1,
+        "Zagrożenie, zdarzenie, skutek"
+      ],
+      [
+        1,
+        "HMS na zmianie roboczej"
+      ],
+      [
+        2,
+        "Kto odpowiada za co?"
+      ],
+      [
+        2,
+        "Powtórz instrukcję własnymi słowami"
+      ],
+      [
+        2,
+        "Przerwanie niebezpiecznej pracy"
+      ],
+      [
+        2,
+        "Jak przekazać uwagę zespołu"
+      ],
+      [
+        3,
+        "Nowe stanowisko"
+      ],
+      [
+        3,
+        "Ruch pieszych na hali"
+      ],
+      [
+        3,
+        "Punkt zbiórki i wejście dla pomocy"
+      ],
+      [
+        3,
+        "Zadanie spoza instruktażu"
+      ],
+      [
+        4,
+        "Źródło zagrożenia a ŚOI"
+      ],
+      [
+        4,
+        "Uszkodzone wyposażenie"
+      ],
+      [
+        4,
+        "Porządek i przejścia"
+      ],
+      [
+        4,
+        "Przekazanie porządku zmiennikowi"
+      ],
+      [
+        5,
+        "Powtarzalne przenoszenie"
+      ],
+      [
+        5,
+        "Hałas przenosi się dalej"
+      ],
+      [
+        5,
+        "Pył z sąsiedniego stanowiska"
+      ],
+      [
+        5,
+        "Drgania i czas użycia"
+      ],
+      [
+        6,
+        "Sprzeczne polecenia"
+      ],
+      [
+        6,
+        "Presja czasu przy końcu zmiany"
+      ],
+      [
+        6,
+        "Reakcja na poniżanie"
+      ],
+      [
+        6,
+        "Wsparcie po trudnej rozmowie"
+      ],
+      [
+        7,
+        "Zdarzenie bez urazu"
+      ],
+      [
+        7,
+        "Kogo zawiadomić po wypadku?"
+      ],
+      [
+        7,
+        "Wyjście zastępcze"
+      ],
+      [
+        7,
+        "Zgłoszenie a odwet"
+      ],
+      [
+        8,
+        "Dostawa na skrzyżowaniu tras"
+      ],
+      [
+        8,
+        "Czy poprawka działa?"
+      ],
+      [
+        8,
+        "Pierwszy dzień zmiennika"
+      ]
+    ],
+    "concepts": [
+      "Co oznacza HMS?\nHMS to helse, miljø og sikkerhet, czyli zdrowie, środowisko i bezpieczeństwo. Zacznij od własnego stanowiska. Gdy wchodzisz pierwszy raz do hali, potrzebujesz wiedzieć, którędy dojść do miejsca pracy i kogo zapytać o drogę.",
+      "Co mam zrobić jako pierwsze?\nNowa osoba słyszy polecenie „zanieś to do warsztatu”. Są jednak dwie hale. Prośba o wskazanie właściwego wejścia wyjaśnia zadanie, zanim ktoś ruszy w stronę dostaw.",
+      "Jak potwierdzić zrozumienie?\nPowiedz własnymi słowami, dokąd idziesz i co zrobisz, jeśli przejście jest zamknięte. Przełożony może wtedy wychwycić różnicę w rozumieniu zadania."
+    ],
+    "example": "Nowa pracownica otrzymuje polecenie w niezrozumiałym języku. Widzi, że pozostali zaczynają pracę. Co trzeba wyjaśnić?\n\nNowa pracownica prosi o pokazanie trasy. Następnie wskazuje właściwą halę, powtarza polecenie i wskazuje osobę, do której wróci, jeśli drzwi będą zamknięte."
+  },
+  {
+    "slug": "no-hms-for-ledere",
+    "locale": "pl",
+    "lessons": [
+      [
+        1,
+        "Kto ponosi odpowiedzialność?"
+      ],
+      [
+        1,
+        "Własne szkolenie HMS pracodawcy"
+      ],
+      [
+        1,
+        "Verneombud i decyzje kierownika"
+      ],
+      [
+        2,
+        "Cele HMS sterujące działaniem"
+      ],
+      [
+        2,
+        "Odpowiedzialność, uprawnienia i zasoby"
+      ],
+      [
+        3,
+        "Od rozpoznania ryzyka do planu działań"
+      ],
+      [
+        3,
+        "Środki u źródła i sprawdzanie barier"
+      ],
+      [
+        3,
+        "Zarządzanie zmianą przed uruchomieniem"
+      ],
+      [
+        4,
+        "Macierz kompetencji i rzeczywiste szkolenie"
+      ],
+      [
+        4,
+        "Zrozumiała komunikacja bezpieczeństwa"
+      ],
+      [
+        4,
+        "Udział pracowników wpływający na decyzje"
+      ],
+      [
+        5,
+        "Ergonomia: planowanie obciążenia, nie tylko podnoszenia"
+      ],
+      [
+        5,
+        "Hałas: od źródła do udokumentowanej kontroli"
+      ],
+      [
+        5,
+        "Narażenie chemiczne: produkt i proces pracy"
+      ],
+      [
+        6,
+        "Obciążenie pracą, presja czasu i sprzeczne wymagania"
+      ],
+      [
+        6,
+        "Bezpieczne zgłaszanie nękania i konfliktów"
+      ],
+      [
+        6,
+        "Przemoc i groźby: profilaktyka i reakcja"
+      ],
+      [
+        6,
+        "Czas pracy, zmęczenie i bezpieczna organizacja"
+      ],
+      [
+        7,
+        "Wypadki: zgłaszanie, rejestracja i pierwsze decyzje"
+      ],
+      [
+        7,
+        "Zdarzenia potencjalnie wypadkowe i analiza przyczyn"
+      ],
+      [
+        7,
+        "Gotowość awaryjna i skuteczne ćwiczenia"
+      ],
+      [
+        7,
+        "Zamykanie niezgodności na podstawie skuteczności"
+      ],
+      [
+        7,
+        "Koordynacja HMS pomiędzy firmami"
+      ],
+      [
+        8,
+        "Profilaktyczna współpraca z BHT"
+      ],
+      [
+        8,
+        "Przegląd kontroli wewnętrznej poprzez próbki"
+      ],
+      [
+        8,
+        "Priorytety planu działań i realne zasoby"
+      ],
+      [
+        8,
+        "AMU jako miejsce podejmowania decyzji"
+      ],
+      [
+        8,
+        "Dostosowanie pracy i integracja zawodowa"
+      ],
+      [
+        8,
+        "Wskaźniki bez fałszywego poczucia bezpieczeństwa"
+      ],
+      [
+        8,
+        "Studium końcowe firmy: od odpowiedzialności do kontroli"
+      ]
+    ],
+    "concepts": [
+      "Co znaczy HMS?\nHelse to zdrowie, miljø to środowisko, a sikkerhet to bezpieczeństwo. HMS to wspólna norweska nazwa pracy firmy w tych trzech obszarach. Kurs jest dla osoby, która organizuje pracę innych.",
+      "Co widzi kierownik?\nRano ekipa ma przenieść dostawę do środka. Na planie przejście jest wolne. Osoba otwierająca budynek widzi w nim palety. Zanim przydzielisz ludzi, oddziel plan od tego, co wiadomo o miejscu dziś.",
+      "Kto podejmuje decyzję?\nJedna osoba może zgłosić problem, druga zorganizować zmianę trasy, a trzecia sprawdzić efekt przed dostawą. Ustal, kto ma do tego czas i możliwość działania. Pracodawca odpowiada za organizację bezpiecznej pracy."
+    ],
+    "example": "W fikcyjnym projekcie montażowym przed dostawą brakuje zabezpieczenia krawędzi stropu. Klient chce natychmiastowego startu.\n\nKierownik wstrzymuje część dostawy przy krawędzi, wyznacza osobę do organizacji zabezpieczenia i ustala, kto sprawdzi je na miejscu przed ustaleniem nowej godziny."
+  },
+  {
+    "slug": "no-internkontroll",
+    "locale": "pl",
+    "lessons": [
+      [
+        1,
+        "Internkontroll ma działać, a nie leżeć w segregatorze"
+      ],
+      [
+        1,
+        "Zakres systemu w małej firmie"
+      ],
+      [
+        1,
+        "Rejestr wymagań"
+      ],
+      [
+        2,
+        "Macierz zadań i kompetencji"
+      ],
+      [
+        2,
+        "Zmiana procedury w kilku językach"
+      ],
+      [
+        2,
+        "Konsultacja przed decyzją"
+      ],
+      [
+        2,
+        "Zakres wsparcia BHT"
+      ],
+      [
+        3,
+        "Cel możliwy do sprawdzenia"
+      ],
+      [
+        3,
+        "Odpowiedzialność i zasoby"
+      ],
+      [
+        3,
+        "Budżet działań"
+      ],
+      [
+        3,
+        "Wskaźniki bez presji na milczenie"
+      ],
+      [
+        4,
+        "Identyfikacja osób narażonych"
+      ],
+      [
+        4,
+        "Niepewność w macierzy"
+      ],
+      [
+        4,
+        "Plan działań z dowodem"
+      ],
+      [
+        4,
+        "Ponowna ocena po zmianie"
+      ],
+      [
+        5,
+        "Jedna obowiązująca wersja"
+      ],
+      [
+        5,
+        "Zakres krótkiej procedury"
+      ],
+      [
+        5,
+        "Dowód wykonania"
+      ],
+      [
+        5,
+        "Dostępność na nocnej zmianie"
+      ],
+      [
+        6,
+        "Rejestracja niezgodności"
+      ],
+      [
+        6,
+        "Przyczyna powtarzających się zdarzeń"
+      ],
+      [
+        6,
+        "Korekta a zapobieganie"
+      ],
+      [
+        6,
+        "Kiedy ponownie otworzyć sprawę"
+      ],
+      [
+        7,
+        "Wspólny obszar dwóch firm"
+      ],
+      [
+        7,
+        "Prace równoczesne w harmonogramie"
+      ],
+      [
+        7,
+        "Dobór próbki do audytu"
+      ],
+      [
+        7,
+        "Ślad od wymagania do praktyki"
+      ],
+      [
+        8,
+        "Przegląd kierownictwa"
+      ],
+      [
+        8,
+        "Plan na następny okres"
+      ],
+      [
+        8,
+        "Audyt zakładu od początku do końca"
+      ]
+    ],
+    "concepts": [
+      "Co to jest internkontroll?\nInternkontroll oznacza kontrolę wewnętrzną. W tym kursie chodzi o to, jak firma na co dzień zauważa problem, umawia się na poprawę i sprawdza jej efekt. Zacznij od zwykłej usterki: lampa nad drzwiami przestała działać.",
+      "Co zapisujemy?\nZgłoszenie „ciemno w hali” obejmuje wiele miejsc. Opis „lampa nad drzwiami dostaw nie świeci podczas wieczornej zmiany” wskazuje miejsce i warunki. Osoba przyjmująca zgłoszenie wie, gdzie zacząć.",
+      "Po czym poznać efekt?\nElektryk wymienia lampę. Podczas następnej wieczornej zmiany ktoś na miejscu sprawdza oświetlenie przejścia. Wtedy do rejestru można dopisać, kto widział rezultat i kiedy."
+    ],
+    "example": "Mała firma montażowa ma liczne pliki HMS, ale nikt nie wie, kto zamyka zgłoszenia. Ten sam problem wystąpił na trzech budowach. Jak poprawić system?\n\nKierownik przypisuje jedno zgłoszenie konkretnej osobie. Po naprawie pracownik na tej samej zmianie sprawdza rezultat. Przy kolejnej awarii zespół może odnaleźć zapis i porównać warunki."
+  },
+  {
+    "slug": "no-lift-teori",
+    "locale": "pl",
+    "lessons": [
+      [
+        1,
+        "Co oznacza udokumentowane szkolenie na lift?"
+      ],
+      [
+        1,
+        "Decyzja pracodawcy przed rozpoczęciem"
+      ],
+      [
+        1,
+        "Od teorii do udokumentowanego szkolenia"
+      ],
+      [
+        2,
+        "Grupa A i B: ruch platformy"
+      ],
+      [
+        2,
+        "Typ 1, 2 i 3: przemieszczanie"
+      ],
+      [
+        2,
+        "Dobór podestu do zadania"
+      ],
+      [
+        3,
+        "Instrukcja i identyfikacja maszyny"
+      ],
+      [
+        3,
+        "Udźwig i rozkład obciążenia"
+      ],
+      [
+        3,
+        "Wiatr i powierzchnia naporu"
+      ],
+      [
+        4,
+        "Nośność i ukryte pustki"
+      ],
+      [
+        4,
+        "Strefa pracy i równoczesne operacje"
+      ],
+      [
+        5,
+        "Historia kontroli i protokół jednostki uprawnionej"
+      ],
+      [
+        5,
+        "Oględziny i oznaki uszkodzenia"
+      ],
+      [
+        5,
+        "Kontrola funkcjonalna i systemy bezpieczeństwa"
+      ],
+      [
+        5,
+        "Niezgodności, wycofanie i przywrócenie do użycia"
+      ],
+      [
+        6,
+        "Zapobieganie upadkom: poręcze i zabezpieczenie osobiste"
+      ],
+      [
+        6,
+        "Ruch pod koszem"
+      ],
+      [
+        6,
+        "Zasięg a pozycja ciała"
+      ],
+      [
+        6,
+        "Martwe pole przy bramie"
+      ],
+      [
+        7,
+        "Kto jest przy sterowaniu naziemnym?"
+      ],
+      [
+        7,
+        "Utrata łączności"
+      ],
+      [
+        7,
+        "Instrukcja awaryjna konkretnej maszyny"
+      ],
+      [
+        7,
+        "Dojazd pomocy"
+      ],
+      [
+        7,
+        "Usterka w trakcie zadania"
+      ],
+      [
+        7,
+        "Omówienie ćwiczenia ratunkowego"
+      ],
+      [
+        8,
+        "Co wpisuje instruktor?"
+      ],
+      [
+        8,
+        "Zmiana modelu po szkoleniu"
+      ],
+      [
+        8,
+        "Przekazanie maszyny drugiej zmianie"
+      ],
+      [
+        8,
+        "Pakiet dokumentów przed przydziałem"
+      ],
+      [
+        8,
+        "Decyzja końcowa przed pracą"
+      ]
+    ],
+    "concepts": [
+      "Co w Norwegii oznacza lift?\nW tym kursie lift to personløfter, czyli podest ruchomy do podnoszenia osób do miejsca pracy. Na zdjęciu platforma jest złożona. Znajdź część, na której stoi człowiek, i część, która opiera się na podłożu.",
+      "Dlaczego liczy się model?\nDwa podesty mogą wyglądać podobnie z daleka, a różnić się dopuszczonym zastosowaniem. Zanim zaczniesz szukać odpowiedzi w instrukcji, ustal, którego urządzenia dotyczy pytanie.",
+      "Czego uczy teoria?\nTeoria pozwala nazwać urządzenie, postawić pytania o miejsce i odczytać dokumentację. Obsługę trzeba przećwiczyć z kompetentną osobą, a pracodawca ustala potrzebne szkolenie dla konkretnego sprzętu. Pierwsze zadanie wykonujesz na dokumentach."
+    ],
+    "example": "Pracownik wcześniej używał podestu nożycowego, ale na nowej budowie otrzymał inny model. Określ, co musi sprawdzić pracodawca przed dopuszczeniem do pracy.\n\nOsoba organizująca zadanie odczytuje oznaczenie maszyny, odnajduje instrukcję tego modelu i porównuje wcześniejsze szkolenie pracownika z tym, co ma wykonać na nowym miejscu. Wyjaśnia braki przed dopuszczeniem do pracy."
+  },
+  {
+    "slug": "no-sja-risikovurdering",
+    "locale": "pl",
+    "lessons": [
+      [
+        1,
+        "Po co stosujemy SJA"
+      ],
+      [
+        1,
+        "Zagrożenie, zdarzenie, skutek i ryzyko"
+      ],
+      [
+        1,
+        "SJA a ocena ryzyka przedsiębiorstwa"
+      ],
+      [
+        2,
+        "Wyznacz zakres pracy przed analizą"
+      ],
+      [
+        2,
+        "Uczestnicy, język i rzeczywisty udział"
+      ],
+      [
+        3,
+        "Identyfikuj narażenie także poza ekipą"
+      ],
+      [
+        3,
+        "Systematyczna identyfikacja zagrożeń nagłych"
+      ],
+      [
+        3,
+        "Narażenie długotrwałe i ukryte zagrożenia zdrowotne"
+      ],
+      [
+        4,
+        "Prawdopodobieństwo: częstotliwość i warunki"
+      ],
+      [
+        4,
+        "Skutki: od drobnego urazu do trwałego uszczerbku"
+      ],
+      [
+        4,
+        "Macierz ryzyka, niepewność i decyzje"
+      ],
+      [
+        5,
+        "Hierarchia środków ochrony"
+      ],
+      [
+        5,
+        "Bariery i wspólne przyczyny niesprawności"
+      ],
+      [
+        5,
+        "Plan działań i odpowiedzialność"
+      ],
+      [
+        5,
+        "Kontrola skuteczności"
+      ],
+      [
+        6,
+        "Ryzyko resztkowe i niepewność"
+      ],
+      [
+        6,
+        "Warunki rozpoczęcia i punkty wstrzymania"
+      ],
+      [
+        6,
+        "Odprawa i sprawdzanie zrozumienia"
+      ],
+      [
+        6,
+        "Gotowość awaryjna przed startem"
+      ],
+      [
+        6,
+        "SJA, instrukcje i pozwolenie na pracę"
+      ],
+      [
+        7,
+        "Zmiany wymagające ponownej oceny"
+      ],
+      [
+        7,
+        "Przerwanie pracy, zgłoszenie i rola verneombud"
+      ],
+      [
+        7,
+        "Niezgodności i zdarzenia potencjalnie wypadkowe"
+      ],
+      [
+        7,
+        "Prace równoczesne i koordynacja"
+      ],
+      [
+        7,
+        "Przekazanie zmiany i kontrola wersji"
+      ],
+      [
+        8,
+        "Studium przypadku: logistyka magazynu"
+      ],
+      [
+        8,
+        "Studium: ryzyko organizacyjne i psychospołeczne"
+      ],
+      [
+        8,
+        "Studium: planowane utrzymanie techniczne"
+      ],
+      [
+        8,
+        "Kontrola jakości gotowej SJA"
+      ],
+      [
+        8,
+        "Egzamin praktyczny – napisz własną SJA"
+      ]
+    ],
+    "concepts": [
+      "Co oznacza SJA?\nSJA to skrót od norweskiego sikker jobb-analyse. Sikker znaczy „bezpieczny”, jobb to „praca”, a analyse to „analiza”. Po polsku mówimy „analiza bezpiecznej pracy”. Pomyśl o jednej czynności, którą zespół ma za chwilę wykonać. Przed dostawą pracownicy pytają: co dokładnie ma się wydarzyć przy tej bramie?",
+      "Kto znajdzie się na trasie?\nKierowca widzi miejsce rozładunku. Z tej samej bramy po porannej zmianie wychodzi osoba sprzątająca. Dopiero gdy oboje opiszą swoją drogę, na planie pojawia się punkt przecięcia. Na zdjęciu wskaż ten punkt palcem. Co potrafisz zobaczyć, a o co musisz zapytać osoby pracujące na miejscu?",
+      "Jak sprawdzić ustalenie?\nEkipa uzgadnia, że piesi przejdą przed dostawą. Teraz potrzebuje jednego sprawdzenia. Kto przy bramie może potwierdzić, że przejście jest wolne? Zapis ma wskazywać tę osobę i moment potwierdzenia. Następna lekcja nazwie dokładniej zagrożenie, zdarzenie i skutek."
+    ],
+    "example": "O siódmej ciężarówka przyjeżdża pod bramę, a osoba sprzątająca wraca tędy do szatni. Ekipa umawia się na przejście pieszych przed wjazdem. Osoba przyjmująca dostawę czeka na potwierdzenie z bramy. Gdy pojawia się druga ekipa od parkingu, odbiór zostaje wstrzymany do ustalenia, czy jej członkowie też znają uzgodnioną trasę."
+  },
+  {
+    "slug": "no-stillas-stiger-bruker",
+    "locale": "pl",
+    "lessons": [
+      [
+        1,
+        "Użytkownik nie jest montażystą"
+      ],
+      [
+        1,
+        "Instruktaż tego rusztowania"
+      ],
+      [
+        1,
+        "Kto może zmienić konstrukcję?"
+      ],
+      [
+        2,
+        "Wejście na właściwy poziom"
+      ],
+      [
+        2,
+        "Klapa w pomoście"
+      ],
+      [
+        2,
+        "Materiały blokują schody"
+      ],
+      [
+        2,
+        "Pomost z przesuniętą deską"
+      ],
+      [
+        3,
+        "Co czytać z tabliczki?"
+      ],
+      [
+        3,
+        "Raport a rzeczywisty układ"
+      ],
+      [
+        3,
+        "Znak zakazu użytkowania"
+      ],
+      [
+        4,
+        "Ładunek skupiony"
+      ],
+      [
+        4,
+        "Dwie dostawy na ten sam pomost"
+      ],
+      [
+        4,
+        "Miejsce przekazania materiału"
+      ],
+      [
+        4,
+        "Plan składowania a dojście"
+      ],
+      [
+        5,
+        "Brak bortnicy"
+      ],
+      [
+        5,
+        "Szczelina od strony elewacji"
+      ],
+      [
+        5,
+        "Drobne narzędzia nad wejściem"
+      ],
+      [
+        5,
+        "Otwarta bramka po rozładunku"
+      ],
+      [
+        6,
+        "Drabina czy inne stanowisko?"
+      ],
+      [
+        6,
+        "Kontrola drabiny"
+      ],
+      [
+        6,
+        "Ustawienie przy drzwiach"
+      ],
+      [
+        6,
+        "Wnoszenie narzędzi"
+      ],
+      [
+        7,
+        "Po wichurze"
+      ],
+      [
+        7,
+        "Osiadanie podpory"
+      ],
+      [
+        7,
+        "Uderzenie pojazdem"
+      ],
+      [
+        7,
+        "Przekazanie po przebudowie"
+      ],
+      [
+        8,
+        "Odprawa dla nowej ekipy"
+      ],
+      [
+        8,
+        "Obchód z użytkownikiem"
+      ],
+      [
+        8,
+        "Zgłoszenie z dowodem zamknięcia"
+      ],
+      [
+        8,
+        "Przyjęcie stanowiska po zmianach"
+      ]
+    ],
+    "concepts": [
+      "Co oznaczają stillas i stige?\nStillas to rusztowanie, a stige to drabina. Rusztowanie daje powierzchnię, na której można stać i pracować. Drabina ma szczeble albo stopnie. Dobór sprzętu zależy od zadania i miejsca. Ten kurs dotyczy osoby korzystającej z wyposażenia.",
+      "Jak rozpoznać swoje stanowisko?\nPatrząc z ziemi, wskaż pomost, zaplanowane dojście i miejsce pracy. Dopiero na konkretnym rusztowaniu prowadzący może objaśnić jego drogę dostępu, ograniczenia i informacje dla użytkowników.",
+      "Kiedy zgłosić zmianę?\nPo przerwie widzisz przerwę w barierce. Opisz poziom i stronę rusztowania osobie odpowiedzialnej. Użytkownik zgłasza problem i wstrzymuje korzystanie z zagrożonego miejsca. Zmiany konstrukcji wymagają odpowiednich kompetencji."
+    ],
+    "example": "Pracownik zauważa lukę w barierce i chce przesunąć część rusztowania, aby wnieść materiały. Co należy zrobić przed kontynuacją?\n\nPracownik zostaje przy bezpiecznym dojściu i zgłasza dokładne miejsce luki. Osoba odpowiedzialna za rusztowanie organizuje ocenę i przekazuje decyzję załodze."
+  },
+  {
+    "slug": "no-verneombud-40",
+    "locale": "pl",
+    "lessons": [
+      [
+        1,
+        "Rola i granice funkcji verneombud"
+      ],
+      [
+        1,
+        "Obszary reprezentacji i wybory"
+      ],
+      [
+        1,
+        "Czas i warunki wykonywania funkcji"
+      ],
+      [
+        1,
+        "Szkolenie, kompetencje i dokumentacja"
+      ],
+      [
+        2,
+        "AMU jako miejsce współpracy i decyzji"
+      ],
+      [
+        2,
+        "Współpraca ze służbą zdrowia zawodowego BHT"
+      ],
+      [
+        3,
+        "Kontrola wewnętrzna jako żywy system"
+      ],
+      [
+        3,
+        "Cele HMS i jasna odpowiedzialność"
+      ],
+      [
+        3,
+        "Udział pracowników przed decyzją"
+      ],
+      [
+        3,
+        "Niezgodność od zgłoszenia do potwierdzonego zamknięcia"
+      ],
+      [
+        3,
+        "Przegląd HMS z doborem próbki i dowodami"
+      ],
+      [
+        4,
+        "Obciążenie ergonomiczne i projektowanie pracy"
+      ],
+      [
+        4,
+        "Hałas: narażenie, pomiary i udział pracowników"
+      ],
+      [
+        4,
+        "Drgania narzędzi i pojazdów"
+      ],
+      [
+        4,
+        "Zagrożenia chemiczne i rejestr substancji"
+      ],
+      [
+        4,
+        "Czynniki biologiczne i nieoczekiwane narażenie"
+      ],
+      [
+        5,
+        "Jasność ról i sprzeczne wymagania"
+      ],
+      [
+        5,
+        "Wymagania emocjonalne, wsparcie i regeneracja"
+      ],
+      [
+        5,
+        "Obciążenie pracą, presja czasu i dostępne zasoby"
+      ],
+      [
+        5,
+        "Nękanie i właściwe postępowanie po zgłoszeniu"
+      ],
+      [
+        5,
+        "Przemoc, groźby i praca w pojedynkę"
+      ],
+      [
+        6,
+        "Ocena ryzyka z rzeczywistym udziałem pracowników"
+      ],
+      [
+        6,
+        "Obchód BHP dający sprawdzalne ustalenia"
+      ],
+      [
+        6,
+        "Kontrola zmian i aktualizacja oceny ryzyka"
+      ],
+      [
+        7,
+        "Prawo wstrzymania pracy i bezpieczne wznowienie"
+      ],
+      [
+        7,
+        "Wypadki przy pracy, zgłoszenie i wnioski"
+      ],
+      [
+        7,
+        "Zgłaszanie nieprawidłowości i ochrona przed odwetem"
+      ],
+      [
+        7,
+        "Kontrola urzędowa, nakaz i sprawdzalne działania"
+      ],
+      [
+        8,
+        "Raport roczny AMU i program doskonalenia"
+      ],
+      [
+        8,
+        "Zintegrowany projekt zakładu: od sygnału do poprawy"
+      ]
+    ],
+    "concepts": [
+      "Kim jest verneombud?\nVerneombud to wybrany przedstawiciel pracowników w sprawach środowiska pracy. Spotkasz skrót VO. Gdy kilka osób mówi o ciągłym pośpiechu na tej samej zmianie, VO może pomóc przedstawić problem osobie odpowiedzialnej za organizację pracy.",
+      "Czym jest AMU?\nArbeidsmiljøutvalg, w skrócie AMU, to komisja środowiska pracy. Zasiadają w niej przedstawiciele pracodawcy i pracowników. Problem powtarzający się w kilku działach różni się od jednej sprawy wymagającej natychmiastowej reakcji na miejscu.",
+      "Do kogo należy sprawa?\nRozpocznij od faktu, który można opisać. Gdy dwie zmiany korzystają z zastawionego przejścia, przedstawiciel zbiera obserwacje, a pracodawca organizuje rozwiązanie. W dalszych zadaniach spotkasz także BHT (bedriftshelsetjeneste), czyli służbę medycyny pracy."
+    ],
+    "example": "Fikcyjny magazyn: zmiana nocna, pracownicy wynajęci i powtarzające się zdarzenia potencjalnie wypadkowe. Jeden pracownik pyta VO o wynagrodzenie, drugi o niebezpieczne drogi transportowe, a kierownik chce podpisu VO pod deklaracją bezpieczeństwa.\n\nVO zbiera oddzielnie opis drogi nocnej zmiany i dostawcy. Kierownik otrzymuje konkretny punkt przecięcia do sprawdzenia. Sprawę wynagrodzenia pracownik kieruje do właściwej osoby lub swojego związku."
+  },
+  {
+    "slug": "no-fallsikring-teori",
+    "locale": "en",
+    "lessons": [
+      [
+        1,
+        "Prevent falls before choosing a harness"
+      ],
+      [
+        1,
+        "The approach route"
+      ],
+      [
+        1,
+        "Who is below?"
+      ],
+      [
+        2,
+        "Ground-level assembly"
+      ],
+      [
+        2,
+        "Gap in a guardrail"
+      ],
+      [
+        2,
+        "Rooflights under snow"
+      ],
+      [
+        2,
+        "Checking an opening cover"
+      ],
+      [
+        3,
+        "Travel restraint"
+      ],
+      [
+        3,
+        "Fall arrest"
+      ],
+      [
+        3,
+        "Transitions between zones"
+      ],
+      [
+        4,
+        "System compatibility"
+      ],
+      [
+        4,
+        "Matching instructions"
+      ],
+      [
+        4,
+        "User fit"
+      ],
+      [
+        5,
+        "Unreadable label"
+      ],
+      [
+        5,
+        "Damaged webbing"
+      ],
+      [
+        5,
+        "Missing inspection history"
+      ],
+      [
+        5,
+        "Equipment after an incident"
+      ],
+      [
+        5,
+        "Storage history"
+      ],
+      [
+        6,
+        "Unidentified attachment point"
+      ],
+      [
+        6,
+        "Required clearance"
+      ],
+      [
+        6,
+        "Swing fall"
+      ],
+      [
+        6,
+        "Changed edge contact"
+      ],
+      [
+        7,
+        "Rescue planning before work"
+      ],
+      [
+        7,
+        "Change of rescue cover"
+      ],
+      [
+        7,
+        "Directing help"
+      ],
+      [
+        7,
+        "Safe tabletop rehearsal"
+      ],
+      [
+        7,
+        "Learning from a near miss"
+      ],
+      [
+        8,
+        "Supervised practice plan"
+      ],
+      [
+        8,
+        "Reviewing a roof plan"
+      ],
+      [
+        8,
+        "Handover with unresolved items"
+      ]
+    ],
+    "concepts": [
+      "What is fall protection?\nFallsikring means fall protection in Norwegian. Fall refers to a fall, while sikring means protection. Picture an opening in a floor. Start with the place itself: where could someone lose the surface supporting them?",
+      "What changes when the work moves?\nSome parts can be prepared on a bench on the ground. If nobody has to approach the opening for that part of the job, one instance of exposure disappears. Identify which steps could actually be moved.",
+      "Who does the precaution protect?\nA guardrail protects people walking along an edge. A harness is worn by one person and forms part of a system. Later you will distinguish collective protection from personal protection. Practise using the actual equipment with a competent instructor."
+    ],
+    "example": "An installer must work near a slab edge without guardrails. Compare changing the work method, collective protection and personal equipment before starting.\n\nThe crew holds the work at the unprotected opening and prepares the part on a bench at ground level. They plan the remaining tasks and necessary precautions with a competent person."
+  },
+  {
+    "slug": "no-grunnleggende-hms",
+    "locale": "en",
+    "lessons": [
+      [
+        1,
+        "HSE on the first working day"
+      ],
+      [
+        1,
+        "Hazard, event and consequence"
+      ],
+      [
+        1,
+        "HSE during a shift"
+      ],
+      [
+        2,
+        "Who is responsible?"
+      ],
+      [
+        2,
+        "Explain the instruction back"
+      ],
+      [
+        2,
+        "Interrupt unsafe work"
+      ],
+      [
+        2,
+        "Suggesting an improvement"
+      ],
+      [
+        3,
+        "A new workstation"
+      ],
+      [
+        3,
+        "Pedestrian route in the workshop"
+      ],
+      [
+        3,
+        "Assembly and responder access"
+      ],
+      [
+        3,
+        "An unfamiliar assignment"
+      ],
+      [
+        4,
+        "Source controls and PPE"
+      ],
+      [
+        4,
+        "Damaged equipment"
+      ],
+      [
+        4,
+        "Housekeeping and access"
+      ],
+      [
+        4,
+        "Handing over a closed area"
+      ],
+      [
+        5,
+        "Repeated handling"
+      ],
+      [
+        5,
+        "Noise travels across teams"
+      ],
+      [
+        5,
+        "Dust from a neighbouring station"
+      ],
+      [
+        5,
+        "Vibration and time in use"
+      ],
+      [
+        6,
+        "Conflicting instructions"
+      ],
+      [
+        6,
+        "Time pressure at shift end"
+      ],
+      [
+        6,
+        "Responding to humiliating remarks"
+      ],
+      [
+        6,
+        "Support after a difficult interaction"
+      ],
+      [
+        7,
+        "Near miss without injury"
+      ],
+      [
+        7,
+        "Who is notified after an accident?"
+      ],
+      [
+        7,
+        "Alternative escape route"
+      ],
+      [
+        7,
+        "Reporting and retaliation"
+      ],
+      [
+        8,
+        "Delivery across a walking route"
+      ],
+      [
+        8,
+        "Did the fix work?"
+      ],
+      [
+        8,
+        "A relief worker's first shift"
+      ]
+    ],
+    "concepts": [
+      "What does HMS mean?\nHMS is short for helse, miljø og sikkerhet: health, environment and safety. Start with your own workplace. On your first visit to a hall, you need to know the route to your station and who can show you the way.",
+      "What is my first task?\nA new starter hears “take this to the workshop”. There are two halls. Asking someone to point out the entrance clears up the task before the worker heads towards deliveries.",
+      "How can I check I understood?\nExplain where you are going and what you will do if the walkway is closed. The supervisor can now spot a misunderstanding."
+    ],
+    "example": "A new worker receives instructions in a language she does not understand while colleagues start work. What must be clarified?\n\nThe new worker asks to see the route. She then identifies the correct hall, repeats the task and names the person she will contact if the door is closed."
+  },
+  {
+    "slug": "no-hms-for-ledere",
+    "locale": "en",
+    "lessons": [
+      [
+        1,
+        "Who is responsible?"
+      ],
+      [
+        1,
+        "The employer’s own HSE training"
+      ],
+      [
+        1,
+        "Safety representatives and management decisions"
+      ],
+      [
+        2,
+        "HSE objectives that guide decisions"
+      ],
+      [
+        2,
+        "Responsibility, authority and resources"
+      ],
+      [
+        3,
+        "From risk mapping to an action plan"
+      ],
+      [
+        3,
+        "Source controls and barrier verification"
+      ],
+      [
+        3,
+        "Management of change before start-up"
+      ],
+      [
+        4,
+        "Competence matrices and effective training"
+      ],
+      [
+        4,
+        "Understandable safety communication"
+      ],
+      [
+        4,
+        "Worker participation that influences decisions"
+      ],
+      [
+        5,
+        "Ergonomics: plan exposure, not just lifting"
+      ],
+      [
+        5,
+        "Noise: from source to documented verification"
+      ],
+      [
+        5,
+        "Chemical exposure: product and process"
+      ],
+      [
+        6,
+        "Workload, time pressure and conflicting demands"
+      ],
+      [
+        6,
+        "Safe reporting of harassment and conflict"
+      ],
+      [
+        6,
+        "Violence and threats: prevention and follow-up"
+      ],
+      [
+        6,
+        "Working time, fatigue and safe operations"
+      ],
+      [
+        7,
+        "Accidents: notification, recording and immediate decisions"
+      ],
+      [
+        7,
+        "Near misses and causal investigation"
+      ],
+      [
+        7,
+        "Emergency preparedness and effective drills"
+      ],
+      [
+        7,
+        "Close corrective actions with evidence"
+      ],
+      [
+        7,
+        "Coordinate HSE across employers"
+      ],
+      [
+        8,
+        "Use occupational health services for prevention"
+      ],
+      [
+        8,
+        "Review internal control through sampling"
+      ],
+      [
+        8,
+        "Prioritise action plans with real resources"
+      ],
+      [
+        8,
+        "AMU as a decision forum"
+      ],
+      [
+        8,
+        "Work adaptation and inclusion"
+      ],
+      [
+        8,
+        "Management indicators without false confidence"
+      ],
+      [
+        8,
+        "Final company case: from accountability to verification"
+      ]
+    ],
+    "concepts": [
+      "What does HMS stand for?\nHelse means health, miljø means environment and sikkerhet means safety. HMS is the Norwegian umbrella term for these areas. This course is for people who organise other people's work.",
+      "What does the supervisor see?\nA delivery is due inside the building. The plan shows a clear route. The person unlocking the building finds pallets on it. Separate the drawing from what you know about the site today.",
+      "Who makes the decision?\nOne person can report the issue, another arrange a new route and a third check it before the delivery. Establish who has the time and authority to act. The employer is responsible for organising safe work."
+    ],
+    "example": "A fictional installation supervisor finds an exposed slab edge before a delivery. The client wants an immediate start.\n\nThe supervisor holds the part of the delivery near the edge, assigns someone to organise protection and agrees who will check it on site before setting a new time."
+  },
+  {
+    "slug": "no-internkontroll",
+    "locale": "en",
+    "lessons": [
+      [
+        1,
+        "Internal control must work, not just sit in a folder"
+      ],
+      [
+        1,
+        "System boundaries in a small firm"
+      ],
+      [
+        1,
+        "Register of requirements"
+      ],
+      [
+        2,
+        "Task and competence matrix"
+      ],
+      [
+        2,
+        "Communicating procedural change"
+      ],
+      [
+        2,
+        "Consultation before a decision"
+      ],
+      [
+        2,
+        "Commissioning occupational health support"
+      ],
+      [
+        3,
+        "A verifiable goal"
+      ],
+      [
+        3,
+        "Responsibility and resources"
+      ],
+      [
+        3,
+        "Budgeting actions"
+      ],
+      [
+        3,
+        "Indicators without pressure to stay silent"
+      ],
+      [
+        4,
+        "Identifying exposed groups"
+      ],
+      [
+        4,
+        "Uncertainty in a risk matrix"
+      ],
+      [
+        4,
+        "Action plan with evidence"
+      ],
+      [
+        4,
+        "Reassessing a change"
+      ],
+      [
+        5,
+        "One current version"
+      ],
+      [
+        5,
+        "Scoping a procedure"
+      ],
+      [
+        5,
+        "Evidence of performance"
+      ],
+      [
+        5,
+        "Access on the night shift"
+      ],
+      [
+        6,
+        "Registering a deviation"
+      ],
+      [
+        6,
+        "Repeated incidents"
+      ],
+      [
+        6,
+        "Correction and prevention"
+      ],
+      [
+        6,
+        "When to reopen a case"
+      ],
+      [
+        7,
+        "Two businesses sharing an area"
+      ],
+      [
+        7,
+        "Concurrent activities in a schedule"
+      ],
+      [
+        7,
+        "Audit sampling"
+      ],
+      [
+        7,
+        "Tracing a requirement to practice"
+      ],
+      [
+        8,
+        "Management review"
+      ],
+      [
+        8,
+        "Planning the next period"
+      ],
+      [
+        8,
+        "End-to-end warehouse review"
+      ]
+    ],
+    "concepts": [
+      "What is internkontroll?\nThe word means internal control. Here it describes how a company notices a problem, agrees a fix and checks the result. Start with a simple fault: the lamp over a door has stopped working.",
+      "What goes in the record?\n“The hall is dark” could refer to many places. “The lamp over the delivery door is out on the evening shift” identifies the location and conditions. The recipient knows where to start.",
+      "How do we see the effect?\nAn electrician replaces the lamp. During the next evening shift someone checks the lighting in the passage. Record who observed the result and when."
+    ],
+    "example": "A small installation company has many HSE files but nobody knows who follows up incidents. The same issue recurs on three projects. How should the system improve?\n\nThe supervisor assigns one report to a named person. After the repair someone working the same shift checks the result. If the fault returns, the team can retrieve the record and compare conditions."
+  },
+  {
+    "slug": "no-lift-teori",
+    "locale": "en",
+    "lessons": [
+      [
+        1,
+        "What does documented MEWP training mean?"
+      ],
+      [
+        1,
+        "Employer's decision before work starts"
+      ],
+      [
+        1,
+        "From theory to documented training"
+      ],
+      [
+        2,
+        "Groups A and B: platform geometry"
+      ],
+      [
+        2,
+        "Types 1, 2 and 3: travelling"
+      ],
+      [
+        2,
+        "Selecting a MEWP for the task"
+      ],
+      [
+        3,
+        "Manuals and machine identity"
+      ],
+      [
+        3,
+        "Payload and load distribution"
+      ],
+      [
+        3,
+        "Wind and sail area"
+      ],
+      [
+        4,
+        "Bearing capacity and hidden voids"
+      ],
+      [
+        4,
+        "Work zones and simultaneous operations"
+      ],
+      [
+        5,
+        "Inspection history and competent-body report"
+      ],
+      [
+        5,
+        "Visual inspection and signs of damage"
+      ],
+      [
+        5,
+        "Functional checks and safety systems"
+      ],
+      [
+        5,
+        "Defects, withdrawal and release after rectification"
+      ],
+      [
+        6,
+        "Fall prevention: guardrails and personal protection"
+      ],
+      [
+        6,
+        "Traffic beneath the basket"
+      ],
+      [
+        6,
+        "Reach and body position"
+      ],
+      [
+        6,
+        "Blind spot at a loading door"
+      ],
+      [
+        7,
+        "Who can reach ground controls?"
+      ],
+      [
+        7,
+        "Loss of communication"
+      ],
+      [
+        7,
+        "Emergency instructions for this machine"
+      ],
+      [
+        7,
+        "Access for responders"
+      ],
+      [
+        7,
+        "Fault during the task"
+      ],
+      [
+        7,
+        "Debriefing a rescue drill"
+      ],
+      [
+        8,
+        "What does the instructor record?"
+      ],
+      [
+        8,
+        "Substituting a model after training"
+      ],
+      [
+        8,
+        "Handing over to the next shift"
+      ],
+      [
+        8,
+        "Evidence before assigning work"
+      ],
+      [
+        8,
+        "Final pre-work decision"
+      ]
+    ],
+    "concepts": [
+      "What does lift mean here?\nIn this course, the Norwegian lift is a personløfter, a mobile elevating work platform that raises people to a workplace. The platform in the photograph is lowered. Find the part a person stands on and the part supported by the ground.",
+      "Why does the model matter?\nTwo platforms can look alike from a distance and have different permitted uses. Identify the machine before looking for an answer in its manual.",
+      "What does theory cover?\nTheory helps you identify the equipment, ask questions about the site and read the documentation. Operation needs practical training with a competent person. The employer determines the training needed for the actual machine. The first task uses documents."
+    ],
+    "example": "A worker previously operated a scissor lift but receives a different model at a new site. Identify what the employer must check before use.\n\nThe organiser identifies the machine, finds its model-specific manual and compares the worker's previous training with the actual job. Gaps are addressed before use."
+  },
+  {
+    "slug": "no-sja-risikovurdering",
+    "locale": "en",
+    "lessons": [
+      [
+        1,
+        "Why use a JSA?"
+      ],
+      [
+        1,
+        "Hazard, event, consequence and risk"
+      ],
+      [
+        1,
+        "JSA and company-level risk assessment"
+      ],
+      [
+        2,
+        "Define the job before analysing it"
+      ],
+      [
+        2,
+        "Participants, language and genuine involvement"
+      ],
+      [
+        3,
+        "Map exposure beyond the immediate team"
+      ],
+      [
+        3,
+        "Systematic identification of acute hazards"
+      ],
+      [
+        3,
+        "Long-term exposure and hidden health hazards"
+      ],
+      [
+        4,
+        "Likelihood: frequency and underlying conditions"
+      ],
+      [
+        4,
+        "Consequence: from minor injury to permanent harm"
+      ],
+      [
+        4,
+        "Risk matrix, uncertainty and decisions"
+      ],
+      [
+        5,
+        "Hierarchy of controls"
+      ],
+      [
+        5,
+        "Barriers and common failure"
+      ],
+      [
+        5,
+        "Action plan and ownership"
+      ],
+      [
+        5,
+        "Effectiveness verification"
+      ],
+      [
+        6,
+        "Residual risk and uncertainty"
+      ],
+      [
+        6,
+        "Start prerequisites and hold points"
+      ],
+      [
+        6,
+        "Briefing and comprehension checks"
+      ],
+      [
+        6,
+        "Emergency readiness before starting"
+      ],
+      [
+        6,
+        "JSA, instructions and permits"
+      ],
+      [
+        7,
+        "Changes that trigger reassessment"
+      ],
+      [
+        7,
+        "Stopping work, reporting and the safety representative"
+      ],
+      [
+        7,
+        "Learning from deviations and near misses"
+      ],
+      [
+        7,
+        "Simultaneous operations and coordination"
+      ],
+      [
+        7,
+        "Shift handover and revision control"
+      ],
+      [
+        8,
+        "Case study: warehouse logistics"
+      ],
+      [
+        8,
+        "Case study: organizational and psychosocial risk"
+      ],
+      [
+        8,
+        "Case study: planned maintenance"
+      ],
+      [
+        8,
+        "Quality review of a completed JSA"
+      ],
+      [
+        8,
+        "Final practical assessment – write your own JSA"
+      ]
+    ],
+    "concepts": [
+      "What does SJA mean?\nSJA stands for sikker jobb-analyse in Norwegian. Sikker means safe, jobb means job and analyse means analysis. In English this is a job safety analysis, or JSA. Picture an incoming delivery. The first question is simply: what is about to happen at this particular gate?",
+      "Who uses the same route?\nThe driver sees the unloading bay. A cleaner leaves through the same gate after the morning shift. The crossing becomes apparent when both people describe their journeys. Point to the crossing in the photo. What can you see, and what must you ask the team?",
+      "How do we check the agreement?\nThe team agrees that pedestrians will pass before the delivery. They need one concrete check: who at the gate can confirm the passage is clear? Record the person and the point at which they will confirm it. The next lesson distinguishes a hazard, an event and its consequences."
+    ],
+    "example": "At seven the truck arrives while the cleaner is passing the gate on the way to the changing room. The team arranges for pedestrians to pass first. The delivery lead waits for confirmation from the gate. When another crew arrives from the car park, the delivery is held until the lead establishes whether they know the agreed route."
+  },
+  {
+    "slug": "no-stillas-stiger-bruker",
+    "locale": "en",
+    "lessons": [
+      [
+        1,
+        "A user is not an erector"
+      ],
+      [
+        1,
+        "Induction for this scaffold"
+      ],
+      [
+        1,
+        "Who may alter the structure?"
+      ],
+      [
+        2,
+        "Reaching the correct level"
+      ],
+      [
+        2,
+        "Platform hatch"
+      ],
+      [
+        2,
+        "Materials block the stair"
+      ],
+      [
+        2,
+        "Displaced platform section"
+      ],
+      [
+        3,
+        "Reading the sign"
+      ],
+      [
+        3,
+        "Inspection scope"
+      ],
+      [
+        3,
+        "Prohibited-use sign"
+      ],
+      [
+        4,
+        "Concentrated load"
+      ],
+      [
+        4,
+        "Two deliveries to one bay"
+      ],
+      [
+        4,
+        "Material transfer point"
+      ],
+      [
+        4,
+        "Storage versus access"
+      ],
+      [
+        5,
+        "Missing toe board"
+      ],
+      [
+        5,
+        "Gap on the facade side"
+      ],
+      [
+        5,
+        "Hand tools over an entrance"
+      ],
+      [
+        5,
+        "Open gate after unloading"
+      ],
+      [
+        6,
+        "Ladder or another work position?"
+      ],
+      [
+        6,
+        "Checking a ladder"
+      ],
+      [
+        6,
+        "Positioning beside a door"
+      ],
+      [
+        6,
+        "Carrying equipment"
+      ],
+      [
+        7,
+        "After a storm"
+      ],
+      [
+        7,
+        "Settlement at a base"
+      ],
+      [
+        7,
+        "Vehicle impact"
+      ],
+      [
+        7,
+        "Handover after alteration"
+      ],
+      [
+        8,
+        "Briefing a new team"
+      ],
+      [
+        8,
+        "Walkthrough with a user"
+      ],
+      [
+        8,
+        "Closing a reported defect"
+      ],
+      [
+        8,
+        "Accepting a changed workplace"
+      ]
+    ],
+    "concepts": [
+      "What are stillas and stige?\nStillas means scaffold. It provides a platform to stand and work on. Stige means ladder, which has rungs or steps. Equipment choice depends on the task and location. This course concerns the person using the equipment.",
+      "Where is your workstation?\nFrom the ground, identify the platform, planned access and place of work. At the actual scaffold an instructor can show its route, limitations and the information provided to users.",
+      "When do you report a change?\nAfter lunch you see a gap in the guardrail. Tell the responsible person which level and side it is on. The user reports the issue and avoids the affected area. Alterations require the appropriate competence."
+    ],
+    "example": "A worker finds a gap in a guardrail and wants to move a scaffold component to bring materials inside. What must happen before work continues?\n\nThe worker stays at the safe access point and reports the exact location of the gap. The person responsible for the scaffold arranges an assessment and communicates the decision to the crew."
+  },
+  {
+    "slug": "no-verneombud-40",
+    "locale": "en",
+    "lessons": [
+      [
+        1,
+        "The safety representative: role and limits"
+      ],
+      [
+        1,
+        "Safety areas and elections"
+      ],
+      [
+        1,
+        "Time and working conditions for the role"
+      ],
+      [
+        1,
+        "Training, competence and evidence"
+      ],
+      [
+        2,
+        "AMU as a cooperation and decision forum"
+      ],
+      [
+        2,
+        "Working with occupational health services (BHT)"
+      ],
+      [
+        3,
+        "Internal control as a living system"
+      ],
+      [
+        3,
+        "HSE objectives and clear accountability"
+      ],
+      [
+        3,
+        "Worker participation before decisions"
+      ],
+      [
+        3,
+        "Deviations from report to verified closure"
+      ],
+      [
+        3,
+        "Evidence-based HSE review and sampling"
+      ],
+      [
+        4,
+        "Ergonomic load and work design"
+      ],
+      [
+        4,
+        "Noise: exposure, measurement and participation"
+      ],
+      [
+        4,
+        "Vibration from tools and vehicles"
+      ],
+      [
+        4,
+        "Chemical hazards and substance inventories"
+      ],
+      [
+        4,
+        "Biological factors and unexpected exposure"
+      ],
+      [
+        5,
+        "Role clarity and conflicting demands"
+      ],
+      [
+        5,
+        "Emotional demands, support and recovery"
+      ],
+      [
+        5,
+        "Workload, time pressure and capacity"
+      ],
+      [
+        5,
+        "Harassment and appropriate follow-up"
+      ],
+      [
+        5,
+        "Violence, threats and lone working"
+      ],
+      [
+        6,
+        "Risk assessment with genuine worker participation"
+      ],
+      [
+        6,
+        "Safety walks with verifiable findings"
+      ],
+      [
+        6,
+        "Change control and updated risk assessment"
+      ],
+      [
+        7,
+        "Right to stop work and safe resumption"
+      ],
+      [
+        7,
+        "Work accidents, reporting and learning"
+      ],
+      [
+        7,
+        "Whistleblowing and protection against retaliation"
+      ],
+      [
+        7,
+        "Inspection, orders and verifiable follow-up"
+      ],
+      [
+        8,
+        "AMU annual report and improvement programme"
+      ],
+      [
+        8,
+        "Integrated workplace project: from signal to improvement"
+      ]
+    ],
+    "concepts": [
+      "Who is the verneombud?\nThe verneombud, often abbreviated VO, is the workers’ elected safety representative. If several people on one shift describe constant time pressure, the representative can help them raise the issue.",
+      "What is AMU?\nArbeidsmiljøutvalg, or AMU, means working environment committee. Employer and worker representatives take part. A recurring issue across departments differs from an incident that requires action on site now.",
+      "Who takes the matter forward?\nStart with one observation. When two shifts use a blocked walkway, the representative can gather their accounts. The employer organises the response. Later you will also meet BHT, bedriftshelsetjeneste, the occupational health service."
+    ],
+    "example": "Fictional warehouse: night shifts, hired workers and recurring near misses. One employee asks the VO about pay, another reports unsafe traffic routes, and a supervisor wants the VO to sign off that everything is safe.\n\nThe representative obtains separate accounts from the night shift and the supplier. The supervisor receives a specific crossing to investigate. The worker takes the pay query to the appropriate contact or union."
+  }
+]

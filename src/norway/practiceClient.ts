@@ -5,8 +5,8 @@ export async function practice(action:string,language:Locale,arg:Record<string,u
  const {data,error}=await supabase.rpc('ta_no_fall_practice',{p_action:action,p_lang:language,p_arg:arg});
  if(error)throw Error(error.message);return data;
 }
-export async function createInstructorLink(locale:Locale){
- const {data,error}=await supabase.rpc('ta_no_practice_invite');
+export async function createInstructorLink(locale:Locale,course:string){
+ const {data,error}=await supabase.rpc('ta_no_course_practice_invite',{p_course:course});
  if(error)throw Error(error.message);
  const link=new URL('/academy/forms/fallsikring-instruktor.html',window.location.origin);
  link.searchParams.set('lang',locale);

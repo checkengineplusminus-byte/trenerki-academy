@@ -23,3 +23,12 @@ Uczestnik pobiera formularz z numerem przypisanym do swojego konta. Pracodawca w
 Podstawa merytoryczna: Arbeidstilsynet, „Arbeid i høyden” oraz „Forskrift om organisering, ledelse og medvirkning”, § 8-1. Sprawdzono 2 grudnia 2026 r. [Arbeid i høyden](https://www.arbeidstilsynet.no/risikofylt-arbeid/arbeid-i-hoyden/) · [Forskriften](https://www.arbeidstilsynet.no/regelverk/forskrifter/forskrift-om-organisering-ledelse-og-medvirkning/).
 
 Prowadzący może sam przekazać podpisany formularz z telefonu. Kursant udostępnia link do jednego zgłoszenia, ważny 7 dni. Link można zastąpić nowym. Prowadzący ma dostęp do wzoru i wysyłki, a wynik oceny jest dostępny na koncie uczestnika. Pracodawca zachowuje własną kopię.
+
+
+## Publiczny cennik i programy · decyzja właściciela 2 grudnia 2026
+
+Adrian zatwierdził ceny brutto za osobę. SJA i podstawowy HMS kosztują po 490 NOK. Fallsikring i kurs użytkownika rusztowań/drabin po 690 NOK. Podesty (lift) i internkontroll po 790 NOK. HMS dla kierowników kosztuje 990 NOK, verneombud/AMU 3990 NOK. Katalog i osiem programów są publiczne, także przed otwarciem sprzedaży. Każdy program ma wersje NB, PL i EN. Pliki zawierają tylko publiczne tytuły lekcji oraz fragment wprowadzający. Po zmianie programu należy wyrenderować strony poleceniem `node scripts/build-norway-public-programmes.mjs`. Sklep ma przyjmować płatności po odbiorze wszystkich ośmiu kursów.
+
+Oddzielny formularz praktyki, złożenie przez uczestnika lub prowadzącego i sprawdzenie zakresu stosujemy do fallsikring, lift i użytkowania rusztowania. Numer formularza, próby i wynik są przypisane do konta i kursu. Dla liftu wpisujemy grupę i typ podestu, model i faktycznie wykonane zadania. Dla użytkownika rusztowania wpisujemy konkretne rusztowanie, instrukcję, zasady dostępu, ograniczenia i wykonane zadania. To zakres kursu użytkownika. Kwalifikacje montażysty są odrębne. Zasada podpisanej praktyki dla tego kursu jest wymogiem Trenerki.
+
+[Arbeidstilsynet · personløfter](https://www.arbeidstilsynet.no/risikofylt-arbeid/arbeid-i-hoyden/bruk-av-personlofter/) · [Arbeidstilsynet · stillas](https://www.arbeidstilsynet.no/risikofylt-arbeid/arbeid-i-hoyden/montering-og-bruk-av-stillas/)

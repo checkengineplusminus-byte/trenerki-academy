@@ -1,3 +1,4 @@
+import {workplaceCourse} from '../norge-practice.mjs';
 (() => {
   'use strict';
   const texts = {
@@ -11,15 +12,18 @@
   let lang = Object.hasOwn(texts, selected) ? selected : 'nb';
   let message = 'loading';
   let status = 'loading';
+  let course = null;
   let running = false;
   function render() {
-    const t = texts[lang];
+    const t = {...texts[lang]};
+    const label={nb:'Praksisbekreftelse',pl:'Potwierdzenie praktyki',en:'Practical training record'}[lang];
+    t.title=course?label+' · '+course[lang].name:label;
     document.documentElement.lang = lang;
     document.title = t.title + ' · Trenerki Academy';
     el('language').value = lang;
     for (const key of ['title','prepare','instructions','codeLabel','blank','sendHeading','uploadLabel','format','send']) el(key).textContent = t[key];
     el('notice').textContent = message ? t[message] : '';
-    el('blank').href = './fallsikring-praksis-' + lang + '.pdf';
+    if(course) el('blank').href = './'+course.form+'-praksis-' + lang + '.pdf';
     el('active').hidden = status !== 'open';
     el('send').disabled = running || !el('file').files.length;
     el('file').disabled = running;
@@ -40,6 +44,8 @@
     if (value.status === 'received') {
       status = 'sent'; message = 'sent'; el('file').value = ''; el('reference').textContent = '';
     } else {
+      course=workplaceCourse(value.course||'no-fallsikring-teori');
+      if (!course) throw new Error('link_unavailable');
       status = 'open'; message = ''; el('reference').textContent = value.ref;
     }
   }
@@ -79,5 +85,7 @@
   el('language').addEventListener('change',e=>{lang=e.target.value;render();});
   el('file').addEventListener('change',()=>{message='';render();});
   el('send').addEventListener('click',send);
+  // A second invitation can open in the same tab with only a different fragment.
+  window.addEventListener('hashchange',()=>window.location.reload());
   load();
 })();

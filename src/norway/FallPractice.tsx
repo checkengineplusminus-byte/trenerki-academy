@@ -1,3 +1,4 @@
+import {workplaceCourse} from '../../public/academy/norge-practice.mjs';
 import React,{useEffect,useRef,useState} from 'react';
 import {Linking,Platform,Pressable,Text,View} from 'react-native';
 import {practice,createInstructorLink,downloadPracticePdf,downloadSigned} from './practiceClient';
@@ -16,27 +17,29 @@ const sharing={
 export function PracticeButton({label,fn,disabled=false}:{label:string;fn:()=>void;disabled?:boolean}){
  return <Pressable accessibilityRole="button" disabled={disabled} accessibilityState={{disabled}} onPress={fn} style={{alignSelf:'flex-start',paddingVertical:9,paddingHorizontal:14,borderWidth:1,borderColor:'#91b4a5',borderRadius:7,opacity:disabled?.5:1}}><Text style={{fontWeight:'700',color:'#174c3e'}}>{label}</Text></Pressable>;
 }
-export default function FallPractice({locale,initiallyOpen=false}:{locale:Locale;initiallyOpen?:boolean}){
+export default function FallPractice({course,locale,initiallyOpen=false}:{course:string;locale:Locale;initiallyOpen?:boolean}){
  const t=copy[locale], [open,setOpen]=useState(initiallyOpen),[state,setState]=useState<any>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [instructorLink,setInstructorLink]=useState(''),[copyMessage,setCopyMessage]=useState('');
  const share=sharing[locale];
  const lock=useRef(false);
- async function invite(){const url=await createInstructorLink(locale);setInstructorLink(url);setCopyMessage('');setState(await practice('state',locale))}
+ const topic=workplaceCourse(course);
+ const request=(action:string,details:Record<string,unknown>={})=>practice(action,locale,{...details,course});
+ async function invite(){const url=await createInstructorLink(locale,course);setInstructorLink(url);setCopyMessage('');setState(await request('state'))}
  async function copyLink(){try{await navigator.clipboard.writeText(instructorLink);setCopyMessage(share.copied)}catch{setCopyMessage(share.select)}}
- useEffect(()=>{let active=true;if(open&&Platform.OS==='web')practice('state',locale).then(s=>{if(active)setState(s)}).catch(()=>{if(active)setError(t.error)});return()=>{active=false}},[open,locale]);
+ useEffect(()=>{let active=true;if(open&&Platform.OS==='web')request('state').then(s=>{if(active)setState(s)}).catch(()=>{if(active)setError(t.error)});return()=>{active=false}},[course,open,locale]);
  async function act(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn()}catch(e){setError((e as Error).message==='invalid_file'?t.bad:t.error)}finally{lock.current=false;setBusy(false)}}
- async function form(){const s=await practice('form',locale);setState(s);await downloadPracticePdf(practiceForm(locale,s.ref),'Trenerki-fallsikring-'+s.ref)}
+ async function form(){const s=await request('form');setState(s);await downloadPracticePdf(practiceForm(locale,s.ref,course),'Trenerki-'+topic.form+'-'+s.ref)}
  async function upload(f:File){
   if(!f.size||f.size>4194304)throw Error('invalid_file');
   const mime=({'pdf':'application/pdf','jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png'} as Record<string,string>)[(f.name.split('.').pop()||'').toLowerCase()]||f.type;
   if(!['application/pdf','image/jpeg','image/png'].includes(mime))throw Error('invalid_file');
   const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(f)});
-  await practice('upload',locale,{ref:state.ref,version:state.version,mime,data});setState(await practice('state',locale));
+  await request('upload',{ref:state.ref,version:state.version,mime,data});setState(await request('state'));
  }
  return <View style={{borderWidth:1,borderColor:'#c7d9cf',backgroundColor:'#f4f8f5',padding:14,borderRadius:10,gap:10}}>
   <Pressable onPress={()=>setOpen(!open)} accessibilityRole="button" accessibilityState={{expanded:open}}><Text style={{fontSize:18,fontWeight:'700',color:'#19493d'}}>{open?'−': '+'}  {t.title}</Text></Pressable>
-  {open&&<><Text style={{lineHeight:22}}>{t.intro}</Text>
-  {Platform.OS!=='web'?<PracticeButton label={t.web} fn={()=>void Linking.openURL('https://trenerki.com/norge-pilot?kurs=no-fallsikring-teori&lang='+locale)}/>:<>
+  {open&&<><Text style={{lineHeight:22}}>{topic[locale].rule}</Text><Text style={{lineHeight:22}}>{t.intro}</Text>
+  {Platform.OS!=='web'?<PracticeButton label={t.web} fn={()=>void Linking.openURL('https://trenerki.com/norge-pilot?kurs='+encodeURIComponent(course)+'&praktyka=1&lang='+locale)}/>:<>
    <PracticeButton label={t.form} disabled={busy||!state} fn={()=>void act(form)}/>
    {state&&['form','revise'].includes(state.status)&&<View style={{gap:7}}>
     <PracticeButton label={instructorLink?share.renew:share.create} disabled={busy} fn={()=>void act(invite)}/>
@@ -45,9 +48,9 @@ export default function FallPractice({locale,initiallyOpen=false}:{locale:Locale
    {state?.ref&&['form','revise'].includes(state.status)&&<><Text>{t.types}</Text><Text style={{fontWeight:'700'}}>{t.send}</Text>{React.createElement('input',{type:'file',accept:'.pdf,.jpg,.jpeg,.png','aria-label':t.send,disabled:busy,style:{maxWidth:'100%'},onChange:(e:React.ChangeEvent<HTMLInputElement>)=>{const f=e.target.files?.[0];e.target.value='';if(f)void act(()=>upload(f))}})}</>}
    {state?.status==='pending'&&<Text>{t.pending}</Text>}{state?.status==='revise'&&<Text>{t.revise} · {state.feedback}</Text>}
    {state?.status==='verified'&&<Text>{t.verified} {!state.theory&&t.theory}</Text>}
-   {state&&state.status!=='form'&&<PracticeButton label={t.file} disabled={busy} fn={()=>void act(async()=>downloadSigned(await practice('file',locale)))}/>}
-   {state?.complete&&<PracticeButton label={t.combined} disabled={busy} fn={()=>void act(async()=>{const r=await practice('combined',locale);await downloadPracticePdf(combinedRecord(locale,r),'Trenerki-fallsikring-'+r.ref+'-'+locale)})}/>}
-   <PracticeButton label={t.retry} disabled={busy} fn={()=>void act(async()=>setState(await practice('state',locale)))}/>
+   {state&&state.status!=='form'&&<PracticeButton label={t.file} disabled={busy} fn={()=>void act(async()=>downloadSigned(await request('file')))}/>}
+   {state?.complete&&<PracticeButton label={t.combined} disabled={busy} fn={()=>void act(async()=>{const r=await request('combined');await downloadPracticePdf(combinedRecord(locale,r),'Trenerki-'+topic.form+'-'+r.ref+'-'+locale)})}/>}
+   <PracticeButton label={t.retry} disabled={busy} fn={()=>void act(async()=>setState(await request('state')))}/>
   </>}{!!error&&<Text accessibilityRole="alert">{error}</Text>}</>}
  </View>;
 }

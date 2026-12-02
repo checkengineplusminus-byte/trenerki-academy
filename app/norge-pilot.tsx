@@ -1,3 +1,4 @@
+import {workplaceCourse} from '../public/academy/norge-practice.mjs';
 import FallPractice from '../src/norway/FallPractice';
 import LessonWorkspace from '../src/norway/LessonWorkspace';
 import LessonPhotos from '../src/norway/LessonPhotos';
@@ -103,7 +104,7 @@ export default function Pilot(){
   </View>:state&&<View style={{gap:14}}>
    <Text style={{fontSize:wide?22:18,fontWeight:'700',color:'#294f45'}}>{courseTitle}</Text>
    <Text style={{fontWeight:'700'}}>{state.stage?t.stage+' '+state.stage+' / 8 · ':''}{({lesson:t.lesson,checkpoint:t.checkpoint,capstone:t.capstone,exam:t.exam} as Record<string,string>)[state.kind]} {state.number??''}{['lesson','capstone'].includes(state.kind)?' / 30':''}</Text>
-   {course==='no-fallsikring-teori'&&<FallPractice key={[user,locale].join('/')} locale={locale} initiallyOpen={params.praktyka==='1'}/>}
+   {!!workplaceCourse(course)&&<FallPractice course={course} key={[user,locale,course].join('/')} locale={locale} initiallyOpen={params.praktyka==='1'}/>}
    {inLesson&&<Text accessibilityRole="header" style={{fontSize:wide?38:28,lineHeight:wide?46:35,fontWeight:'800',color:'#15372f'}}>{m.title}</Text>}
    {inLesson?<LessonWorkspace key={[course,state.number,locale].join('/')} course={course} lesson={state.number} locale={locale} material={m} cases={state.cases}
     initialWork={dirty||state.status==='revise'} onMove={()=>scroller.current?.scrollTo({y:0,animated:false})}>

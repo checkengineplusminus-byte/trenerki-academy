@@ -4,9 +4,10 @@ window.TA_NORWAY_CATALOG = [
     "slug": "no-hms-for-ledere",
     "market": "NO",
     "currency": "NOK",
-    "plannedPriceNok": 990,
+    "priceNok": 990,
     "targetHours": 8,
     "type": "general",
+    "publicProgramme": true,
     "published": false,
     "source": "https://www.arbeidstilsynet.no/hms/roller-i-hms-arbeidet/arbeidsgiver/hms-opplaring-ledere/",
     "title": {
@@ -56,9 +57,10 @@ window.TA_NORWAY_CATALOG = [
     "slug": "no-verneombud-40",
     "market": "NO",
     "currency": "NOK",
-    "plannedPriceNok": 3990,
+    "priceNok": 3990,
     "targetHours": 40,
     "type": "verne",
+    "publicProgramme": true,
     "published": false,
     "source": "https://www.arbeidstilsynet.no/regelverk/forskrifter/forskrift-om-organisering-ledelse-og-medvirkning/",
     "title": {
@@ -108,15 +110,16 @@ window.TA_NORWAY_CATALOG = [
     "slug": "no-lift-teori",
     "market": "NO",
     "currency": "NOK",
-    "plannedPriceNok": 790,
+    "priceNok": 790,
     "targetHours": 8,
     "type": "practice",
+    "publicProgramme": true,
     "published": false,
     "source": "https://www.arbeidstilsynet.no/risikofylt-arbeid/arbeid-i-hoyden/bruk-av-personlofter/",
     "title": {
-      "nb": "Personløfter (lift) – teori",
-      "pl": "Podesty ruchome (lift) – teoria",
-      "en": "Mobile elevating work platforms – theory"
+      "pl": "Podesty ruchome (lift)",
+      "nb": "Personløfter (lift)",
+      "en": "Mobile elevating work platforms"
     },
     "description": {
       "nb": "Teoretisk grunnlag for sikker bruk av personløftere; praktisk og utstyrsspesifikk opplæring kommer i tillegg.",
@@ -160,15 +163,16 @@ window.TA_NORWAY_CATALOG = [
     "slug": "no-fallsikring-teori",
     "market": "NO",
     "currency": "NOK",
-    "plannedPriceNok": 690,
+    "priceNok": 690,
     "targetHours": 8,
     "type": "practice",
+    "publicProgramme": true,
     "published": false,
     "source": "https://www.arbeidstilsynet.no/risikofylt-arbeid/arbeid-i-hoyden/",
     "title": {
-      "nb": "Fallsikring – teori",
-      "pl": "Ochrona przed upadkiem – teoria",
-      "en": "Fall protection – theory"
+      "pl": "Ochrona przed upadkiem (fallsikring)",
+      "nb": "Fallsikring",
+      "en": "Fall protection"
     },
     "description": {
       "nb": "Forebygging av fall, valg av sikring og planlegging av redning. Øvelse og arbeidsplassvurdering må gjennomføres separat.",
@@ -212,9 +216,10 @@ window.TA_NORWAY_CATALOG = [
     "slug": "no-stillas-stiger-bruker",
     "market": "NO",
     "currency": "NOK",
-    "plannedPriceNok": 690,
+    "priceNok": 690,
     "targetHours": 8,
     "type": "site",
+    "publicProgramme": true,
     "published": false,
     "source": "https://www.arbeidstilsynet.no/regelverk/forskrifter/forskrift-om-utforelse-av-arbeid/",
     "title": {
@@ -264,9 +269,10 @@ window.TA_NORWAY_CATALOG = [
     "slug": "no-sja-risikovurdering",
     "market": "NO",
     "currency": "NOK",
-    "plannedPriceNok": 490,
+    "priceNok": 490,
     "targetHours": 8,
     "type": "general",
+    "publicProgramme": true,
     "published": false,
     "source": "https://www.arbeidstilsynet.no/regelverk/forskrifter/forskrift-om-organisering-ledelse-og-medvirkning/",
     "title": {
@@ -316,9 +322,10 @@ window.TA_NORWAY_CATALOG = [
     "slug": "no-grunnleggende-hms",
     "market": "NO",
     "currency": "NOK",
-    "plannedPriceNok": 490,
+    "priceNok": 490,
     "targetHours": 8,
     "type": "general",
+    "publicProgramme": true,
     "published": false,
     "source": "https://www.arbeidstilsynet.no/arbeidstid-og-organisering/generelle-krav-til-opplaring/",
     "title": {
@@ -368,9 +375,10 @@ window.TA_NORWAY_CATALOG = [
     "slug": "no-internkontroll",
     "market": "NO",
     "currency": "NOK",
-    "plannedPriceNok": 790,
+    "priceNok": 790,
     "targetHours": 8,
     "type": "general",
+    "publicProgramme": true,
     "published": false,
     "source": "https://www.arbeidstilsynet.no/regelverk/forskrifter/internkontrollforskriften/",
     "title": {
