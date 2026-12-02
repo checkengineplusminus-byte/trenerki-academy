@@ -2112,3 +2112,26 @@ console.log("PASS: coordinate hit-testing of retargeted iOS multi-touch, documen
  E.step=original;
 }
 console.log("PASS: three shuffled choices, start lock, +5/-1 training bank, persisted history, one red question per visit and automatic expiry.");
+
+// Warning sign distances measured after final placement, and wildlife/livestock.
+{
+ let checked=0;
+ for(const s of E.signs.filter(s=>s.code.startsWith("A-"))){
+  const range=E.warningRange(s.r,s.dir,s.code),delta=E.warningTarget(s)-s.distance;
+  assert.ok(delta>=range.min-1e-7&&delta<=range.max+1e-7&&delta>0,s.code+" "+s.r.id+" "+delta);
+  assert.ok(Math.abs(s.warningMetres-delta)<1e-7);checked++;
+ }
+ const animals=E.hazards.filter(h=>h.type==="wildlife"),wild=animals.filter(h=>!h.domestic),farm=animals.filter(h=>h.domestic);
+ assert.ok(wild.length>=24&&farm.length>=10);
+ for(const species of ["moose","deer","roe","boar","cow","sheep"])assert.ok(animals.some(h=>h.species===species));
+ for(const a of animals){
+  const signs=E.signs.filter(s=>s.value?.hazard===a.id&&s.code===(a.domestic?"A-18a":"A-18b"));
+  assert.equal(signs.length,2);assert.ok(signs.every(s=>s.r===a.r));
+  let moving=0,crossing=0,last=null;
+  for(let i=0;i<=a.period*20;i++){const p=E.wildlife(a,i/20);if(last)assert.ok(Math.hypot(p.x-last.x,p.y-last.y)<=.24+1e-6,"animal teleported");if(p.v>0)moving++;if(p.crossing)crossing++;last=p;}
+  assert.ok(moving>20&&crossing>10);
+ }
+ assert.ok(E.signCoverage()["A-18a"].sites>=10);
+ assert.ok(html.includes('code==="A-18a"')&&html.includes('b.species==="moose"'));
+ console.log("PASS: "+checked+" warning signs within statutory distances; "+wild.length+" wild and "+farm.length+" livestock crossing sites, continuous motion and real sign association.");
+}
