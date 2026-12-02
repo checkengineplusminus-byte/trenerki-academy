@@ -1311,3 +1311,32 @@ console.log("PASS: rapid accelerator/reverse taps, cancellation, direction prece
  assert.ok(Math.abs(E.ang(cross.a-E.direct(j,-1).a))<1e-9);
 }
 console.log("PASS: continuous bend assist, no position teleport, manual override and no branch selection at a junction.");
+
+// Simultaneous opposite controls from keyboard and touch must resolve to
+// the newest held command, not an unintended neutral/brake state.
+// The older contact remains held and is restored when the newer is released.
+{
+ const category=doc.getElementById("category");category.value="B";category.onchange();
+ const samples=[],original=E.step;E.step=(g,k,dt,...rest)=>{samples.push({...k});return original(g,k,dt,...rest);};
+ const rev=controls.find(b=>b.dataset.key==="reverse"),brake=controls.find(b=>b.dataset.key==="brake");
+ documentHandlers.keydown(key("KeyW"));pointer(left,"pointerdown",501);nextFrame(4690);
+ assert.ok(samples.length&&samples.every(k=>k.gas&&k.left&&!k.reverse&&!k.right),"independent gas and steering");
+ samples.length=0;pointer(right,"pointerdown",502);nextFrame(4730);
+ assert.ok(samples.length&&samples.every(k=>k.gas&&k.right&&!k.left),"newest steering direction wins");
+ samples.length=0;pointer(right,"pointerup",502);nextFrame(4770);
+ assert.ok(samples.length&&samples.every(k=>k.gas&&k.left&&!k.right),"release restores older steering contact");
+ samples.length=0;pointer(rev,"pointerdown",503);nextFrame(4810);
+ assert.ok(samples.length&&samples.every(k=>k.reverse&&!k.gas&&k.left),"newest drive direction wins");
+ samples.length=0;pointer(brake,"pointerdown",504);pointer(brake,"pointerup",504);nextFrame(4850);
+ assert.ok(samples.some(k=>k.brake&&k.reverse&&!k.gas&&k.left),"brake remains independent of axis arbitration");
+ samples.length=0;documentHandlers.pointercancel({pointerId:503});nextFrame(4890);
+ assert.ok(samples.length&&samples.every(k=>k.gas&&!k.reverse&&k.left),"cancel restores still-held accelerator");
+ samples.length=0;documentHandlers.keydown(key("ArrowRight"));nextFrame(4930);
+ assert.ok(samples.length&&samples.every(k=>k.gas&&k.right&&!k.left),"keyboard supersedes previous touch direction");
+ samples.length=0;documentHandlers.keyup(key("ArrowRight"));nextFrame(4970);
+ assert.ok(samples.length&&samples.every(k=>k.gas&&k.left&&!k.right),"release keyboard restores touch steering");
+ documentHandlers.keyup(key("KeyW"));pointer(left,"pointerup",501);samples.length=0;nextFrame(5010);
+ assert.ok(samples.length&&samples.every(k=>!k.gas&&!k.reverse&&!k.left&&!k.right),"all releases leave no stuck control");
+ E.step=original;
+}
+console.log("PASS: mixed keyboard/touch axis precedence, restoration on release/cancel and independent braking.");

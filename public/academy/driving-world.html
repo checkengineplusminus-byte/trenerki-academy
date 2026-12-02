@@ -145,7 +145,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint" hidden>PC: strzałki lub WASD, B – hamulec, spacja – mocny hamulec, M – mapa, Z/X – kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
-<script src="./driving-world-engine.js?v=20261202-bend-assist"></script>
+<script src="./driving-world-engine.js?v=20261202-input-axis"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -897,7 +897,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   if(k==="sl"||k==="sr"){E.signal(g,k==="sl"?-1:1);return true;}
   // Gas starts/resumes the journey. Other held controls are independent and may be pressed first.
   if(k==="gas"||k==="reverse"){if(!begin())return false;
-   if(!held.has(id)){driveTap={key:k,id};if(k==="gas"&&!Array.from(held.values()).includes("gas")&&g.gasReady)g.gasRepress=true;}
+   if(!held.has(id)){driveTap={key:k,id};if(k==="gas"&&!Array.from(held.values()).includes("gas")&&g.gasReady)g.gasRepress=true;else if(k==="reverse")g.gasRepress=false;}
   }if((k==="left"||k==="right")&&!held.has(id))steerTap={key:k,id,remaining:3};if((k==="brake"||k==="handbrake")&&!held.has(id))brakeTaps.set(id,k);held.set(id,k);return true;
  }
  document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;if(ready&&!e.repeat&&!["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName)){if(e.code==="KeyM"||e.code==="Escape"&&overviewOpen){e.preventDefault();setOverview(e.code==="KeyM"?!overviewOpen:false);return;}}if(!ready||!keymap[e.code]||["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName))return;e.preventDefault();if(!e.repeat)input(keymap[e.code],e.code,"keyboard");});
@@ -957,7 +957,15 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
    else if(quality<(mobileDisplay?1:2)&&fastFrames>=240&&Math.abs(cameraState?.velocity||0)<.12&&!Array.from(held.values()).some(k=>k==='left'||k==='right')){quality++;fastFrames=slowFrames=0;resize();}
   }
   if(last&&running&&!g.done&&!E.accidentActive(g)&&!E.policeHold(g)){
-   carry+=elapsed;const heldKeys={};for(const k of held.values())heldKeys[k]=true;
+   carry+=elapsed;const heldKeys={};
+   // Map iteration is press order. Opposite inputs on the same axis must
+   // never cancel a newly pressed direction; releasing it restores the
+   // still-held previous direction. Brakes remain independent.
+   for(const k of held.values()){
+    if(k==="gas")delete heldKeys.reverse;else if(k==="reverse")delete heldKeys.gas;
+    else if(k==="left")delete heldKeys.right;else if(k==="right")delete heldKeys.left;
+    heldKeys[k]=true;
+   }
    // Integer step count avoids floating-point threshold skips at 40/60/120 Hz.
    const steps=Math.min(8,Math.floor((carry+1e-9)/.025));
    for(let i=0;i<steps;i++){const keys={...heldKeys};if(driveTap){if(!keys.gas&&!keys.reverse)keys[driveTap.key]=true;driveTap=null;}for(const k of brakeTaps.values())keys[k]=true;brakeTaps.clear();if(steerTap){if(!keys.left&&!keys.right)keys[steerTap.key]=true;if(--steerTap.remaining<=0)steerTap=null;}if(i===steps-1)sampleBeforeStep();E.step(g,keys,.025);rememberSigns();carry=Math.max(0,carry-.025);if(g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"){running=false;clearInterpolation();clearHeld();save();break;}}
