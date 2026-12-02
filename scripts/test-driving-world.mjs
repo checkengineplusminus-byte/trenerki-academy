@@ -985,7 +985,7 @@ console.log("PASS: connected bend oncoming traffic, conservative sight margin, b
  const q=E.fresh(B),r=E.locate(q.x,q.y,q.a).r,n={id:"wreck-test",road:r.id,dir:1,d:Math.min(r.len-10,30),kind:"car",v:12,color:"#888888"};
  q.traffic=[n];assert.ok(E.startAccident(q,{x:q.x,y:q.y,a:q.a},()=>0,n));assert.ok(n.crashed&&n.v===0);
  for(let i=0;i<3;i++){assert.ok(E.answerAccident(q,q.accident.orders[i].indexOf(0)));assert.ok(E.nextAccidentQuestion(q));}
- E.tickAccident(q,4);assert.ok(q.traffic.includes(n)&&E.accidentVehicles(q).some(o=>o.n.kind==="tow"));
+ E.tickAccident(q,2);assert.ok(q.traffic.includes(n)&&E.accidentVehicles(q).some(o=>o.n.kind==="tow"));
  E.tickAccident(q,1);assert.ok(!q.traffic.includes(n)&&q.accident.wreck.loaded&&E.accidentVehicles(q).some(o=>o.n.towed));
 }
 // Progressive steering: short press, held turn, speed sensitivity and centring.
@@ -1989,7 +1989,7 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
  E.restoreParkedDamage(reload,reload);
  assert.ok(E.accidentVehicles(reload).some(o=>o.n.id===p.id&&o.n.crashed));
  for(let i=0;i<3;i++){assert.ok(E.answerAccident(reload,reload.accident.orders[i].indexOf(0)));assert.ok(E.nextAccidentQuestion(reload));}
- E.tickAccident(reload,4.9);assert.ok(E.parkedNear(p.x,p.y,2,reload).some(n=>n.id===p.id));assert.ok(!reload.accident.wreck.loaded);
+ E.tickAccident(reload,2.4);assert.ok(E.parkedNear(p.x,p.y,2,reload).some(n=>n.id===p.id));assert.ok(!reload.accident.wreck.loaded);
  E.tickAccident(reload,.1);assert.ok(reload.accident.wreck.loaded);assert.ok(!E.parkedNear(p.x,p.y,2,reload).some(n=>n.id===p.id));assert.ok(!E.parkedCollision(reload));
  assert.ok(E.accidentVehicles(reload).some(o=>o.n.towed));assert.ok(!E.accidentVehicles(reload).some(o=>o.n.id===p.id));
  const post=E.fresh(B);Object.assign(post,JSON.parse(JSON.stringify(reload)));post.traffic=[];E.restoreParkedDamage(post,{removedParked:[p.id,p.id,"invalid",null]});
@@ -2295,7 +2295,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
    }
    assert.equal(g.accident.phase,"departure");
    g.traffic=Array.from({length:51},(_,i)=>({id:"quiz-block-"+i,kind:"car",road:r.id,dir:1,d:175+i*5,v:0,lateral:r.width*.25,crashed:true}));
-   E.tickAccident(g,5);assert.ok(!g.done&&g.accident?.waitingForClear&&E.accidentActive(g));
+   const pose=[g.x,g.y,g.a],queue=g.traffic.slice();E.tickAccident(g,4.99);assert.ok(E.accidentActive(g));E.tickAccident(g,.011);assert.ok(!g.done&&!g.accident);assert.deepEqual([g.x,g.y,g.a],pose);assert.deepEqual(g.traffic,queue);assert.ok(g.handoverContacts.length);
    assert.equal(g.dist,12450);assert.equal(g.fuel,32);assert.equal(g.bank,expected);
    const restored=E.fresh(B);Object.assign(restored,JSON.parse(JSON.stringify(g)));restored.traffic=[];E.restoreAccidentQuiz(restored);
    E.tickAccident(restored,.1);assert.ok(!restored.done&&!restored.accident);assert.equal(restored.dist,12450);assert.equal(restored.fuel,32);assert.equal(restored.bank,expected);
@@ -2478,23 +2478,23 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.equal(doc.getElementById("accident").hidden,false);assert.equal(doc.getElementById("accident").dataset.phase,"departure");
  for(const id of ["aid-0","aid-1","aid-2","aid-question","aid-next","aid-feedback"])assert.ok(doc.getElementById(id).hidden,id+" must not display");
  assert.ok(html.includes("#accident[hidden],#accident [hidden]{display:none!important}"));
- nextFrame(100);nextFrame(6100);assert.ok(!doc.getElementById("accident").hidden);
+ nextFrame(100);nextFrame(1100);assert.ok(!doc.getElementById("accident").hidden);
  assert.ok(doc.getElementById("aid-status").textContent.includes("4 s"));
- nextFrame(11100);assert.ok(doc.getElementById("accident").hidden,"3/3 departure must finish even with multi-second frames");
+ nextFrame(5100);assert.ok(doc.getElementById("accident").hidden,"3/3 departure must finish even with multi-second frames");
  assert.ok(controls.every(b=>!b.disabled),"gas and steering unlocked");
  assert.ok(doc.getElementById("road-quiz").hidden,"do not reopen the start quiz after restored accident");
  const saved=posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot;
  assert.equal(saved.game.accident,null);assert.equal(saved.game.dist,32100);assert.equal(saved.game.fuel,37);assert.equal(saved.bank,89);assert.equal(saved.game.legalPoints,7);assert.equal(saved.game.finesPLN,400);
  const samples=[],original=E.step;E.step=(g,k,dt,...rest)=>{samples.push({...k});return original(g,k,dt,false);};
- pointer(gas,"pointerdown",9901);nextFrame(11150);pointer(gas,"pointerup",9901);E.step=original;
+ pointer(gas,"pointerdown",9901);nextFrame(5150);pointer(gas,"pointerup",9901);E.step=original;
  assert.ok(samples.some(k=>k.gas),"gas really resumes the same trip");
  const blocked=E.fresh(B);Object.assign(blocked,E.lane(r,1,300));blocked.a=r.a;blocked.dist=25000;blocked.fuel=32;
  E.startAccident(blocked,{x:blocked.x,y:blocked.y,a:blocked.a},()=>0);
  for(let i=0;i<3;i++){E.answerAccident(blocked,blocked.accident.orders[i].indexOf(0));E.nextAccidentQuestion(blocked);}
  blocked.traffic=Array.from({length:51},(_,i)=>({id:"permanent-"+i,kind:"car",road:r.id,dir:1,d:175+i*5,v:0,crashed:true}));
- E.tickAccident(blocked,5);assert.ok(blocked.accident?.waitingForClear);E.tickAccident(blocked,10);
+ const pose=[blocked.x,blocked.y,blocked.a],queue=blocked.traffic.slice();E.tickAccident(blocked,5);
  assert.ok(!blocked.accident&&!blocked.done,"persistent local queue must not trap player after 3/3");
- assert.ok(blocked.traffic.every(n=>Math.hypot(E.npcPoint(n).x-blocked.x,E.npcPoint(n).y-blocked.y)>8));
+ assert.deepEqual([blocked.x,blocked.y,blocked.a],pose);assert.deepEqual(blocked.traffic,queue);
  assert.equal(blocked.dist,25000);assert.equal(blocked.fuel,32);
  console.log("PASS: restored collision, hidden buttons, slow RAF, no repeated quiz, gas resume and persistent queue recovery.");
 }
@@ -2889,4 +2889,76 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  samples.length=0;doc.hidden=true;nextFrame(5000);nextFrame(5050);assert.equal(samples.length,0,'hidden tab remains paused');doc.hidden=false;
  nextFrame(5100);assert.equal(samples.length,0,'visibility alone does not resume driving');E.step=original;
  console.log('PASS visible slow-frame held keyboard continuity, no catch-up travel, hidden-tab pause and explicit resume');
+}
+
+// Every box can be followed from the delivering lorry through the yard onto another lorry.
+{
+ const at=Date.parse("2026-12-02T23:00:00Z")/1000;
+ assert.equal(E.warehouses.length,4);
+ const seen=new Set(),places=Array.from({length:50},()=>new Set());
+ for(let step=-30;step<=350;step++){
+  const now=at+step*60, fleet=E.serviceFleet(now),trucks=fleet.filter(n=>n.serviceType==="freight");
+  assert.equal(new Set(trucks.map(n=>n.line)).size,50);
+  const boxes=trucks.map(n=>n.container).filter(Boolean);
+  for(const n of trucks){const r=E.roads[n.road];assert.ok(E.gpsAllowed(r,n.dir,E.truckIndex));if(n.loading)places[n.fleet].add(n.depot);}
+  for(const s of E.warehouses){
+   assert.equal(E.gpsSiteTarget(s.id,E.truckIndex).road,s.dockRoad);
+   for(const lot of E.dockStock(s.depot,now)){
+    boxes.push(lot.container);
+    if(seen.has(lot.planned+"-"+s.depot))continue;
+    seen.add(lot.planned+"-"+s.depot);
+    assert.equal(lot.pickup-lot.at,39*60);assert.notEqual(lot.deliveredBy,lot.pickupBy);
+    assert.equal(E.truckAt(lot.deliveredBy,lot.at-.01).container,lot.container);
+    assert.equal(E.truckAt(lot.deliveredBy,lot.at).road,s.dockRoad);
+    assert.equal(E.truckAt(lot.pickupBy,lot.pickup-.01).container,null);
+    assert.equal(E.truckAt(lot.pickupBy,lot.pickup).container,lot.container);
+   }
+  }
+  assert.equal(boxes.length,70);assert.equal(new Set(boxes).size,70);
+ }
+ assert.ok(places.every(s=>s.size===4));
+ const lot=E.dockStock(0,at)[0],saved={freightLedger:{["0:"+lot.planned]:{at:lot.at+31}}},t=lot.pickup;
+ const restored=E.fresh();restored.worldT=t;E.restoreServiceState(restored,saved);
+ assert.equal(E.dockStock(0,t+30,restored).find(x=>x.container===lot.container).pickup,t+31);
+ assert.equal(E.serviceFleet(t+30,restored).find(n=>n.fleet===lot.pickupBy&&n.kind==="freight").container,null);
+ assert.equal(E.serviceFleet(t+31,restored).find(n=>n.fleet===lot.pickupBy&&n.kind==="freight").container,lot.container);
+ console.log("PASS four working depots, 50 trucks, unique container custody, midnight, restored delayed handoff and exact 39-minute collection");
+}
+{
+ const start=Date.parse("2026-12-02T07:00:00Z")/1000;
+ for(const stamp of [start,Date.parse("2026-06-03T06:00:00Z")/1000]){
+  for(const line of E.schoolLines){
+   const stops=new Set(line.morning.visits.map(v=>v.stop.id));
+   assert.equal(stops.size,5);assert.deepEqual(stops,new Set(line.afternoon.visits.map(v=>v.stop.id)));
+   for(const offset of [0,7*3600]){
+    const begin=stamp+offset,run=E.schoolRun(line,begin),returning=offset!==0;
+    assert.equal(run.elapsed,0);assert.equal(run.afternoon,returning);assert.ok(run.total<=30&&run.total>0);
+    let before=0;
+    for(const v of run.schedule.visits){
+     const after=E.schoolBusAt(line.town,begin+v.end-.2),first=E.schoolBusAt(line.town,begin+v.start+.1);
+     assert.equal(first.passengers,before);assert.equal(after.stop,v.stop.id);assert.equal(after.v,0);
+     const change=(v.group<0?run.total:run.groups[v.group])*(returning===(v.group<0)?1:-1);
+     assert.equal(after.passengers-before,change);before=after.passengers;
+     const t=begin+(change>0?v.start+.2:v.end-.1),children=E.schoolChildrenNear({worldT:t,traffic:[]},v.stop.x,v.stop.y,26);
+     const group=children.filter(p=>p.id.startsWith("pupil-"+line.town+"-"+v.stop.id+"-"));
+     assert.equal(group.length,Math.abs(change));
+     for(const p of group){const r=E.roads[v.stop.road];assert.ok(E.projection(r,p.x,p.y).side*v.stop.dir>r.width/2);}
+    }
+    assert.equal(before,0);
+   }
+  }
+ }
+ for(const day of ["2026-12-05","2026-12-06"])for(const h of ["07","14"])assert.ok(E.serviceFleet(Date.parse(day+"T"+h+":00:00Z")/1000).every(n=>n.serviceType!=="school"));
+ console.log("PASS 12 school catchments, actual bay boarding/alighting, weekday schedule in Warsaw winter and summer time, no weekend runs");
+}
+{
+ const g=E.fresh(),r=E.locate(g.x,g.y,g.a).r;
+ g.worldT=1796194800;g.actorSeq=11;
+ const n={id:"npc-11",kind:"car",road:r.id,dir:1,d:r.len*.5,v:3.2,lateral:r.width*.23,color:"#adbabe",wait:0,signal:1};
+ g.traffic.push(n);
+ const save=JSON.parse(JSON.stringify({worldT:g.worldT,actorSeq:g.actorSeq,nearTraffic:E.nearbyTrafficSave(g)}));
+ const restored=E.fresh();restored.worldT=g.worldT+3;E.restoreNearbyTraffic(restored,save);
+ assert.equal(restored.actorSeq,11);assert.equal(restored.traffic[0].id,n.id);assert.equal(restored.traffic[0].v,n.v);
+ assert.deepEqual(E.npcPoint(restored.traffic[0]),E.npcPoint(n));
+ const other=E.fresh();other.worldT=g.worldT+3600;E.restoreNearbyTraffic(other,save);assert.equal(other.traffic.length,0);
 }

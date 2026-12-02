@@ -953,6 +953,24 @@ function worldEngine(options={}){
   translate(t,dx,dy);
  }
  for(const station of stations){const [x,y]=alignment(station.x,station.y);Object.assign(station,{x,y});}
+ // Freight yards connect to existing junctions so old road IDs remain valid.
+ const warehouses=[];
+ for(const [townId,name] of [[0,"Zachód"],[3,"Północ"],[11,"Wschód"],[8,"Południe"]]){
+  const town=towns[townId],x=town.x-600,y=town.y-600;
+  const street=roads.find(r=>Math.abs(r.A.y-y)<.01&&Math.abs(r.B.y-y)<.01&&Math.abs(Math.min(r.A.x,r.B.x)-x)<.01&&Math.abs(r.len-200)<.01);
+  const site=newSite("warehouse","Hurtownia "+name+" · "+town.name,"Hurtownia "+name,"H","#eead69",x+5,y-124,190,118,[x+100,y-48],{depotTown:townId,depot:warehouses.length});
+  building(site,x+34,y-117,124,39,9,"#c4cdce","#6b7c84","HURTOWNIA "+name.toUpperCase(),"warehouse");
+  building(site,x+154,y-25,16,12,4,"#d8cbac","#747b78","BRAMA","store");
+  const gates=[street.A,street.B].sort((a,b)=>a.x-b.x);
+  const corners=[gates[0],node(x+42,y-48),node(x+158,y-48),gates[1]];
+  for(let i=0;i<3;i++){
+   const A=corners[i],B=corners[i+1],feature={width:9,parking:true,siteId:site.id,siteAisle:i===1};
+   const r={id:roads.length,name:(i===1?"Rampa · ":"Dojazd · ")+site.label,width:i===1?9:10.8,feature,urban:true,oneway:true,motorway:false,expressway:false,ramp:false,station:false,tag:{highway:"service",oneway:"yes",maxspeed:"20",training_zone:"urban"}};
+   regeometry(r,A,B,null);roads.push(r);A.edges.push(r);B.edges.push(r);if(i===1)site.dockRoad=r.id;
+  }
+  warehouses.push(site);
+ }
+
  const retainedNodes=nodes.filter(n=>n.edges.length),renumber=new Map(retainedNodes.map((n,i)=>[n.id,i]));
  for(const c of accessChanges){c.node=renumber.get((movedNodes.get(nodes[c.node])||nodes[c.node]).id);c.oldNode=renumber.get((movedNodes.get(nodes[c.oldNode])||nodes[c.oldNode]).id);}
  nodes.length=0;for(const n of retainedNodes){n.id=nodes.length;nodes.push(n);}
@@ -2224,8 +2242,8 @@ function worldEngine(options={}){
  }
  const rescueServices=[{label:"POLICJA",color:"#3777b6",length:4.6,width:1.9,height:1.6},{label:"KARETKA",color:"#f4eee1",length:6,width:2.1,height:2.7},{label:"STRAŻ POŻARNA",color:"#c93239",length:8,width:2.45,height:3.2}];
  function rescueInfo(n){return rescueServices[n?.service]||rescueServices[0];}
- function actorWidth(n){if(n.learner!==undefined)return vehicle(n.trainingIndex).width;if(n.kind==="farm")return n.combine?3:2.4;return n.kind==="tow"?2.4:n.kind==="emergency"?rescueInfo(n).width:n.kind==="cycle"?.65:n.kind==="bus"||n.kind==="tram"?2.55:classicProfile(n.model)?.width||1.85;}
- function actorLength(n){if(n.learner!==undefined)return vehicle(n.trainingIndex).length;if(n.kind==="farm")return n.combine?8:4.6;return n.kind==="tow"?8:n.kind==="emergency"?rescueInfo(n).length:n.kind==="cycle"?1.8:n.kind==="bus"?11.5:n.kind==="tram"?24:classicProfile(n.model)?.length||4.5;}
+ function actorWidth(n){if(n.serviceType==="freight")return vehicle(truckIndex).width;if(n.learner!==undefined)return vehicle(n.trainingIndex).width;if(n.kind==="farm")return n.combine?3:2.4;return n.kind==="tow"?2.4:n.kind==="emergency"?rescueInfo(n).width:n.kind==="cycle"?.65:n.kind==="bus"||n.kind==="tram"?2.55:classicProfile(n.model)?.width||1.85;}
+ function actorLength(n){if(n.serviceType==="freight")return vehicle(truckIndex).length;if(n.learner!==undefined)return vehicle(n.trainingIndex).length;if(n.kind==="farm")return n.combine?8:4.6;return n.kind==="tow"?8:n.kind==="emergency"?rescueInfo(n).length:n.kind==="cycle"?1.8:n.kind==="bus"?11.5:n.kind==="tram"?24:classicProfile(n.model)?.length||4.5;}
  function npcTrainingVehicle(n){
   if(n.learner!==undefined)return vehicle(n.trainingIndex);
   const m=classicProfile(n.model);return m?R.vehicles.find(v=>v.model===m.id)||vehicle(def):vehicle(def);
@@ -2639,6 +2657,8 @@ function worldEngine(options={}){
   return claims;
  }
  function plannedExit(n,q,now){
+  if(n.serviceType){const r=roads[n.serviceNext];return r&&(r.A===q.to||r.B===q.to)?direct(r,r.A===q.to?1:-1):null;}
+
   if(q.to.type==="roundabout"){
    const ring=ringNext(q.to);
    if(!q.r.feature.roundabout){n.ringEntry=q.r.id;n.ringSteps=0;return ring;}
@@ -2903,6 +2923,7 @@ function worldEngine(options={}){
    if(n.learner!==undefined){n.repairAt=now;g.schoolIncidents=(g.schoolIncidents||0)+1;}
    const w={id:n.id,road:n.road,dir:n.dir,...npcPoint(n),a:npcHeading(n)},plan=towShoulderPlan(g,w);
    if(n.kind==="cycle")rememberMedicalRemoval(g,n.id,now);
+   if(n.serviceType)(g.serviceRepairs??={})[n.id]=now+600;
    if(plan&&g.npcRecovery.length<12)g.npcRecovery.push({at:now,plan,id:n.id,kind:n.kind,model:n.model,color:n.color||"#78909a",medical:n.kind==="cycle"});
    return false;
   });
@@ -2917,11 +2938,285 @@ function worldEngine(options={}){
    return [{n:{kind:"tow",color:"#d9a33d",v:4},p},{n:{kind:s.kind,model:s.model,color:s.color,towed:true,v:0},p:orientedPoint(p.x,p.y,p.a,-2,0)}];
   });
  }
+ // Timetables use elapsed seconds. Polish civil time is only used for the school bell.
+ const truckIndex=R.vehicles.findIndex(v=>v.cat==="C+E"),fleetSize=50,headway=420,unloadWait=39*60;
+ const fleetCycle=fleetSize*headway,slot=fleetCycle/warehouses.length,dockTime=unloadWait%headway;
+ const cargoColors=["#ae583d","#346e7a","#d4a548","#536fa6","#418772","#9c6250","#658745"];
+ const fleetPaint=Array.from({length:fleetSize},(_,i)=>{
+  const base=["ad543f","327b89","c29842","5573a6","5f8254","795477","c16a39","668496","9e4246","466b76"][i%10],tint=Math.floor(i/10)*8;
+  return "#"+base.match(/../g).map(hex=>(parseInt(hex,16)+tint).toString(16).padStart(2,"0")).join("");
+ });
+ const truckName=i=>"T-"+String(i+1).padStart(2,"0");
+ const freightRoutes=[];
+ function timePath(legs,kind){
+  const pieces=[],curves=legs.map((l,i)=>{
+   const next=legs[i+1];return next&&l.end===roads[l.road].len&&next.start===0?turnConnector(roads[l.road],l.dir,direct(roads[next.road],next.dir),{kind}):null;
+  });
+  let duration=0;
+  function append(leg,next,start,end,length,speed,curve=null){
+   if(length<.0001)return;
+   pieces.push({road:leg.road,dir:leg.dir,next:next?.road,start,end,begin:duration,until:duration+length/speed,speed,curve});duration+=length/speed;
+  }
+  legs.forEach((l,i)=>{
+   const r=roads[l.road],start=curves[i-1]?.end??l.start,end=curves[i]?.start??l.end;
+   const speed=Math.min(kind==="bus"?30:78,Number(r.tag.maxspeed)|| (r.urban?42:72),r.feature.parking?15:90)/3.6;
+   append(l,legs[i+1],start,end,end-start,speed);
+   if(curves[i])append(l,legs[i+1],end,r.len,curves[i].length,Math.min(speed,5),curves[i]);
+  });
+  return {pieces,duration};
+ }
+ function pathSample(path,sec){
+  let lo=0,hi=path.pieces.length-1;
+  while(lo<hi){const mid=(lo+hi)>>1;if(path.pieces[mid].until<=sec)lo=mid+1;else hi=mid;}
+  const p=path.pieces[lo],f=clamp((sec-p.begin)/(p.until-p.begin),0,1),d=p.start+(p.end-p.start)*f;
+  return {road:p.road,dir:p.dir,d,serviceNext:p.next,v:p.speed,turn:p.curve?{...p.curve,s:p.curve.length*f}:null};
+ }
+ function freightRoute(i){
+  if(!freightRoutes[i]){
+   const a=warehouses[i],b=warehouses[(i+1)%4],r=roads[a.dockRoad],target=gpsSiteTarget(b.id,truckIndex);
+   freightRoutes[i]=timePath(gpsPlan({r,dir:1,u:r.len/2},target,truckIndex).legs,"freight");
+  }
+  return freightRoutes[i];
+ }
+ // Five subsequent arrivals pass before collection. At the fourth depot the
+ // arrival series wraps by fifty, giving seventy persistent container identities.
+ const handoffLag=Math.floor(unloadWait/headway),containerCount=fleetSize+warehouses.length*handoffLag;
+ const containerAt=(depot,arrival)=>1+mod(arrival-handoffLag*depot,containerCount);
+ function nominalServiceTime(g,id,t){
+  const record=g?.serviceLags?.[id];if(!record)return t;
+  return t-Math.max(0,record[1]-Math.max(0,t-record[0])*.15);
+ }
+ function freightEventTime(g,i,planned){
+  const id="freight-"+i,record=g?.serviceLags?.[id];if(!record)return planned;
+  const [stamp,lag]=record;
+  if(planned<=stamp-lag)return planned;
+  // When out of sight the same vehicle catches up at 15%, never by teleporting.
+  return planned+Math.max(0,(lag-(planned-stamp)*.15)/1.15);
+ }
+ function shipment(g,depot,n){
+  const planned=depot*slot+n*headway,incoming=mod(n,fleetSize),collector=mod(n+handoffLag,fleetSize);
+  const record=g?.freightLedger?.[depot+":"+planned];
+  const at=record?.at??freightEventTime(g,incoming,planned);
+  const pickup=record?.pickup??Math.max(at+unloadWait,freightEventTime(g,collector,planned+unloadWait));
+  return {container:containerAt(depot,n),deliveredBy:incoming,pickupBy:collector,planned,at,pickup,bay:mod(n,6)};
+ }
+ function dockStock(depot,t,g){
+  const offset=depot*slot,last=Math.floor((t-offset)/headway),stock=[];
+  const candidates=new Set(Array.from({length:7},(_,i)=>last-i));
+  for(const key of Object.keys(g?.freightLedger||{})){const [id,stamp]=key.split(":").map(Number);if(id!==depot)continue;const n=(stamp-offset)/headway;if(Number.isInteger(n))candidates.add(n);}
+  for(const n of candidates){const lot=shipment(g,depot,n);if(lot.at<=t&&t<lot.pickup)stock.push(lot);}
+  return stock.sort((a,b)=>b.pickup-a.pickup);
+ }
+ function freightClock(g,i,t,candidate){
+  const leg=Math.floor((candidate-i*headway)/slot),depot=mod(leg,4),arrival=i*headway+leg*slot;
+  const consign=arrival-handoffLag*headway,record=g?.freightLedger?.[depot+":"+consign],sender=mod(i-handoffLag,fleetSize),late=(record?.at??freightEventTime(g,sender,consign))-consign;
+  if(!(late>0)||candidate<arrival+dockTime)return candidate;
+  const sincePickup=t-(consign+unloadWait+late);
+  if(sincePickup<0)return Math.min(candidate,arrival+dockTime-.0001);
+  // A remote vehicle can gradually make up time after a delayed collection.
+  return Math.min(candidate,arrival+dockTime+sincePickup*1.15);
+ }
+ function recordCargo(g,depot,planned,key,at){
+  const ledger=g.freightLedger??={};(ledger[depot+":"+planned]??={})[key]=at;
+  for(const id of Object.keys(ledger))if(Number(id.split(":")[1])<at-2*fleetCycle)delete ledger[id];
+ }
+ function truckAt(i,t){
+  const phase=mod(t-i*headway,fleetCycle),depot=Math.min(3,Math.floor(phase/slot)),age=phase-depot*slot;
+  const arrival=Math.round((t-age-depot*slot)/headway),r=roads[warehouses[depot].dockRoad],loading=age<dockTime;
+  const path=loading?null:freightRoute(depot),ratio=path?path.duration/(slot-dockTime):0;
+  const n=loading?{road:r.id,dir:1,d:r.len/2,v:0,turn:null}:pathSample(path,(age-dockTime)*ratio);
+  n.v*=ratio;
+  return {...n,id:"freight-"+i,serviceType:"freight",fleet:i,kind:"freight",line:truckName(i),color:fleetPaint[i],container:loading?null:containerAt(depot,arrival-handoffLag),depot,arrivalAt:t-age,nextDepot:(depot+1)%4,loading};
+ }
+ const polishClock=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Warsaw",hourCycle:"h23",weekday:"short",hour:"2-digit",minute:"2-digit"});
+ // Keep an in-progress scene through a quick page/iframe reload. The compact
+ // snapshot contains scalar actor state; turn geometry is rebuilt from the graph.
+ function nearbyTrafficSave(g){
+  return g.traffic.filter(n=>!n.serviceType&&n.learner===undefined&&n.kind!=="farm"&&!n.column).slice(0,56).map(n=>[
+   n.id,n.kind,n.road,n.dir,n.d,n.v,n.lateral,n.model,n.color,n.nextRoad,n.wait,n.signal,n.crashed?1:0,n.crashAt,n.route,n.routeIndex,n.served?1:0,n.dwell,n.service,n.turn?[n.turn.road,n.turn.dir,n.turn.s]:null
+  ]);
+ }
+ function restoreNearbyTraffic(g,saved){
+  if(!Array.isArray(saved.nearTraffic)||Math.abs(g.worldT-saved.worldT)>180)return;
+  const ids=new Set();g.actorSeq=Math.max(0,Math.floor(Number(saved.actorSeq)||0));
+  for(const row of saved.nearTraffic.slice(0,56)){
+   if(!Array.isArray(row))continue;
+   const [id,kind,road,dir,d,v,lateral,model,color,nextRoad,wait,signal,crashed,crashAt,route,index,served,dwell,service,turn]=row,r=roads[road];
+   if(typeof id!=="string"||id.length>64||ids.has(id)||!["car","pirate","cycle","bus","emergency"].includes(kind)||!r||![-1,1].includes(dir)||!Number.isFinite(d)||!Number.isFinite(v)||d<0||d>r.len+.01)continue;
+   if(kind==="bus"&&busRoutes[route]?.legs[index]?.road!==road)continue;
+   const n={id,kind,road,dir,d,v:clamp(v,0,65),model:classicProfile(model)?.id,color:/^#[0-9a-f]{6}$/i.test(color)?color:"#8094a3",wait:clamp(Number(wait)||0,0,120),signal:[1,-1].includes(signal)?signal:0};
+   if(Number.isFinite(lateral))n.lateral=clamp(lateral,-r.width,r.width);
+   if(roads[nextRoad])n.nextRoad=nextRoad;if(crashed){n.crashed=true;n.crashAt=Number.isFinite(crashAt)?crashAt:g.worldT;}
+   if(kind==="bus")Object.assign(n,{route,routeIndex:index,served:!!served,dwell:clamp(Number(dwell)||0,0,60)});
+   if(kind==="emergency")n.service=clamp(service||0,0,2);
+   if(Array.isArray(turn)&&roads[turn[0]]&&[-1,1].includes(turn[1])&&Number.isFinite(turn[2])){
+    n.turn=turnConnector(r,dir,direct(roads[turn[0]],turn[1]),n);if(n.turn)n.turn.s=clamp(turn[2],0,n.turn.length);
+   }
+   const p=npcPoint(n);if(Math.hypot(p.x-g.x,p.y-g.y)<=480){ids.add(id);g.traffic.push(n);}
+  }
+ }
+
+ function restoreServiceState(g,saved){
+  const t=g.worldT,validId=k=>/^(freight-([0-9]|[1-4][0-9])|school-bus-([0-9]|1[01]))$/.test(k);
+  g.serviceLags={};g.freightLedger={};g.serviceRepairs={};
+  for(const [id,v] of Object.entries(saved.serviceLags||{}))if(validId(id)&&Array.isArray(v)&&v.every(Number.isFinite)&&v.length===2&&v[0]<=t+1&&v[0]>t-86400&&v[1]>=0&&v[1]<=86400)g.serviceLags[id]=v;
+  for(const [id,v] of Object.entries(saved.serviceRepairs||{}))if(validId(id)&&Number.isFinite(v)&&v>t&&v<=t+601)g.serviceRepairs[id]=v;
+  for(const [key,v] of Object.entries(saved.freightLedger||{})){
+   if(!/^[0-3]:[0-9]+$/.test(key)||!v)continue;const at=Number(key.split(":")[1]);
+   if(at<t-2*fleetCycle||at>t+1)continue;
+   const entry={};for(const k of ["at","pickup"])if(Number.isFinite(v[k])&&v[k]>=at-.1&&v[k]<=t+1)entry[k]=v[k];
+   if(Object.keys(entry).length)g.freightLedger[key]=entry;
+  }
+ }
+ let clockMinute=null,clockDay=null;
+ function schoolClock(t){
+  const minute=Math.floor(t/60);
+  if(minute!==clockMinute){
+   const parts=Object.fromEntries(polishClock.formatToParts(new Date(minute*60000)).map(p=>[p.type,p.value]));
+   clockMinute=minute;clockDay={weekday:parts.weekday!=="Sat"&&parts.weekday!=="Sun",start:minute*60-(Number(parts.hour)*60+Number(parts.minute))*60};
+  }
+  return clockDay;
+ }
+ function schoolLinesForTown(town){
+  const route=busRoutes.find(r=>r.town===town.id&&r.name===String(town.id+1)+"A");
+  const school=urbanSites.find(s=>s.town===town.id&&s.kind==="school"),stops=route.legs.map((l,i)=>({i,stop:busStops[l.stop]})).filter(s=>s.stop);
+  const terminal=stops.reduce((a,b)=>Math.hypot(a.stop.x-school.targetX,a.stop.y-school.targetY)<Math.hypot(b.stop.x-school.targetX,b.stop.y-school.targetY)?a:b);
+  const at=stops.indexOf(terminal),ordered=[...stops.slice(at),...stops.slice(0,at)],homes=[1,2,3,4].map(j=>ordered[Math.floor(j*ordered.length/5)]);
+  function between(a,b){
+   const list=[];let i=a.i;
+   for(let k=0;k<=route.legs.length;k++){
+    const l=route.legs[i],r=roads[l.road];list.push({...l,start:k===0?a.stop.d:0,end:i===b.i?b.stop.d:r.len});
+    if(i===b.i)break;i=(i+1)%route.legs.length;
+   }
+   return timePath(list,"bus");
+  }
+  function timetable(afternoon){
+   const order=afternoon?[terminal,...homes]:[...homes,terminal],visits=[];
+   let start=0;
+   for(let i=0;i<order.length;i++){
+    const s=order[i],path=i<order.length-1?between(s,order[i+1]):null,end=start+(s===terminal?48:27);
+    visits.push({stop:s.stop,group:homes.indexOf(s),start,end,path});start=end+(path?.duration||0);
+   }
+   return {visits,duration:start};
+  }
+  return {town:town.id,school:school.id,morning:timetable(false),afternoon:timetable(true)};
+ }
+ const schoolLines=towns.map(schoolLinesForTown);
+ function schoolRun(line,t){
+  const clock=schoolClock(t);if(!clock.weekday)return null;
+  const afternoon=t-clock.start>=14*3600,begin=clock.start+(afternoon?15:8)*3600,elapsed=t-begin,schedule=afternoon?line.afternoon:line.morning;
+  if(elapsed< -90||elapsed>=schedule.duration+65)return null;
+  // The same children make the outbound and return journey on a given day.
+  const day=Math.floor((clock.start+43200)/86400),groups=[0,1,2,3].map(i=>3+mod(day*(i+1)+line.town*3+i*7,5));
+  return {begin,elapsed,afternoon,schedule,groups,total:groups.reduce((a,b)=>a+b,0)};
+ }
+ function groupChange(run,visit){
+  const count=visit.group<0?run.total:run.groups[visit.group];
+  return (run.afternoon===(visit.group<0)?1:-1)*count;
+ }
+ function transferred(visit,elapsed,count){return Math.floor(count*clamp((elapsed-visit.start-2)/(visit.end-visit.start-5),0,1));}
+ function schoolBusAt(i,t){
+  const run=schoolRun(schoolLines[i],t);if(!run||run.elapsed<0||run.elapsed>=run.schedule.duration)return null;
+  let aboard=0;
+  for(const visit of run.schedule.visits){
+   const {stop,start,end,path}=visit,change=groupChange(run,visit),r=roads[stop.road];
+   if(run.elapsed<end){
+    const moved=transferred(visit,run.elapsed,Math.abs(change));
+    return schoolPose({road:r.id,dir:stop.dir,d:stop.d,lateral:r.width/2+1.35,v:0,turn:null},aboard+Math.sign(change)*moved,stop.id);
+   }
+   aboard+=change;
+   if(path&&run.elapsed<end+path.duration){
+    const n=pathSample(path,run.elapsed-end),next=run.schedule.visits[run.schedule.visits.indexOf(visit)+1].stop;
+    for(const s of [stop,next])if(!n.turn&&n.road===s.road&&n.dir===s.dir&&Math.abs(n.d-s.d)<22){
+     const road=roads[n.road],f=1-Math.abs(n.d-s.d)/22;n.lateral=defaultOffset(road,n)+(road.width/2+1.35-defaultOffset(road,n))*f*f*(3-2*f);
+    }
+    return schoolPose(n,aboard,null);
+   }
+  }
+  function schoolPose(n,passengers,stop){
+   return {...n,id:"school-bus-"+i,serviceType:"school",fleet:i,kind:"bus",line:"SZK "+(i+1),color:"#eaab37",passengers,stop,afternoon:run.afternoon};
+  }
+ }
+ function schoolChildrenNear(g,x,y,radius){
+  const out=[];
+  for(const line of schoolLines){
+   const town=towns[line.town];if(Math.hypot(town.x-x,town.y-y)>radius+1100)continue;
+   const bus=g.traffic?.find(n=>n.id==="school-bus-"+line.town),run=schoolRun(line,bus?.serviceClock??nominalServiceTime(g,"school-bus-"+line.town,g.worldT));if(!run)continue;
+   for(const visit of run.schedule.visits){
+    const s=visit.stop;if(Math.hypot(s.x-x,s.y-y)>radius+35)continue;
+    const delta=run.elapsed-visit.start,count=Math.abs(groupChange(run,visit)),boards=groupChange(run,visit)>0;
+    if(delta< -90||run.elapsed>visit.end+65)continue;
+    const geo=busStopGeometry(s),dwell=visit.end-visit.start;
+    for(let j=0;j<count;j++){
+     const transfer=2+(j+1)*(dwell-5)/count,age=delta-transfer;
+     if(boards?age>=0:age<0||age>65)continue;
+     const row=Math.floor(j/6),u=(j%6-2.5)*.85,v=.45+row*.55,side=j%2?1:-1;
+     const away=boards?Math.max(0,-delta-j*1.3)*.48:Math.max(0,age-3)*.42;
+     const walk=clamp(boards?(age+3)/3:1-age/3,0,1),p=geo.local(u*(1-walk)+side*away,v*(1-walk)-walk*.8);
+     out.push({...p,id:"pupil-"+line.town+"-"+s.id+"-"+j,child:true,color:["#d66d54","#4e8aaf","#c1a438","#59a387","#a581b4"][j%5]});
+    }
+   }
+  }
+  return out;
+ }
+ function serviceFleet(t,g){
+  const nearby=new Map((g?.traffic||[]).filter(n=>n.serviceType).map(n=>[n.id,n]));
+  const all=[];
+  for(let i=0;i<fleetSize;i++){
+   const id="freight-"+i;if(g?.serviceRepairs?.[id]>t)continue;
+   all.push(nearby.get(id)||truckAt(i,freightClock(g,i,t,nominalServiceTime(g,id,t))));
+  }
+  for(const line of schoolLines){
+   const id="school-bus-"+line.town;if(g?.serviceRepairs?.[id]>t)continue;
+   const n=nearby.get(id)||schoolBusAt(line.town,nominalServiceTime(g,id,t));if(n)all.push(n);
+  }
+  return all;
+ }
+ function syncServices(g,now,dt){
+  if(options.population===false)return;
+  if(g.serviceScan===undefined||now-g.serviceScan>=.6||now<g.serviceScan){
+   g.serviceScan=now;
+   for(const n of serviceFleet(now,g)){
+    if(g.traffic.some(a=>a.id===n.id)||g.serviceRepairs?.[n.id]>now)continue;
+    const p=npcPoint(n);if(Math.hypot(p.x-g.x,p.y-g.y)>440)continue;
+    if(hitActor(g,p,npcHeading(n),actorLength(n),actorWidth(n)))continue;
+    if(g.traffic.some(a=>npcContact({...p,a:npcHeading(n),length:actorLength(n),width:actorWidth(n)},{...npcPoint(a),a:npcHeading(a),length:actorLength(a),width:actorWidth(a)})))continue;
+    g.traffic.push({...n,serviceClock:n.serviceType==="freight"?freightClock(g,n.fleet,now,nominalServiceTime(g,n.id,now)):nominalServiceTime(g,n.id,now),wait:0});
+   }
+  }
+  const local=g.traffic.filter(n=>n.serviceType&&!n.crashed);if(!local.length)return;
+  const actors=localActors(g);
+  for(const n of local){
+   const r=roads[n.road],p=npcPoint(n),lead=followingLeader(r,n.dir,p,actors,n.id,actorLength(n)),left=r.len-n.d,red=rule(r,n.dir)==="light"&&light(direct(r,n.dir).to,now,r)!=="green";
+   const desired=Math.min(1.15*dt,Math.max(0,now-n.serviceClock));
+   const exit=n.serviceNext!==undefined?plannedExit(n,direct(r,n.dir),now):null;
+   const conflict=!n.turn&&left<35&&junctionReason(r,n.dir,n.d,n.v,actors,n.id,exit,actorLength(n),now,actorWidth(n));
+   const signalCap=(red||conflict)&&!n.turn?Math.sqrt(4*Math.max(0,left-actorLength(n)/2-4)):Infinity;
+   const cap=Math.min(followingCap(n.v,lead),signalCap);
+   const dwelling=n.loading||n.stop!=null;
+   const advance=dwelling?desired:Math.min(desired,dt*Math.min(1.15,cap/Math.max(.1,n.scheduleSpeed||n.v||1)));
+   const candidate=n.serviceClock+advance,at=n.serviceType==="freight"?Math.max(n.serviceClock,freightClock(g,n.fleet,now,candidate)):candidate;
+   const pose=n.serviceType==="freight"?truckAt(n.fleet,at):schoolBusAt(n.fleet,at);
+   if(!pose){n.serviceEnded=true;continue;}
+   const q=npcPoint(pose),dist=Math.hypot(q.x-p.x,q.y-p.y);
+   const lags=g.serviceLags??={};
+   if(dist>.001&&actors.some(o=>o.id!==n.id&&Math.hypot(o.x-q.x,o.y-q.y)<actorLength(n)+o.length&&npcContact({...q,a:npcHeading(pose),length:actorLength(n)+1,width:actorWidth(n)},o)&&!npcContact({...p,a:npcHeading(n),length:actorLength(n)+1,width:actorWidth(n)},o))){n.braking=true;n.v=0;lags[n.id]=[now,now-n.serviceClock];continue;}
+   if(n.serviceType==="freight"&&n.loading!==pose.loading){
+    if(pose.loading)recordCargo(g,pose.depot,Math.round(pose.arrivalAt),"at",now);
+    else recordCargo(g,n.depot,Math.round(n.arrivalAt)-handoffLag*headway,"pickup",now);
+   }
+   if(now-at>.08)lags[n.id]=[now,now-at];else delete lags[n.id];
+   Object.assign(n,pose,{serviceClock:at,scheduleSpeed:pose.v,v:dist/Math.max(.001,dt),braking:advance<dt*.8||pose.v===0,lateral:pose.lateral});
+  }
+  g.traffic=g.traffic.filter(n=>!n.serviceEnded);
+ }
+
  function traffic(g,dt){
   const now=g.worldT??g.t,grip=roadGrip(g);
   syncRuralWorld(g,dt);
   clearNpcIncidents(g,now);
-  g.traffic=g.traffic.filter(n=>{const p=npcPoint(n);return Math.hypot(p.x-g.x,p.y-g.y)<(n.kind==="bus"?460:245);});
+  g.traffic=g.traffic.filter(n=>{const p=npcPoint(n);return Math.hypot(p.x-g.x,p.y-g.y)<(n.serviceType||n.kind==="bus"?460:245);});
+  syncServices(g,now,dt);
   maybeEmergency(g);
   if(Math.floor(now*2)!==Math.floor((now-dt)*2)){
    syncBuses(g);syncCycleColumn(g);
@@ -2949,7 +3244,7 @@ function worldEngine(options={}){
   }
   const localHazards=hazardsNear(g.x,g.y,240),rough=localHazards.filter(h=>h.type==="rough"),people=crossingPeopleNear(g),animals=localHazards.filter(h=>(h.type==="wildlife"||h.type==="pet")).map(h=>({h,animal:wildlife(h,now)})).filter(x=>x.animal.visible),trams=tramsNear(g,230),actors=localActors(g),claims=courtesyClaims(g,actors,now,dt);
   for(const n of g.traffic){
-   if(n.kind==="farm")continue;
+   if(n.kind==="farm"||n.serviceType)continue;
    if(n.crashed){n.v=0;n.braking=true;continue;}
    if(n.turn){turnSpeed(n,actors,dt,grip);continue;}
    const r=roads[n.road],q=direct(r,n.dir),p=npcPoint(n),left=r.len-n.d,kind=rule(r,n.dir),normal=defaultOffset(r,n),junctionAhead=!r.oneway&&(!!q.to.type||q.to.edges.length>2);
@@ -3226,88 +3521,32 @@ function worldEngine(options={}){
   if(a.phase==="failed"&&a.index<3){a.phase="quiz";delete a.answer;delete a.feedback;g.done=false;}
   else if(a.index===3&&["failed","clearing","departure"].includes(a.phase)){a.phase="departure";g.done=false;delete a.answer;delete a.feedback;}
  }
- function accidentRecovery(g,a){
-  const origin=locate(a.safe.x,a.safe.y,a.safe.a,50),len=playerLength(g),width=vehicle(g.index).width||1.85;
-  const candidates=[];
-  if(origin){
-   const {r,dir}=origin,along=dir===1?origin.u:r.len-origin.u;
-   for(const delta of [-12,-22,-32,-42,-55,-70,-90,12,24,40,60,80]){
-    const d=along+delta;if(d<Math.max(7,len/2+2)||d>r.len-Math.max(7,len/2+2))continue;
-    const p=lane(r,dir,d);candidates.push({...p,a:direct(r,dir).a,road:r.id,dir});
-   }
-  }
-  // Also allow the immediately connected public lanes when the impact occurred on a short street.
-  const connected=new Set(),queue=origin?[{r:origin.r,depth:0}]:[];
-  for(let i=0;i<queue.length;i++){
-   const {r,depth}=queue[i];if(connected.has(r.id))continue;connected.add(r.id);
-   if(depth<2)for(const n of [r.A,r.B])for(const next of n.edges)if(!connected.has(next.id))queue.push({r:next,depth:depth+1});
-  }
-  for(const r of roadsNear(a.safe.x,a.safe.y,100)){
-   if(origin&&!connected.has(r.id))continue;
-   if(r.feature.closed||r.feature.roundabout||r.station||r.len<len+14)continue;
-   const p=projection(r,a.safe.x,a.safe.y);
-   const dir=r.oneway?1:Math.cos(a.safe.a-r.a)>=0?1:-1;
-   const u=dir===1?p.u:r.len-p.u;
-   for(const delta of [-15,15,-35,35]){
-    const d=u+delta;if(d<len/2+3||d>r.len-len/2-3)continue;
-    const q=lane(r,dir,d);
-    if(Math.hypot(q.x-a.safe.x,q.y-a.safe.y)>100)continue;
-    candidates.push({...q,a:direct(r,dir).a,road:r.id,dir});
-   }
-  }
-  // Widen the search after the handover if short access roads or a queue
-  // prevent the first recovery. Keep the same trip and do not remove traffic.
-  const extended=a.elapsed>=15;
-  if(extended){
-   const reach=new Set(),frontier=origin?[{r:origin.r,depth:0}]:[];
-   for(let i=0;i<frontier.length;i++){
-    const {r,depth}=frontier[i];if(reach.has(r.id))continue;reach.add(r.id);
-    if(depth<8)for(const node of [r.A,r.B])for(const next of node.edges)if(!reach.has(next.id)&&!next.feature.closed&&Math.hypot(node.x-a.safe.x,node.y-a.safe.y)<650)frontier.push({r:next,depth:depth+1});
-   }
-   for(const r of roadsNear(a.safe.x,a.safe.y,600)){
-    if(origin&&!reach.has(r.id)||r.station||r.feature.closed||r.feature.roundabout||r.feature.parking||r.len<len+8)continue;
-    const margin=len/2+4,proj=projection(r,a.safe.x,a.safe.y),preferred=Math.cos(a.safe.a-r.a)>=0?1:-1;
-    for(const dir of r.oneway?[1]:[preferred,-preferred]){
-     if(!gpsAllowed(r,dir,g.index))continue;
-     const at=dir===1?proj.u:r.len-proj.u;
-     for(const delta of [0,-15,15,-30,30,-60,60,-100,100,-180,180,-300,300,-500,500]){
-      const u=clamp(at+delta,margin,r.len-margin),p=lane(r,dir,u);
-      if(Math.hypot(p.x-a.safe.x,p.y-a.safe.y)<=600)candidates.push({...p,a:direct(r,dir).a,road:r.id,dir});
-     }
-    }
-   }
-   candidates.sort((p,q)=>Math.hypot(p.x-a.safe.x,p.y-a.safe.y)-Math.hypot(q.x-a.safe.x,q.y-a.safe.y));
-  }
-  const traffic=g.traffic.map(n=>({...npcPoint(n),a:npcHeading(n),length:actorLength(n),width:actorWidth(n)}));
-  const trams=tramsNear(g,extended?680:140),walkers=[...walkersNear(g,extended?680:140),...cyclePathRidersNear(g,extended?680:140),...crossingPeopleNear(g,extended?680:140)];
-  for(const p of candidates){
-   const r=roads[p.road],l=locate(p.x,p.y,p.a);
-   if(!l||l.r!==r||!gpsAllowed(r,p.dir,g.index)||landAt(p.x,p.y)==="water"&&!r.waterCrossings?.length)continue;
-   const gap=Math.max(8,len/2+4);
-   if(traffic.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<gap+o.length/2))continue;
-   if(parkedNear(p.x,p.y,15,g).some(o=>Math.hypot(o.x-p.x,o.y-p.y)<gap))continue;
-   if(trams.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<gap+12)||walkers.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<Math.max(3,width/2+1)))continue;
-   return p;
-  }
-  return null;
+ // Ignore only contacts already touching the stopped player at handover, until they separate.
+ function playerContacts(g,trams){
+  const contacts=[],parked=parkedCollision(g);
+  if(parked)contacts.push({id:parked.id,hit:parked});
+  for(const n of g.traffic)if(hitActor(g,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)))contacts.push({id:n.id,hit:n});
+  for(const n of trams)if(hitActor(g,n,n.a,24,2.55))contacts.push({id:n.id});
+  for(const [people,radius,kind] of [[cyclePathRidersNear(g,12),1.4,"cyclist"],[crossingPeopleNear(g,15),1.4,"pedestrian"],[walkersNear(g,12),1.2,"pedestrian"]])
+   for(const p of people)if(Math.hypot(p.x-g.x,p.y-g.y)<radius)contacts.push({id:p.id,victim:{...p,kind}});
+  return contacts;
  }
+ const rescueDepartureSeconds=5;
  function tickAccident(g,dt){
   const a=g.accident;if(!accidentActive(g))return;g.v=0;dt=Number.isFinite(dt)?Math.max(0,dt):0;a.elapsed=Math.min(3600,(Number.isFinite(a.elapsed)?a.elapsed:0)+dt);a.arrivalElapsed=Math.min(4,(a.arrivalElapsed||0)+dt);
   if(a.phase==="arrival"){a.phase="quiz";a.elapsed=0;}
   if(a.phase==="departure"&&a.victim&&!a.victim.collected&&a.elapsed>=2){
    a.victim.collected=true;rememberMedicalRemoval(g,a.victim.id,g.worldT??g.t);g.traffic=g.traffic.filter(n=>n.id!==a.victim.id);
   }
-  if(a.phase==="departure"&&a.wreck&&a.elapsed>=5&&!a.wreck.loaded){
+  if(a.phase==="departure"&&a.wreck&&a.elapsed>=2.5&&!a.wreck.loaded){
+   if(/^(freight-|school-bus-)/.test(a.wreck.id)){(g.serviceRepairs??={})[a.wreck.id]=g.worldT+600;}
    g.traffic=g.traffic.filter(n=>n.id!==a.wreck.id);
    if(a.wreck.parked){g.removedParked??=[];if(!g.removedParked.includes(a.wreck.id))g.removedParked.push(a.wreck.id);}
    a.wreck.loaded=true;
   }
-  if(a.phase==="departure"&&a.elapsed>=(a.wreck?10:5)){
-   // A correct 3/3 must not fail because a passing NPC occupies the first candidate.
-   // Search nearby legal lanes; while blocked, keep the handover active and retry.
-   const recovery=accidentRecovery(g,a);
-   if(!recovery){a.waitingForClear=true;return;}
-   g.x=recovery.x;g.y=recovery.y;g.a=recovery.a;g.v=0;g.done=false;g.accident=null;
+  if(a.phase==="departure"&&a.elapsed>=rescueDepartureSeconds){
+   g.handoverContacts=playerContacts(g,tramsNear(g,90)).map(c=>c.id);
+   g.v=0;g.done=false;g.accident=null;
    g.approach=null;g.pendingTurn=null;g.turnApproach=null;g.pass=null;g.off=false;g.steering=0;
    g.events.push({msg:"Ratownicy przejęli pacjenta. Służby zakończyły działania. Możesz kontynuować jazdę.",t:g.t});
   }
@@ -3366,9 +3605,9 @@ function worldEngine(options={}){
   if(a.wreck&&a.phase==="departure"){
    const w=a.wreck;
    if(a.towPlan===undefined)a.towPlan=towShoulderPlan(g,w);
-   const p=towShoulderPose(a.towPlan,a.elapsed,!!w.loaded);
+   const p=towShoulderPose(a.towPlan,a.elapsed*2,!!w.loaded);
    if(safeTowVisual(g,p,w)){
-    const v=a.towPlan.end>a.towPlan.start&&(a.elapsed<4||a.elapsed>5)?4:0;
+    const v=a.towPlan.end>a.towPlan.start&&(a.elapsed<2||a.elapsed>2.5)?8:0;
     out.push({n:{kind:"tow",color:"#e6a43b",v},p});
     if(w.loaded)out.push({n:{kind:w.kind,model:w.model,color:w.color,crashed:true,v:0,towed:true},p:orientedPoint(p.x,p.y,p.a,-2,0)});
    }
@@ -3569,17 +3808,11 @@ function worldEngine(options={}){
     if(Math.abs(newSide)<7&&Math.abs(oldSide)>=7&&Math.abs(g.y-c.y)<7&&trams.some(t=>t.line===c.line&&Math.abs(t.y-c.y)<12+t.v*2)&&g.railFlag!==c.id){fault(g,30,"Nieustąpienie pierwszeństwa tramwajowi na przejeździe (art. 25 PoRD)");g.railFlag=c.id;}
     if(Math.abs(newSide)>18&&g.railFlag===c.id)g.railFlag=null;
    }
-   const parkedHit=parkedCollision(g);
-   if(parkedHit||g.traffic.some(n=>hitActor(g,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)))||trams.some(n=>hitActor(g,n,n.a,24,2.55))||crossingPeopleNear(g,15).some(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.4)||walkersNear(g,12).some(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.2)||cyclePathRidersNear(g,12).some(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.4)){
-    const hit=parkedHit||g.traffic.find(n=>hitActor(g,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)));
-    let victim=null;
-    if(!hit){
-     const rider=cyclePathRidersNear(g,12).find(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.4);
-     const person=crossingPeopleNear(g,15).find(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.4)||walkersNear(g,12).find(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.2);
-     if(rider||person)victim={...(rider||person),kind:rider?"cyclist":"pedestrian"};
-    }
-    startAccident(g,{x:ox,y:oy,a:oa},Math.random,hit,victim);return;
-   }
+   const contacts=playerContacts(g,trams);
+   if(g.handoverContacts?.length)g.handoverContacts=g.handoverContacts.filter(id=>contacts.some(c=>c.id===id));
+   const contact=contacts.find(c=>!g.handoverContacts?.includes(c.id));
+   if(contact){startAccident(g,{x:ox,y:oy,a:oa},Math.random,contact.hit,contact.victim);return;}
+
   }
   tickPolice(g,dt);
   if(g.x<0||g.x>SIZE||g.y<0||g.y>SIZE){fault(g,100,"Opuszczenie mapy.");g.done=true;g.v=0;return;}
@@ -3731,7 +3964,7 @@ function worldEngine(options={}){
  function farmSave(g){return Object.entries(g.farmActive||{}).filter(([,n])=>n.state!=="work"&&!n.crashed).map(([id,n])=>[Number(id),n.state,n.cycle,n.side,n.offset,n.forward||0,n.x,n.y,n.a]);}
  function restoreFarms(g,data,retired=[]){g.farmRetired=Array.isArray(retired)?[...new Set(retired.filter(id=>Number.isInteger(id)&&farmSites[id]))].slice(0,farmSites.length):[];if(!Array.isArray(data))return;g.farmActive={};for(const z of data.slice(0,farmSites.length)){const site=Array.isArray(z)&&farmSites[z[0]],r=site&&roads[site.road];if(!site||!["approach","wait","cross"].includes(z[1])||![-1,1].includes(z[3])||!z.slice(2).every(Number.isFinite)||Math.hypot(z[6]-site.x,z[7]-site.y)>100||Math.abs(z[4])>70||Math.abs(z[5])>30)continue;g.farmActive[site.id]={...farmPose(site,g.worldT),state:z[1],cycle:z[2],side:z[3],offset:z[4],forward:z[5],x:z[6],y:z[7],a:z[8],crossing:z[1]==="cross"};}}
  function trainingWorldReport(g){const list=initLearners(g);return {total:list.length,categories:trainingCategories.map(cat=>({category:cat,count:list.filter(n=>vehicle(n.trainingIndex).cat===cat).length})),local:g.traffic.filter(n=>n.learner!==undefined).length,transitions:g.schoolTransitions||0,deadEnds:g.schoolDeadEnds||0,turnarounds:g.schoolTurnarounds||0,collisions:g.schoolIncidents||0,awaitingRecovery:list.filter(n=>n.crashed).length,farmCrossings:g.farmCrossings||0};}
- return {hamlets,farmSave,restoreFarms,syncRuralWorld,crops,cropAt,learnerCatalog,initLearners,worldPopulationSave,restoreWorldPopulation,switchVehicle,farmSites,farmPose,farmMachinesNear,trainingWorldReport,npcTrainingVehicle,pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,assistJunctionTurn,faunaNear,forestPlants,animalDimensions,animalContact,animalYield,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signFacePixels,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {nearbyTrafficSave,restoreNearbyTraffic,restoreServiceState,warehouses,truckIndex,serviceFleet,dockStock,cargoColors,truckAt,schoolLines,schoolRun,schoolBusAt,schoolChildrenNear,rescueDepartureSeconds,hamlets,farmSave,restoreFarms,syncRuralWorld,crops,cropAt,learnerCatalog,initLearners,worldPopulationSave,restoreWorldPopulation,switchVehicle,farmSites,farmPose,farmMachinesNear,trainingWorldReport,npcTrainingVehicle,pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,assistJunctionTurn,faunaNear,forestPlants,animalDimensions,animalContact,animalYield,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signFacePixels,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
