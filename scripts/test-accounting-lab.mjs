@@ -3395,6 +3395,7 @@ test('S06: CSV import and scenario export reject invalid control characters but 
 
 import {assetLinkedToProtectedMonth,planDepreciation as protectedGuardDepreciation,planDisposal as protectedGuardDisposal} from '../src/accounting/assets-core.js';
 import {selectOwnedWorkspace} from '../src/accounting/lab-navigation.js';
+import {protectedAssetEvidence,auditIntegratedMonth} from '../src/accounting/simulator-core.js';
 test('Protected machine card shares the source records, preserves history and blocks ordinary depreciation',()=>{
  const {manifest,state,acquisition,record,reverse}=chainedSourcesFixture();
  const card={id:'CH-CARD',invoice_id:acquisition.source_id,status:'active'};
@@ -3422,4 +3423,30 @@ test('Accounting workspace deep links cannot silently select a different company
  assert.equal(selectOwnedWorkspace(list,undefined),'first');
  assert.equal(selectOwnedWorkspace([],undefined),null);
  assert.equal(selectOwnedWorkspace(list,['chosen']),null);
+});
+
+test('Protected machine chain is independently verified by the month audit',()=>{
+ const {manifest,state,acquisition,record,reverse}=chainedSourcesFixture();
+ const card={id:'CH-CARD',invoice_id:acquisition.source_id,status:'active'};
+ const tagged={...acquisition,asset_id:card.id,asset_action:'acquire'};
+ const acquired=withOtherSourceRecord({...state,assets:[card],journals:[tagged]},manifest,'D06',{journalId:tagged.id});
+ const done=record(record(acquired,'D28'),'D29');
+ assert.equal(protectedAssetEvidence(manifest,done,'D29').carrying_cents,9000);
+ assert.equal(auditIntegratedMonth(manifest,done).records.find(r=>r.doc_id==='D29').passed,true);
+ const bads=[
+  x=>x.invoices=x.invoices.filter(i=>i.id!==card.invoice_id),
+  x=>x.assets=[],
+  x=>x.journals.find(j=>j.id===tagged.id).source_type='manual',
+  x=>x.journals.push({id:'EXTRA',status:'posted',asset_id:card.id,asset_action:'depreciation',lines:[]}),
+  x=>x.scenario_other_sources_v1.records.D29.journal_id=x.scenario_other_sources_v1.records.D28.journal_id
+ ];
+ for(const mutate of bads){
+  const x=structuredClone(done);mutate(x);
+  assert.equal(protectedAssetEvidence(manifest,x,'D29'),null);
+  assert.equal(auditIntegratedMonth(manifest,x).records.find(r=>r.doc_id==='D29').passed,false);
+ }
+ const reversed=reverse(done,done.scenario_other_sources_v1.records.D28.journal_id);
+ assert.equal(protectedAssetEvidence(manifest,reversed,'D29'),null);
+ const legacy=structuredClone(done);delete legacy.journals[0].asset_id;delete legacy.journals[0].asset_action;
+ assert.equal(protectedAssetEvidence(manifest,legacy,'D29').carrying_cents,9000);
 });
