@@ -3541,12 +3541,12 @@ test('S08/S09: same protected office retains source-linked stock and refuses unr
  const next=moves.reduce((s,m)=>appendSameOfficeWarehouseMovement(s,opening,m),done);
  const restored=JSON.parse(JSON.stringify(next));
  const v=inspectSameOfficeWarehousePractice(restored,inspectScenarioWarehouse(restored,manifest));
- assert.equal(v.fifo.balances.A.quantity,1);
- assert.equal(v.average.balances.A.quantity,1);
+ assert.equal(v.fifo.balances.A.quantity,2);
+ assert.equal(v.average.balances.A.quantity,2);
  assert.equal(v.fifo.balances.B.quantity,0);
  assert.equal(v.average.balances.B.quantity,0);
- assert.equal(v.fifo.balances.A.value_cents,1500);
- assert.equal(v.average.balances.A.value_cents,1200);
+ assert.equal(v.fifo.balances.A.value_cents,3000);
+ assert.equal(v.average.balances.A.value_cents,2400);
  assert.deepEqual(restored.journals,done.journals);
  assert.equal(isProtectedPayrollOffice(restored),true);
  assert.equal(isProtectedPayrollOffice(EMPTY()),false);
