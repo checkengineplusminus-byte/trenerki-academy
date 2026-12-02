@@ -116,7 +116,7 @@
 @media(pointer:coarse), (max-width:759px){
  #game{padding:2px;gap:3px}
  .bar{gap:3px}.bar select#vehicle{display:block;flex:1 1 0;min-width:92px;width:0;max-width:none;font-size:12px}
- .bar button{font-size:11px;padding:4px;min-height:31px}.bar #zoom{font-size:0}.bar #zoom::after{content:"ZOOM";font-size:10px}
+ .bar button{font-size:11px;padding:4px;min-height:31px}.bar #zoom{font-size:0}.bar #zoom::after{content:"Zoom " attr(data-level);font-size:10px}
  .stage{display:block;position:relative;min-height:0}
  .stage>.map-surface{position:absolute;inset:0;width:100%;height:100%}
  .stage>.dash{position:absolute;inset:auto 5px 6px 5px;background:none;padding:0;display:flex;align-items:flex-end;justify-content:space-between;gap:5px;z-index:2}
@@ -139,7 +139,7 @@
 /* A full-width category selector prevents the mobile toolbar from hiding vehicle names. */
 @media(max-width:500px){.bar{flex-wrap:wrap}.bar select#vehicle{flex:0 0 100%;width:100%;max-width:none;min-height:32px}.bar button{flex:1}}
 #vehicle-info{font-size:11px;line-height:1.2;color:#d1e5ec;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none;padding:0 3px}
-.bar #category{flex:0 0 auto;width:88px;min-width:0}.bar #vehicle{flex:1 1 0;min-width:0;max-width:280px}@media(pointer:coarse),(max-width:759px){.bar #category{width:64px;padding:4px;font-size:11px}.bar select#vehicle{min-width:55px;font-size:11px}.bar #zoom{display:none}.bar #tank{font-size:0}.bar #tank::after{content:"⛽";font-size:16px}.bar #map-toggle{font-size:10px;padding:4px}}
+.bar #category{flex:0 0 auto;width:88px;min-width:0}.bar #vehicle{flex:1 1 0;min-width:0;max-width:280px}@media(pointer:coarse),(max-width:759px){.bar #category{width:64px;padding:4px;font-size:11px}.bar select#vehicle{min-width:55px;font-size:11px}.bar #tank{font-size:0}.bar #tank::after{content:"⛽";font-size:16px}.bar #map-toggle{font-size:10px;padding:4px}}
 .mission-panel{position:absolute;inset:8px;z-index:6;overflow:auto;background:#122632f7;border:1px solid #708b9b;border-radius:10px;padding:12px;color:#fff;max-width:540px;margin:auto}.mission-panel[hidden],#mission-quiz[hidden]{display:none}.mission-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.mission-panel select,.mission-panel button{max-width:100%}#mission-quiz button{display:block;width:100%;text-align:left;margin:5px 0}#mission-progress{font-size:13px}#missions-toggle{font-size:11px;padding:4px}
 /* iOS Safari: do not let long presses on the simulator select button labels. */
 html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent}
@@ -192,7 +192,7 @@ body:has(#overview:not([hidden])) .controls{visibility:hidden;pointer-events:non
 @media(min-width:850px) and (min-height:460px){.overview{display:grid;grid-template-columns:minmax(0,1fr) 225px;grid-template-rows:46px minmax(0,1fr)}.overview-bar{grid-column:1/-1}.overview-canvas{grid-row:2;grid-column:1}.overview-info{grid-row:2;grid-column:2;padding:18px 14px;border-top:0;border-left:1px solid #bac8b9}.overview-legend{flex-direction:column;gap:8px;margin:18px 0}.overview .gps-actions{gap:7px}.overview .gps-actions button{flex:1 0 44%}}
 @media(max-height:420px){.overview-bar{padding:3px 8px}.overview-info{padding:3px 8px}.overview-legend{display:none}.overview-status{font-size:10px}.overview .gps-actions{margin-top:2px}}
 </style></head><body><div id="game">
-<div class="bar"><select id="category" aria-label="Kategoria prawa jazdy"></select><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie">Zoom 2/3</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div><div id="vehicle-info" aria-live="polite"></div>
+<div class="bar"><select id="category" aria-label="Kategoria prawa jazdy"></select><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie jazdy, poziom 2 z 5" data-level="2/5">Zoom 2/5</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div><div id="vehicle-info" aria-live="polite"></div>
 <div class="stage"><div class="map-surface"><canvas id="map" tabindex="0" aria-label="Autorska mapa 2.5D z dwukierunkowym ruchem"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
 <div id="gps-hud" class="gps-hud" aria-label="Nawigacja GPS" hidden><span id="gps-arrow" class="gps-arrow" aria-hidden="true"></span><div class="gps-text"><strong id="gps-instruction"></strong><small id="gps-distance"></small></div></div>
 <div class="dash"><div class="cluster"><div><span class="small">km/h · <span id="clock">--:--</span></span><div class="speed" id="speed">0</div><span class="small" id="gas-mode">LIMIT</span></div><div class="limit" id="limit">50</div></div><div class="cluster"><div class="fuel"><span class="small" id="fuel-label">PALIWO</span><b id="fuel">50,0 l</b><div class="track"><i id="fuelbar"></i></div><span class="small" id="range">714 km</span><span class="small" id="consumption">7 l/100 km</span></div><div class="points"><span class="small">PUNKTY GRY</span><b id="points">0 / 1000</b><span class="small" id="point-details">+0 / −0</span><span class="small" id="distance">0,00 km</span><span class="small" id="bank">Konto: 0</span><span class="small" id="legal-points">Karne: 0 / 24</span><span class="small" id="fines-pln">Mandaty: 0 zł</span><span class="small" id="light-mode">Dzień</span><span class="small" id="weather-mode">Pogodnie</span></div></div></div>
@@ -205,7 +205,7 @@ body:has(#overview:not([hidden])) .controls{visibility:hidden;pointer-events:non
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint" hidden>PC: strzałki lub WASD, B – hamulec, spacja – mocny hamulec, M – mapa, Z/X – kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
-<script src="./driving-world-engine.js?v=20261202-junction-steering"></script>
+<script src="./driving-world-engine.js?v=20261202-roadside-zoom"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -288,7 +288,8 @@ body:has(#overview:not([hidden])) .controls{visibility:hidden;pointer-events:non
   for(const st of candidates){const t=E.gpsTarget(st.x,st.y,g.index,st.n);if(t&&E.gpsPlan(loc,t,g.index)){gpsSet(t);drawOverview();return;}}
   $("gps-feedback").textContent="Brak dostępnej trasy do stacji paliw dla tego pojazdu.";
  }
- const zoomLevels=[1,4,16,64,256,1024],overviewCanvas=$("overview-canvas"),overviewCtx=overviewCanvas.getContext("2d");
+ const driveScales=[2.4,4.5,7.5,13.5,24];
+ const maxMapZoom=Math.log2(E.OVERVIEW_MAX_ZOOM)/2,overviewCanvas=$("overview-canvas"),overviewCtx=overviewCanvas.getContext("2d");
  const terrainAtlas=typeof Image==="function"?new Image():null;
  let atlasBacking=null,atlasKey="",atlasShields=null;
  if(terrainAtlas){terrainAtlas.onload=()=>{atlasKey="";if(overviewOpen)drawOverview();};}
@@ -403,7 +404,7 @@ body:has(#overview:not([hidden])) .controls{visibility:hidden;pointer-events:non
   const roads=mapZoom>=2?E.roadsNear(m.cx,m.cy,Math.max(m.right-m.left,m.bottom-m.top)/2+100):E.roads;
   const visibleRoads=[[],[],[],[],[],[]];
   for(const r of roads){
-   if(r.feature.pedestrian||Math.max(r.A.x,r.B.x)<m.left||Math.min(r.A.x,r.B.x)>m.right||Math.max(r.A.y,r.B.y)<m.top||Math.min(r.A.y,r.B.y)>m.bottom)continue;
+   if(r.feature.pedestrian||Math.max(r.A.x,r.B.x)<m.left-r.width/2||Math.min(r.A.x,r.B.x)>m.right+r.width/2||Math.max(r.A.y,r.B.y)<m.top-r.width/2||Math.min(r.A.y,r.B.y)>m.bottom+r.width/2)continue;
    const rank=r.motorway?5:r.expressway?4:r.ramp?0:r.feature.bypass?2:r.name.startsWith("Obwodnica ")&&!r.urban?1:r.chain?.kind==="national"?3:r.chain?.kind==="regional"?2:r.feature.regional==="county"?1:0;
    if(mapZoom<1.15&&!rank&&(r.feature.parking||r.station||r.ramp||r.len<90&&r.urban))continue;
    visibleRoads[rank].push(r);
@@ -416,6 +417,17 @@ body:has(#overview:not([hidden])) .controls{visibility:hidden;pointer-events:non
   C.lineCap="round";C.lineJoin="round";
   for(const [rank,group] of visibleRoads.entries()){
    const [edge,fill,width]=roadStyle[rank];
+   if(m.scale>1){
+    // At street level the road and its junctions occupy their real ground width.
+    for(const casing of [true,false]){
+     C.strokeStyle=casing?edge:fill;
+     for(const r of group){
+      C.lineWidth=r.width*m.scale+(casing?1.5:0);C.beginPath();
+      C.moveTo(...P(r.A.x,r.A.y));C.lineTo(...P(r.B.x,r.B.y));C.stroke();
+     }
+    }
+    continue;
+   }
    C.beginPath();for(const r of group){C.moveTo(...P(r.A.x,r.A.y));C.lineTo(...P(r.B.x,r.B.y));}
    const stroke=Math.min(17,Math.max(width+(mapZoom>=2?.55:0),m.scale*(rank>=4?8:rank===0?5:7)));
    C.strokeStyle=edge;C.lineWidth=stroke+.72;C.stroke();C.strokeStyle=fill;C.lineWidth=stroke;C.stroke();
@@ -495,8 +507,8 @@ body:has(#overview:not([hidden])) .controls{visibility:hidden;pointer-events:non
   C.fillStyle="#183d42";C.font="bold 11px system-ui";C.fillText("TY",Math.max(14,Math.min(W-14,x)),Math.max(14,y-17));
   C.fillStyle="#29473d";C.font="bold 10px system-ui";C.textAlign="center";C.fillText("N",W-18,18);C.beginPath();C.moveTo(W-18,21);C.lineTo(W-22,33);C.lineTo(W-18,30);C.lineTo(W-14,33);C.closePath();C.fill();
   const scaleM=10**Math.floor(Math.log10(85/m.scale)),scalePx=scaleM*m.scale;C.fillStyle="#f9f6ed";C.fillRect(7,H-25,scalePx+12,20);C.strokeStyle="#324e5a";C.lineWidth=2;C.beginPath();C.moveTo(12,H-9);C.lineTo(12+scalePx,H-9);C.stroke();C.fillStyle="#324e5a";C.font="10px system-ui";C.textAlign="left";C.fillText(scaleM>=1000?scaleM/1000+" km":scaleM+" m",12,H-12);
-  const l=E.locate(g.x,g.y,g.a),km=Math.min(100,W/m.scale/1000);$("overview-position").textContent=(l?.r.name||"Poza jezdnią")+" · X "+(g.x/1000).toFixed(2)+" km / Y "+(g.y/1000).toFixed(2)+" km · widok "+km.toFixed(km<1?2:1)+" km · 160 kursantów / 16 kategorii · niebieskie L: Twoja kategoria";
-  $("map-minus").disabled=mapZoom<.0001;$("map-plus").disabled=mapZoom>=zoomLevels.length-1-.0001;
+  const l=E.locate(g.x,g.y,g.a),km=Math.min(100,W/m.scale/1000);$("overview-position").textContent=(l?.r.name||"Poza jezdnią")+" · X "+(g.x/1000).toFixed(2)+" km / Y "+(g.y/1000).toFixed(2)+" km · widok "+(km<.1?Math.round(km*1000)+" m":km.toFixed(km<1?2:1)+" km")+" · 160 kursantów / 16 kategorii · niebieskie L: Twoja kategoria";
+  $("map-minus").disabled=mapZoom<.0001;$("map-plus").disabled=mapZoom>=maxMapZoom-.0001;
  }
  function terrainTile(x,y){
   const key=x+":"+y;if(terrainCache.has(key))return terrainCache.get(key);
@@ -604,7 +616,7 @@ body:has(#overview:not([hidden])) .controls{visibility:hidden;pointer-events:non
   if(restored)return;restored=true;last=0;carry=0;clearInterpolation();
   if(s?.version===1){
    shared=s.shared===true;const num=(v,lo,hi,d=lo)=>typeof v==="number"&&Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d;
-   const bank=num(s.bank,-1e9,1e9)+(s.world===E.WORLD_VERSION?0:num(s.roundPoints,-1e9,1e9,0)),index=Math.floor(num(s.vehicle,0,E.R.vehicles.length-1,E.defaultVehicle));zoom=Math.floor(num(s.zoom,0,2,1));
+   const bank=num(s.bank,-1e9,1e9)+(s.world===E.WORLD_VERSION?0:num(s.roundPoints,-1e9,1e9,0)),index=Math.floor(num(s.vehicle,0,E.R.vehicles.length-1,E.defaultVehicle));zoom=Math.floor(num(s.zoom,0,driveScales.length-1,1));
    g=E.fresh(index,false,"city",bank);g.worldT=Date.now()/1000;
    if(s.world===E.WORLD_VERSION&&s.game&&[s.game.x,s.game.y,s.game.a].every(Number.isFinite)&&s.game.x>=0&&s.game.x<=E.SIZE&&s.game.y>=0&&s.game.y<=E.SIZE){
     const a=E.migrateRoadGeometry(s.game,s.geometryRevision);g.turnHelp=a.turnHelp!==false;$("turn-help").setAttribute("aria-pressed",String(g.turnHelp));$("turn-help").textContent="Pomoc przy skręcie: "+(g.turnHelp?"włączona":"wyłączona");for(const k of ["x","y","a","t","dist","score","fuel","earned","gameLost","refuels"])if(Number.isFinite(a[k]))g[k]=a[k];
@@ -613,7 +625,7 @@ body:has(#overview:not([hidden])) .controls{visibility:hidden;pointer-events:non
    }else status("Nowa mapa autorska. Zachowano poprzednio zdobyte punkty treningowe.");
   }
   g.weather=weather;ready=true;setControls(false);$("vehicle").disabled=$("category").disabled=false;$("restart").disabled=false;lastSignLoc=E.locate(g.x,g.y,g.a);signAt=-Infinity;
-  syncCategory(g.index);$("zoom").textContent="Zoom "+(zoom+1)+"/3";shareLabel();startQuizDue=!E.roadQuizQuestion(g)&&!E.accidentActive(g);hud();
+  syncCategory(g.index);updateZoomLabel();shareLabel();startQuizDue=!E.roadQuizQuestion(g)&&!E.accidentActive(g);hud();
  }
  function reset(ask=false){if(!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}const previousAid=g.aidPrevious,legal={turnHelp:g.turnHelp!==false,practiceExamSeen:g.practiceExamSeen||[],roadQuizSeen:g.roadQuizSeen||[],missionCompleted:g.missionCompleted||{},legalPoints:g.legalPoints||0,finesPLN:g.finesPLN||0,tickets:g.tickets||[]};gpsClear();clearInterpolation();setOverview(false);cameraState=null;furnitureCache=null;running=false;clearHeld();const selected=Number($("vehicle").value),index=Number.isInteger(selected)&&E.R.vehicles[selected]?selected:g.index;g=E.fresh(index,false,"city",g.bank+(g.gameWon?0:F.points(g)));syncCategory(index);g.aidPrevious=previousAid;Object.assign(g,legal);g.weather=weather;g.worldT=Date.now()/1000;g.mode=mode;passed=[];signAhead=[];signAt=-Infinity;lastSignLoc=E.locate(g.x,g.y,g.a);$("end").hidden=true;roadQuizResult=null;if(ask)startQuizDue=true;status("Naciśnij gaz, aby ruszyć.");hud();save();}
  function changeVehicle(){const index=Number($("vehicle").value);if(!E.switchVehicle(g,index)){syncCategory(g.index);status("Ten pojazd nie może wjechać na obecną drogę lub trwa obowiązkowe zadanie. Zmień kategorię w dostępnym miejscu.");return;}running=false;clearHeld();clearInterpolation();gpsClear();cameraState=null;syncCategory(g.index);if(!$("mission-panel").hidden)missionMenu();missionHud();signAt=-Infinity;status("Zmieniono pojazd. Jesteś w tym samym miejscu i świecie.");hud();save();}
@@ -663,12 +675,18 @@ body:has(#overview:not([hidden])) .controls{visibility:hidden;pointer-events:non
   for(const [id,d] of [["sl",-1],["sr",1]]){$(id).classList.toggle("flash",(g.signal===d||E.hazardLights(g))&&E.blink(g));$(id).setAttribute("aria-pressed",String(g.signal===d||E.hazardLights(g)));}
   if(g.done){$("end").hidden=false;$("endtitle").textContent=g.tow?"Brak paliwa":g.gameWon?"Wygrana!":"Koniec jazdy";$("endtext").textContent=g.tow?"Laweta. Przejazd trzeba rozpocząć od nowa.":g.gameWon?"Zdobyte punkty treningowe zapisane na koncie.":(g.accident?.feedback||"Kolizja lub opuszczenie mapy.")+" Spróbuj jeszcze raz.";if(g.tow&&!$("endart").innerHTML)$("endart").innerHTML='<svg viewBox="0 0 130 60"><rect x="5" y="15" width="40" height="30" rx="5" fill="#d8983c"/><rect x="12" y="20" width="24" height="14" fill="#dce9ef"/><rect x="45" y="33" width="79" height="12" fill="#acb9c2"/><circle cx="22" cy="47" r="10" fill="#101a24" stroke="#aab5bd" stroke-width="3"/><circle cx="101" cy="47" r="10" fill="#101a24" stroke="#aab5bd" stroke-width="3"/><rect x="17" y="9" width="20" height="5" fill="#ffbd35"/></svg>';else if(!g.tow)$("endart").replaceChildren();}
  }
+ function updateZoomLabel(){
+  const button=$("zoom"),level=zoom+1;
+  button.dataset.level=level+"/"+driveScales.length;
+  button.textContent="Zoom "+button.dataset.level;
+  button.setAttribute("aria-label","Zmień przybliżenie jazdy, poziom "+level+" z "+driveScales.length);
+ }
  function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=E.renderPixelRatio(w,h,devicePixelRatio||1,quality);const W=Math.round(w*dpr),H=Math.round(h*dpr);if(canvas.width!==W)canvas.width=W;if(canvas.height!==H)canvas.height=H;}
  if(typeof ResizeObserver==="function")new ResizeObserver(resize).observe(canvas);else window.addEventListener("resize",resize);resize();
  function draw(elapsed=1/60){
   const pose=mixPose(beforeStep,{x:g.x,y:g.y,a:g.a}),visualT=beforeStep?beforeStep.worldT+(g.worldT-beforeStep.worldT)*renderBlend:g.worldT;
   const visualTraffic=[...g.traffic.filter(n=>g.accident?.victim?.id!==n.id).map(n=>({n,p:visualNpc(n)})),...E.accidentVehicles(g),...E.npcRecoveryVehicles(g),...E.enforcementNear(g).filter(s=>s.kind==="laser").map(s=>({n:{kind:"emergency",service:0,color:"#3777b6",v:0},p:s}))];
-  const z=[2.4,4.5,7.5][zoom],look=Math.min(65,Math.abs(g.v)*1.5,(Math.abs(Math.cos(pose.a))*w+Math.abs(Math.sin(pose.a))*h)/z*.29);
+  const z=driveScales[zoom],look=Math.min(65,Math.abs(g.v)*1.5,(Math.abs(Math.cos(pose.a))*w+Math.abs(Math.sin(pose.a))*h)/z*.29);
   cameraState=E.cameraFollow(cameraState,pose.a,elapsed,mobileDisplay);
   const yaw=cameraState.angle;
   const camera=oblique?E.cameraView(pose.x,pose.y,yaw,w,h,z):E.cameraView(pose.x+Math.cos(yaw)*look,pose.y+Math.sin(yaw)*look,0,w,h,z,false),P=camera.project;
@@ -1085,18 +1103,54 @@ body:has(#overview:not([hidden])) .controls{visibility:hidden;pointer-events:non
    ctx.fillStyle=night>.12?"#fff1bc":"#c5cbca";ctx.beginPath();ctx.ellipse(head[0],head[1],Math.max(1.3,k*.34),Math.max(.8,k*.16),0,0,Math.PI*2);ctx.fill();
   }
   function postPaint(post){
-   const k=camera.scaleAt(post.x,post.y),bottom=P(post.x,post.y,oblique&&post.barrier?.72:0),top=P(post.x,post.y,oblique?post.height:0);
-   const band=P(post.x,post.y,oblique?post.height-.18:0),face=E.guidePostView(post,oblique?yaw:pose.a),color=face.color,light=color?night*E.reflectorLight(pose.x,pose.y,pose.a,post,playerBeam):0;
-   if(oblique){
-    ctx.strokeStyle=shade("#eef0e8",ambient);ctx.lineWidth=Math.max(1,k*.135);ctx.beginPath();ctx.moveTo(...bottom);ctx.lineTo(...top);ctx.stroke();
-    if(color){ctx.strokeStyle=shade("#bc4444",ambient);ctx.lineWidth=Math.max(.6,k*.145*face.width);ctx.beginPath();ctx.moveTo(...band);ctx.lineTo(...top);ctx.stroke();}
-   }else{ctx.fillStyle=shade("#eef0e8",ambient);ctx.fillRect(top[0]-Math.max(.6,k*.08),top[1]-Math.max(1,k*.15),Math.max(1.2,k*.16),Math.max(2,k*.3));}
-   if(color){
-    if(light>.008)glow(color,band[0],band[1],Math.max(1.2,k*.38*face.width),Math.max(1.6,k*.29),Math.min(.85,light*2));
-    ctx.fillStyle=shade(color==="red"?"#de3f42":"#f4f7ef",Math.min(1,ambient+light));
-    ctx.beginPath();ctx.ellipse(band[0],band[1],Math.max(.35,k*.065*face.width),Math.max(.5,k*.055),0,0,Math.PI*2);ctx.fill();
+   const road=E.roads[post.road],view=E.guidePostView(post,oblique?yaw:pose.a);
+   const floor=post.barrier?.72:0,height=post.height,k=camera.scaleAt(post.x,post.y);
+   const near=view.alignment>=0?-1:1,flank=Math.sin(yaw-road.a)>=0?-1:1;
+   const point=(forward,side,h)=>P(post.x+road.dx*forward-road.dy*side,post.y+road.dy*forward+road.dx*side,h);
+   const half=.08,depth=.045,cap=side=>height-(side*post.side>0?.035:0);
+   const body=shade("#f3f3e9",ambient),belt=shade("#bc3034",ambient);
+   const light=view.color?night*E.reflectorLight(pose.x,pose.y,pose.a,post,playerBeam):0;
+   const reflector=shade(view.color==="red"?"#f44e43":"#fffdf1",Math.min(1,ambient+light));
+   if(!oblique){
+    polygon([point(-depth,-half,0),point(depth,-half,0),point(depth,half,0),point(-depth,half,0)],body);
+    if(view.color)polygon([point(near*depth,-half,0),point(0,-half,0),point(0,half,0),point(near*depth,half,0)],reflector);
+    return;
    }
-   if(color&&face.width>.45&&post.km!==null&&Math.hypot(post.x-pose.x,post.y-pose.y)<30){const p=P(post.x,post.y,oblique?post.height-.45:0),font=Math.max(7,Math.min(12,k*1.7)),text=String(post.km)+" · "+post.hm;ctx.font="700 "+font+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";const width=Math.max(23,text.length*font*.58+5),height=font*1.4;ctx.fillStyle="#eeeee5";ctx.fillRect(p[0]-width/2,p[1],width,height);ctx.fillStyle="#20252a";ctx.fillText(text,p[0],p[1]+height/2);if(post.ref){const color=post.routeKind==="regional"?"#f4d54f":"#c42e36";ctx.fillStyle=color;ctx.fillRect(p[0]-width/2,p[1]-height,width,height);ctx.fillStyle=post.routeKind==="regional"?"#242526":"#fff";ctx.fillText(post.ref,p[0],p[1]-height/2);}ctx.textAlign="start";ctx.textBaseline="alphabetic";}
+   if(k*half*2<1.1){
+    const stroke=(from,to,color,width)=>{ctx.beginPath();ctx.moveTo(...P(post.x,post.y,from));ctx.lineTo(...P(post.x,post.y,to));ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();};
+    stroke(floor,height,body,.8);
+    stroke(height-.25,height-.08,light>.2?reflector:belt,.8);
+    return;
+   }
+   const side=flank*half,front=near*depth;
+   const sideStrip=(lo,hi,color)=>polygon([point(-front,side,lo),point(front,side,lo),point(front,side,hi),point(-front,side,hi)],color);
+   sideStrip(floor,cap(side),shade("#c0c4bd",ambient));
+   sideStrip(height-.27,height-.08,shade("#963136",ambient));
+   polygon([point(-front,-half,cap(-half)),point(front,-half,cap(-half)),point(front,half,cap(half)),point(-front,half,cap(half))],body);
+
+   // Artwork is measured in centimetres on the road-facing surface, including its lettering.
+   const left=near*half,origin=point(front,left,0),right=point(front,-left,0),up=point(front,left,1);
+   const span=Math.abs(right[0]-origin[0]);
+   ctx.save();
+   ctx.transform((right[0]-origin[0])/16,(right[1]-origin[1])/16,(origin[0]-up[0])/100,(origin[1]-up[1])/100,...origin);
+   ctx.beginPath();ctx.moveTo(0,-floor*100);ctx.lineTo(16,-floor*100);ctx.lineTo(16,-cap(-left)*100);ctx.lineTo(0,-cap(left)*100);ctx.closePath();ctx.clip();
+   ctx.fillStyle=body;ctx.fillRect(0,-height*100,16,(height-floor)*100);
+   const top=-height*100;
+   ctx.fillStyle=belt;ctx.fillRect(0,top+8,16,19);
+   if(view.color){
+    ctx.fillStyle=reflector;ctx.fillRect(5.5,top+10,5,15);
+    if(!post.barrier&&post.km!==null&&span>=3.4){
+     ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=shade("#202321",ambient);
+     ctx.font="bold 13px Arial";ctx.fillText(String(post.km),8,top+58,14);
+     ctx.font="bold 17px Arial";ctx.fillText(String(post.hm),8,top+78,14);
+     if(post.ref){
+      ctx.fillStyle=shade(post.routeKind==="regional"?"#f5ca47":"#b32a32",ambient);ctx.fillRect(1,top+32,14,12);
+      ctx.fillStyle=post.routeKind==="regional"?"#232323":body;ctx.font="bold 10px Arial";ctx.fillText(post.ref,8,top+38,12);
+     }
+    }
+   }
+   ctx.restore();
+   if(light>.08){const p=point(front,0,height-.175);glow(view.color,p[0],p[1],k*.12*view.width,k*.13,Math.min(.60,light));}
   }
   for(const lamp of furniture.lamps){if(!visible(lamp.x,lamp.y,12))continue;if(oblique)add(lamp.x,lamp.y,()=>lampPaint(lamp));else lampPaint(lamp);}
   for(const post of furniture.posts){if(!visible(post.x,post.y,3))continue;if(oblique)add(post.x,post.y,()=>postPaint(post));else postPaint(post);}
@@ -1623,9 +1677,9 @@ body:has(#overview:not([hidden])) .controls{visibility:hidden;pointer-events:non
    window.addEventListener("mouseup",()=>releaseContact("mouse"));
   }
  }
- $("restart").onclick=()=>reset(true);$("endnew").onclick=()=>reset(true);$("vehicle").onchange=()=>{$("vehicle").blur();changeVehicle();focusDriving();};$("category").onchange=()=>{$("category").blur();const i=E.R.vehicles.findIndex(v=>v.cat===$("category").value);if(i<0||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}syncCategory(i);changeVehicle();focusDriving();};$("zoom").onclick=()=>{zoom=(zoom+1)%3;$("zoom").textContent="Zoom "+(zoom+1)+"/3";save();};
+ $("restart").onclick=()=>reset(true);$("endnew").onclick=()=>reset(true);$("vehicle").onchange=()=>{$("vehicle").blur();changeVehicle();focusDriving();};$("category").onchange=()=>{$("category").blur();const i=E.R.vehicles.findIndex(v=>v.cat===$("category").value);if(i<0||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}syncCategory(i);changeVehicle();focusDriving();};$("zoom").onclick=()=>{zoom=(zoom+1)%driveScales.length;updateZoomLabel();save();focusDriving();};
  $("map-fuel").onclick=gpsFuel;$("map-practice").onclick=()=>{const target=E.gpsSiteTarget(E.practiceSite.id,g.index);if(target){gpsSet(target);$("map-place").value=String(E.practiceSite.id);mapCenter={x:E.practiceSite.x+E.practiceSite.w/2,y:E.practiceSite.y+E.practiceSite.h/2};mapZoom=3.5;drawOverview();}};$("map-cancel").onclick=()=>{gpsClear();drawOverview();};$("map-go").onclick=()=>{if(gpsRoute)setOverview(false);};
- $("map-toggle").onclick=()=>setOverview(!overviewOpen);$("map-close").onclick=()=>setOverview(false);$("map-minus").onclick=()=>{mapZoom=Math.max(0,mapZoom-.5);mapAt=-Infinity;drawOverview();};$("map-plus").onclick=()=>{mapZoom=Math.min(zoomLevels.length-1,mapZoom+.5);mapAt=-Infinity;drawOverview();};$("map-local").onclick=()=>{mapCenter=null;mapZoom=zoomLevels.length-1;mapAt=-Infinity;drawOverview();};
+ $("map-toggle").onclick=()=>setOverview(!overviewOpen);$("map-close").onclick=()=>setOverview(false);$("map-minus").onclick=()=>{mapZoom=Math.max(0,mapZoom-.5);mapAt=-Infinity;drawOverview();};$("map-plus").onclick=()=>{mapZoom=Math.min(maxMapZoom,mapZoom+.5);mapAt=-Infinity;drawOverview();};$("map-local").onclick=()=>{mapCenter=null;mapZoom=maxMapZoom;mapAt=-Infinity;drawOverview();};
 
  $("sound").onclick=()=>{soundOn=!soundOn;$("sound").textContent=soundOn?"🔊":"🔇";$("sound").setAttribute("aria-pressed",String(soundOn));if(soundOn)initSiren();else silence();};
  $("turn-help").onclick=()=>{g.turnHelp=g.turnHelp===false;g.turnAssist=null;g.turnHeld=0;$("turn-help").setAttribute("aria-pressed",String(g.turnHelp));$("turn-help").textContent="Pomoc przy skręcie: "+(g.turnHelp?"włączona":"wyłączona");save();};

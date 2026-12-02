@@ -1105,6 +1105,19 @@ assert.ok(shortInputs.some(k=>k.gas&&k.right),"sub-frame steering tap was lost")
 assert.ok(shortInputs.some(k=>k.gas&&!k.right),"tap must expire while accelerator stays held");
 pointer(gas,"pointerup",71);E.step=originalStep;
 assert.ok(!html.includes('id="view"')&&!html.includes('$("view")'));assert.ok(doc.getElementById("gas-mode").textContent.length>0);
+// The toolbar, camera projection and saved preference must agree at each new level.
+{
+ const original=E.cameraView,scales=[];
+ E.cameraView=(...args)=>{scales.push(args[5]);return original(...args);};
+ const button=doc.getElementById("zoom");
+ for(const [level,scale] of [[3,7.5],[4,13.5],[5,24],[1,2.4],[2,4.5]]){
+  button.onclick();nextFrame(1200);
+  assert.equal(scales.at(-1),scale);
+  assert.equal(button.textContent,"Zoom "+level+"/5");
+  assert.equal(posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.zoom,level-1);
+ }
+ E.cameraView=original;
+}
 // Overview can open/zoom/close without resetting the journey. Physical controls remain usable.
 doc.getElementById("map-toggle").onclick();assert.equal(doc.getElementById("overview").hidden,false);
 assert.ok(doc.getElementById("overview-position").textContent.includes("X "));
@@ -2575,7 +2588,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  const after=next.project(...world);assert.ok(Math.hypot(after[0]-q.x,after[1]-q.y)<1e-6);
  assert.equal(v.zoom,32);
  const drag=E.overviewGesture(next,w,h,q,{x:q.x+40,y:q.y-20},1,E.SIZE);assert.ok(drag.cx<v.cx&&drag.cy>v.cy);
- assert.equal(E.overviewGesture(next,w,h,p,p,1e8,E.SIZE).zoom,1024);
+ assert.equal(E.overviewGesture(next,w,h,p,p,1e8,E.SIZE).zoom,4096);
  assert.equal(E.overviewGesture(next,w,h,p,p,.00001,E.SIZE).zoom,1);
  assert.ok(html.includes('touch-action:none;overscroll-behavior:none;-webkit-user-select:none')&&html.includes('overviewCanvas.addEventListener("touchmove"')&&html.includes('E.overviewGesture('));
  assert.ok(html.includes("for(const pad of E.practicePads)")&&html.includes("mapCenter={x:E.practiceSite.x+E.practiceSite.w/2"));
