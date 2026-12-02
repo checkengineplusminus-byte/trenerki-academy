@@ -12,6 +12,10 @@ begin
  select a.user_id into strict reviewer from public.ta_admins a join ta_norway_private.sja_pilot_reviewers r using(user_id) where a.role='owner' and r.active;
  if learner=reviewer or exists(select 1 from ta_norway_private.sja_pilot_progress where user_id=learner) then raise exception 'Use an unused QA account'; end if;
  insert into ta_norway_private.sja_pilot_learners(user_id) values(learner) on conflict do nothing;
+ perform set_config('request.jwt.claim.sub',learner::text,true);
+ begin
+  perform public.ta_no_pilot_record('no-sja-risikovurdering','pl'); raise exception 'An unfinished course produced a result record';
+ exception when insufficient_privilege then null; end;
  for position in 1..38 loop
   state:=public.ta_sja_pilot_v1(learner,'state','pl','{}');
   stage:=(state->>'passedStage')::int+1;
@@ -49,6 +53,9 @@ begin
  select jsonb_object_agg(q->>'id',q->'localized'->'nb'->'correctOptionId') into answers from ta_norway_private.sja_pilot_progress p cross join lateral jsonb_array_elements(p.exam->'items') q where p.user_id=learner;
  reply:=public.ta_sja_pilot_v1(learner,'exam_submit','en',jsonb_build_object('attempt',task->'attempt','answers',answers));
  if reply->>'status' is distinct from 'passed' or reply->>'certificateEligible' is distinct from 'false' then raise exception 'Final result %',reply;end if;
-end $test$;
+ perform set_config('request.jwt.claim.sub',learner::text,true);
+ state:=public.ta_no_pilot_record('no-sja-risikovurdering','pl');
+ if state->>'type' is distinct from 'pilot_result' or (state->>'lessons')::int<>30 or (state->>'checkpoints')::int<>8 or (state->>'questions')::int<>16 then raise exception 'Missing or invalid pilot record'; end if;
+ end $test$;
 rollback;
 select 'SJA simulated completion: 30 lessons including a capstone, 8 stage reviews and 16 final answers. All test grades rolled back.' as result;

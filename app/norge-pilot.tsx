@@ -6,6 +6,9 @@ import {courses,read,startExam,submit,sja,riskKeys,planKeys,type Locale} from '.
 import {draftKey,loadDraft,writeDraft,clearDraft,clearAccountDrafts} from '../src/norway/pilotDraft';
 import {labels} from '../src/norway/studyLabels';
 
+import {recordCopy} from '../src/norway/pilotRecordPdf.mjs';
+import {downloadPilotRecord} from '../src/norway/pilotRecord';
+
 const box={padding:12,borderRadius:8,borderWidth:1,borderColor:'#b6c6c9',backgroundColor:'#fff'} as const;
 function Action({label,fn,disabled=false,selected=false}:{label:string;fn:()=>void;disabled?:boolean;selected?:boolean}){
  return <Pressable accessibilityRole="button" accessibilityState={{disabled,selected}} disabled={disabled} onPress={fn} style={[box,{opacity:disabled?.55:1,backgroundColor:selected?'#154a45':'white'}]}><Text style={{fontWeight:'600',color:selected?'white':'#163a3b'}}>{label}</Text></Pressable>;
@@ -68,6 +71,10 @@ export default function Pilot(){
   catch(e){const msg=(e as Error).message;setError(msg==='self_check_incorrect'?t.incorrect:/required|incomplete|invalid|distinct|five_rows|duplicate|scenario_or_decision/.test(msg)?t.invalid:t.error)}
   finally{lock.current=false;setBusy(false)}
  }
+ async function downloadResult(){
+  if(lock.current)return;lock.current=true;setBusy(true);setError('');
+  try{await downloadPilotRecord(course,locale)}catch{setError(t.error)}finally{lock.current=false;setBusy(false)}
+ }
  function input(key:string,label:string,max=6000,showLabel=true){
   const lessonMin=course===sja&&key!=='answer'?30:15;
   const minimum=state?.kind==='lesson'?lessonMin:undefined;
@@ -98,14 +105,14 @@ export default function Pilot(){
    {state.status==='pending'&&<Text style={{fontWeight:'700'}}>{t.pending}</Text>}
    {writing&&state.kind==='lesson'&&<><Block label={t.exercise} value={m.exercise}/>{input('exercise',t.exercise,course===sja?5000:6000,false)}<Block label={t.homework} value={m.homework}/>{input('homework',t.homework,course===sja?5000:6000,false)}
     <Block value={state.question}/>{course===sja&&state.options?.length?choices('answer',state.options.map((text:string,i:number)=>({id:String(i),text}))):<><Block value={state.options}/>{input('answer',t.answer,course===sja?2500:6000)}</>}</>}
-   {writing&&state.kind==='checkpoint'&&<><Block label={t.task} value={m.task}/>{input('answer',t.answer,course===sja?10000:6000)}</>}
+   {writing&&state.kind==='checkpoint'&&<><Block label={t.task} value={m.task}/>{/rysuj|schemat|tabel|skiss|tegn|tabell|diagram|draw|sketch|table\b/i.test(m.task||'')&&<Text>{recordCopy[locale].alt}</Text>}{input('answer',t.answer,course===sja?10000:6000)}</>}
    {writing&&state.caseForm&&<><Block label={state.caseForm.scenario.title} value={state.caseForm.scenario.description}/>{state.caseForm.fields.map((f:string,i:number)=>input('section-'+i,f,3000))}{Array.from({length:6},(_,i)=>input('risk-'+i,t.risk+' '+(i+1),3000))}<Text>{t.decision}</Text>{choices('decision',[{id:'hold',text:t.hold},{id:'start',text:t.go}])}</>}
    {writing&&state.kind==='capstone'&&<>{planKeys.map((k,i)=>input(k,t.plan[i],650))}{Array.from({length:rows},(_,i)=><View key={i} style={{gap:8}}><Text style={{fontWeight:'800'}}>{t.risk} {i+1}</Text>{riskKeys.map((k,j)=>input(i+'-'+k,t.row[j],650))}</View>)}
     {rows<12&&<Action label={t.add} fn={()=>persist(draftForm.current,rows+1)}/>}{rows>5&&<Action label={t.remove} fn={()=>persist(Object.fromEntries(Object.entries(draftForm.current).filter(([k])=>!k.startsWith((rows-1)+'-'))),rows-1)}/>}
     <Text>{t.decision}</Text>{choices('decision',[{id:'hold',text:t.hold},{id:'start',text:t.go}])}</>}
    {writing&&state.kind==='exam'&&state.questions.map((q:any,i:number)=><View key={q.id} style={{gap:8}}><Block label={String(i+1)} value={q.question}/>{q.options?choices(q.id,q.options):input(q.id,t.answer,4000)}</View>)}
    {writing&&<Action label={t.send} disabled={busy||!dirty||(course===sja&&state.kind==='lesson'&&state.options?.length&&form.answer===undefined)} fn={()=>void save()}/>}
-   {state.status==='passed'&&<Text>{t.passed}</Text>}{state.status==='failed'&&<Text>{t.failed}</Text>}
+   {state.status==='passed'&&<><Text>{t.passed}</Text><Action label={recordCopy[locale].button} disabled={busy} fn={()=>void downloadResult()}/></>}{state.status==='failed'&&<Text>{t.failed}</Text>}
    {typeof state.score==='number'&&state.total>0&&<Text>{t.feedbackScore} {state.score}/{state.total}</Text>}
    {state.kind==='exam'&&['ready','failed'].includes(state.status)&&<Action label={t.ready} disabled={busy} fn={()=>void save(true)}/>}
   </View>}

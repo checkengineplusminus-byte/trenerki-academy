@@ -13,6 +13,10 @@ begin
   select student,slug from ta_norway_private.course_drafts where slug<>'no-sja-risikovurdering' and status='draft' on conflict do nothing;
  for title in select course_slug from ta_norway_private.study_seats where user_id=student and active loop
   perform set_config('request.jwt.claim.sub',student::text,true);
+ perform set_config('request.jwt.claim.sub',student::text,true);
+ begin
+  perform public.ta_no_pilot_record(title,'pl'); raise exception 'An unfinished course produced a result record';
+ exception when insufficient_privilege then null; end;
   for stage_lesson in 1..38 loop
    state:=public.ta_no_study('read',title,'pl');
    if (state->>'position')::int<>stage_lesson or state->'material' is null then raise exception 'position mismatch'; end if;
@@ -67,7 +71,10 @@ begin
     result:=public.ta_no_study('decide',title,'nb',student,jsonb_build_object('revision',review->'revision','marks',marks,'feedback','Synthetic final evaluation, transaction will roll back.'));
   end if;
   if result->>'status' is distinct from 'passed' or result->>'certificateEligible' is distinct from 'false' then raise exception 'wrong final result: %',result; end if;
-  attempts:=attempts+16; passed_courses:=passed_courses+1;
+ perform set_config('request.jwt.claim.sub',student::text,true);
+ state:=public.ta_no_pilot_record(title,'pl');
+ if state->>'type' is distinct from 'pilot_result' or (state->>'lessons')::int<>30 or (state->>'checkpoints')::int<>8 or (state->>'questions')::int<>16 then raise exception 'Missing or invalid pilot record'; end if;
+   attempts:=attempts+16; passed_courses:=passed_courses+1;
  end loop;
  if passed_courses<>7 or attempts<>112 then raise exception 'pilot coverage'; end if;
 end;
