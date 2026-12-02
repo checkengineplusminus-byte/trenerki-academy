@@ -46,3 +46,14 @@ const save=E.farmSave(g),restored=E.fresh();restored.worldT=g.worldT;E.restoreFa
 console.log('PASS crossing farm machine brakes actual autonomous car; checkpoint preserves crossing pose');
 
 }
+
+// A farm wreck stops immediately, is collected by the existing 5-second recovery,
+// and cannot reappear or keep crossing after save / restore.
+{
+ const site=E.farmSites[0],g=E.fresh();g.worldT=1;g.x=site.x+140;g.y=site.y;E.initLearners(g).forEach(n=>n.crashed=true);
+ const n={...E.farmPose(site,1),state:'cross',cycle:0,side:1,offset:0,forward:0,crossing:true,crashed:true,crashAt:1};g.farmActive={[site.id]:n};g.traffic=[n];const x=n.x,y=n.y;
+ E.advanceWorld(g,.05);assert.equal(n.x,x);assert.equal(n.y,y);assert.equal(n.v,0);
+ for(let i=0;i<110;i++)E.advanceWorld(g,.05);assert.ok(!g.traffic.some(o=>o.id===n.id));assert.ok(!E.farmMachinesNear(g).some(o=>o.id===n.id));
+ const restored=E.fresh();Object.assign(restored,{x:g.x,y:g.y,worldT:g.worldT});E.restoreFarms(restored,E.farmSave(g),g.farmRetired);E.syncRuralWorld(restored,.05);assert.ok(!E.farmMachinesNear(restored).some(o=>o.id===n.id));
+ console.log('PASS farm wreck stop, five-second collection and persistent removal');
+}
