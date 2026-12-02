@@ -28,7 +28,7 @@ export default function FallPractice({locale,initiallyOpen=false}:{locale:Locale
   <Pressable onPress={()=>setOpen(!open)} accessibilityRole="button" accessibilityState={{expanded:open}}><Text style={{fontSize:18,fontWeight:'700',color:'#19493d'}}>{open?'−': '+'}  {t.title}</Text></Pressable>
   {open&&<><Text style={{lineHeight:22}}>{t.intro}</Text>
   {Platform.OS!=='web'?<PracticeButton label={t.web} fn={()=>void Linking.openURL('https://trenerki.com/norge-pilot?kurs=no-fallsikring-teori&lang='+locale)}/>:<>
-   <PracticeButton label={t.form} disabled={busy} fn={()=>void act(form)}/>
+   <PracticeButton label={t.form} disabled={busy||!state} fn={()=>void act(form)}/>
    {state?.ref&&['form','revise'].includes(state.status)&&<><Text>{t.types}</Text><Text style={{fontWeight:'700'}}>{t.send}</Text>{React.createElement('input',{type:'file',accept:'.pdf,.jpg,.jpeg,.png','aria-label':t.send,disabled:busy,style:{maxWidth:'100%'},onChange:(e:React.ChangeEvent<HTMLInputElement>)=>{const f=e.target.files?.[0];e.target.value='';if(f)void act(()=>upload(f))}})}</>}
    {state?.status==='pending'&&<Text>{t.pending}</Text>}{state?.status==='revise'&&<Text>{t.revise} · {state.feedback}</Text>}
    {state?.status==='verified'&&<Text>{t.verified} {!state.theory&&t.theory}</Text>}
