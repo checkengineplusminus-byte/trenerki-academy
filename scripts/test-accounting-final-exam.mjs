@@ -203,3 +203,57 @@ test('Supplier confirmation D35 requires actual D04 and D19 postings and invalid
  assert.equal(accepted(again),false);
  const confirmed=save(again);assert.equal(accepted(confirmed),true);assert.equal(audited(confirmed),true);
 });
+
+test('Contract D10 and protocols D12/D14 bind active stages and advance without double posting',()=>{
+ const m=structuredClone(scenario);m.month='2026-01';m.tax_model='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending';
+ Object.assign(m.journal_practice_v1.accounts,{'700':'Przychód','840':'Zaliczki'});
+ const doc=id=>m.documents.find(x=>x.id===id),entry=id=>m.journal_practice_v1.entries[id];
+ // Invented test amounts, not the protected month.
+ for(const [id,kind,date,amount] of [
+  ['D10','contract','2026-01-02',450],['D11','bank_in','2026-01-03',70],
+  ['D12','acceptance','2026-01-04',250],['D13','sale','2026-01-05',250],
+  ['D14','acceptance','2026-01-06',200],['D15','sale','2026-01-07',200]
+ ])Object.assign(doc(id),{kind,date,amount_pln:amount});
+ const l=(account,debit_cents,credit_cents)=>({account,debit_cents,credit_cents});
+ entry('D11').lines=[l('130',7000,0),l('840',0,7000)];
+ entry('D13').lines=[l('201',18000,0),l('840',7000,0),l('700',0,25000)];
+ entry('D15').lines=[l('201',20000,0),l('700',0,20000)];
+ let s={invoices:[],bank:[],journals:[]};
+ for(const id of ['D10','D11','D12','D13','D14','D15']){
+  s=withScenarioAnswer(s,m,id,doc(id).kind);s=withJournalAttempt(s,m,id,entry(id).lines);
+ }
+ const ids=['D10','D12','D14'],note='Fikcyjne potwierdzenie etapu bez ponownego księgowania.';
+ const save=(x,id)=>withOtherSourceRecord(x,m,id,{note});
+ const accepted=(x,id)=>inspectOtherSourceLedger(x,m).rows.find(r=>r.doc_id===id).status==='recorded_no_entry';
+ const audited=(x,id)=>auditIntegratedMonth(m,x).records.find(r=>r.doc_id===id).passed;
+ for(const id of ids)assert.throws(()=>save(s,id));
+ s.bank=[{id:'D11',date:doc('D11').date,amount_cents:7000}];
+ s.journals=[{id:'ADV',source_type:'bank',source_id:'D11',status:'posted',date:doc('D11').date,
+  lines:entry('D11').lines.map(l=>({account:l.account,debit:l.debit_cents,credit:l.credit_cents}))}];
+ for(const id of ['D13','D15']){
+  const inv={id:'QA-'+id,kind:'sale',status:'issued',date:doc(id).date,lines:[{qty_milli:1000,unit_cents:doc(id).amount_pln*100,tax_code:'NP'}]};
+  Object.assign(inv,invoiceTotals(inv));s.invoices.push(inv);
+  s=withScenarioInvoiceLink(s,m,id,inv.id);s=withScenarioInvoicePosting(s,m,id);
+  if(id==='D13'){assert.throws(()=>save(s,'D10'));assert.throws(()=>save(s,'D14'));assert.equal(accepted(save(s,'D12'),'D12'),true);}
+ }
+ for(const id of ids){
+  const n=s.journals.length;s=save(s,id);assert.equal(s.journals.length,n);
+  assert.equal(accepted(structuredClone(s),id),true);assert.equal(audited(s,id),true);
+  assert.throws(()=>save(s,id));
+ }
+ for(const [mutate,affected] of [
+  [x=>x.bank=[],['D10','D12']],
+  [x=>x.invoices.pop(),['D10','D14']],
+  [x=>x.scenario_invoice_links_v1.links.D13='QA-D15',ids],
+  [x=>x.journals.push({...structuredClone(x.journals[1]),id:'DUP'}),['D10','D12']],
+  [x=>x.scenario_other_sources_v1.records.D10.contract_stage.contract_cents++,['D10']],
+  [x=>x.journals.push({id:'REV',status:'posted',reversal_of:x.journals[2].id,lines:[]}),['D10','D14']]
+ ]){
+  const bad=structuredClone(s);mutate(bad);
+  for(const id of affected){assert.equal(accepted(bad,id),false);assert.equal(audited(bad,id),false);}
+ }
+ const again=structuredClone(s);again.journals.push({id:'REV',status:'posted',reversal_of:again.journals[2].id,lines:[]});
+ const reposted=withScenarioInvoicePosting(again,m,'D15');assert.equal(accepted(reposted,'D14'),false);
+ const confirmed=save(save(reposted,'D14'),'D10');
+ for(const id of ids){assert.equal(accepted(confirmed,id),true);assert.equal(audited(confirmed,id),true);}
+});
