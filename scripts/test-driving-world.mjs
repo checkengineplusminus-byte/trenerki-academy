@@ -2556,3 +2556,44 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.ok(html.includes("E.vehicleSilhouette(len,width,tall)")&&html.includes("function bush(")&&html.includes("E.vegetationVariant"));
  console.log("PASS: rounded vehicle render bounds and stable varied natural tree and shrub silhouettes.");
 }
+
+// Multi-touch map zoom anchors and pan do not change the player position.
+{
+ const w=390,h=360,base=E.drivingOverview(14000,22000,w,h,16,E.SIZE),p={x:125,y:148},q={x:170,y:180},world=base.unproject(p.x,p.y);
+ const v=E.overviewGesture(base,w,h,p,q,2,E.SIZE),next=E.drivingOverview(v.cx,v.cy,w,h,v.zoom,E.SIZE);
+ const after=next.project(...world);assert.ok(Math.hypot(after[0]-q.x,after[1]-q.y)<1e-6);
+ assert.equal(v.zoom,32);
+ const drag=E.overviewGesture(next,w,h,q,{x:q.x+40,y:q.y-20},1,E.SIZE);assert.ok(drag.cx<v.cx&&drag.cy>v.cy);
+ assert.equal(E.overviewGesture(next,w,h,p,p,1e8,E.SIZE).zoom,1024);
+ assert.equal(E.overviewGesture(next,w,h,p,p,.00001,E.SIZE).zoom,1);
+ assert.ok(html.includes('touch-action:none;overscroll-behavior:none;-webkit-user-select:none')&&html.includes('overviewCanvas.addEventListener("touchmove"')&&html.includes('E.overviewGesture('));
+ assert.ok(html.includes("for(const pad of E.practicePads)")&&html.includes("mapCenter={x:E.practiceSite.x+E.practiceSite.w/2"));
+ console.log("PASS: anchored continuous pinch zoom, map dragging, bounded world and visible maneuver pads.");
+}
+{
+ const sites=E.ruralScenarios,rough=sites.filter(h=>h.type==="rough"),wild=sites.filter(h=>h.type==="wildlife");
+ assert.ok(rough.length>100&&wild.length>50);assert.ok(E.signCoverage()["A-11"].sites>=10);
+ let maxGap=0;
+ for(const r of E.roads.filter(r=>!r.urban&&!r.oneway&&!r.station&&!r.ramp&&!r.feature.parking&&!r.feature.closed&&!r.feature.coast&&!r.feature.bypass&&!r.feature.wildlife&&r.len>=3500)){
+  const list=[0,...sites.filter(h=>h.r===r).map(h=>h.d).sort((a,b)=>a-b),r.len];
+  for(let i=1;i<list.length;i++)maxGap=Math.max(maxGap,list[i]-list[i-1]);
+ }
+ assert.ok(maxGap<6500,"empty rural gap "+maxGap);
+ for(const h of sites){
+  const code=h.type==="rough"?"A-11":"A-18b",s=E.signs.filter(s=>s.code===code&&s.value?.hazard===h.id);
+  assert.equal(s.length,2);assert.ok(s.every(s=>{const d=E.warningTarget(s)-s.distance,range=E.warningRange(s.r,s.dir,s.code);return d>=range.min-1e-6&&d<=range.max+1e-6;}));
+ }
+ for(const h of wild){const p=E.lane(h.r,1,h.d,45);assert.equal(E.landAt(p.x,p.y),"forest");}
+ const h=rough[0],r=h.r,g=E.fresh(B);Object.assign(g,E.lane(r,1,h.d));g.a=r.a;g.v=20;E.step(g,{gas:true},.025,false);assert.ok(g.roughWarning.includes("Nierówna")&&g.v<20.1);
+ console.log("PASS: "+rough.length+" uneven road sites, "+wild.length+" woodland crossings, paired warning signs and max rural gap "+Math.round(maxGap)+" m.");
+}
+{
+ const r=E.roads.find(r=>!r.oneway&&!r.urban&&r.len>500&&E.passZone(r,1,150)),g=E.fresh(B);
+ Object.assign(g,E.lane(r,1,90));g.a=r.a;g.worldT=.01;g.emergencyNext=1e9;
+ const n={id:"five-second-crash",kind:"car",road:r.id,dir:1,d:150,v:0,crashed:true,crashAt:g.worldT};
+ g.traffic=[n];for(let i=0;i<19;i++)E.advanceWorld(g,.25);
+ assert.ok(g.traffic.includes(n));E.advanceWorld(g,.25);
+ assert.ok(!g.traffic.includes(n));assert.ok(E.npcRecoveryVehicles(g).some(v=>v.n.kind==="tow"));assert.equal(g.fuel,50);assert.equal(g.dist,0);
+ assert.ok(E.npcRecoveryVehicles(g).every(v=>Math.abs(E.projection(r,v.p.x,v.p.y).side)>r.width/2));
+ console.log("PASS: autonomous wreck removed exactly after 5s, visual tow on roadside, no player penalty.");
+}
