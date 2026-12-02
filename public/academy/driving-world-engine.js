@@ -303,7 +303,7 @@ function worldEngine(){
    const k=i+":"+j;if(!groveCells.has(k))groveCells.set(k,[]);groveCells.get(k).push(p);
   }
  }
- function landAt(x,y){if(x<0||x>SIZE||y<0||y>SIZE)return "boundary";const coast=coastAt(x,y);if(coast)return coast;if(riverAt(x,y))return "water";if(airportAt(x,y))return "airport";if(villageAt(x,y))return "village";if(urban(x,y))return "town";if(lakes.some(p=>inside(p,x,y)))return "water";if(baseForests.some(p=>inside(p,x,y))||(groveCells.get(Math.floor(x/1000)+":"+Math.floor(y/1000))||[]).some(p=>inside(p,x,y)))return "forest";return (Math.floor(x/900)+Math.floor(y/1200))%3===0?"meadow":"field";}
+ function landAt(x,y){if(x<0||x>SIZE||y<0||y>SIZE)return "boundary";const coast=coastAt(x,y);if(coast)return coast;if(riverAt(x,y))return "water";if(airportAt(x,y))return "airport";if(villageAt(x,y)||districts.some(d=>d.kind==="village"&&x>=d.left&&x<=d.right&&y>=d.top&&y<=d.bottom))return "village";if(urban(x,y))return "town";if(lakes.some(p=>inside(p,x,y)))return "water";if(baseForests.some(p=>inside(p,x,y))||(groveCells.get(Math.floor(x/1000)+":"+Math.floor(y/1000))||[]).some(p=>inside(p,x,y)))return "forest";return (Math.floor(x/900)+Math.floor(y/1200))%3===0?"meadow":"field";}
  let authoredPath=0;
  function line(name,p,o={}){const path=authoredPath++;let start=0;for(let i=1;i<p.length;i++){const len=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);raw.push({name,a:p[i-1],b:p[i],o,path,start,len});start+=len;}}
  const H=(name,y,xs,o)=>line(name,xs.map(x=>[x,y]),o),V=(name,x,ys,o)=>line(name,ys.map(y=>[x,y]),o);
@@ -742,8 +742,8 @@ function worldEngine(){
   const old=s.r?{...s.r}:null,pieces=[];if(old)for(const n of [old.A,old.B])n.edges=n.edges.filter(r=>r!==s.r);
   for(let j=1;j<ts.length;j++){
    const start=ts[j-1],end=ts[j],A=node(s.a[0]+(s.b[0]-s.a[0])*start,s.a[1]+(s.b[1]-s.a[1])*start),B=node(s.a[0]+(s.b[0]-s.a[0])*end,s.a[1]+(s.b[1]-s.a[1])*end),dx=B.x-A.x,dy=B.y-A.y,len=Math.hypot(dx,dy);if(len<.1)continue;
-   const o=s.o,chain=old?.chain?{...old.chain,start:old.chain.start+(old.chain.end-old.chain.start)*start,end:old.chain.start+(old.chain.end-old.chain.start)*end}:null;
-   const r=old?(j===1?s.r:{...old,id:roads.length}):{id:roads.length,width:o.width*1.2,name:s.name,tag:{highway:o.surface==="gravel"?"unclassified":"residential",training_zone:"urban",maxspeed:String(o.limit),surface:o.surface},urban:true,oneway:false,motorway:false,expressway:false,ramp:false,station:false,feature:o,chain:{key:"settlement-"+s.path,ref:null,kind:"local",start:s.start+s.len*start,end:s.start+s.len*end}};
+   const o=s.o,isUrban=!!townAt((A.x+B.x)/2,(A.y+B.y)/2),chain=old?.chain?{...old.chain,start:old.chain.start+(old.chain.end-old.chain.start)*start,end:old.chain.start+(old.chain.end-old.chain.start)*end}:null;
+   const r=old?(j===1?s.r:{...old,id:roads.length}):{id:roads.length,width:o.width*1.2,name:s.name,tag:{highway:o.surface==="gravel"?"unclassified":"residential",training_zone:isUrban?"urban":"rural",maxspeed:String(o.limit),surface:o.surface},urban:isUrban,oneway:false,motorway:false,expressway:false,ramp:false,station:false,feature:o,chain:{key:"settlement-"+s.path,ref:null,kind:"local",start:s.start+s.len*start,end:s.start+s.len*end}};
    Object.assign(r,{A,B,dx:dx/len,dy:dy/len,len,a:Math.atan2(dy,dx),...(old?{chain}:{} )});if(!old||j>1)roads.push(r);A.edges.push(r);B.edges.push(r);pieces.push({r,start:start*(old?.len||len),end:end*(old?.len||len)});
   }
   if(old)settlementSplits.set(old.id,{old,pieces});

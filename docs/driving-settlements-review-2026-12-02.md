@@ -20,6 +20,8 @@ This release expands the authored training map. It is not a geographic reconstru
 - `node scripts/test-driving.mjs`: six complete older scripted drives PASS.
 - `node scripts/test-driving-release.mjs`: release packaging/integrity regression PASS.
 - `node scripts/test-driving-landing.mjs`: landing and desktop/mobile layout assertions PASS.
+- `node scripts/test-driving-settlements.mjs --full-drive`: PASS, 10,114 end-to-end non-roundabout segment/direction runs, 6,141,490 actual physics steps, 5,749.22 simulated km, no gaps/stalls. Traffic disabled to isolate road continuity; intersections and full rings are tested separately. This is not a manual drive.
+- Public Chrome UI: the deployed road question, +5 scoring, optional turn-help toggle in both states, map opening and zoom were exercised. Initial Expo publication `78cbf3e7` succeeded; public UI release `7ae6464ca539` observed. A final review corrected rural/urban boundary classification and village terrain, and increased overview-road contrast.
 - HTML inline JavaScript and browser test script parse; `git diff --check` PASS.
 
 ## Validation limits

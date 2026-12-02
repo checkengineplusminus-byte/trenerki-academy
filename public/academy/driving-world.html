@@ -345,6 +345,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   for(const t of [...E.towns,...E.villages]){
    if(!inside(t.x,t.y,2000))continue;const p=P(t.left,t.top),q=P(t.right,t.bottom);C.fillStyle="#ddd4c5";C.fillRect(p[0],p[1],Math.max(2,q[0]-p[0]),Math.max(2,q[1]-p[1]));
   }
+  for(const d of E.districts){if(d.right<m.left||d.left>m.right||d.bottom<m.top||d.top>m.bottom)continue;const p=P(d.left,d.top),q=P(d.right,d.bottom);C.fillStyle=d.kind==="village"?"#d5ddbd":"#ddd4c5";C.fillRect(p[0],p[1],Math.max(1,q[0]-p[0]),Math.max(1,q[1]-p[1]));}
   for(const [items,col] of [[E.forests,"#aacb99"],[E.lakes,"#8bbbd5"]])for(const p of items){if(!inside(p.x,p.y,Math.max(p.rx,p.ry)))continue;C.fillStyle=col;C.beginPath();for(let i=0;i<20;i++){const angle=i*Math.PI/10,irregular=1+.075*Math.sin(i*2.7+p.x*.007),q=P(p.x+Math.cos(angle)*p.rx*irregular,p.y+Math.sin(angle)*p.ry*irregular);if(i)C.lineTo(...q);else C.moveTo(...q);}C.closePath();C.fill();}
   C.strokeStyle="#e5c98d";C.lineWidth=Math.max(1,350*m.scale);C.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
   if(mapZoom>=3)for(const s of E.urbanSitesNear(m.cx,m.cy,Math.max(m.right-m.left,m.bottom-m.top)/2+100)){
@@ -364,7 +365,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   }
   C.strokeStyle="#8bbbd5";for(const river of E.rivers){C.lineWidth=Math.max(1.6,river.width*m.scale);C.beginPath();river.points.forEach((p,i)=>i?C.lineTo(...P(...p)):C.moveTo(...P(...p)));C.stroke();}
   const roads=mapZoom>=2?E.roadsNear(m.cx,m.cy,Math.max(m.right-m.left,m.bottom-m.top)/2+100):E.roads;
-  const types=[["#d2c6b4",.65,r=>!r.motorway&&!r.expressway&&!r.ramp&&!r.feature.bypass&&!r.chain?.ref],["#fff9e8",1.4,r=>!r.motorway&&!r.expressway&&!r.ramp&&!r.feature.bypass&&!!r.chain?.ref],["#e9b767",1.05,r=>r.feature.bypass||r.ramp],["#e9a047",1.8,r=>r.motorway],["#75a58b",1.8,r=>r.expressway]];
+  const types=[["#858d86",.85,r=>!r.motorway&&!r.expressway&&!r.ramp&&!r.feature.bypass&&!r.chain?.ref],["#a5a48a",1.4,r=>!r.motorway&&!r.expressway&&!r.ramp&&!r.feature.bypass&&!!r.chain?.ref],["#e9b767",1.05,r=>r.feature.bypass||r.ramp],["#e9a047",1.8,r=>r.motorway],["#75a58b",1.8,r=>r.expressway]];
   C.lineCap="round";
   for(const [color,width,match] of types){C.strokeStyle=color;C.lineWidth=width+(mapZoom>=3?1.1:0);C.beginPath();for(const r of roads){if(r.feature.pedestrian||!match(r)||Math.max(r.A.x,r.B.x)<m.left||Math.min(r.A.x,r.B.x)>m.right||Math.max(r.A.y,r.B.y)<m.top||Math.min(r.A.y,r.B.y)>m.bottom)continue;C.moveTo(...P(r.A.x,r.A.y));C.lineTo(...P(r.B.x,r.B.y));}C.stroke();}
   if(gpsRoute&&!gpsArrived){

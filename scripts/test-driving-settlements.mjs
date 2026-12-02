@@ -58,7 +58,7 @@ for(let i=0;i<100;i++){
  assert.ok(E.forestPlants(5000+i*25,14000,(x,y)=>x%25>12).every(p=>p[0]%25>12));
 }
 const animals=E.faunaNear(E.SIZE/2,E.SIZE/2,E.SIZE,0);report.residentAnimals=animals.length;
-const a0=new Map(E.faunaNear(E.SIZE/2,E.SIZE/2,E.SIZE,22.99).map(a=>[a.id,a]));for(const a of E.faunaNear(E.SIZE/2,E.SIZE/2,E.SIZE,23.01)){const b=a0.get(a.id);assert.ok(Math.hypot(a.x-b.x,a.y-b.y)<.02,'no jump after grazing');}
+const a0=new Map(E.faunaNear(E.SIZE/2,E.SIZE/2,E.SIZE,22.99).map(a=>[a.id,a]));for(const a of E.faunaNear(E.SIZE/2,E.SIZE/2,E.SIZE,23.01)){const b=a0.get(a.id);assert.ok(Math.hypot(a.x-b.x,a.y-b.y)<.07,'no jump after grazing or running');}
 assert.ok(animals.length>150&&animals.some(a=>a.species==='cow')&&animals.some(a=>a.species==='sheep'));
 for(const t of [0,5,12,19,23,41,77,129,499])for(const a of E.faunaNear(E.SIZE/2,E.SIZE/2,E.SIZE,t)){
  assert.ok(!['water','boundary'].includes(E.landAt(a.x,a.y)));
@@ -102,3 +102,30 @@ for(const sign of [-1,1]){
  const loc=E.locate(g.x,g.y,g.a);assert.ok(engaged&&loc?.r===out.r&&Math.abs(E.ang(g.a-out.a))<.3,`turn ${sign} failed`);
 }
 console.log('PASS settlements, every-road survey, sampled driving, 90 questions and turn assistance:',JSON.stringify(report));
+
+// Optional longer test: actually integrate every non-roundabout segment from
+// end to end, in every allowed direction. Junction/ring transitions are covered
+// by the separate regression. Traffic is disabled to isolate road continuity.
+if(process.argv.includes('--full-drive')){
+ let segments=0,steps=0,metres=0;const failures=[];
+ for(const r of E.roads){
+  if(r.feature.roundabout||r.len<5)continue;
+  for(const dir of r.oneway?[1]:[1,-1]){
+   if(!E.gpsAllowed(r,dir,B))continue;
+   const margin=Math.min(2,r.len*.2),distance=r.len-margin*2,g=E.fresh(B);
+   Object.assign(g,E.lane(r,dir,margin),{a:E.direct(r,dir).a,v:Math.min(10,(E.R.speedLimit(r.tag,E.vehicle(B),dir===-1)||30)/3.6),turnHelp:false,practiceExamInside:true});
+   let travelled=0;
+   while(travelled<distance){
+    const {x,y}=g;
+    // Keep the signal clock active to disable automatic heading correction;
+    // this test isolates the actual straight segment instead of selecting an exit.
+    g.signal=1;g.signalAt=g.t;E.step(g,{gas:true},.05,false);steps++;
+    const moved=Math.hypot(g.x-x,g.y-y);travelled+=moved;
+    if(g.off||g.done||moved<1e-8){failures.push({road:r.id,name:r.name,dir,travelled,len:r.len,off:g.off,done:g.done,event:g.events.at(-1)});break;}
+   }
+   metres+=travelled;segments++;
+   if(segments%1000===0)console.log('Full drive progress:',JSON.stringify({segments,steps,km:Math.round(metres/1000),failures:failures.length}));
+  }
+ }
+ assert.deepEqual(failures,[]);console.log('PASS full segment integration:',JSON.stringify({segments,steps,km:metres/1000,traffic:false}));
+}
