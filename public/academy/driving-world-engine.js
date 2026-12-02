@@ -107,7 +107,7 @@ function vegetationVariant(x,y,r,forest){
  const raw=(Math.imul(Math.round(x*10),73856093)^Math.imul(Math.round(y*10),19349663))>>>0,seed=(Math.imul(raw^(raw>>>16),0x45d9f3b)^(raw>>>8))>>>0;
  const fraction=(i)=>((Math.imul(seed^(i*2654435761),1597334677)>>>8)&65535)/65535;
  const species=forest?["pine","spruce","birch","oak","pine","spruce"][seed%6]:["birch","oak","lime","maple"][seed%4];
- return {species,conifer:["pine","spruce"].includes(species),height:r*(1.30+fraction(1)*.6),spread:r*(.74+fraction(2)*.19),tone:seed%4,lobes:Array.from({length:5},(_,i)=>({angle:i*2*Math.PI/5+fraction(i+3)*.44,size:.38+fraction(i+9)*.19}))};
+ return {species,conifer:["pine","spruce"].includes(species),height:forest?(species==="pine"||species==="spruce"?17+fraction(1)*11:12+fraction(1)*8):r*(1.30+fraction(1)*.6),spread:r*(.74+fraction(2)*.19),tone:seed%4,lobes:Array.from({length:5},(_,i)=>({angle:i*2*Math.PI/5+fraction(i+3)*.44,size:.38+fraction(i+9)*.19}))};
 }
 function forestPlants(x,y,safe=()=>true){
  const hash=(i)=>{let n=(Math.imul(x|0,73856093)^Math.imul(y|0,19349663)^Math.imul(i+1,83492791))>>>0;n=Math.imul(n^(n>>>16),0x45d9f3b)>>>0;return (n^(n>>>16))>>>0;};
@@ -381,6 +381,16 @@ function worldEngine(){
  for(const [y,row] of [[8000,0],[36000,1],[64000,2]]){
   for(let i=0;i<4;i++){const x=xs[i];const right=xs[i+1],mid=(x+right)/2;const dy=row===1?-1900:1900;
    line("Droga przez las "+(row*4+i+1),[[x,y],[x+1100,y+dy],[mid,y+dy*1.25],[right-1100,y+dy],[right,y]],{wildlife:true,limit:70});
+  }
+ }
+ // The named forest road must actually run through woodland, including the
+ // reported DK12 km 0.2 near the western boundary. Continuous overlapping belts
+ // also follow the authored woodland detours; cities/water retain precedence.
+ for(const s of raw.filter(s=>s.name==="Droga Leśna"||s.o.wildlife)){
+  const count=Math.max(1,Math.ceil(s.len/650));
+  for(let i=0;i<=count;i++){
+   const u=i/count,x=s.a[0]+(s.b[0]-s.a[0])*u,y=s.a[1]+(s.b[1]-s.a[1])*u;
+   addGrove({x,y,rx:620,ry:430+(i%3)*45});
   }
  }
  // Named mixed-use parcels and their own connected streets.

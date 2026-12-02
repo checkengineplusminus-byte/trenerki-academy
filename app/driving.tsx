@@ -3,6 +3,7 @@ import {Platform,View,Text,Pressable,ActivityIndicator,Linking} from 'react-nati
 import {useLocalSearchParams} from 'expo-router';
 import {supabase} from '../src/supabase';
 import drivingRelease from '../src/drivingRelease.json';
+import {installDrivingKeyboardBridge} from '../src/drivingKeyboardBridge.mjs';
 
 type Mode='journey'|'exercises';
 type Course={slug:string;title_pl:string;price_grosze:number};
@@ -60,6 +61,10 @@ export default function DrivingAccount(){
    });
   };
   window.addEventListener('message',listener);return()=>window.removeEventListener('message',listener);
+ },[uid,mode,loading,loadedUid]);
+ useEffect(()=>{
+  if(Platform.OS!=='web'||!uid||loading||loadedUid!==uid||mode!=='journey')return;
+  return installDrivingKeyboardBridge({host:window,document,getFrame:()=>frame.current,origin:window.location.origin});
  },[uid,mode,loading,loadedUid]);
  function restoreFrame(){if(Platform.OS==='web'&&uid&&!loading&&loadedUid===uid)frame.current?.contentWindow?.postMessage({type:'trenerki-driving-restore',mode,snapshot:savedRef.current[mode]},window.location.origin);}
  function save(){if(Platform.OS==='web')frame.current?.contentWindow?.postMessage({type:'trenerki-driving-save-now',mode},window.location.origin);}

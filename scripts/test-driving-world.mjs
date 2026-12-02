@@ -2550,7 +2550,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  for(let i=0;i<80;i++){
   const a=E.vegetationVariant(12000+i*25,23000+i*13,3.7,true),b=E.vegetationVariant(12000+i*25,23000+i*13,3.7,true);
   assert.equal(JSON.stringify(a),JSON.stringify(b));types.add(a.conifer);heights.add(a.height);tones.add(a.tone);
-  assert.equal(a.lobes.length,5);assert.ok(a.height>4&&a.height<8);
+  assert.equal(a.lobes.length,5);assert.ok(a.height>=12&&a.height<=28);
  }
  assert.equal(types.size,2);assert.ok(heights.size>15&&tones.size===4);
  assert.ok(html.includes("E.vehicleSilhouette(len,width,tall)")&&html.includes("function bush(")&&html.includes("E.vegetationVariant"));
@@ -2839,3 +2839,30 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   assert.ok(html.includes("g.animalWarning"));
   console.log("PASS: oriented animal contact, wet-road braking, actual cat collision, continuous wild running and rest.");
  }
+
+// Keys received by the account page must reach the actual iframe handlers.
+{
+ const original=E.step,samples=[];E.step=(g,k,dt)=>{samples.push({...k});return original(g,k,dt,false);};
+ startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
+ const send=(data,origin=loc.origin,source=parent)=>messageHandlers.message({origin,source,data:{type:'trenerki-driving-key',mode:'journey',...data}});
+ messageHandlers.message({origin:loc.origin,source:parent,data:{type:'trenerki-driving-restore',mode:'journey',snapshot:null}});
+ send({action:'down',code:'KeyW'});nextFrame(100);assert.equal(samples.length,0,'mandatory question still blocks host keys');
+ doc.getElementById('road-quiz-0').onclick();
+ send({action:'down',code:'KeyW'});send({action:'down',code:'KeyD'});nextFrame(150);nextFrame(200);
+ assert.ok(samples.some(k=>k.gas&&k.right),'host W+D reaches physics concurrently');
+ send({action:'up',code:'KeyD'});send({action:'up',code:'KeyW'});samples.length=0;nextFrame(250);assert.ok(samples.every(k=>!k.gas&&!k.right));
+ send({action:'down',code:'ArrowUp'},'https://untrusted.invalid');send({action:'down',code:'ArrowUp'},loc.origin,{});samples.length=0;nextFrame(300);assert.ok(samples.every(k=>!k.gas),'origin and parent source checked');
+ send({action:'down',code:'ArrowUp'});send({action:'down',code:'ArrowLeft'});samples.length=0;nextFrame(350);assert.ok(samples.some(k=>k.gas&&k.left));
+ send({action:'clear'});samples.length=0;nextFrame(400);assert.ok(samples.every(k=>!k.gas&&!k.left),'blur releases all relayed controls');
+ send({action:'down',code:'KeyM'});assert.equal(doc.getElementById('overview').hidden,false);send({action:'down',code:'Escape'});assert.equal(doc.getElementById('overview').hidden,true);
+ assert.ok(html.includes('id="map" tabindex="0"'));E.step=original;
+ console.log('PASS actual iframe relay: W+D, arrows, key releases, blur, modal lock and origin/source isolation');
+}
+// The user's DK12 km 0.2 screenshot is woodland on both verges, not a field.
+{
+ const r=E.roads.find(r=>r.name==='Droga Leśna'&&Math.abs(r.A.x-1000)<1),p=E.lane(r,1,200,0);assert.ok(r);
+ for(const side of [-1,1])for(const d of [25,60,150,300])assert.equal(E.landAt(p.x,p.y+side*d),'forest');
+ const species=new Set();for(let i=0;i<100;i++){const v=E.vegetationVariant(1100+i*7,22060,3.7,true);assert.ok(v.height>=12&&v.height<=28);species.add(v.species);}
+ assert.ok(['pine','spruce','birch','oak'].every(s=>species.has(s)));
+ console.log('PASS reported DK12 km 0.2: continuous woodland both sides and mature 12–28m tree silhouettes');
+}
