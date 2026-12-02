@@ -2,7 +2,7 @@
 
 ## Korekta po odbiorze wizualnym, 2 grudnia 2026
 
-Osiem makiet izometrycznych oraz filmy z tymi makietami zostały odrzucone. Dawny opis odbioru poniżej opisuje wcześniejszą wersję. Na kartach przywrócono osiem autorskich fotografii. Okładki nie liczą się do minimum 20 zdjęć na lekcję. Każda lekcja i każdy etap podlegają aktualnej [checkliście odbioru](COURSE_QUALITY_STANDARD.md). Status ukończenia wymaga dowodów z pięciu pełnych rund odbioru danej wersji.
+Osiem makiet izometrycznych oraz filmy z tymi makietami zostały odrzucone. Dawny opis odbioru poniżej opisuje wcześniejszą wersję. Na kartach przywrócono osiem autorskich fotografii. Okładki nie liczą się do minimum 20 zdjęć na lekcję. Każda lekcja i każdy etap podlegają aktualnej [checkliście odbioru](COURSE_QUALITY_STANDARD.md). Pierwsza lekcja SJA ma 20 osobnych zdjęć w czytniku uczestnika i ruchomą scenę pogorszenia widoczności podczas dostawy. Każde zdjęcie ma osobne pytanie i opis w NB/PL/EN. Pozostałe 239 lekcji wymagają osobnego odbioru. Status ukończenia wymaga dowodów z pięciu pełnych rund odbioru danej wersji.
 
 ## Ponowny test pilotażu i poprawki materiałów — 2 grudnia 2026
 
