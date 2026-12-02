@@ -134,9 +134,12 @@ const MONTH_CLOSE_GUIDANCE = Object.freeze([
  ["scenario_same_period","Jeden wspólny miesiąc","Rozwiąż 36 decyzji i kontroli scenariusza. Daty faktur, banku, płac, majątku i wzorca muszą dotyczyć tego samego miesiąca.","simulator",null],
 ]);
 
-function nextMonthActions(checks){
+function nextMonthActions(checks,protectedOffice=false){
  const unresolved=new Set(checks.filter(c=>!c.passed).map(c=>c.key));
- return MONTH_CLOSE_GUIDANCE.filter(([key])=>unresolved.has(key)).map(([key,title,instruction,tab,href])=>({key,title,instruction,tab,href}));
+ return MONTH_CLOSE_GUIDANCE.filter(([key])=>unresolved.has(key)).map(([key,title,instruction,tab,href])=>{
+  if(protectedOffice&&key==='payroll_assets')return {key,title:'Płace, magazyn i majątek D01–D36',instruction:'W tym samym biurze uzgodnij D24–D26, przyjęcie D06 i odpisy D28/D29 oraz kartotekę materiałów D04/D07/D27. Nie powielaj zapisów w dodatkowych ćwiczeniach.',tab:'simulator',href:null};
+  return {key,title,instruction,tab,href};
+ });
 }
 
 export function taxCloseTrainingAudit(raw,scenario=null){
@@ -379,6 +382,7 @@ export function taxCloseTrainingAudit(raw,scenario=null){
   const correctionBridge=inspectScenarioCorrectionBridge(state,scenario,period);
  const otherSources=inspectScenarioUnlinkedSources(scenario,state);
   const steps=Object.fromEntries(lifecycle.steps.map(x=>[x.key,x.status]));
+  const protectedOffice=lifecycle.period_scope.jan_scenario_separate===false;
  const checks=[
   {key:'period',label:'Jeden miesiąc źródłowy',passed:!!period,detail:period||'Najpierw wystaw ćwiczeniowe dokumenty.'},
   {key:'calendar_dates',label:'Prawidłowe daty kalendarzowe faktur, CSV i dekretów',
@@ -403,7 +407,7 @@ export function taxCloseTrainingAudit(raw,scenario=null){
   {key:'bank_sources',label:'Każdy wiersz CSV ma jeden zgodny dekret źródłowy',passed:bankCovered,
    detail:bank.length+' wierszy okresu; '+bankCoverageIssues.length+' rozbieżności (w tym daty, ID, kwoty i nieopisane księgowania 130)'},
   {key:'receivables',label:'Rozrachunki z płatnościami',passed:steps.bank==='passed_training',detail:'Wymagane prawidłowe konta i przypisanie obu faktur'},
-  {key:'payroll_assets',label:'Kadry, płace i majątek w tym samym okresie',passed:steps.payroll==='passed_training'&&steps.asset==='passed_training',detail:'Wszystkie moduły muszą mieć własne zapisy; sam bilans nie wystarcza'},
+  {key:'payroll_assets',label:protectedOffice?'Płace, magazyn i majątek D01–D36 w tym samym biurze':'Kadry, płace i majątek w tym samym okresie',passed:steps.payroll==='passed_training'&&steps.asset==='passed_training'&&(!protectedOffice||steps.warehouse==='passed_training'),detail:protectedOffice?'Własne aktywne dowody D24–D26, D06/D28/D29 i D04/D07/D27 oraz zgodna kartoteka ilościowa.':'Wszystkie moduły muszą mieć własne zapisy; sam bilans nie wystarcza'},
   // Odbiór rozliczenia jednego biura nie może bazować na odrębnym ćwiczeniu
   // D01–D36 z innego miesiąca ani pominąć dokumentu otwarcia firmy.
   {key:'company_opening',label:'Karta firmy i dane otwarcia w tym samym biurze',
@@ -442,7 +446,7 @@ export function taxCloseTrainingAudit(raw,scenario=null){
  // Poprawne CSV i Wn/Ma są tylko etapem. Pełne źródła modelu wolno
  // nazwać uzgodnionymi dopiero po zaliczeniu WSZYSTKICH mostów D01–D36.
  const readyForTrainingReview=checks.every(c=>c.passed);
- const next_actions=nextMonthActions(checks);
+ const next_actions=nextMonthActions(checks,protectedOffice);
  trainingResult.status=financialEvidencePresent
   ?(readyForTrainingReview?'source_reconciled_training':'bank_and_journal_reconciled_training')
   :'incomplete_model';
