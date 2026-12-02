@@ -977,7 +977,7 @@ console.log("PASS: connected bend oncoming traffic, conservative sight margin, b
  assert.ok(!q.gasManual&&q.v<25);for(let i=0;i<200;i++)E.step(q,{gas:true},.025,false);
  assert.ok(Math.abs(q.v-25)<1e-7&&!q.gasManual);
  q.gasRepress=true;E.step(q,{gas:true},.025,false);assert.ok(q.gasManual&&q.v>25&&!q.gasRepress);
- assert.ok(html.includes("select#vehicle{display:block")&&html.includes('id="vehicle"')&&html.includes(".stage>.map-surface{position:absolute;inset:0;width:100%;height:100%}"));
+ assert.ok(html.includes('label for="vehicle"')&&html.includes('id="vehicle"')&&html.includes(".stage>.map-surface{position:absolute;inset:0;width:100%;height:100%}"));
  assert.ok(!html.includes("urbanLabel(")&&!html.includes("ctx.fillText(label,mid[0],mid[1])"));
 }
  // Damaged moving vehicle remains until the tow truck loads it.

@@ -15,8 +15,16 @@ export default function DrivingAccount(){
  const [mode,setMode]=useState<Mode>(requested==='exercises'?'exercises':'journey');
  const [uid,setUid]=useState<string|null>(null),[loadedUid,setLoadedUid]=useState<string|null>(null),[ready,setReady]=useState(false),[loading,setLoading]=useState(true);
  const [saved,setSaved]=useState<Record<Mode,any>>({journey:null,exercises:null}),[balance,setBalance]=useState(0),[status,setStatus]=useState(''),[courses,setCourses]=useState<Course[]>([]),[course,setCourse]=useState(''),[busy,setBusy]=useState(false);
+ const [accountOpen,setAccountOpen]=useState(false);
+ const accountDialog=useRef<HTMLDialogElement|null>(null);
  const frame=useRef<HTMLIFrameElement|null>(null),stateRef=useRef({uid:null as string|null,mode:'journey' as Mode}),savedRef=useRef<Record<Mode,any>>({journey:null,exercises:null}),pending=useRef<Promise<unknown>>(Promise.resolve()),request=useRef<{course:string;id:string}|null>(null);
  stateRef.current={uid,mode};
+ useEffect(()=>{
+  const dialog=accountDialog.current;
+  if(!dialog)return;
+  if(accountOpen&&!dialog.open)dialog.showModal();
+  if(!accountOpen&&dialog.open)dialog.close();
+ },[accountOpen]);
  function go(url:string){if(Platform.OS==='web')window.location.assign(url);else void Linking.openURL('https://trenerki.com'+url);}
  useEffect(()=>{
   let live=true;
@@ -26,7 +34,7 @@ export default function DrivingAccount(){
   return()=>{live=false;subscription.unsubscribe()};
  },[]);
  useEffect(()=>{
-  let live=true;setLoading(true);setLoadedUid(null);setBalance(0);setCourse('');request.current=null;savedRef.current={journey:null,exercises:null};setSaved(savedRef.current);
+  let live=true;setLoading(true);setLoadedUid(null);setAccountOpen(false);setBalance(0);setCourse('');request.current=null;savedRef.current={journey:null,exercises:null};setSaved(savedRef.current);
   if(!uid){setLoading(false);return;}
   void(async()=>{
    try{
@@ -49,6 +57,7 @@ export default function DrivingAccount(){
   const listener=(event:MessageEvent)=>{
    if(event.origin!==window.location.origin||event.source!==frame.current?.contentWindow||!event.data||event.data.mode!==mode)return;
    if(event.data.type==='trenerki-driving-ready'){send();return;}
+   if(event.data.type==='trenerki-driving-account'){setAccountOpen(true);return;}
    if(event.data.type!=='trenerki-driving-save'||event.data.snapshot?.version!==1)return;
    const snap=event.data.snapshot;
    try{if(JSON.stringify(snap).length>60000)return;}catch{return;}
@@ -63,9 +72,9 @@ export default function DrivingAccount(){
   window.addEventListener('message',listener);return()=>window.removeEventListener('message',listener);
  },[uid,mode,loading,loadedUid]);
  useEffect(()=>{
-  if(Platform.OS!=='web'||!uid||loading||loadedUid!==uid||mode!=='journey')return;
+  if(Platform.OS!=='web'||!uid||loading||loadedUid!==uid||mode!=='journey'||accountOpen)return;
   return installDrivingKeyboardBridge({host:window,document,getFrame:()=>frame.current,origin:window.location.origin});
- },[uid,mode,loading,loadedUid]);
+ },[uid,mode,loading,loadedUid,accountOpen]);
  function restoreFrame(){if(Platform.OS==='web'&&uid&&!loading&&loadedUid===uid)frame.current?.contentWindow?.postMessage({type:'trenerki-driving-restore',mode,snapshot:savedRef.current[mode]},window.location.origin);}
  function save(){if(Platform.OS==='web')frame.current?.contentWindow?.postMessage({type:'trenerki-driving-save-now',mode},window.location.origin);}
  async function changeMode(next:Mode){if(next===mode)return;save();await new Promise(r=>setTimeout(r,250));await pending.current;setMode(next);}
@@ -86,15 +95,21 @@ export default function DrivingAccount(){
  if(!uid)return <View style={{flex:1,padding:24,justifyContent:'center',alignItems:'center',gap:12,backgroundColor:'#F7F9FC'}}><Text style={{fontSize:25,color:ink}}>Driving Academy · 0 zł</Text><Text style={{textAlign:'center',maxWidth:550}}>Zaloguj się na darmowe konto TRENERKI, aby zapisywać jazdę i punkty. Nie potrzebujesz subskrypcji ani zakupu.</Text><Pressable onPress={()=>go('/konto?next=driving')} style={{padding:14,backgroundColor:ink,borderRadius:9}}><Text style={{color:'white'}}>Zaloguj się / załóż konto</Text></Pressable><Pressable onPress={()=>go('/academy/driving-academy.html')}><Text>Powrót do opisu kursu</Text></Pressable></View>;
  if(loading||loadedUid!==uid)return <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:24,gap:12}}><Text>{status||'Wczytuję Twoją jazdę…'}</Text><Pressable onPress={()=>window.location.reload()}><Text>Odśwież</Text></Pressable></View>;
  const practice=Number(saved.journey?.bank||0)+Number(saved.journey?.roundPoints||0);
- return <div style={{display:'flex',flexDirection:'column',minHeight:0,height:'100dvh',maxHeight:'100dvh',overflow:'hidden',userSelect:'none',WebkitUserSelect:'none',background:'#14212d',color:'#edf3f7',fontFamily:'system-ui,sans-serif'}}>
-  <div style={{padding:'4px 7px',borderBottom:'1px solid #40596b',display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',fontSize:13}}>
+ const accountControls=<div style={{padding:'4px 7px',display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',fontSize:13}}>
    <span title="Punkty treningowe zapisane na koncie">TRENERKI · {Number.isFinite(practice)?Math.max(0,Math.floor(practice)):0} pkt</span>
    <span title="Punkty nagród zweryfikowane przez serwer">Nagrody: {balance.toLocaleString('pl-PL')} / 10 000</span>
    <button onClick={save}>Zapisz</button>
    <a href="/moje-kursy" style={{color:'#f1ce82'}}>Moje kursy</a>
    <span role="status" title="Premie i punkty treningowe nie są jeszcze wymienialne na kursy." style={{color:'#c2d3df',fontSize:11}}>{status}</span>
    {balance>=cost&&<div style={{flexBasis:'100%',display:'flex',gap:6,flexWrap:'wrap'}}><select aria-label="Wybierz darmowy kurs" value={course} onChange={e=>setCourse(e.target.value)}><option value="">Wybierz dowolny płatny kurs</option>{courses.map(c=><option key={c.slug} value={c.slug}>{c.title_pl}</option>)}</select><button disabled={!course||busy} onClick={()=>void redeem()}>Odbierz za 10 000 pkt</button></div>}
-  </div>
+  </div>;
+ return <div style={{display:'flex',flexDirection:'column',minHeight:0,height:'100dvh',maxHeight:'100dvh',overflow:'hidden',userSelect:'none',WebkitUserSelect:'none',background:'#14212d',color:'#edf3f7',fontFamily:'system-ui,sans-serif'}}>
+  {mode==='exercises'&&accountControls}
+  <style>{'#driving-account-dialog::backdrop{background:#07131bc9}#driving-account-dialog button,#driving-account-dialog select{font:inherit;padding:8px;border-radius:7px;max-width:100%}#driving-account-dialog a{padding:8px 0}#driving-account-dialog :focus-visible{outline:2px solid #f1ce82;outline-offset:2px}'}</style>
+  <dialog id="driving-account-dialog" ref={accountDialog} aria-labelledby="driving-account-title" onCancel={()=>setAccountOpen(false)} onClose={()=>{setAccountOpen(false);frame.current?.focus();}} style={{width:'min(460px,calc(100vw - 24px))',maxHeight:'calc(100dvh - 24px)',boxSizing:'border-box',overflowY:'auto',padding:14,border:'1px solid #708b9b',borderRadius:10,background:'#14212d',color:'#edf3f7',fontFamily:'system-ui,sans-serif'}}>
+   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom:10}}><strong id="driving-account-title">Konto i zapis</strong><button onClick={()=>setAccountOpen(false)} aria-label="Zamknij konto i zapis">×</button></div>
+   {accountControls}
+  </dialog>
   <iframe key={uid+'-'+mode} ref={frame} onLoad={restoreFrame} title="Symulator Driving Academy" src={modePath(mode)+'?account=1'+(mode==='journey'?'&v='+encodeURIComponent(drivingRelease.version):'')} style={{flex:1,minHeight:0,width:'100%',border:0,background:'#14212d'}} allow="fullscreen; web-share; clipboard-write"/>
  </div>;
 }

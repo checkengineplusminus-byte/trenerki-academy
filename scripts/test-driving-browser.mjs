@@ -38,7 +38,15 @@ try{
   assert.ok(layout.dashOverlay&&layout.speedFont>=30&&layout.labelFont>=10,JSON.stringify(layout));
   assert.equal(await f.locator('#view').count(),0,'obsolete 2D toggle must stay removed');
   assert.equal(await f.locator('#category').isVisible(),true);
-  assert.equal(await f.locator('#vehicle').isVisible(),true);
+  assert.equal(await f.locator('#vehicle').isVisible(),false);
+  assert.equal(await f.locator('#vehicle-info').isVisible(),false);
+  const toolbar=await f.locator('.bar').evaluate(bar=>{
+   const rect=id=>bar.querySelector(id).getBoundingClientRect(),a=rect('#tank'),b=rect('#category'),c=rect('#settings-toggle');
+   return {height:bar.getBoundingClientRect().height,aligned:Math.abs(a.y-b.y)<2&&Math.abs(b.y-c.y)<2,adjacent:a.right<=b.left&&b.right<=c.left};
+  });
+  assert.ok(toolbar.aligned&&toolbar.adjacent&&toolbar.height<=40,JSON.stringify(toolbar));
+  await f.locator('#settings-toggle').click();assert.ok(await f.locator('#vehicle').isVisible());
+  await f.locator('#settings-close').click();
   const orientation=await f.locator('#map').evaluate(()=>{const E=worldEngine(),s=E.signs.find(s=>s.code==="B-20"),a=s.heading;return [0,Math.PI/2,Math.PI,-Math.PI/2].map(delta=>{const yaw=a+delta,c=E.cameraView(s.x-20*Math.cos(yaw),s.y-20*Math.sin(yaw),yaw,390,510,4.5);return E.signBoardView(s,c,yaw).face;});});
   assert.deepEqual(orientation,["front","edge","back","edge"]);
   const signs=await f.locator('#map').evaluate(c=>{
