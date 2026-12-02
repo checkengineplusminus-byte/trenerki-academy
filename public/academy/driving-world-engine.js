@@ -1071,7 +1071,9 @@ function worldEngine(){
   if(next.from!==q.to||Math.abs(angle)<.45||Math.abs(angle)>2.7||r.feature.roundabout||next.r.feature.roundabout||r.ramp||next.r.ramp)return null;
   const trim=Math.min(n.kind==="bus"?7.5:5.25,r.len*.35,next.r.len*.35);
   if(trim<1.5)return null;
-  const start=r.len-trim,end=trim,p0=lane(r,dir,start,Number.isFinite(n.lateral)?n.lateral:defaultOffset(r,n)),p3=lane(next.r,next.dir,end,defaultOffset(next.r,n));
+  // A vehicle held at the stop line may already be past the nominal entry.
+  // Start at its actual position instead of skipping the connector or jumping backwards.
+  const start=clamp(Number.isFinite(n.d)?n.d:r.len-trim,r.len-trim,r.len),end=trim,p0=lane(r,dir,start,Number.isFinite(n.lateral)?n.lateral:defaultOffset(r,n)),p3=lane(next.r,next.dir,end,defaultOffset(next.r,n));
   const reach=Math.max(1,Math.hypot(p3.x-p0.x,p3.y-p0.y)*.48);
   const p1={x:p0.x+Math.cos(q.a)*reach,y:p0.y+Math.sin(q.a)*reach},p2={x:p3.x-Math.cos(next.a)*reach,y:p3.y-Math.sin(next.a)*reach};
   const curve={p0,p1,p2,p3,start,end,node:q.to.id,road:next.r.id,dir:next.dir,angle,s:0,arc:[0],length:0};

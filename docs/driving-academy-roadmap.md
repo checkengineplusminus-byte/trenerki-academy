@@ -145,6 +145,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] 02.12.2026 — zgłoszenie użytkownika: jezdnie +20% (bez zmiany geometrii miejsc parkingowych, identyfikatorów, ograniczeń i punktów), większa zwrotność pojazdów przy małej prędkości, zachowana reakcja przy dużej prędkości. NPC nie rozpoczyna wyprzedzania przy węźle, wcześniej wraca na prawy pas i nie wjeżdża na skrzyżowanie przed zakończeniem powrotu. Regresja: 224614 asercji w V8 z zastępczym DOM/Canvas, w tym dwa rzeczywiste manewry 90° w modelu fizycznym i zablokowany powrót NPC. Fizyczny telefon i konkretna misja użytkownika wymagają potwierdzenia.
 
+- [x] 02.12.2026 — autobus po zatrzymaniu na linii STOP mógł znaleźć się za początkiem nominalnego łącznika łuku i ominąć cały skręt. Początek krzywej jest teraz przy rzeczywistej pozycji pojazdu, bez cofania/teleportacji. Test pełnego ruchu NPC na skrzyżowaniu po postoju, przed zmianą błąd, po zmianie 224620 asercji w V8 z zastępczym DOM/Canvas. Expo poprzedniego commitu 3399db5 SUCCESS; bezpośredni odczyt publicznego JS/HTML niedostępny, rzeczywisty render autobusu na telefonie nadal otwarty.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.

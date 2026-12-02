@@ -1484,3 +1484,23 @@ console.log("PASS: modal keyboard activation, no stacked map, discarded stale de
  assert.equal(n.road,r.id);assert.ok(n.pass?.returning,"return before junction");assert.ok(n.d<=d+1e-9&&n.v===0,"no wrong-lane entry or backward teleport");
 }
 console.log("PASS: 20% road widths, manual left/right 90-degree turns, and no opposing-lane overtaker entry into junction.");
+
+// A bus released after a stop line (6 m before node) must still use the curve,
+// including when the nominal 7.5 m entry is already behind its front axle.
+{
+ const r=inRoad.r,dir=inRoad.dir,out=rightExit;
+ const g=E.fresh(B);Object.assign(g,E.lane(r,dir,r.len-65));g.a=inRoad.a;g.worldT=.01;g.emergencyNext=1e9;
+ const n={id:"late-bus",kind:"bus",road:r.id,dir,d:r.len-5.5,v:1,wait:3,nextRoad:out.r.id,color:"#789"};
+ g.traffic=[n];
+ const p=E.npcPoint(n),curve=E.turnConnector(r,dir,out,n);
+ assert.ok(curve&&Math.abs(curve.start-n.d)<1e-8,"late turn starts at current position");
+ const first=E.turnPoint(curve,0);assert.ok(Math.hypot(first.x-p.x,first.y-p.y)<1e-8);
+ assert.ok(Math.abs(E.ang(first.a-inRoad.a))<1e-8);
+ // Test actual traffic stepping, not merely the sampled curve.
+ let used=false,last=p,maxJump=0;
+ for(let i=0;i<500;i++){E.advanceWorld(g,.025);const now=E.npcPoint(n);maxJump=Math.max(maxJump,Math.hypot(now.x-last.x,now.y-last.y));last=now;if(n.turn)used=true;if(n.road===out.r.id)break;}
+ assert.ok(used,"bus after stop must not bypass curve");
+ assert.equal(n.road,out.r.id);
+ assert.ok(maxJump<.30,"no lane jump after bus restarts");
+}
+console.log("PASS: bus late curve entry after stop, continuous actual traffic movement.");
