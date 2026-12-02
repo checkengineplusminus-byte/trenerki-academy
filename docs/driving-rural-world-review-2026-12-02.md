@@ -33,3 +33,9 @@ Polish government firefighter vehicle-construction training, tanker marking exam
 https://www.gov.pl/attachment/38cd8655-293f-4793-a531-d241e06392bb
 
 Markings describe the modeled petrol load; selecting category C alone is not represented as obtaining an ADR qualification.
+
+## Chromium review and follow-up
+
+Workflow 46928826284 / job 143631307268 passed the day/night keyboard tests and all three new scenes, including switching B → T and then driving without a hidden modal. Artifact screenshots were visually inspected. That inspection found a real rendering defect: the working-machine loop was inside the night-headlamp block. The loop was moved to the normal actor pass and the browser test now records actual machine labels drawn in daylight, rather than relying only on engine population data. Final rerun is checked after this correction.
+
+Ten additional regional traffic scenes (dry/reduced grip) produced finite, legal local learner actors. An actual approaching autonomous car braked for a crossing combine, and the active crossing retained its exact pose through a checkpoint round-trip. These checks are now part of the production rural regression. Learner body lights now use the learner's own brake and indicator state; the farm entrance also produces a driver coaching warning.

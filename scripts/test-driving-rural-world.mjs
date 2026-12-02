@@ -29,3 +29,20 @@ for(let i=0;i<100;i++){farm.worldT+=.25;E.syncRuralWorld(farm,.25);if(n.crossing
 const active=E.fresh(),p=E.npcPoint(E.learnerCatalog[45]);active.x=p.x+90;active.y=p.y;active.worldT=100;E.advanceWorld(active,.05);assert.ok(active.traffic.some(n=>n.learner!==undefined));
 const tanker=E.R.vehicles.find(v=>v.model==='tanker');assert.equal(tanker.cat,'C');assert.equal(E.actorLength({model:'tanker'}),9.2);assert.ok(E.R.access({maxheight:'3'},tanker));
 console.log('PASS rural shared world',JSON.stringify({learners:learners.length,categories:16,regions:regions.size,moving:moved.length,crops:cropColors.size,farmSites:E.farmSites.length,saveBytes:JSON.stringify(saved).length,report:E.trainingWorldReport(g)}));
+
+// Ten regional traffic contexts and actual farm-car braking / checkpoint checks.
+{
+let active=0;
+for(let region=0;region<10;region++){
+ const original=E.learnerCatalog[region*16],r=E.roads[original.road],p=E.lane(r,original.dir,original.d-80),g=E.fresh();Object.assign(g,p,{a:E.direct(r,original.dir).a,worldT:100+region*130,weather:{grip:region%2?.6:1}});
+ for(let i=0;i<240;i++)E.advanceWorld(g,.05);
+ assert.equal(E.initLearners(g).length,160);for(const n of g.traffic){const q=E.npcPoint(n);assert.ok(Number.isFinite(q.x)&&Number.isFinite(q.y)&&Number.isFinite(n.v));if(n.learner!==undefined){active++;assert.ok(!E.R.access(E.roads[n.road].tag,E.vehicle(n.trainingIndex),n.dir===-1));}}
+}
+console.log('PASS ten regional traffic scenes; local learners:',active);
+const site=E.farmSites[0],r=E.roads[site.road],g=E.fresh();g.x=site.x-r.dy*150;g.y=site.y+r.dx*150;g.worldT=10;E.initLearners(g).forEach(n=>n.crashed=true);
+const farm={...E.farmPose(site,g.worldT),state:'cross',side:1,offset:1,forward:0,crossing:true,cycle:Math.floor(g.worldT/180)};g.farmActive={[site.id]:farm};
+const car={id:'approach-test',kind:'car',road:r.id,dir:1,d:site.d-23,v:10,wait:0};g.traffic=[farm,car];E.advanceWorld(g,.05);assert.ok(car.braking&&car.v<10);assert.ok(g.traffic.includes(farm));
+const save=E.farmSave(g),restored=E.fresh();restored.worldT=g.worldT;E.restoreFarms(restored,save);assert.equal(restored.farmActive[site.id].state,'cross');assert.equal(restored.farmActive[site.id].x,farm.x);assert.equal(restored.farmActive[site.id].y,farm.y);
+console.log('PASS crossing farm machine brakes actual autonomous car; checkpoint preserves crossing pose');
+
+}

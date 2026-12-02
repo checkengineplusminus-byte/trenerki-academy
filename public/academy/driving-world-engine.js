@@ -3399,6 +3399,7 @@ function worldEngine(options={}){
     n.d+=n.v;if(n.d>=r.len){const next=plannedExit(n,q,now);if(next){enterRoad(n,next,n.d-r.len);g.schoolTransitions=(g.schoolTransitions||0)+1;}else if(!r.oneway&&npcModelAllowed(n,r,-n.dir)){n.dir=-n.dir;n.d=0;n.wait=0;n.lateral=defaultOffset(r,n);g.schoolTurnarounds=(g.schoolTurnarounds||0)+1;}else{n.d=r.len;n.v=0;g.schoolBlocked??=[];const key=r.id+":"+n.dir;if(!g.schoolBlocked.includes(key))g.schoolBlocked.push(key);g.schoolDeadEnds=g.schoolBlocked.length;}}
    }
   }
+  g.farmWarning="";
   g.farmActive??={};
   for(const site of farmSites){
    if(Math.hypot(site.x-g.x,site.y-g.y)>260)continue;
@@ -3416,6 +3417,7 @@ function worldEngine(options={}){
     }
     if(n.state==="cross"){n.offset-=dt*1.8;if(n.offset< -r.width/2-10){n.state="work";n.crossing=false;n.side=-n.side;n.offset=Math.abs(n.offset);g.farmCrossings=(g.farmCrossings||0)+1;}}
     n.x=site.x+r.dx*(n.forward||0)-r.dy*n.offset*n.side;n.y=site.y+r.dy*(n.forward||0)+r.dx*n.offset*n.side;n.a=r.a-n.side*Math.PI/2;n.v=n.state==="wait"?0:1.8;
+    if(Math.hypot(g.x-site.x,g.y-site.y)<100)g.farmWarning=(site.combine?"Kombajn":"Ciągnik")+" przy wyjeździe z pola — obserwuj pobocze i zachowaj odstęp.";
     if(!g.traffic.some(o=>o.id===n.id))g.traffic.push(n);
    }
   }
