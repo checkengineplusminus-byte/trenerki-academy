@@ -35,6 +35,9 @@ begin
   end loop;
   reset role;
   if count_read <> 720 then raise exception 'Read % records',count_read; end if;
+  if exists(select 1 from ta_norway_private.lesson_drafts where status='draft' group by course_slug,locale
+    having count(distinct material->>'exercise')<>30 or count(distinct material->>'homework')<>30) then
+    raise exception 'Repeated exercise or homework within a course and language'; end if;
   for bank in select programme->'protectedAssessmentDraft' from ta_norway_private.course_drafts where status='draft' loop
     if jsonb_array_length(bank->'questions') is distinct from 24
        or jsonb_array_length(bank->'checkpoints') is distinct from 8

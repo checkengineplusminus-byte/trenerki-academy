@@ -127,6 +127,7 @@ begin
      if kind='lesson' and trim(p_arg->>'exercise')=trim(p_arg->>'homework') then raise exception 'distinct_work_required'; end if;
      work:=jsonb_strip_nulls(jsonb_build_object('kind',kind,'number',n,'language',p_lang,'status',case when kind='lesson' then 'submitted' else 'pending' end,'submittedAt',now(),
        'exercise',p_arg->>'exercise','homework',p_arg->>'homework','answer',p_arg->>'answer','version',coalesce(mat->>'editorialVersion',bank->>'version')));
+     if kind='lesson' then work:=work||jsonb_build_object('assigned',jsonb_build_object('title',mat->'title','exercise',mat->'exercise','homework',mat->'homework','question',mat->'assessment'->'question','reference',mat->'assessment'->'answer')); end if;
      if cap is not null then work:=work||jsonb_build_object('sections',p_arg->'sections','risks',p_arg->'risks','decision','hold','scenario',w.scenario_id);end if;
      update ta_norway_private.study_work set portfolio=jsonb_set(portfolio,array[w.position::text],work),position=w.position+case when kind='lesson' then 1 else 0 end,revision=gen_random_uuid()
      where user_id=target and course_slug=p_course;
@@ -134,14 +135,14 @@ begin
    elsif p_action='review' then
      return jsonb_build_object('revision',w.revision,'kind',kind,'number',n,'stage',s,'submission',work,
        'capstone',case when cap is not null then jsonb_build_object('scenario',scenario,'fields',cap->'fields','criteria',cap->'criteria') end,
-       'stageWork',(select jsonb_agg(jsonb_build_object('title',l.material->'title','exercise',l.material->'exercise','homework',l.material->'homework',
-           'question',l.material->'assessment'->'question','reference',l.material->'assessment'->'answer','submitted',w.portfolio->ix::text) order by ix)
+       'stageWork',(select jsonb_agg(coalesce(w.portfolio->ix::text->'assigned',jsonb_build_object('title',l.material->'title','exercise',l.material->'exercise','homework',l.material->'homework','question',l.material->'assessment'->'question','reference',l.material->'assessment'->'answer'))||
+           jsonb_build_object('submitted',(w.portfolio->ix::text)-'assigned') order by ix)
          from generate_series(w.position-stage_count,w.position-1) ix join ta_norway_private.lesson_drafts l
            on l.course_slug=p_course and l.locale=(w.portfolio->ix::text->>'language') and l.lesson_no=(w.portfolio->ix::text->>'number')::int),
        'exercise',coalesce(mat->'exercise',mat->'task'),'homework',mat->'homework','reference',coalesce(mat->'assessment'->'feedback',mat->'rubric'));
    end if;
    return jsonb_build_object('revision',w.revision,'kind',kind,'number',n,'stage',s,'position',w.position,
-     'status',coalesce(work->>'status','open'),'feedback',coalesce(work->>'feedback',stage_feedback),'response',work-'reviewer',
+     'status',coalesce(work->>'status','open'),'feedback',coalesce(work->>'feedback',stage_feedback),'response',work-'reviewer'-'assigned',
      'caseForm',case when cap is not null then jsonb_build_object('scenario',scenario,'fields',cap->'fields') end,
      'material',(select jsonb_object_agg(k,v) from jsonb_each(mat) a(k,v) where k in
        ('title','goal','body','scenario','steps','tips','curiosity','commonMistakes','exercise','homework','illustration','task')),
