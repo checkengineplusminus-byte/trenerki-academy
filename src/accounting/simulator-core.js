@@ -434,7 +434,7 @@ export function auditIntegratedMonth(scenario,state={}){
    if(!record||record.doc_id!==doc.id||record.kind!==doc.kind||record.date!==doc.date)fail(doc,'other_source_missing');
    else if(expected.length===0){
     if(record.mode!=='no_entry'||record.journal_id||!validNote(record.note)||competing.length)fail(doc,'no_entry_reason_missing');
-    if(data.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending'&&doc.id==='D35'&&!supplierBalanceRecordMatches(data,state,record.reconciliation))fail(doc,'supplier_balance_source_mismatch');
+    if(data.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending'&&doc.id==='D35'&&doc.kind==='reconciliation'&&!supplierBalanceRecordMatches(data,state,record.reconciliation))fail(doc,'supplier_balance_source_mismatch');
    }else{
     if(record.mode!=='journal'||typeof record.journal_id!=='string')fail(doc,'other_journal_missing');
     candidates=journals.filter(j=>j.id===record.journal_id);
