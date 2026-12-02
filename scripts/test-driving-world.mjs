@@ -2381,3 +2381,56 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  }
  console.log("PASS: 216 relocated perpendicular entrances; original road IDs retained.");
 }
+
+ // Slide a held finger between steering buttons or from gas to brake:
+ // both streams must transfer ownership, not leave the previous key held.
+ {
+  const savedNav=nav.maxTouchPoints;nav.maxTouchPoints=5;
+  const original=E.step,originalSignal=E.signal,samples=[],signals=[];
+  E.step=(g,k,dt,...rest)=>{samples.push({...k});return original(g,k,dt,false);};
+  E.signal=(g,d)=>{signals.push(d);return originalSignal(g,d);};
+  startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
+  messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-restore",mode:"journey",snapshot:null}});
+  doc.getElementById("road-quiz-0").onclick();
+  const brake=controls.find(b=>b.dataset.key==="brake"),hard=controls.find(b=>b.dataset.key==="handbrake"),sr=controls.find(b=>b.dataset.signal==="1");
+  const lookup=new Map([[15,gas],[30,brake],[45,hard],[160,left],[220,right],[230,sr]]);
+  doc.elementFromPoint=x=>lookup.get(x)||null;
+  const touch=(identifier,x,target=gas)=>({identifier,clientX:x,clientY:50,target});
+  const ev=(changed,touches)=>({target:gas,changedTouches:changed,touches,preventDefault(){}});
+  const pe=(pointerId,x)=>({target:gas,pointerId,pointerType:"touch",button:0,buttons:1,pressure:.5,clientX:x,clientY:50,preventDefault(){}});
+  const foot=touch(9001,15),steer=touch(9002,160);
+  nextFrame(100);documentHandlers.pointerdown(pe(9101,15));documentHandlers.touchstart(ev([foot],[foot]));
+  documentHandlers.pointerdown(pe(9102,160));documentHandlers.touchstart(ev([steer],[foot,steer]));nextFrame(150);
+  assert.ok(samples.at(-1).gas&&samples.at(-1).left);
+  // Retargeted movement still has the original Touch.target.
+  const turn=touch(9002,220);
+  documentHandlers.pointermove(pe(9102,220));documentHandlers.touchmove(ev([turn],[foot,turn]));
+  samples.length=0;nextFrame(200);
+  assert.ok(samples.length&&samples.every(k=>k.gas&&k.right&&!k.left),"drag steering must switch without lifting the gas");
+  // Sliding over the indicator must not accidentally signal or replace steering.
+  documentHandlers.touchmove(ev([touch(9002,230)],[foot,touch(9002,230)]));
+  nextFrame(250);assert.equal(signals.length,0);assert.ok(samples.at(-1).right);
+  // The other finger can move directly from acceleration to strong braking.
+  const stop=touch(9001,45);
+  documentHandlers.touchmove(ev([stop],[stop,turn]));documentHandlers.pointermove(pe(9101,45));
+  samples.length=0;nextFrame(300);
+  assert.ok(samples.length&&samples.every(k=>k.handbrake&&!k.gas&&k.right),"gas must not remain held while sliding onto brake");
+  // Release a paired moved finger outside the controls. Only its action ends.
+  documentHandlers.pointerup(pe(9101,1000));documentHandlers.touchend(ev([stop],[turn]));
+  samples.length=0;nextFrame(350);
+  assert.ok(samples.length&&samples.every(k=>!k.handbrake&&!k.gas&&k.right));
+  documentHandlers.touchend(ev([turn],[]));documentHandlers.pointerup(pe(9102,1000));
+  samples.length=0;nextFrame(400);nextFrame(450);
+  assert.ok(samples.length&&samples.every(k=>!k.left&&!k.right&&!k.gas&&!k.handbrake),"all transferred contacts release");
+  // Pointer-only fallback and native-only transfer both work independently.
+  documentHandlers.pointerdown(pe(9103,15));documentHandlers.pointerdown(pe(9104,160));nextFrame(500);
+  documentHandlers.pointermove(pe(9104,220));samples.length=0;nextFrame(550);
+  assert.ok(samples.length&&samples.every(k=>k.gas&&k.right&&!k.left));
+  documentHandlers.pointerup(pe(9104,220));documentHandlers.pointerup(pe(9103,15));
+  const a=touch(9003,15),b=touch(9004,160);documentHandlers.touchstart(ev([a,b],[a,b]));nextFrame(600);
+  const c=touch(9004,220);documentHandlers.touchmove(ev([c],[a,c]));samples.length=0;nextFrame(650);
+  assert.ok(samples.length&&samples.every(k=>k.gas&&k.right&&!k.left));
+  documentHandlers.touchend(ev([a,c],[]));nextFrame(700);
+  delete doc.elementFromPoint;E.step=original;E.signal=originalSignal;nav.maxTouchPoints=savedNav;
+ }
+ console.log("PASS: paired, pointer-only and native-only held-finger steering/pedal transfers; no stuck gas or accidental signals.");

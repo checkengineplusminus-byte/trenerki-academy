@@ -1153,6 +1153,18 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   if(f.t!==null)fingerSources.delete("t"+f.t);
   fingers.delete(f);releaseContact(f.id,cancel);return true;
  }
+ // Transfer only within the driving axes; brushing a turn-signal button
+ // is not an intentional new press. Keep both native identifiers paired.
+ function moveFinger(f,point){
+  if(!f||drivingInputBlocked())return false;
+  const b=contactButton(point),from=f.b.dataset.key,to=b?.dataset.key;
+  if(!b||b===f.b||b.disabled||!from||!to)return false;
+  const steering=k=>k==="left"||k==="right",pedal=k=>["gas","reverse","brake","handbrake"].includes(k);
+  if(!(steering(from)&&steering(to)||pedal(from)&&pedal(to)))return false;
+  releaseContact(f.id,true);
+  if(!pressControl(b,f.id))return false;
+  f.b=b;f.x=point.clientX;f.y=point.clientY;return true;
+ }
  function reconcileTouches(e){
   if(!e.touches)return;
   const active=new Set(Array.from(e.touches,t=>t.identifier));
@@ -1187,7 +1199,10 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  document.addEventListener("pointerdown",e=>pointerDown(e),{capture:true,passive:false});
  // Recover a still-pressed touch that started outside the button.
  document.addEventListener("pointermove",e=>{
-  if(e.pointerType!=="touch"||!e.buttons&&!e.pressure||fingerSources.has("p"+e.pointerId)||contacts.has("p"+e.pointerId))return;
+  if(e.pointerType!=="touch"||!e.buttons&&!e.pressure)return;
+  const f=fingerSources.get("p"+e.pointerId);
+  if(f){if(moveFinger(f,e)){e.preventDefault();clearSelection();}return;}
+  if(contacts.has("p"+e.pointerId))return;
   const b=contactButton(e);
   if(b&&!b.disabled)pointerDown(e,b);
  },{capture:true,passive:false});
@@ -1197,7 +1212,11 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  document.addEventListener("touchcancel",e=>touchEnd(e,true),true);
  if(nativeTouch){
   document.addEventListener("touchstart",e=>touchDown(e),{capture:true,passive:false});
-  document.addEventListener("touchmove",e=>{touchDown({touches:e.touches,changedTouches:[],target:e.target,preventDefault:()=>e.preventDefault()});if(fingers.size)e.preventDefault();},{capture:true,passive:false});
+  document.addEventListener("touchmove",e=>{
+   touchDown({touches:e.touches,changedTouches:[],target:e.target,preventDefault:()=>e.preventDefault()});
+   for(const t of e.changedTouches||e.touches||[])moveFinger(fingerSources.get("t"+t.identifier),t);
+   if(fingers.size)e.preventDefault();
+  },{capture:true,passive:false});
   for(const type of ["gesturestart","gesturechange"])document.addEventListener(type,e=>{if(fingers.size||controlFor(e.target))e.preventDefault();},{capture:true,passive:false});
  }
  for(const b of controlButtons){
