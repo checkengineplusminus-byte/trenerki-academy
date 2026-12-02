@@ -98,5 +98,7 @@ jobs:
           run: node --test scripts/test-accounting-study-path.mjs
         - name: Verify driving simulator before production packaging
           run: node scripts/test-driving-world.mjs && node scripts/test-driving.mjs && node scripts/test-driving-release.mjs
+        - name: Verify approved Driving Academy photo and catalogue links
+          run: node scripts/test-driving-landing.mjs
         - name: Generate driving social preview and compact authored world
           run: node scripts/generate-driving-share.mjs && node scripts/prepare-driving-release.mjs
