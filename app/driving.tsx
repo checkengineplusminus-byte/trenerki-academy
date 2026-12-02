@@ -2,11 +2,12 @@ import React,{useEffect,useRef,useState} from 'react';
 import {Platform,View,Text,Pressable,ActivityIndicator,Linking} from 'react-native';
 import {useLocalSearchParams} from 'expo-router';
 import {supabase} from '../src/supabase';
+import drivingRelease from '../src/drivingRelease.json';
 
 type Mode='journey'|'exercises';
 type Course={slug:string;title_pl:string;price_grosze:number};
 const ink='#173228';
-const modePath=(m:Mode)=>m==='journey'?'/academy/driving-world.html':'/academy/driving.html';
+const modePath=(m:Mode)=>m==='journey'?drivingRelease.path:'/academy/driving.html';
 const cost=10000;
 export default function DrivingAccount(){
  const {mode:requested}=useLocalSearchParams<{mode?:string}>();
@@ -89,6 +90,6 @@ export default function DrivingAccount(){
    <span role="status" title="Premie i punkty treningowe nie są jeszcze wymienialne na kursy." style={{color:'#c2d3df',fontSize:11}}>{status}</span>
    {balance>=cost&&<div style={{flexBasis:'100%',display:'flex',gap:6,flexWrap:'wrap'}}><select aria-label="Wybierz darmowy kurs" value={course} onChange={e=>setCourse(e.target.value)}><option value="">Wybierz dowolny płatny kurs</option>{courses.map(c=><option key={c.slug} value={c.slug}>{c.title_pl}</option>)}</select><button disabled={!course||busy} onClick={()=>void redeem()}>Odbierz za 10 000 pkt</button></div>}
   </div>
-  <iframe key={uid+'-'+mode} ref={frame} onLoad={restoreFrame} title="Symulator Driving Academy" src={modePath(mode)+'?account=1'+(mode==='journey'?'&v=20261202-exclusive-menus':'')} style={{flex:1,minHeight:0,width:'100%',border:0,background:'#14212d'}} allow="fullscreen; web-share; clipboard-write"/>
+  <iframe key={uid+'-'+mode} ref={frame} onLoad={restoreFrame} title="Symulator Driving Academy" src={modePath(mode)+'?account=1'+(mode==='journey'?'&v='+encodeURIComponent(drivingRelease.version):'')} style={{flex:1,minHeight:0,width:'100%',border:0,background:'#14212d'}} allow="fullscreen; web-share; clipboard-write"/>
  </div>;
 }

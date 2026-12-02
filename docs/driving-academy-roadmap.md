@@ -147,6 +147,8 @@ Stan: 2026-12-01. Jedna autorska mapa 100 × 100 km, czas i odległość w skali
 
 - [x] 02.12.2026 — autobus po zatrzymaniu na linii STOP mógł znaleźć się za początkiem nominalnego łącznika łuku i ominąć cały skręt. Początek krzywej jest teraz przy rzeczywistej pozycji pojazdu, bez cofania/teleportacji. Test pełnego ruchu NPC na skrzyżowaniu po postoju, przed zmianą błąd, po zmianie 224620 asercji w V8 z zastępczym DOM/Canvas. Expo poprzedniego commitu 3399db5 SUCCESS; bezpośredni odczyt publicznego JS/HTML niedostępny, rzeczywisty render autobusu na telefonie nadal otwarty.
 
+- [x] 02.12.2026 — po zgłoszeniu braku widocznych zmian mimo Expo SUCCESS stwierdzono stały URL iframe ze starym identyfikatorem. Pakowanie tworzy teraz odrębny plik HTML dla każdej zmiany gry lub silnika, manifest wskazuje ten plik, a Opcje gry pokazują numer wydania. Weryfikacja integralności spakowanego silnika; zachowany stan konta, iframe i reguły. Test wersjonowania: 9 asercji Node na lokalnej próbce; pełny dotychczasowy zestaw 224620 asercji w V8 z zastępczym DOM/Canvas. Bezpośredni odczyt produkcji niemożliwy (DNS curl 6, web niedostępny); potwierdzenie telefonu pozostaje otwarte.
+
 ## Następne zadania (kolejność priorytetów)
 - [ ] Kolizje NPC: dłuższe scenariusze omijania wraków, karambole, przejazdy uprzywilejowanych, usuwanie przeszkód poza widokiem i pomiar wydajności.
 - [ ] Godziny szczytu: testy dłuższych kolejek i wydajności na fizycznych urządzeniach, lokalne generatory dojazdów przy szkołach, centrach pracy i handlu, rozładowywanie korków i ciągłość ruchu poza zasięgiem.

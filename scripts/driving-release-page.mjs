@@ -1,0 +1,24 @@
+import {readFileSync,writeFileSync,existsSync} from 'node:fs';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+
+// Publish an immutable HTML URL as well as the content-addressed engine.
+// A fixed iframe URL can otherwise retain an old HTML/engine pair in Safari.
+export function publishDrivingPage(academy,manifestPath){
+ const world=join(academy,'driving-world.html');
+ const html=readFileSync(world,'utf8');
+ const refs=[...html.matchAll(/src="\.\/(driving-world-engine\.([a-f0-9]{12})\.js)"/g)];
+ if(refs.length!==1||!existsSync(join(academy,refs[0][1])))throw Error('Missing versioned driving engine');
+ const hash=data=>createHash('sha256').update(data).digest('hex').slice(0,12);
+ if(hash(readFileSync(join(academy,refs[0][1])))!==refs[0][2])throw Error('Driving engine fingerprint mismatch');
+ const marker=/<small id="release-version">Wersja: [^<]*<\/small>/g;
+ if([...html.matchAll(marker)].length!==1)throw Error('Missing driving release marker');
+ const normalized=html.replace(marker,'<small id="release-version">Wersja: lokalna</small>');
+ const version=hash(normalized),filename='driving-world.'+version+'.html';
+ const output=normalized.replace(marker,'<small id="release-version">Wersja: '+version+'</small>');
+ writeFileSync(join(academy,filename),output);
+ writeFileSync(world,output);
+ const manifest={path:'/academy/'+filename,version};
+ writeFileSync(manifestPath,JSON.stringify(manifest,null,2)+'\n');
+ return manifest;
+}
