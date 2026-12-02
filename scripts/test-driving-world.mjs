@@ -2192,3 +2192,23 @@ console.log("PASS: three shuffled choices, start lock, +5/-1 training bank, pers
  E.step(g,{gas:true,brake:true},.025,false);assert.ok(!g.gasManual);
 }
 console.log("PASS: separated cycle signs, reduced sign scale, parked red-light trigger and double-tap acceleration from standstill.");
+
+// Correct 3/3 retains progress when the first recovery lane position is occupied.
+{
+ const r=E.roads.find(r=>r.len>1800&&!r.oneway&&!r.feature.closed&&!r.station&&!r.feature.parking),q=E.fresh(B);
+ Object.assign(q,E.lane(r,1,300));q.a=r.a;q.bank=73;q.dist=23456;q.fuel=31;q.earned=100;
+ const safe={x:q.x,y:q.y,a:q.a};assert.ok(E.startAccident(q,safe,()=>0));
+ for(let i=0;i<3;i++){assert.ok(E.answerAccident(q,q.accident.orders[i].indexOf(0)));assert.ok(E.nextAccidentQuestion(q));}
+ const blocker={id:"block-recovery",kind:"car",road:r.id,dir:1,d:288,v:0,lateral:r.width*.25,crashed:true};
+ q.traffic=[blocker];E.tickAccident(q,5);
+ assert.ok(!q.accident&&!q.done,"correct answers must resume despite occupied first position");
+ assert.equal(q.bank,73);assert.equal(q.dist,23456);assert.equal(q.fuel,31);assert.equal(q.earned,100);
+ assert.ok(Math.hypot(q.x-E.npcPoint(blocker).x,q.y-E.npcPoint(blocker).y)>8);
+ const blocked=E.fresh(B);Object.assign(blocked,E.lane(r,1,300));blocked.a=r.a;
+ assert.ok(E.startAccident(blocked,{x:blocked.x,y:blocked.y,a:blocked.a},()=>0));
+ for(let i=0;i<3;i++){assert.ok(E.answerAccident(blocked,blocked.accident.orders[i].indexOf(0)));assert.ok(E.nextAccidentQuestion(blocked));}
+ blocked.traffic=Array.from({length:51},(_,i)=>({id:"queue-"+i,kind:"car",road:r.id,dir:1,d:175+i*5,v:0,lateral:r.width*.25,crashed:true}));
+ E.tickAccident(blocked,5);assert.ok(!blocked.done,"blocked rescue handover cannot end a successful drive");
+ blocked.traffic=[];E.tickAccident(blocked,.1);assert.ok(!blocked.accident&&!blocked.done);
+}
+console.log("PASS: successful 3/3 waits or finds another nearby legal lane, retains trip/fuel/points and never resets for occupied recovery.");

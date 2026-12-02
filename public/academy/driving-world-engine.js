@@ -2390,6 +2390,48 @@ function worldEngine(){
   if(!a.answer.ok){a.phase="failed";a.feedback=a.answer.explanation;g.done=true;g.v=0;g.events.push({msg:"Pierwsza pomoc: "+a.feedback,t:g.t});return false;}
   delete a.answer;a.index++;if(a.index===3){a.phase="departure";a.elapsed=0;}return true;
  }
+ function accidentRecovery(g,a){
+  const origin=locate(a.safe.x,a.safe.y,a.safe.a,50),len=playerLength(g),width=vehicle(g.index).width||1.85;
+  const candidates=[];
+  if(origin){
+   const {r,dir}=origin,along=dir===1?origin.u:r.len-origin.u;
+   for(const delta of [-12,-22,-32,-42,-55,-70,-90,12,24,40,60,80]){
+    const d=along+delta;if(d<Math.max(7,len/2+2)||d>r.len-Math.max(7,len/2+2))continue;
+    const p=lane(r,dir,d);candidates.push({...p,a:direct(r,dir).a,road:r.id,dir});
+   }
+  }
+  // Also allow the immediately connected public lanes when the impact occurred on a short street.
+  const connected=new Set(),queue=origin?[{r:origin.r,depth:0}]:[];
+  for(let i=0;i<queue.length;i++){
+   const {r,depth}=queue[i];if(connected.has(r.id))continue;connected.add(r.id);
+   if(depth<2)for(const n of [r.A,r.B])for(const next of n.edges)if(!connected.has(next.id))queue.push({r:next,depth:depth+1});
+  }
+  for(const r of roadsNear(a.safe.x,a.safe.y,100)){
+   if(origin&&!connected.has(r.id))continue;
+   if(r.feature.closed||r.feature.roundabout||r.station||r.len<len+14)continue;
+   const p=projection(r,a.safe.x,a.safe.y);
+   const dir=r.oneway?1:Math.cos(a.safe.a-r.a)>=0?1:-1;
+   const u=dir===1?p.u:r.len-p.u;
+   for(const delta of [-15,15,-35,35]){
+    const d=u+delta;if(d<len/2+3||d>r.len-len/2-3)continue;
+    const q=lane(r,dir,d);
+    if(Math.hypot(q.x-a.safe.x,q.y-a.safe.y)>100)continue;
+    candidates.push({...q,a:direct(r,dir).a,road:r.id,dir});
+   }
+  }
+  const traffic=g.traffic.map(n=>({...npcPoint(n),a:npcHeading(n),length:actorLength(n),width:actorWidth(n)}));
+  const trams=tramsNear(g,140),walkers=[...walkersNear(g,140),...cyclePathRidersNear(g,140),...nearby(g,140).map(c=>ped(c,g.worldT))];
+  for(const p of candidates){
+   const r=roads[p.road],l=locate(p.x,p.y,p.a);
+   if(!l||l.r!==r||!gpsAllowed(r,p.dir,g.index)||landAt(p.x,p.y)==="water"&&!r.waterCrossings?.length)continue;
+   const gap=Math.max(8,len/2+4);
+   if(traffic.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<gap+o.length/2))continue;
+   if(parkedNear(p.x,p.y,15,g).some(o=>Math.hypot(o.x-p.x,o.y-p.y)<gap))continue;
+   if(trams.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<gap+12)||walkers.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<Math.max(3,width/2+1)))continue;
+   return p;
+  }
+  return null;
+ }
  function tickAccident(g,dt){
   const a=g.accident;if(!accidentActive(g))return;g.v=0;a.elapsed+=dt;a.arrivalElapsed=Math.min(4,(a.arrivalElapsed||0)+dt);
   if(a.phase==="arrival"){a.phase="quiz";a.elapsed=0;}
@@ -2399,12 +2441,13 @@ function worldEngine(){
    a.wreck.loaded=true;
   }
   if(a.phase==="departure"&&a.elapsed>=(a.wreck?10:5)){
-   // Training handover: release the vehicle only after the scene is clear.
-   const r=locate(a.safe.x,a.safe.y,a.safe.a,50);
-   const p=r?lane(r.r,r.dir,clamp((r.dir===1?r.u:r.r.len-r.u)-12,8,r.r.len-8)):a.safe;
-   const clear=locate(p.x,p.y,a.safe.a)&&!parkedNear(p.x,p.y,10,g).some(o=>Math.hypot(o.x-p.x,o.y-p.y)<7)&&!g.traffic.some(n=>Math.hypot(npcPoint(n).x-p.x,npcPoint(n).y-p.y)<8);
-   if(!clear){a.phase="clearing";g.done=true;a.feedback="Nie ma bezpiecznego miejsca do wznowienia jazdy. Rozpocznij przejazd ponownie.";return;}
-   g.x=p.x;g.y=p.y;g.a=a.safe.a;g.accident=null;g.events.push({msg:"Ratownicy przejęli pacjenta. Służby zakończyły działania. Możesz kontynuować jazdę.",t:g.t});
+   // A correct 3/3 must not fail because a passing NPC occupies the first candidate.
+   // Search nearby legal lanes; while blocked, keep the handover active and retry.
+   const recovery=accidentRecovery(g,a);
+   if(!recovery){a.waitingForClear=true;return;}
+   g.x=recovery.x;g.y=recovery.y;g.a=recovery.a;g.v=0;g.done=false;g.accident=null;
+   g.approach=null;g.pendingTurn=null;g.turnApproach=null;g.pass=null;g.off=false;g.steering=0;
+   g.events.push({msg:"Ratownicy przejęli pacjenta. Służby zakończyły działania. Możesz kontynuować jazdę.",t:g.t});
   }
  }
  function accidentVehicles(g){const a=g.accident;if(!accidentActive(g))return [];const f=Math.cos(a.a),s=Math.sin(a.a),out=[];
