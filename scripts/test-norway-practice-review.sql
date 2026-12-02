@@ -34,6 +34,22 @@ begin
   job:=public.ta_no_claim_practice_review(secret);
   answer:=jsonb_build_object('ref',job->'ref','legibility','clear','course',course,'signature','present','outcome','passed','complete',true,
   'fields','{"name":"QA Example","company":"Fixture employer","site":"Fixture site","date":"2025-10-21","duration":"60 min","trainer":"QA Trainer","role":"Designated instructor","basis":"Relevant instructor training and employer designation","equipment":"Fixture equipment A","exercises":"Fixture tasks B","observation":"Observed scope C","emergency":"Local procedure D","signed_date":"2025-10-22"}'::jsonb);
+  if course='no-lift-teori' then
+  for mask in 0..63 loop
+   wrong:=answer;
+   if (mask & 1)>0 then wrong:=jsonb_set(wrong,'{fields,name}','"Someone Else"');end if;
+   if (mask & 2)>0 then wrong:=jsonb_set(wrong,'{course}','"no-fallsikring-teori"');end if;
+   if (mask & 4)>0 then wrong:=jsonb_set(wrong,'{ref}',to_jsonb(gen_random_uuid()));end if;
+   if (mask & 8)>0 then wrong:=jsonb_set(wrong,'{fields,observation}','""');end if;
+   if (mask & 16)>0 then wrong:=jsonb_set(wrong,'{fields,signed_date}','"2999-01-01"');end if;
+   if (mask & 32)>0 then wrong:=jsonb_set(wrong,'{fields,trainer}','"QA Example"');end if;
+   begin
+    decision:=public.ta_no_finish_practice_review(secret,(job->>'ref')::uuid,(job->>'version')::uuid,(job->>'lease')::uuid,wrong);
+    if decision is distinct from (case when mask=0 then 'verified' else 'manual' end) then raise exception 'Unexpected decision for combination %',mask;end if;
+    raise exception 'restore QA lease' using errcode='ZQ001';
+   exception when sqlstate 'ZQ001' then null;end;
+  end loop;
+  end if;
   if course='no-fallsikring-teori' then
    wrong:=jsonb_set(answer,'{fields,name}','"Wrong Participant"');
    decision:=public.ta_no_finish_practice_review(secret,(job->>'ref')::uuid,(job->>'version')::uuid,(job->>'lease')::uuid,wrong);
