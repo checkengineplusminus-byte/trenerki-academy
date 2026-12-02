@@ -312,8 +312,13 @@ export function inspectProtectedReceivables(state,rawScenario,integrated=null){
   return !row||!row.invoice_id||row.invoice_id!==m.invoice_id||
    !Number.isSafeInteger(m.amount_cents)||m.amount_cents<=0;
  });
- const complete=rows.every(x=>x.complete)&&matchConflicts.length===0;
- return {rows,complete,conflicting_match_ids:matchConflicts.map(m=>m?.id||null),
-  receivables_cents:complete?rows.filter(x=>x.kind==='sale').reduce((n,x)=>n+x.balance_cents,0):null,
-  payables_cents:complete?rows.filter(x=>x.kind==='purchase').reduce((n,x)=>n+x.balance_cents,0):null};
+ const allRows=rows.every(x=>x.complete);
+ const receivables=allRows?rows.filter(x=>x.kind==='sale').reduce((n,x)=>n+x.balance_cents,0):null;
+ const payables=allRows?rows.filter(x=>x.kind==='purchase').reduce((n,x)=>n+x.balance_cents,0):null;
+ const monthLines=livePostings(state).filter(j=>j.date?.slice(0,7)===scenario.month).flatMap(j=>j.lines);
+ const ledgerMatches=allRows&&signature(monthLines)!=='invalid'&&
+  debitNet(monthLines,'201')===receivables&&-debitNet(monthLines,'202')===payables;
+ const complete=ledgerMatches&&matchConflicts.length===0;
+ return {rows,complete,ledger_matches:ledgerMatches,conflicting_match_ids:matchConflicts.map(m=>m?.id||null),
+  receivables_cents:complete?receivables:null,payables_cents:complete?payables:null};
 }
