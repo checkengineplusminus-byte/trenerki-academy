@@ -1140,8 +1140,11 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  function fingerDown(b,source,token,point){
   const key=source+token;if(fingerSources.has(key))return true;
   const now=nowMs(),other=source==="p"?"t":"p",x=point.clientX,y=point.clientY;
-  let f=[...fingers].reverse().find(f=>f.b===b&&f[source]===null&&f[other]!==null&&now-f.at<180&&
-   (!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(f.x)||!Number.isFinite(f.y)||Math.hypot(x-f.x,y-f.y)<28));
+  // Several nearby fingers can share a pedal. Match each physical contact
+  // to the closest unmatched event from the other stream, not insertion order.
+  const distance=f=>Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(f.x)&&Number.isFinite(f.y)?Math.hypot(x-f.x,y-f.y):0;
+  let f=[...fingers].filter(f=>f.b===b&&f[source]===null&&f[other]!==null&&now-f.at<180&&distance(f)<28)
+   .sort((a,b)=>distance(a)-distance(b)||b.at-a.at)[0];
   if(!f){const id="t"+key;if(!pressControl(b,id))return false;f={id,b,p:null,t:null,at:now,x,y};fingers.add(f);}
   f[source]=token;fingerSources.set(key,f);return true;
  }

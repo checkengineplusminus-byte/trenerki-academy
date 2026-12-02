@@ -65,6 +65,15 @@ try{
    const changed=await page.evaluate(()=>window.lastDrivingSave.game.a);
    assert.ok(Math.atan2(Math.sin(changed+Math.PI/2),Math.cos(changed+Math.PI/2))>.003,"first right touch must turn car in real iframe");
    const turn=await check();assert.ok(turn.colors>=8&&turn.clear&&turn.full&&turn.overlay,JSON.stringify(turn));
+   // Close simultaneous fingers sharing a pedal: move only the second one.
+   const brake=await point(f.locator('[data-key="brake"]'),44);
+   const aFoot={...foot,id:43,x:foot.x-8},bFoot={...foot,id:44,x:foot.x+8};
+   await touches('touchStart',[aFoot,bFoot]);
+   await touches('touchMove',[aFoot,brake]);
+   await page.waitForFunction(()=>{const d=document.querySelector('iframe').contentDocument;return d.querySelector('[data-key="gas"]').classList.contains('pressed')&&d.querySelector('[data-key="brake"]').classList.contains('pressed');});
+   await touches('touchEnd',[]);
+   assert.equal(await gas.evaluate(el=>el.classList.contains('pressed')),false);
+   assert.equal(await f.locator('[data-key="brake"]').evaluate(el=>el.classList.contains('pressed')),false);
   }
   // Physical keyboard input in the real iframe, including concurrent keys.
   if(width>=900){

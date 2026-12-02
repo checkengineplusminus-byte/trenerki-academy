@@ -2487,3 +2487,32 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.equal(blocked.dist,25000);assert.equal(blocked.fuel,32);
  console.log("PASS: restored collision, hidden buttons, slow RAF, no repeated quiz, gas resume and persistent queue recovery.");
 }
+
+ // Two close contacts on one pedal may arrive in different stream batches.
+ // Pair the physical coordinates, not the most recently inserted contact.
+ {
+  const previous=nav.maxTouchPoints;nav.maxTouchPoints=5;
+  const original=E.step,samples=[];E.step=(g,k,dt,...rest)=>{samples.push({...k});return original(g,k,dt,false);};
+  startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
+  messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-restore",mode:"journey",snapshot:null}});
+  doc.getElementById("road-quiz-0").onclick();
+  const brake=controls.find(b=>b.dataset.key==="brake");
+  doc.elementFromPoint=x=>x>=0&&x<50?gas:x>=50&&x<100?brake:null;
+  const touch=(identifier,x)=>({identifier,clientX:x,clientY:50,target:gas});
+  const te=(changed,touches)=>({target:gas,changedTouches:changed,touches,preventDefault(){}});
+  const pe=(pointerId,x)=>({target:gas,pointerId,pointerType:"touch",button:0,buttons:1,pressure:.5,clientX:x,clientY:50,preventDefault(){}});
+  const a=touch(9201,10),b=touch(9202,30),moved=touch(9202,75);
+  nextFrame(100);
+  documentHandlers.pointerdown(pe(9301,10));documentHandlers.pointerdown(pe(9302,30));
+  documentHandlers.touchstart(te([a,b],[a,b]));nextFrame(150);
+  documentHandlers.pointermove(pe(9302,75));documentHandlers.touchmove(te([moved],[a,moved]));
+  samples.length=0;nextFrame(200);
+  assert.ok(samples.length&&samples.every(k=>k.gas&&k.brake),"nearby fingers must pair with their own physical contact; one remains on gas");
+  documentHandlers.touchend(te([moved],[a]));documentHandlers.pointerup(pe(9302,75));
+  samples.length=0;nextFrame(250);
+  assert.ok(samples.length&&samples.every(k=>k.gas&&!k.brake),"releasing moved finger must not release original gas");
+  documentHandlers.pointerup(pe(9301,10));documentHandlers.touchend(te([a],[]));samples.length=0;nextFrame(300);nextFrame(350);
+  assert.ok(samples.length&&samples.every(k=>!k.gas&&!k.brake),"no stuck contacts");
+  delete doc.elementFromPoint;E.step=original;nav.maxTouchPoints=previous;
+ }
+ console.log("PASS: nearest physical pairing of close simultaneous contacts, independent pedal transfer and release.");
