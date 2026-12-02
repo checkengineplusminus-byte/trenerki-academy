@@ -161,7 +161,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint" hidden>PC: strzałki lub WASD, B – hamulec, spacja – mocny hamulec, M – mapa, Z/X – kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
-<script src="./driving-world-engine.js?v=20261202-quiz-continuity-signs"></script>
+<script src="./driving-world-engine.js?v=20261202-junctions-rings"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -265,7 +265,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   const names=["A1 · autostrada treningowa","A2 · autostrada centralna","S7 · droga ekspresowa","S8 · droga ekspresowa zachodnia",...E.bypasses.slice().sort((a,b)=>Math.hypot(a.x-g.x,a.y-g.y)-Math.hypot(b.x-g.x,b.y-g.y)).map(b=>b.name)];
   for(const name of names){const o=document.createElement("option");o.value="road:"+name;o.textContent=name;group.append(o);}select.append(group);
   const rings=document.createElement("optgroup");rings.label="Ronda";
-  const ringNames=E.roundabouts.slice().sort((a,b)=>Math.hypot(a.x-g.x,a.y-g.y)-Math.hypot(b.x-g.x,b.y-g.y)).map(q=>"Rondo "+E.towns[q.id].name);
+  const ringNames=E.roundabouts.slice().sort((a,b)=>Math.hypot(a.x-g.x,a.y-g.y)-Math.hypot(b.x-g.x,b.y-g.y)).map(q=>q.name);
   for(const name of ringNames){const o=document.createElement("option");o.value="road:"+name;o.textContent=name;rings.append(o);}select.append(rings);
   select.value=current==null?(gpsDestination&&[...names,...ringNames].includes(gpsDestination.label)?"road:"+gpsDestination.label:""):String(current);
  }
@@ -630,23 +630,24 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   for(const r of span){
    const f=E.roadsideProfile(r);if(!f)continue;
    for(const range of E.roadsideRanges(r)){
-    const strip=(off,width,color,dash=[])=>{const p=E.lane(r,1,range.start,off),q=E.lane(r,1,range.end,off);line(p.x,p.y,q.x,q.y,color,width,dash);};
+    const clear=(off,width)=>E.roadsideClearRanges(r,off,width,range.start,range.end);
+    const strip=(off,width,color,dash=[],protectedWidth=width,center=off)=>{for(const seg of clear(center,protectedWidth)){const p=E.lane(r,1,seg.start,off),q=E.lane(r,1,seg.end,off);line(p.x,p.y,q.x,q.y,color,width,dash);}};
     const local=E.projection(r,camera.x,camera.y).u,lo=Math.max(range.start,local-sight-10),hi=Math.min(range.end,local+sight+10);
     for(const dir of [1,-1]){
      if(f.sidewalk&&f.walkOffset-r.width/2>2){const verge=f.walkOffset-f.walkWidth/2-r.width/2;strip(dir*(r.width/2+verge/2),verge,"#8fa379");}
      strip(dir*f.walkOffset,f.walkWidth,f.village?"#b8af91":"#ded9ce");
      if(f.sidewalk){
-      strip(dir*(f.walkOffset-f.walkWidth/2),.20,"#f4f0e5");strip(dir*(f.walkOffset+f.walkWidth/2),.16,"#a09d94");
+      strip(dir*(f.walkOffset-f.walkWidth/2),.20,"#f4f0e5",[],f.walkWidth+.2,dir*f.walkOffset);strip(dir*(f.walkOffset+f.walkWidth/2),.16,"#a09d94",[],f.walkWidth+.2,dir*f.walkOffset);
       // Transverse paver joints, clipped to the visible area.
-      for(let u=Math.ceil(lo/2.5)*2.5;u<hi;u+=2.5){const a=E.lane(r,1,u,dir*(f.walkOffset-f.walkWidth/2+.13)),b=E.lane(r,1,u,dir*(f.walkOffset+f.walkWidth/2-.13));line(a.x,a.y,b.x,b.y,"#b9b5ac",.045);}
+      for(const seg of clear(dir*f.walkOffset,f.walkWidth))for(let u=Math.ceil(Math.max(lo,seg.start)/2.5)*2.5;u<Math.min(hi,seg.end);u+=2.5){const a=E.lane(r,1,u,dir*(f.walkOffset-f.walkWidth/2+.13)),b=E.lane(r,1,u,dir*(f.walkOffset+f.walkWidth/2-.13));line(a.x,a.y,b.x,b.y,"#b9b5ac",.045);}
      }
     }
     if(f.cycle){
      strip(f.cycleOffset,f.cycleWidth,"#ad5048");
-     strip(f.cycleOffset-f.cycleWidth/2+.08,.12,"#f5f0e5");strip(f.cycleOffset+f.cycleWidth/2-.08,.12,"#f5f0e5");
-     strip(f.cycleOffset,.10,"#f5f0e5",[2,3]);
+     strip(f.cycleOffset-f.cycleWidth/2+.08,.12,"#f5f0e5",[],f.cycleWidth,f.cycleOffset);strip(f.cycleOffset+f.cycleWidth/2-.08,.12,"#f5f0e5",[],f.cycleWidth,f.cycleOffset);
+     strip(f.cycleOffset,.10,"#f5f0e5",[2,3],f.cycleWidth,f.cycleOffset);
      // P-23 bicycle silhouettes on both directions, using the same geometry as riders.
-     for(let u=Math.ceil((lo+2)/25)*25;u<hi-2;u+=25)for(const dir of [1,-1]){
+     for(const seg of clear(f.cycleOffset,f.cycleWidth))for(let u=Math.ceil((Math.max(lo,seg.start)+2)/25)*25;u<Math.min(hi,seg.end)-2;u+=25)for(const dir of [1,-1]){
       const at=(long,lat)=>E.lane(r,1,u+long*dir,f.cycleOffset+dir*.62+lat);
       const ink=(a,b,width=.075)=>line(a.x,a.y,b.x,b.y,"#f5f0e5",width);
       for(const long of [-.56,.56]){
@@ -706,7 +707,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   ctx.lineCap="butt";
   for(const r of span){
    // End longitudinal markings outside the shared junction surface.
-   if(Number.isInteger(r.feature.practicePad))continue;
+   if(Number.isInteger(r.feature.practicePad)||r.feature.turnaround)continue;
     const range=E.roadMarkingRange(r),a=E.lane(r,1,range.start,0),b=E.lane(r,1,range.end,0);
    if(range.end>range.start+.2&&!r.feature.roundabout){
     for(const side of [-1,1])line(a.x-r.dy*(r.width/2-.18)*side,a.y+r.dx*(r.width/2-.18)*side,b.x-r.dy*(r.width/2-.18)*side,b.y+r.dx*(r.width/2-.18)*side,"#c7cbd0",.10);

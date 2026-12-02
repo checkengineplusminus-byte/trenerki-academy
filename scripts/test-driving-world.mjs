@@ -11,7 +11,7 @@ assert.ok(E.roads.length>=2600);
 assert.ok(E.nodes.length>=1600);
 assert.equal(E.stations.length,22);
 assert.equal(E.towns.length,12);
-assert.equal(E.roundabouts.length,12);
+assert.equal(E.roundabouts.length,24);
 assert.equal(E.parkingAreas.length,12);
 assert.ok(E.crossings.length>=500);
 assert.ok(E.forests.length>=10&&E.lakes.length>=3);
@@ -1554,23 +1554,23 @@ console.log("PASS: five stopped-traffic scenarios at reported road 502 junction 
  }
  const t=E.fresh(B),loc=E.locate(t.x,t.y,t.a);
  for(const q of E.roundabouts){
-  const name="Rondo "+E.towns[q.id].name,geometry=E.roundaboutGeometry(q);
+  const name=q.name,geometry=E.roundaboutGeometry(q);
   assert.ok(geometry.inner>0&&geometry.inner<q.r&&geometry.outer>q.r);
   const roads=E.roads.filter(r=>r.name===name);
   assert.ok(roads.length>=16&&roads.every(r=>r.oneway&&r.feature.roundabout));
-  const start=E.locate(E.towns[q.id].x+2.25,E.towns[q.id].y+450,-Math.PI/2)||loc;
+  const start=E.locate(E.towns[q.town].x+2.25,E.towns[q.town].y+450,-Math.PI/2)||loc;
   const target=E.gpsRoadTarget(name,start,B),route=target&&E.gpsPlan(start,target,B);
   assert.ok(target&&route&&E.roads[target.road].name===name&&route.meters>0,"reachable "+name);
  }
  assert.ok(html.includes('rings.label="Ronda"')&&html.includes('E.approachStopDistance(r,dir)'));
 }
-console.log("PASS: all road marking bounds, all roadside signs, and all 12 reachable roundabouts.");
+console.log("PASS: all road marking bounds, all roadside signs, and all 24 reachable roundabouts.");
 
 // Roundabout entry/exit previously bypassed the lane connector entirely,
 // moving the vehicle sideways by the approach's lane offset at a graph node.
 {
  const arms=E.roads.filter(r=>!r.feature.roundabout&&[r.A,r.B].some(n=>n.type==="roundabout"));
- assert.equal(arms.length,36);
+ assert.equal(arms.length,72);
  for(const arm of arms){
   const dir=arm.B.type==="roundabout"?1:-1,node=E.direct(arm,dir).to;
   const next=node.edges.find(r=>r.feature.roundabout&&r.A===node),prev=node.edges.find(r=>r.feature.roundabout&&r.B===node);
@@ -2248,3 +2248,47 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   }
   assert.ok(html.includes("E.signBoardLayout("));console.log("PASS: "+tested+" urban camera views with non-overlapping sign faces.");
  }
+
+// The 12 new roundabouts are reachable three-arm junctions; dead ends have
+// either a genuine connection to the next street or a drivable turning loop.
+{
+ const origin=E.fresh(B),loc=E.locate(origin.x,origin.y,origin.a),rings=E.roundabouts.filter(q=>q.id>=12);
+ assert.equal(rings.length,12);
+ for(const q of rings){
+  const edges=E.roads.filter(r=>r.name===q.name);
+  assert.equal(edges.length,16);
+  const arms=[...new Set(edges.flatMap(r=>[r.A,r.B]))].filter(n=>n.edges.some(r=>!r.feature.roundabout));
+  assert.equal(arms.length,3);
+  for(const n of arms){
+   const arm=n.edges.find(r=>!r.feature.roundabout),dir=arm.B===n?1:-1;
+   assert.equal(E.rule(arm,dir),"yield");
+   assert.ok(E.signs.some(s=>s.r===arm&&s.dir===dir&&s.code==="A-7"));
+   assert.ok(E.signs.some(s=>s.r===arm&&s.dir===dir&&s.code==="C-12"));
+  }
+  const target=E.gpsRoadTarget(q.name,loc,B);assert.ok(target&&E.gpsPlan(loc,target,B));
+  assert.ok(E.gpsPlan({r:E.roads[target.road],dir:1,u:target.u},E.gpsTarget(origin.x,origin.y,B),B));
+ }
+ assert.equal(E.nodes.filter(n=>n.edges.length===1&&!Number.isInteger(n.edges[0].feature.practicePad)).length,0);
+ assert.equal(E.roads.filter(r=>r.feature.turnaround).length,120);
+ assert.equal(E.signCoverage()["D-4a"].sites,10);
+ let checked=0,clipped=0;
+ for(const r of E.roads){
+  const f=E.roadsideProfile(r);if(!f||!f.sidewalk)continue;
+  for(const range of E.roadsideRanges(r))for(const [off,width] of [[f.walkOffset,f.walkWidth],[-f.walkOffset,f.walkWidth],...(f.cycle?[[f.cycleOffset,f.cycleWidth]]:[])]){
+   const sections=E.roadsideClearRanges(r,off,width,range.start,range.end);
+   assert.ok(sections.reduce((sum,s)=>sum+s.end-s.start,0)<=range.end-range.start+1e-6);
+   if(sections.reduce((sum,s)=>sum+s.end-s.start,0)<range.end-range.start-.2)clipped++;
+   for(const s of sections)for(const u of [s.start+.01,(s.start+s.end)/2,s.end-.01]){
+    if(u<s.start||u>s.end)continue;
+    for(const v of [-width/2,0,width/2]){
+     const p=E.lane(r,1,u,off+v);
+     for(const o of E.roadsNear(p.x,p.y,20))if(o!==r){const q=E.projection(o,p.x,p.y);assert.ok(q.t<0||q.t>o.len||Math.abs(q.side)>=o.width/2-1e-5,"sidewalk/cycle ribbon overlaps carriageway "+r.id+"/"+o.id);}
+     checked++;
+    }
+   }
+  }
+ }
+ assert.ok(clipped>30&&checked>1000);
+ assert.ok(html.includes("E.roadsideClearRanges(")&&html.includes("map(q=>q.name)"));
+ console.log("PASS: 24 connected roundabouts, two through links, ten turning loops, "+clipped+" clipped roadside strips and "+checked+" geometry samples.");
+}
