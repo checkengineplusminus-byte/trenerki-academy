@@ -336,6 +336,62 @@ export function auditMonthWorkflow(scenario,state={}){
   legal_review:'pending',real_two_account_e2e:'not_tested',independent_restore:'not_tested'};
 }
 
+const validModelInvoice=(inv,doc)=>{
+  if(!inv||inv.status!=='issued'||inv.kind!==doc.kind||inv.date!==doc.date||
+    inv.gross_cents!==doc.amount_pln*100||inv.net_cents!==inv.gross_cents||inv.tax_cents!==0||
+    !Array.isArray(inv.lines)||!inv.lines.length||inv.lines.length>20)return false;
+  try{
+   let total=0n;
+   for(const l of inv.lines){
+    if(!Number.isSafeInteger(l.qty_milli)||l.qty_milli<=0||l.qty_milli>1000000000||
+       !Number.isSafeInteger(l.unit_cents)||l.unit_cents<0||l.unit_cents>1000000000||
+       !['0','ZW','NP'].includes(l.tax_code))return false;
+    total+=(BigInt(l.qty_milli)*BigInt(l.unit_cents)+500n)/1000n;
+   }
+   return total===BigInt(inv.gross_cents);
+  }catch{return false;}
+ };
+/** D35 is a confirmation, not another posting. Recompute its balance from
+ * the actual purchase and payment on every read; no answer amounts in client. */
+export function supplierBalanceEvidence(rawScenario,state){
+ const data=readScenario(rawScenario);
+ if(data.tax_model!=='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending')return null;
+ const byId=id=>data.documents.find(d=>d.id===id);
+ const confirmation=byId('D35'),purchase=byId('D04'),payment=byId('D19');
+ if(confirmation?.kind!=='reconciliation'||purchase?.kind!=='purchase'||payment?.kind!=='bank_out'||
+    purchase.date>payment.date||payment.date>confirmation.date||
+    !['invoices','bank','journals'].every(k=>Array.isArray(state?.[k])))return null;
+ const links=state.scenario_invoice_links_v1;
+ if(links?.scenario_id!==data.id||!links.links||typeof links.links!=='object'||Array.isArray(links.links))return null;
+ const invoiceId=links.links[purchase.id];
+ if(typeof invoiceId!=='string'||!invoiceId.trim()||Object.values(links.links).filter(id=>id===invoiceId).length!==1)return null;
+ const invoices=state.invoices.filter(i=>i?.id===invoiceId),bank=state.bank.filter(b=>b?.id===payment.id);
+ if(invoices.length!==1||!validModelInvoice(invoices[0],purchase)||bank.length!==1||
+    bank[0].date!==payment.date||bank[0].amount_cents!==-payment.amount_pln*100)return null;
+ const live=state.journals.filter(j=>j?.status==='posted'&&!j.reversal_of&&!state.journals.some(r=>r?.status==='posted'&&r.reversal_of===j.id));
+ function posting(doc,type,id,refKey){
+  const candidates=live.filter(j=>j.source_type===type&&j.source_id===id);
+  if(candidates.length!==1)return null;
+  const j=candidates[0],refs=['scenario_invoice_ref','scenario_bank_ref','scenario_correction_ref','scenario_other_ref'];
+  if(typeof j.id!=='string'||!j.id.trim()||state.journals.filter(x=>x?.id===j.id).length!==1||j.date!==doc.date||
+     !Array.isArray(j.lines)||refs.some(key=>j[key]&&(key!==refKey||j[key].doc_id!==doc.id))||
+     live.some(x=>x!==j&&(x.source_id===id||x.source_id===doc.id||refs.some(key=>x[key]?.doc_id===doc.id))))return null;
+  return checkJournalAttempt(data,doc.id,{lines:j.lines.map(l=>({account:l?.account,debit_cents:l?.debit,credit_cents:l?.credit}))}).correct?j:null;
+ }
+ const a=posting(purchase,'invoice',invoiceId,'scenario_invoice_ref'),b=posting(payment,'bank',payment.id,'scenario_bank_ref');
+ if(!a||!b||a.id===b.id)return null;
+ const net=j=>j.lines.filter(l=>l.account==='202').reduce((n,l)=>n+l.credit-l.debit,0);
+ const liability=net(a),paid=-net(b),balance=liability-paid;
+ if(!Number.isSafeInteger(balance)||liability!==purchase.amount_pln*100||paid!==payment.amount_pln*100||
+    liability<=0||paid<=0||balance<0||balance!==confirmation.amount_pln*100)return null;
+ return {purchase_doc_id:purchase.id,payment_doc_id:payment.id,invoice_id:invoiceId,
+  purchase_journal_id:a.id,payment_journal_id:b.id,liability_cents:liability,paid_cents:paid,balance_cents:balance};
+}
+export function supplierBalanceRecordMatches(rawScenario,state,record){
+ const proof=supplierBalanceEvidence(rawScenario,state);
+ return !!proof&&!!record&&Object.keys(proof).every(key=>record[key]===proof[key]);
+}
+
 /** Verify actual source records in the dedicated fictional month, not just saved quiz attempts. */
 export function auditIntegratedMonth(scenario,state={}){
  const data=readScenario(scenario),model=readJournalPractice(data);
@@ -351,21 +407,6 @@ export function auditIntegratedMonth(scenario,state={}){
  const invoiceIds=new Set(),journalIds=new Set(),actual={};
  const signed=(doc)=>doc.amount_pln*100*(doc.kind==='bank_out'?-1:1);
  const validNote=v=>typeof v==='string'&&v.trim().length>=20&&v.trim().length<=300&&!/[\u0000-\u001f]/.test(v);
- const validInvoice=(inv,doc)=>{
-  if(!inv||inv.status!=='issued'||inv.kind!==doc.kind||inv.date!==doc.date||
-    inv.gross_cents!==doc.amount_pln*100||inv.net_cents!==inv.gross_cents||inv.tax_cents!==0||
-    !Array.isArray(inv.lines)||!inv.lines.length||inv.lines.length>20)return false;
-  try{
-   let total=0n;
-   for(const l of inv.lines){
-    if(!Number.isSafeInteger(l.qty_milli)||l.qty_milli<=0||l.qty_milli>1000000000||
-       !Number.isSafeInteger(l.unit_cents)||l.unit_cents<0||l.unit_cents>1000000000||
-       !['0','ZW','NP'].includes(l.tax_code))return false;
-    total+=(BigInt(l.qty_milli)*BigInt(l.unit_cents)+500n)/1000n;
-   }
-   return total===BigInt(inv.gross_cents);
-  }catch{return false;}
- };
  const findInvoice=id=>shape?state.invoices.filter(x=>x?.id===id):[];
  if(!shape)issues.push({doc_id:null,code:'workspace_missing'});
  for(const doc of data.documents){
@@ -378,13 +419,13 @@ export function auditIntegratedMonth(scenario,state={}){
    candidates=journals.filter(j=>j.source_type==='bank'&&j.source_id===doc.id);
   }else if(doc.kind==='purchase'||doc.kind==='sale'){
    const id=links[doc.id],rows=findInvoice(id);
-   if(typeof id!=='string'||!id||invoiceIds.has(id)||rows.length!==1||!validInvoice(rows[0],doc))fail(doc,'invoice_source_mismatch');
+   if(typeof id!=='string'||!id||invoiceIds.has(id)||rows.length!==1||!validModelInvoice(rows[0],doc))fail(doc,'invoice_source_mismatch');
    else invoiceIds.add(id);
    candidates=journals.filter(j=>j.source_type==='invoice'&&j.source_id===id);
   }else if(doc.kind==='correction'){
    const original=data.documents.find(d=>d.id===doc.corrects_doc_id&&['purchase','sale'].includes(d.kind));
    const originalInvoiceId=links[doc.corrects_doc_id];
-   if(!original||findInvoice(originalInvoiceId).length!==1||!validInvoice(findInvoice(originalInvoiceId)[0],original))fail(doc,'correction_original_missing');
+   if(!original||findInvoice(originalInvoiceId).length!==1||!validModelInvoice(findInvoice(originalInvoiceId)[0],original))fail(doc,'correction_original_missing');
    candidates=journals.filter(j=>j.source_type==='manual'&&j.source_id===doc.id&&j.scenario_correction_ref?.doc_id===doc.id);
    if(candidates.some(j=>j.scenario_correction_ref.original_doc_id!==doc.corrects_doc_id||j.scenario_correction_ref.original_invoice_id!==originalInvoiceId))fail(doc,'correction_link_mismatch');
   }else{
@@ -393,6 +434,7 @@ export function auditIntegratedMonth(scenario,state={}){
    if(!record||record.doc_id!==doc.id||record.kind!==doc.kind||record.date!==doc.date)fail(doc,'other_source_missing');
    else if(expected.length===0){
     if(record.mode!=='no_entry'||record.journal_id||!validNote(record.note)||competing.length)fail(doc,'no_entry_reason_missing');
+    if(data.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending'&&doc.id==='D35'&&!supplierBalanceRecordMatches(data,state,record.reconciliation))fail(doc,'supplier_balance_source_mismatch');
    }else{
     if(record.mode!=='journal'||typeof record.journal_id!=='string')fail(doc,'other_journal_missing');
     candidates=journals.filter(j=>j.id===record.journal_id);
