@@ -2732,3 +2732,39 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   }
   console.log("PASS: injured cyclist and pedestrian ambulance only, no wreck or tow, pickup and save/restore.");
  }
+
+ // Autonomous cyclist recovery must never produce a tow truck or a towed person.
+ {
+  const r=E.roads.find(r=>!r.oneway&&!r.urban&&r.len>500&&E.passZone(r,1,150)),g=E.fresh(B);
+  Object.assign(g,E.lane(r,1,90));g.a=r.a;g.worldT=.01;g.emergencyNext=1e9;
+  const n={id:"medical-npc-cycle",kind:"cycle",road:r.id,dir:1,d:150,v:0,crashed:true,crashAt:g.worldT};
+  g.traffic=[n];for(let i=0;i<20;i++)E.advanceWorld(g,.25);
+  assert.ok(!g.traffic.includes(n));const rescue=E.npcRecoveryVehicles(g);
+  assert.ok(rescue.length>0&&rescue.every(v=>v.n.kind==="emergency"&&v.n.service===1&&!v.n.towed));
+  assert.ok(E.casualtyUnavailable(g,n.id));assert.ok(!E.casualtyUnavailable(E.fresh(B),n.id));
+  assert.equal(g.dist,0);assert.equal(g.fuel,50);
+ }
+ // A procedural pedestrian stays at the accident location rather than continuing
+ // across the street or reappearing immediately after the ambulance picks up.
+ {
+  const c=E.crossings[0],g=E.fresh(B);Object.assign(g,{x:c.x,y:c.y,a:c.r.a});g.worldT=42;
+  const p=E.ped(c,g.worldT);assert.ok(E.crossingPeopleNear(g,25).some(a=>a.id===p.id));
+  assert.ok(E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>0,null,{...p,kind:"pedestrian"}));
+  assert.ok(!E.crossingPeopleNear(g,25).some(a=>a.id===p.id));
+  assert.equal(E.medicalCasualty(g).x,p.x);assert.equal(E.medicalCasualty(g).y,p.y);
+  assert.ok(E.nearby(g,25).some(a=>a.id===p.id),"crosswalk geometry must remain present");
+  for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(0));E.nextAccidentQuestion(g);}
+  E.tickAccident(g,2);assert.equal(E.medicalCasualty(g),null);assert.ok(E.casualtyUnavailable(g,p.id));
+  const saved=JSON.parse(JSON.stringify(g)),restored=E.fresh(B);Object.assign(restored,saved);E.restoreParkedDamage(restored,saved);
+  restored.accident=null;assert.ok(E.casualtyUnavailable(restored,p.id));assert.ok(!E.crossingPeopleNear(restored,25).some(a=>a.id===p.id));
+  restored.worldT+=121;assert.ok(!E.casualtyUnavailable(restored,p.id));
+  assert.ok(html.includes("E.crossingPeopleNear(actorView")&&html.includes("E.medicalCasualty(g)"));
+ }
+ // Quiz lock at physics level, including direct calls and fixed-step input debt.
+ {
+  const g=E.fresh(B),p=E.practiceSite;Object.assign(g,{x:p.x+20,y:p.y+20});assert.ok(E.practiceExamTick(g,()=>.1));
+  const x=g.x,y=g.y,d=g.dist,f=g.fuel,t=g.worldT;
+  for(let i=0;i<15;i++)E.step(g,{gas:true,right:true},.025,false);
+  assert.equal(g.x,x);assert.equal(g.y,y);assert.equal(g.dist,d);assert.equal(g.fuel,f);assert.ok(g.worldT>t);
+  console.log("PASS: automatic cyclist ambulance, procedural pedestrian removed from active stream, isolated saved medical state and mandatory yard quiz input lock.");
+ }

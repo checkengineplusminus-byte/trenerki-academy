@@ -709,6 +709,7 @@ function worldEngine(){
  const parkedNear=(x,y,d=10,g=null)=>around(parkedCells,x,y,d).filter(p=>Math.abs(p.x-x)<=d&&Math.abs(p.y-y)<=d&&!g?.removedParked?.includes(p.id));
  // Only known parked-car identifiers can be carried into a saved training session.
  function restoreParkedDamage(g,saved){
+  g.medicalRemoved=Array.isArray(saved.medicalRemoved)?saved.medicalRemoved.filter(s=>s&&(typeof s.id==="string"&&s.id.length<=150||Number.isInteger(s.id))&&Number.isFinite(s.until)).slice(-64):[];
   g.removedParked=Array.isArray(saved.removedParked)?[...new Set(saved.removedParked.filter(id=>typeof id==="string"&&parkedById.has(id)))]:[];
   const w=g.accident?.wreck;
   if(!w)return;
@@ -969,6 +970,18 @@ function worldEngine(){
   const u=dir===1?f.start+elapsed*speed:f.end-elapsed*speed,xy=lane(r,1,u,offset);
   return {...xy,id:kind+"-"+r.id+"-"+dir+"-"+Math.floor(clock/period),road:r.id,dir,kind,a:direct(r,dir).a,v:speed,walking:kind==="pedestrian",crossing:false};
  }
+ // Casualty IDs belong to one simulated trip; never mutate global road data.
+ // An active casualty remains unavailable until medical handover, and a
+ // procedural stream cannot spawn the very same actor immediately afterwards.
+ function casualtyUnavailable(g,id){
+  return id!==undefined&&(g.accident?.victim?.id===id||(g.medicalRemoved||[]).some(s=>s.id===id&&s.until>(g.worldT??g.t??0)));
+ }
+ function rememberMedicalRemoval(g,id,now){
+  if(typeof id!=="string"&&!Number.isInteger(id))return;
+  const until=now+(typeof id==="string"&&id.startsWith("cycle-column-")?1900:120);
+  g.medicalRemoved=(g.medicalRemoved||[]).filter(s=>s.id!==id&&s.until>now).slice(-63);
+  g.medicalRemoved.push({id,until});
+ }
  function cyclePathRidersNear(g,d=130){
   const t=g.worldT??g.t,out=[];
   for(const r of roadsNear(g.x,g.y,d+15)){
@@ -977,7 +990,7 @@ function worldEngine(){
     const p=roadsideStream(r,f,dir,t,4.2+(r.id%3)*.4,f.cycleOffset+dir*.62,"cycle",31);
     if(p&&Math.hypot(p.x-g.x,p.y-g.y)<d)out.push({...p,onCycleTrack:true});
    }
-  }return out;
+  }return out.filter(p=>!casualtyUnavailable(g,p.id));
  }
  function walkersNear(g,d=130){
   const t=g.worldT??g.t,out=[];
@@ -999,7 +1012,7 @@ function worldEngine(){
      if(Math.hypot(xy.x-g.x,xy.y-g.y)<d)out.push({...xy,id:"walk-"+r.id+"-"+dir,road:r.id,kind:"pedestrian",walking:true,crossing:false,a:r.a+(p>span?Math.PI:0),onSidewalk:true});
     }
    }
-  }return out;
+  }return out.filter(p=>!casualtyUnavailable(g,p.id));
  }
  // Direction signs derived from shortest paths in the directed public graph.
  // The destination and turn are real graph data, never random place names.
@@ -1522,6 +1535,13 @@ function worldEngine(){
  function light(n,t,r){const p=(t+(n.id%4)*4)%44;return Math.abs(r.dy)>.7?(p<16?"green":p<19?"yellow":p<43?"red":"redyellow"):(p>=22&&p<38?"green":p>=38&&p<41?"yellow":p>=21&&p<22?"redyellow":"red");}
  function ped(c,t){const time=mod(t+c.phase,56),p=time%28,walking=p>=5&&p<15,raw=walking?(p-5)/10:p>=15?1:0,ratio=time<28?raw:1-raw,s=(ratio-.5)*(c.r.width+4);return {id:c.id,x:c.x-c.r.dy*s,y:c.y+c.r.dx*s,walking,crossing:walking&&Math.abs(s)<c.r.width/2+1,entering:walking&&Math.abs(s)<c.r.width/2+1.5};}
  const nearby=(g,d=170)=>around(crossCells,g.x,g.y,d).filter(c=>Math.abs(g.x-c.x)<d&&Math.abs(g.y-c.y)<d);
+ function crossingPeopleNear(g,d=170){
+  return nearby(g,d).filter(c=>!casualtyUnavailable(g,c.id)).map(c=>ped(c,g.worldT??g.t));
+ }
+ function medicalCasualty(g){
+  const v=g.accident?.victim;
+  return v&&!v.collected&&Number.isFinite(v.x)&&Number.isFinite(v.y)?v:null;
+ }
  // ABC training only: PoRD and regulation Dz.U. 2019 poz. 2310.
  const roadQuizBank=[["Co oznacza czerwone światło S-1?","Zakaz wjazdu za sygnalizator.","Można jechać, jeśli nikogo nie ma.","Nakaz jazdy powoli.","§95 ust. 1 pkt 3"],["Co oznacza czerwone i żółte światło jednocześnie?","Nadal zakaz wjazdu; zapowiedź zielonego.","Można już przejechać.","Pierwszeństwo wyłącznie dla aut.","§95 ust. 1 pkt 4"],["Jest zielone, ale za skrzyżowaniem nie ma miejsca. Co robisz?","Czekam przed skrzyżowaniem.","Wjeżdżam i blokuję skrzyżowanie.","Zatrzymuję się na przejściu.","art. 25 ust. 4 pkt 1; §95 ust. 2"],["Co oznacza znak B-20 STOP?","Zatrzymaj się i ustąp pierwszeństwa.","Jedynie zwolnij, gdy jest pusto.","Zatrzymuj się tylko nocą.","§21"],["Którą stroną drogi idzie pieszy po poboczu?","Lewą względem kierunku marszu.","Zawsze prawą.","Dowolną.","art. 11 ust. 2"],["Pieszy idzie poboczem poza obszarem zabudowanym po zmierzchu. Czego potrzebuje?","Widocznych elementów odblaskowych.","Wyłącznie ciemnego ubrania.","Żadnego wyposażenia.","art. 11 ust. 4a"],["Jaki minimalny odstęp od rowerzysty zachowasz podczas wyprzedzania?","1 m.","25 cm.","50 cm.","art. 24 ust. 2"],["Pieszy wchodzi na przejście przed Twoim samochodem. Co robisz?","Zwalniam i ustępuję mu pierwszeństwa.","Przyspieszam.","Używam klaksonu zamiast ustąpić.","art. 26 ust. 1"],["Czy wolno wyprzedzać na przejściu dla pieszych, na którym ruch nie jest kierowany?","Nie, także bezpośrednio przed nim.","Tak, jeśli pojazd jedzie wolno.","Tak, po użyciu kierunkowskazu.","art. 26 ust. 3 pkt 1"],["Jak sygnalizujesz planowaną zmianę pasa?","Zawczasu i wyraźnie odpowiednim kierunkowskazem.","Dopiero po manewrze.","Światłami awaryjnymi.","art. 22 ust. 5"],["Na równorzędnym skrzyżowaniu z prawej nadjeżdża auto. Kto ma pierwszeństwo?","Auto z prawej.","Zawsze szybszy pojazd.","Zawsze większy pojazd.","art. 25 ust. 1"],["Skręcasz w lewo, z przeciwka samochód jedzie prosto. Kto ma pierwszeństwo?","Samochód jadący prosto.","Zawsze skręcający w lewo.","Ten, kto pierwszy zatrąbi.","art. 25 ust. 1"],["Co oznacza A-18b?","Możliwość pojawienia się dzikich zwierząt.","Zakaz wjazdu do lasu.","Przejście wyłącznie dla bydła.","§9"],["Co oznacza A-18a?","Możliwość pojawienia się zwierząt gospodarskich.","Zakaz przewozu zwierząt.","Parking dla ciągników.","§9"],["Jaka jest ogólna odległość znaku ostrzegawczego (poza A-7) na drodze z limitem ponad 60 km/h?","150–300 m.","5–10 m.","Dokładnie 25 m.","§3 ust. 2–4"],["W jakiej odległości od skrzyżowania zasadniczo stawia się A-7 na drodze z limitem 50 km/h?","Do 25 m.","150–300 m.","Co najmniej 500 m.","§3 ust. 3"],["Co oznacza tabliczka T-1 pod znakiem ostrzegawczym?","Odległość do miejsca niebezpiecznego.","Liczbę pasów.","Czas oczekiwania na zielone.","§3 ust. 4"],["Droga jest mokra, widoczność pogorszona. Co robisz?","Dostosowuję prędkość i zwiększam odstęp.","Zawsze jadę z prędkością ze znaku.","Zmniejszam odstęp.","art. 19 ust. 1–2"],["Czy wolno podczas jazdy używać telefonu wymagającego trzymania go w ręku?","Nie.","Tak, gdy jadę powoli.","Tak, z kierunkowskazem.","art. 45 ust. 2 pkt 1"],["Co oznacza żółte światło S-1?","Zakaz wjazdu, chyba że zatrzymanie wymagałoby gwałtownego hamowania.","Zawsze przyspiesz.","Wjazd bez ograniczeń.","§95 ust. 1 pkt 2"]];
  // Original exam-style training questions, not a representation of the official live question catalogue.
@@ -2407,7 +2427,7 @@ function worldEngine(){
   const nominal=cycleColumnAt(g.worldT??g.t);if(!nominal.length)return;
   const ref=g.traffic.find(n=>n.column===nominal[0].column&&n.road===columnRoad.id&&n.dir===1),occupied=g.traffic.map(n=>npcPoint(n));
   for(const n of nominal){
-   if(g.traffic.some(a=>a.id===n.id))continue;
+   if(casualtyUnavailable(g,n.id)||g.traffic.some(a=>a.id===n.id))continue;
    if(ref)n.d=ref.d+(ref.columnIndex-n.columnIndex)*cycleColumn.spacing;
    if(n.d<9||n.d>columnRoad.len-9)continue;
    const p=npcPoint(n),distance=Math.hypot(p.x-g.x,p.y-g.y);
@@ -2424,7 +2444,8 @@ function worldEngine(){
    if(!Number.isFinite(n.crashAt)||n.crashAt>now)n.crashAt=now;
    if(now-n.crashAt<5-1e-7)return true;
    const w={id:n.id,road:n.road,dir:n.dir,...npcPoint(n),a:npcHeading(n)},plan=towShoulderPlan(g,w);
-   if(plan&&g.npcRecovery.length<12)g.npcRecovery.push({at:now,plan,id:n.id,kind:n.kind,model:n.model,color:n.color||"#78909a"});
+   if(n.kind==="cycle")rememberMedicalRemoval(g,n.id,now);
+   if(plan&&g.npcRecovery.length<12)g.npcRecovery.push({at:now,plan,id:n.id,kind:n.kind,model:n.model,color:n.color||"#78909a",medical:n.kind==="cycle"});
    return false;
   });
  }
@@ -2433,6 +2454,8 @@ function worldEngine(){
   return (g.npcRecovery||[]).filter(s=>now>=s.at&&now-s.at<5).flatMap(s=>{
    const p=towShoulderPose(s.plan,now-s.at+5,true);
    if(!safeTowVisual(g,p,s))return [];
+   // Injured cyclists are transported in an ambulance, not carried on a flatbed.
+   if(s.medical||s.kind==="cycle")return [{n:{kind:"emergency",service:1,color:rescueServices[1].color,v:4},p}];
    return [{n:{kind:"tow",color:"#d9a33d",v:4},p},{n:{kind:s.kind,model:s.model,color:s.color,towed:true,v:0},p:orientedPoint(p.x,p.y,p.a,-2,0)}];
   });
  }
@@ -2465,7 +2488,7 @@ function worldEngine(){
     }
    }
   }
-  const localHazards=hazardsNear(g.x,g.y,240),rough=localHazards.filter(h=>h.type==="rough"),people=nearby(g).map(c=>ped(c,now)),animals=localHazards.filter(h=>h.type==="wildlife").map(h=>({h,animal:wildlife(h,now)})).filter(x=>x.animal.crossing),trams=tramsNear(g,230),actors=localActors(g),claims=courtesyClaims(g,actors,now,dt);
+  const localHazards=hazardsNear(g.x,g.y,240),rough=localHazards.filter(h=>h.type==="rough"),people=crossingPeopleNear(g),animals=localHazards.filter(h=>h.type==="wildlife").map(h=>({h,animal:wildlife(h,now)})).filter(x=>x.animal.crossing),trams=tramsNear(g,230),actors=localActors(g),claims=courtesyClaims(g,actors,now,dt);
   for(const n of g.traffic){
    if(n.crashed){n.v=0;n.braking=true;continue;}
    if(n.turn){turnSpeed(n,actors,dt,grip);continue;}
@@ -2795,7 +2818,7 @@ function worldEngine(){
    candidates.sort((p,q)=>Math.hypot(p.x-a.safe.x,p.y-a.safe.y)-Math.hypot(q.x-a.safe.x,q.y-a.safe.y));
   }
   const traffic=g.traffic.map(n=>({...npcPoint(n),a:npcHeading(n),length:actorLength(n),width:actorWidth(n)}));
-  const trams=tramsNear(g,extended?680:140),walkers=[...walkersNear(g,extended?680:140),...cyclePathRidersNear(g,extended?680:140),...nearby(g,extended?680:140).map(c=>ped(c,g.worldT))];
+  const trams=tramsNear(g,extended?680:140),walkers=[...walkersNear(g,extended?680:140),...cyclePathRidersNear(g,extended?680:140),...crossingPeopleNear(g,extended?680:140)];
   for(const p of candidates){
    const r=roads[p.road],l=locate(p.x,p.y,p.a);
    if(!l||l.r!==r||!gpsAllowed(r,p.dir,g.index)||landAt(p.x,p.y)==="water"&&!r.waterCrossings?.length)continue;
@@ -2811,7 +2834,7 @@ function worldEngine(){
   const a=g.accident;if(!accidentActive(g))return;g.v=0;dt=Number.isFinite(dt)?Math.max(0,dt):0;a.elapsed=Math.min(3600,(Number.isFinite(a.elapsed)?a.elapsed:0)+dt);a.arrivalElapsed=Math.min(4,(a.arrivalElapsed||0)+dt);
   if(a.phase==="arrival"){a.phase="quiz";a.elapsed=0;}
   if(a.phase==="departure"&&a.victim&&!a.victim.collected&&a.elapsed>=2){
-   a.victim.collected=true;g.traffic=g.traffic.filter(n=>n.id!==a.victim.id);
+   a.victim.collected=true;rememberMedicalRemoval(g,a.victim.id,g.worldT??g.t);g.traffic=g.traffic.filter(n=>n.id!==a.victim.id);
   }
   if(a.phase==="departure"&&a.wreck&&a.elapsed>=5&&!a.wreck.loaded){
    g.traffic=g.traffic.filter(n=>n.id!==a.wreck.id);
@@ -2977,7 +3000,7 @@ function worldEngine(){
   g.a=ang(g.a+clamp(error*2.1,-cap,cap)*dt);g.laneAssist=true;
  }
  function step(g,k,dt,withTraffic=true){
-  if(g.done)return;if(accidentActive(g)||policeHold(g)||g.mission?.phase==="quiz"){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt,old?R.speedLimit(old.r.tag,v,old.dir===-1):null);assistRoadBend(g,k,old,dt);assistStraightLane(g,k,old,dt);
+  if(g.done)return;if(accidentActive(g)||policeHold(g)||g.practiceExam||g.roadQuiz?.kind==="start"||g.mission?.phase==="quiz"){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=locate(g.x,g.y,g.a),ox=g.x,oy=g.y,oa=g.a,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);steer(g,k,dt,old?R.speedLimit(old.r.tag,v,old.dir===-1):null);assistRoadBend(g,k,old,dt);assistStraightLane(g,k,old,dt);
   const travel=Math.min(Math.abs(g.v)*dt,F.available(g))*Math.sign(g.v);g.x+=Math.cos(g.a)*travel;g.y+=Math.sin(g.a)*travel;
   let cur=locate(g.x,g.y,g.a);
   if(cur){const a=R.access(cur.r.tag,v,cur.r.oneway&&cur.dir===-1);if(a?.code&&(!old||old.r!==cur.r||cur.r.oneway&&cur.dir===-1)){if(g.blocked!==cur.r.id)fault(g,30,a.reason);g.blocked=cur.r.id;g.x=ox;g.y=oy;g.v=0;cur=old;}else g.blocked=null;}
@@ -3015,7 +3038,7 @@ function worldEngine(){
     // Priority is assessed against the actual committed left turn, not a transient projection.
     if(withTraffic&&maneuver.kind==="left"&&opposingTurnConflict(roads[maneuver.fromRoad],maneuver.fromDir,maneuver.fromD,Math.abs(g.v),localActors(g),"player",q,g.worldT))fault(g,25,"Nieustąpienie pojazdowi z przeciwka przy skręcie w lewo (art. 25 ust. 1 PoRD)");
    }
-   for(const c of nearby(g,30)){if(c.r!==r)continue;const p=ped(c,g.worldT);if((p.crossing||p.entering)&&Math.hypot(g.x-c.x,g.y-c.y)<5&&Math.abs(g.v)>.3&&g.pedFlag!==c.id){fault(g,40,"Nieustąpienie pieszemu");g.pedFlag=c.id;}if(Math.hypot(g.x-c.x,g.y-c.y)>12&&g.pedFlag===c.id)g.pedFlag=null;}
+   for(const c of nearby(g,30)){if(c.r!==r||casualtyUnavailable(g,c.id))continue;const p=ped(c,g.worldT);if((p.crossing||p.entering)&&Math.hypot(g.x-c.x,g.y-c.y)<5&&Math.abs(g.v)>.3&&g.pedFlag!==c.id){fault(g,40,"Nieustąpienie pieszemu");g.pedFlag=c.id;}if(Math.hypot(g.x-c.x,g.y-c.y)>12&&g.pedFlag===c.id)g.pedFlag=null;}
   }
   assessP4(g,{x:ox,y:oy,a:oa},old,cur);
   if(!cur){g.pendingTurn=null;g.turnApproach=null;g.follow=null;g.followWarning="";g.passDanger="";}
@@ -3039,12 +3062,12 @@ function worldEngine(){
     if(Math.abs(newSide)>18&&g.railFlag===c.id)g.railFlag=null;
    }
    const parkedHit=parkedCollision(g);
-   if(parkedHit||g.traffic.some(n=>hitActor(g,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)))||trams.some(n=>hitActor(g,n,n.a,24,2.55))||nearby(g,15).some(c=>{const p=ped(c,g.worldT);return Math.hypot(p.x-g.x,p.y-g.y)<1.4;})||walkersNear(g,12).some(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.2)||cyclePathRidersNear(g,12).some(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.4)){
+   if(parkedHit||g.traffic.some(n=>hitActor(g,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)))||trams.some(n=>hitActor(g,n,n.a,24,2.55))||crossingPeopleNear(g,15).some(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.4)||walkersNear(g,12).some(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.2)||cyclePathRidersNear(g,12).some(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.4)){
     const hit=parkedHit||g.traffic.find(n=>hitActor(g,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)));
     let victim=null;
     if(!hit){
      const rider=cyclePathRidersNear(g,12).find(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.4);
-     const person=nearby(g,15).map(c=>ped(c,g.worldT)).find(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.4)||walkersNear(g,12).find(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.2);
+     const person=crossingPeopleNear(g,15).find(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.4)||walkersNear(g,12).find(p=>Math.hypot(p.x-g.x,p.y-g.y)<1.2);
      if(rider||person)victim={...(rider||person),kind:rider?"cyclist":"pedestrian"};
     }
     startAccident(g,{x:ox,y:oy,a:oa},Math.random,hit,victim);return;
@@ -3068,7 +3091,7 @@ function worldEngine(){
   const level=clamp(Math.min((hour-sunrise+.55)/1.1,(sunset+.55-hour)/1.1),0,1);
   return {hour,sunrise,sunset,level,night:level<.35,label:level<.35?"Noc":level<.85?"Zmierzch / świt":"Dzień",clock:String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")};
  }
- return {cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signFacePixels,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,locate,projection,lane,direct,rule,light,ped,nearby,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signFacePixels,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,casualtyUnavailable,medicalCasualty,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

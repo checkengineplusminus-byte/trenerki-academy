@@ -182,7 +182,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint" hidden>PC: strzałki lub WASD, B – hamulec, spacja – mocny hamulec, M – mapa, Z/X – kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
-<script src="./driving-world-engine.js?v=20261202-practice-exam-ambulance"></script>
+<script src="./driving-world-engine.js?v=20261202-medical-recovery"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -567,13 +567,13 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  if(typeof ResizeObserver==="function")new ResizeObserver(resize).observe(canvas);else window.addEventListener("resize",resize);resize();
  function draw(elapsed=1/60){
   const pose=mixPose(beforeStep,{x:g.x,y:g.y,a:g.a}),visualT=beforeStep?beforeStep.worldT+(g.worldT-beforeStep.worldT)*renderBlend:g.worldT;
-  const visualTraffic=[...g.traffic.map(n=>({n,p:visualNpc(n)})),...E.accidentVehicles(g),...E.npcRecoveryVehicles(g),...E.enforcementNear(g).filter(s=>s.kind==="laser").map(s=>({n:{kind:"emergency",service:0,color:"#3777b6",v:0},p:s}))];
+  const visualTraffic=[...g.traffic.filter(n=>g.accident?.victim?.id!==n.id).map(n=>({n,p:visualNpc(n)})),...E.accidentVehicles(g),...E.npcRecoveryVehicles(g),...E.enforcementNear(g).filter(s=>s.kind==="laser").map(s=>({n:{kind:"emergency",service:0,color:"#3777b6",v:0},p:s}))];
   const z=[2.4,4.5,7.5][zoom],look=Math.min(65,Math.abs(g.v)*1.5,(Math.abs(Math.cos(pose.a))*w+Math.abs(Math.sin(pose.a))*h)/z*.29);
   cameraState=E.cameraFollow(cameraState,pose.a,elapsed,mobileDisplay);
   const yaw=cameraState.angle;
   const camera=oblique?E.cameraView(pose.x,pose.y,yaw,w,h,z):E.cameraView(pose.x+Math.cos(yaw)*look,pose.y+Math.sin(yaw)*look,0,w,h,z,false),P=camera.project;
   const objects=[],add=(x,y,paint)=>objects.push({depth:P(x,y)[1],paint});
-  const actorView={x:camera.x,y:camera.y,worldT:visualT};
+  const actorView={x:camera.x,y:camera.y,worldT:visualT,accident:g.accident,medicalRemoved:g.medicalRemoved};
   function appendPolygon(points){for(let i=0;i<points.length;i++){const p=points[i];if(i)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1]);}ctx.closePath();}
   function polygon(points,color){ctx.beginPath();appendPolygon(points);ctx.fillStyle=color;ctx.fill();}
   function shade(c,k){if(!/^#[0-9a-f]{6}$/i.test(c))return c;k=Math.round(k*64)/64;const key=c+":"+k;if(shadeCache.has(key))return shadeCache.get(key);const n=parseInt(c.slice(1),16),value="#"+[n>>16&255,n>>8&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*k))).toString(16).padStart(2,"0")).join("");if(shadeCache.size>=512)shadeCache.clear();shadeCache.set(key,value);return value;}
@@ -1252,7 +1252,12 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   function pedestrian(p,color){if(!visible(p.x,p.y,2))return;if(oblique){add(p.x,p.y,()=>{const base=P(p.x,p.y),head=P(p.x,p.y,1.65),s=camera.scaleAt(p.x,p.y);ctx.strokeStyle="#33454e";ctx.lineWidth=Math.max(1,s*.18);ctx.beginPath();ctx.moveTo(base[0]-s*.15,base[1]);ctx.lineTo(base[0],base[1]-s*.6);ctx.lineTo(base[0]+s*.15,base[1]);ctx.stroke();ctx.fillStyle=shade(color,p.reflective?Math.max(.9,ambient):ambient);ctx.fillRect(head[0]-s*.24,head[1]+s*.17,s*.48,s*.78);if(p.reflective){ctx.fillStyle="#f1f4e5";ctx.fillRect(head[0]-s*.24,head[1]+s*.42,s*.48,s*.10);ctx.fillRect(head[0]-s*.24,head[1]+s*.67,s*.48,s*.10);}ctx.fillStyle="#dbac82";ctx.beginPath();ctx.arc(...head,Math.max(1.5,s*.19),0,Math.PI*2);ctx.fill();});return;}const [x,y]=P(p.x,p.y);ctx.save();ctx.translate(x,y);ctx.rotate(p.a||0);ctx.fillStyle="#b6c3c7";const stride=p.walking?Math.sin(g.worldT*8)*.24*z:0;ctx.fillRect(-z*.23,-z*.22,.23*z,.26*z+stride);ctx.fillRect(.03*z,-z*.04,.23*z,.26*z-stride);ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,Math.max(2.8,z*.28),0,Math.PI*2);ctx.fill();if(p.reflective){ctx.fillStyle="#f1f4e5";ctx.fillRect(-z*.20,-z*.04,z*.40,Math.max(1,z*.08));}ctx.strokeStyle="#e6e9df";ctx.lineWidth=.9;ctx.stroke();ctx.fillStyle="#dbac82";ctx.beginPath();ctx.arc(0,-.32*z,Math.max(1.4,z*.15),0,Math.PI*2);ctx.fill();ctx.restore();}
   for(const p of E.cyclePathRidersNear(actorView,sight+15)){if(!visible(p.x,p.y,4))continue;const paint=()=>car(p.x,p.y,p.a,"#74a9bc",false,p);if(oblique)add(p.x,p.y,paint);else paint();}
   for(const p of E.walkersNear(actorView,sight+15))pedestrian(p,p.reflective?"#d9e944":"#7896ba");
-  for(const c of E.nearby(camera,sight+15))pedestrian(E.ped(c,visualT),"#e7a15c");
+  for(const p of E.crossingPeopleNear(actorView,sight+15))pedestrian(p,"#e7a15c");
+  const casualty=E.medicalCasualty(g);
+  if(casualty&&visible(casualty.x,casualty.y,4)){
+   const paint=()=>{const [x,y]=P(casualty.x,casualty.y,.3);ctx.save();ctx.fillStyle="#f4f3ec";ctx.strokeStyle="#a94443";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle="#bc3c43";ctx.fillRect(x-1.5,y-4,3,8);ctx.fillRect(x-4,y-1.5,8,3);ctx.restore();};
+   if(oblique)add(casualty.x,casualty.y,paint);else paint();
+  }
   if(oblique){add(pose.x,pose.y,()=>car(pose.x,pose.y,pose.a,"#f5f6f5",true));objects.sort((a,b)=>a.depth-b.depth);for(const o of objects)o.paint();}else car(pose.x,pose.y,pose.a,"#f5f6f5",true);
   // Subtle overcast/mist overlay and one batched rain path. Avoid heavy particles,
   // screen-wide glare or a weather-dependent frame-rate cost.
