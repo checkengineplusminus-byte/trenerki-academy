@@ -72,7 +72,7 @@ const dual=E.fresh(B);dual.v=3;const baseHeading=dual.a;E.step(dual,{gas:true,ri
   const a=s.heading;assert.ok(Number.isFinite(a),s.code);
   if(!s.visualOnly){
    assert.ok(Math.abs(E.ang(a-E.direct(s.r,s.dir).a))<1e-8);
-   assert.ok(Math.abs(E.projection(s.r,s.x,s.y).side*s.dir-s.r.width/2-1.7)<.002);
+   assert.ok(Math.abs(E.projection(s.r,s.x,s.y).side*s.dir-(s.shoulderOffset??s.r.width/2+1.7))<.002);assert.ok(s.shoulderOffset>=s.r.width/2+1.69);
   }
   for(const [delta,face] of [[0,"front"],[Math.PI/2,"edge"],[Math.PI,"back"],[-Math.PI/2,"edge"]]){
    const yaw=a+delta,v=E.orientedPoint(s.x,s.y,yaw,-25,0),cam=E.cameraView(v.x,v.y,yaw,390,510,4.5),board=E.signBoardView(s,cam,yaw,true);
@@ -1527,3 +1527,40 @@ console.log("PASS: bus late curve entry after stop, continuous actual traffic mo
  assert.ok(html.includes("padding-bottom:max(14px,calc(env(safe-area-inset-bottom,0px) + 6px))"));
 }
 console.log("PASS: five stopped-traffic scenarios at reported road 502 junction and mobile control clearance.");
+
+// Global junction drawing audit: every authored road, every non-tram sign,
+// every roundabout from a nearby real start and the actual map selection.
+{
+ let clipped=0;
+ for(const r of E.roads){
+  const range=E.roadMarkingRange(r);
+  assert.ok(Number.isFinite(range.start)&&Number.isFinite(range.end)&&range.start>=0&&range.start<=r.len+1e-8&&range.end>=-1e-8&&range.end<=r.len+1e-8,"valid marking bounds "+r.id);
+  if(r.feature.roundabout||range.end<=range.start+.2)continue;
+  if(range.start>6||r.len-range.end>6)clipped++;
+  for(const [node,u] of [[r.A,range.start],[r.B,range.end]])for(const o of node.edges){
+   if(o===r)continue;
+   const a=E.direct(r,r.A===node?1:-1),b=E.direct(o,o.A===node?1:-1);
+   if(Math.cos(a.a-b.a)<-.985)continue;
+   for(const offset of [-r.width*.48,0,r.width*.48]){
+    const p=E.lane(r,1,u,offset),d=E.projection(o,p.x,p.y);
+    assert.ok(d.t<-.25||d.t>o.len+.25||Math.abs(d.side)>=o.width/2+.20,"marking overlap "+r.id+" / "+o.id);
+   }
+  }
+ }
+ assert.ok(clipped>100,"acute/large junctions need adaptive clipping");
+ for(const sign of E.signs.filter(s=>!s.visualOnly)){
+  assert.ok(!E.roadsNear(sign.x,sign.y,20).some(r=>r!==sign.r&&E.projection(r,sign.x,sign.y).dist<r.width/2+.45),"sign on adjacent carriageway "+sign.r.id+" "+sign.code);
+ }
+ const t=E.fresh(B),loc=E.locate(t.x,t.y,t.a);
+ for(const q of E.roundabouts){
+  const name="Rondo "+E.towns[q.id].name,geometry=E.roundaboutGeometry(q);
+  assert.ok(geometry.inner>0&&geometry.inner<q.r&&geometry.outer>q.r);
+  const roads=E.roads.filter(r=>r.name===name);
+  assert.ok(roads.length>=16&&roads.every(r=>r.oneway&&r.feature.roundabout));
+  const start=E.locate(E.towns[q.id].x+2.25,E.towns[q.id].y+450,-Math.PI/2)||loc;
+  const target=E.gpsRoadTarget(name,start,B),route=target&&E.gpsPlan(start,target,B);
+  assert.ok(target&&route&&E.roads[target.road].name===name&&route.meters>0,"reachable "+name);
+ }
+ assert.ok(html.includes('rings.label="Ronda"')&&html.includes('E.approachStopDistance(r,dir)'));
+}
+console.log("PASS: all road marking bounds, all roadside signs, and all 12 reachable roundabouts.");

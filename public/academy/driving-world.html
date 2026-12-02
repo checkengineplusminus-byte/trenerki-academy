@@ -256,7 +256,10 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   const group=document.createElement("optgroup");group.label="Obwodnice i szybkie drogi";
   const names=["A1 · autostrada treningowa","A2 · autostrada centralna","S7 · droga ekspresowa","S8 · droga ekspresowa zachodnia",...E.bypasses.slice().sort((a,b)=>Math.hypot(a.x-g.x,a.y-g.y)-Math.hypot(b.x-g.x,b.y-g.y)).map(b=>b.name)];
   for(const name of names){const o=document.createElement("option");o.value="road:"+name;o.textContent=name;group.append(o);}select.append(group);
-  select.value=current==null?(gpsDestination&&names.includes(gpsDestination.label)?"road:"+gpsDestination.label:""):String(current);
+  const rings=document.createElement("optgroup");rings.label="Ronda";
+  const ringNames=E.roundabouts.slice().sort((a,b)=>Math.hypot(a.x-g.x,a.y-g.y)-Math.hypot(b.x-g.x,b.y-g.y)).map(q=>"Rondo "+E.towns[q.id].name);
+  for(const name of ringNames){const o=document.createElement("option");o.value="road:"+name;o.textContent=name;rings.append(o);}select.append(rings);
+  select.value=current==null?(gpsDestination&&[...names,...ringNames].includes(gpsDestination.label)?"road:"+gpsDestination.label:""):String(current);
  }
  $("map-place").onchange=()=>{const value=$("map-place").value;if(value==="")return;const t=value.startsWith("road:")?E.gpsRoadTarget(value.slice(5),E.locate(g.x,g.y,g.a),g.index):E.gpsSiteTarget(Number(value),g.index);if(t){gpsSet(t);drawOverview();}else $("gps-feedback").textContent="Brak dostępnej trasy dla wybranego pojazdu.";};
  function setOverview(open){if(open&&(E.accidentActive(g)||E.policeHold(g)||g.done||!$("settings-panel").hidden||!$("mission-panel").hidden))return;overviewOpen=open;$("overview").hidden=!open;$("map-toggle").setAttribute("aria-pressed",String(open));mapAt=-Infinity;if(open){pause();mapPlaces();drawOverview();}}
@@ -281,7 +284,8 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   }
   C.font="10px system-ui";C.textAlign="center";C.textBaseline="bottom";
   for(const t of E.towns){if(!inside(t.x,t.y))continue;const p=P(t.x,t.y);C.fillStyle="#e1e7da";C.beginPath();C.arc(...p,2.5,0,Math.PI*2);C.fill();C.fillText(t.name,p[0],p[1]-4);}
-  C.font="9px system-ui";for(const v of E.villages){if(!inside(v.x,v.y))continue;const p=P(v.x,v.y);C.fillStyle="#b9ce9b";C.fillRect(p[0]-1.5,p[1]-1.5,3,3);C.fillText(v.name,p[0],p[1]-3);}
+  if(mapZoom>=2)for(const q of E.roundabouts){if(!inside(q.x,q.y))continue;const [x,y]=P(q.x,q.y);C.strokeStyle="#93e5fa";C.lineWidth=1.4;C.beginPath();C.arc(x,y,5,0,Math.PI*2);C.stroke();C.fillStyle="#d5f7ff";if(mapZoom>=3)C.fillText("Rondo",x,y-7);}
+   C.font="9px system-ui";for(const v of E.villages){if(!inside(v.x,v.y))continue;const p=P(v.x,v.y);C.fillStyle="#b9ce9b";C.fillRect(p[0]-1.5,p[1]-1.5,3,3);C.fillText(v.name,p[0],p[1]-3);}
   if(mapZoom>=3)for(const stop of E.busStopsNear(m.cx,m.cy,Math.max(m.right-m.left,m.bottom-m.top)/2+30)){if(!inside(stop.x,stop.y))continue;const p=P(stop.x,stop.y);C.fillStyle="#9bbfee";C.fillRect(p[0]-2,p[1]-2,4,4);}
   for(const st of E.stations){if(!inside(st.x,st.y))continue;const p=P(st.x,st.y);C.fillStyle="#80e2b5";C.beginPath();C.arc(...p,mapZoom>=2?4:2.5,0,Math.PI*2);C.fill();}
   for(const s of E.urbanSites){if(mapZoom<2&&!["airport","beach"].includes(s.kind))continue;if(!inside(s.targetX,s.targetY))continue;const p=P(s.targetX,s.targetY);C.fillStyle=s.color;C.fillRect(p[0]-5,p[1]-5,10,10);C.strokeStyle="#e4ebeb";C.lineWidth=.8;C.strokeRect(p[0]-5,p[1]-5,10,10);C.font="bold 7px system-ui";C.fillStyle="#112a32";C.textBaseline="middle";C.fillText(s.icon,p[0],p[1]);if(mapZoom>=4||s.kind==="airport"){C.font="9px system-ui";C.fillStyle="#e2eef0";C.textBaseline="bottom";C.fillText(s.short,p[0],p[1]-7);}}
@@ -575,7 +579,17 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   for(const lake of E.lakes){if(Math.abs(lake.x-camera.x)>lake.rx+sight||Math.abs(lake.y-camera.y)>lake.ry+sight)continue;if(oblique)continue;const p=P(lake.x,lake.y);ctx.fillStyle="#76a6be";ctx.beginPath();ctx.ellipse(p[0],p[1],lake.rx*z,lake.ry*z,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#96bfae";ctx.lineWidth=Math.max(2,2*z);ctx.stroke();}
   // Water crossings have a distinct deck and railings, while the graph remains continuous.
   for(const r of span)for(const b of r.waterCrossings||[]){if(!visible(b.x,b.y,Math.max(30,b.end-b.start)))continue;const p=E.lane(r,1,b.start,0),q=E.lane(r,1,b.end,0);line(p.x,p.y,q.x,q.y,"#9cabb0",r.width+4);}
-  ctx.lineCap="round";for(const r of span)pathRoad(r,r.urban?"#c5cbc2":"#b3b9a6",r.width+(r.urban?3.6:1.4));const wetShade=Math.round(weather.wet*8)/8;for(const r of span)pathRoad(r,shade("#48525b",1-wetShade*.23),r.width);
+  const roadNodes=[...new Set(span.flatMap(r=>[r.A,r.B]))].filter(n=>n.edges.length>1&&!n.edges.every(r=>r.feature.roundabout)&&visible(n.x,n.y,16));
+   const visibleRings=E.roundabouts.filter(q=>visible(q.x,q.y,q.r+8));
+   const disc=(x,y,r,color,steps=20)=>polygon(Array.from({length:steps},(_,i)=>P(x+r*Math.cos(i*2*Math.PI/steps),y+r*Math.sin(i*2*Math.PI/steps))),color);
+   ctx.lineCap="round";
+   for(const r of span)pathRoad(r,r.urban?"#c5cbc2":"#b3b9a6",r.width+(r.urban?3.6:1.4));
+   for(const n of roadNodes){const urban=n.edges.some(r=>r.urban);disc(n.x,n.y,Math.max(...n.edges.map(r=>r.width/2))+(urban?1.8:.7),urban?"#c5cbc2":"#b3b9a6");}
+   for(const q of visibleRings)disc(q.x,q.y,E.roundaboutGeometry(q).outer+1.4,"#c5cbc2",48);
+   const wetShade=Math.round(weather.wet*8)/8,asphalt=shade("#48525b",1-wetShade*.23);
+   for(const r of span)pathRoad(r,asphalt,r.width);
+   for(const n of roadNodes)disc(n.x,n.y,Math.max(...n.edges.map(r=>r.width/2)),asphalt);
+   for(const q of visibleRings)disc(q.x,q.y,E.roundaboutGeometry(q).outer,asphalt,48);
   for(const r of span)for(const b of r.waterCrossings||[]){if(!visible(b.x,b.y,Math.max(30,b.end-b.start)))continue;for(const side of [-1,1]){const p=E.lane(r,1,b.start,side*(r.width/2+.8)),q=E.lane(r,1,b.end,side*(r.width/2+.8));line(p.x,p.y,q.x,q.y,"#d6dcd8",.45);if(oblique){ctx.strokeStyle="#a5b4b6";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(...P(p.x,p.y,1.1));ctx.lineTo(...P(q.x,q.y,1.1));ctx.stroke();}}}
   // Highlight only the legal route lane in the visible area; markings are drawn over it.
   if(gpsRoute&&gpsGuide&&!gpsArrived){
@@ -622,24 +636,36 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   // Lane lines: two opposing lanes on ordinary roads, two same-direction lanes on the motorway.
   ctx.lineCap="butt";
   for(const r of span){
-   const trim=r.station||r.feature.roundabout?0:Math.min(6,r.len*.22),a={x:r.A.x+r.dx*trim,y:r.A.y+r.dy*trim},b={x:r.B.x-r.dx*trim,y:r.B.y-r.dy*trim};
-   for(const side of [-1,1])line(a.x-r.dy*(r.width/2-.18)*side,a.y+r.dx*(r.width/2-.18)*side,b.x-r.dy*(r.width/2-.18)*side,b.y+r.dx*(r.width/2-.18)*side,"#c7cbd0",.10);
-   if(!r.station&&!r.ramp&&!r.feature.roundabout&&!r.feature.localOneWay&&!r.feature.siteAisle){
-    if(r.crest){
-     const {start,end}=r.crest,mark=(u,v,offset,dash)=>{const p=E.lane(r,1,u,offset),q=E.lane(r,1,v,offset);line(p.x,p.y,q.x,q.y,"#f0eee5",.13,dash);};
-     mark(trim,start,0,[3,5]);mark(end,r.len-trim,0,[3,5]);
-     mark(start,end,-.12,[]);mark(start,end,.12,[]);
-    }else line(a.x,a.y,b.x,b.y,"#f0eee5",.13,r.motorway||r.expressway?[4,8]:[3,5]);
+   // End longitudinal markings outside the shared junction surface.
+   const range=E.roadMarkingRange(r),a=E.lane(r,1,range.start,0),b=E.lane(r,1,range.end,0);
+   if(range.end>range.start+.2&&!r.feature.roundabout){
+    for(const side of [-1,1])line(a.x-r.dy*(r.width/2-.18)*side,a.y+r.dx*(r.width/2-.18)*side,b.x-r.dy*(r.width/2-.18)*side,b.y+r.dx*(r.width/2-.18)*side,"#c7cbd0",.10);
+    if(!r.station&&!r.ramp&&!r.feature.localOneWay&&!r.feature.siteAisle){
+     if(r.crest){
+      const {start,end}=r.crest,mark=(u,v,offset,dash)=>{u=Math.max(u,range.start);v=Math.min(v,range.end);if(v<=u)return;const p=E.lane(r,1,u,offset),q=E.lane(r,1,v,offset);line(p.x,p.y,q.x,q.y,"#f0eee5",.13,dash);};
+      mark(range.start,start,0,[3,5]);mark(end,range.end,0,[3,5]);
+      mark(start,end,-.12,[]);mark(start,end,.12,[]);
+     }else line(a.x,a.y,b.x,b.y,"#f0eee5",.13,r.motorway||r.expressway?[4,8]:[3,5]);
+    }
    }
-   if(!r.station&&!r.ramp&&r.len>20){
-    for(const dir of r.oneway?[1]:[1,-1]){const d=E.direct(r,dir),rule=E.rule(r,dir);if(rule==="light"||rule==="stop"||rule==="yield"){const p=E.lane(r,dir,r.len-6,0),sign=dir;line(p.x,p.y,p.x-r.dy*(r.width*.47)*sign,p.y+r.dx*(r.width*.47)*sign,"#f5f4e9",.25);}}
+   if(!r.station&&!r.ramp&&!r.feature.roundabout&&r.len>20){
+    for(const dir of r.oneway?[1]:[1,-1]){
+     const kind=E.rule(r,dir);if(!["light","stop","yield"].includes(kind))continue;
+     const at=r.len-E.approachStopDistance(r,dir);if(at<1)continue;
+     const low=r.oneway?-r.width/2+.22:.1,high=r.width/2-.2;
+     const point=(forward,lateral)=>{const p=E.lane(r,dir,at+forward,lateral);return P(p.x,p.y);};
+     // §89: P-12 (STOP), P-13 (yield), P-14 (signal).
+     if(kind==="stop"){const p=E.lane(r,dir,at,low),q=E.lane(r,dir,at,high);line(p.x,p.y,q.x,q.y,"#f5f4e9",.30);}
+     else if(kind==="yield"){for(let off=low+.28;off+.28<=high;off+=.78)polygon([point(0,off-.28),point(0,off+.28),point(-.65,off)],"#f5f4e9");}
+     else{for(let off=low;off+.48<=high;off+=.80)polygon([point(0,off),point(0,off+.48),point(-.28,off+.48),point(-.28,off)],"#f5f4e9");}
+    }
    }
   }
   for(const c of E.nearby(camera,sight)){if(!visible(c.x,c.y))continue;const r=c.r;for(let j=-3;j<=3;j++){const off=j*r.width/7.7;line(c.x-r.dy*off-r.dx*1.25,c.y+r.dx*off-r.dy*1.25,c.x-r.dy*off+r.dx*1.25,c.y+r.dx*off+r.dy*1.25,"#f4f4ed",.36);}}
   for(const s of siteView)for(const p of s.spaces){if(!visible(p.x+p.w/2,p.y+p.h/2,5))continue;line(p.x,p.y,p.x,p.y+p.h,"#f1f0df",.11);line(p.x+p.w,p.y,p.x+p.w,p.y+p.h,"#f1f0df",.11);const back=Math.abs(p.y-s.targetY)>Math.abs(p.y+p.h-s.targetY)?p.y:p.y+p.h;line(p.x,back,p.x+p.w,back,"#f1f0df",.11);}
   for(const r of span){if(!r.feature.urbanConnector||r.len<18)continue;const u=Math.min(r.len-8,r.len*.5),p=E.lane(r,1,u,0),back=E.lane(r,1,u-3,0),left=E.lane(r,1,u-1.5,-.8),right=E.lane(r,1,u-1.5,.8);if(!visible(p.x,p.y,5))continue;line(back.x,back.y,p.x,p.y,"#eeeade",.18);line(left.x,left.y,p.x,p.y,"#eeeade",.18);line(right.x,right.y,p.x,p.y,"#eeeade",.18);}
   // Draw actual road context rather than sign code labels.
-  for(const q of E.roundabouts){if(!visible(q.x,q.y,q.r+5))continue;if(oblique){polygon(Array.from({length:32},(_,i)=>P(q.x+(q.r-3)*Math.cos(i*Math.PI/16),q.y+(q.r-3)*Math.sin(i*Math.PI/16))),"#9db48c");add(q.x,q.y,()=>tree(q.x,q.y,2.8,true));continue;}const [x,y]=P(q.x,q.y);ctx.fillStyle="#9db48c";ctx.beginPath();ctx.arc(x,y,(q.r-3)*z,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#d3d6c9";ctx.lineWidth=.32*z;ctx.stroke();const p=P(q.x-2,q.y-2);ctx.fillStyle="#577d51";ctx.beginPath();ctx.arc(p[0],p[1],2.8*z,0,Math.PI*2);ctx.fill();}
+   for(const q of visibleRings){const {inner}=E.roundaboutGeometry(q);disc(q.x,q.y,inner,"#d3d6c9",48);disc(q.x,q.y,Math.max(1,inner-.42),"#9db48c",48);if(oblique)add(q.x,q.y,()=>tree(q.x,q.y,2.8,true));else disc(q.x,q.y,2.8,"#577d51");}
   for(const p of E.parkingAreas){if(!visible(p.x,p.y,22))continue;box(p.x-13,p.y-11,26,20,"#626c72");for(let i=-3;i<=3;i++){line(p.x+i*3.3,p.y-9,p.x+i*3.3,p.y-3,"#f4f1dd",.12);line(p.x+i*3.3,p.y+2,p.x+i*3.3,p.y+7,"#f4f1dd",.12);}}
   for(const r of span.filter(r=>r.feature.works)){const cx=(r.A.x+r.B.x)/2,cy=(r.A.y+r.B.y)/2;if(!visible(cx,cy,10))continue;for(const at of [4,r.len-4]){if(at<=0||at>=r.len)continue;const p=E.lane(r,1,at,0);line(p.x-r.dy*2.9,p.y+r.dx*2.9,p.x+r.dy*2.9,p.y-r.dx*2.9,"#f2f1e8",.6);for(const o of [-2,-.6,.8,2.2]){const a=P(p.x-r.dy*o,p.y+r.dx*o);ctx.fillStyle="#d95042";ctx.fillRect(a[0]-z*.35,a[1]-z*.35,z*.7,z*.7);}}}
   for(const r of span){if(!(r.feature.bridge||r.feature.underpass||r.feature.narrow))continue;
