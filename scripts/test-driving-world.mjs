@@ -1728,3 +1728,52 @@ console.log("PASS: gentle straight-line stability both directions, no teleport, 
  E.step=original;E.signal=originalSignal;nav.maxTouchPoints=savedNav;
 }
 console.log("PASS: independent native touches, duplicate pointer rejection and steering/signals while holding gas.");
+
+// Reported regression: the first press while accelerating, including a
+// multi-target TouchEvent and a pointer-only event in a touch-capable browser.
+{
+ const savedNav=nav.maxTouchPoints;nav.maxTouchPoints=5;
+ const samples=[],signals=[],original=E.step,originalSignal=E.signal;
+ E.step=(g,k,dt,...rest)=>{const a=g.a;const result=original(g,k,dt,...rest);samples.push({k:{...k},yaw:E.ang(g.a-a),v:g.v});return result;};
+ E.signal=(g,d)=>{signals.push(d);return originalSignal(g,d);};
+ startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
+ messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-restore",mode:"journey",snapshot:null}});
+ const sl=controls.find(b=>b.dataset.signal==="-1"),sr=controls.find(b=>b.dataset.signal==="1");
+ const evt=(touches,target)=>({target,changedTouches:touches,preventDefault(){}});
+ const finger=(identifier,target)=>({identifier,target});
+ nextFrame(100);
+ const both=evt([finger(501,gas),finger(502,right)],gas);
+ documentHandlers.touchstart(both);gas.handlers.touchstart(both);
+ nextFrame(150);
+ assert.ok(samples[0]?.k.gas&&samples[0]?.k.right&&samples[0]?.k.touchSteerStart,"first simultaneous touch reaches first step");
+ documentHandlers.touchend(evt([finger(502,right)],right));nextFrame(200);nextFrame(250);
+ assert.ok(samples.some(x=>x.k.gas&&x.k.right&&x.yaw>0),"first press actually turns car");
+ samples.length=0;
+ pointer(left,"pointerdown",602);pointer(sl,"pointerdown",603);
+ const paired=evt([finger(503,left),finger(504,sl)],left);
+ documentHandlers.touchstart(paired);left.handlers.touchstart(paired);
+ pointer(left,"lostpointercapture",602);documentHandlers.pointercancel({pointerId:603});
+ nextFrame(300);
+ assert.ok(samples[0]?.k.gas&&samples[0]?.k.left&&samples[0]?.k.touchSteerStart,"first left touch with held gas");
+ assert.equal(signals.length,1);assert.equal(signals[0],-1);
+ documentHandlers.touchend(evt([finger(503,left),finger(504,sl)],left));
+ nextFrame(350);nextFrame(400);samples.length=0;
+ pointer(right,"pointerdown",604);pointer(sr,"pointerdown",605);
+ nextFrame(450);
+ assert.ok(samples[0]?.k.gas&&samples[0]?.k.right&&samples[0]?.k.touchSteerStart);
+ assert.equal(signals.length,2);assert.equal(signals[1],1);
+ pointer(right,"pointerup",604);pointer(sr,"pointerup",605);nextFrame(500);nextFrame(550);
+ documentHandlers.touchend(evt([finger(501,gas)],gas));samples.length=0;nextFrame(600);
+ assert.ok(samples.length&&samples.every(x=>!x.k.gas&&!x.k.right&&!x.k.left),"release leaves no stuck controls");
+ E.step=original;E.signal=originalSignal;nav.maxTouchPoints=savedNav;
+}
+{
+ const r=E.roads.find(r=>!r.oneway&&r.len>1200&&!r.feature.closed&&!r.feature.parking&&!r.ramp&&!r.station&&r.width>=9);
+ for(const dir of [1,-1])for(const turn of [-1,1]){
+  const q=E.direct(r,dir),g=E.fresh(B);Object.assign(g,E.lane(r,dir,300));g.a=q.a;g.v=50/3.6;
+  for(let i=0;i<5;i++)E.step(g,{gas:true,[turn===1?"right":"left"]:true,touchSteerStart:i===0},.025,false);
+  assert.ok(E.ang(g.a-q.a)*turn>.020,"single 125 ms touch makes a perceptible correction at 50 km/h");
+  assert.ok(Math.abs(E.ang(g.a-q.a))<.09,"bounded correction");
+ }
+}
+console.log("PASS: first simultaneous touch, independent targets, pointer fallback, native dedup and measurable first steering pulse.");

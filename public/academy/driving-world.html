@@ -157,7 +157,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
- let steerTap=null,driveTap=null;const brakeTaps=new Map(),contacts=new Map();
+ let steerTap=null,driveTap=null;const brakeTaps=new Map(),contacts=new Map(),fingerSources=new Map(),fingers=new Set();
  let g=E.fresh(),running=false,ready=!embedded,restored=false,shared=false,sharing=false,zoom=1,last=0,carry=0,w=1,h=1,dpr=1,mode=matchMedia("(pointer:fine)").matches?"keyboard":"touch",saveAt=0,lastMessage="";
  let sunlight=E.daylight(),weather=E.weatherAt(),lightAt=0,oblique=true,cameraState=null,passed=[],lastSignLoc=null,signAt=-Infinity,signAhead=[];
  let soundOn=true,audio=null,siren=null,sirenGain=null,renderFailed=false;
@@ -327,7 +327,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  }
  syncCategory(E.defaultVehicle);
  function status(t){if(t!==lastMessage){$("status").textContent=t;lastMessage=t;}}
- function clearHeld(){carry=0;held.clear();contacts.clear();steerTap=null;driveTap=null;brakeTaps.clear();g.handbrake=false;g.braking=false;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;g.gasRepress=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
+ function clearHeld(){carry=0;held.clear();contacts.clear();fingerSources.clear();fingers.clear();steerTap=null;driveTap=null;brakeTaps.clear();g.handbrake=false;g.braking=false;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;g.gasRepress=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
  function setControls(disabled){for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.disabled=disabled;}
  function pause(){running=false;g.v=0;clearInterpolation();clearHeld();silence();if(!g.done)status("Naciśnij gaz, aby wznowić.");save();}
  let missionNavRetry=-Infinity,lastMissionResult="";
@@ -361,7 +361,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  const suppressSelection=e=>{if(!["INPUT","TEXTAREA"].includes(e.target?.tagName))e.preventDefault();};
  for(const type of ["selectstart","contextmenu","dragstart"])document.addEventListener(type,suppressSelection);
  function clearSelection(){if(!["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName))window.getSelection?.()?.removeAllRanges();}
- document.addEventListener("selectionchange",clearSelection);document.addEventListener("touchstart",clearSelection,{capture:true,passive:true});document.addEventListener("touchend",clearSelection,{capture:true,passive:true});
+ document.addEventListener("selectionchange",clearSelection);
  $("mission-select").onchange=missionTask;
  $("missions-toggle").onclick=()=>{if(!ready||E.accidentActive(g)||E.policeHold(g)||overviewOpen||!$("settings-panel").hidden||!$("mission-panel").hidden)return;pause();missionMenu();};
  $("mission-close").onclick=()=>{if(!E.missionQuestion(g))$("mission-panel").hidden=true;};
@@ -933,7 +933,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   // Gas starts/resumes the journey. Other held controls are independent and may be pressed first.
   if(k==="gas"||k==="reverse"){if(!begin())return false;
    if(!held.has(id)){driveTap={key:k,id};if(k==="gas"&&!Array.from(held.values()).includes("gas")&&g.gasReady)g.gasRepress=true;else if(k==="reverse")g.gasRepress=false;}
-  }if((k==="left"||k==="right")&&!held.has(id))steerTap={key:k,id,remaining:3};if((k==="brake"||k==="handbrake")&&!held.has(id))brakeTaps.set(id,k);held.set(id,k);return true;
+  }if((k==="left"||k==="right")&&!held.has(id))steerTap={key:k,id,remaining:id.startsWith("t")?5:3,native:id.startsWith("t"),first:true};if((k==="brake"||k==="handbrake")&&!held.has(id))brakeTaps.set(id,k);held.set(id,k);return true;
  }
  document.addEventListener("keydown",e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName))return;
@@ -953,6 +953,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  // contacts must not cancel manual mode.
  function releaseHeld(id){
   const wasGas=held.get(id)==="gas";held.delete(id);
+  if(wasGas&&!driveTap&&steerTap?.native&&!held.has(steerTap.id)&&![...held.values()].includes("gas"))steerTap=null;
   if(wasGas&&g.gasManual&&![...held.values()].includes("gas")){
    g.gasManual=false;g.gasReady=false;g.gasRepress=false;
   }
@@ -961,30 +962,69 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  // Central contact ownership keeps releases outside the button, capture
  // failures and modal cancellation from leaving a pedal or steering held.
  function releaseContact(id,cancel=false){const b=contacts.get(id);contacts.delete(id);releaseHeld(id);if(cancel&&b){if(steerTap?.id===id)steerTap=null;if(driveTap?.id===id){if(driveTap.key==='gas')g.gasRepress=false;driveTap=null;}brakeTaps.delete(id);}if(b&&![...contacts.values()].includes(b))b.classList.remove("pressed");}
- document.addEventListener("pointerup",e=>releaseContact("p"+e.pointerId),true);
- document.addEventListener("pointercancel",e=>releaseContact("p"+e.pointerId,true),true);
- document.addEventListener("touchend",e=>{for(const t of e.changedTouches||[])releaseContact("t"+t.identifier);},true);
- document.addEventListener("touchcancel",e=>{for(const t of e.changedTouches||[])releaseContact("t"+t.identifier,true);},true);
- // On touch-capable devices, own fingers by native Touch identifier rather
- // than relying on Safari's pointer capture across a multitouch gesture.
- // Mouse/pen still use PointerEvents; never dispatch both for one finger.
+ // A finger can appear in both event streams. Pair its two identifiers
+ // by target/position; process the first event immediately, exactly once.
+ // Native touch end owns paired contacts, not pointer capture loss.
  const nativeTouch=Number(navigator.maxTouchPoints||0)>0||"ontouchstart" in window||typeof window.PointerEvent!=="function";
- document.querySelectorAll("[data-key],[data-signal]").forEach(b=>{
+ const controlButtons=new Set(document.querySelectorAll("[data-key],[data-signal]"));
+ function controlFor(target){for(let el=target;el;el=el.parentElement)if(controlButtons.has(el))return el;return null;}
+ function pressControl(b,id){
+  if(contacts.has(id))return true;
   const k=b.dataset.key||(b.dataset.signal==="-1"?"sl":"sr");
-  const down=id=>{if(contacts.has(id)||!input(k,id,"touch"))return;contacts.set(id,b);b.classList.add("pressed");};
+  if(!input(k,id,"touch"))return false;
+  contacts.set(id,b);b.classList.add("pressed");return true;
+ }
+ function fingerDown(b,source,token,point){
+  const key=source+token;if(fingerSources.has(key))return true;
+  const now=nowMs(),other=source==="p"?"t":"p",x=point.clientX,y=point.clientY;
+  let f=[...fingers].reverse().find(f=>f.b===b&&f[source]===null&&f[other]!==null&&now-f.at<180&&
+   (!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(f.x)||!Number.isFinite(f.y)||Math.hypot(x-f.x,y-f.y)<28));
+  if(!f){const id="t"+key;if(!pressControl(b,id))return false;f={id,b,p:null,t:null,at:now,x,y};fingers.add(f);}
+  f[source]=token;fingerSources.set(key,f);return true;
+ }
+ function fingerUp(source,token,cancel=false){
+  const f=fingerSources.get(source+token);if(!f)return false;
+  if(source==="p"&&f.t!==null)return true;
+  if(f.p!==null)fingerSources.delete("p"+f.p);
+  if(f.t!==null)fingerSources.delete("t"+f.t);
+  fingers.delete(f);releaseContact(f.id,cancel);return true;
+ }
+ function touchDown(e,fallback=null){
+  let owned=false;
+  // A changedTouches batch can refer to different buttons. The individual
+  // Touch.target is authoritative, not the event's first/outer target.
+  for(const t of e.changedTouches||[]){
+   const b=t.target?controlFor(t.target):controlFor(e.target)||fallback;
+   if(b&&fingerDown(b,"t",t.identifier,t))owned=true;
+  }
+  if(owned){e.preventDefault();clearSelection();}
+ }
+ function pointerEnd(e,cancel=false){if(!fingerUp("p",e.pointerId,cancel))releaseContact("p"+e.pointerId,cancel);}
+ function touchEnd(e,cancel=false){for(const t of e.changedTouches||[])fingerUp("t",t.identifier,cancel);}
+ document.addEventListener("pointerup",e=>pointerEnd(e),true);
+ document.addEventListener("pointercancel",e=>pointerEnd(e,true),true);
+ document.addEventListener("touchend",e=>touchEnd(e),true);
+ document.addEventListener("touchcancel",e=>touchEnd(e,true),true);
+ if(nativeTouch)document.addEventListener("touchstart",e=>touchDown(e),{capture:true,passive:false});
+ for(const b of controlButtons){
   if(nativeTouch){
-   b.addEventListener("touchstart",e=>{e.preventDefault();for(const t of e.changedTouches||[])down("t"+t.identifier);},{passive:false});
+   b.addEventListener("touchstart",e=>touchDown(e,b),{passive:false});
    b.addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
-   for(const type of ["touchend","touchcancel"])b.addEventListener(type,e=>{e.preventDefault();for(const t of e.changedTouches||[])releaseContact("t"+t.identifier,type==="touchcancel");},{passive:false});
+   for(const type of ["touchend","touchcancel"])b.addEventListener(type,e=>{e.preventDefault();touchEnd(e,type==="touchcancel");},{passive:false});
   }
   if(typeof window.PointerEvent==="function"){
-   b.addEventListener("pointerdown",e=>{if(nativeTouch&&e.pointerType==="touch")return;e.preventDefault();if(e.pointerType==="mouse"&&e.button!==0)return;down("p"+e.pointerId);if(contacts.has("p"+e.pointerId))try{b.setPointerCapture(e.pointerId);}catch{}});
-   for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>releaseContact("p"+e.pointerId,type!=="pointerup"));
+   b.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    e.preventDefault();
+    const accepted=nativeTouch&&e.pointerType==="touch"?fingerDown(b,"p",e.pointerId,e):pressControl(b,"p"+e.pointerId);
+    if(accepted)try{b.setPointerCapture(e.pointerId);}catch{}
+   });
+   for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>pointerEnd(e,type!=="pointerup"));
   }else{
-   b.addEventListener("mousedown",e=>{e.preventDefault();if(e.button===0)down("mouse");});
+   b.addEventListener("mousedown",e=>{e.preventDefault();if(e.button===0)pressControl(b,"mouse");});
    window.addEventListener("mouseup",()=>releaseContact("mouse"));
   }
- });
+ }
  $("restart").onclick=()=>reset();$("endnew").onclick=()=>reset();$("vehicle").onchange=()=>{$("vehicle").blur();reset();};$("category").onchange=()=>{$("category").blur();const i=E.R.vehicles.findIndex(v=>v.cat===$("category").value);if(i<0||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}syncCategory(i);reset();};$("zoom").onclick=()=>{zoom=(zoom+1)%3;$("zoom").textContent="Zoom "+(zoom+1)+"/3";save();};
  $("map-fuel").onclick=gpsFuel;$("map-cancel").onclick=()=>{gpsClear();drawOverview();};$("map-go").onclick=()=>{if(gpsRoute)setOverview(false);};
  $("map-toggle").onclick=()=>setOverview(!overviewOpen);$("map-close").onclick=()=>setOverview(false);$("map-minus").onclick=()=>{mapZoom=Math.max(0,mapZoom-1);mapAt=-Infinity;drawOverview();};$("map-plus").onclick=()=>{mapZoom=Math.min(zoomLevels.length-1,mapZoom+1);mapAt=-Infinity;drawOverview();};$("map-local").onclick=()=>{mapZoom=zoomLevels.length-1;mapAt=-Infinity;drawOverview();};
@@ -1034,7 +1074,14 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
    // its short three-step impulse; a sampled held input is never replayed.
    // Integer step count avoids floating-point threshold skips at 40/60/120 Hz.
    const steps=Math.min(8,Math.floor((carry+1e-9)/.025));
-   for(let i=0;i<steps;i++){const keys={...heldKeys};if(driveTap){delete keys.gas;delete keys.reverse;keys[driveTap.key]=true;driveTap=null;}for(const k of brakeTaps.values())keys[k]=true;brakeTaps.clear();if(steerTap){const axisHeld=keys.left||keys.right;delete keys.left;delete keys.right;keys[steerTap.key]=true;if(axisHeld||--steerTap.remaining<=0)steerTap=null;}if(i===steps-1)sampleBeforeStep();E.step(g,keys,.025);rememberSigns();carry=Math.max(0,carry-.025);if(g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"){running=false;clearInterpolation();clearHeld();save();break;}}
+   for(let i=0;i<steps;i++){const keys={...heldKeys};if(driveTap){delete keys.gas;delete keys.reverse;keys[driveTap.key]=true;driveTap=null;}for(const k of brakeTaps.values())keys[k]=true;brakeTaps.clear();if(steerTap){const tap=steerTap,axisHeld=keys.left||keys.right,opposite=axisHeld&&!keys[tap.key];delete keys.left;delete keys.right;keys[tap.key]=true;
+    if(tap.native&&tap.first)keys.touchSteerStart=true;
+    tap.first=false;
+    // Complete a brief native tap over 125 ms, including the case when
+    // one physics step sampled the finger before it was released.
+    // A new/opposite held direction always takes over immediately.
+    if((tap.native?opposite:axisHeld)||--tap.remaining<=0)steerTap=null;
+   }if(i===steps-1)sampleBeforeStep();E.step(g,keys,.025);rememberSigns();carry=Math.max(0,carry-.025);if(g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"){running=false;clearInterpolation();clearHeld();save();break;}}
    renderBlend=g.done?1:Math.min(1,Math.max(0,carry/.025));
    if(t-saveAt>10000){saveAt=t;save();}
   }else if(last){carry+=elapsed;const steps=Math.min(6,Math.floor((carry+1e-9)/.05));if(steps){steerTap=null;brakeTaps.clear();}for(let i=0;i<steps;i++){if(i===steps-1)sampleBeforeStep();E.advanceWorld(g,.05);carry=Math.max(0,carry-.05);}renderBlend=Math.min(1,Math.max(0,carry/.05));}

@@ -7,7 +7,7 @@ try{
   const context=await browser.newContext({viewport:{width,height},isMobile:width<500,hasTouch:width<900});
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.route('**/driving-frame-test',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;overflow:hidden}iframe{width:100%;height:100%;border:0}</style><script>addEventListener("message",e=>{if(e.origin===location.origin&&e.data?.type==="trenerki-driving-ready")e.source.postMessage({type:"trenerki-driving-restore",mode:"journey",snapshot:null},location.origin)})</script><iframe src="/academy/driving-world.html?account=1"></iframe>'}));
+  await page.route('**/driving-frame-test',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;overflow:hidden}iframe{width:100%;height:100%;border:0}</style><script>addEventListener("message",e=>{if(e.origin===location.origin&&e.data?.type==="trenerki-driving-ready")e.source.postMessage({type:"trenerki-driving-restore",mode:"journey",snapshot:null},location.origin);if(e.origin===location.origin&&e.data?.type==="trenerki-driving-save")window.lastDrivingSave=e.data.snapshot})</script><iframe src="/academy/driving-world.html?account=1"></iframe>'}));
   await page.goto(base+'/driving-frame-test');
   const f=page.frameLocator('iframe');
   await f.locator('#map-state').waitFor({state:'hidden',timeout:20000});
@@ -36,10 +36,15 @@ try{
   if(width<900){
    const gas=f.locator('[data-key="gas"]'),right=f.locator('[data-key="right"]');
    await gas.dispatchEvent('pointerdown',{pointerId:41,pointerType:'touch',button:0,bubbles:true});
+   await page.waitForFunction(()=>Number(document.querySelector('iframe').contentDocument.querySelector('#speed').textContent)>=8);
    await right.dispatchEvent('pointerdown',{pointerId:42,pointerType:'touch',button:0,bubbles:true});
-   await page.waitForTimeout(650);
+   await page.waitForTimeout(125);
    await right.dispatchEvent('pointerup',{pointerId:42,pointerType:'touch',bubbles:true});
    await gas.dispatchEvent('pointerup',{pointerId:41,pointerType:'touch',bubbles:true});
+   await page.evaluate(()=>{const f=document.querySelector('iframe');window.lastDrivingSave=null;f.contentWindow.postMessage({type:'trenerki-driving-save-now',mode:'journey'},location.origin);});
+   await page.waitForFunction(()=>window.lastDrivingSave?.game);
+   const changed=await page.evaluate(()=>window.lastDrivingSave.game.a);
+   assert.ok(Math.atan2(Math.sin(changed+Math.PI/2),Math.cos(changed+Math.PI/2))>.003,"first right touch must turn car in real iframe");
    const turn=await check();assert.ok(turn.colors>=8&&turn.clear&&turn.full&&turn.overlay,JSON.stringify(turn));
   }
   // Physical keyboard input in the real iframe, including concurrent keys.

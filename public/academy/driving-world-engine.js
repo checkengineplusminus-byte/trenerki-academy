@@ -1124,7 +1124,10 @@ function worldEngine(){
   g.gasHeld=gas&&!k.brake&&!k.handbrake;g.gasLimit=limit;g.gasRepress=false;
   if(Math.abs(g.v)<1e-8)g.v=0;
   // Progressive steering: avoid a full steering impulse on the first key sample.
-  const turn=(k.right?1:0)-(k.left?1:0),prev=clamp(Number.isFinite(g.steering)?g.steering:0,-1,1);
+  const turn=(k.right?1:0)-(k.left?1:0);let prev=clamp(Number.isFinite(g.steering)?g.steering:0,-1,1);
+  // The first finger press must be perceptible at road speed. Preserve the
+  // same yaw/traction cap and normal progressive keyboard/held steering.
+  if(turn&&k.touchSteerStart&&prev*turn<.38)prev=turn*.38;
   // More steering authority for low-speed manoeuvres; high-speed response is unchanged.
   const speed=Math.abs(g.v),slow=clamp((12-speed)/5,0,1),compact=!v.trailer&&["motorcar","quad","motorcycle","moped"].includes(v.type),boost=compact?slow:slow*.40;
   const rate=turn===0?9:turn*prev<0?7+3*boost:3.2+3.3*boost;
