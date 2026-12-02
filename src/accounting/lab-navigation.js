@@ -49,3 +49,10 @@ export function recommendedLabTab(topicNo){
  }
  return topicNo>=96&&topicNo<=99?'simulator':'report';
 }
+
+// A deep link must select the SAME owned workspace, never silently switch to a different company.
+export function selectOwnedWorkspace(workspaces,requested){
+ const list=Array.isArray(workspaces)?workspaces.filter(w=>typeof w?.id==='string'&&w.id):[];
+ if(requested===undefined||requested===null||requested==='')return list[0]?.id??null;
+ return typeof requested==='string'&&list.some(w=>w.id===requested)?requested:null;
+}
