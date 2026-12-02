@@ -113,7 +113,7 @@ export function inspectOtherSourceLedger(state,rawScenario){
    if(record?.doc_id===doc.id&&record.kind===doc.kind&&record.date===doc.date){
     if(attempt.length===0){
      if(record.mode==='no_entry'&&!record.journal_id&&safeNote(record.note)&&
-        !live.some(j=>claimsOtherDoc(j,doc.id))&&(!protectedMonth(scenario)||doc.id!=='D35'||supplierBalanceRecordMatches(scenario,state,record.reconciliation)))status='recorded_no_entry';
+        !live.some(j=>claimsOtherDoc(j,doc.id))&&(!protectedMonth(scenario)||doc.id!=='D35'||doc.kind!=='reconciliation'||supplierBalanceRecordMatches(scenario,state,record.reconciliation)))status='recorded_no_entry';
     }else if(record.mode==='journal'&&typeof record.journal_id==='string'&&exclusiveRecord(saved,doc.id,record.journal_id)){
      if(recordedJournal(state,scenario,doc,saved,live))status='recorded_journal';
     }
@@ -144,7 +144,7 @@ export function withOtherSourceRecord(state,rawScenario,docId,{note='',journalId
  if(!lines.length){
   if(journalId||competing.length||!safeNote(note))throw new Error('Dowód bez księgowania: wpisz własne uzasadnienie (20–300 znaków), bez danych rzeczywistych.');
   record={doc_id:doc.id,kind:doc.kind,date:doc.date,mode:'no_entry',note:note.trim()};
-  if(protectedMonth(scenario)&&doc.id==='D35'){
+  if(protectedMonth(scenario)&&doc.id==='D35'&&doc.kind==='reconciliation'){
    const evidence=supplierBalanceEvidence(scenario,state);
    if(!evidence)throw new Error('Najpierw uzgodnij fakturę materiałów D04 i zapłatę D19 z aktywnymi dekretami. Potwierdzenie salda nie jest kolejnym księgowaniem.');
    record.reconciliation=evidence;
