@@ -449,6 +449,70 @@ export function contractStageRecordMatches(rawScenario,state,docId,record){
  return !!proof&&!!record&&Object.keys(proof).every(key=>record[key]===proof[key]);
 }
 
+/** Independently verify the protected asset chain in the final month audit.
+ * The same invoice and three live source records must survive reload and
+ * reversals. Legacy invoice-backed D06 entries remain valid; if a journal
+ * belongs to an asset card, that card and its source must still exist.
+ */
+export function protectedAssetEvidence(rawScenario,state,docId){
+ const data=readScenario(rawScenario);
+ if(data.tax_model!=='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending'||!['D06','D28','D29'].includes(docId)||
+    !Array.isArray(state?.invoices)||!Array.isArray(state?.journals))return null;
+ const docs=Object.fromEntries(data.documents.filter(d=>['D06','D28','D29'].includes(d.id)&&d.kind==='asset').map(d=>[d.id,d]));
+ const source=state.scenario_other_sources_v1;
+ if(!docs.D06||!docs[docId]||source?.scenario_id!==data.id||!source.records||typeof source.records!=='object'||Array.isArray(source.records))return null;
+ const records=source.records,live=state.journals.filter(j=>j?.status==='posted'&&!j.reversal_of&&!state.journals.some(r=>r?.status==='posted'&&r.reversal_of===j.id));
+ const links=state.scenario_invoice_links_v1?.links||{};
+ const refs=['scenario_other_ref','scenario_invoice_ref','scenario_bank_ref','scenario_correction_ref'];
+ function get(id){
+  const d=docs[id],r=records[id];
+  if(!d||r?.doc_id!==id||r.kind!==d.kind||r.date!==d.date||r.mode!=='journal'||typeof r.journal_id!=='string'||!r.journal_id.trim()||
+     Object.values(records).filter(x=>x?.journal_id===r.journal_id).length!==1)return null;
+  const matches=live.filter(j=>j.id===r.journal_id);
+  if(matches.length!==1||state.journals.filter(j=>j?.id===r.journal_id).length!==1)return null;
+  const j=matches[0];
+  if(j.date!==d.date||!Array.isArray(j.lines)||!j.lines.length||
+     j.lines.some(l=>!l||typeof l.account!=='string'||!Number.isSafeInteger(l.debit)||!Number.isSafeInteger(l.credit)||l.debit<0||l.credit<0)||
+     refs.some(k=>j[k]&&(k!=='scenario_other_ref'||j[k].doc_id!==id||j[k].kind!==d.kind))||
+     live.some(x=>x!==j&&(x.source_id===id||refs.some(k=>x[k]?.doc_id===id))))return null;
+  if(!checkJournalAttempt(data,id,{lines:j.lines.map(l=>({account:l.account,debit_cents:l.debit,credit_cents:l.credit}))}).correct)return null;
+  return j;
+ }
+ const net=(j,a)=>j.lines.filter(l=>l.account===a).reduce((n,l)=>n+l.debit-l.credit,0);
+ const purchase=get('D06');
+ if(!purchase||purchase.source_type!=='invoice'||typeof purchase.source_id!=='string'||!purchase.source_id.trim()||
+    Object.values(links).includes(purchase.source_id)||live.filter(j=>j.source_id===purchase.source_id).length!==1)return null;
+ const invoices=state.invoices.filter(i=>i?.id===purchase.source_id);
+ if(invoices.length!==1||!validModelInvoice(invoices[0],{...docs.D06,kind:'purchase'}))return null;
+ const cost=docs.D06.amount_pln*100;
+ if(!Number.isSafeInteger(cost)||cost<=0||net(purchase,'010')!==cost||net(purchase,'202')!==-cost||
+    purchase.lines.some(l=>!['010','202'].includes(l.account)||(l.account==='010'&&l.credit!==0)||(l.account==='202'&&l.debit!==0)))return null;
+ if(purchase.asset_id!==undefined||purchase.asset_action!==undefined){
+  const cards=Array.isArray(state.assets)?state.assets.filter(a=>a?.id===purchase.asset_id):[];
+  if(typeof purchase.asset_id!=='string'||!purchase.asset_id.trim()||purchase.asset_action!=='acquire'||cards.length!==1||
+     cards[0].status!=='active'||cards[0].invoice_id!==purchase.source_id||
+     live.some(j=>j!==purchase&&j.asset_id===purchase.asset_id))return null;
+ }
+ const proof={cost_cents:cost,accumulated_cents:0,impairment_cents:0,carrying_cents:cost};
+ if(docId==='D06')return proof;
+ function internal(j,id,account){
+  const d=docs[id];
+  return !!j&&j.source_type==='manual'&&(!j.source_id||
+   (!/^D(?:0[1-9]|[12][0-9]|3[0-6])$/.test(j.source_id)||j.source_id===id)&&
+   !state.invoices.some(i=>i?.id===j.source_id)&&!(Array.isArray(state.bank)&&state.bank.some(b=>b?.id===j.source_id)))&&
+   j.lines.every(l=>['400',account].includes(l.account)&&(l.account==='400'?l.credit===0:l.debit===0))&&
+   net(j,'400')===d.amount_pln*100&&net(j,account)===-d.amount_pln*100&&Number.isSafeInteger(d.amount_pln*100)&&d.amount_pln>0;
+ }
+ const dep=get('D28');
+ if(!docs.D28||docs.D06.date>docs.D28.date||!internal(dep,'D28','070')||-net(dep,'070')>cost)return null;
+ proof.accumulated_cents=-net(dep,'070');proof.carrying_cents-=proof.accumulated_cents;
+ if(docId==='D28')return proof;
+ const loss=get('D29');
+ if(docs.D28.date>docs.D29.date||!internal(loss,'D29','079')||-net(loss,'079')>proof.carrying_cents)return null;
+ proof.impairment_cents=-net(loss,'079');proof.carrying_cents-=proof.impairment_cents;
+ return proof;
+}
+
 /** Verify actual source records in the dedicated fictional month, not just saved quiz attempts. */
 export function auditIntegratedMonth(scenario,state={}){
  const data=readScenario(scenario),model=readJournalPractice(data);
@@ -503,6 +567,7 @@ export function auditIntegratedMonth(scenario,state={}){
      (j.source_type==='invoice'&&Object.values(links).includes(j.source_id))))fail(doc,'other_source_reused');
    }
   }
+  if(data.tax_model==='exclusive_for_preliminary_training; VAT/CIT/PIT/ZUS legally_pending'&&doc.kind==='asset'&&['D06','D28','D29'].includes(doc.id)&&!protectedAssetEvidence(data,state,doc.id))fail(doc,'asset_source_chain_mismatch');
   if(expected.length){
    const j=candidates[0];
    if(candidates.length!==1||!j||typeof j.id!=='string'||!j.id||journalIds.has(j.id)||j.date!==doc.date||!Array.isArray(j.lines)){
