@@ -3,7 +3,7 @@ import {ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, Text
 import {supabase} from '../supabase';
 import type {Locale} from './studyClient';
 
-type Props = {course:string; lesson:number; locale:Locale};
+type Props = {course:string; lesson:number; locale:Locale; fallback?:React.ReactNode; initialPhoto?:number};
 type Photo = {n:number; title:string; alt:string; width:number; height:number; motion?:string};
 const labels = {
  pl:{showMotion:'Przejdź do ćwiczenia z animacją',watch:'Otwórz animację',filmError:'Nie udało się wczytać animacji.',before:'Poprzednie zdjęcie',after:'Następne zdjęcie',retry:'Spróbuj ponownie',error:'Nie udało się wczytać zdjęcia.',loading:'Wczytywanie zdjęcia'},
@@ -38,8 +38,9 @@ function Motion({course,lesson,locale,photo}:{photo:Photo}&Props){
   {busy&&<ActivityIndicator/>}{error&&<Text accessibilityRole="alert">{t.filmError}</Text>}
  </View>;
 }
-function Gallery({course,lesson,locale}:Props){
+function Gallery({course,lesson,locale,fallback,initialPhoto=1}:Props){
  const t=labels[locale];
+ const [picking,setPicking]=useState(false),[listed,setListed]=useState(false);
  const [photos,setPhotos]=useState<Photo[]>([]),[index,setIndex]=useState(0);
  const [picture,setPicture]=useState<{n:number;uri:string}|null>(null);
  const [failure,setFailure]=useState(false),[retry,setRetry]=useState(0);
@@ -50,10 +51,10 @@ function Gallery({course,lesson,locale}:Props){
   setFailure(false);
   void (async()=>{
    const {data,error}=await supabase.rpc('ta_no_lesson_photos',{p_course:course,p_lesson:lesson,p_lang:locale});
-   if(active){if(error||!Array.isArray(data))setFailure(true);else {setPhotos(data);if(Platform.OS==='web'&&typeof window!=='undefined'){const n=Number(new URLSearchParams(window.location.search).get('foto'));const i=data.findIndex(p=>p.n===n);if(i>=0)setIndex(i)}}}
+   if(active){if(error||!Array.isArray(data))setFailure(true);else {setPhotos(data);setListed(true);const i=data.findIndex(p=>p.n===initialPhoto);setIndex(i>=0?i:0)}}
   })().catch(()=>{if(active)setFailure(true)});
   return ()=>{active=false};
- },[course,lesson,locale,retry]);
+ },[course,lesson,locale,initialPhoto,retry]);
  useEffect(()=>{
   if(!current)return;
   let active=true;
@@ -65,7 +66,7 @@ function Gallery({course,lesson,locale}:Props){
   return ()=>{active=false};
  },[course,lesson,locale,current?.n,retry]);
  if(failure)return <View style={styles.block}><Text accessibilityRole="alert">{t.error}</Text><Button label={t.retry} onPress={()=>setRetry(x=>x+1)}/></View>;
- if(!current)return null;
+ if(!current)return listed?<>{fallback}</>:<ActivityIndicator accessibilityLabel={t.loading}/>;
  return <View style={styles.block}>
   <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.title}>{current.title}</Text>
   <View style={{width:'100%',aspectRatio:current.width/current.height,justifyContent:'center'}}>
@@ -74,11 +75,12 @@ function Gallery({course,lesson,locale}:Props){
   <Text selectable style={styles.alt}>{current.alt}</Text>
   {current.motion?<Motion key={current.n} course={course} lesson={lesson} locale={locale} photo={current}/>:motionIndex>=0&&<Button label={t.showMotion} onPress={()=>setIndex(motionIndex)}/>}
   <View style={styles.row}><Button label={t.before} disabled={!index} onPress={()=>setIndex(i=>i-1)}/>
-   <Text>{index+1} / {photos.length}</Text><Button label={t.after} disabled={index===photos.length-1} onPress={()=>setIndex(i=>i+1)}/></View>
+   <Pressable accessibilityRole="button" accessibilityLabel={({pl:'Wybierz zdjęcie',nb:'Velg bilde',en:'Choose a photo'})[locale]} accessibilityState={{expanded:picking}} onPress={()=>setPicking(!picking)} style={styles.button}><Text style={styles.buttonText}>{index+1} / {photos.length} ▾</Text></Pressable><Button label={t.after} disabled={index===photos.length-1} onPress={()=>setIndex(i=>i+1)}/></View>
+  {picking&&<View style={{gap:5}}>{photos.map((p,i)=><Pressable key={p.n} accessibilityRole="button" accessibilityState={{selected:i===index}} style={styles.button} onPress={()=>{setIndex(i);setPicking(false)}}><Text style={styles.buttonText}>{p.n}. {p.title}</Text></Pressable>)}</View>}
  </View>;
 }
 export default function LessonPhotos(props:Props){
- return <Gallery key={[props.course,props.lesson,props.locale].join('/')} {...props}/>;
+ return <Gallery key={[props.course,props.lesson,props.locale,props.initialPhoto].join('/')} {...props}/>;
 }
 const styles=StyleSheet.create({
  block:{gap:10,marginVertical:8},title:{fontSize:19,lineHeight:26,fontWeight:'700',color:'#173e35'},

@@ -25,6 +25,9 @@ Dotyczy każdego kursu we wszystkich krajach i językach, przy tworzeniu nowej l
 
 ### Od pierwszego pojęcia do samodzielnego wykonania
 
+- [ ] Pierwszy ekran rozwija nazwę kursu w języku źródłowym i objaśnia ją językiem początkującego. Każdy kolejny krok dodaje jedno pojęcie albo jedną decyzję. Definicja, przykład, ciekawostka i ćwiczenie mają odrębne zadania. Wspólne wyjaśnienia w kolejnych lekcjach udostępniamy jako dobrowolną powtórkę.
+- [ ] Na komputerze sprawdź jednoczesną widoczność planu, tekstu o czytelnej długości wiersza oraz materiału do obserwacji. Na telefonie plan musi dać się zwinąć, a kolejne kroki czyta się pionowo. Sprawdź powrót do rozpoczętego zadania.
+
 - [ ] Zacznij od sytuacji, którą początkujący może rozpoznać. Wyjaśnij, czym jest przedmiot lekcji, do czego służy i kiedy się z nim spotyka. Rozwiń każdy nowy skrót przy pierwszym użyciu. Pokaż rzecz lub czynność, zanim poprosisz o jej ocenę.
 - [ ] Przeprowadź ucznia przez pełny przykład. Nazwij punkt wyjścia, kolejne decyzje, ich przyczyny, oczekiwany efekt i sposób sprawdzenia go w praktyce.
 - [ ] Dodaj kilka różnych przykładów z życia oraz zweryfikowane ciekawostki. Pokaż typowy przypadek, częsty błąd i przypadek ze zmianą warunków. Wyjaśnij, który szczegół zmienia decyzję. Fikcyjne osoby i sceny dydaktyczne opisuj zgodnie z prawdą.

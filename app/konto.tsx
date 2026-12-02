@@ -12,7 +12,7 @@ const siteUrl=(typeof window!=='undefined' && /^https:\/\/(?:www\.)?(?:trenerki\
 export default function AccountPage(){
  const {width}=useWindowDimensions();
  const compact=width<560;
- const router=useRouter(),params=useLocalSearchParams<{lang?:string;course?:string;next?:string;gift?:string;ref?:string;'#'?:string;link_error?:string;link_flow?:string}>(),
+ const router=useRouter(),params=useLocalSearchParams<{lang?:string;kurs?:string;praktyka?:string;course?:string;next?:string;gift?:string;ref?:string;'#'?:string;link_error?:string;link_flow?:string}>(),
  course=typeof params.course==='string' && /^[a-z0-9][a-z0-9_-]{1,79}$/.test(params.course)?params.course:'',
  gift=validGiftCode(params.gift),
  referral=typeof params.ref==='string'&&/^TA[A-F0-9]{12}$/.test(params.ref)?params.ref:'';
@@ -36,7 +36,7 @@ export default function AccountPage(){
  const isCompanyLogin=params.next==='company';
  const norwayPilot=params.next==='norge-pilot';
  const continueToSelectedCourse=async()=>{
-    if(params.next==='norge-pilot'){router.replace({pathname:'/norge-pilot',params:{lang:params.lang==='pl'||params.lang==='en'?params.lang:'nb'}});return;}
+    if(params.next==='norge-pilot'){router.replace({pathname:'/norge-pilot',params:{lang:params.lang==='pl'||params.lang==='en'?params.lang:'nb',...(typeof params.kurs==='string'&&/^no-[a-z0-9-]{1,70}$/.test(params.kurs)?{kurs:params.kurs}:{}),...(params.praktyka==='1'?{praktyka:'1'}:{})}});return;}
     if(params.next==='driving'){router.replace('/driving');return;}
     if(params.next==='company'){router.replace('/firma');return;}
     if(params.next==='affiliate'){router.replace('/partner');return;}

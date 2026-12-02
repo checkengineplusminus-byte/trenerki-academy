@@ -1,7 +1,6 @@
-import LessonSupport from './LessonSupport';
-import LessonPhotos from './LessonPhotos';
+import LessonWorkspace from './LessonWorkspace';
 import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {supabase} from '../supabase';
 import {saveDiplomaFile} from '../diplomaApi';
 
@@ -97,23 +96,15 @@ export default function CourseReader(){
      {contents.lessons.filter(l=>l.stage===i+1).map(l=><Button key={l.number} label={l.number+'. '+l.title} onPress={()=>go(l.number)}/>)}</View>)
    :lesson?<View style={styles.section}>
     <Text accessibilityRole="header" style={styles.header}>{number}. {lesson.title}</Text>
-    <Section label={t.goal} value={lesson.goal}/>
-    <Text selectable style={styles.body}>{lesson.body}</Text>
-    {slug&&number&&<LessonPhotos course={slug} lesson={number} locale={locale}/>}
-    {lesson.illustration?.svg&&<Image accessibilityLabel={lesson.illustration.alt} resizeMode="contain" style={styles.image}
-      source={{uri:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(lesson.illustration.svg)}}/>}
-    <Section label={t.scenario} value={lesson.body.startsWith((lesson.scenario??'')+'\n')?undefined:lesson.scenario}/>
-    {lesson.cases?.map((c,i)=><Section key={i} label={c.title} value={c.brief}/>)}
-    <Section label={t.exercise} value={lesson.fields}/><Section label={t.steps} value={lesson.steps}/><Section label={t.tips} value={lesson.tips}/>
-    <Section label={t.fact} value={lesson.curiosity}/><Section label={t.mistakes} value={lesson.commonMistakes}/>
+    <LessonWorkspace key={[slug,number,locale].join('/')} course={slug!} lesson={number!} locale={locale} material={lesson} cases={lesson.cases}>
     <Section label={t.exercise} value={lesson.exercise}/><Section label={t.homework} value={lesson.homework}/>
-    <LessonSupport key={[slug,number,locale].join('-')} locale={locale} material={lesson}/>
     <Section label={t.check} value={lesson.question}/>
     {Array.isArray(lesson.options)?lesson.options.map((option,i)=><Button key={i} label={option} selected={attempt===option} onPress={()=>{setAttempt(option);setReveal(false)}}/>)
      :<TextInput accessibilityLabel={t.answer} placeholder={t.answer} value={attempt} multiline
       onChangeText={v=>{setAttempt(v);setReveal(false)}} style={styles.input}/>}
     <Button label={t.show} disabled={!attempt.trim()} onPress={()=>setReveal(true)}/>
     {reveal&&<Text accessibilityLiveRegion="polite" selectable style={styles.body}>{[...new Set([lesson.modelAnswer,lesson.feedback].filter(Boolean))].join('\n')}</Text>}
+    </LessonWorkspace>
     <View style={styles.row}>
      {contents&&position>0&&<Button label={t.previous} onPress={()=>go(contents.lessons[position-1].number)}/>}
      {contents&&position>=0&&position+1<contents.lessons.length&&<Button label={t.next} onPress={()=>go(contents.lessons[position+1].number)}/>}

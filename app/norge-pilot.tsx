@@ -1,7 +1,8 @@
-import LessonSupport from '../src/norway/LessonSupport';
+import FallPractice from '../src/norway/FallPractice';
+import LessonWorkspace from '../src/norway/LessonWorkspace';
 import LessonPhotos from '../src/norway/LessonPhotos';
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Image,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
+import {ActivityIndicator,Image,Platform,Pressable,ScrollView,Text,TextInput,useWindowDimensions,View} from 'react-native';
 import {useLocalSearchParams,useRouter} from 'expo-router';
 import {supabase} from '../src/supabase';
 import {courses,read,startExam,submit,sja,riskKeys,planKeys,type Locale} from '../src/norway/studyClient';
@@ -21,7 +22,7 @@ function Block({label,value}:{label?:string;value:unknown}){
  return <View style={{gap:4}}>{!!label&&<Text style={{fontWeight:'700',fontSize:16}}>{label}</Text>}<Text selectable style={{fontSize:16,lineHeight:25}}>{content}</Text></View>;
 }
 export default function Pilot(){
- const params=useLocalSearchParams<{lang?:string;kurs?:string}>(), router=useRouter();
+ const params=useLocalSearchParams<{lang?:string;kurs?:string;praktyka?:string}>(), router=useRouter();
  const [locale,setLocale]=useState<Locale>(params.lang==='pl'||params.lang==='en'?params.lang:'nb');
  const [user,setUser]=useState<string|null|undefined>();const course=typeof params.kurs==='string'&&/^no-[a-z0-9-]{1,70}$/.test(params.kurs)?params.kurs:'';
  const setCourse=(slug:string)=>router.setParams({kurs:slug||undefined,lang:locale});
@@ -36,6 +37,7 @@ export default function Pilot(){
  const draftForm=useRef<Record<string,string>>({});
  const key=user&&course?draftKey(user,course,locale):'';
  const t=labels[locale];
+ const wide=useWindowDimensions().width>=960;
  useEffect(()=>{const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
   const id=session?.user.id??null;
   if(signedAccount.current&&signedAccount.current!==id)clearAccountDrafts(signedAccount.current);
@@ -84,31 +86,42 @@ export default function Pilot(){
  }
  function choices(key:string,options:{id:string;text:string}[]){return <View style={{gap:6}}>{options.map(o=><Action key={o.id} label={o.text} selected={form[key]===o.id} disabled={busy} fn={()=>update(key,o.id)}/>)}</View>}
  const writing=state&&['open','revise'].includes(state.status);
- return <ScrollView ref={scroller} contentContainerStyle={{padding:20,alignItems:'center',backgroundColor:'#f5f8f7',flexGrow:1}}><View style={{width:'100%',maxWidth:820,gap:14,paddingVertical:12}}>
-  <Text accessibilityRole="header" style={{fontSize:28,fontWeight:'800'}}>{t.title}</Text>
-  <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>{(['nb','pl','en'] as const).map((l,i)=><Action key={l} label={['Norsk','Polski','English'][i]} selected={l===locale} disabled={busy} fn={()=>change(()=>{setLocale(l);router.setParams({lang:l})})}/>)}</View>
-  <Text>{t.intro}</Text>
-  {!!course&&<Action label={t.back} disabled={busy} fn={()=>change(()=>setCourse(''))}/>}
+ const inLesson=state?.kind==='lesson';
+ const courseTitle=catalogue.find(c=>c.slug===course)?.title;
+ return <ScrollView ref={scroller} contentContainerStyle={{paddingHorizontal:wide?32:14,paddingVertical:wide?24:12,alignItems:'center',backgroundColor:'#f5f8f7',flexGrow:1}}><View style={{width:'100%',maxWidth:1540,gap:14,paddingVertical:12}}>
+  <View style={{flexDirection:'row',gap:12,flexWrap:'wrap',alignItems:'center',justifyContent:'space-between'}}>
+   {course?<Action label={'‹  '+t.back} disabled={busy} fn={()=>change(()=>setCourse(''))}/>:<Text accessibilityRole="header" style={{fontSize:29,fontWeight:'800',color:'#193b36'}}>{t.title}</Text>}
+   <View style={{flexDirection:'row',gap:6,flexWrap:'wrap'}}>{(['nb','pl','en'] as const).map((l,i)=><Action key={l} label={['Norsk','Polski','English'][i]} selected={l===locale} disabled={busy} fn={()=>change(()=>{setLocale(l);router.setParams({lang:l})})}/>)}</View>
+  </View>
+  {!course&&<Text>{t.intro}</Text>}
   {!!error&&<Text accessibilityRole="alert" style={{color:'#802523'}}>{error}</Text>}
   {success&&<Text accessibilityLiveRegion="polite">{t.saved}</Text>}
   {dirty&&<Text accessibilityLiveRegion="polite">{draftSaved?t.localDraft:t.memoryDraft}</Text>}
   {dirty&&<Action label={t.discard} disabled={busy} fn={discard}/>}
-  {user===undefined||loading?<ActivityIndicator/>:!user?<Action label={t.login} fn={()=>router.push({pathname:'/konto',params:{next:'norge-pilot',lang:locale}})}/>:!course?<View style={{gap:8}}>
-   {!catalogue.length&&!error&&<Text>{t.empty}</Text>}{catalogue.map(c=><Action key={c.slug} label={c.title} fn={()=>change(()=>setCourse(c.slug))}/>)}
+  {user===undefined||loading?<ActivityIndicator/>:!user?<Action label={t.login} fn={()=>router.push({pathname:'/konto',params:{next:'norge-pilot',lang:locale,...(course?{kurs:course}:{}),...(params.praktyka==='1'?{praktyka:'1'}:{})}})}/>:!course?<View style={{flexDirection:wide?'row':'column',flexWrap:'wrap',gap:16}}>
+   {!catalogue.length&&!error&&<Text>{t.empty}</Text>}{catalogue.map(c=><Pressable key={c.slug} accessibilityRole="button" accessibilityLabel={c.title} onPress={()=>change(()=>setCourse(c.slug))} style={{width:wide?'31%':'100%',backgroundColor:'#fff',borderRadius:12,overflow:'hidden',borderWidth:1,borderColor:'#d5e2dc'}}><Image resizeMode="cover" source={{uri:(Platform.OS==='web'?'':'https://trenerki.com')+'/academy/covers/norge/'+c.slug+'-800.webp'}} style={{width:'100%',aspectRatio:16/7}}/><Text style={{padding:15,fontSize:18,fontWeight:'700',color:'#193b36'}}>{c.title}</Text></Pressable>)}
   </View>:state&&<View style={{gap:14}}>
-   <Text style={{fontSize:20,fontWeight:'800'}}>{catalogue.find(c=>c.slug===course)?.title}</Text>
+   <Text style={{fontSize:wide?22:18,fontWeight:'700',color:'#294f45'}}>{courseTitle}</Text>
    <Text style={{fontWeight:'700'}}>{state.stage?t.stage+' '+state.stage+' / 8 · ':''}{({lesson:t.lesson,checkpoint:t.checkpoint,capstone:t.capstone,exam:t.exam} as Record<string,string>)[state.kind]} {state.number??''}{['lesson','capstone'].includes(state.kind)?' / 30':''}</Text>
+   {course==='no-fallsikring-teori'&&<FallPractice key={[user,locale].join('/')} locale={locale} initiallyOpen={params.praktyka==='1'}/>}
+   {inLesson&&<Text accessibilityRole="header" style={{fontSize:wide?38:28,lineHeight:wide?46:35,fontWeight:'800',color:'#15372f'}}>{m.title}</Text>}
+   {inLesson?<LessonWorkspace key={[course,state.number,locale].join('/')} course={course} lesson={state.number} locale={locale} material={m} cases={state.cases}
+    initialWork={dirty||state.status==='revise'} onMove={()=>scroller.current?.scrollTo({y:0,animated:false})}>
+   <Block label={t.feedback} value={state.feedback}/>
+   {state.status==='pending'&&<Text style={{fontWeight:'700'}}>{t.pending}</Text>}
+   {writing&&<><Block label={t.exercise} value={m.exercise}/>{input('exercise',t.exercise,course===sja?5000:6000,false)}<Block label={t.homework} value={m.homework}/>{input('homework',t.homework,course===sja?5000:6000,false)}
+    <Block value={state.question}/>{course===sja&&state.options?.length?choices('answer',state.options.map((text:string,i:number)=>({id:String(i),text}))):<><Block value={state.options}/>{input('answer',t.answer,course===sja?2500:6000)}</>}</>}
+
+    {writing&&<Action label={t.send} disabled={busy||!dirty||(course===sja&&state.options?.length&&form.answer===undefined)} fn={()=>void save()}/>}
+   </LessonWorkspace>:<>
    <Block value={m.title}/><Block label={t.goal} value={m.goal}/><Block value={m.body}/>
    {['lesson','capstone'].includes(state.kind)&&<LessonPhotos course={course} lesson={state.number} locale={locale}/>}
    {m.illustration?.svg&&<Image accessibilityLabel={m.illustration.alt} resizeMode="contain" style={{height:240,width:'100%'}} source={{uri:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(m.illustration.svg)}}/>}
    <Block label={t.scenario} value={m.body?.startsWith((m.scenario??'')+'\n')?null:m.scenario}/>
    {(state.cases||[]).map((v:any,i:number)=><Block key={i} label={v.title} value={v.brief??v.description}/>)}
    <Block label={t.steps} value={m.steps}/><Block label={t.tips} value={m.tips}/><Block label={t.fact} value={m.curiosity}/><Block label={t.mistakes} value={m.commonMistakes}/><Block label={t.fields} value={m.fields}/>
-   {state.kind==='lesson'&&<LessonSupport key={[course,state.number,locale].join('-')} locale={locale} material={m}/>}
    <Block label={t.feedback} value={state.feedback}/>
    {state.status==='pending'&&<Text style={{fontWeight:'700'}}>{t.pending}</Text>}
-   {writing&&state.kind==='lesson'&&<><Block label={t.exercise} value={m.exercise}/>{input('exercise',t.exercise,course===sja?5000:6000,false)}<Block label={t.homework} value={m.homework}/>{input('homework',t.homework,course===sja?5000:6000,false)}
-    <Block value={state.question}/>{course===sja&&state.options?.length?choices('answer',state.options.map((text:string,i:number)=>({id:String(i),text}))):<><Block value={state.options}/>{input('answer',t.answer,course===sja?2500:6000)}</>}</>}
    {writing&&state.kind==='checkpoint'&&<><Block label={t.task} value={m.task}/>{/rysuj|schemat|tabel|skiss|tegn|tabell|diagram|draw|sketch|table\b/i.test(m.task||'')&&<Text>{recordCopy[locale].alt}</Text>}{input('answer',t.answer,course===sja?10000:6000)}</>}
    {writing&&state.caseForm&&<><Block label={state.caseForm.scenario.title} value={state.caseForm.scenario.description}/>{state.caseForm.fields.map((f:string,i:number)=>input('section-'+i,f,3000))}{Array.from({length:6},(_,i)=>input('risk-'+i,t.risk+' '+(i+1),3000))}<Text>{t.decision}</Text>{choices('decision',[{id:'hold',text:t.hold},{id:'start',text:t.go}])}</>}
    {writing&&state.kind==='capstone'&&<>{planKeys.map((k,i)=>input(k,t.plan[i],650))}{Array.from({length:rows},(_,i)=><View key={i} style={{gap:8}}><Text style={{fontWeight:'800'}}>{t.risk} {i+1}</Text>{riskKeys.map((k,j)=>input(i+'-'+k,t.row[j],650))}</View>)}
@@ -119,6 +132,7 @@ export default function Pilot(){
    {state.status==='passed'&&<><Text>{t.passed}</Text><Action label={recordCopy[locale].button} disabled={busy} fn={()=>void downloadResult()}/></>}{state.status==='failed'&&<Text>{t.failed}</Text>}
    {typeof state.score==='number'&&state.total>0&&<Text>{t.feedbackScore} {state.score}/{state.total}</Text>}
    {state.kind==='exam'&&['ready','failed'].includes(state.status)&&<Action label={t.ready} disabled={busy} fn={()=>void save(true)}/>}
+   </>}
   </View>}
   {!!user&&!loading&&<Action label={t.refresh} disabled={busy} fn={()=>change(()=>setRefresh(x=>x+1))}/>}
  </View></ScrollView>;

@@ -1,3 +1,4 @@
+import FallPracticeReview from '../src/norway/FallPracticeReview';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {ScrollView,View,Text,TextInput,Pressable,ActivityIndicator,Platform,Share,Linking,useWindowDimensions} from 'react-native';
 import {useLocalSearchParams,useRouter} from 'expo-router';
@@ -855,6 +856,7 @@ export default function AdminPage(){
     {tab==='quality'&&<View style={card}>
      <SjaReviewQueue/>
      <StudyReviewQueue/>
+     <FallPracticeReview/>
      <CaseReviews/>
      <CourseReader/>
      <Text style={{fontSize:22,fontWeight:'900',color:ink,marginBottom:10}}>Spójność materiałów</Text>
