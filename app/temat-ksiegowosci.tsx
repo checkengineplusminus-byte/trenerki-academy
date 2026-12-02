@@ -71,6 +71,26 @@ type Answer={exercise_id:string;answer:string};
 type Homework={response:string;version:number;submitted_at:string|null;updated_at:string}|null;
 type CoachResult={ok:true;verdict:'needs_revision'|'possibly_ready'|'uncertain';reply:string;next_step:string;agent_online?:boolean;math_error?:boolean};
 type CoachMessage=CoachResult&{mode:'hint'|'review'};
+function WorkedExample({example,index,total}:{example:{title:string;steps?:string[];result?:string;prediction?:string};index:number;total:number}){
+ const steps=Array.isArray(example.steps)?example.steps:[];
+ const [visible,setVisible]=useState(1);
+ const finished=visible>steps.length;
+ return <View style={s.card}>
+  <Text style={s.eyebrowDark}>PRZYKŁAD {index+1} / {total}</Text>
+  <Text accessibilityRole="header" style={s.h2}>{example.title}</Text>
+  {example.prediction&&<View style={s.guideNotice}><Text style={s.label}>Zanim poznasz rozwiązanie</Text><Text selectable style={s.body}>{example.prediction}</Text></View>}
+  {steps.slice(0,visible).map((part,i)=><View key={i} style={s.guidedStep}><Text style={s.guidedNumber}>{i+1}</Text><Text selectable style={[s.body,{flex:1}]}>{part}</Text></View>)}
+  <Text accessibilityLiveRegion="polite" style={s.small}>{finished?'Rozwiązanie odkryte':`Widoczne kroki: ${Math.min(visible,steps.length)} z ${steps.length}`}</Text>
+  {finished&&!!example.result&&<View style={s.resultBox}><Text style={s.label}>Wynik przykładu</Text><Text selectable style={s.body}>{example.result}</Text></View>}
+  <View style={s.nextControls}>
+   {finished?<Pressable accessibilityRole="button" style={s.backButton} onPress={()=>setVisible(1)}><Text style={s.buttonText}>Prześledź jeszcze raz</Text></Pressable>:
+    <>
+     <Pressable accessibilityRole="button" style={s.primaryButton} onPress={()=>setVisible(value=>Math.min(value+1,steps.length+1))}><Text style={s.primaryButtonText}>{visible===steps.length?'Sprawdź wynik przykładu':'Odkryj następny krok'}</Text></Pressable>
+     {visible<steps.length&&<Pressable accessibilityRole="button" style={s.backButton} onPress={()=>setVisible(steps.length+1)}><Text style={s.buttonText}>Pokaż całe rozwiązanie</Text></Pressable>}
+    </>}
+  </View>
+ </View>;
+}
 function Task({exercise,topicNo,userId,initial,onSaved}:{exercise:any;topicNo:number;userId:string;initial:string;onSaved:(id:string,answer:string)=>void}){
  const [answer,setAnswer]=useState(initial),[feedback,setFeedback]=useState<any>(()=>initial ? checkExercise(exercise,initial) : null);
  const [saving,setSaving]=useState(false),[saved,setSaved]=useState(Boolean(initial)),[saveError,setSaveError]=useState('');
@@ -363,6 +383,7 @@ export default function TematKsiegowosci(){
      {!guide&&<Text style={s.bodySmall}>{m.intro||lesson.body_text}</Text>}
     </View>}
     {!introComplete&&m.walkthrough&&<AccountingWalkthrough key={lesson.topic_no} value={m.walkthrough}/>}
+    {!introComplete&&!m.walkthrough&&examples.length>0&&<Pressable accessibilityRole="button" style={s.backButton} onPress={()=>{setExampleIndex(0);goStep('example');}}><Text style={s.buttonText}>Prześledź przykład krok po kroku</Text></Pressable>}
     {introComplete&&currentSection&&<View style={s.card}>
      <Text style={s.eyebrowDark}>CZĘŚĆ {sectionIndex+1} / {sections.length}</Text>
      <Text accessibilityRole="header" style={s.h2}>{String(currentSection.heading||'Poznaj temat').replace(/^\d+\.\s*/,'')}</Text>
@@ -384,13 +405,8 @@ export default function TematKsiegowosci(){
     </View>
    </View>}
    {step==='example'&&<View style={s.stageBody}>
-    <Text style={s.bodySmall}>Przykłady są już rozwiązane. Najpierw zobacz tok rozumowania — własną odpowiedź wpiszesz dopiero w kroku „Ćwicz”.</Text>
-    {example&&<View style={s.card}>
-     <Text style={s.eyebrowDark}>PRZYKŁAD {exampleIndex+1} / {examples.length}</Text>
-     <Text accessibilityRole="header" style={s.h2}>{example.title}</Text>
-     {(example.steps||[]).map((part:string,i:number)=><View key={i} style={s.guidedStep}><Text style={s.guidedNumber}>{i+1}</Text><Text style={[s.body,{flex:1}]}>{part}</Text></View>)}
-     <View style={s.resultBox}><Text style={s.label}>Wynik przykładu</Text><Text style={s.body}>{example.result}</Text></View>
-    </View>}
+    <Text style={s.bodySmall}>Czytaj po jednym kroku. Spróbuj przewidzieć kolejny zapis lub obliczenie, a potem porównaj swój tok rozumowania z rozwiązaniem.</Text>
+    {example&&<WorkedExample key={lesson.topic_no+'-'+exampleIndex} example={example} index={exampleIndex} total={examples.length}/>}
     {currentTable&&<View style={s.card}><Text style={s.h2}>Tabela do przykładu</Text><Text style={s.label}>{currentTable.title}</Text>
      <ScrollView horizontal><View><View style={s.tableRow}>{(currentTable.columns||[]).map((v:string,i:number)=><Text key={i} style={[s.cell,s.headCell]}>{v}</Text>)}</View>
       {(currentTable.rows||[]).map((row:any[],i:number)=><View key={i} style={s.tableRow}>{row.map((value:any,j:number)=><Text key={j} style={s.cell}>{String(value)}</Text>)}</View>)}
