@@ -522,19 +522,19 @@
     },
     "ludwisarz": {
       "file": "ludwisarz.webp",
-      "alt": "Plansza przedmiotowa. Dzwon oraz warsztat metalu.",
+      "alt": "Brązowy dzwon, gliniane formy i narzędzia w tradycyjnej odlewni dzwonów",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "introligator-tradycja": {
       "file": "introligator-tradycja.webp",
-      "alt": "Plansza przedmiotowa. Rozkładówka oraz arkusz.",
+      "alt": "Oprawione książki, prasa introligatorska i narzędzia do szycia bloku książki",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "tkacz-reczny": {
       "file": "tkacz-reczny.webp",
