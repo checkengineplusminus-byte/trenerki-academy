@@ -2462,7 +2462,7 @@ test('D01–D36: transfer własnego poprawnego dekretu bankowego wymaga zgodnego
  assert.throws(()=>withScenarioBankPosting({...state,simulator_journal_attempts_v1:null},manifest,'D01'),/samodzielnie/);
 });
 
-import {inspectOtherSourceLedger,withOtherSourceRecord} from '../src/accounting/scenario-other-ledger.js';
+import {inspectOtherSourceLedger,withOtherSourceRecord,inspectScenarioAssetCard} from '../src/accounting/scenario-other-ledger.js';
 test('D01–D36: source records preserve independent work, no double posting, reversal invalidates trace',()=>{
  const manifest={id:'core-v3-firma-demo-2026-01-v1',month:'2026-01',documents:Array.from({length:36},(_,i)=>({
  id:'D'+String(i+1).padStart(2,'0'),date:'2026-01-01',title:'Fikcyjny dowód '+(i+1),
@@ -3391,4 +3391,35 @@ test('S06: CSV import and scenario export reject invalid control characters but 
   const bad=JSON.parse(JSON.stringify(manifest));bad.documents.find(d=>d.id==='D11').title='Fikcyjny'+ch+' przelew';
   assert.throws(()=>scenarioBankCSV(bad),/Nieprawidłowy opis/);
  }
+});
+
+import {assetLinkedToProtectedMonth,planDepreciation as protectedGuardDepreciation,planDisposal as protectedGuardDisposal} from '../src/accounting/assets-core.js';
+import {selectOwnedWorkspace} from '../src/accounting/lab-navigation.js';
+test('Protected machine card shares the source records, preserves history and blocks ordinary depreciation',()=>{
+ const {manifest,state,acquisition,record,reverse}=chainedSourcesFixture();
+ const card={id:'CH-CARD',invoice_id:acquisition.source_id,status:'active'};
+ const tagged={...acquisition,asset_id:card.id,asset_action:'acquire'};
+ const acquired=withOtherSourceRecord({...state,assets:[card],journals:[tagged]},manifest,'D06',{journalId:tagged.id});
+ assert.equal(assetLinkedToProtectedMonth(card,acquired),true);
+ let p=inspectScenarioAssetCard(acquired,manifest,card);
+ assert.equal(p.valid,true);assert.equal(p.complete,false);assert.equal(p.cost,12000);assert.equal(p.carrying,12000);
+ const depreciated=record(acquired,'D28'),impaired=record(depreciated,'D29');
+ p=inspectScenarioAssetCard(impaired,manifest,card);
+ assert.equal(p.complete,true);assert.equal(p.accumulated,1000);assert.equal(p.impairment,2000);assert.equal(p.carrying,9000);
+ const reloaded=JSON.parse(JSON.stringify(impaired));
+ assert.deepEqual(inspectScenarioAssetCard(reloaded,manifest,card),p);
+ assert.throws(()=>protectedGuardDepreciation(reloaded,card.id,'OTHER-DEP'),/D01–D36/);
+ assert.throws(()=>protectedGuardDisposal(reloaded,card.id,'2026-01-31','OTHER-DISPOSE'),/D01–D36/);
+ assert.equal(inspectScenarioAssetCard(reverse(impaired,tagged.id),manifest,card).valid,false);
+ assert.equal(inspectScenarioAssetCard(reverse(impaired,depreciated.journals.at(-1).id),manifest,card).complete,false);
+ const conflict={...impaired,journals:[...impaired.journals,{id:'EXTRA',status:'posted',asset_id:card.id,asset_action:'depreciation',lines:[]}]};
+ assert.equal(inspectScenarioAssetCard(conflict,manifest,card).valid,false);
+});
+test('Accounting workspace deep links cannot silently select a different company',()=>{
+ const list=[{id:'first'},{id:'chosen'}];
+ assert.equal(selectOwnedWorkspace(list,'chosen'),'chosen');
+ assert.equal(selectOwnedWorkspace(list,'missing'),null);
+ assert.equal(selectOwnedWorkspace(list,undefined),'first');
+ assert.equal(selectOwnedWorkspace([],undefined),null);
+ assert.equal(selectOwnedWorkspace(list,['chosen']),null);
 });
