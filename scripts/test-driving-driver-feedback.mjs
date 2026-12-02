@@ -11,7 +11,7 @@ function checkpoint(offRoad){
  const game=E.fresh(),lateral=offRoad?road.width/2+5:undefined;
  Object.assign(game,E.lane(road,1,road.len*.35,lateral),{a:road.a,roadQuiz:{kind:'start',id:0,order:[0,1,2]}});
  assert.equal(!!E.locate(game.x,game.y,game.a),!offRoad);
- return {version:1,world:E.WORLD_VERSION,geometryRevision:E.ROAD_GEOMETRY_REVISION,vehicle:game.index,game};
+ return {version:1,world:E.WORLD_VERSION,geometryRevision:E.ROAD_GEOMETRY_REVISION,bank:0,vehicle:game.index,game};
 }
 async function scenario(mobile){
  const ctx=await browser.newContext({viewport:mobile?{width:390,height:700}:{width:1180,height:760},hasTouch:mobile,isMobile:mobile});
@@ -57,6 +57,11 @@ async function scenario(mobile){
    await page.keyboard.up('ArrowUp');await page.keyboard.down('ArrowUp');
    await page.locator('#limit[data-over="true"]').waitFor({timeout:22000});
    assert.equal(await page.locator('#limit').textContent(),'30');
+   const obscured=await page.locator('#limit').evaluate(sign=>{
+    const toast=document.querySelector('#road-quiz-result'),a=sign.getBoundingClientRect(),b=toast.getBoundingClientRect();
+    return !toast.hidden&&a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;
+   });
+   assert.equal(obscured,false,'quiz result must leave the speed limit visible');
    assert.match(await page.locator('#speed-excess').innerText(),/^\+[1-9]\d* km\/h$/);
    assert.equal(await page.locator('#limit').evaluate(e=>getComputedStyle(e).animationName),'limit-pulse');
    await page.emulateMedia({reducedMotion:'reduce'});

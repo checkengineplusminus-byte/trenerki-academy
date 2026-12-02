@@ -199,7 +199,8 @@ body:has(#overview:not([hidden])) .controls{visibility:hidden;pointer-events:non
 @media(pointer:coarse),(max-width:759px){
  .left-panel #sign-passed:not([hidden]){background:#132833ed;border-radius:6px;padding:4px;gap:4px;text-shadow:none;font-size:12px}
 }
-body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto;bottom:60px;left:6px;transform:none;max-width:44%}
+body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto;bottom:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:35%}
+@media(max-width:759px){body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{bottom:82px;left:6px;transform:none;max-width:48%}}
 #mission-step-hint:not([hidden]){display:block;max-width:26em;margin-top:3px;font-size:12px;line-height:1.22;color:#ffe4a3}
 #mission-interact:not([hidden]){display:block;pointer-events:auto;min-height:32px;margin-top:4px;padding:3px 9px;background:#ffda87;color:#263236;font-weight:700}
 @media(pointer:coarse),(max-width:759px){#mission-step-hint:not([hidden]){font-size:11px;max-width:22em}}
