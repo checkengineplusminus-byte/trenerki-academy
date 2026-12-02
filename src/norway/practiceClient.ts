@@ -5,6 +5,11 @@ export async function practice(action:string,language:Locale,arg:Record<string,u
  const {data,error}=await supabase.rpc('ta_no_fall_practice',{p_action:action,p_lang:language,p_arg:arg});
  if(error)throw Error(error.message);return data;
 }
+export async function workplaceAwards(){
+ const {data,error}=await supabase.rpc('ta_no_my_workplace_awards');
+ if(error)throw Error(error.message);
+ return data as {id:string;course:string;ref:string;issuedAt:string;practice:any;theory:any}[];
+}
 export async function createInstructorLink(locale:Locale,course:string){
  const {data,error}=await supabase.rpc('ta_no_course_practice_invite',{p_course:course});
  if(error)throw Error(error.message);

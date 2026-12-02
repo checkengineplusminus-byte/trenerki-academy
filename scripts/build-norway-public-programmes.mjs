@@ -2,14 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { workplaceCourse } from '../public/academy/norge-practice.mjs';
+import { workplaceCourse, formLanguages } from '../public/academy/norge-practice.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const academy=path.join(root,'public/academy');
 const context={window:{}};
 vm.runInNewContext(fs.readFileSync(path.join(academy,'norge-catalog.js'),'utf8'),context);
 const courses=context.window.TA_NORWAY_CATALOG;
 const samples=JSON.parse(fs.readFileSync(path.join(root,'content/norway-public-programmes.json'),'utf8'));
-const languages={nb:'Norsk',pl:'Polski',en:'English'};
+const languages=formLanguages;
 const text={
  nb:{back:'Alle kurs',price:'Totalpris',status:'Påmelding og betaling åpner når alle åtte kursene er klare.',program:'Kursprogram',stage:'Etappe',lesson:'Fra første leksjon',example:'Eksempel fra arbeidshverdagen',practice:'Praksis på arbeidsplassen',form:'Last ned praksisskjema (PDF)',upload:'Praksis på deltakerkontoen',source:'Arbeidstilsynet',open:'Åpne deltakerkontoen',stages:'etapper',lessons:'leksjoner'},
  pl:{back:'Wszystkie kursy',price:'Cena brutto',status:'Zapisy i płatności ruszą po odbiorze wszystkich ośmiu kursów.',program:'Program kursu',stage:'Etap',lesson:'Z pierwszej lekcji',example:'Przykład z pracy',practice:'Praktyka u pracodawcy',form:'Pobierz formularz praktyki (PDF)',upload:'Praktyka na koncie kursanta',source:'Arbeidstilsynet',open:'Przejdź do konta kursanta',stages:'etapów',lessons:'lekcji'},
@@ -28,7 +28,7 @@ function programme(c,lang){
    return '<details'+(i===0?' open':'')+'><summary>'+t.stage+' '+(i+1)+' · '+escape(stage)+'</summary><ol start="'+(lessons[0].index+1)+'">'+lessons.map(l=>'<li>'+escape(l.label)+'</li>').join('')+'</ol></details>';
  }).join('\n');
  const concepts=sample.concepts.map(block=>{const [title,...body]=block.split('\n');return '<h3>'+escape(title)+'</h3><p>'+escape(body.join(' '))+'</p>'}).join('\n');
- const practice=topic?'<section class="panel"><h2>'+t.practice+'</h2><p>'+escape(topic[lang].rule)+'</p><div class="actions"><a href="/academy/forms/'+topic.form+'-praksis-'+lang+'.pdf">'+t.form+'</a><a href="'+portfolio+'&amp;praktyka=1">'+t.upload+'</a></div></section>':'';
+ const practice=topic?'<section class="panel"><h2>'+t.practice+'</h2><p>'+escape(topic[lang].rule)+'</p><p>'+t.form+'</p><div class="actions">'+Object.entries(formLanguages).map(([code,label])=>'<a lang="'+code+'" hreflang="'+code+'" href="/academy/forms/'+topic.form+'-praksis-'+code+'.pdf">'+label+' (PDF)</a>').join('')+'</div><div class="actions"><a href="'+portfolio+'&amp;praktyka=1">'+t.upload+'</a></div></section>':'';
  const alternate=Object.keys(languages).map(l=>'<link rel="alternate" hreflang="'+l+'" href="https://trenerki.com'+url(c,l)+'">').join('');
  const languageNav=Object.entries(languages).map(([l,label])=>l===lang?'<span lang="'+l+'" aria-current="page">'+label+'</span>':'<a href="'+url(c,l)+'" lang="'+l+'" hreflang="'+l+'">'+label+'</a>').join('');
  return '<!doctype html>\n<html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+escape(c.title[lang])+' · Trenerki Norge</title><meta name="description" content="'+escape(c.description[lang])+'"><link rel="canonical" href="https://trenerki.com'+url(c,lang)+'">'+alternate+'<link rel="stylesheet" href="/academy/norge-programme.css"></head><body>'+

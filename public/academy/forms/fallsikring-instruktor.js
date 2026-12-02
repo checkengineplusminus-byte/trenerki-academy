@@ -1,4 +1,4 @@
-import {workplaceCourse} from '../norge-practice.mjs';
+import {workplaceCourse,formLanguages,reviewNotice} from '../norge-practice.mjs';
 (() => {
   'use strict';
   const texts = {
@@ -21,9 +21,18 @@ import {workplaceCourse} from '../norge-practice.mjs';
     document.documentElement.lang = lang;
     document.title = t.title + ' · Trenerki Academy';
     el('language').value = lang;
+    el('privacy').textContent=reviewNotice[lang];
     for (const key of ['title','prepare','instructions','codeLabel','blank','sendHeading','uploadLabel','format','send']) el(key).textContent = t[key];
     el('notice').textContent = message ? t[message] : '';
-    if(course) el('blank').href = './'+course.form+'-praksis-' + lang + '.pdf';
+    if(course){
+      const links=Object.entries(formLanguages).map(([code,name])=>{
+        const link=document.createElement('a');
+        link.href='./'+course.form+'-praksis-'+code+'.pdf';
+        link.lang=code;link.hreflang=code;link.textContent=name+' (PDF)';link.download='';
+        return link;
+      });
+      el('formLanguages').replaceChildren(...links);
+    }
     el('active').hidden = status !== 'open';
     el('send').disabled = running || !el('file').files.length;
     el('file').disabled = running;

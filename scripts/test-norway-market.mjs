@@ -35,9 +35,9 @@ test('all public programmes carry the approved NOK price, 30 lessons and the cor
   assert.equal((page.match(/<li>/g)||[]).length,30);
   assert.doesNotMatch(page,/modelAnswer|correctOptionId|protectedAssessmentDraft/);
   if(forms[c.slug]){
-   const form=forms[c.slug]+'-praksis-'+lang+'.pdf';
+   for(const formLang of ['nb','pl','en']){const form=forms[c.slug]+'-praksis-'+formLang+'.pdf';
    assert.ok(page.includes('/academy/forms/'+form));
-   assert.ok(read('forms/'+form).startsWith('%PDF-'));
+   assert.ok(read('forms/'+form).startsWith('%PDF-'));}
    assert.ok(page.includes('kurs='+c.slug+'&amp;lang='+lang+'&amp;praktyka=1'));
   }else assert.doesNotMatch(page,/praktyka=1/);
  }

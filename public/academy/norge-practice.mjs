@@ -21,3 +21,10 @@ export const workplaceCourses = {
 export function workplaceCourse(slug) {
   return Object.hasOwn(workplaceCourses,slug) ? workplaceCourses[slug] : null;
 }
+
+export const reviewNotice = {
+  nb:'Les om behandling av praksisskjemaet',
+  pl:'Jak przetwarzamy formularz praktyki',
+  en:'How we process the practice form'
+};
+export const formLanguages = Object.freeze({nb:'Norsk',pl:'Polski',en:'English'});

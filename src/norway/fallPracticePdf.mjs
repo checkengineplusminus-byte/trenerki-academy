@@ -26,8 +26,10 @@ export function practiceForm(locale,ref,course='no-fallsikring-teori'){
  sub(t.c),...field(t.trainer),...field(t.basis,2),{columns:[{width:239,stack:field(t.sign,1,239)},{width:239,stack:field(t.learnerSign,1,239)}],columnGap:12}]};
 }
 export function combinedRecord(locale,r){
- const t=wording(locale,r.course||'no-fallsikring-teori'),v=r.practice;
- return {...base(),info:{title:t.combined,author:'TRENERKI Academy'},content:[{text:'TRENERKI ACADEMY  /  NORGE',bold:true},head(t.combined),{text:v.name,fontSize:19,bold:true,margin:[0,10,0,14]},
+ const course=r.course||'no-fallsikring-teori',t=wording(locale,course),v=r.practice;
+ const labels={pl:['Dyplom ukończenia kursu','Numer dyplomu','Data wydania'],nb:['Kursbevis','Bevisnummer','Utstedt'],en:['Certificate of completion','Certificate number','Issued']}[locale];
+ const title=labels[0]+' · '+workplaceCourse(course)[locale].name;
+ return {...base(),info:{title,author:'TRENERKI Academy'},content:[{text:'TRENERKI ACADEMY  /  NORGE',bold:true},head(title),...(r.id?[{text:labels[1]+'   '+r.id},{text:labels[2]+'   '+r.issuedAt.slice(0,10)}]:[]),{text:v.name,fontSize:19,bold:true,margin:[0,10,0,14]},
  sub(t.theory),{text:r.theory.completedAt.slice(0,10)+'   ·   '+r.theory.score+' / '+r.theory.total},{text:'ID   '+r.theory.id,fontSize:9},
  sub(t.practice),{text:t.company+'  ·  '+v.company},{text:({nb:'Dato',pl:'Data',en:'Date'})[locale]+'  ·  '+v.date},{text:t.trainer+'  ·  '+v.trainer},{text:t.gear+'  ·  '+v.scope,margin:[0,5,0,10]},{text:t.scope},{text:t.ref+'   '+r.ref,margin:[0,20,0,0],fontSize:9}]};
 }
