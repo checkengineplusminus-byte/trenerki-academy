@@ -195,3 +195,69 @@ export function inspectScenarioAssetCard(state,rawScenario,asset){
   return {linked:true,valid:false,complete:false,reason:'Konflikt zapisu kartoteki z modelem D06/D28/D29. Uzgodnij aktywne dekrety.'};
  return {linked:true,valid:true,complete:!!depreciation&&!!impairment,cost,accumulated,impairment:loss,carrying:cost-accumulated-loss,documents:[{id:'D06',verified:true},{id:'D28',verified:!!depreciation},{id:'D29',verified:!!impairment}]};
 }
+
+
+// The protected manifest gives values but not quantities. The learner explicitly
+// defines a homogeneous training lot; no quantity is invented by the application.
+// The card follows the original active source IDs, not a second stock journal.
+const stockKey='scenario_warehouse_v1';
+const stockQuantity=n=>Number.isSafeInteger(n)&&n>0&&n<=1000000;
+export function inspectScenarioWarehouse(state,rawScenario){
+ const scenario=readScenario(rawScenario);
+ if(!protectedMonth(scenario)||damagedJournalList(state))return null;
+ const docs=Object.fromEntries(scenario.documents.filter(d=>['D07','D27'].includes(d.id)&&d.kind==='warehouse').map(d=>[d.id,d]));
+ const saved=records(state,scenario),live=livePostings(state);
+ const pz=docs.D07?recordedJournal(state,scenario,docs.D07,saved,live):null;
+ const rw=docs.D27?recordedJournal(state,scenario,docs.D27,saved,live):null;
+ const receipt=pz?debitNet(pz.lines,'310'):0,issue=rw?-debitNet(rw.lines,'310'):0;
+ const card=state[stockKey]?.scenario_id===scenario.id?state[stockKey]:null;
+ const quantityValid=!!pz&&card?.receipt_journal_id===pz.id&&stockQuantity(card.received_units)&&receipt>0&&receipt%card.received_units===0;
+ const received=quantityValid?card.received_units:0,unit=quantityValid?receipt/received:0;
+ const issueValid=!!rw&&quantityValid&&card?.issue_journal_id===rw.id&&stockQuantity(card.issued_units)&&card.issued_units<=received&&card.issued_units*unit===issue;
+ const quantitiesComplete=quantityValid&&(!rw||issueValid);
+ return {receipt_verified:!!pz,issue_verified:!!rw,receipt_cents:receipt,issue_cents:issue,balance_cents:receipt-issue,
+   receipt_quantity_verified:quantityValid,issue_quantity_verified:issueValid,quantities_complete:quantitiesComplete,
+   received_units:quantityValid?received:null,issued_units:issueValid?card.issued_units:null,
+   balance_units:quantitiesComplete?received-(issueValid?card.issued_units:0):null,unit_cost_cents:quantityValid?unit:null,
+   complete:!!pz&&!!rw&&issueValid,receipt_journal_id:pz?.id||null,issue_journal_id:rw?.id||null};
+}
+export function withScenarioWarehouseQuantities(state,rawScenario,receivedUnits,issuedUnits=null){
+ const scenario=readScenario(rawScenario),view=inspectScenarioWarehouse(state,scenario);
+ if(!view?.receipt_verified)throw new Error('Najpierw potwierdź D04 i aktywny PZ D07.');
+ if(!stockQuantity(receivedUnits)||view.receipt_cents%receivedUnits!==0)
+  throw new Error('Wpisz dodatnią całkowitą liczbę sztuk jednorodnej partii; koszt jednostkowy musi być pełną liczbą groszy.');
+ const unit=view.receipt_cents/receivedUnits;
+ if(view.issue_verified&&(!stockQuantity(issuedUnits)||issuedUnits>receivedUnits||issuedUnits*unit!==view.issue_cents))
+  throw new Error('Ilość RW musi odpowiadać wartości aktywnego D27 i nie przekraczać przyjęcia.');
+ if(!view.issue_verified&&issuedUnits!==null)throw new Error('Najpierw potwierdź rozchód D27.');
+ return {...state,[stockKey]:{scenario_id:scenario.id,receipt_journal_id:view.receipt_journal_id,
+  received_units:receivedUnits,issue_journal_id:view.issue_journal_id,issued_units:issuedUnits}};
+}
+
+// Read the gross liability and both actual bank settlements in the same protected
+// office. D26 is a contractual amount, not statutory payroll calculation.
+export function inspectScenarioPayroll(state,rawScenario){
+ const scenario=readScenario(rawScenario);
+ if(!protectedMonth(scenario)||damagedJournalList(state)||!Array.isArray(state.bank))return null;
+ const docs=Object.fromEntries(scenario.documents.filter(d=>['D24','D25','D26'].includes(d.id)).map(d=>[d.id,d]));
+ if(docs.D24?.kind!=='payroll'||docs.D25?.kind!=='bank_out'||docs.D26?.kind!=='bank_out')return null;
+ const saved=records(state,scenario),live=livePostings(state),accrual=recordedJournal(state,scenario,docs.D24,saved,live);
+ const gross=accrual?debitNet(accrual.lines,'404'):0;
+ const validAccrual=!!accrual&&gross>0&&gross===docs.D24.amount_pln*100&&debitNet(accrual.lines,'231')===-gross;
+ function settlement(id){
+  const doc=docs[id],amount=doc.amount_pln*100;
+  if(!validAccrual||doc.date<docs.D24.date||amount<=0)return 0;
+  const rows=state.bank.filter(b=>b?.id===id),journals=live.filter(j=>j.source_type==='bank'&&j.source_id===id);
+  if(rows.length!==1||rows[0].date!==doc.date||rows[0].amount_cents!==-amount||journals.length!==1)return 0;
+  const j=journals[0];
+  if(!uniqueJournal(state,j)||j.date!==doc.date||!Array.isArray(j.lines)||!checkJournalAttempt(scenario,id,{lines:j.lines.map(l=>({account:l.account,debit_cents:l.debit,credit_cents:l.credit}))}).correct||
+    debitNet(j.lines,'231')!==amount||debitNet(j.lines,'130')!==-amount||
+    (Array.isArray(state.matches)&&state.matches.some(m=>m?.bank_id===id)))return 0;
+  return amount;
+ }
+ const net=settlement('D25'),deductions=settlement('D26'),balance=validAccrual?gross-net-deductions:null;
+ return {accrual_verified:validAccrual,net_verified:net>0,deductions_verified:deductions>0,
+   gross_cents:validAccrual?gross:null,net_paid_cents:net,deductions_paid_cents:deductions,
+   balance_cents:balance,employer_cost_cents:validAccrual?gross:null,
+   complete:validAccrual&&net>0&&deductions>0&&balance===0};
+}
