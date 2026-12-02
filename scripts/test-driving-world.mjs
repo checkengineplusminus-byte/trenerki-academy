@@ -679,7 +679,7 @@ console.log("PASS: continuous left/right curve, arc-length travel, heading, actu
  for(let j=1;j<=100;j++){n.d=stop.d+span*j/100;const q=E.npcPoint(n),b=E.npcHeading(n);assert.ok(Math.hypot(q.x-p.x,q.y-p.y)<.4);assert.ok(Math.abs(E.ang(b-a))<.08);p=q;a=b;}
  assert.ok(Math.abs(E.busBayPose(n,r).lateral-normal)<1e-8);
  const c=E.turnConnector(inRoad.r,inRoad.dir,rightExit,{...smoothActor,kind:"bus"});assert.ok(c&&c.length>0);
- assert.ok(html.includes('kind==="bus"?[[-len/2+.35'));
+ assert.ok(html.includes('E.vehicleSilhouette(len,width,tall)')&&html.includes('height*.82'));
 }
 
 // A fully stopped four-way equal-junction group must not restart together.
@@ -2536,4 +2536,23 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.ok(labels.some(l=>l.text==="Plac"));for(const a of labels)for(const b of labels)if(a!==b)assert.ok(a.box.right<=b.box.left||a.box.left>=b.box.right||a.box.bottom<=b.box.top||a.box.top>=b.box.bottom);
  assert.ok(html.includes('id="map-practice"')&&html.includes('id="aid-footer"')&&html.includes('#accident[data-phase="quiz"]{position:fixed'));
  console.log("PASS: "+checked+" safe GPS transitions, no U-turn, upcoming bend arrows, map label separation and fixed quiz footer.");
+}
+
+// Render-only meshes stay inside the existing vehicle bounds; natural plants
+// are deterministic across frames and do not rely on external images.
+{
+ for(const v of E.R.vehicles)for(const tall of [false,true]){
+  const points=E.vehicleSilhouette(v.length,v.width,tall);
+  assert.equal(points.length,12);
+  assert.ok(points.every(([x,y])=>Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x)<=v.length/2+1e-8&&Math.abs(y)<=v.width/2+1e-8));
+ }
+ const types=new Set(),heights=new Set(),tones=new Set();
+ for(let i=0;i<80;i++){
+  const a=E.vegetationVariant(12000+i*25,23000+i*13,3.7,true),b=E.vegetationVariant(12000+i*25,23000+i*13,3.7,true);
+  assert.equal(JSON.stringify(a),JSON.stringify(b));types.add(a.conifer);heights.add(a.height);tones.add(a.tone);
+  assert.equal(a.lobes.length,5);assert.ok(a.height>4&&a.height<8);
+ }
+ assert.equal(types.size,2);assert.ok(heights.size>15&&tones.size===4);
+ assert.ok(html.includes("E.vehicleSilhouette(len,width,tall)")&&html.includes("function bush(")&&html.includes("E.vegetationVariant"));
+ console.log("PASS: rounded vehicle render bounds and stable varied natural tree and shrub silhouettes.");
 }

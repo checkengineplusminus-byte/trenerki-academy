@@ -182,7 +182,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint" hidden>PC: strzałki lub WASD, B – hamulec, spacja – mocny hamulec, M – mapa, Z/X – kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
-<script src="./driving-world-engine.js?v=20261202-legal-gps-quiz"></script>
+<script src="./driving-world-engine.js?v=20261202-natural-rendering"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -335,7 +335,9 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  function terrainTile(x,y){
   const key=x+":"+y;if(terrainCache.has(key))return terrainCache.get(key);
   const land=E.landAt(x+12,y+12),free=land!=="water"&&land!=="boundary"&&!E.railCorridor(x+12,y+12)&&!E.locate(x+5,y+5,0,13)&&!E.locate(x+15,y+15,0,13);
-  const tile={land,free:free&&!E.urbanParcelAt(x+12,y+12,12)};if(terrainCache.size>=2048)terrainCache.delete(terrainCache.keys().next().value);terrainCache.set(key,tile);return tile;
+  const tileFree=free&&!E.urbanParcelAt(x+12,y+12,12),plant=(px,py)=>!E.railCorridor(px,py)&&!E.urbanParcelAt(px,py,3)&&!E.locate(px,py,0,5);
+  const shrubs=tileFree&&["town","village","meadow","forest","field"].includes(land)?[[x+19,y+18,1.25],[x+4,y+20,.85]].filter(p=>plant(p[0],p[1])):[];
+  const tile={land,free:tileFree,shrubs};if(terrainCache.size>=2048)terrainCache.delete(terrainCache.keys().next().value);terrainCache.set(key,tile);return tile;
  }
  function sampleBeforeStep(){
   const actors=new Map();for(const n of g.traffic){const p=E.npcPoint(n);actors.set(n.id,{...p,a:E.npcHeading(n)});}
@@ -511,10 +513,25 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
    polygon(roof,shade(color,ambient*1.10));
   }
   function tree(x,y,r,forest){
-   const p=P(x,y),s=camera.scaleAt(x,y),top=P(x,y,r*1.55);
-   ctx.fillStyle=shade("#755b43",ambient);ctx.fillRect(p[0]-s*.25,top[1],s*.5,p[1]-top[1]);
-   ctx.fillStyle=shade(forest?"#416c48":"#638d5d",ambient);ctx.beginPath();ctx.ellipse(top[0],top[1],r*s*.83,r*s*.97,0,0,Math.PI*2);ctx.fill();
-   ctx.fillStyle=shade("#759958",ambient);ctx.beginPath();ctx.ellipse(top[0]-r*s*.19,top[1]-r*s*.24,r*s*.44,r*s*.51,0,0,Math.PI*2);ctx.fill();
+   const v=E.vegetationVariant(x,y,r,forest),s=camera.scaleAt(x,y),p=P(x,y),base=P(x,y,v.height*.53),top=P(x,y,v.height);
+   const greens=["#587b3d","#3f693b","#647f43","#476c45"],color=greens[v.tone];
+   const ellipse=(px,py,rx,ry,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(px,py,Math.max(.5,rx),Math.max(.5,ry),0,0,Math.PI*2);ctx.fill();};
+   ellipse(p[0]+s*.35,p[1]+s*.2,r*s*.81,r*s*.33,"rgba(28,42,22,.19)");
+   ctx.strokeStyle=shade("#72513b",ambient);ctx.lineWidth=Math.max(1,s*r*.075);ctx.lineCap="round";ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...base);ctx.stroke();
+   if(v.conifer){
+    for(let i=0;i<3;i++){const h=v.height*(.42+i*.19),q=P(x,y,h),tip=P(x,y,h+v.height*.38),radius=v.spread*s*(1-i*.23);
+     polygon([[tip[0],tip[1]],[q[0]-radius,q[1]],[q[0]-radius*.46,q[1]+s*r*.12],[q[0]+radius*.55,q[1]+s*r*.10],[q[0]+radius,q[1]]],shade(color,ambient*(.78+i*.15)));
+    }
+   }else{
+    const radius=v.spread*s;
+    ellipse(top[0],top[1]+radius*.12,radius*.83,radius*.80,shade(color,ambient*.78));
+    for(const [i,lobe] of v.lobes.entries()){const cx=top[0]+Math.cos(lobe.angle)*radius*.42,cy=top[1]+Math.sin(lobe.angle)*radius*.40;ellipse(cx,cy,radius*lobe.size,radius*lobe.size*.94,shade(color,ambient*(.87+i*.06)));}
+    ellipse(top[0]-radius*.20,top[1]-radius*.32,radius*.33,radius*.25,shade("#91ad61",ambient*.95));
+   }
+  }
+  function bush(x,y,r){
+   const p=P(x,y,.55),s=camera.scaleAt(x,y),v=E.vegetationVariant(x,y,r,false),color=["#64834a","#506f3b","#79934e","#456a42"][v.tone];
+   for(let i=0;i<3;i++){const dx=(i-1)*s*r*.52,dy=i===1?-s*r*.22:0;ctx.fillStyle=shade(color,ambient*(i===1?1.13:.87));ctx.beginPath();ctx.ellipse(p[0]+dx,p[1]+dy,s*r*.53,s*r*.52,0,0,Math.PI*2);ctx.fill();}
   }
   ctx.setTransform(dpr,0,0,dpr,0,0);
   const visible=(x,y,pad=20)=>{if(!oblique)return Math.abs(x-camera.x)<w/(2*z)+pad&&Math.abs(y-camera.y)<h/(2*z)+pad;if(Math.hypot(x-camera.x,y-camera.y)>camera.radius+pad)return false;const p=P(x,y),margin=pad*camera.scaleAt(x,y);return p[0]>-margin&&p[0]<w+margin&&p[1]>-margin&&p[1]<h+margin;};
@@ -613,12 +630,13 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   for(let x=bx;x<camera.x+ex+30;x+=25)for(let y=by;y<camera.y+ey+30;y+=25){
    if(!visible(x+12,y+12,22))continue;
    const {land,free}=terrainTile(x,y);if(land!==base){if(!ground.has(land))ground.set(land,[]);ground.get(land).push([x,y]);}
-   if(free)tiles.push({x,y,land});
+   if(free)tiles.push({x,y,land,shrubs:terrainTile(x,y).shrubs});
   }
   for(const [land,items] of ground){ctx.fillStyle=palettes[land];if(oblique){ctx.beginPath();for(const [x,y] of items)appendPolygon([P(x,y),P(x+25.25,y),P(x+25.25,y+25.25),P(x,y+25.25)]);ctx.fill();}else for(const [x,y] of items){const p=P(x,y);ctx.fillRect(p[0],p[1],25.25*z,25.25*z);}}
   // Draw details after the batched terrain; no repeated paint of same-colour tiles.
-  for(const {x,y,land} of tiles){
+  for(const {x,y,land,shrubs} of tiles){
    const farDetail=oblique&&Math.hypot(x+12-camera.x,y+12-camera.y)>sight*(quality===0?.48:.78);
+   if(oblique&&!farDetail&&shrubs?.length&&(land!=="town"||((Math.floor(x/25)*17+Math.floor(y/25)*11)%5===0)))for(const [px,py,r] of shrubs)if(visible(px,py,2))add(px,py,()=>bush(px,py,r));
    if(land==="town"){
     const greenery=(Math.floor(x/24)*17+Math.floor(y/24)*11)%5===0;
     if(greenery){if(oblique)add(x+10,y+10,()=>tree(x+10,y+10,3.7,false));else{const p=P(x+10,y+10);ctx.fillStyle="#5d8051";ctx.beginPath();ctx.arc(p[0],p[1],z*3.7,0,Math.PI*2);ctx.fill();}continue;}
@@ -1010,17 +1028,30 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   function car(x,y,a,col,player=false,actor=null){
    if(actor?.kind==="cycle"){cyclist(x,y,a,col,actor);return;}
    if(player){const v=E.vehicle(g.index);if(v.type!=="motorcar"||v.trailer){trainingVehicle(x,y,a,v);return;}}
-   const p=P(x,y);ctx.save();const v=E.vehicle(g.index),kind=actor?.kind||"car",len=player&&["hgv","bus"].includes(v.type)?8:player&&["moped","motorcycle"].includes(v.type)?2.8:actor?E.actorLength(actor):4.6,width=player&&["moped","motorcycle"].includes(v.type)?1:actor?E.actorWidth(actor):2.0;
+   const p=P(x,y);ctx.save();const v=E.vehicle(g.index),kind=actor?.kind||"car",len=player&&["hgv","bus"].includes(v.type)?8:player&&["moped","motorcycle"].includes(v.type)?2.8:actor?E.actorLength(actor):v.length,width=player&&["moped","motorcycle"].includes(v.type)?1:actor?E.actorWidth(actor):v.width;
    const l=len*z,ww=width*z;
    if(oblique){
     const f=Math.cos(a),s=Math.sin(a),height=kind==="cycle"?.55:kind==="tram"?3.1:kind==="bus"?2.8:kind==="emergency"?E.rescueInfo(actor).height:player?Math.min(3.2,v.height):1.45;
     const vertex=(u,v,e=0)=>P(x+u*f-v*s,y+u*s+v*f,e);
-    const corners=kind==="bus"?[[-len/2+.35,-width/2],[len/2-.45,-width/2],[len/2,-width/2+.3],[len/2,width/2-.3],[len/2-.45,width/2],[-len/2+.35,width/2],[-len/2,width/2-.25],[-len/2,-width/2+.25]]:[[-len/2,-width/2],[len/2,-width/2],[len/2,width/2],[-len/2,width/2]],bottom=corners.map(p=>vertex(...p)),top=corners.map(p=>vertex(...p,height));
-    polygon(bottom,"#28373b");
-    for(const {i} of bottom.map((p,i)=>({i,depth:(p[1]+bottom[(i+1)%bottom.length][1])/2})).sort((a,b)=>a.depth-b.depth)){const j=(i+1)%bottom.length;polygon([bottom[i],bottom[j],top[j],top[i]],shade(col,ambient*(i%2?.64:.8)));}
-    polygon(top,shade(col,ambient));
+    const tall=kind==="bus"||kind==="tram"||kind==="tow"||kind==="emergency"&&height>2.1,bodyHeight=tall?height:height*.64;
+    const corners=E.vehicleSilhouette(len,width,tall),bottom=corners.map(p=>vertex(...p,.20)),top=corners.map(([u,v])=>vertex(u*.985,v*.97,bodyHeight));
+    polygon(corners.map(p=>vertex(...p)),"rgba(20,28,31,.30)");
+    const wheel=(u,side)=>{const q=vertex(u,side*width*.49,.30),k=camera.scaleAt(x,y);ctx.fillStyle="#1b2429";ctx.beginPath();ctx.ellipse(q[0],q[1],Math.max(1,k*.30),Math.max(1,k*.32),0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#a9b4b9";ctx.beginPath();ctx.ellipse(q[0],q[1],Math.max(.6,k*.13),Math.max(.6,k*.14),0,0,Math.PI*2);ctx.fill();};
+    if(kind!=="tram")for(const side of [-1,1])for(const u of tall?[-len*.34,len*.32]:[-len*.30,len*.30])wheel(u,side);
+    for(const {i} of bottom.map((p,i)=>({i,depth:(p[1]+bottom[(i+1)%bottom.length][1])/2})).sort((a,b)=>a.depth-b.depth)){const j=(i+1)%bottom.length;polygon([bottom[i],bottom[j],top[j],top[i]],shade(col,ambient*(i%2?.65:.83)));}
+    polygon(top,shade(col,ambient*1.07));
     if(kind!=="cycle"){
-     for(const [u1,u2] of [[len*.04,len*.24],[-len*.36,-len*.20]])polygon([vertex(u1,-width*.39,height+.015),vertex(u2,-width*.39,height+.015),vertex(u2,width*.39,height+.015),vertex(u1,width*.39,height+.015)],"#354f62");
+     const glass=shade("#365669",ambient*.92),roof=shade(col,ambient*1.12);
+     if(tall){
+      for(const side of [-1,1])for(let u=-len*.39;u<len*.30;u+=Math.max(.75,len*.135)){const e=Math.min(len*.36,u+len*.105);polygon([vertex(u,side*width*.493,height*.50),vertex(e,side*width*.493,height*.50),vertex(e,side*width*.493,height*.82),vertex(u,side*width*.493,height*.82)],glass);}
+      polygon([vertex(len*.49,-width*.34,height*.46),vertex(len*.49,width*.34,height*.46),vertex(len*.46,width*.34,height*.83),vertex(len*.46,-width*.34,height*.83)],glass);
+     }else{
+      const shell=[[-len*.30,-width*.39],[len*.29,-width*.39],[len*.29,width*.39],[-len*.30,width*.39]].map(p=>vertex(...p,bodyHeight));
+      const cabin=[[-len*.18,-width*.33],[len*.10,-width*.33],[len*.10,width*.33],[-len*.18,width*.33]].map(p=>vertex(...p,height));
+      for(const {i} of shell.map((p,i)=>({i,depth:(p[1]+shell[(i+1)%4][1])/2})).sort((a,b)=>a.depth-b.depth)){const j=(i+1)%4;polygon([shell[i],shell[j],cabin[j],cabin[i]],glass);}
+      polygon(cabin,roof);
+      for(const side of [-1,1]){const a0=vertex(-len*.04,side*width*.392,bodyHeight),a1=vertex(-len*.04,side*width*.334,height);ctx.strokeStyle=shade(col,ambient*.8);ctx.lineWidth=Math.max(.6,camera.scaleAt(x,y)*.055);ctx.beginPath();ctx.moveTo(...a0);ctx.lineTo(...a1);ctx.stroke();const m=vertex(len*.12,side*width*.53,bodyHeight*.94);ctx.fillStyle=shade(col,ambient*.84);ctx.beginPath();ctx.ellipse(m[0],m[1],Math.max(.8,camera.scaleAt(x,y)*.12),Math.max(.6,camera.scaleAt(x,y)*.065),0,0,Math.PI*2);ctx.fill();}
+     }
      const face=E.roadFace(a,yaw),rearVisible=face.alignment>-.13,frontVisible=face.alignment<.13;
      for(const side of [-1,1]){
       const rear=vertex(-len/2,side*width*.35,height*.50),front=vertex(len/2,side*width*.35,height*.5),ss=camera.scaleAt(x,y);
