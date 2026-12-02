@@ -1721,7 +1721,19 @@ function worldEngine(){
   });
  }
  function busAt(route,t,which=0){let d=mod((t+route.phase)*8+which*route.total*.5,route.total),i=0;while(i<route.legs.length-1&&d>=roads[route.legs[i].road].len){d-=roads[route.legs[i].road].len;i++;}
-  const leg=route.legs[i];return {id:"bus-"+route.id+"-"+which,kind:"bus",route:route.id,routeIndex:i,road:leg.road,dir:leg.dir,d,v:6,wait:0,dwell:0,served:false,signal:0,color:which?"#e5b64c":"#3c9aa0",line:route.name};
+  const leg=route.legs[i],r=roads[leg.road],stop=leg.stop!==undefined?busStops[leg.stop]:null;
+  // A newly materialized local bus must be on the correct side of its stop's
+  // service cycle. Otherwise it appears in the bay offset for the entire
+  // downstream road and jumps sideways (up to 4 m) on the first physics tick.
+  const served=!!stop&&d>stop.d;
+  const n={id:"bus-"+route.id+"-"+which,kind:"bus",route:route.id,routeIndex:i,road:leg.road,dir:leg.dir,d,v:Math.min(6,(R.speedLimit(r.tag,vehicle(def))||50)/3.6),wait:0,dwell:0,served,signal:0,color:which?"#e5b64c":"#3c9aa0",line:route.name};
+  if(stop){
+   const pose=busBayPose(n,r),distance=d-stop.d;
+   n.lateral=pose.lateral;
+   if(served&&distance<pose.span){n.v=Math.min(n.v,Math.sqrt(2*.95*distance));n.signal=pose.lateral-defaultOffset(r,n)>.15?-1:0;}
+   else if(!served&&distance>=-pose.span){n.v=Math.min(n.v,Math.sqrt(Math.max(0,4*(-distance-.15))));n.signal=distance<-1?1:0;}
+  }
+  return n;
  }
  function syncBuses(g){
   for(const route of busRoutes){if(g.x<route.left-900||g.x>route.right+900||g.y<route.top-900||g.y>route.bottom+900)continue;
@@ -1838,7 +1850,7 @@ function worldEngine(){
    if(n.turn){turnSpeed(n,actors,dt,grip);continue;}
    const r=roads[n.road],q=direct(r,n.dir),p=npcPoint(n),left=r.len-n.d,kind=rule(r,n.dir),normal=defaultOffset(r,n),junctionAhead=!r.oneway&&(!!q.to.type||q.to.edges.length>2);
    if(!Number.isFinite(n.lateral))n.lateral=normal;
-   const limit=R.speedLimit(r.tag,vehicle(def))||50;let target=(n.kind==="emergency"?Math.min(limit+18,r.urban?65:100):n.kind==="cycle"?19:n.kind==="bus"?32:n.kind==="pirate"?limit+18:Math.min(limit,r.motorway?105:r.expressway?95:r.ramp?45:r.urban?42:72))/3.6;
+   const limit=R.speedLimit(r.tag,vehicle(def))||50;let target=(n.kind==="emergency"?Math.min(limit+18,r.urban?65:100):n.kind==="cycle"?19:n.kind==="bus"?Math.min(limit,32):n.kind==="pirate"?limit+18:Math.min(limit,r.motorway?105:r.expressway?95:r.ramp?45:r.urban?42:72))/3.6;
    if(n.kind==="cycle")target=Math.min(target,6.1);
    target*=.80+.20*grip;
    const red=kind==="light"&&light(q.to,now,r)!=="green"&&!n.reckless,wait=kind==="stop"&&(n.wait||0)<.9&&!n.reckless;

@@ -1865,3 +1865,46 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
  assert.equal(unchanged.x,townSave.x);assert.equal(unchanged.y,townSave.y);assert.equal(unchanged.a,townSave.a);
  console.log("PASS: 12 bypasses, 50 junctions without acute forks, 192 legacy lane positions migrated; stable IDs, both-way routing and progress.");
 }
+
+
+// Newly materialized buses must already have the correct service phase.
+// Verify all lines and the actual first autonomous physics frame.
+{
+ let samples=0,departed=0,approaching=0,frames=0,framesForRoute=-1;
+ for(const route of E.busRoutes){
+  for(let t=0;t<3600;t+=17){
+   const n=E.busAt(route,t),r=E.roads[n.road],pose=E.busBayPose(n,r);
+   samples++;
+   if(!pose)continue;
+   const delta=n.d-pose.stop.d;
+   assert.equal(n.served,delta>0,"scheduled bus service phase "+route.name);
+   const p=E.npcPoint(n);
+   if(delta>=pose.span){
+    const lane=E.lane(r,n.dir,n.d,r.width*.25);
+    assert.ok(Math.hypot(p.x-lane.x,p.y-lane.y)<1e-6,"bus must stay on lane beyond bay");
+    assert.ok(Math.abs(E.ang(E.npcHeading(n)-E.direct(r,n.dir).a))<1e-6);
+    assert.equal(n.signal,0);
+    departed++;
+   }else if(delta>0){
+    assert.ok(n.v*n.v<=2*.95*delta+1e-7);
+    assert.equal(n.signal,pose.lateral-r.width*.25>.15?-1:0);
+   }else if(delta>=-pose.span){
+    assert.ok(n.v*n.v<=Math.max(0,4*(-delta-.15))+1e-7);
+    approaching++;
+   }
+   // A representative downstream spawn on every route must have continuous
+   // motion and heading when the real NPC update (including collisions) runs.
+   if(delta>pose.span+2&&r.len-n.d>18&&framesForRoute!==route.id){
+    const g=E.fresh(B);Object.assign(g,E.lane(r,n.dir,n.d-40));g.a=E.direct(r,n.dir).a;g.worldT=100.1;g.emergencyNext=1e9;g.traffic=[n];
+    E.advanceWorld(g,.05);
+    const q=E.npcPoint(n);
+    assert.ok(g.traffic.includes(n)&&!n.crashed);
+    assert.ok(Math.hypot(p.x-q.x,p.y-q.y)<.5,"first physics frame may not teleport "+route.name);
+    assert.ok(n.served);
+    framesForRoute=route.id;frames++;
+   }
+  }
+ }
+ assert.ok(samples>=15000&&departed>4000&&approaching>500&&frames>=70);
+ console.log("PASS: all bus routes spawn with correct stop phase, no lateral teleport; "+samples+" sampled positions, "+frames+" real NPC first frames.");
+}
