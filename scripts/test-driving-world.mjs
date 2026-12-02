@@ -1908,3 +1908,42 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
  assert.ok(samples>=15000&&departed>4000&&approaching>500&&frames>=70);
  console.log("PASS: all bus routes spawn with correct stop phase, no lateral teleport; "+samples+" sampled positions, "+frames+" real NPC first frames.");
 }
+
+// Real roadside profiles, left-shoulder walking and independent designated cycle tracks.
+{
+ const village=E.roads.filter(r=>E.roadsideProfile(r)?.village),cycle=E.roads.filter(r=>E.roadsideProfile(r)?.cycle);
+ assert.ok(village.length>=40);assert.ok(cycle.length>=100);
+ let ruralChecks=0,cycleChecks=0,walkChecks=0;
+ for(const r of [...village,...cycle]){
+  const f=E.roadsideProfile(r),g={...E.lane(r,1,(f.start+f.end)/2,0),worldT:0};
+  assert.ok(f.start>=0&&f.end<=r.len&&f.end>f.start);
+  assert.ok(!r.motorway&&!r.expressway&&!r.ramp);
+  for(let time=0;time<90;time+=9){
+   g.worldT=time;
+   for(const p of E.walkersNear(g,200).filter(p=>p.road===r.id)){
+    const q=E.projection(r,p.x,p.y);
+    assert.ok(Math.abs(Math.abs(q.side)-f.walkOffset)<1e-6);
+    if(f.village){assert.ok(p.reflective&&p.onShoulder);assert.ok(q.side*p.dir<0);assert.ok(Math.abs(E.ang(p.a-E.direct(r,p.dir).a))<1e-8);ruralChecks++;}
+    else {assert.ok(p.onSidewalk&&!p.reflective);walkChecks++;}
+   }
+   for(const p of E.cyclePathRidersNear(g,200).filter(p=>p.road===r.id)){
+    const q=E.projection(r,p.x,p.y);
+    assert.ok(p.onCycleTrack&&q.side>r.width/2+f.walkWidth);
+    assert.ok(Math.abs(q.side-f.cycleOffset)<f.cycleWidth/2);
+    assert.ok(Math.abs(E.ang(p.a-E.direct(r,p.dir).a))<1e-8);
+    const next=E.cyclePathRidersNear({...g,worldT:time+.1},200).find(n=>n.id===p.id);
+    if(next)assert.ok(Math.abs(Math.hypot(next.x-p.x,next.y-p.y)-p.v*.1)<1e-6);
+    cycleChecks++;
+   }
+  }
+  if(f.cycle){
+   assert.ok(f.cycleOffset-f.cycleWidth/2>f.walkOffset+f.walkWidth/2);
+   const signs=E.signs.filter(s=>s.r===r&&s.cycleTrack);
+   assert.equal(signs.length,4);assert.ok(signs.every(s=>s.visualOnly));
+   assert.ok(!E.signsAhead({r,dir:1,u:0},r.len).some(s=>s.code==="C-13"||s.code==="C-13a"));
+  }
+ }
+ assert.ok(ruralChecks>100&&cycleChecks>100&&walkChecks>100);
+ assert.ok(html.includes("E.roadsideProfile(r)")&&html.includes("E.cyclePathRidersNear(actorView")&&html.includes("p.reflective")&&html.includes('code==="C-13a"'));
+ console.log("PASS: "+village.length+" village shoulder segments, "+cycle.length+" separated cycle-track segments; "+ruralChecks+" legal pedestrian samples and "+cycleChecks+" cycle samples.");
+}
