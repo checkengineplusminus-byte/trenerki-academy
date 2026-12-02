@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import worldEngine from '../public/academy/driving-world-engine.js';
+
+const url=process.argv[2]||'http://127.0.0.1:8787/academy/driving-world.html';
+const E=worldEngine({population:false});
+const road=E.roads.find(r=>r.name==='ul. Kolejowa Górna · Kalinów'&&r.len>1300);
+assert.ok(road);
+const browser=await chromium.launch();
+function checkpoint(offRoad){
+ const game=E.fresh(),lateral=offRoad?road.width/2+5:undefined;
+ Object.assign(game,E.lane(road,1,road.len*.35,lateral),{a:road.a,roadQuiz:{kind:'start',id:0,order:[0,1,2]}});
+ assert.equal(!!E.locate(game.x,game.y,game.a),!offRoad);
+ return {version:1,world:E.WORLD_VERSION,geometryRevision:E.ROAD_GEOMETRY_REVISION,vehicle:game.index,game};
+}
+async function scenario(mobile){
+ const ctx=await browser.newContext({viewport:mobile?{width:390,height:700}:{width:1180,height:760},hasTouch:mobile,isMobile:mobile});
+ const page=await ctx.newPage(),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ try{
+  await page.addInitScript(s=>{
+   if(!localStorage.getItem('trenerki-world-3'))localStorage.setItem('trenerki-world-3',JSON.stringify(s));
+   window.tones=[];window.spoken=[];
+   const start=OscillatorNode.prototype.start;
+   OscillatorNode.prototype.start=function(...args){
+    if(this.frequency.value===740)window.tones.push(performance.now());
+    return start.apply(this,args);
+   };
+   Object.defineProperty(window,'speechSynthesis',{value:{
+    getVoices:()=>[{lang:'pl-PL'}],speak:u=>window.spoken.push(u.text),cancel:()=>{}
+   }});
+   Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class{constructor(text){this.text=text;}}});
+  },checkpoint(mobile));
+  await page.goto(url);
+  await page.locator('#road-quiz-1').click();
+  assert.match(await page.locator('#road-quiz-result').innerText(),/Błędna odpowiedź · −1 pkt. Poprawna odpowiedź: .+/);
+  if(mobile){
+   const gas=await page.locator('[data-key="gas"]').boundingBox(),touch=await ctx.newCDPSession(page);
+   await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:gas.x+gas.width/2,y:gas.y+gas.height/2}]});
+   await page.locator('#last-fault').waitFor({state:'visible'});
+   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   assert.equal(await page.locator('#fault-title').innerText(),'Zjazd z jezdni');
+   assert.equal(await page.locator('#fault-cost').innerText(),'−10 pkt gry');
+   assert.match(await page.locator('#fault-hint').innerText(),/Zwolnij i wróć na jezdnię/);
+   const title=page.locator('#fault-title');
+   assert.ok(await title.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=15));
+   const toast=await page.locator('#road-quiz-result').boundingBox(),card=await page.locator('#last-fault').boundingBox();
+   assert.ok(card.x>=0&&card.x+card.width<=390&&(!toast||toast.y>=card.y+card.height||toast.x>=card.x+card.width));
+   assert.equal(await page.locator('#speed-excess').isVisible(),false);
+   await page.locator('#last-fault').waitFor({state:'hidden',timeout:11500});
+   assert.deepEqual(await page.evaluate(()=>window.tones),[]);
+   const spoken=await page.evaluate(()=>window.spoken);
+   assert.equal(spoken.length,1);assert.match(spoken[0],/Zjazd z jezdni.*Zwolnij/);
+  }else{
+   await page.keyboard.down('ArrowUp');
+   await page.waitForFunction(()=>Number(document.querySelector('#speed').textContent)>=5);
+   await page.keyboard.up('ArrowUp');await page.keyboard.down('ArrowUp');
+   await page.locator('#limit[data-over="true"]').waitFor({timeout:22000});
+   assert.equal(await page.locator('#limit').textContent(),'30');
+   assert.match(await page.locator('#speed-excess').innerText(),/^\+[1-9]\d* km\/h$/);
+   assert.equal(await page.locator('#limit').evaluate(e=>getComputedStyle(e).animationName),'limit-pulse');
+   await page.emulateMedia({reducedMotion:'reduce'});
+   assert.equal(await page.locator('#limit').evaluate(e=>getComputedStyle(e).animationName),'none');
+   await page.waitForFunction(()=>window.tones.length>=2,null,{timeout:8000});
+   const tones=await page.evaluate(()=>window.tones.slice());
+   assert.ok(tones[1]-tones[0]>=3900&&tones[1]-tones[0]<5000,JSON.stringify(tones));
+   await page.keyboard.up('ArrowUp');await page.keyboard.down('Space');
+   await page.locator('#limit[data-over="false"]').waitFor({timeout:6500});
+   await page.keyboard.up('Space');
+   assert.equal(await page.locator('#speed-excess').isVisible(),false);
+   assert.match(await page.locator('#fault-title').innerText(),/km\/h przy limicie 30/);
+   assert.equal(await page.locator('#fault-hint').innerText(),'Zwolnij do 30 km/h.');
+   const stoppedCount=await page.evaluate(()=>window.tones.length);
+   await page.waitForTimeout(4300);
+   assert.equal(await page.evaluate(()=>window.tones.length),stoppedCount);
+  }
+  await page.locator('#settings-toggle').click();
+  const history=page.locator('#fault-history li').first();
+  assert.match(await history.innerText(),mobile?/Zjazd z jezdni · −10 pkt gry\s+Zwolnij/:/km\/h przy limicie 30 km\/h · −\d+ pkt gry\s+Zwolnij/);
+  await page.locator('#sound').click();
+  assert.equal(await page.locator('#sound').getAttribute('aria-pressed'),'false');
+  assert.equal(await page.locator('#coach-voice').isDisabled(),true);
+  await page.reload();assert.equal(await page.locator('#last-fault').isVisible(),false);
+  await page.locator('#settings-toggle').click();
+  assert.equal(await page.locator('#sound').getAttribute('aria-pressed'),'false');
+  assert.match(await history.innerText(),/Zwolnij/);
+  assert.deepEqual(errors,[]);
+  console.log('PASS '+(mobile?'touch: quiz, off-road fault, tip, speech, history and reload':'keyboard: speeding, 4 s repeat, braking, reduced motion, history and mute'));
+ }finally{await ctx.close();}
+}
+try{await scenario(false);await scenario(true);}finally{await browser.close();}
