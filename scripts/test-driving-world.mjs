@@ -1577,10 +1577,10 @@ console.log("PASS: all road marking bounds, all roadside signs, and all 24 reach
   for(const [r,d,out,signal] of [[arm,dir,E.direct(next,1),0],[prev,1,E.direct(arm,-dir),1]])for(const kind of ["car","bus"]){
    const nominal=kind==="bus"?7.5:5.25,n={kind,road:r.id,dir:d,d:r.len-Math.min(nominal,r.len*.43)};
    const c=E.turnConnector(r,d,out,n);assert.ok(c,"roundabout connector "+arm.id);assert.equal(c.signal,signal);
-   const first=E.turnPoint(c,0),last=E.turnPoint(c,c.length),origin=E.npcPoint(n),destination=E.lane(out.r,out.dir,c.end,out.r.feature.roundabout?0:out.r.width*.25);
+   const first=E.turnPoint(c,0),last=E.turnPoint(c,c.length),origin=E.npcPoint(n),destination=E.ringPose(out.r,c.end)||E.lane(out.r,out.dir,c.end,out.r.width*.25);
    assert.ok(Math.hypot(first.x-origin.x,first.y-origin.y)<1e-7);
    assert.ok(Math.hypot(last.x-destination.x,last.y-destination.y)<1e-7);
-   assert.ok(Math.abs(E.ang(first.a-E.direct(r,d).a))<1e-7&&Math.abs(E.ang(last.a-out.a))<1e-7);
+   assert.ok(Math.abs(E.ang(first.a-E.npcHeading(n)))<1e-7&&Math.abs(E.ang(last.a-(destination.a??out.a)))<1e-7);
    for(let i=0;i<=32;i++){const p=E.turnPoint(c,c.length*i/32);assert.ok(E.roadsNear(p.x,p.y,20).some(r=>E.projection(r,p.x,p.y).dist<=r.width/2+.1),"roundabout curve stays on pavement");}
   }
  }
@@ -1602,7 +1602,22 @@ console.log("PASS: all road marking bounds, all roadside signs, and all 24 reach
   assert.ok(entry&&ring&&exit&&!E.roads[n.road].feature.roundabout,"autonomous entry and exit "+kind);
  }
 }
-console.log("PASS: continuous roundabout entry/exit on all 36 arms, car and bus, correct signals and real NPC motion.");
+console.log("PASS: continuous roundabout entry/exit on all 72 arms, car and bus, correct signals and real NPC motion.");
+{
+ let links=0;
+ for(const r of E.roads.filter(r=>r.feature.roundabout)){
+  const next=r.B.edges.find(s=>s.feature.roundabout&&s.A===r.B),a=E.ringPose(r,r.len),b=E.ringPose(next,0);
+  assert.ok(Math.hypot(a.x-b.x,a.y-b.y)<1e-6);assert.ok(Math.abs(E.ang(a.a-b.a))<1e-7);
+  for(const kind of ["car","bus"])for(let i=0;i<=16;i++){
+   const n={kind,road:r.id,dir:1,d:r.len*i/16},p=E.npcPoint(n),q=E.ringPose(r,n.d);
+   assert.ok(Math.hypot(p.x-q.x,p.y-q.y)<1e-7);assert.ok(Math.abs(E.ang(E.npcHeading(n)-q.a))<1e-7);
+   assert.ok(E.projection(r,p.x,p.y).dist<r.width/2);
+  }
+  links++;
+ }
+ assert.equal(links,384);
+ console.log("PASS: continuous circle and tangent at all "+links+" ring joins, for cars and buses.");
+}
 
 // User report: signed training balance, errors do not end a road mission,
 // and a bus leaving an actual bay cooperates with stopped and moving followers.
@@ -2333,4 +2348,20 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.ok(clipped>30&&checked>1000);
  assert.ok(html.includes("E.roadsideClearRanges(")&&html.includes("map(q=>q.name)"));
  console.log("PASS: 24 connected roundabouts, two through links, ten turning loops, "+clipped+" clipped roadside strips and "+checked+" geometry samples.");
+}
+
+// Player remains on the ring with released steering, and manual input wins.
+{
+ for(const ring of E.roundabouts){
+  const r=E.roads.find(r=>r.feature.roundabout&&r.name===ring.name),g=E.fresh(B),p=E.ringPose(r,r.len*.5);
+  Object.assign(g,p);g.v=5;g.signal=0;
+  for(let i=0;i<480;i++){
+   const x=g.x,y=g.y;E.step(g,{gas:true},.025,false);
+   assert.ok(Math.hypot(g.x-x,g.y-y)<=Math.abs(g.v)*.025+1e-6,"ring assist never teleports");
+   assert.ok(Math.abs(Math.hypot(g.x-ring.x,g.y-ring.y)-ring.r)<r.width/2-.3,"ring assist stays on roundabout "+ring.id);
+  }
+  const a=g.a;E.step(g,{gas:true,right:true,touchSteerStart:true},.025,false);
+  assert.ok(E.ang(g.a-a)>0,"manual steering has priority");
+ }
+ console.log("PASS: player drives all 24 rings with gentle assistance, no teleport or manual lock.");
 }
