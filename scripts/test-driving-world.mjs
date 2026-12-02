@@ -1947,3 +1947,29 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
  assert.ok(html.includes("E.roadsideProfile(r)")&&html.includes("E.cyclePathRidersNear(actorView")&&html.includes("p.reflective")&&html.includes('code==="C-13a"'));
  console.log("PASS: "+village.length+" village shoulder segments, "+cycle.length+" separated cycle-track segments; "+ruralChecks+" legal pedestrian samples and "+cycleChecks+" cycle samples.");
 }
+
+// Parked-car impact, towing, checkpoint restore, and per-session isolation.
+{
+ const p=E.parkedCars[0],q=E.fresh(B),safe={x:q.x,y:q.y,a:q.a};
+ Object.assign(q,{x:p.x,y:p.y,a:p.a});assert.equal(E.parkedCollision(q)?.id,p.id);
+ assert.ok(E.startAccident(q,safe,()=>0,E.parkedCollision(q)));
+ assert.ok(q.accident.wreck.parked);assert.equal(q.accident.wreck.id,p.id);
+ assert.ok(!p.crashed&&E.parkedNear(p.x,p.y,2,q).some(n=>n.id===p.id),"static world remains untouched");
+ assert.ok(E.accidentVehicles(q).some(o=>o.n.id===p.id&&o.n.crashed));
+ const reload=E.fresh(B);Object.assign(reload,JSON.parse(JSON.stringify(q)));reload.traffic=[];
+ E.restoreParkedDamage(reload,reload);
+ assert.ok(E.accidentVehicles(reload).some(o=>o.n.id===p.id&&o.n.crashed));
+ for(let i=0;i<3;i++){assert.ok(E.answerAccident(reload,reload.accident.orders[i].indexOf(0)));assert.ok(E.nextAccidentQuestion(reload));}
+ E.tickAccident(reload,4.9);assert.ok(E.parkedNear(p.x,p.y,2,reload).some(n=>n.id===p.id));assert.ok(!reload.accident.wreck.loaded);
+ E.tickAccident(reload,.1);assert.ok(reload.accident.wreck.loaded);assert.ok(!E.parkedNear(p.x,p.y,2,reload).some(n=>n.id===p.id));assert.ok(!E.parkedCollision(reload));
+ assert.ok(E.accidentVehicles(reload).some(o=>o.n.towed));assert.ok(!E.accidentVehicles(reload).some(o=>o.n.id===p.id));
+ const post=E.fresh(B);Object.assign(post,JSON.parse(JSON.stringify(reload)));post.traffic=[];E.restoreParkedDamage(post,{removedParked:[p.id,p.id,"invalid",null]});
+ assert.equal(post.removedParked.length,1);assert.ok(!E.parkedNear(p.x,p.y,2,post).some(n=>n.id===p.id));
+ E.tickAccident(post,5);assert.ok(!post.accident&&!post.done);assert.ok(!E.parkedNear(p.x,p.y,2,post).some(n=>n.id===p.id));
+ assert.ok(E.parkedNear(p.x,p.y,2,E.fresh(B)).some(n=>n.id===p.id));
+ const n=E.fresh(B),r=E.locate(n.x,n.y,n.a).r,actor={id:"restore-moving",road:r.id,dir:1,d:30,kind:"car",v:4,color:"#888888"};n.traffic=[actor];
+ assert.ok(E.startAccident(n,{x:n.x,y:n.y,a:n.a},()=>0,actor));assert.ok(!E.accidentVehicles(n).some(o=>o.n.id===actor.id));
+ n.traffic=[];E.restoreParkedDamage(n,n);assert.ok(E.accidentVehicles(n).some(o=>o.n.id===actor.id&&o.n.crashed));
+ assert.ok(html.includes("E.restoreParkedDamage(g,a)")&&html.includes("E.parkedNear(camera.x,camera.y,sight+15,g)"));
+ console.log("PASS: parked collision, wreck visibility across save/reload, tow removes collision and rendered car, no global mutation.");
+}
