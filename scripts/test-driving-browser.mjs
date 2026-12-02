@@ -12,6 +12,9 @@ try{
   const f=page.frameLocator('iframe');
   await f.locator('#map-state').waitFor({state:'hidden',timeout:20000});
   await f.locator('[data-key="gas"]').waitFor({state:'visible'});
+  await f.locator('#road-quiz').waitFor({state:'visible',timeout:20000});
+  await f.locator('#road-quiz-0').click();
+  await f.locator('#road-quiz').waitFor({state:'hidden'});
   assert.equal(await f.locator('[data-key="gas"]').isEnabled(),true);
   const check=()=>f.locator('#map').evaluate(c=>{
     const r=c.getBoundingClientRect(),p=document.querySelector('.left-panel').getBoundingClientRect(),ctx=c.getContext('2d');
@@ -35,12 +38,17 @@ try{
   // visible and the frame does not fall back to 2D during the moving turn.
   if(width<900){
    const gas=f.locator('[data-key="gas"]'),right=f.locator('[data-key="right"]');
-   await gas.dispatchEvent('pointerdown',{pointerId:41,pointerType:'touch',button:0,bubbles:true});
+   const cdp=await context.newCDPSession(page);
+   const point=async (loc,id)=>{const b=await loc.boundingBox();assert.ok(b);return {x:b.x+b.width/2,y:b.y+b.height/2,id};};
+   const foot=await point(gas,41),turnPoint=await point(right,42);
+   const touches=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+   await touches('touchStart',[foot]);
    await page.waitForFunction(()=>Number(document.querySelector('iframe').contentDocument.querySelector('#speed').textContent)>=8);
-   await right.dispatchEvent('pointerdown',{pointerId:42,pointerType:'touch',button:0,bubbles:true});
-   await page.waitForTimeout(125);
-   await right.dispatchEvent('pointerup',{pointerId:42,pointerType:'touch',bubbles:true});
-   await gas.dispatchEvent('pointerup',{pointerId:41,pointerType:'touch',bubbles:true});
+   await touches('touchStart',[foot,turnPoint]);await page.waitForTimeout(150);
+   await touches('touchEnd',[]);
+   await touches('touchStart',[foot]);await f.locator('#gas-mode').waitFor({state:'visible'});
+   await page.waitForFunction(()=>document.querySelector('iframe').contentDocument.querySelector('#gas-mode').textContent==='MANUAL');
+   await touches('touchEnd',[]);
    await page.evaluate(()=>{const f=document.querySelector('iframe');window.lastDrivingSave=null;f.contentWindow.postMessage({type:'trenerki-driving-save-now',mode:'journey'},location.origin);});
    await page.waitForFunction(()=>window.lastDrivingSave?.game);
    const changed=await page.evaluate(()=>window.lastDrivingSave.game.a);

@@ -161,11 +161,11 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint" hidden>PC: strzałki lub WASD, B – hamulec, spacja – mocny hamulec, M – mapa, Z/X – kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
-<script src="./driving-world-engine.js?v=20261202-practice-all"></script>
+<script src="./driving-world-engine.js?v=20261202-red-light-touch-signs"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
- let steerTap=null,driveTap=null;const brakeTaps=new Map(),contacts=new Map(),fingerSources=new Map(),fingers=new Set();
+ let steerTap=null,driveTap=null,gasReleased=null;const brakeTaps=new Map(),contacts=new Map(),fingerSources=new Map(),fingers=new Set();
  let g=E.fresh(),running=false,ready=!embedded,restored=false,shared=false,sharing=false,zoom=1,last=0,carry=0,w=1,h=1,dpr=1,mode=matchMedia("(pointer:fine)").matches?"keyboard":"touch",saveAt=0,lastMessage="";
  let sunlight=E.daylight(),weather=E.weatherAt(),lightAt=0,oblique=true,cameraState=null,passed=[],lastSignLoc=null,signAt=-Infinity,signAhead=[];
  let soundOn=true,audio=null,siren=null,sirenGain=null,renderFailed=false;
@@ -335,7 +335,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  }
  syncCategory(E.defaultVehicle);
  function status(t){if(t!==lastMessage){$("status").textContent=t;lastMessage=t;}}
- function clearHeld(){carry=0;held.clear();contacts.clear();fingerSources.clear();fingers.clear();steerTap=null;driveTap=null;brakeTaps.clear();g.handbrake=false;g.braking=false;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;g.gasRepress=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
+ function clearHeld(){gasReleased=null;g.gasTapOverride=false;carry=0;held.clear();contacts.clear();fingerSources.clear();fingers.clear();steerTap=null;driveTap=null;brakeTaps.clear();g.handbrake=false;g.braking=false;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;g.gasRepress=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
  function setControls(disabled){for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.disabled=disabled;}
  function pause(){running=false;g.v=0;clearInterpolation();clearHeld();silence();if(!g.done)status("Naciśnij gaz, aby wznowić.");save();}
  let missionNavRetry=-Infinity,lastMissionResult="",roadQuizResult=null,startQuizDue=false;
@@ -577,6 +577,11 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   // Deterministic landscape: real-size water, woodland, fields, and settlements.
   const palettes={forest:"#6c9064",field:"#b8b989",meadow:"#8eae79",town:"#a6ba9a",village:"#abb78a",airport:"#a3a9a0",beach:"#ddc48c",water:"#6ea3bc",boundary:"#405046"};
   const base=E.landAt(camera.x,camera.y);ctx.fillStyle=palettes[base];ctx.fillRect(0,0,w,h);
+  // Very cheap tonal ground variation; a continuous gradient, not square tiles.
+  if(typeof ctx.createLinearGradient==="function"){
+   const haze=ctx.createLinearGradient(0,0,0,h);
+   if(haze?.addColorStop){haze.addColorStop(0,"rgba(189,204,182,.20)");haze.addColorStop(.55,"rgba(0,0,0,0)");haze.addColorStop(1,"rgba(28,48,31,.13)");ctx.fillStyle=haze;ctx.fillRect(0,0,w,h);}
+  }
   const bx=Math.floor((camera.x-ex-30)/25)*25,by=Math.floor((camera.y-ey-30)/25)*25,tiles=[],ground=new Map();
   for(let x=bx;x<camera.x+ex+30;x+=25)for(let y=by;y<camera.y+ey+30;y+=25){
    if(!visible(x+12,y+12,22))continue;
@@ -588,6 +593,8 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   for(const {x,y,land} of tiles){
    const farDetail=oblique&&Math.hypot(x+12-camera.x,y+12-camera.y)>sight*(quality===0?.48:.78);
    if(land==="town"){
+    const greenery=(Math.floor(x/24)*17+Math.floor(y/24)*11)%5===0;
+    if(greenery){if(oblique)add(x+10,y+10,()=>tree(x+10,y+10,3.7,false));else{const p=P(x+10,y+10);ctx.fillStyle="#5d8051";ctx.beginPath();ctx.arc(p[0],p[1],z*3.7,0,Math.PI*2);ctx.fill();}continue;}
     box(x+2,y+2,13,13,"#b9c2ad");
     if(oblique){add(x+8,y+9,()=>solid(x+4,y+4,9,10,4+Math.abs((x+y)/25%4),(x+y)%50===0?"#c4a087":"#839ba3"));if(!farDetail)add(x+19,y+10,()=>solid(x+17,y+7,4,6,2.8,"#b2b1a4"));}
     else{box(x+4,y+4,9,10,(x+y)%50===0?"#c4a087":"#839ba3");box(x+4,y+4,9,2,"#d8e0d9");box(x+17,y+7,4,6,"#b2b1a4");}
@@ -615,7 +622,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
    for(const n of roadNodes){const urban=n.edges.some(r=>r.urban);disc(n.x,n.y,Math.max(...n.edges.map(r=>r.width/2))+(urban?1.8:.7),urban?"#c5cbc2":"#b3b9a6");}
    for(const q of visibleRings)disc(q.x,q.y,E.roundaboutGeometry(q).outer+1.4,"#c5cbc2",48);
    const wetShade=Math.round(weather.wet*8)/8,asphalt=shade("#48525b",1-wetShade*.23);
-   for(const r of span)pathRoad(r,asphalt,r.width);
+   for(const r of span){pathRoad(r,"#6f7775",r.width+.32);pathRoad(r,asphalt,r.width); }
    for(const n of roadNodes)disc(n.x,n.y,Math.max(...n.edges.map(r=>r.width/2)),asphalt);
    for(const q of visibleRings)disc(q.x,q.y,E.roundaboutGeometry(q).outer,asphalt,48);
   for(const r of span)for(const b of r.waterCrossings||[]){if(!visible(b.x,b.y,Math.max(30,b.end-b.start)))continue;for(const side of [-1,1]){const p=E.lane(r,1,b.start,side*(r.width/2+.8)),q=E.lane(r,1,b.end,side*(r.width/2+.8));line(p.x,p.y,q.x,q.y,"#d6dcd8",.45);if(oblique){ctx.strokeStyle="#a5b4b6";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(...P(p.x,p.y,1.1));ctx.lineTo(...P(q.x,q.y,1.1));ctx.stroke();}}}
@@ -829,7 +836,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   for(const lamp of furniture.lamps){if(!visible(lamp.x,lamp.y,12))continue;if(oblique)add(lamp.x,lamp.y,()=>lampPaint(lamp));else lampPaint(lamp);}
   for(const post of furniture.posts){if(!visible(post.x,post.y,3))continue;if(oblique)add(post.x,post.y,()=>postPaint(post));else postPaint(post);}
   function sign(s){
-   const ground=P(s.x,s.y),[x,y]=oblique?P(s.x,s.y,s.code==="S-1"?3.1:2.2):ground,size=oblique?Math.max(13,Math.min(36,camera.scaleAt(s.x,s.y)*5)):Math.max(18,Math.min(31,z*4));
+   const ground=P(s.x,s.y),[x,y]=oblique?P(s.x,s.y,s.code==="S-1"?3.1:2.2):ground,size=E.signFacePixels(s,camera);
    const board=E.signBoardView(s,camera,oblique?yaw:pose.a,oblique);
    if(oblique){ctx.strokeStyle=shade("#b0b6b4",ambient);ctx.lineWidth=Math.max(1,camera.scaleAt(s.x,s.y)*.15);ctx.beginPath();ctx.moveTo(...ground);ctx.lineTo(x,y);ctx.stroke();}
    ctx.save();const unit=size/32;
@@ -1054,8 +1061,15 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   if(k==="sl"||k==="sr"){E.signal(g,k==="sl"?-1:1);return true;}
   // Gas starts/resumes the journey. Other held controls are independent and may be pressed first.
   if(k==="gas"||k==="reverse"){if(!begin())return false;
-   if(!held.has(id)){driveTap={key:k,id};if(k==="gas"&&!Array.from(held.values()).includes("gas")&&g.gasReady)g.gasRepress=true;else if(k==="reverse")g.gasRepress=false;}
-  }if((k==="left"||k==="right")&&!held.has(id))steerTap={key:k,id,remaining:id.startsWith("t")?5:3,native:id.startsWith("t"),first:true};if((k==="brake"||k==="handbrake")&&!held.has(id))brakeTaps.set(id,k);held.set(id,k);return true;
+   if(!held.has(id)){driveTap={key:k,id};
+    if(k==="gas"&&!Array.from(held.values()).includes("gas")){
+     if(g.gasReady)g.gasRepress=true;
+     const loc=E.locate(g.x,g.y,g.a),lim=loc?E.R.speedLimit(loc.r.tag,E.vehicle(g.index),loc.dir===-1):null;
+     if(gasReleased&&Math.abs(g.v)<=.5&&nowMs()-gasReleased.at<=900&&lim!==null&&lim===gasReleased.limit)g.gasTapOverride=true;
+     gasReleased=null;
+    }else if(k==="reverse"){g.gasRepress=false;g.gasTapOverride=false;gasReleased=null;}
+   }
+  }if((k==="left"||k==="right")&&!held.has(id))steerTap={key:k,id,remaining:id.startsWith("t")?5:3,native:id.startsWith("t"),first:true};if((k==="brake"||k==="handbrake")&&!held.has(id)){brakeTaps.set(id,k);gasReleased=null;g.gasTapOverride=false;}held.set(id,k);return true;
  }
  document.addEventListener("keydown",e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||["SELECT","INPUT","TEXTAREA"].includes(e.target?.tagName))return;
@@ -1073,8 +1087,13 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  // Last accelerator release re-arms a manual override even when release
  // and re-press occur before the next fixed physics step. Other held gas
  // contacts must not cancel manual mode.
- function releaseHeld(id){
+ function releaseHeld(id,cancel=false){
   const wasGas=held.get(id)==="gas";held.delete(id);
+  if(wasGas&&![...held.values()].includes("gas")){
+   const loc=E.locate(g.x,g.y,g.a),limit=loc?E.R.speedLimit(loc.r.tag,E.vehicle(g.index),loc.dir===-1):null;
+   gasReleased=!cancel&&Math.abs(g.v)<=.5&&!g.gasManual&&!g.gasTapOverride&&![...held.values()].some(k=>k==="brake"||k==="handbrake"||k==="reverse")?{at:nowMs(),limit}:null;
+   if(cancel){g.gasTapOverride=false;g.gasRepress=false;}
+  }
   if(wasGas&&!driveTap&&steerTap?.native&&!held.has(steerTap.id)&&![...held.values()].includes("gas"))steerTap=null;
   if(wasGas&&g.gasManual&&![...held.values()].includes("gas")){
    g.gasManual=false;g.gasReady=false;g.gasRepress=false;
@@ -1083,7 +1102,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  document.addEventListener("keyup",e=>releaseHeld(e.code));
  // Central contact ownership keeps releases outside the button, capture
  // failures and modal cancellation from leaving a pedal or steering held.
- function releaseContact(id,cancel=false){const b=contacts.get(id),wasGas=held.get(id)==="gas";contacts.delete(id);releaseHeld(id);if(cancel&&b){if(wasGas&&![...held.values()].includes("gas")){g.gasReady=false;g.gasManual=false;g.gasRepress=false;}if(steerTap?.id===id)steerTap=null;if(driveTap?.id===id){if(driveTap.key==='gas')g.gasRepress=false;driveTap=null;}brakeTaps.delete(id);}if(b&&![...contacts.values()].includes(b))b.classList.remove("pressed");}
+ function releaseContact(id,cancel=false){const b=contacts.get(id),wasGas=held.get(id)==="gas";contacts.delete(id);releaseHeld(id,cancel);if(cancel&&b){if(wasGas&&![...held.values()].includes("gas")){g.gasReady=false;g.gasManual=false;g.gasRepress=false;}if(steerTap?.id===id)steerTap=null;if(driveTap?.id===id){if(driveTap.key==='gas')g.gasRepress=false;driveTap=null;}brakeTaps.delete(id);}if(b&&![...contacts.values()].includes(b))b.classList.remove("pressed");}
  // A finger can appear in both event streams. Pair its two identifiers
  // by target/position; process the first event immediately, exactly once.
  // Native touch end owns paired contacts, not pointer capture loss.
@@ -1135,6 +1154,11 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
    const b=contactButton(t,controlFor(e.target)||fallback);
    if(b&&fingerDown(b,"t",t.identifier,t))owned=true;
   }
+  for(const t of e.touches||[]){
+   if(fingerSources.has("t"+t.identifier))continue;
+   const b=contactButton(t,controlFor(t.target));
+   if(b&&fingerDown(b,"t",t.identifier,t))owned=true;
+  }
   if(owned){e.preventDefault();clearSelection();}
  }
  function pointerEnd(e,cancel=false){if(!fingerUp("p",e.pointerId,cancel))releaseContact("p"+e.pointerId,cancel);}
@@ -1154,7 +1178,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
  document.addEventListener("touchcancel",e=>touchEnd(e,true),true);
  if(nativeTouch){
   document.addEventListener("touchstart",e=>touchDown(e),{capture:true,passive:false});
-  document.addEventListener("touchmove",e=>{reconcileTouches(e);if(fingers.size)e.preventDefault();},{capture:true,passive:false});
+  document.addEventListener("touchmove",e=>{touchDown({touches:e.touches,changedTouches:[],target:e.target,preventDefault:()=>e.preventDefault()});if(fingers.size)e.preventDefault();},{capture:true,passive:false});
   for(const type of ["gesturestart","gesturechange"])document.addEventListener(type,e=>{if(fingers.size||controlFor(e.target))e.preventDefault();},{capture:true,passive:false});
  }
  for(const b of controlButtons){
@@ -1230,7 +1254,7 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
    }if(i===steps-1)sampleBeforeStep();E.step(g,keys,.025);if(E.roadQuizTick(g,.025)){roadQuizHud();save();}rememberSigns();carry=Math.max(0,carry-.025);if(g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"){running=false;clearInterpolation();clearHeld();save();break;}}
    renderBlend=g.done?1:Math.min(1,Math.max(0,carry/.025));
    if(t-saveAt>10000){saveAt=t;save();}
-  }else if(last){carry+=elapsed;const steps=Math.min(6,Math.floor((carry+1e-9)/.05));if(steps){steerTap=null;brakeTaps.clear();}for(let i=0;i<steps;i++){if(i===steps-1)sampleBeforeStep();E.advanceWorld(g,.05);if(g.roadQuiz?.kind==="red")E.roadQuizTick(g,.05);carry=Math.max(0,carry-.05);}renderBlend=Math.min(1,Math.max(0,carry/.05));}
+  }else if(last){carry+=elapsed;const steps=Math.min(6,Math.floor((carry+1e-9)/.05));if(steps){steerTap=null;brakeTaps.clear();}for(let i=0;i<steps;i++){if(i===steps-1)sampleBeforeStep();E.advanceWorld(g,.05);if(ready&&!overviewOpen&&$("settings-panel").hidden&&$("mission-panel").hidden&&E.roadQuizTick(g,.05)){roadQuizHud();save();}carry=Math.max(0,carry-.05);}renderBlend=Math.min(1,Math.max(0,carry/.05));}
   // Retain remaining simulation debt instead of dropping elapsed time; pause explicitly if the device cannot catch up.
   if(carry>1){carry=0;pause();status("Urządzenie nie nadąża — jazda wstrzymana. Naciśnij gaz, aby wznowić.");}
   if(!overviewOpen&&t-fpsAt>=1000){fpsAt=t;const el=$("fps");el.textContent=Math.round(1000/Math.max(1,frameMs))+" FPS";el.title=quality===0?"Grafika: płynność":quality===1?"Grafika: automatyczna":"Grafika: wysoka";}

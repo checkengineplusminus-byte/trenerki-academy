@@ -26,7 +26,8 @@ test('Praktyka po kliknięciu zachowuje RLS i nie udaje automatycznego zaliczeni
  const page=file('app/biuro-ksiegowe.web.tsx');
  assert(topic.includes('recommendedLabTab(topic)'));
  assert(topic.includes("pathname:'/biuro-ksiegowe'"));
- assert(lab.includes("export function mountLab(root,db,initialTab='start')"));
+ // The workspace selector added a fourth argument; keep the real entry signature and every RLS assertion.
+ assert(lab.includes("export function mountLab(root,db,initialTab='start',requestedWorkspace)"));
  assert(lab.includes("tab=normalizeLabTab(initialTab)"));
  assert(page.includes('normalizeLabTab'));
  assert(lab.includes("rpc('ta_accounting_lab_save'"));

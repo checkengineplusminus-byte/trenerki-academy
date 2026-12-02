@@ -2168,3 +2168,27 @@ console.log("PASS: three shuffled choices, start lock, +5/-1 training bank, pers
  const r=E.roads[E.cycleColumn.road],g=E.fresh(B);Object.assign(g,E.lane(r,1,20));g.a=r.a;g.worldT=now+1;E.syncCycleColumn(g);assert.ok(g.traffic.filter(n=>n.column).length>=10);const count=g.traffic.length;E.syncCycleColumn(g);assert.equal(g.traffic.length,count);
  console.log("PASS: all 16 adjacent drivable category pads, category-specific GPS both ways, reference arc/slalom/parking geometry, forward/reverse guidance, actual scheduled 12-member cycling column.");
 }
+
+// Real size sign faces and separated opposing bicycle posts.
+{
+ for(const r of E.roads.filter(r=>E.roadsideProfile(r)?.cycle)){
+  const a=E.signs.filter(s=>s.r===r&&s.cycleTrack);
+  for(const x of a)for(const y of a.filter(y=>y.dir!==x.dir))assert.ok(Math.hypot(x.x-y.x,x.y-y.y)>2,"coincident cycle boards");
+ }
+
+ const g=E.fresh(B),cam=E.cameraView(g.x,g.y,g.a,390,510,4.5);
+ for(const s of E.signsNear(g.x,g.y,80))assert.ok(E.signFacePixels(s,cam)<=19);
+ const r=E.roads.find(r=>r.len>80&&E.rule(r,1)==="light"),node=E.direct(r,1).to,stop=E.approachStopDistance(r,1);
+ Object.assign(g,E.lane(r,1,r.len-stop+1.4));g.a=r.a;g.v=0;
+ let time=0;while(E.light(node,time,r)!=="red")time++;g.worldT=time;
+ for(let i=0;i<7;i++)E.roadQuizTick(g,.05,()=>.2);
+ assert.equal(E.roadQuizQuestion(g).kind,"red");
+}
+{
+ const g=E.fresh(B),r=E.locate(g.x,g.y,g.a).r;
+ g.gasTapOverride=true;E.step(g,{gas:true},.025,false);
+ assert.ok(g.gasManual&&g.v>0&&!g.gasTapOverride,"double-tap unlocks from standstill");
+ for(let i=0;i<20;i++)E.step(g,{gas:true},.025,false);assert.ok(g.gasManual);
+ E.step(g,{gas:true,brake:true},.025,false);assert.ok(!g.gasManual);
+}
+console.log("PASS: separated cycle signs, reduced sign scale, parked red-light trigger and double-tap acceleration from standstill.");
