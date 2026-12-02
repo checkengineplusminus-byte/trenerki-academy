@@ -2866,3 +2866,16 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.ok(['pine','spruce','birch','oak'].every(s=>species.has(s)));
  console.log('PASS reported DK12 km 0.2: continuous woodland both sides and mature 12–28m tree silhouettes');
 }
+
+// A visible rendering stall must not cancel physically held desktop controls.
+{
+ const original=E.step,samples=[];E.step=(g,k,dt)=>{samples.push({...k});return original(g,k,dt,false);};
+ startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
+ messageHandlers.message({origin:loc.origin,source:parent,data:{type:'trenerki-driving-restore',mode:'journey',snapshot:null}});doc.getElementById('road-quiz-0').onclick();
+ const send=(action,code)=>messageHandlers.message({origin:loc.origin,source:parent,data:{type:'trenerki-driving-key',mode:'journey',action,code}});
+ send('down','ArrowUp');send('down','ArrowLeft');nextFrame(100);nextFrame(150);assert.ok(samples.some(k=>k.gas&&k.left));
+ samples.length=0;nextFrame(2500);assert.equal(samples.length,0,'stalled time is not replayed as a driving jump');nextFrame(2550);assert.ok(samples.some(k=>k.gas&&k.left),'held controls survive a visible stall');
+ samples.length=0;doc.hidden=true;nextFrame(5000);nextFrame(5050);assert.equal(samples.length,0,'hidden tab remains paused');doc.hidden=false;
+ nextFrame(5100);assert.equal(samples.length,0,'visibility alone does not resume driving');E.step=original;
+ console.log('PASS visible slow-frame held keyboard continuity, no catch-up travel, hidden-tab pause and explicit resume');
+}

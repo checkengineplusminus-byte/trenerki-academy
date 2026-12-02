@@ -18,6 +18,8 @@ try{
   // Deliberately focus the OUTER account toolbar, without clicking the iframe.
   await page.locator('#host-save').click();await page.keyboard.down('ArrowUp');
   await page.waitForFunction(()=>Number(document.querySelector('iframe').contentDocument.querySelector('#speed').textContent)>0,{},{timeout:10000});
+  await f.locator('#map').evaluate(()=>{const end=performance.now()+1150;while(performance.now()<end){}});
+  await page.waitForFunction(()=>Number(document.querySelector('iframe').contentDocument.querySelector('#speed').textContent)>0);
   await page.keyboard.down('ArrowLeft');await page.waitForTimeout(250);await page.keyboard.up('ArrowLeft');await page.keyboard.up('ArrowUp');
   await page.keyboard.down('KeyB');await page.waitForFunction(()=>document.querySelector('iframe').contentDocument.querySelector('#speed').textContent==='0');await page.keyboard.up('KeyB');
   await page.locator('#host-save').click();await page.waitForFunction(()=>(window.lastSave?.game?.dist||0)>0);const first=await page.evaluate(()=>window.lastSave.game.dist);assert.ok(first>0);

@@ -1500,7 +1500,15 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
   let elapsed=last?(t-last)/1000:0;
   // Rescue time is independent of the fixed-step driving budget.
   const departure=g.accident?.phase==="departure",aidElapsed=departure?Math.min(60,Math.max(0,elapsed)):0;
-  if(elapsed>1){if(running){pause();status("Jazda wstrzymana po przerwie.");}g.worldT=Date.now()/1000;if(!departure)g.traffic=[];carry=0;elapsed=0;cameraState=null;clearInterpolation();}
+  if(elapsed>1){
+   // A visible busy frame must not discard a key still held by the driver.
+   // Browser blur/visibility handlers release input when the user leaves.
+   const activeInput=running&&held.size>0&&!document.hidden;
+   if(running&&!activeInput){pause();status("Jazda wstrzymana po przerwie.");}
+   // Long frames previously skipped adaptation because elapsed was reset below.
+   if(quality>0){quality=0;slowFrames=fastFrames=0;resize();}
+   g.worldT=Date.now()/1000;if(!departure)g.traffic=[];carry=0;elapsed=0;cameraState=null;clearInterpolation();
+  }
   // Adapt only visual resolution/detail. Simulation keeps every fixed step.
   if(!overviewOpen&&elapsed>0){
    frameMs=frameMs*.88+Math.min(250,elapsed*1000)*.12;
