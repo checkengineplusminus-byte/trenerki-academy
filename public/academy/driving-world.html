@@ -1066,7 +1066,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     if(!dash.length){
      // Curved vertical profiles need ground-following strips: one projected
      // quad would draw a ruler-straight road across a hill or valley.
-     const pieces=Math.min(32,Math.max(1,Math.ceil((hi-lo)*len/22)));
+     let pieces=1;
+     if((hi-lo)*len>24){
+      const height=t=>E.terrainElevation(x1+dx*t,y1+dy*t);
+      const curvature=Math.abs(height((lo+hi)/2)-(height(lo)+height(hi))/2);
+      if(curvature>.15)pieces=Math.min(32,Math.ceil((hi-lo)*len/18));
+     }
      if(pieces===1){polygon(quad,color);return;}
      ctx.beginPath();
      for(let j=0;j<pieces;j++)appendPolygon(strip(lo+(hi-lo)*j/pieces,lo+(hi-lo)*(j+1)/pieces));
