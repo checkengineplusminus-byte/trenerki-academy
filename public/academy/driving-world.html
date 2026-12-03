@@ -278,8 +278,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  let overviewOpen=false,mapZoom=0,mapAt=-Infinity,mapCenter=null;
  let gpsDestination=null,gpsRoute=null,gpsCursor=0,gpsGuide=null,gpsLostAt=null,gpsArrived=false,gpsRetryAt=-Infinity,mapProjection=null;
  const gpsArrows={straight:"M32 53V12M16 28L32 12 48 28",left:"M46 52V31Q46 19 34 19H12M24 7L12 19 24 31",right:"M18 52V31Q18 19 30 19H52M40 7L52 19 40 31",roundabout:"M32 54V45M32 45A17 17 0 1 1 48 25M48 10V25H33",exit:"M22 52V34A13 13 0 0 1 35 21H53M41 9L53 21 41 33",uturn:"M18 54V25A14 14 0 0 1 46 25V45M34 33L46 45 58 33",arrival:"M16 55V9H51L43 21 51 33H16",pending:"M32 51V34M32 21V13"};
+ let lastGpsArrow;
  function drawGpsArrow(kind){
   const path=gpsArrows[kind==="bend-left"?"left":kind==="bend-right"?"right":kind]||gpsArrows.pending;
+  if(lastGpsArrow===path)return;lastGpsArrow=path;
   const el=$("gps-arrow");el.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="'+path+'" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
  }
  const gpsInstructions={straight:"Jedź prosto",left:"Skręć w lewo",right:"Skręć w prawo",roundabout:"Wjedź na rondo",exit:"Zjedź z ronda","bend-left":"Łuk w lewo","bend-right":"Łuk w prawo",arrival:"Cel osiągnięty"};
@@ -1974,7 +1976,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    else if(quality<(mobileDisplay?1:2)&&fastFrames>=240&&Math.abs(cameraState?.velocity||0)<.12&&!Array.from(held.values()).some(k=>k==='left'||k==='right')){quality++;fastFrames=slowFrames=0;resize();}
   }
   if(last&&running&&!g.done&&g.roadQuiz?.kind!=="start"&&!g.practiceExam&&!E.accidentActive(g)&&!E.policeHold(g)){
-   carry+=elapsed;const heldKeys={};
+   // Simulate at most eight fixed steps per frame. Never accumulate unplayable
+   // input debt during a series of slow frames, then pause a held accelerator.
+   carry=Math.min(carry+elapsed,.2);const heldKeys={};
    // Map iteration is press order. Opposite inputs on the same axis must
    // never cancel a newly pressed direction; releasing it restores the
    // still-held previous direction. Brakes remain independent.

@@ -180,13 +180,88 @@ console.log('PASS settlements, every-road survey, sampled driving, 90 questions 
  console.log('PASS 160 physical turns across '+towns.size+' town areas, right-hand exits, late taps, held steering, wet grip and manual takeover');
 }
 
+// Replay each unsignalized exit against approaching and departing public traffic.
+{
+ let exits=0,conflicts=0;
+ for(const r of E.roads){
+  if(!(r.station||r.feature.parking&&!r.feature.turnaround))continue;
+  for(const dir of r.oneway?[1]:[1,-1]){
+   if(!E.gpsAllowed(r,dir,B))continue;
+   const q=E.direct(r,dir),n=q.to;if(!n.propertyExit||n.type==='light')continue;
+   const approaches=n.edges.filter(o=>!o.station&&!o.feature.parking&&!o.feature.closed)
+    .map(o=>E.direct(o,o.B===n?1:-1)).filter(a=>E.gpsAllowed(a.r,a.dir,B));
+   if(!approaches.length)continue;
+   exits++;
+   assert.equal(E.junctionReason(r,dir,r.len-5,3,[],'player',null),null);
+   for(const a of approaches){
+    const car={id:'through',road:a.r.id,dir:a.dir,v:6,length:4.5,width:1.85,
+     ...E.lane(a.r,a.dir,Math.max(0,a.r.len-10))};
+    assert.equal(E.junctionReason(r,dir,r.len-5,3,[car],'player',null),'entry',r.name+' / '+a.r.name);
+    conflicts++;
+   }
+  }
+ }
+ assert.ok(exits>250&&conflicts>500);
+ console.log('PASS',exits,'property and fuel-station exits;',conflicts,'cross-traffic approaches');
+}
+// Use the player controls on every roundabout arm, in both the entry and exit direction.
+{
+ let entries=0,exits=0;
+ for(const arc of E.roads.filter(r=>r.ring)){
+  const node=arc.B,arm=node.edges.find(r=>!r.ring);if(!arm)continue;
+  const nextArc=node.edges.find(r=>r.ring&&r.A===node),ring=arc.ring.q;
+  for(const entering of [true,false]){
+   const r=entering?arm:arc,dir=r.B===node?1:-1,out=entering?nextArc:arm,outDir=out.A===node?1:-1;
+   const g=E.fresh(B),d=entering?r.len-10:r.len*.15;
+   Object.assign(g,entering?{...E.lane(r,dir,d),a:E.direct(r,dir).a}:E.ringPose(r,d),{v:3});
+   if(!entering)E.signal(g,1);
+   let finished=false;
+   for(let tick=0;tick<240&&!finished;tick++){
+    E.step(g,{gas:true,right:tick<4,routeExit:out.id},.025,false);
+    const loc=E.locate(g.x,g.y,g.a);
+    assert.ok(!g.off&&!g.done&&!g.events.some(e=>e.msg.includes('kierunkowskazu')));
+    finished=entering?loc?.r.ring?.q===ring&&g.dist>16&&Math.abs(Math.hypot(g.x-ring.x,g.y-ring.y)-ring.r)<2:
+     loc?.r===out&&g.dist>19&&Math.abs(E.ang(g.a-E.direct(out,outDir).a))<.24;
+   }
+   assert.ok(finished,arm.name+' / '+ring.name);if(entering)entries++;else exits++;
+  }
+ }
+ console.log('PASS physical roundabout approaches:',entries,'entries and',exits,'exits');
+}
+// Signposted slip-road exits and lane changes onto the main carriageway use
+// different conflict rules. An occupied passing lane does not block a free merge.
+{
+ let merges=0,exits=0;
+ for(const r of E.roads.filter(r=>r.ramp))for(const dir of r.oneway?[1]:[1,-1]){
+  const q=E.direct(r,dir),node=q.to,fast=node.edges.some(o=>o.motorway||o.expressway);
+  const arms=node.edges.filter(o=>!o.ramp&&!o.feature.closed&&!o.feature.parking&&!o.station);
+  if(!arms.length)continue;
+  const incoming=arms.map(o=>E.direct(o,o.B===node?1:-1)).filter(a=>E.gpsAllowed(a.r,a.dir,B));
+  if(!incoming.length)continue;
+  assert.equal(E.junctionReason(r,dir,r.len-5,6,[],'player',null),null);
+  for(const a of incoming){
+   const d=Math.max(0,a.r.len-12),car={id:'main',road:a.r.id,dir:a.dir,v:12,width:1.85,length:4.5,...E.lane(a.r,a.dir,d)};
+   assert.equal(E.junctionReason(r,dir,r.len-5,6,[car],'player',null),fast?'merge':'rampYield');
+   if(fast){
+    Object.assign(car,E.lane(a.r,a.dir,d,-a.r.width*.25));
+    assert.equal(E.junctionReason(r,dir,r.len-5,6,[car],'player',null),null);
+   }
+  }
+  if(fast)merges++;else{
+   assert.ok(E.signs.some(s=>s.r===r&&s.dir===dir&&s.code==='A-7'));
+   exits++;
+  }
+ }
+ assert.ok(merges>0&&exits>0);
+ console.log('PASS',merges,'main-carriageway merges and',exits,'signed ramp exits');
+}
 // Optional longer test: actually integrate every non-roundabout segment from
 // end to end, in every allowed direction. Junction/ring transitions are covered
 // by the separate regression. Traffic is disabled to isolate road continuity.
 if(process.argv.includes('--full-drive')){
  let segments=0,steps=0,metres=0;const failures=[];
  for(const r of E.roads){
-  if(r.feature.roundabout||r.len<5)continue;
+  if(r.feature.roundabout)continue;
   for(const dir of r.oneway?[1]:[1,-1]){
    if(!E.gpsAllowed(r,dir,B))continue;
    const margin=Math.min(2,r.len*.2),distance=r.len-margin*2,g=E.fresh(B);
@@ -204,5 +279,24 @@ if(process.argv.includes('--full-drive')){
    if(segments%1000===0)console.log('Full drive progress:',JSON.stringify({segments,steps,km:Math.round(metres/1000),failures:failures.length}));
   }
  }
+ // The circular lane has changing tangents. Follow a full physical lap and
+ // require a sample in every sector, in the legal direction, for each ring.
+ let ringSegments=0,ringSteps=0,ringMetres=0;
+ for(const ring of E.roundabouts){
+  const arcs=E.roads.filter(r=>r.ring?.q===ring),first=arcs[0],g=E.fresh(B);
+  Object.assign(g,E.ringPose(first,first.len/2),{v:4});
+  const visited=new Set();let angle=Math.atan2(g.y-ring.y,g.x-ring.x),lap=0;
+  for(let i=0;i<5000&&lap<2*Math.PI;i++){
+   const {x,y}=g;E.step(g,{gas:true},.025,false);
+   const radial=Math.atan2(g.y-ring.y,g.x-ring.x),advance=E.ang(angle-radial);
+   assert.ok(advance>=-1e-7&&advance<.05&&Math.abs(Math.hypot(g.x-ring.x,g.y-ring.y)-ring.r)<first.width/2,'ring '+ring.id);
+   const sector=arcs.find(r=>{const delta=(r.ring.start-radial+4*Math.PI)%(2*Math.PI);return delta<=r.ring.sweep+.00001;});
+   if(sector)visited.add(sector.id);
+   ringMetres+=Math.hypot(g.x-x,g.y-y);ringSteps++;lap+=advance;angle=radial;
+  }
+  assert.ok(lap>=2*Math.PI&&visited.size===arcs.length,'complete lap '+ring.id);ringSegments+=visited.size;
+ }
+ assert.equal(segments+ringSegments,report.directions);
+ console.log('PASS complete legal ring laps:',JSON.stringify({rings:E.roundabouts.length,ringSegments,ringSteps,km:ringMetres/1000}));
  assert.deepEqual(failures,[]);console.log('PASS full segment integration:',JSON.stringify({segments,steps,km:metres/1000,traffic:false}));
 }

@@ -1121,6 +1121,19 @@ function worldEngine(options={}){
  }
  for(const r of roads)if(Number.isInteger(r.feature.practicePad))practicePads[r.feature.practicePad].road=r.id;
  for(const n of nodes){if(n.edges.some(r=>r.feature.roundabout)){n.type="roundabout";continue;}if(n.edges.filter(r=>!r.station&&!r.motorway&&!r.expressway&&!r.ramp&&!r.feature.parking&&!r.feature.deadend&&!r.feature.works).length>=3){const k=(Math.round(n.x/200)+Math.round(n.y/200))%4;n.type=urban(n.x,n.y)?(k===0?"light":k===1?"stop":k===2?"yield":"equal"):"yield";}}
+ // An exit from a property or filling station can meet a road between intersections.
+ function propertyRoad(r){return r.station||!!r.feature.parking&&!r.feature.turnaround;}
+ function fastRoad(r){return r.motorway||r.expressway;}
+ function rampControl(r,node){
+  if(!r.ramp||node.type==="light")return null;
+  if(node.edges.some(fastRoad))return node.edges.some(o=>fastRoad(o)&&o.B===node)?"merge":null;
+  if(node.edges.some(o=>!o.ramp&&publicCarriageway(o)))return "rampYield";
+  return null;
+ }
+ function publicCarriageway(r){return !propertyRoad(r)&&!r.feature.closed&&!r.feature.works;}
+ for(const node of nodes){
+  node.propertyExit=node.edges.some(propertyRoad)&&node.edges.some(publicCarriageway);
+ }
  // Establish one priority route at each new rural junction, including oblique
  // three-way junctions where compass bearing alone cannot describe priority.
  for(const n of nodes){
@@ -1210,7 +1223,7 @@ function worldEngine(options={}){
  function parkedCollision(g){return parkedNear(g.x,g.y,7,g).find(p=>hitActor(g,p,p.a,4.5,1.85))||null;}
  function direct(r,dir){return {r,dir,from:dir===1?r.A:r.B,to:dir===1?r.B:r.A,a:ang(r.a+(dir===1?0:Math.PI))};}
  function lane(r,dir,d,offset){const u=dir===1?d:r.len-d,o=offset===undefined?(r.ramp||r.feature.roundabout||r.feature.homeDrive?0:r.feature.siteAisle?1.8:r.width*.25):offset;return {x:r.A.x+r.dx*u-r.dy*o*dir,y:r.A.y+r.dy*u+r.dx*o*dir};}
- function rule(r,dir){const n=direct(r,dir).to;if(!n.type||r.station||r.motorway||r.expressway||r.ramp||r.feature.roundabout)return null;if(n.type==="roundabout")return "yield";if(n.type==="light"||n.type==="equal")return n.type;if(n.priorityRoute)return (r.chain?.key||r.name)===n.priorityRoute?null:n.type;if(Math.abs(r.dy)>.7)return n.type;return null;}
+ function rule(r,dir){const n=direct(r,dir).to;if(rampControl(r,n)==="rampYield")return "yield";if(!n.type||r.station||r.motorway||r.expressway||r.ramp||r.feature.roundabout)return null;if(n.type==="roundabout")return "yield";if(n.type==="light"||n.type==="equal")return n.type;if(n.priorityRoute)return (r.chain?.key||r.name)===n.priorityRoute?null:n.type;if(Math.abs(r.dy)>.7)return n.type;return null;}
  function addSign(r,dir,d,code,value){const p=lane(r,dir,clamp(d,0,r.len),r.width/2+1.7);signs.push({...p,code,value,r,dir,heading:direct(r,dir).a,distance:clamp(d,0,r.len)});}
  for(const r of roads)for(const dir of r.oneway?[1]:[1,-1]){
   const n=direct(r,dir),pr=n.from.edges.filter(x=>x!==r),q=rule(r,dir),fromTown=townAt(n.from.x,n.from.y),toTown=townAt(n.to.x,n.to.y);
@@ -2100,7 +2113,7 @@ function worldEngine(options={}){
   if(!["left","right","exit"].includes(kind)){
    g.pendingTurn=null;if(entry>=threshold){g.turnApproach=null;}return null;
   }
-  if(from.r.station||q.r.station||g.turnNode===q.from.id){g.pendingTurn=null;g.turnApproach=null;return null;}
+  if((from.r.station&&q.r.station)||g.turnNode===q.from.id){g.pendingTurn=null;g.turnApproach=null;return null;}
   if(!g.pendingTurn||g.pendingTurn.road!==cur.r.id||g.pendingTurn.dir!==cur.dir){
    g.pendingTurn={road:cur.r.id,dir:cur.dir,node:incoming.node,kind,fromRoad:incoming.road,fromDir:incoming.dir,fromD:incoming.fromD,signal:signalEvidence(g),age:signalAge(g)};
   }
@@ -2120,16 +2133,18 @@ function worldEngine(options={}){
  function gpsTransitionAllowed(from,to){
   return !!from&&!!to&&from.to===to.from&&!(from.r===to.r&&from.dir!==to.dir)&&Math.abs(ang(to.a-from.a))<=2.65;
  }
- function gpsPlan(loc,target,index=def){
+ function gpsPlan(loc,target,index=def,maxMeters=Infinity){
   if(!loc||!target||!gpsAllowed(loc.r,loc.dir,index))return null;
   const r=loc.r,dir=loc.dir,goalRoad=roads[target.road];if(!goalRoad||!Number.isFinite(target.u))return null;
   const d=clamp(dir===1?loc.u:r.len-loc.u,0,r.len),u=clamp(target.u,0,goalRoad.len);
   const goals=[1,-1].filter(v=>(!target.dir||target.dir===v)&&gpsAllowed(goalRoad,v,index)).map(v=>({q:direct(goalRoad,v),end:v===1?u:goalRoad.len-u}));
   if(!goals.length)return null;
-  let best=Infinity,directLegs=null,chosen=null;
-  if(r===goalRoad&&(!target.dir||target.dir===dir)){const end=dir===1?u:r.len-u;if(end>=d-.001){best=Math.max(0,end-d);directLegs=[gpsLeg(r,dir,d,Math.max(d,end))];}}
-  const first=gpsLeg(r,dir,d,r.len),key=(r,dir)=>r.id*2+(dir===-1?1:0),origin=key(r,dir),dist=new Float64Array(roads.length*2);dist.fill(Infinity);
-  const prev=new Array(dist.length),heap=[];
+  let best=maxMeters,directLegs=null,chosen=null;
+  if(r===goalRoad&&(!target.dir||target.dir===dir)){const end=dir===1?u:r.len-u;if(end>=d-.001&&end-d<best){best=Math.max(0,end-d);directLegs=[gpsLeg(r,dir,d,Math.max(d,end))];}}
+  const first=gpsLeg(r,dir,d,r.len),key=(r,dir)=>r.id*2+(dir===-1?1:0),origin=key(r,dir);
+  // Local parking trips visit few segments. Avoid allocating a world-sized pair of arrays for each candidate.
+  const dist=Number.isFinite(maxMeters)?Object.create(null):new Float64Array(roads.length*2).fill(Infinity);
+  const prev=Number.isFinite(maxMeters)?Object.create(null):new Array(dist.length),heap=[];
   function push(id,cost){let i=heap.length;heap.push({id,cost});while(i){const p=(i-1)>>1;if(heap[p].cost<=cost)break;heap[i]=heap[p];i=p;}heap[i]={id,cost};}
   function pop(){const top=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let c=i*2+1;if(c+1<heap.length&&heap[c+1].cost<heap[c].cost)c++;if(heap[c].cost>=last.cost)break;heap[i]=heap[c];i=c;}heap[i]=last;}return top;}
   dist[origin]=first.meters;push(origin,first.meters);
@@ -2140,7 +2155,7 @@ function worldEngine(options={}){
    for(const edge of n.edges){const nextDir=edge.A===n?1:-1;if(!gpsAllowed(edge,nextDir,index))continue;
     const to=direct(edge,nextDir);if(!gpsTransitionAllowed(from,to))continue;
     const next=key(edge,nextDir),nextCost=cost+edge.len;
-    if(nextCost>=dist[next]||nextCost>=best)continue;
+    if(nextCost>=best||nextCost>=(dist[next]??Infinity))continue;
     dist[next]=nextCost;prev[next]={from:id,leg:gpsLeg(edge,nextDir,0,edge.len)};push(next,nextCost);
    }
   }
@@ -2939,9 +2954,48 @@ function worldEngine(options={}){
   candidates.sort((a,b)=>Number(a.ap.kind!==null)-Number(b.ap.kind!==null)||String(a.o.id).localeCompare(String(b.o.id)));
   return candidates[0]?.o.id||null;
  }
+ // Conflict windows below are simulation parameters. Check only a vehicle approaching
+ // the same entrance, including a short continuation of its public road upstream.
+ function entryConflict(q,left,speed,actors,id,exit,length,control){
+  const node=q.to,arrival=Math.max(0,left-length/2)/Math.max(2.5,speed);
+  for(const o of actors){
+   if(o.id===id)continue;
+   let road=roads[o.road];if(!road||!publicCarriageway(road))continue;
+   if(control==="merge"){
+    if(!fastRoad(road))continue;
+    const side=projection(road,o.x,o.y).side*o.dir;
+    if(Math.abs(side-road.width*.25)>((o.width||1.85)+2)/2+.35)continue;
+   }else if(road.ramp)continue;
+   if(o.n?.turn?.node===node.id)return true;
+   if(![1,-1].includes(o.dir))continue;
+   let route=direct(road,o.dir);
+   const u=projection(road,o.x,o.y).u;
+   let distance=o.dir===1?road.len-u:u;
+   const half=(o.length||4.5)/2,look=Math.max(8,(o.v||0)*4+half);
+   if(Math.hypot(o.x-node.x,o.y-node.y)>look+4)continue;
+   while(route.to!==node&&distance<=look&&!route.to.type){
+    const next=followingContinuation(route.r,route.dir);
+    if(!next||!publicCarriageway(next.r))break;
+    distance+=next.r.len;route=next;
+   }
+   if(route.to!==node||distance>look)continue;
+   // A right turn can join the near lane while opposite traffic stays in its far lane.
+   if(exit&&exit.r===route.r&&exit.dir!==route.dir&&ang(exit.a-q.a)>.35&&
+      !o.signal&&!o.n?.pass&&exit.r.width>=7&&projection(road,o.x,o.y).side*o.dir>.3)continue;
+   if(distance<=half+1)return true;
+   if(o.v>.2&&Math.abs((distance-half)/o.v-arrival)<3.5)return true;
+  }
+  return false;
+ }
  function junctionReason(r,dir,d,v,actors,id,exit=straightExit(r,dir),length=4.5,now=0,width=1.85){
   const q=direct(r,dir),node=q.to,kind=rule(r,dir),left=r.len-d;
-  if(!node.type||left>85||left<0||r.station||r.ramp||r.motorway||r.expressway)return null;
+  if(left>85||left<0)return null;
+  const control=rampControl(r,node)||(node.propertyExit&&propertyRoad(r)&&node.type!=="light"?"entry":null);
+  if(control&&(!exit||publicCarriageway(exit.r))){
+   if(exitQueueBlocked(exit,actors,id,length,width,0))return "queue";
+   return entryConflict(q,left,v,actors,id,exit,length,control)?control:null;
+  }
+  if(!node.type||r.station||r.ramp||r.motorway||r.expressway)return null;
   const others=actors.filter(o=>o.id!==id);
   if(node.type==="roundabout"){
    if(!r.feature.roundabout)return ringEntryReason(r,dir,d,v,others,id,length);
@@ -2958,6 +3012,7 @@ function worldEngine(options={}){
    if(o.road===r.id)continue;
    const ap=junctionApproach(o,node);
    if(!ap)continue;
+   if(node.propertyExit&&!propertyRoad(r)&&propertyRoad(ap.r)&&node.type!=="light"&&ap.d>(o.length||4.5)/2+1)continue;
    // Opposing straight movements in their own lanes can clear together.
    const otherExit=o.n?plannedExit(o.n,ap.q,now):turnExit(ap.r,ap.q.dir,o.signal||0);
    const ownLane=!own||projection(r,own.x,own.y).side*dir>.45;
@@ -3805,15 +3860,21 @@ function worldEngine(options={}){
    }
   }return points;
  }
+ const parkingAisles=new Map();
+ for(const r of roads){
+  if(!r.feature.siteAisle||!Number.isInteger(r.feature.siteId))continue;
+  const id=r.feature.siteId;
+  if(!parkingAisles.has(id)||r.len>parkingAisles.get(id).len)parkingAisles.set(id,r);
+ }
  function beginParkingDeparture(g,car){
-  const site=car&&urbanSites[car.site],aisle=site&&roads.filter(r=>r.feature.siteId===site.id&&r.feature.siteAisle).sort((a,b)=>b.len-a.len)[0];
+  const site=car&&urbanSites[car.site],aisle=site&&parkingAisles.get(site.id);
   if(!aisle)return null;
   const along=projection(aisle,car.x,car.y).u,d=clamp(along+8,8,aisle.len-8),p3=lane(aisle,1,d),a=direct(aisle,1).a;
   const origin={r:aisle,dir:1,u:d};
   const candidates=roadsNear(site.x+site.w/2,site.y+site.h/2,180).filter(r=>!r.feature.parking&&!r.feature.closed&&!r.station&&r.len>65);
   let plan=null;
   for(const r of candidates.slice(0,8))for(const dir of r.oneway?[1]:[1,-1]){
-   const u=dir===1?Math.min(45,r.len-5):Math.max(5,r.len-45),route=gpsPlan(origin,{road:r.id,dir,u},def);
+   const u=dir===1?Math.min(45,r.len-5):Math.max(5,r.len-45),route=gpsPlan(origin,{road:r.id,dir,u},def,plan?.meters??240);
    if(route&&route.meters<240&&(!plan||route.meters<plan.meters))plan=route;
   }
   if(!plan)return null;
@@ -3826,12 +3887,12 @@ function worldEngine(options={}){
   (g.removedParked??=[]).push(car.id);g.traffic.push(n);return n;
  }
  function beginParkingArrival(g,car){
-  const site=urbanSites[car.site],aisle=roads.filter(r=>r.feature.siteId===site.id&&r.feature.siteAisle).sort((a,b)=>b.len-a.len)[0];if(!aisle)return null;
+  const site=urbanSites[car.site],aisle=parkingAisles.get(site.id);if(!aisle)return null;
   const u=projection(aisle,car.x,car.y).u;
   const candidates=g.traffic.filter(n=>n.kind==="car"&&!n.crashed&&!n.turn&&!n.parkingTrip&&!n.supportPass&&n.learner===undefined&&(!n.model||npcTrainingVehicle(n).type==="motorcar")&&Math.hypot(npcPoint(n).x-car.x,npcPoint(n).y-car.y)<160);
   for(const n of candidates){
    const current=npcPoint(n),r=roads[n.road],loc={r,dir:n.dir,u:n.dir===1?n.d:r.len-n.d};
-   let plan=gpsPlan(loc,{road:aisle.id,u},def);if(!plan||plan.meters>1000)continue;
+   let plan=gpsPlan(loc,{road:aisle.id,u},def,1000.001);if(!plan||plan.meters>1000)continue;
    const dir=plan.legs.at(-1).dir,goal=clamp(u+dir*8,8,aisle.len-8);plan=gpsPlan(loc,{road:aisle.id,dir,u:goal},def);if(!plan)continue;
    const points=parkingPath(plan.legs),last=points.at(-1),heading=direct(aisle,dir).a;
    points[0]={...points[0],...current};
@@ -3861,8 +3922,7 @@ function worldEngine(options={}){
   const nextPoint=trip.path.points.find((p,i)=>trip.path.arc[i]>trip.s&&p.road!==currentRoad.id),exit=nextPoint&&direct(roads[nextPoint.road],nextPoint.dir);
   const exitRoad=exit?.from===q.to?exit:null;
   const conflict=left<35&&junctionReason(currentRoad,dir,previous.d,n.v,traffic,n.id,exitRoad,actorLength(n),g.worldT??g.t,actorWidth(n));
-  const merging=currentRoad.feature.parking&&q.to.edges.some(r=>!r.feature.parking)&&traffic.some(o=>o.id!==n.id&&o.road!==currentRoad.id&&o.v>.2&&Math.hypot(o.x-q.to.x,o.y-q.to.y)<Math.max(12,o.v*3.5));
-  if(left<85&&(red||mustStop||conflict||merging))target=Math.min(target,Math.sqrt(6*Math.max(0,left-stopAt)));
+  if(left<85&&(red||mustStop||conflict))target=Math.min(target,Math.sqrt(6*Math.max(0,left-stopAt)));
   if(mustStop&&!red&&left<stopAt+.5&&n.v<.2)trip.waited=(trip.waited||0)+dt;
   const lead=followingLeader(currentRoad,dir,previous,traffic,n.id,actorLength(n));target=Math.min(target,followingCap(n.v,lead));
   const speed=target<n.v?Math.max(target,n.v-3*dt):Math.min(target,n.v+1.2*dt),next=travelPose(trip.path,Math.min(trip.path.length,trip.s+speed*dt));
@@ -4564,6 +4624,9 @@ function worldEngine(options={}){
    const playerExit=turnExit(r,dir,g.signal);
    const junction=withTraffic&&left<32&&left>0?junctionReason(r,dir,r.len-left,Math.abs(g.v),localActors(g),"player",playerExit,playerLength(g),g.worldT,vehicle(g.index).width||1.85):null;
    if(junction==="queue")g.passWarning="Nie wjeżdżaj na skrzyżowanie — poczekaj, aż za nim będzie miejsce na cały Twój pojazd.";
+   else if(junction==="merge")g.passWarning="Przed zmianą pasa ustąp pojazdom jadącym pasem, na który wjeżdżasz.";
+   else if(junction==="rampYield")g.passWarning="Zjazd z łącznicy. Ustąp pierwszeństwa na drodze poprzecznej.";
+   else if(junction==="entry")g.passWarning="Włączasz się do ruchu. Ustąp uczestnikom ruchu na drodze.";
    else if(junction==="right")g.passWarning="Skrzyżowanie: pojazd nadjeżdża z prawej strony.";
    else if(junction==="priority")g.passWarning=q.to.type==="roundabout"?"Ustąp pojazdom jadącym po rondzie.":"Ustąp pojazdowi na drodze z pierwszeństwem.";
    else if(junction==="oncoming")g.passWarning="Skręt w lewo: ustąp pojazdowi z przeciwka.";
@@ -4580,6 +4643,15 @@ function worldEngine(options={}){
      else if(junction==="right"||junction==="priority")fault(g,25,junction==="right"?"Nieustąpienie pierwszeństwa pojazdowi z prawej strony (art. 25 PoRD)":"Nieustąpienie pierwszeństwa na skrzyżowaniu","Przed wjazdem przepuść pojazd mający pierwszeństwo.");
     }
    }else g.approach=null;
+   if(withTraffic&&old&&old.r!==r&&(propertyRoad(old.r)||old.r.ramp)&&publicCarriageway(r)&&!r.ramp&&g.v>0){
+    const from=direct(old.r,old.dir);
+    const control=rampControl(old.r,from.to)||(from.to.propertyExit&&propertyRoad(old.r)&&from.to.type!=="light"?"entry":null);
+    if(control&&from.to===q.from&&entryConflict(from,0,g.v,localActors(g),"player",q,playerLength(g),control)){
+     if(control==="merge")fault(g,25,"Wymuszenie przy zmianie pasa (art. 22 ust. 4 PoRD)","Przed zmianą pasa oceń odstęp i prędkość pojazdów na pasie docelowym.");
+     else if(control==="rampYield")fault(g,25,"Nieustąpienie pierwszeństwa przy wyjeździe z łącznicy","Przed znakiem A-7 sprawdź, czy możesz wjechać bez wymuszenia.");
+     else fault(g,25,"Nieustąpienie pierwszeństwa przy włączaniu się do ruchu (art. 17 PoRD)","Przed wyjazdem oceń ruch na drodze i poczekaj na bezpieczną lukę.");
+    }
+   }
    const maneuver=playerJunctionManeuver(g,old,cur,oa);
    if(maneuver){
     if(maneuver.signal!==maneuver.required)fault(g,5,"Brak odpowiedniego kierunkowskazu","Przed tym manewrem włącz "+(maneuver.required===1?"prawy":"lewy")+" kierunkowskaz.");
