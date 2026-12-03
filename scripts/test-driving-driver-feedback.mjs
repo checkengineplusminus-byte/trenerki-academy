@@ -9,7 +9,7 @@ assert.ok(road);
 const browser=await chromium.launch();
 function checkpoint(offRoad){
  const game=E.fresh(),lateral=offRoad?road.width/2+5:undefined;
- Object.assign(game,E.lane(road,1,road.len*.35,lateral),{a:road.a,roadQuiz:{kind:'start',id:0,order:[0,1,2]}});
+ Object.assign(game,E.lane(road,1,road.len*.35,lateral),{a:road.a,roadQuiz:{kind:'start',id:E.preparationPool(game)[0],order:[0,1,2]}});
  assert.equal(!!E.locate(game.x,game.y,game.a),!offRoad);
  return {version:1,world:E.WORLD_VERSION,geometryRevision:E.ROAD_GEOMETRY_REVISION,bank:0,vehicle:game.index,game};
 }
