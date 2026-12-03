@@ -22,7 +22,7 @@ export default function AccountPage(){
  function clearCallbackAddress(linkError?:{code:string;recovery:boolean}|null){
   if(callbackCleared.current||!params['#'])return;
   callbackCleared.current=true;
-  router.replace({pathname:'/konto',params:{...(course?{course}:{}),...(gift?{gift}:{}),...(referral?{ref:referral}:{}),...(params.next?{next:params.next}:{}),...(linkError?{link_error:linkError.code,...(linkError.recovery?{link_flow:'recovery'}:{})}:{})}});
+  router.replace({pathname:'/konto',params:{...(course?{course}:{}),...(gift?{gift}:{}),...(referral?{ref:referral}:{}),...(params.next?{next:params.next,lang:params.lang}:{}),...(linkError?{link_error:linkError.code,...(linkError.recovery?{link_flow:'recovery'}:{})}:{})}});
  }
  const [canRetryRecovery,setCanRetryRecovery]=useState(false);
  const nextConfirmationAt=useRef(0);
@@ -36,6 +36,7 @@ export default function AccountPage(){
  const isCompanyLogin=params.next==='company';
  const norwayPilot=params.next==='norge-pilot';
  const continueToSelectedCourse=async()=>{
+    if(params.next==='norge-kjop'&&course.startsWith('no-')){router.replace({pathname:'/norge-kjop',params:{kurs:course,lang:params.lang==='pl'||params.lang==='en'?params.lang:'nb'}});return;}
     if(params.next==='norge-pilot'){router.replace({pathname:'/norge-pilot',params:{lang:params.lang==='pl'||params.lang==='en'?params.lang:'nb',...(typeof params.kurs==='string'&&/^no-[a-z0-9-]{1,70}$/.test(params.kurs)?{kurs:params.kurs}:{}),...(params.praktyka==='1'?{praktyka:'1'}:{})}});return;}
     if(params.next==='driving'){router.replace('/driving');return;}
     if(params.next==='company'){router.replace('/firma');return;}
@@ -70,6 +71,7 @@ export default function AccountPage(){
     if(selected||savedGift){
       // Clear once consumed so future logins don't keep redirecting to old courses.
       await supabase.auth.updateUser({data:{pending_course:null,pending_gift:null,pending_checkout:null,pending_referral_code:null}});
+      if(user?.user_metadata?.pending_checkout==='norge-kjop'&&selected.startsWith('no-')){const lang=user.user_metadata.pending_no_language;router.replace({pathname:'/norge-kjop',params:{kurs:selected,lang:lang==='pl'||lang==='en'?lang:'nb'}});return;}
       if(savedGift){router.replace({pathname:'/prezent',params:{code:savedGift}});return;}
       router.replace({pathname:next,params:{course:selected,...(activeReferral?{ref:activeReferral}:{})}});return;
     }
@@ -197,7 +199,7 @@ export default function AccountPage(){
        if(password.length<8)throw new AccountFeedbackError('Hasło powinno mieć minimum 8 znaków.');
        if(name.trim().length<2)throw new AccountFeedbackError('Wpisz swoje imię i nazwisko.');
        const emailRedirectTo=siteUrl+'/konto';
-       const {data,error}=await supabase.auth.signUp({email:normalizedEmail,password,options:{emailRedirectTo,data:{full_name:name.trim(),pending_course:course||null,pending_gift:gift||null,pending_checkout:params.next==='gift'?'gift':null,pending_company:isCompanyLogin,pending_affiliate:params.next==='affiliate',pending_referral_code:referral||null,pending_valuegift:params.next==='valuegift',pending_driving:params.next==='driving'}}});
+       const {data,error}=await supabase.auth.signUp({email:normalizedEmail,password,options:{emailRedirectTo,data:{full_name:name.trim(),pending_course:course||null,pending_gift:gift||null,pending_checkout:params.next==='gift'?'gift':params.next==='norge-kjop'?'norge-kjop':null,pending_no_language:params.next==='norge-kjop'?params.lang:null,pending_company:isCompanyLogin,pending_affiliate:params.next==='affiliate',pending_referral_code:referral||null,pending_valuegift:params.next==='valuegift',pending_driving:params.next==='driving'}}});
        if(error)throw error;
        if(data.session){await continueToSelectedCourse();return;}
        setCanResend(true);deferConfirmation();

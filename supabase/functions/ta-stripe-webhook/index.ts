@@ -1,3 +1,4 @@
+import {processNorwayPayment} from '../_shared/norway-webhook.ts';
 import {privacyNotice} from '../_shared/recipient-privacy.ts';
 import {contractAttachments,termsVersion} from '../_shared/order-confirmation.ts';
 import {giftCardMailContent,courseGiftMailContent,type GiftCardAttachment} from '../_shared/gift-card-mail.ts';
@@ -34,6 +35,7 @@ Deno.serve(async req=>{
  if(!event.livemode)return reply();
  const db=createClient(url,role,{auth:{persistSession:false}});
  try{
+  if(await processNorwayPayment(event,db))return reply();
   if(event.type==='charge.refunded'){
    const charge=event.data.object as Stripe.Charge;
    if(typeof charge.payment_intent==='string'){

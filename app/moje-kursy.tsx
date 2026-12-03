@@ -13,6 +13,7 @@ type Enrollment={course_slug:string,expires_at:string,status:string,ta_courses:{
 type Diploma={course_slug:string;certificate_no:string;is_demo:boolean;issued_at:string};
 type CourseRow=Enrollment&{progress:number;completedCount:number;lessonCount:number;progressAvailable:boolean;programTopics?:number|null;started?:boolean};
 export default function MyCourses(){
+ const [norway,setNorway]=useState<{slug:string;title:string;lang:string;until:string}[]>([]);
  const {width}=useWindowDimensions();
  const columns=courseColumns(width);
  const [visibleSections,setVisibleSections]=useState<Record<string,number>>({});
@@ -65,6 +66,9 @@ export default function MyCourses(){
    void academyAction('whoami').then(info=>{if(run===readVersion.current)setAdmin(!!info.is_admin);}).catch(()=>{if(run===readVersion.current)setAdmin(false);});
    const {data:rows,error:e}=await supabase.from('ta_enrollments').select('course_slug,expires_at,status,ta_courses(title_pl)').eq('user_id',user.id);
    if(e)throw e;
+   const {data:norwegian,error:noError}=await supabase.rpc('ta_no_my_purchases');
+   if(run!==readVersion.current)return;
+   if(!noError)setNorway(norwegian||[]);
    const enrolled=(rows||[]) as unknown as Enrollment[];
    // Księgowość zapisuje ćwiczenia i prace domowe w odrębnym programie.
    const slugs=[...new Set(enrolled.map(r=>r.course_slug))].filter(slug=>!isAccountingCourse(slug));
@@ -147,12 +151,15 @@ export default function MyCourses(){
   </View>
   </View>
   {!busy&&<View style={{flexDirection:'row',gap:8,flexWrap:'wrap',marginBottom:18}}>
-   <Text style={{backgroundColor:'#F1F5F9',borderRadius:9,padding:10,color:'#14263B',fontSize:12,fontWeight:'800'}}>Kursy: {items.length}</Text>
+   <Text style={{backgroundColor:'#F1F5F9',borderRadius:9,padding:10,color:'#14263B',fontSize:12,fontWeight:'800'}}>Kursy: {items.length+norway.length}</Text>
    <Text style={{backgroundColor:'#F1F5F9',borderRadius:9,padding:10,color:'#14263B',fontSize:12,fontWeight:'800'}}>Zaliczone lekcje: {items.filter(row=>!isAccountingCourse(row.course_slug)).reduce((sum,row)=>sum+row.completedCount,0)}</Text>
    <Text style={{backgroundColor:'#F1F5F9',borderRadius:9,padding:10,color:'#14263B',fontSize:12,fontWeight:'800'}}>Ukończone kursy: {items.filter(row=>valid(row)&&finished(row)).length}</Text>
   </View>}
+  {norway.map(row=><Pressable key={row.slug} accessibilityRole="button" onPress={()=>router.push({pathname:'/norge-pilot',params:{kurs:row.slug,lang:row.lang}})} style={{backgroundColor:'white',padding:18,borderRadius:12,marginBottom:12}}>
+   <Text style={{fontSize:19,fontWeight:'800'}}>{row.title}</Text><Text>Trenerki Norge · Dostęp do {row.until.slice(0,10)}</Text><Text>Otwórz kurs →</Text>
+  </Pressable>)}
   {busy&&<ActivityIndicator/>}
-  {!busy&&!items.length&&<View style={{backgroundColor:'#EDF3F8',borderRadius:15,padding:23,gap:12}}><Text style={{fontSize:22,color:'#14263B',fontWeight:'900'}}>Zacznij od pierwszego kursu</Text><Text style={{color:'#63768A'}}>Po zapisaniu się na kurs znajdziesz go tutaj wraz z postępem nauki.</Text><Pressable onPress={()=>router.push('/')} style={{backgroundColor:'#14263B',padding:13,borderRadius:10}}><Text style={{color:'white',fontWeight:'800',textAlign:'center'}}>Przeglądaj kursy</Text></Pressable></View>}
+  {!busy&&!items.length&&!norway.length&&<View style={{backgroundColor:'#EDF3F8',borderRadius:15,padding:23,gap:12}}><Text style={{fontSize:22,color:'#14263B',fontWeight:'900'}}>Zacznij od pierwszego kursu</Text><Text style={{color:'#63768A'}}>Po zapisaniu się na kurs znajdziesz go tutaj wraz z postępem nauki.</Text><Pressable onPress={()=>router.push('/')} style={{backgroundColor:'#14263B',padding:13,borderRadius:10}}><Text style={{color:'white',fontWeight:'800',textAlign:'center'}}>Przeglądaj kursy</Text></Pressable></View>}
   {sections.filter(section=>section.rows.length>0).map(section=>{
    const limit=visibleSections[section.title]||columns,subset=section.rows.slice(0,limit),remaining=section.rows.length-subset.length;
    return <View key={section.title} style={{marginVertical:14,gap:11}}><Text style={{fontSize:21,fontWeight:'900',color:'#14263B'}}>{section.title} ({section.rows.length})</Text><Text style={{color:'#63768A',fontSize:12,lineHeight:19}}>{section.description}</Text><AcademyGrid>{subset.map(courseCard)}</AcademyGrid>{remaining>0&&<Pressable onPress={()=>setVisibleSections(prev=>({...prev,[section.title]:(prev[section.title]||columns)+columns}))} accessibilityRole="button" style={{alignSelf:'center',backgroundColor:'#F1F5F9',borderRadius:12,paddingHorizontal:18,paddingVertical:11,marginTop:2}}><Text style={{color:'#14263B',fontSize:13,fontWeight:'800'}}>Pokaż kolejne {Math.min(columns,remaining)} • pozostało {remaining}</Text></Pressable>}</View>;

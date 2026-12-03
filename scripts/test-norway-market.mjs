@@ -25,7 +25,7 @@ test('every Norwegian course has its own native photographic cover and mobile re
 });
 
 test('all public programmes carry the approved NOK price, 30 lessons and the correct practice form',()=>{
- const amounts={'no-lift-teori':790,'no-stillas-stiger-bruker':690,'no-fallsikring-teori':690,'no-sja-risikovurdering':490,'no-grunnleggende-hms':490,'no-internkontroll':790,'no-hms-for-ledere':990,'no-verneombud-40':3990};
+ const amounts={'no-lift-teori':632,'no-stillas-stiger-bruker':552,'no-fallsikring-teori':552,'no-sja-risikovurdering':392,'no-grunnleggende-hms':392,'no-internkontroll':632,'no-hms-for-ledere':792,'no-verneombud-40':3192};
  const forms={'no-lift-teori':'lift','no-stillas-stiger-bruker':'stillas','no-fallsikring-teori':'fallsikring'};
  for(const c of courses) for(const lang of ['nb','pl','en']){
   assert.equal(c.priceNok,amounts[c.slug]);assert.equal(c.publicProgramme,true);
