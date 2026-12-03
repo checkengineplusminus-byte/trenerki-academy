@@ -43,6 +43,7 @@ jobs:
         run: |
           node scripts/test-driving-keyboard-bridge.mjs
           node scripts/test-driving-rural-world.mjs
+          node scripts/test-driving-theory-release.mjs
           node scripts/test-driving-theory.mjs
           node scripts/test-driving-visual-preparation.mjs
           node scripts/test-driving-living-city.mjs

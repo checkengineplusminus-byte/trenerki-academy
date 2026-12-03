@@ -240,7 +240,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
 <div class="toast" id="hint" hidden>PC: strzałki lub WASD, B – hamulec, spacja – mocny hamulec, M – mapa, Z/X – kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
-<script src="./driving-theory-content.js?v=20261203-2"></script><script src="./driving-world-engine.js?v=20261202-driver-feedback"></script>
+<script src="./driving-theory-content.js?v=20261203-3"></script><script src="./driving-world-engine.js?v=20261202-driver-feedback"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -660,7 +660,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  let missionNavRetry=-Infinity,lastMissionResult="",roadQuizResult=null,startQuizDue=false;
  $("road-quiz").hidden=true;$("road-quiz-result").hidden=true;
  function preparationImage(lesson){return "./assets/driving-theory/"+(lesson.photo||"road-4")+".webp";}
- function openTheory(lesson){pause();$("theory-panel").hidden=false;$("theory-frame").src="./driving-theory.html?v=20261203-2"+(lesson?"&lesson="+encodeURIComponent(lesson):"");}
+ function openTheory(lesson){pause();$("theory-panel").hidden=false;$("theory-frame").src="./driving-theory.html?v=20261203-3"+(lesson?"&lesson="+encodeURIComponent(lesson):"");}
  function roadQuizHud(){
   const q=E.roadQuizQuestion(g),blocked=!ready||g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz";
   if(startQuizDue&&!blocked&&!q&&!g.practiceExam&&E.offerRoadQuiz(g,"start")){startQuizDue=false;save();}

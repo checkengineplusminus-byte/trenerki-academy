@@ -33,3 +33,7 @@ Visual review inspected all 19 photos in a contact sheet and representative mobi
 - `test-driving-world.mjs` and `test-driving-road-quality.mjs`: existing driving and surface/camera/lighting regressions.
 
 The configurations above are browser simulations, not ten physical operating-system/browser combinations. No manual drive of all road segments is claimed. Five model-review perspectives covered subject accuracy (including P-3 vs P-4), pedagogy (explanation/example/check), Polish wording, responsive UX/input isolation and data/license compatibility. They are not independent human expert sign-offs. Formal full-course editorial acceptance, 20 photos per lesson, the required practical sessions, a full certificate path and an eight-hour learning-time audit are not claimed by this simulator patch.
+
+## Production correction
+
+The first live check found that the sitewide deployment preparer replaced the first HTML header, deleting the theory menu/test controls and causing a null onclick assignment. The theory toolbar now uses its own banner container. `test-driving-theory-release.mjs` executes the actual public-navigation preparation on an isolated copy and asserts that all theory controls survive; browser checks also run against that prepared output. Photos can be assigned per question, so a motorway-turnaround question displays the motorway instead of the broader turning lesson’s town photo. Asset versions were advanced to avoid stale content.
