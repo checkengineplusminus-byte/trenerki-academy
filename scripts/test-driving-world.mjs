@@ -932,7 +932,7 @@ console.log("PASS: connected bend oncoming traffic, conservative sight margin, b
    assert.ok(blocked.pass?.aborting&&blocked.signal===1&&blocked.v<15,"NPC occupied "+dir+" "+JSON.stringify(blocked));
    assert.equal(blocked.lateral,-r.width*.25);
   }
-  assert.ok(html.includes("mark(start,end,-.12,[]);mark(start,end,.12,[])"));
+  assert.ok(html.includes('for(const mark of E.roadMarkings(r))')&&html.includes('center(-.12,.18);center(.12,.18)'),"renderer must paint both P-4 stripes from the engine plan");
  }
  console.log("PASS: P-4 crest zones, prediction, both directions, player warning and actual NPC abort.");
  // Wheel contact, not just being left of centre; independent of overtaking state.

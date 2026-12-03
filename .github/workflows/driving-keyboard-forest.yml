@@ -19,6 +19,12 @@ on:
       - 'scripts/test-driving-visual-preparation*.mjs'
       - 'scripts/test-driving-traffic-survey.mjs'
       - '.github/workflows/driving-keyboard-forest.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/academy/driving-world*'
+      - 'scripts/test-driving-road-*.mjs'
+      - '.github/workflows/driving-keyboard-forest.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,6 +52,7 @@ jobs:
           node scripts/test-driving-detour-traffic.mjs
           node scripts/test-driving-trailers.mjs
           node scripts/test-driving-road-quality.mjs
+          node scripts/test-driving-road-markings-hills.mjs
           node scripts/test-driving-work-traffic.mjs
           node scripts/test-driving-traffic-survey.mjs
       - name: Render reported forest and drive from outer toolbar
