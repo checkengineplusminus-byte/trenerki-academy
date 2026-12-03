@@ -1217,9 +1217,112 @@ function worldEngine(options={}){
  regeometry(craftNext,craftBend,craftNext.B,craftNext.chain);
  for(const r of [craftEntrance,craftNext]){r.A.edges.push(r);r.B.edges.push(r);}
  const owidzPhone={x:owidzCorner.x+13.4,y:owidzCorner.y-13.8};
+ // Replace multi-arm bypass gateways with a circulating carriageway. Keep the
+ // IDs of existing roads, because checkpoints and missions refer to them.
+ const bypassRoundaboutRoadStart=roads.length,bypassGeometry=new Map(),bypassSites=new Set();
+ const bypassGateways=nodes.filter(n=>n.edges.some(r=>r.feature.bypass)&&n.edges.filter(r=>!r.station&&!r.feature.parking).length>=5).filter(n=>towns.some(t=>Math.abs(n.x-t.x)<1&&Math.abs(Math.abs(n.y-t.y)-600)<1||Math.abs(n.y-t.y)<1&&(Math.abs(n.x-t.x+1000)<1||Math.abs(n.x-t.x-1280)<1)));
+ const bypassFixtureGeometry=new Map([...parkedCars,...urbanSites.flatMap(s=>s.spaces)].map(p=>[p,{...p}]));
+ const oldRoadGeometry=roads.map(r=>({...r,A:{x:r.A.x,y:r.A.y},B:{x:r.B.x,y:r.B.y}}));
+ for(const hub of bypassGateways){
+  const x=hub.x,y=hub.y,radius=30,influence=180,town=towns.find(t=>hub.edges.some(r=>r.feature.bypassTown===t.id));
+  const approaches=hub.edges.slice().map(r=>({r,atStart:r.A===hub,angle:Math.atan2((r.A===hub?r.B:r.A).y-y,(r.A===hub?r.B:r.A).x-x)}));
+  // Move the short street sections beyond the edge of the island. A radial,
+  // monotonic displacement avoids reversed segments beside split driveways.
+  function expand(p){
+   const dx=p.x-x,dy=p.y-y,d=Math.hypot(dx,dy);
+   if(d<.001||d>=influence)return {x:p.x,y:p.y};
+   const t=clamp((d-65)/(influence-65),0,1),shift=radius*(1-t*t*(3-2*t));
+   return {x:p.x+dx/d*shift,y:p.y+dy/d*shift};
+  }
+  function moveRect(rect){const p=expand({x:rect.x+rect.w/2,y:rect.y+rect.h/2});rect.x=p.x-rect.w/2;rect.y=p.y-rect.h/2;}
+  for(const n of nodes)if(n!==hub)Object.assign(n,expand(n));
+  keys.clear();for(const n of nodes)keys.set(Math.round(n.x*1000)+":"+Math.round(n.y*1000),n);
+  for(const site of [...urbanSites,...frontages]){
+   moveRect(site);
+   const target=expand({x:site.targetX,y:site.targetY});if(Math.hypot(target.x-site.targetX,target.y-site.targetY)>.001)bypassSites.add(site);site.targetX=target.x;site.targetY=target.y;
+   for(const key of ["entrance","exit"])if(site[key]){const p=expand({x:site[key][0],y:site[key][1]});site[key]=[p.x,p.y];}
+   for(const rect of [...site.buildings,...site.courts,...site.spaces])moveRect(rect);
+   const right=Math.max(site.x+site.w,...site.buildings.map(b=>b.x+b.w)),bottom=Math.max(site.y+site.h,...site.buildings.map(b=>b.y+b.h));
+   site.x=Math.min(site.x,...site.buildings.map(b=>b.x));site.y=Math.min(site.y,...site.buildings.map(b=>b.y));site.w=right-site.x;site.h=bottom-site.y;
+  }
+  for(const p of [...parkedCars,...stations,...wasteBins])Object.assign(p,expand(p));
+  // Approach angles are vertices on the ring. Extra vertices keep the circle
+  // smooth while preventing a through road across its central island.
+  const angles=approaches.map(a=>a.angle).sort((a,b)=>b-a),vertices=[];
+  for(const [i,a] of angles.entries()){
+   const b=i===angles.length-1?angles[0]-Math.PI*2:angles[i+1],steps=Math.ceil((a-b)/(Math.PI/16));
+   for(let j=0;j<steps;j++){
+    const angle=a+(b-a)*j/steps;
+    const n=vertices.length?node(x+radius*Math.cos(angle),y+radius*Math.sin(angle)):hub;
+    if(n===hub){keys.delete(Math.round(x*1000)+":"+Math.round(y*1000));hub.x=x+radius*Math.cos(angle);hub.y=y+radius*Math.sin(angle);keys.set(Math.round(hub.x*1000)+":"+Math.round(hub.y*1000),hub);hub.edges=[];}
+    vertices.push({n,angle});
+   }
+  }
+  const q={id:roundabouts.length,x,y,r:radius,town:town.id,bypass:true,name:"Rondo obwodnicy · "+town.name+" · "+(roundabouts.length-23),approaches:[]};
+  for(const arm of approaches){
+   const vertex=vertices.find(v=>Math.abs(ang(v.angle-arm.angle))<1e-6).n;
+   if(arm.atStart)arm.r.A=vertex;else arm.r.B=vertex;
+   vertex.edges.push(arm.r);q.approaches.push({road:arm.r.id,dir:arm.atStart?-1:1,node:vertex.id});
+   arm.r.feature={...arm.r.feature,roundaboutAccess:true,bypassGateway:q.id};
+  }
+  for(let i=0;i<vertices.length;i++){
+   const A=vertices[i].n,B=vertices[(i+1)%vertices.length].n;
+   const r={id:roads.length,name:q.name,width:7.2,urban:urban(x,y),oneway:true,motorway:false,expressway:false,ramp:false,station:false,feature:{roundabout:true,bypassRoundabout:q.id,width:6,limit:30},tag:{highway:"residential",junction:"roundabout",oneway:"yes",maxspeed:"30",training_zone:urban(x,y)?"urban":"rural"},chain:{key:"bypass-roundabout-"+q.id,ref:null,kind:"local",start:0,end:0}};
+   regeometry(r,A,B,r.chain);roads.push(r);A.edges.push(r);B.edges.push(r);
+  }
+  q.splitters=approaches.filter(a=>a.r.len>12).map(arm=>{
+   const dir=arm.atStart?-1:1,r=arm.r;
+   // The displaced endpoint has changed, so refresh this approach before
+   // deriving its island from distances measured along the real carriageway.
+   regeometry(r,r.A,r.B,r.chain);
+   const end=r.len-7,start=Math.max(2,end-13),taper=Math.min(3,(end-start)/3);
+   const at=(d,off)=>lane(r,dir,d,off);
+   return {road:r.id,dir,points:[at(start,0),at(start+taper,-.65),at(end-taper,-.65),at(end,0),at(end-taper,.65),at(start+taper,.65)]};
+  }).filter(s=>Math.hypot(s.points[0].x-s.points[3].x,s.points[0].y-s.points[3].y)>3);
+  roundabouts.push(q);
+ }
+ // Keep relocated property entrances perpendicular to their public street.
+ // Their first interior node also belongs to the parking aisle.
+ for(const change of accessChanges){
+  const road=roads[change.road],old=oldRoadGeometry[road.id],join=movedNodes.get(nodes[change.node])||nodes[change.node];
+  if(Math.hypot(road.A.x-old.A.x,road.A.y-old.A.y)<1e-6&&Math.hypot(road.B.x-old.B.x,road.B.y-old.B.y)<1e-6)continue;
+  const street=join.edges.find(r=>r!==road&&!r.feature.parking);if(!street)continue;
+  const other=street.A===join?street.B:street.A,inner=road.A===join?road.B:road.A;
+  const dx=other.x-join.x,dy=other.y-join.y,length=Math.hypot(dx,dy),distance=Math.hypot(inner.x-join.x,inner.y-join.y);
+  const side=Math.sign(-dy*(inner.x-join.x)+dx*(inner.y-join.y));
+  inner.x=join.x-side*dy/length*distance;inner.y=join.y+side*dx/length*distance;
+ }
+ keys.clear();for(const n of nodes)keys.set(Math.round(n.x*1000)+":"+Math.round(n.y*1000),n);
+ for(let i=0;i<bypassRoundaboutRoadStart;i++){
+  const r=roads[i],old=oldRoadGeometry[i];
+  if(Math.hypot(r.A.x-old.A.x,r.A.y-old.A.y)<1e-6&&Math.hypot(r.B.x-old.B.x,r.B.y-old.B.y)<1e-6)continue;
+  bypassGeometry.set(r.id,old);regeometry(r,r.A,r.B,r.chain);
+  const site=[...urbanSites,...frontages].find(s=>s.id===r.feature.siteId);if(site)bypassSites.add(site);
+ }
+ for(const site of bypassSites){
+  const oldAisles=oldRoadGeometry.filter(r=>r.feature.siteId===site.id&&r.feature.siteAisle);
+  for(const item of [...site.spaces,...parkedCars.filter(p=>p.site===site.id)]){
+   const old=bypassFixtureGeometry.get(item);if(!old)continue;
+   const isSpace=Number.isFinite(old.w),x=old.x+(isSpace?old.w/2:0),y=old.y+(isSpace?old.h/2:0);
+   const at=oldAisles.map(r=>({r,p:projection(r,x,y)})).sort((a,b)=>a.p.dist-b.p.dist)[0];if(!at)continue;
+   const r=roads[at.r.id],p=lane(r,1,at.p.u/at.r.len*r.len,at.p.side);
+   item.x=p.x-(isSpace?old.w/2:0);item.y=p.y-(isSpace?old.h/2:0);
+   if(Number.isFinite(old.a))item.a=ang(old.a+r.a-at.r.a);
+  }
+  const at=roads.filter(r=>r.feature.siteId===site.id&&r.feature.siteAisle).map(r=>({r,p:projection(r,site.targetX,site.targetY)})).sort((a,b)=>a.p.dist-b.p.dist)[0];
+  if(at){const p=lane(at.r,1,at.p.u,0);site.targetX=p.x;site.targetY=p.y;}
+ }
+ // Fuel destinations remain on the actual service carriageway after the
+ // junction displacement, including the nearby station at Owidz km 5.9.
+ for(const station of stations){
+  const list=roads.filter(r=>r.station&&r.name==="Stacja paliw "+station.n);
+  const at=list.map(r=>({r,p:projection(r,station.x,station.y)})).sort((a,b)=>a.p.dist-b.p.dist)[0];
+  if(at)Object.assign(station,lane(at.r,1,at.p.u,0));
+ }
  const retainedNodes=nodes.filter(n=>n.edges.length),renumber=new Map(retainedNodes.map((n,i)=>[n.id,i]));
  for(const c of accessChanges){c.node=renumber.get((movedNodes.get(nodes[c.node])||nodes[c.node]).id);c.oldNode=renumber.get((movedNodes.get(nodes[c.oldNode])||nodes[c.oldNode]).id);}
  nodes.length=0;for(const n of retainedNodes){n.id=nodes.length;nodes.push(n);}
+ for(const q of roundabouts)for(const a of q.approaches||[])a.node=direct(roads[a.road],a.dir).to.id;
  for(const r of roads.filter(r=>r.name==="Droga Leśna"||r.feature.wildlife)){
   const count=Math.max(1,Math.ceil(r.len/650));
   for(let i=0;i<=count;i++){
@@ -1429,7 +1532,7 @@ function worldEngine(options={}){
   if(q==="equal"&&r.len>35)addSign(r,dir,r.len-27,"A-5",n.to.id);
     if(n.to.type&&(n.to.type==="stop"||n.to.type==="yield")&&q===null&&!r.motorway&&!r.expressway&&!r.ramp&&!r.station&&r.len>30){addSign(r,dir,Math.min(18,r.len-10),"D-1");if(!r.urban&&r.len>350)addSign(r,dir,r.len-180,"A-6a");}
   if(q==="equal"&&Math.abs(r.dx)>.7&&pr.some(x=>Math.abs(x.dx)>.7&&(direct(x,x.B===n.from?1:-1).from.type==="stop"||direct(x,x.B===n.from?1:-1).from.type==="yield")))addSign(r,dir,r.len-15,"D-2");
-  if(n.to.type==="roundabout"&&!r.feature.roundabout&&r.len>15){addSign(r,dir,r.len-9,"C-12");if(r.len>65)addSign(r,dir,r.len-45,"A-8");}
+  if(n.to.type==="roundabout"&&!r.feature.roundabout&&r.len>8){addSign(r,dir,r.len-9,"C-12");if(r.len>65)addSign(r,dir,r.len-45,"A-8");}
   if(r.feature.deadend&&pr.some(x=>!x.feature.deadend))addSign(r,dir,4,"D-4a");
   if(r.feature.parking&&!r.feature.turnaround&&pr.some(x=>!x.feature.parking))addSign(r,dir,5,"D-18");
   if(r.feature.works&&pr.some(x=>!x.feature.works)){addSign(r,dir,5,"B-1");for(const approach of pr.filter(x=>x.len>40&&!x.feature.works)){const ad=approach.B===n.from?1:-1;addSign(approach,ad,approach.len-25,"A-14");}}
@@ -1525,7 +1628,21 @@ function worldEngine(options={}){
  }
  // Public transport infrastructure is part of the same authored world.
  const busRoutes=[],busStops=[],tramLines=[],tramCrossings=[],busStopKeys=new Map();
+ function connectRoundaboutLegs(legs){
+  const joined=[];
+  for(let i=0;i<legs.length;i++){
+   const leg=legs[i],target=direct(roads[legs[(i+1)%legs.length].road],legs[(i+1)%legs.length].dir).from;
+   joined.push(leg);let at=direct(roads[leg.road],leg.dir).to;
+   const seen=new Set();
+   while(at!==target&&!seen.has(at)){
+    seen.add(at);const next=at.edges.find(r=>r.feature.roundabout&&r.A===at);if(!next)break;
+    joined.push({road:next.id,dir:1});at=next.B;
+   }
+  }
+  return joined;
+ }
  function addBusRoute(legs,name,town=null,village=null){
+  legs=connectRoundaboutLegs(legs);
   if(!legs.length||!legs.every((p,i)=>direct(roads[p.road],p.dir).to===direct(roads[legs[(i+1)%legs.length].road],legs[(i+1)%legs.length].dir).from))return null;
   const coords=legs.flatMap(p=>{const r=roads[p.road];return [r.A,r.B];}),route={id:busRoutes.length,town,village,name,legs:legs.map(p=>({...p})),total:legs.reduce((n,p)=>n+roads[p.road].len,0),phase:town!==null&&name===String(town+1)+"A"?town*97:town!==null&&name===String(town+1)+"B"?town*97+180:(town??village??0)*97+busRoutes.length*41,left:Math.min(...coords.map(p=>p.x)),right:Math.max(...coords.map(p=>p.x)),top:Math.min(...coords.map(p=>p.y)),bottom:Math.max(...coords.map(p=>p.y))};
   busRoutes.push(route);
@@ -1705,6 +1822,7 @@ function worldEngine(options={}){
    for(const r of state.node.edges){
     if(r.station||r.ramp||r.feature.parking||r.feature.closed||r.motorway)continue;
     const dir=r.A===state.node?1:-1,next=dir===1?r.B:r.A,distance=state.distance+r.len;
+    if(r.oneway&&dir===-1)continue;
     if(distance<=185&&!seen.has(next))queue.push({node:next,distance,legs:[...state.legs,{r,dir}]});
    }
   }
@@ -2005,7 +2123,19 @@ function worldEngine(options={}){
  for(const n of nodes){
   const incoming=n.edges.flatMap(r=>!publicRoad(r)?[]:r.B===n?[direct(r,1)]:!r.oneway?[direct(r,-1)]:[]);
   const outgoing=n.edges.flatMap(r=>!publicRoad(r)?[]:r.A===n?[direct(r,1)]:!r.oneway?[direct(r,-1)]:[]);
-  if(outgoing.length<2||n.type==="roundabout")continue;
+  if(n.type==="roundabout"){
+   const ring=outgoing.find(b=>b.r.feature.roundabout),q=ring&&roundabouts.find(q=>q.name===ring.r.name);
+   if(q?.bypass)for(const a of incoming.filter(a=>!a.r.feature.roundabout&&major(a.r)&&a.r.len>=35)){
+    const entry={road:ring.r.id,dir:1,turn:"straight"};
+    if(!a.r.feature.bypass)addSign(a.r,a.dir,a.r.len-Math.min(45,a.r.len*.45),"E-19a",{...entry,label:"Obwodnica",ref:String(701+q.town),kind:"regional"});
+    const center=signedPlaces.find(p=>p.town===towns[q.town]);
+    if(center&&center.next[n.id]===ring.r.id)addSign(a.r,a.dir,a.r.len-Math.min(30,a.r.len*.35),"E-5",{...entry,label:"Centrum",targetNode:center.node.id});
+    const rows=signedPlaces.filter(p=>p.next[n.id]===ring.r.id&&p.town!==towns[q.town]&&p.dist[n.id]>=300).sort((a,b)=>a.dist[n.id]-b.dist[n.id]).slice(0,2).map(p=>({...entry,label:p.name,km:Math.max(1,Math.round(p.dist[n.id]/1000)),meters:p.dist[n.id],targetNode:p.node.id}));
+    if(rows.length)addSign(a.r,a.dir,a.r.len-Math.min(70,a.r.len*.6),"E-2a",rows);
+   }
+   continue;
+  }
+  if(outgoing.length<2)continue;
   const town=towns.find(t=>Math.abs(n.x-t.x)<=1755&&Math.abs(n.y-t.y)<=1060);
   for(const a of incoming){
    if(a.r.len<35||a.r.motorway||a.r.expressway||a.r.ramp)continue;
@@ -2132,7 +2262,7 @@ function worldEngine(options={}){
  // The 12 revised bypasses retain their IDs and endpoints at junctions.
  // Migrate legacy saved coordinates once, preserving lane offset, heading and
  // fractional distance on the corresponding changed segment.
- const ROAD_GEOMETRY_REVISION=6,legacyBypass=new Map();
+ const ROAD_GEOMETRY_REVISION=7,legacyBypass=new Map();
  for(const town of towns){
   const center=townSurvey[town.id];
   const points=previousRingLayout.flatMap((p,i)=>i?p.slice(1):p).map(([x,y])=>({x:center.x+x,y:center.y+y}));
@@ -2140,7 +2270,7 @@ function worldEngine(options={}){
   if(list.length!==points.length-1)continue;
   for(const [i,r] of list.entries()){
    const A=points[i],B=points[i+1],len=Math.hypot(B.x-A.x,B.y-A.y);
-   const prior=regionalSplits.get(r.id)?.old||r;
+   const prior=regionalSplits.get(r.id)?.old||bypassGeometry.get(r.id)||r;
    if(Math.hypot(A.x-prior.A.x,A.y-prior.A.y)<.01&&Math.hypot(B.x-prior.B.x,B.y-prior.B.y)<.01)continue;
    legacyBypass.set(r.id,{r,A,B,len,dx:(B.x-A.x)/len,dy:(B.y-A.y)/len,a:Math.atan2(B.y-A.y,B.x-A.x),width:r.width});
   }
@@ -2149,7 +2279,7 @@ function worldEngine(options={}){
   function position(id,u){
    const split=splits.get(id);if(!split||!Number.isFinite(u))return null;
    const part=split.pieces.find(p=>u<=p.end+1e-6)||split.pieces.at(-1);
-   const r=splits===urbanSplits?(owidzStreetChanges.get(part.r.id)?.old||part.r):part.r;
+   const r=splits===urbanSplits?(owidzStreetChanges.get(part.r.id)?.old||bypassGeometry.get(part.r.id)||part.r):(bypassGeometry.get(part.r.id)||part.r);
    return {r,u:clamp((u-part.start)/Math.max(1e-9,part.end-part.start),0,1)*r.len};
   }
   function pose(value){
@@ -2192,10 +2322,57 @@ function worldEngine(options={}){
   });
   return result;
  }
+ function migrateBypassGeometry(saved){
+  function pose(value){
+   if(!value||![value.x,value.y,value.a].every(Number.isFinite))return value;
+   const known=bypassGeometry.get(value.road);
+   let best=known?{old:known,p:projection(known,value.x,value.y),weight:-1}:null;
+   for(const old of known?[]:bypassGeometry.values()){
+    const p=projection(old,value.x,value.y),angle=Math.acos(clamp(Math.abs(Math.cos(value.a-old.a)),0,1));
+    if(p.dist>old.width/2+2||p.t<-.2||p.t>old.len+.2||angle>.7)continue;
+    const weight=p.dist+20*angle;if(!best||weight<best.weight)best={old,p,weight};
+   }
+   if(!best)return value;
+   const {old,p}=best,r=roads[old.id],at=lane(r,1,p.u/old.len*r.len,p.side);
+   return {...value,...at,a:ang(value.a+r.a-old.a),...(Number.isFinite(value.d)?{d:clamp(value.d/old.len,0,1)*r.len}:{})};
+  }
+  function mission(m){
+   if(!m?.target)return m;const old=bypassGeometry.get(m.target.road);if(!old)return m;
+   const r=roads[old.id],u=clamp(m.target.u/old.len,0,1)*r.len;
+   return {...m,target:{...m.target,u,...lane(r,1,u,0)}};
+  }
+  function recovery(row){
+   if(!row?.wreck)return row;
+   const old=bypassGeometry.get(row.wreck.road);if(!old)return row;
+   const result={...row,wreck:pose(row.wreck)};
+   if(row.plan){
+    const p=row.plan,prior=bypassGeometry.get(p.road),at=pose({...p,road:p.road});
+    result.plan={...p,...at,...(prior?{center:clamp(p.center/prior.len,0,1)*roads[prior.id].len}:{})};
+   }
+   return result;
+  }
+  const result=pose(saved);
+  if(result===saved&&!saved.mission&&!saved.accident&&!saved.nearTraffic&&!saved.categoryMissions&&!saved.npcRecovery)return saved;
+  const state={...result};
+  if(saved.mission)state.mission=mission(saved.mission);
+  if(saved.categoryMissions)state.categoryMissions=Object.fromEntries(Object.entries(saved.categoryMissions).map(([cat,m])=>[cat,mission(m)]));
+  if(saved.accident){const a=saved.accident;state.accident={...pose(a),safe:pose(a.safe),...(a.wreck?{wreck:pose(a.wreck)}:{})};delete state.accident.towPlan;if(a.recovery)state.accident.recovery=recovery(a.recovery);}
+  for(const key of ["nearTraffic","schoolState"])if(Array.isArray(saved[key]))state[key]=saved[key].map(row=>{
+   if(!Array.isArray(row))return row;
+   const index=key==="nearTraffic"?2:0,old=bypassGeometry.get(row[index]);if(!old)return row;
+   const copy=row.slice();copy[index+2]=clamp(row[index+2]/old.len,0,1)*roads[old.id].len;
+   copy[key==="nearTraffic"?9:4]=null;if(key==="nearTraffic")copy[19]=null;
+   return copy;
+  });
+  if(Array.isArray(saved.npcRecovery))state.npcRecovery=saved.npcRecovery.map(recovery);
+  delete state.turnAssist;delete state.bendAssist;delete state.pendingTurn;
+  return state;
+ }
  function migrateRoadGeometry(saved,revision){
   if(!saved||revision===ROAD_GEOMETRY_REVISION||revision>ROAD_GEOMETRY_REVISION)return saved;
-  if(revision===5)return migrateUrbanGeometry(saved,owidzStreetChanges);
-  if(revision===4)return migrateUrbanGeometry(migrateUrbanGeometry(saved),owidzStreetChanges);
+  if(revision===6)return migrateBypassGeometry(saved);
+  if(revision===5)return migrateBypassGeometry(migrateUrbanGeometry(saved,owidzStreetChanges));
+  if(revision===4)return migrateBypassGeometry(migrateUrbanGeometry(migrateUrbanGeometry(saved),owidzStreetChanges));
   function pose(value){
    if(!value||![value.x,value.y,value.a].every(Number.isFinite))return value;
    let best=null;
@@ -2209,7 +2386,7 @@ function worldEngine(options={}){
    if(!best)return value;
    const current=locate(value.x,value.y,value.a);
    if(current&&current.r!==best.old.r&&current.w<best.w-.1)return value;
-   const {old,p}=best,r=regionalSplits.get(old.r.id)?.old||old.r,q=lane(r,1,p.u/old.len*r.len,p.side);
+   const {old,p}=best,r=regionalSplits.get(old.r.id)?.old||bypassGeometry.get(old.r.id)||old.r,q=lane(r,1,p.u/old.len*r.len,p.side);
    return {...value,...q,a:ang(value.a+r.a-old.a)};
   }
   const state={...pose(saved)};
@@ -2221,7 +2398,7 @@ function worldEngine(options={}){
     const piece=split.pieces.find(p=>target.u<=p.end+.0001)||split.pieces.at(-1),u=clamp(target.u-piece.start,0,piece.end-piece.start);
     state.mission={...saved.mission,target:{...target,road:piece.r.id,u,...lane(piece.r,1,u,0)}};
    }else if(old&&Number.isFinite(target.u)){
-    const prior=regionalSplits.get(old.r.id)?.old||old.r,u=clamp(target.u/old.len,0,1)*prior.len;
+    const prior=regionalSplits.get(old.r.id)?.old||bypassGeometry.get(old.r.id)||old.r,u=clamp(target.u/old.len,0,1)*prior.len;
     state.mission={...saved.mission,target:{...target,u,...lane(prior,1,u,0)}};
    }
   }
@@ -2229,7 +2406,7 @@ function worldEngine(options={}){
   function onAlignment(id,u){
    const split=regionalSplits.get(id);if(!split||!Number.isFinite(u))return null;
    const part=split.pieces.find(p=>u<=p.end+.0001)||split.pieces.at(-1);
-   const geometry=urbanSplits.get(part.r.id)?.old||part.r;
+   const geometry=urbanSplits.get(part.r.id)?.old||bypassGeometry.get(part.r.id)||part.r;
    return {r:geometry,u:clamp((u-part.start)/(part.end-part.start),0,1)*geometry.len};
   }
   function regionalPose(value){
@@ -2269,7 +2446,7 @@ function worldEngine(options={}){
    const r=roads[site.road],v=z[4]*z[3],u=z[5];
    return [[site.id,z[1],z[2],z[3],z[4],u,site.x+r.dx*u-r.dy*v,site.y+r.dy*u+r.dx*v,r.a-z[3]*Math.PI/2]];
   });
-  return migrateUrbanGeometry(migrateUrbanGeometry(result),owidzStreetChanges);
+  return migrateBypassGeometry(migrateUrbanGeometry(migrateUrbanGeometry(result),owidzStreetChanges));
  }
 
  // Single-product tankers: verified ADR 2025 fuel entries. The food tanker
@@ -2342,7 +2519,7 @@ function worldEngine(options={}){
  for(const q of roundabouts){
   const ring=roadsNear(q.x,q.y,q.r+10).find(r=>r.feature.roundabout&&r.name===q.name);
   const half=(ring?.width||6.6)/2;
-  q.geometry={inner:Math.max(1,q.r*Math.cos(Math.PI/16)-half),outer:q.r+half};
+  q.geometry={inner:Math.max(1,q.r*Math.cos(Math.PI/16)-half),outer:q.r+half,apron:q.bypass?2.4:0};
   for(const r of roadsNear(q.x,q.y,q.r+10).filter(r=>r.feature.roundabout&&r.name===q.name)){
    const start=Math.atan2(r.A.y-q.y,r.A.x-q.x),end=Math.atan2(r.B.y-q.y,r.B.x-q.x);
    r.ring={q,start,sweep:Math.abs(ang(end-start))};
@@ -3743,6 +3920,7 @@ function worldEngine(options={}){
   return claims;
  }
  function plannedExit(n,q,now){
+  if(n.kind==="bus"){const route=busRoutes[n.route];if(route){const e=route.legs[(n.routeIndex+1)%route.legs.length];return direct(roads[e.road],e.dir);}}
   if(n.serviceType){const r=roads[n.serviceNext];return r&&(r.A===q.to||r.B===q.to)?direct(r,r.A===q.to?1:-1):null;}
 
   if(q.to.type==="roundabout"){
@@ -3754,7 +3932,6 @@ function worldEngine(options={}){
    return exit||ring||exits.find(x=>npcModelAllowed(n,x.r,x.dir))||null;
   }
   if(n.kind==="garbage"){const route=housingRoutes[n.route],leg=route?.legs[(n.routeIndex+1)%route.legs.length];if(leg)return direct(roads[leg.road],leg.dir);}
-  if(n.kind==="bus"){const route=busRoutes[n.route];if(route){const e=route.legs[(n.routeIndex+1)%route.legs.length];return direct(roads[e.road],e.dir);}}
   const cached=q.to.edges.find(r=>r.id===n.nextRoad);
   if(cached&&!(n.kind==="cycle"&&trackRoads.has(cached.id))){const d=cached.A===q.to?1:-1;if((d===1||!cached.oneway)&&npcModelAllowed(n,cached,d))return direct(cached,d);}
   const opts=q.to.edges.flatMap(x=>x===q.r?[]:x.A===q.to?[direct(x,1)]:!x.oneway?[direct(x,-1)]:[])
@@ -5908,7 +6085,7 @@ function worldEngine(options={}){
  function farmSave(g){return Object.entries(g.farmActive||{}).filter(([,n])=>n.state!=="work"&&!n.crashed).map(([id,n])=>[Number(id),n.state,n.cycle,n.side,n.offset,n.forward||0,n.x,n.y,n.a]);}
  function restoreFarms(g,data,retired=[]){g.farmRetired=Array.isArray(retired)?[...new Set(retired.filter(id=>Number.isInteger(id)&&farmSites[id]))].slice(0,farmSites.length):[];if(!Array.isArray(data))return;g.farmActive={};for(const z of data.slice(0,farmSites.length)){const site=Array.isArray(z)&&farmSites[z[0]],r=site&&roads[site.road];if(!site||!["approach","wait","cross"].includes(z[1])||![-1,1].includes(z[3])||!z.slice(2).every(Number.isFinite)||Math.hypot(z[6]-site.x,z[7]-site.y)>100||Math.abs(z[4])>70||Math.abs(z[5])>30)continue;g.farmActive[site.id]={...farmPose(site,g.worldT),state:z[1],cycle:z[2],side:z[3],offset:z[4],forward:z[5],x:z[6],y:z[7],a:z[8],crossing:z[1]==="cross"};}}
  function trainingWorldReport(g){const list=initLearners(g);return {total:list.length,categories:trainingCategories.map(cat=>({category:cat,count:list.filter(n=>vehicle(n.trainingIndex).cat===cat).length})),local:g.traffic.filter(n=>n.learner!==undefined).length,transitions:g.schoolTransitions||0,deadEnds:g.schoolDeadEnds||0,turnarounds:g.schoolTurnarounds||0,collisions:g.schoolIncidents||0,awaitingRecovery:list.filter(n=>n.crashed).length,farmCrossings:g.farmCrossings||0};}
- return {owidzPhone,owidzFootway,garageBalance,yardVehicles,yardStage,dealers,salvageYard,ownsVehicle,buyVehicle,sellVehicle,restoreGarage,dealerAt,pendingWrecks,signSiteClear,cycleRoutes,cyclePoint,cycleSegmentsNear,recoveryDetails,createRecovery,recoveryTick,recoveryPhase,recoveryTruckPose,recoveryWreckPose,recoverySceneView,recoveryControls,recoveryActors,restoreRecoveryState,adrLoads,tankerLoad,adrCargo,adrMarkings,adrEncounterTick,adrNotice,footpaths,footpathsNear,footpathAt,footpathWalkers,homeAccesses,homeAccessWidth,homeAccessMesh,homeAccessNear,homeAccessLocation,inaccessibleHomes,propertySegmentClear,roadDashPhase,dashIntervals,vehicleLighting,roadSurfaceDetails,roadSurfaceMesh,preparationLessons,preparationPool,combinationSelfContact,trailerGeometry,combinationBodies,trailerStep,restoreTrailer,playerBodies,playerContact,combinationWheels,playerContacts,drivingLimit,workLane,groundRibbon,sideMirror,workZones,surfaceSites,workPhase,workControl,surfaceTick,repairWheels,missionStage,missionStageHint,missionInteract,missionCanInteract,missionAtTarget,OVERVIEW_MAX_ZOOM,nearbyTrafficSave,restoreNearbyTraffic,restoreServiceState,warehouses,wasteBins,housingRoutes,beginParkingDeparture,beginParkingArrival,parkingMove,garbageWorkers,garbageBinPose,drivableLocation,roadSupportView,roadSupportLocation,roadSupportTick,restoreRoadSupport,travelPose,truckIndex,serviceFleet,dockStock,cargoColors,truckAt,schoolLines,schoolRun,schoolBusAt,schoolChildrenNear,rescueDepartureSeconds,hamlets,farmSave,restoreFarms,syncRuralWorld,crops,cropAt,learnerCatalog,initLearners,worldPopulationSave,restoreWorldPopulation,switchVehicle,farmSites,farmPose,farmMachinesNear,trainingWorldReport,npcTrainingVehicle,pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,urbanSplits,junctionGuidePoint,assistJunctionTurn,faunaNear,forestPlants,animalDimensions,animalContact,animalYield,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signFacePixels,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {bypassGeometry,owidzPhone,owidzFootway,garageBalance,yardVehicles,yardStage,dealers,salvageYard,ownsVehicle,buyVehicle,sellVehicle,restoreGarage,dealerAt,pendingWrecks,signSiteClear,cycleRoutes,cyclePoint,cycleSegmentsNear,recoveryDetails,createRecovery,recoveryTick,recoveryPhase,recoveryTruckPose,recoveryWreckPose,recoverySceneView,recoveryControls,recoveryActors,restoreRecoveryState,adrLoads,tankerLoad,adrCargo,adrMarkings,adrEncounterTick,adrNotice,footpaths,footpathsNear,footpathAt,footpathWalkers,homeAccesses,homeAccessWidth,homeAccessMesh,homeAccessNear,homeAccessLocation,inaccessibleHomes,propertySegmentClear,roadDashPhase,dashIntervals,vehicleLighting,roadSurfaceDetails,roadSurfaceMesh,preparationLessons,preparationPool,combinationSelfContact,trailerGeometry,combinationBodies,trailerStep,restoreTrailer,playerBodies,playerContact,combinationWheels,playerContacts,drivingLimit,workLane,groundRibbon,sideMirror,workZones,surfaceSites,workPhase,workControl,surfaceTick,repairWheels,missionStage,missionStageHint,missionInteract,missionCanInteract,missionAtTarget,OVERVIEW_MAX_ZOOM,nearbyTrafficSave,restoreNearbyTraffic,restoreServiceState,warehouses,wasteBins,housingRoutes,beginParkingDeparture,beginParkingArrival,parkingMove,garbageWorkers,garbageBinPose,drivableLocation,roadSupportView,roadSupportLocation,roadSupportTick,restoreRoadSupport,travelPose,truckIndex,serviceFleet,dockStock,cargoColors,truckAt,schoolLines,schoolRun,schoolBusAt,schoolChildrenNear,rescueDepartureSeconds,hamlets,farmSave,restoreFarms,syncRuralWorld,crops,cropAt,learnerCatalog,initLearners,worldPopulationSave,restoreWorldPopulation,switchVehicle,farmSites,farmPose,farmMachinesNear,trainingWorldReport,npcTrainingVehicle,pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,urbanSplits,junctionGuidePoint,assistJunctionTurn,faunaNear,forestPlants,animalDimensions,animalContact,animalYield,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signFacePixels,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

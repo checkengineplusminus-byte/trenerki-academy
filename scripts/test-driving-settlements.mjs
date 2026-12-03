@@ -28,7 +28,12 @@ assert.equal(E.hamlets.length,12);
 assert.ok(new Set(E.towns.map(t=>t.y)).size>=9,"towns must occupy different latitudes");
 const savedTown=E.towns[1],savedGame={x:38002.7,y:22450,a:-Math.PI/2,fuel:24,dist:15200,bank:275};
 const restoredGame=E.migrateRoadGeometry(savedGame,3);
-assert.ok(Math.hypot(restoredGame.x-(savedTown.x+2.7),restoredGame.y-(savedTown.y+450))<.01);
+const oldPosition={x:savedTown.x+2.7,y:savedTown.y+450};
+const oldApproach=[...E.bypassGeometry.values()].find(r=>r.name.startsWith('Droga Regionalna ')&&E.projection(r,oldPosition.x,oldPosition.y).dist<3);
+const projected=E.projection(oldApproach,oldPosition.x,oldPosition.y),currentRoad=E.roads[oldApproach.id];
+const expected=E.lane(currentRoad,1,projected.u/oldApproach.len*currentRoad.len,projected.side);
+assert.ok(Math.hypot(restoredGame.x-expected.x,restoredGame.y-expected.y)<.01);
+assert.ok(E.locate(restoredGame.x,restoredGame.y,restoredGame.a));
 assert.deepEqual([restoredGame.fuel,restoredGame.dist,restoredGame.bank],[24,15200,275]);
 const start=E.locate(E.fresh(B).x,E.fresh(B).y,E.fresh(B).a),reached=new Set([start.r.A.id]),queue=[start.r.A];
 for(let i=0;i<queue.length;i++)for(const r of queue[i].edges){const dir=r.A===queue[i]?1:-1;if(!E.gpsAllowed(r,dir,B))continue;const n=E.direct(r,dir).to;if(!reached.has(n.id)){reached.add(n.id);queue.push(n);}}
@@ -221,7 +226,7 @@ console.log('PASS settlements, every-road survey, sampled driving, 90 questions 
     const loc=E.locate(g.x,g.y,g.a);
     assert.ok(!g.off&&!g.done&&!g.events.some(e=>e.msg.includes('kierunkowskazu')));
     finished=entering?loc?.r.ring?.q===ring&&g.dist>16&&Math.abs(Math.hypot(g.x-ring.x,g.y-ring.y)-ring.r)<2:
-     loc?.r===out&&g.dist>19&&Math.abs(E.ang(g.a-E.direct(out,outDir).a))<.24;
+     loc&&loc.dir===outDir&&(loc.r===out||loc.r.chain?.key===out.chain?.key&&!loc.r.feature.roundabout)&&g.dist>19&&Math.abs(E.ang(g.a-E.direct(loc.r,loc.dir).a))<.24;
    }
    assert.ok(finished,arm.name+' / '+ring.name);if(entering)entries++;else exits++;
   }

@@ -253,7 +253,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-theory-content.js?v=20261203-3"></script><script src="./driving-world-engine.js?v=20261203-owidz-junction"></script>
+<script src="./driving-theory-content.js?v=20261203-3"></script><script src="./driving-world-engine.js?v=20261203-bypass-roundabouts"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -1561,7 +1561,22 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   for(const s of siteView)for(const p of s.spaces){if(!visible(p.x+p.w/2,p.y+p.h/2,5))continue;line(p.x,p.y,p.x,p.y+p.h,"#f1f0df",.11);line(p.x+p.w,p.y,p.x+p.w,p.y+p.h,"#f1f0df",.11);const back=Math.abs(p.y-s.targetY)>Math.abs(p.y+p.h-s.targetY)?p.y:p.y+p.h;line(p.x,back,p.x+p.w,back,"#f1f0df",.11);}
   for(const r of span){if(!r.feature.urbanConnector||r.len<18)continue;const u=Math.min(r.len-8,r.len*.5),p=E.lane(r,1,u,0),back=E.lane(r,1,u-3,0),left=E.lane(r,1,u-1.5,-.8),right=E.lane(r,1,u-1.5,.8);if(!visible(p.x,p.y,5))continue;line(back.x,back.y,p.x,p.y,"#eeeade",.18);line(left.x,left.y,p.x,p.y,"#eeeade",.18);line(right.x,right.y,p.x,p.y,"#eeeade",.18);}
   // Draw actual road context rather than sign code labels.
-   for(const q of visibleRings){const {inner}=E.roundaboutGeometry(q);disc(q.x,q.y,inner,"#d3d6c9",48);disc(q.x,q.y,Math.max(1,inner-.42),"#9db48c",48);if(oblique)add(q.x,q.y,()=>tree(q.x,q.y,2.8,true));else disc(q.x,q.y,2.8,"#577d51");}
+   for(const q of visibleRings){
+   const {inner,apron=0}=E.roundaboutGeometry(q);
+   disc(q.x,q.y,inner,"#d3d6c9",48);
+   if(apron){
+    disc(q.x,q.y,inner-.25,"#bdafa0",48);
+    for(let i=0;i<48;i++){const a=i*Math.PI/24;line(q.x+Math.cos(a)*(inner-apron),q.y+Math.sin(a)*(inner-apron),q.x+Math.cos(a)*(inner-.25),q.y+Math.sin(a)*(inner-.25),"#8f8b7e",.045);}
+   }
+   disc(q.x,q.y,Math.max(1,inner-apron-.42),"#9db48c",48);
+   for(const island of q.splitters||[]){
+    polygon(camera.groundPolygon(island.points.map(p=>[p.x,p.y])),"#f1edda");
+    const cx=island.points.reduce((n,p)=>n+p.x,0)/island.points.length,cy=island.points.reduce((n,p)=>n+p.y,0)/island.points.length;
+    const inside=island.points.map(p=>[cx+(p.x-cx)*.91,cy+(p.y-cy)*.72]);
+    polygon(camera.groundPolygon(inside),"#bbb8a7");
+   }
+   if(oblique)add(q.x,q.y,()=>tree(q.x,q.y,2.8,true));else disc(q.x,q.y,2.8,"#577d51");
+  }
   for(const p of E.parkingAreas){if(!visible(p.x,p.y,22))continue;box(p.x-13,p.y-11,26,20,"#626c72");for(let i=-3;i<=3;i++){line(p.x+i*3.3,p.y-9,p.x+i*3.3,p.y-3,"#f4f1dd",.12);line(p.x+i*3.3,p.y+2,p.x+i*3.3,p.y+7,"#f4f1dd",.12);}}
   for(const zone of E.workZones){
    if(!span.includes(zone.r)||!visible(zone.x,zone.y,100))continue;

@@ -20,6 +20,7 @@ on:
       - 'scripts/test-driving-living-details*.mjs'
       - 'scripts/test-driving-trailer*.mjs'
       - 'scripts/test-driving-owidz-junction.mjs'
+      - 'scripts/test-driving-bypass-roundabouts*.mjs'
       - 'scripts/test-driving-dealerships.mjs'
       - 'scripts/test-driving-garage-browser.mjs'
       - 'scripts/test-driving-detour-traffic.mjs'
@@ -58,6 +59,7 @@ jobs:
           node scripts/test-driving-theory.mjs
           node scripts/test-driving-visual-preparation.mjs
           node scripts/test-driving-living-city.mjs
+          node scripts/test-driving-bypass-roundabouts.mjs
           node scripts/test-driving-junction-clearance.mjs
           node scripts/test-driving-detour-traffic.mjs
           node scripts/test-driving-trailers.mjs
@@ -81,6 +83,7 @@ jobs:
             node scripts/test-driving-browser.mjs
             node scripts/test-driving-driver-feedback.mjs
             node scripts/test-driving-close-view.mjs
+            node scripts/test-driving-bypass-roundabouts-browser.mjs
           else
             node scripts/test-driving-road-scenery-browser.mjs
             node scripts/test-driving-properties-browser.mjs
