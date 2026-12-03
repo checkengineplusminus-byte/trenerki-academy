@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const source=readFileSync(new URL('../public/academy/driving-world-engine.js',import.meta.url),'utf8');
+const E=new Function(source+';return worldEngine({population:false})')();
+const html=readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8');
+new vm.Script(source);for(const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(m[1]);
+const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+let projections=0;
+for(const [w,h] of [[390,300],[390,760],[852,330],[1280,760],[1920,1080]])for(let yaw=0;yaw<Math.PI*2;yaw+=Math.PI/32){
+ const camera=E.cameraView(1000,1000,yaw,w,h,5,true,true);
+ for(let heading=0;heading<Math.PI;heading+=Math.PI/12){
+  const a=E.orientedPoint(1000,1000,heading,-300,0),b=E.orientedPoint(1000,1000,heading,300,0),strip=E.groundRibbon(camera,a.x,a.y,b.x,b.y,9);
+  assert.ok(strip.length>=3&&strip.every(q=>q.every(Number.isFinite)));
+  const p=E.orientedPoint(1000,1000,heading,4,0),q=E.orientedPoint(1000,1000,heading,6,0),r=E.orientedPoint(1000,1000,heading,8,0);
+  const pp=camera.project(p.x,p.y),pq=camera.project(q.x,q.y),pr=camera.project(r.x,r.y);
+  assert.ok(Math.abs(cross(pp,pq,pr))<1e-6,'road centreline must stay straight during camera rotation');
+  projections++;
+ }
+ const under=camera.project(1000,1000);assert.ok(under[1]<h&&under[1]>h/2,'car stays on visible ground');
+}
+for(let yaw=0;yaw<2*Math.PI;yaw+=Math.PI/16){
+ const pose={x:450,y:700,a:yaw};
+ for(const side of [-1,1]){
+  const mirror=E.sideMirror(pose,side,1.8,120,64),own=E.orientedPoint(pose.x,pose.y,yaw,-1,side*4.5),other=E.orientedPoint(pose.x,pose.y,yaw,-1,-side*4.5),front=E.orientedPoint(pose.x,pose.y,yaw,20,side*3);
+  assert.ok(mirror.sees(own,4.2,1.7));assert.equal(mirror.sees(other,4.2,1.7),false);assert.equal(mirror.sees(front,4.2,1.7),false);
+  const car=[[-2,-.8],[2,-.8],[2,.8],[-2,.8]].map(([u,v])=>{const p=E.orientedPoint(own.x,own.y,yaw,u,v);return [p.x,p.y,1.2];});
+  assert.ok(mirror.polygon(car).every(p=>p.every(Number.isFinite)));
+ }
+}
+assert.equal(E.workZones.length,24);assert.equal(E.surfaceSites.length,48);
+assert.equal(new Set(E.workZones.map(z=>z.kind)).size,3);
+let phases=0;
+for(const z of E.workZones){
+ for(let t=0;t<144;t+=.5){
+  const before=z.d-z.length/2-70,after=z.r.len-z.d-z.length/2-70;
+  const forward=E.workControl(z.r,1,before,t),back=E.workControl(z.r,-1,after,t);
+  if(z.kind!=='shoulder')assert.ok(forward.stop||back.stop,'both directions must never enter simultaneously');
+  assert.ok(Math.abs(E.projection(z.r,E.workLane(z.r,1,z.d).x,E.workLane(z.r,1,z.d).y).side)<z.r.width/2);
+  phases++;
+ }
+ if(z.kind==='shoulder')continue;
+ const t=Array.from({length:72},(_,t)=>t).find(t=>E.workPhase(z,t)===1);
+ const p=E.lane(z.r,-1,z.r.len-z.d),occupied={...p,id:'late-truck',road:z.r.id,dir:-1,kind:'car'};
+ assert.ok(E.workControl(z.r,1,z.d-z.length/2-70,t,[occupied],'test').stop,'late opposing vehicle keeps entry closed');
+ const leaving=E.workControl(z.r,1,z.d+z.length/2+75,t+36,[occupied],'test');assert.equal(leaving.stop,false,'outgoing vehicle must leave the controlled section');
+ assert.ok(E.signs.some(s=>s.code==='A-14'&&s.value?.work===z.id));
+}
+for(const h of E.surfaceSites.filter(h=>h.type==='pothole')){
+ const r=h.r,vehicle=E.vehicle(E.defaultVehicle),forward=vehicle.length*.3,track=vehicle.width*.39;
+ const impact=(speed,avoid=false)=>{
+  const g=E.fresh(),lateral=h.lateral+track+(avoid?2:0),p=E.lane(r,1,h.d-forward,lateral);
+  Object.assign(g,p,{a:r.a,v:speed});
+  const prev={x:p.x-r.dx*.5,y:p.y-r.dy*.5,a:r.a};
+  E.surfaceTick(g,prev,.05,{r,u:h.d-forward});return {g,prev};
+ };
+ const slow=impact(2).g,fast=impact(35),miss=impact(35,true).g;
+ assert.ok(!slow.wheelDamage.some(x=>x>0),'walking speed must not damage a wheel');
+ assert.ok(fast.g.wheelDamage[0]>0,'swept front wheel detects pothole');
+ assert.equal(miss.wheelDamage[0],0,'a missed pothole must not damage that wheel');
+ const first=fast.g.wheelDamage[0];E.surfaceTick(fast.g,fast.prev,.05,{r,u:h.d-forward});assert.equal(fast.g.wheelDamage[0],first,'one strike per wheel contact');
+ assert.ok(Math.abs(fast.g.suspension.heave)>0);
+}
+const rut=E.surfaceSites.find(h=>h.type==='ruts'),g=E.fresh();Object.assign(g,E.lane(rut.r,1,rut.d+1),{a:rut.r.a,v:20});
+E.surfaceTick(g,{...g},.05,{r:rut.r,u:rut.d+1});assert.ok(Math.abs(g.a-rut.r.a)>0&&Math.abs(g.suspension.roll)>0,'ruts affect steering and suspension');
+g.wheelDamage=[1,0,0,0];E.surfaceTick(g,{...g},.05,{r:rut.r,u:rut.d+1});assert.ok(g.v<=25/3.6);assert.equal(E.repairWheels(g),false);
+const station=E.stations[0];Object.assign(g,{x:station.x,y:station.y,v:0});assert.equal(E.repairWheels(g),true);assert.ok(g.wheelDamage.every(x=>x===0));
+assert.match(html,/g\.wheelDamage=Array\.isArray/);assert.match(html,/g\.suspension/);assert.match(html,/E\.groundRibbon\(camera/);
+console.log('PASS road quality:',JSON.stringify({cameraProjections:projections,mirrorDirections:64,workZones:E.workZones.length,workPhases:phases,surfaceSites:E.surfaceSites.length,damage:'slow / fast / missed / repeated / service / save',syntax:true}));

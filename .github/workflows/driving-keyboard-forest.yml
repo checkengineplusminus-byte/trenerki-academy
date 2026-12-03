@@ -11,6 +11,9 @@ on:
       - 'scripts/test-driving-browser.mjs'
       - 'scripts/test-driving-living-city.mjs'
       - 'scripts/test-driving-close-view.mjs'
+      - 'scripts/test-driving-road-*.mjs'
+      - 'scripts/test-driving-work-traffic.mjs'
+      - 'scripts/test-driving-traffic-survey.mjs'
       - '.github/workflows/driving-keyboard-forest.yml'
   workflow_dispatch:
 permissions:
@@ -34,6 +37,9 @@ jobs:
           node scripts/test-driving-keyboard-bridge.mjs
           node scripts/test-driving-rural-world.mjs
           node scripts/test-driving-living-city.mjs
+          node scripts/test-driving-road-quality.mjs
+          node scripts/test-driving-work-traffic.mjs
+          node scripts/test-driving-traffic-survey.mjs
       - name: Render reported forest and drive from outer toolbar
         run: |
           python3 -m http.server 8787 --directory public >/tmp/driving-http.log 2>&1 &
@@ -43,6 +49,7 @@ jobs:
           node scripts/test-driving-rural-browser.mjs
           node scripts/test-driving-browser.mjs
           node scripts/test-driving-close-view.mjs
+          node scripts/test-driving-road-scenery-browser.mjs
       - name: Save forest screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -53,5 +60,6 @@ jobs:
             /tmp/trenerki-rural-*.png
             /tmp/trenerki-driving-*.png
             /tmp/driving-close-*.png
+            /tmp/driving-scenery-*.png
           if-no-files-found: ignore
           retention-days: 7
