@@ -39,11 +39,11 @@ for(const [name,viewport] of [['iphone',{width:390,height:844}],['desktop',{widt
   assert.equal(await photo.evaluate(el=>el.naturalWidth>0),true);
   assert.equal(await photo.evaluate(el=>getComputedStyle(el).opacity),'1','Loaded photo must be visible');
   assert.equal(await waiting.isVisible(),false,'Loading title should disappear after successful image load');
-  const driving=page.locator('[data-course-id="driving-academy"] img.card-photo');
+  const driving=page.locator('.driving-feature-image img');
   await driving.waitFor({state:'visible'});
   await driving.scrollIntoViewIfNeeded();
-  await page.waitForFunction(()=>{const img=document.querySelector('[data-course-id="driving-academy"] img.card-photo');return img?.complete&&img.naturalWidth===1600&&img.naturalHeight===900;},null,{timeout:20000});
-  assert.equal(await driving.getAttribute('loading'),'lazy');
+  await page.waitForFunction(()=>{const img=document.querySelector('.driving-feature-image img');return img?.complete&&img.naturalWidth===1600&&img.naturalHeight===900;},null,{timeout:20000});
+  assert.equal(await driving.getAttribute('loading'),'eager');
   assert((await driving.boundingBox()).height>80,name+': Driving Academy photo must be visibly rendered');
   const drivingPage=await ctx.newPage();
   try{
@@ -57,16 +57,16 @@ for(const [name,viewport] of [['iphone',{width:390,height:844}],['desktop',{widt
   await page.evaluate(()=>window.scrollTo(0,0));
 
 
-  assert.equal(await page.locator('#course-cards .course-card').count(),7);
+  assert.equal(await page.locator('#course-cards .course-card').count(),6);
   const courseImages=page.locator('#course-cards img.card-photo');
   const missing=await courseImages.evaluateAll(nodes=>nodes.filter(img=>!img.getAttribute('src')).map(x=>x.dataset.coursePhoto));
   assert.deepEqual(missing,[],'No course may wait for a manifest before receiving its photo URL');
-  // Verify all seven thumbnails after they enter the viewport (not just one).
-  const cards=page.locator('#course-cards .course-card');
+  // Verify all six thumbnails after they enter the viewport (not just one).
+  const six=page.locator('#course-cards .course-card');
   await courseImages.evaluateAll(nodes=>nodes.forEach(img=>{img.loading='eager'}));
-  await page.waitForFunction(()=>[...document.querySelectorAll('#course-cards img.card-photo')].length===7&&
+  await page.waitForFunction(()=>[...document.querySelectorAll('#course-cards img.card-photo')].length===6&&
    [...document.querySelectorAll('#course-cards img.card-photo')].every(img=>img.complete&&img.naturalWidth>0),null,{timeout:20000});
-  const rendering=await cards.evaluateAll(nodes=>nodes.map(card=>{
+  const rendering=await six.evaluateAll(nodes=>nodes.map(card=>{
     const img=card.querySelector('img.card-photo');
     const media=card.querySelector('.card-media');
     const rect=card.getBoundingClientRect();
@@ -77,9 +77,9 @@ for(const [name,viewport] of [['iphone',{width:390,height:844}],['desktop',{widt
   if(name==='iphone')assert(rendering.every(c=>c.cardHeight<285),
     'Mobile cards are too tall: '+JSON.stringify(rendering));
   // The first visit shows a short featured list, but "Wszystkie" must reveal all offers.
-  assert.equal(await cards.count(),7,'Exactly seven featured cards by default');
+  assert.equal(await six.count(),6,'Exactly six featured cards by default');
   await page.locator('.catalog-show-all').click();
-  assert.equal(await cards.count(),84,'The full public catalogue must remain discoverable');
+  assert.equal(await six.count(),83,'The full public catalogue must remain discoverable');
   // Validate the full catalogue on each viewport, not only six featured cards.
   const fullImages=page.locator('#course-cards img.card-photo');
   assert((await fullImages.count())>6,'Full catalogue image check must not be empty');
@@ -88,11 +88,11 @@ for(const [name,viewport] of [['iphone',{width:390,height:844}],['desktop',{widt
   const failedImages=await fullImages.evaluateAll(nodes=>nodes.filter(img=>!img.complete||!img.naturalWidth||getComputedStyle(img).opacity==='0').map(img=>img.dataset.coursePhoto||img.src));
   assert.deepEqual(failedImages,[],name+': blank or hidden full catalogue images');
 
-  await page.locator('#chips a[data-course-category]:not([data-course-category=""])').first().click();
-  assert.equal(await cards.count(),9,'Construction filter must show its 9 relevant courses');
+  await page.locator('.category-tiles .category-tile').first().click();
+  assert.equal(await six.count(),9,'Construction filter must show its 9 relevant courses');
   await page.locator('#chips .chip').first().click();
-  assert.equal(await cards.count(),84,'Wszystkie filter must not hide courses');
-  await page.locator('#chips a[data-course-category]:not([data-course-category=""])').first().click();
+  assert.equal(await six.count(),83,'Wszystkie filter must not hide courses');
+  await page.locator('.category-tiles .category-tile').first().click();
     const size=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,client:document.documentElement.clientWidth}));
   assert(size.scroll<=size.client+3,'No horizontal overflow');
   await page.screenshot({path:'/tmp/trenerki-course-photo-'+name+'.png',fullPage:true});

@@ -1,8 +1,19 @@
 # TRENERKI — OBOWIĄZUJĄCY STANDARD TWORZENIA I ODBIORU KAŻDEGO KURSU
-Wersja 2.0 · 02.12.2026 · decyzja właściciela projektu
+Wersja 2.1 · 03.12.2026 · decyzja właściciela projektu
 
 ## Zasada nadrzędna
 Standard obowiązuje wszystkie kursy Trenerki.com, we wszystkich językach i niezależnie od ceny. Przy nowej lekcji stosujemy go od pierwszego szkicu. Istniejące lekcje podlegają tym samym kryteriom podczas przeglądu i przed oficjalnym wydaniem ich kolejnej wersji. W karcie odbioru wpisujemy konkretną wersję i wykonane próby. Wydanie i uruchomienie sprzedaży wymagają spełnienia wszystkich obowiązkowych kryteriów. Aktualizując kurs, zachowujemy zakupy, oddane zadania i dotychczasowe postępy uczestników.
+
+## Zasady całej strony i odbiór materiałów wizualnych
+
+Obowiązuje na Trenerki.com we wszystkich krajach i językach. Dotyczy strony głównej, katalogu, miniaturek, kursów bezpłatnych i płatnych, lekcji, ćwiczeń, symulatorów oraz filmów i animacji.
+
+- [ ] Przed rozpoczęciem pracy przeczytaj tę checklistę i wybierz punkty dotyczące zlecenia. Po poleceniu „stop” zatrzymaj pracę i publikację. Zakres kolejnych zmian ustalamy z Adrianem.
+- [ ] Wszystkie materiały wizualne przygotowujemy **bez widocznych ludzkich twarzy**. Pokazuj przedmiot, ekran, narzędzia, dłonie wykonujące czynność, stanowisko albo efekt pracy. Jeżeli potrzebna jest sylwetka, pokaż ją od tyłu lub wykadruj poniżej głowy. Sprawdź również profil, tło, szyby, lustra, ekrany i odbicia.
+- [ ] Wpisz warunek „bez widocznych twarzy” do każdego zlecenia na obraz, film lub animację. Obejrzyj każdy gotowy obraz w pełnym rozmiarze i w jego docelowym kadrze na telefonie i komputerze. Film i animację obejrzyj w całości, łącznie z miniaturą. Plik z widoczną twarzą odrzuć. W karcie odbioru zapisz sprawdzony plik i wynik.
+- [ ] Każdy kurs ma własną, realistyczną okładkę wykonaną dla Trenerki i związaną z konkretnym tematem. Ekran i dokument pokazują to, czego uczeń będzie się uczył. Prosta ikona nie zastępuje okładki. Liczbę i jakość zdjęć w lekcjach sprawdź osobno według checklisty poniżej.
+- [ ] Nawigacja prowadzi od wyboru kraju i języka do katalogu. W katalogu uczeń widzi wyszukiwarkę, jeden zestaw kategorii i karty kursów. Driving Academy ma zwykłą kartę wśród darmowych kursów. Pomijamy pełnoekranowe banery, hasła promocyjne i dodatkowe skróty do jazdy w symulatorze. Nową funkcję, sekcję lub dodatkowe wejście dodajemy po uzgodnieniu.
+- [ ] Odbierz wygląd i działanie osobno. Przejdź rzeczywistą drogę ucznia na telefonie i komputerze. Sprawdź treść i obrazy widoczne na ekranie, proporcje, kadrowanie, wyszukiwanie oraz otwieranie kursu. Poprawne wczytanie pliku nie potwierdza zgodności jego treści. Brak kontroli lub wykryta twarz wstrzymuje wydanie sprawdzanej zmiany.
 
 ## Wymagania merytoryczne — muszą być spełnione wszystkie
 1. Minimum **8 godzin rzeczywistej, oszacowanej nauki** (480 minut: czytanie + samodzielna praktyka + powtórki + sprawdziany; nie deklarujemy czasu bez obliczenia).
@@ -37,7 +48,7 @@ Dotyczy każdego kursu we wszystkich krajach i językach, przy tworzeniu nowej l
 ### Zdjęcia i animacje własnej produkcji
 
 - [ ] Do każdej lekcji przypisz co najmniej **20 różnych fotorealistycznych zdjęć** wygenerowanych dla Trenerki. Sprawdź osobno, czy każdy etap ma zestaw co najmniej **20 różnych zdjęć** odpowiadających jego celom. Fotografie z lekcji mogą dokumentować pokrycie etapu, jeśli etap rzeczywiście je wykorzystuje. W liczniku jednego zestawu dany obraz występuje raz.
-- [ ] Najpierw zapisz, czego ma nauczyć każde ujęcie. Dobierz m.in. widok całego stanowiska, osobę wykonującą pracę, detal, kolejne fazy, poprawny wynik, typową pomyłkę i zmienione warunki. Zdjęcie pojawia się obok pytania, kroku lub zadania, do którego jest potrzebne. Każde ma opis alternatywny w języku ucznia.
+- [ ] Najpierw zapisz, czego ma nauczyć każde ujęcie. Dobierz m.in. widok całego stanowiska, dłonie wykonujące pracę, detal, kolejne fazy, poprawny wynik, typową pomyłkę i zmienione warunki. Zdjęcie pojawia się obok pytania, kroku lub zadania, do którego jest potrzebne. Każde ma opis alternatywny w języku ucznia.
 - [ ] Weryfikuj realia pracy, proporcje ludzi i sprzętu, dłonie, mocowania, otoczenie i prawidłowość pokazanej czynności. Usuń obraz, który mógłby nauczyć błędnego zachowania. Makiety izometryczne, generowane programowo bryły, ikony, schematy, bankowe zdjęcia, kolaż liczony jako wiele ujęć, kadrowanie jednego zdjęcia i klatki z jednego filmu nie wchodzą do minimum 20 zdjęć.
 - [ ] Każda lekcja ma zawierać także realistyczną animację własnej produkcji. Wybierz przykład, w którym ruch, kolejność lub zmiana stanu pomagają zrozumieć temat. Dodaj kolejne animacje, gdy lekcja wyjaśnia różne procesy. Przed publikacją obejrzyj całość, sprawdź ciągłość czynności i możliwość zatrzymania filmu. Sam ruch kamery po nieruchomym zdjęciu nie dowodzi wykonania animacji czynności.
 - [ ] Materiał ucznia zawiera treść edukacyjną. Usuń napisy o generowaniu, „AI”, źródle grafiki, autorze narzędzia, placeholderach oraz stanie produkcji („tymczasowe”, „nieskończone”, „w opracowaniu”). Metrykę produkcji i źródła weryfikacji faktów przechowuj w dokumentacji redakcyjnej. Zachowaj opisy dostępności, właściwy zakres szkolenia i prawdziwe warunki uzyskania dokumentu.

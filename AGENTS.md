@@ -2,6 +2,8 @@
 
 **Nadrzędne, obowiązkowe kryteria dla wszystkich kursów Trenerki.com, nowych i istniejących** znajdują się w [docs/COURSE_QUALITY_STANDARD.md](docs/COURSE_QUALITY_STANDARD.md). Traktuj je jako warunek przyjęcia pracy, a nie sugestię.
 
+Przed każdą pracą nad stroną, katalogiem, kursem lub symulatorem sprawdź także rozdział „Zasady całej strony i odbiór materiałów wizualnych” w tym samym standardzie. Wszystkie obrazy, okładki, filmy, miniatury i animacje muszą być bez widocznych ludzkich twarzy, również w tle i odbiciach. Sprawdź gotowy materiał przed wydaniem. W głównym katalogu Driving Academy jest zwykłą kartą bez dodatkowego banera i skrótu do symulatora. Nowe elementy spoza zlecenia wymagają uzgodnienia.
+
 Podczas pisania, aktualizacji i przeglądu każdej lekcji zastosuj stałą checklistę z tego standardu. Ucz od podstaw na różnorodnych przykładach z życia. Wymagane są fotorealistyczne zdjęcia wygenerowane dla Trenerki (minimum 20 różnych na lekcję oraz 20 na etap), realistyczne animacje i pięć pełnych rund uczeń → nauczyciel → krytyk przed oficjalnym wydaniem lekcji. Sprawdzaj faktyczne media i dowody przejścia, nie tylko liczniki. Dane o produkcji zapisuj po stronie redakcji.
 
 Nie wolno opublikować nowego płatnego kursu bez minimum 8 godzin faktycznej nauki, 30 dopracowanych lekcji, 8 etapów ze sprawdzeniem wiedzy, ciekawostek i zadania domowego na każdej lekcji, realnej praktyki, przetestowanych pytań i kompletnego procesu dyplomu.

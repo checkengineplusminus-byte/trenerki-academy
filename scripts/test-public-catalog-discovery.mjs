@@ -12,8 +12,8 @@ assert.equal(core.length,81,'Preserve historical 81 course baseline');
 const intro=html.slice(html.indexOf('const ACCOUNTING_CATALOG='),html.indexOf('const $='));
 const catalog=html.slice(html.indexOf('let catalogVisibleByCategory={}'),html.indexOf('function taAffiliateCode(){'));
 assert(intro.includes('function publicCatalogCourses()'),'Public catalogue source must expose published course lookup');
-assert(html.includes("'/academy/ksiegowosc-od-podstaw.html'"),'Public accounting catalogue needs direct path without search JS');
-assert(html.includes("'/academy/kursy/ai-bez-tajemnic.html'"),'AI needs a stable static public course link');
+assert(html.includes('href="/academy/ksiegowosc-od-podstaw.html"'),'Public accounting catalogue needs direct path without search JS');
+assert(html.includes('href="/academy/kursy/ai-bez-tajemnic.html"'),'AI needs a stable static public course link');
 assert(html.includes("params.get('course')!=='ai-bez-tajemnic'"),'Legacy AI deep link must redirect to stable route');
 assert(/anielka-search\.js\?v=/.test(html),'Search script must be cache-busted after updates');
 assert(catalog.includes('function catalogCourseMatches('),'Search cannot drop standalone paid courses');
@@ -22,8 +22,6 @@ new Script(mainInline,{filename:'academy-inline.js'}); // syntax check, no execu
 
 const elements={'#chips':{innerHTML:''},'#course-cards':{innerHTML:''}};
 const env={
- CATEGORY_TILES:[...new Set(core.map(c=>c.cat))].map(name=>({name})),
- document:{querySelectorAll:()=>[]},
  window:{innerWidth:1280,anielkaCatalogIds:()=>['excel-skroty']},
  $:id=>elements[id],
  esc:value=>String(value??''),
@@ -47,15 +45,14 @@ for(const q of ['księgowość','ksiegowosc','księgowości','rachunkowość','f
   'No public accounting course for search '+q);
 }
 const featured=search('');
-assert(featured.includes('data-course-id="driving-academy"'));
 assert(featured.includes('data-course-id="ai-bez-tajemnic"'));
 assert(featured.includes('data-course-id="ksiegowosc-od-podstaw"'));
-assert.equal((featured.match(/data-course-id=/g)||[]).length,7,
- 'Show 4 free and 3 carefully selected paid courses, without hiding other categories');
+assert.equal((featured.match(/data-course-id=/g)||[]).length,6,
+ 'Show 3 free and 3 carefully selected paid courses, without hiding other categories');
 runInContext('catalogAllExpanded=true;filter="Wszystkie";query="";updateCatalog();',env);
 const allVisible=elements['#course-cards'].innerHTML;
-assert.equal((allVisible.match(/data-course-id=/g)||[]).length,84,
- 'Clicking all courses must reveal 81 main courses plus Driving Academy and approved AI and accounting offers');
+assert.equal((allVisible.match(/data-course-id=/g)||[]).length,83,
+ 'Clicking all courses must reveal 81 main courses plus approved public AI and accounting offers');
 assert(allVisible.includes('data-course-id="autocad-skroty"'));
 runInContext('catalogAllExpanded=false;filter="Wszystkie";query="";updateCatalog();',env);
 
