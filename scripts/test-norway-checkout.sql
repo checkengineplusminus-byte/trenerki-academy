@@ -8,11 +8,19 @@ begin
  or exists(select 1 from ta_norway_private.sja_pilot_learners where user_id=buyer and active) then raise exception 'Use a clean QA participant'; end if;
  if has_function_privilege('authenticated','public.ta_no_begin_order(uuid,text,text,integer,text,text)','execute') or has_function_privilege('anon','public.ta_no_order_event(uuid,text,text,text,uuid,integer,text,timestamptz)','execute') then raise exception 'customer can create or settle orders';end if;
  perform set_config('request.jwt.claim.sub',buyer::text,true);
+ update ta_norway_private.sale_offers set sale_mode='released';
  for fixture in select d.slug as course,d.planned_price_ore as price from ta_norway_private.course_drafts d join ta_norway_private.sale_offers o using(slug) order by d.slug loop
   slug:=fixture.course;amount:=fixture.price;n:=n+1;
   update ta_norway_private.sale_offers o set sale_mode='closed' where o.slug=fixture.course;
+  if public.ta_no_sale_offers()<>'[]'::jsonb then raise exception 'Partial catalogue exposed';end if;
+  begin
+   perform public.ta_no_begin_order(buyer,d.slug,'nb',d.planned_price_ore,'released','NO-2026-12-03')
+    from ta_norway_private.course_drafts d where d.slug<>fixture.course limit 1;
+   raise exception 'Sibling can be bought during a partial release';
+  exception when others then if sqlerrm<>'sales_closed' then raise;end if;end;
   begin perform public.ta_no_begin_order(buyer,slug,'nb',amount,'released','NO-2026-12-03');raise exception 'closed course sellable';exception when others then if sqlerrm<>'sales_closed' then raise;end if;end;
   update ta_norway_private.sale_offers o set sale_mode='released' where o.slug=fixture.course;
+  if jsonb_array_length(public.ta_no_sale_offers())<>8 then raise exception 'Complete catalogue missing';end if;
   begin perform public.ta_no_begin_order(buyer,slug,'nb',amount+1,'released','NO-2026-12-03');raise exception 'bad price';exception when others then if sqlerrm<>'quote_changed' then raise;end if;end;
   begin perform public.ta_no_begin_order(buyer,slug,'en',amount,'pilot','NO-2026-12-03');raise exception 'pilot accepted';exception when others then if sqlerrm<>'quote_changed' then raise;end if;end;
   item:=public.ta_no_begin_order(buyer,slug,'pl',amount,'released','NO-2026-12-03');checkid:=(item->>'id')::uuid;

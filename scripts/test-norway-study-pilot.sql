@@ -36,6 +36,8 @@ begin
       'homework','A distinct written homework response for the transaction test.')||caseargs);
    if state->>'kind'='lesson' then
     if result->>'status' is distinct from 'submitted' then raise exception 'lesson submission'; end if;
+    if result->>'selfCheckFeedback' is distinct from (select l.material#>>'{assessment,feedback}' from ta_norway_private.lesson_drafts l where l.course_slug=title and l.locale='pl' and l.lesson_no=(state->>'number')::int)
+     or coalesce(length(result->>'selfCheckFeedback'),0)=0 then raise exception 'Missing post-submission feedback'; end if;
     continue;
    end if;
    if result->>'status' is distinct from 'pending' then raise exception 'checkpoint submission'; end if;

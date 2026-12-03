@@ -8,6 +8,7 @@ import {useLocalSearchParams,useRouter} from 'expo-router';
 import {supabase} from '../src/supabase';
 import {courses,read,startExam,submit,sja,riskKeys,planKeys,type Locale} from '../src/norway/studyClient';
 import {draftKey,loadDraft,writeDraft,clearDraft,clearAccountDrafts} from '../src/norway/pilotDraft';
+import {lessonChoices} from '../src/norway/lessonChoices.mjs';
 import {labels} from '../src/norway/studyLabels';
 
 import {recordCopy} from '../src/norway/pilotRecordPdf.mjs';
@@ -31,6 +32,7 @@ export default function Pilot(){
  const [state,setState]=useState<any>(null);const [form,setForm]=useState<Record<string,string>>({});
  const [rows,setRows]=useState(5);const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);
  const [error,setError]=useState(''); const [success,setSuccess]=useState(false);
+ const [lessonFeedback,setLessonFeedback]=useState<{key:string;title:string;hint:string}|null>(null);
  const [refresh,setRefresh]=useState(0);const lock=useRef(false);const scroller=useRef<React.ComponentRef<typeof ScrollView>>(null);
  const [dirty,setDirty]=useState(false);
  const [draftSaved,setDraftSaved]=useState(false);
@@ -72,8 +74,14 @@ export default function Pilot(){
  function discard(){if(key)clearDraft(key);setDirty(false);setDraftSaved(false);setRefresh(x=>x+1)}
  async function save(start=false){
   if(lock.current||!state)return;lock.current=true;setBusy(true);setError('');setSuccess(false);
-  try{if(start)await startExam(locale,course);else await submit(locale,course,state,form,rows);if(key)clearDraft(key);setSuccess(!start);setDirty(false);setDraftSaved(false);setRefresh(x=>x+1)}
-  catch(e){const msg=(e as Error).message;setError(msg==='self_check_incorrect'?t.incorrect:/required|incomplete|invalid|distinct|five_rows|duplicate|scenario_or_decision/.test(msg)?t.invalid:t.error)}
+  try{
+   const result=start?await startExam(locale,course):await submit(locale,course,state,form,rows);
+   const hint=result?.selfCheckFeedback;
+   setLessonFeedback(!start&&typeof hint==='string'?{key,title:state.material?.title||'',hint}:null);
+   if(key)clearDraft(key);
+   setSuccess(!start);setDirty(false);setDraftSaved(false);setRefresh(x=>x+1);
+  }
+  catch(e){const msg=(e as Error).message;setError(msg==='self_check_incorrect'?[t.incorrect,m.tips?.[0]].filter(Boolean).join(' '):/required|incomplete|invalid|distinct|five_rows|duplicate|scenario_or_decision/.test(msg)?t.invalid:t.error)}
   finally{lock.current=false;setBusy(false)}
  }
  async function downloadResult(){
@@ -97,6 +105,9 @@ export default function Pilot(){
   {!course&&<Text>{t.intro}</Text>}
   {!!error&&<Text accessibilityRole="alert" style={{color:'#802523'}}>{error}</Text>}
   {success&&<Text accessibilityLiveRegion="polite">{t.saved}</Text>}
+  {success&&!!key&&lessonFeedback?.key===key&&<View accessibilityLiveRegion="polite" style={box}>
+   <Block label={[t.feedback,lessonFeedback.title].filter(Boolean).join(' · ')} value={lessonFeedback.hint}/>
+  </View>}
   {dirty&&<Text accessibilityLiveRegion="polite">{draftSaved?t.localDraft:t.memoryDraft}</Text>}
   {dirty&&<Action label={t.discard} disabled={busy} fn={discard}/>}
   {user===undefined||loading?<ActivityIndicator/>:!user?<Action label={t.login} fn={()=>router.push({pathname:'/konto',params:{next:'norge-pilot',lang:locale,...(course?{kurs:course}:{}),...(params.praktyka==='1'?{praktyka:'1'}:{})}})}/>:!course?<View style={{flexDirection:wide?'row':'column',flexWrap:'wrap',gap:16}}>
@@ -111,7 +122,7 @@ export default function Pilot(){
    <Block label={t.feedback} value={state.feedback}/>
    {state.status==='pending'&&<Text style={{fontWeight:'700'}}>{t.pending}</Text>}
    {writing&&<><Block label={t.exercise} value={m.exercise}/>{input('exercise',t.exercise,course===sja?5000:6000,false)}<Block label={t.homework} value={m.homework}/>{input('homework',t.homework,course===sja?5000:6000,false)}
-    <Block value={state.question}/>{course===sja&&state.options?.length?choices('answer',state.options.map((text:string,i:number)=>({id:String(i),text}))):<><Block value={state.options}/>{input('answer',t.answer,course===sja?2500:6000)}</>}</>}
+    <Block value={state.question}/>{course===sja&&state.options?.length?choices('answer',lessonChoices(state.options,user||'',state.number)):<><Block value={state.options}/>{input('answer',t.answer,course===sja?2500:6000)}</>}</>}
 
     {writing&&<Action label={t.send} disabled={busy||!dirty||(course===sja&&state.options?.length&&form.answer===undefined)} fn={()=>void save()}/>}
    </LessonWorkspace>:<>

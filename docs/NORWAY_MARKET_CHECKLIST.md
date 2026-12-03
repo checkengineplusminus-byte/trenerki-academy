@@ -1,5 +1,15 @@
 # NORWAY — delivery checklist / register
 
+## Test ucznia, nauczyciela i krytyka, 3 grudnia 2026
+
+Osiem kursów pozostaje przed odbiorem. Sprzedaż całej grupy wymaga pełnego odbioru. Ceny brutto po obniżce o 20% wynoszą 392 NOK za SJA i podstawy HMS, 552 NOK za fallsikring i użytkowanie rusztowań, 632 NOK za lift i internkontroll, 792 NOK za HMS dla kierowników oraz 3192 NOK za verneombud/AMU.
+
+- Rozwiązywanie bez klucza objęło lekcje 1, 7, 14, 22 i 30 każdego kursu. Dla każdej z 40 prób zapisano decyzję ucznia, porównano ją z kryteriami i oceniono przydatność pytania oraz informacji zwrotnej. Każda ukończona lekcja nadal wymaga pięciu pełnych rund odbioru swojej ostatecznej wersji.
+- Sprawdzono cały polski bank egzaminacyjny. Odpowiedzi na 48 pytań wyboru były zgodne z kluczem. Dla 144 pytań otwartych opracowano odpowiedzi przed otwarciem kryteriów i oceniono je w symulowanej roli nauczyciela. Osiem egzaminów po 16 losowanych pytań zakończyło się wynikiem pozytywnym w transakcjach testowych. Test techniczny przejść i zapisów obejmował 240 lekcji i 64 zaliczenia etapowe. Dane uczestnika testowego wycofano.
+- W 209 lekcjach komentarz po zadaniu powtarzał klucz dosłownie. Zastąpiono go 209 odrębnymi wskazówkami w każdym z trzech języków. Rozbudowano 10 pytań lekcyjnych i ich odpowiedzi oraz poprawiono 9 powiązanych zadań egzaminacyjnych. Rozpoczęte egzaminy zachowują swój zestaw.
+- W SJA 23 z 24 pytań wyboru miały tę samą pozycję poprawnej odpowiedzi. Czytnik miesza pozycje dla uczestnika i lekcji oraz zachowuje powiązanie wyboru z tłumaczeniem i zapisanym szkicem. W teście trzech uczestników poprawne odpowiedzi występowały na wszystkich trzech pozycjach. System odrzucił błędny wybór we wszystkich 24 zadaniach SJA. Po wysłaniu pracy system zwrócił właściwy komentarz w każdej z 240 lekcji.
+- Dwie lekcje SJA mają po 20 osobno wygenerowanych i opisanych zdjęć. Druga otrzymała także 13-sekundową animację ćwiczeniową. Pozostałe 238 lekcji oraz komplety etapowe wymagają dalszej produkcji i oceny wizualnej. Test teorii nie potwierdza praktyki w zakładzie.
+
 ## Korekta po odbiorze wizualnym, 2 grudnia 2026
 
 Osiem makiet izometrycznych oraz filmy z tymi makietami zostały odrzucone. Dawny opis odbioru poniżej opisuje wcześniejszą wersję. Każda z ośmiu kart ma teraz osobno wygenerowaną fotorealistyczną scenę właściwą dla kursu. Opublikowane okładki mają 1600 × 900 px oraz wersję 800 × 450 px na mniejsze ekrany. Okładki nie liczą się do minimum 20 zdjęć na lekcję. Każda lekcja i każdy etap podlegają aktualnej [checkliście odbioru](COURSE_QUALITY_STANDARD.md). Pierwsza lekcja SJA ma 20 osobnych zdjęć w czytniku uczestnika i ruchomą scenę pogorszenia widoczności podczas dostawy. Każde zdjęcie ma osobne pytanie i opis w NB/PL/EN. Pozostałe 239 lekcji wymagają osobnego odbioru. Status ukończenia wymaga dowodów z pięciu pełnych rund odbioru danej wersji.

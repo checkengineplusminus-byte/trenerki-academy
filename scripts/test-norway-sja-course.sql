@@ -39,7 +39,12 @@ begin
     send:=jsonb_build_object('lesson',number,'exercise','A synthetic written exercise for this isolated lesson.','homework','A separate synthetic assignment for this rollback test.','answer',case when jsonb_typeof(material->'assessment'->'options')='array' then material->'assessment'->'correctOption' else to_jsonb('Synthetic written self-check response for this case.'::text) end);
    end if;
   end if;
+  if kind='lesson' and jsonb_typeof(material#>'{assessment,options}')='array' then
+   reply:=public.ta_sja_pilot_v1(learner,'submit_lesson','pl',jsonb_set(send,'{answer}',to_jsonb(mod((material#>>'{assessment,correctOption}')::int+1,jsonb_array_length(material#>'{assessment,options}')))));
+   if reply->>'error' is distinct from 'self_check_incorrect' then raise exception 'Wrong option accepted';end if;
+  end if;
   reply:=public.ta_sja_pilot_v1(learner,'submit_'||kind,'pl',send);
+  if kind in('lesson','capstone') and (reply->>'selfCheckFeedback' is distinct from material#>>'{assessment,feedback}' or coalesce(length(reply->>'selfCheckFeedback'),0)=0) then raise exception 'Missing post-submission feedback';end if;
   if reply->>'status' is distinct from 'pending' then raise exception 'Submission % % failed: %',kind,number,reply;end if;
   target:=jsonb_build_object('kind',kind,'number',number,'user_id',learner);
   review:=public.ta_sja_pilot_v1(reviewer,'review_read','pl',target);

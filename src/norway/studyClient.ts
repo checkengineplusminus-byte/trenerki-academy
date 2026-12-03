@@ -65,5 +65,6 @@ export async function submit(locale:Locale,course:string,state:any,form:Record<s
   return api('submit_capstone',locale,{scenario:state.material.assignedScenario.id,decision:form.decision,general,rows:entries});
  }
  if(state.kind==='checkpoint')return api('submit_checkpoint',locale,{stage:state.stage,answer:form.answer});
+ if(state.options && (form.answer == null || !/^\d+$/.test(form.answer) || Number(form.answer)>=state.options.length))throw Error('answer_required');
  return api('submit_lesson',locale,{lesson:state.number,exercise:form.exercise,homework:form.homework,answer:state.options?Number(form.answer):form.answer});
 }
