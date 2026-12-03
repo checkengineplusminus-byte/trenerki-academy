@@ -253,7 +253,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-theory-content.js?v=20261203-3"></script><script src="./driving-world-engine.js?v=20261203-bypass-roundabouts"></script>
+<script src="./driving-theory-content.js?v=20261203-3"></script><script src="./driving-world-engine.js?v=20261204-public-junctions"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -564,7 +564,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const key=x+":"+y;if(terrainCache.has(key))return terrainCache.get(key);
   const land=E.landAt(x+12,y+12),free=land!=="water"&&land!=="boundary"&&!E.railCorridor(x+12,y+12)&&!E.locate(x+5,y+5,0,13)&&!E.locate(x+15,y+15,0,13);
   const tileFree=free&&!E.urbanParcelAt(x+12,y+12,12),plant=(px,py)=>!E.footpathAt(px,py,1)&&!E.railCorridor(px,py)&&!E.urbanParcelAt(px,py,3)&&!E.locate(px,py,0,5);
-  const trees=land==="forest"?E.forestPlants(x,y,(px,py,r)=>!E.footpathAt(px,py,r+1)&&!E.railCorridor(px,py)&&!E.urbanParcelAt(px,py,r)&&!E.locate(px,py,0,r+2)):[];
+  const trees=land==="forest"?E.forestPlants(x,y,(px,py,r)=>Math.hypot(px-E.wierzbicaKiosk.x-3,py-E.wierzbicaKiosk.y-2)>8+r&&!E.footpathAt(px,py,r+1)&&!E.railCorridor(px,py)&&!E.urbanParcelAt(px,py,r)&&!E.locate(px,py,0,r+2)):[];
   const shrubs=tileFree&&["town","village","meadow","forest"].includes(land)?[[x+19,y+18,1.25],[x+4,y+20,.85]].filter(p=>plant(p[0],p[1])):[];
   const tufts=tileFree||land==="forest"?Array.from({length:18},(_,n)=>{const seed=((Math.imul(x+n*37,73856093)^Math.imul(y+n*53,19349663))>>>0);return {x:x+.5+(seed%2400)/100,y:y+.5+((seed>>>12)%2400)/100,height:.15+(seed%17)/60};}).filter(p=>!E.locate(p.x,p.y,0,1)&&!E.urbanParcelAt(p.x,p.y,1)):[];
   const tile={land,free:tileFree,shrubs,trees,tufts};if(terrainCache.size>=2048)terrainCache.delete(terrainCache.keys().next().value);terrainCache.set(key,tile);return tile;
@@ -1201,6 +1201,19 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     for(let i=0;i<4;i++){const j=(i+1)%4;const a=P(...corners[i],H+.26),b=P(...corners[j],H+.26);ctx.strokeStyle=shade("#babcb0",ambient);ctx.lineWidth=Math.max(.8,camera.scaleAt(cx,cy)*.18);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();}
     solid(x+ww*.2,y+hh*.25,1.0,1.0,H+.7,"#949e98",H);solid(x+ww*.63,y+hh*.53,1.2,1.7,H+.55,"#aeb6af",H);
    }else if(shape==="spire"){
+    if(b.clockTower){
+     for(const {i} of faces.slice(-2)){
+      const a=corners[i],b=corners[(i+1)%4],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      const face=(u,v)=>P((a[0]+b[0])/2+(b[0]-a[0])*u/len,(a[1]+b[1])/2+(b[1]-a[1])*u/len,H-3.2+v);
+      const dial=radius=>Array.from({length:24},(_,j)=>face(radius*Math.cos(j*Math.PI/12),radius*Math.sin(j*Math.PI/12)));
+      polygon(dial(2.05),"#4a453a");polygon(dial(1.73),"#eee1b9");
+      const now=new Date(),minute=now.getMinutes(),hour=now.getHours()%12+minute/60;
+      ctx.strokeStyle="#33372e";ctx.lineWidth=Math.max(1,camera.scaleAt(cx,cy)*.15);
+      for(const [angle,len] of [[hour*Math.PI/6,1.02],[minute*Math.PI/30,1.45]]){
+       ctx.beginPath();ctx.moveTo(...face(0,0));ctx.lineTo(...face(len*Math.sin(angle),len*Math.cos(angle)));ctx.stroke();
+      }
+     }
+    }
     const tip=P(cx,cy,H+8);for(const {i} of faces)polygon([top[i],top[(i+1)%4],tip],shade(roof,ambient*(i%2?.7:1.15)));
     ctx.strokeStyle="#ded5b9";ctx.lineWidth=Math.max(1,camera.scaleAt(cx,cy)*.13);ctx.beginPath();ctx.moveTo(...tip);ctx.lineTo(...P(cx,cy,H+10.5));ctx.moveTo(...P(cx-1,cy,H+9.6));ctx.lineTo(...P(cx+1,cy,H+9.6));ctx.stroke();
    }else if(shape==="mall"||shape==="store"){
@@ -1434,6 +1447,29 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     polygon(roof.map(([u,v])=>at(u,v,2.18)),shade("#317c94",ambient));
    };
    if(oblique)add(x,y,paint);else paint();
+  }
+  const kiosk=E.wierzbicaKiosk;
+  if(visible(kiosk.x,kiosk.y,10)){
+   const {x,y,w,h}=kiosk,front=x+w;
+   box(x-.7,y-.7,w+3.4,h+1.4,"#b0ac9e");
+   const paint=()=>{
+    solid(x,y,w,h,2.48,"#225e48");solid(x-.28,y-.28,w+.96,h+.56,2.75,"#467759",2.48);
+    if(!oblique)return;
+    const face=(v1,v2,h1,h2,color)=>polygon([P(front+.02,y+v1,h1),P(front+.02,y+v2,h1),P(front+.02,y+v2,h2),P(front+.02,y+v1,h2)],shade(color,ambient));
+    face(.23,h-.23,.70,2.13,"#abbeb4");face(.33,h*.52,.86,1.95,"#527573");
+    for(let i=0;i<4;i++)face(h*.55+i*.38,h*.55+i*.38+.30,.91,1.50,["#edcf75","#c2795d","#d9d4b9","#8caabc"][i]);
+    solid(front,y+.24,.38,h-.48,.83,"#ab9770",.72);
+    const north=(u1,u2,h1,h2,color)=>polygon([P(x+u1,y-.035,h1),P(x+u2,y-.035,h1),P(x+u2,y-.035,h2),P(x+u1,y-.035,h2)],shade(color,ambient));
+    north(.18,w-.18,.75,2.12,"#e2d7b8");north(.28,w-.28,.90,2.01,"#597579");
+    for(let i=0;i<5;i++){
+     const start=.40+i*.59; north(start,start+.43,.92,1.52,["#d0b36b","#b76a54","#c8c4a7","#8aacae","#e2cc9d"][i]);
+     north(start+.03,start+.38,1.39,1.46,"#eee2c4");
+    }
+    solid(x-.18,y-.15,w+.36,.36,2.64,"#e2d6b9",2.13);
+    polygon([P(x-.22,y-.16,2.13),P(x+w+.22,y-.16,2.13),P(x+w+.22,y-.95,1.95),P(x-.22,y-.95,1.95)],shade("#699d80",ambient));
+    const sign=P(x+w/2,y-.18,2.39);ctx.save();ctx.font="bold "+Math.max(5,camera.scaleAt(x,y)*.44)+"px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#174f3f";ctx.fillText("RUCH",...sign);ctx.restore();
+   };
+   if(oblique)add(front,y+h/2,paint);else paint();
   }
   // Stops and rails are physical features of the map, not HUD icons.
   for(const stop of E.busStopsNear(camera.x,camera.y,sight+25)){

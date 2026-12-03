@@ -11,7 +11,7 @@ assert.ok(E.roads.length>=2600);
 assert.ok(E.nodes.length>=1600);
 assert.equal(E.stations.length,22);
 assert.equal(E.towns.length,12);
-assert.equal(E.roundabouts.length,72);
+assert.equal(E.roundabouts.length,74);
 assert.equal(E.parkingAreas.length,12);
 assert.ok(E.crossings.length>=500);
 assert.ok(E.forests.length>=10&&E.lakes.length>=3);
@@ -216,7 +216,7 @@ console.log("PASS: named urban destinations, drivable parking bays, parked-car c
  assert.ok(E.nodes.filter(n=>n.edges.length===1).every(n=>n.edges[0].feature.deadend||n.edges[0].feature.homeDrive||Number.isInteger(n.edges[0].feature.practicePad)),"only signed cul-de-sacs, residential driveways or marked practice pads");
  assert.equal(E.landAt(E.airport.runway.x+500,E.airport.runway.y+20),"airport");
  assert.ok(!E.locate(E.airport.runway.x+500,E.airport.runway.y+20,0));
- for(const c of E.fastCorridors){const roads=E.roads.filter(r=>r.feature.fastLink===c.id);assert.equal(roads.length,6);assert.equal(roads.filter(r=>r.ramp).length,4);assert.ok(roads.every(r=>r.oneway));}
+ for(const c of E.fastCorridors){const roads=E.roads.filter(r=>r.feature.fastLink===c.id);assert.equal(new Set(roads.map(r=>r.junctionParent??r.id)).size,6);assert.equal(new Set(roads.filter(r=>r.ramp).map(r=>r.junctionParent??r.id)).size,4);assert.ok(roads.every(r=>r.oneway));}
  for(const v of E.villages){assert.ok(E.busRoutes.some(r=>r.village===v.id&&r.name.startsWith("W")));assert.ok(E.busRoutes.some(r=>r.village===v.id&&r.name.startsWith("R")));}
  for(const stop of E.busStops){assert.ok(E.busStopsNear(stop.x,stop.y,5).some(s=>s.id===stop.id));assert.ok(stop.routes.length>0);assert.ok(E.signs.some(s=>s.code==="D-15"&&s.r.id===stop.road&&s.dir===stop.dir&&Math.abs(s.distance-stop.d)<.01));}
 }
@@ -1590,7 +1590,7 @@ console.log("PASS: five stopped-traffic scenarios at reported road 502 junction 
  }
  assert.ok(html.includes('rings.label="Ronda"')&&html.includes('E.approachStopDistance(r,dir)'));
 }
-console.log("PASS: all road marking bounds, all roadside signs, and all 72 reachable roundabouts.");
+console.log("PASS: all road marking bounds, all roadside signs, and all reachable roundabouts.");
 
 // Roundabout entry/exit previously bypassed the lane connector entirely,
 // moving the vehicle sideways by the approach's lane offset at a graph node.
@@ -1601,9 +1601,10 @@ console.log("PASS: all road marking bounds, all roadside signs, and all 72 reach
   const node=E.direct(arm,dir).to;
   const next=node.edges.find(r=>r.feature.roundabout&&r.A===node),prev=node.edges.find(r=>r.feature.roundabout&&r.B===node);
   for(const [r,d,out,signal] of [[arm,dir,E.direct(next,1),0],[prev,1,E.direct(arm,-dir),1]])for(const kind of ["car","bus"]){
+   if(!E.gpsAllowed(r,d,B)||!E.gpsAllowed(out.r,out.dir,B))continue;
    const nominal=kind==="bus"?7.5:5.25,n={kind,road:r.id,dir:d,d:r.len-Math.min(nominal,r.len*.43)};
    const c=E.turnConnector(r,d,out,n);assert.ok(c,"roundabout connector "+arm.id);assert.equal(c.signal,signal);
-   const first=E.turnPoint(c,0),last=E.turnPoint(c,c.length),origin=E.npcPoint(n),destination=E.ringPose(out.r,c.end)||E.lane(out.r,out.dir,c.end,out.r.width*.25);
+   const first=E.turnPoint(c,0),last=E.turnPoint(c,c.length),origin=E.npcPoint(n),destination=E.ringPose(out.r,c.end)||E.lane(out.r,out.dir,c.end,out.r.ramp?0:out.r.width*.25);
    assert.ok(Math.hypot(first.x-origin.x,first.y-origin.y)<1e-7);
    assert.ok(Math.hypot(last.x-destination.x,last.y-destination.y)<1e-7);
    assert.ok(Math.abs(E.ang(first.a-E.npcHeading(n)))<1e-7&&Math.abs(E.ang(last.a-(destination.a??out.a)))<1e-7);
@@ -1924,7 +1925,7 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
 {
  let samples=0,departed=0,approaching=0,frames=0,framesForRoute=-1;
  for(const route of E.busRoutes){
-  for(let t=0;t<3600;t+=17){
+  for(let t=0;t<3600;t+=15){
    const n=E.busAt(route,t),r=E.roads[n.road],pose=E.busBayPose(n,r);
    samples++;
    if(!pose)continue;
@@ -2064,7 +2065,8 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
 
 // User regression: release/repress substantially below the sign and brake re-arm.
 {
- const r=E.roads.find(r=>r.len>3000&&!r.oneway&&E.R.speedLimit(r.tag,E.vehicle(B))===90&&!r.feature.closed&&!r.station&&!r.feature.parking);
+ // Isolate pedal controls from rough surfaces and temporary work-zone limits.
+ const r=E.roads.find(r=>r.len>3000&&!r.oneway&&E.R.speedLimit(r.tag,E.vehicle(B))===90&&!r.feature.closed&&!r.station&&!r.feature.parking&&!E.hazards.some(h=>h.r===r&&h.d>250&&h.d<1400)&&!E.workZones.some(z=>z.r===r));
  for(const initial of [8,15,24.95]){
   const q=E.fresh(B);Object.assign(q,E.lane(r,1,300));q.a=r.a;q.v=initial;
   for(let i=0;i<10;i++)E.step(q,{gas:true},.025,false);

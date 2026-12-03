@@ -31,6 +31,7 @@ function installDriver(){
  const {g,E,save}=window.roadSurvey();
  const start=E.locate(g.x,g.y,g.a);
  let road=start.r, dir=start.dir, clock=performance.now(), frames=0, stationary=0, offRoad=0;
+ let retreat=null;
  let passUntil=-1, passOffset=0, biggestStep=0, lastOdometer=g.dist, collisions=0, atCrash=false;
  const pressed=new Set(), streets=new Set([road.id]), junctions=new Set(), models=new Set(), trail=[], incidents=[];
  function key(code,down){
@@ -65,12 +66,24 @@ function installDriver(){
    if(Math.hypot(n.x-g.x,n.y-g.y)<120)models.add(n.model||n.kind);
    return {n,pos:n,along:(local.t-p.t)*dir,side:local.side*dir,alignment:Math.cos(n.a-here.a)};
   });
+  const forward=(g.x-road.A.x)*road.dx*dir+(g.y-road.A.y)*road.dy*dir;
+  const sceneAhead=actors.some(o=>o.n.id?.startsWith('recovery-truck-')&&o.along>=0&&o.along<23);
+  const behindClear=actors.every(o=>o.along>=0||o.along< -19||Math.abs(o.side-p.side*dir)>2.8);
+  if(!retreat&&stationary>3&&sceneAhead&&behindClear)retreat={from:forward};
+  if(retreat){
+   const backing=behindClear&&forward>retreat.from-11;
+   key('ArrowUp',false);key('ArrowLeft',false);key('ArrowRight',false);
+   key('KeyB',!backing);key('ArrowDown',backing&&g.v> -1.8);
+   if(!backing&&Math.abs(g.v)<.15)retreat=null;
+   return;
+  }
+  key('ArrowDown',false);
   const ahead=actors.filter(o=>Math.abs(o.side)<road.width*.6);
   const oncoming=ahead.filter(o=>o.alignment<-.5&&o.along>=-10&&o.side<.7);
   const gap=Math.min(Infinity,...oncoming.map(o=>o.along));
   const slow=ahead.filter(o=>o.alignment>-.2&&o.side>-.2&&o.along>-10&&o.along<Math.max(25,g.v*2+15)&&o.n.v<9.8)
    .sort((a,b)=>a.along-b.along)[0];
-  if(slow&&(slow.n.kind==='cycle'||slow.n.v<.4&&stationary>8)&&!road.urban&&!road.oneway&&gap>180&&(left>40||here.to.edges.length<3)){
+  if(slow&&(slow.n.kind==='cycle'||slow.n.v<.4&&stationary>8)&&!sceneAhead&&!road.urban&&!road.oneway&&gap>200&&(left>40||here.to.edges.length<3)){
    passUntil=g.dist+Math.max(16,slow.along+16);
    passOffset=slow.n.kind==='cycle'?.35:-1.65;
   }
@@ -83,11 +96,21 @@ function installDriver(){
   const steer=E.ang(Math.atan2(aim.y-g.y,aim.x-g.x)-g.a);
   let speed=Math.min(passing?9:22,E.drivingLimit({r:road,dir,u:p.u},g.index)/3.6-.8);
   function slowBefore(distance,leaderSpeed){
-   speed=Math.min(speed,Math.sqrt(leaderSpeed**2+6*Math.max(0,distance-7)));
-   if(distance<9&&leaderSpeed<.5)speed=0;
+   const buffer=4+Math.max(0,g.v)*1.35;
+   speed=Math.min(speed,Math.sqrt(leaderSpeed**2+4*Math.max(0,distance-buffer)));
+   if(distance<buffer)speed=Math.min(speed,Math.max(0,leaderSpeed+(distance-buffer)*.6));
   }
   if(left>5&&left<85&&E.rule(road,dir)==='light'&&E.light(here.to,g.worldT,road)!=='green')slowBefore(left-4,0);
   for(const o of actors){
+   // The driver must already be clear of a cyclist before accelerating into a pass.
+   // Use the actual and intended lateral positions, not just the target lane.
+   if(o.along>0&&o.along<115&&o.alignment>-.30){
+    const clearance=E.vehicle(g.index).width/2+(o.n.width||1.8)/2+(o.n.kind==='cycle'?1.25:.65);
+    const actual=p.side*dir, low=Math.min(actual,offset)-clearance,high=Math.max(actual,offset)+clearance;
+    if(o.side>=low&&o.side<=high){
+     slowBefore(o.along-(o.n.length||4.6)/2-E.playerLength(g)/2,Math.max(0,(o.n.v||0)*o.alignment));
+    }
+   }
    const x=o.pos.x-g.x,y=o.pos.y-g.y,front=x*Math.cos(g.a)+y*Math.sin(g.a),side=-x*Math.sin(g.a)+y*Math.cos(g.a);
    if(front<=0||front>100||Math.abs(side)>1.32+(o.n.width||1.7)/2)continue;
    if(Math.abs(o.side-offset)>1.3+(o.n.width||1.7)/2+(o.n.kind==='cycle'?.65:0)){
@@ -99,7 +122,7 @@ function installDriver(){
   }
   key('ArrowLeft',steer<-.024);key('ArrowRight',steer>.024);
   if(!window.roadSurvey().running&&speed>.15)key('ArrowUp',false);
-  key('ArrowUp',g.v<speed+.10&&speed>.15);key('KeyB',g.v>speed+1.4);
+  key('ArrowUp',g.v<speed-.05&&speed>.15);key('KeyB',g.v>speed+.30||speed<.15&&g.v>.03);
   if(next&&left<.8&&Math.abs(E.ang(g.a-next.a))<.8){road=next.r;dir=next.dir;streets.add(road.id);}
  }
  window.runSurveyBatch=()=>{

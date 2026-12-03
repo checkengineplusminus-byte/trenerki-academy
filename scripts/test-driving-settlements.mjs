@@ -217,6 +217,7 @@ console.log('PASS settlements, every-road survey, sampled driving, 90 questions 
   const nextArc=node.edges.find(r=>r.ring&&r.A===node),ring=arc.ring.q;
   for(const entering of [true,false]){
    const r=entering?arm:arc,dir=r.B===node?1:-1,out=entering?nextArc:arm,outDir=out.A===node?1:-1;
+   if(!E.gpsAllowed(r,dir,B)||!E.gpsAllowed(out,outDir,B))continue;
    const g=E.fresh(B),d=entering?r.len-10:r.len*.15;
    Object.assign(g,entering?{...E.lane(r,dir,d),a:E.direct(r,dir).a}:E.ringPose(r,d),{v:3});
    if(!entering)E.signal(g,1);
@@ -253,7 +254,7 @@ console.log('PASS settlements, every-road survey, sampled driving, 90 questions 
    }
   }
   if(fast)merges++;else{
-   assert.ok(E.signs.some(s=>s.r===r&&s.dir===dir&&s.code==='A-7'));
+   assert.ok(E.signs.some(s=>s.code==='A-7'&&s.dir===dir&&(s.r===r||s.junctionAhead>0&&s.value===node.id&&s.r.name===r.name)));
    exits++;
   }
  }
