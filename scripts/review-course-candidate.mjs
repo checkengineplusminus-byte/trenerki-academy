@@ -6,19 +6,40 @@ import {chromium} from 'playwright';
 import {createDraftFixture} from './draft-fixture.mjs';
 
 // Local editorial preview. Materials and photographs stay outside the repository.
-const [origin, slug, lessonsPath, manifestPath, mediaDirectory, clipPath, webmPath] = process.argv.slice(2);
+const [origin, slug, lessonsPath, manifestPath, mediaDirectory, clipPath, webmPath, galleriesPath] = process.argv.slice(2);
 if (!origin || !['localhost', '127.0.0.1'].includes(new URL(origin).hostname) || !mediaDirectory) {
   throw Error('Expected local origin, course slug, lesson JSON, first-lesson photo manifest, media directory');
 }
 const lessons = JSON.parse(readFileSync(lessonsPath));
-const photos = JSON.parse(readFileSync(manifestPath));
+const galleryInputs = [
+  {lessonNo: lessons[0].lesson_no, manifestPath, mediaDirectory},
+  ...(galleriesPath ? JSON.parse(readFileSync(galleriesPath)) : []),
+];
+const galleries = new Map();
+const reviewHashes = new Set();
+for (const input of galleryInputs) {
+  const lesson = lessons.find(item => item.lesson_no === input.lessonNo);
+  assert(lesson, 'Unknown lesson in photo manifest');
+  assert(!galleries.has(input.lessonNo), 'Duplicate lesson in photo manifest');
+  const photos = JSON.parse(readFileSync(input.manifestPath));
+  assert.equal(photos.length, lesson.material.photos_count);
+  const images = new Map();
+  for (const photo of photos) {
+    assert(!images.has(photo.n), 'Duplicate photo number in lesson');
+    const bytes = readFileSync(join(input.mediaDirectory, String(photo.n).padStart(2, '0') + '.webp'));
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    assert.equal(digest, photo.sha256);
+    assert(!reviewHashes.has(digest), 'Repeated photograph in submitted galleries');
+    reviewHashes.add(digest);
+    images.set(photo.n, bytes);
+  }
+  galleries.set(input.lessonNo, {photos, images});
+}
+for (const lesson of lessons) {
+  if (lesson.material.photos_count > 0) assert(galleries.has(lesson.lesson_no), 'Missing declared lesson gallery');
+}
 const clipBytes = clipPath ? readFileSync(clipPath) : null;
 if (clipBytes) assert.equal(createHash('sha256').update(clipBytes).digest('hex'), lessons[0].material.process_clip.sha256);
-const imageBytes = photos.map(photo => {
-  const bytes = readFileSync(join(mediaDirectory, String(photo.n).padStart(2, '0') + '.webp'));
-  assert.equal(createHash('sha256').update(bytes).digest('hex'), photo.sha256);
-  return bytes;
-});
 const user = {id:'00000000-0000-4000-a000-00000000a151',email:'qa@example.test',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
 const headers = {'access-control-allow-origin':origin,'access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,PATCH,OPTIONS'};
 const browser = await chromium.launch();
@@ -49,8 +70,10 @@ async function review(width) {
       return reply((format==='webm'?readFileSync(webmPath):clipBytes).toString('base64'));
     }
     if(table==='ta_lesson_photographs'){
-      const {p_photo:n}=req.postDataJSON();
-      return reply(n==null?photos:({n,image:imageBytes[n-1].toString('base64')}));
+      const {p_lesson:lessonNo,p_photo:n}=req.postDataJSON();
+      const gallery=galleries.get(lessonNo);
+      if(!gallery)return reply(n==null?[]:null);
+      return reply(n==null?gallery.photos:{n,image:gallery.images.get(n).toString('base64')});
     }
     if(table==='ta-lesson-guide'){
       const {action,mode,selected_index,lesson_no}=req.postDataJSON();
@@ -79,9 +102,10 @@ async function review(width) {
       const m=lesson.material, q=m.learning;
       await page.getByTestId('lesson-heading').filter({hasText:lesson.title_pl}).waitFor();
       await page.getByTestId('course-stage').filter({hasText:'ETAP '+m.section+'/'+m.stage_count}).waitFor();
-      if(index===0){
+      const lessonGallery=galleries.get(lesson.lesson_no);
+      if(lessonGallery){
         const gallery=page.getByTestId('lesson-photographs');
-        for(const p of photos){
+        for(const [photoIndex,p] of lessonGallery.photos.entries()){
           const img=gallery.getByTestId('lesson-photograph-image');
           await img.waitFor();
           await page.waitForFunction(label=>{
@@ -94,7 +118,7 @@ async function review(width) {
           assert(box.width<=width && box.width>100);
           assert(Math.abs(box.width/box.height-p.width/p.height)<0.02);
           visitedPhotos++;
-          if(visitedPhotos<photos.length)await gallery.getByRole('button',{name:/Następne zdjęcie/}).click();
+          if(photoIndex+1<lessonGallery.photos.length)await gallery.getByRole('button',{name:/Następne zdjęcie/}).click();
         }
       }
       if(index===0 && clipBytes){
@@ -143,6 +167,7 @@ async function review(width) {
     }
     await page.getByText('Egzamin końcowy',{exact:true}).waitFor();
     assert.equal(done.size,lessons.length);
+    assert.equal(visitedPhotos,reviewHashes.size);
     console.log(JSON.stringify({width,completed:done.size,photos:visitedPhotos,checkpoints,wrongStageAnswers:attempts.filter(a=>a.mode==='stage'&&!a.correct).length,reloaded:true,examScreen:true,playedPausedAndFinishedClip:!!clipBytes}));
   }finally{await context.close();}
 }
