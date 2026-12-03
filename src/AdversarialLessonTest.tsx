@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {View,Text,Pressable} from 'react-native';
 
-/** Optional red-team practice on legacy courses; server-verified stage assessment on AI Academy. */
+/** Optional extra practice or an authored, server-verified course checkpoint. */
 export type RedTeamQuiz={
  question:string;options:string[];correct:number;feedback:string[];
  root_cause:string;evidence:string;reviewer_profile:string;severity?:string;
@@ -47,7 +47,7 @@ export default function AdversarialLessonTest({courseSlug,lessonNo,test,required
   }else setPassed(localCorrect);
  }
  const failure=selected!==null&&!verified&&!busy;
- return <View testID={required?'ai-stage-checkpoint':'adversarial-lesson-test'} style={{borderRadius:16,borderWidth:required?2:1,borderColor:required?'#7fae8b':'#c7dbcb',backgroundColor:'#fffdf7',padding:18,marginVertical:15,gap:13}}>
+ return <View testID={required?(courseSlug==='ai-bez-tajemnic'?'ai-stage-checkpoint':'course-stage-checkpoint'):'adversarial-lesson-test'} style={{borderRadius:16,borderWidth:required?2:1,borderColor:required?'#7fae8b':'#c7dbcb',backgroundColor:'#fffdf7',padding:18,marginVertical:15,gap:13}}>
   <Text style={{fontSize:20,lineHeight:27,fontWeight:'900',color:ink}}>{required?'Sprawdzian etapu · obowiązkowy':'Dodatkowy test krytycznego myślenia'}</Text>
   <Text style={{fontSize:13,lineHeight:20,color:secondary}}>
    {required?'Zaliczenie tego sprawdzianu jest wymagane do przejścia do kolejnego etapu. Wynik zapisujemy na serwerze, osobno od rozmowy z Anielką. Błędną odpowiedź możesz poprawić.':'Błędne odpowiedzi mogą brzmieć wiarygodnie. Ten trening nie zmienia wyniku obowiązkowych sprawdzianów.'}
@@ -71,9 +71,9 @@ export default function AdversarialLessonTest({courseSlug,lessonNo,test,required
   </View>
   {busy&&<Text accessibilityLiveRegion="polite" style={{fontWeight:'700',color:secondary}}>Zapisuję odpowiedź…</Text>}
   {!!saveError&&<Text accessibilityLiveRegion="polite" style={{color:'#a43b27'}}>{saveError}</Text>}
-  {selected!==null&&!busy&&<View testID="adversarial-feedback" style={{borderRadius:11,backgroundColor:verified?'#e8f5e8':'#f8efe6',padding:13,gap:7}}>
+  {selected!==null&&!busy&&!saveError&&<View testID="adversarial-feedback" style={{borderRadius:11,backgroundColor:verified?'#e8f5e8':'#f8efe6',padding:13,gap:7}}>
    <Text style={{fontWeight:'900',fontSize:15,color:ink}}>{verified?'✓ Trafna decyzja':'Jeszcze nie — sprawdź założenie'}</Text>
-   <Text style={{fontSize:14,lineHeight:23,color:secondary}}>{verified?test.feedback[test.correct]:'Wróć do zasady: '+test.root_cause}</Text>
+   <Text style={{fontSize:14,lineHeight:23,color:secondary}}>{test.feedback?.[selected]||test.root_cause}</Text>
   </View>}
   {failure&&!revealed&&<View style={{flexDirection:'row',gap:10,flexWrap:'wrap'}}>
    <Pressable testID="adversarial-retry" accessibilityRole="button" onPress={()=>{setSelected(null);setSaveError('');}}

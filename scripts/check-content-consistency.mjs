@@ -130,7 +130,7 @@ try{
  if(!admin.includes("academyAction('admin_dashboard'")||!admin.includes('Jakość kursów'))fail('Protected administration or editorial view missing');else ok('Administrator content-review dashboard');
  if(!progress.includes(".eq('status','active')")||!progress.includes("setDone(")||!checkout.includes("preview.editorial_note"))fail('Paid access, saved progress or editorial warnings missing');else ok('Protected lessons, progress and pre-purchase editorial review checks');
  const cases=read('src/CaseLesson.tsx');
- if(!cases.includes('onAttempt')||!progress.includes('const canFinish=')||!progress.includes("select('lesson_no,mode,correct')"))
+ if(!cases.includes('onAttempt')||!progress.includes('const canFinish=')||!progress.includes("select('lesson_no,mode,correct,created_at')")||!progress.includes('isCurrentLessonAttempt(attempt,'))
   fail('Graded lesson checkpoint or restoration missing');
  if(!progress.includes('ta_learning_attempts')||!progress.includes("recordAttempt('case'")||!progress.includes("recordAttempt('construction'")||!progress.includes("recordAttempt('keyboard'"))fail('All graded exercise categories must save individual attempts');
  const guideServer=read('supabase/functions/ta-lesson-guide/index.ts');
