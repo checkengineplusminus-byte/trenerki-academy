@@ -1,0 +1,7 @@
+# Driving review — 3 December 2026
+
+Continued the requested drive with ordinary visible game controls on trenerki.com/driving, release 5c94f04e12f2. Started in category B on road 502 / Droga Regionalna 1, chainage 14.4. A roadside assistance crew had opened a marked shoulder detour. Moving forwards at walking speed, the student car was rear-ended by a following bus. Screenshot observations showed the bus overlapping the rear before the accident dialog.
+
+The physical traffic list previously omitted the student whenever its ordinary road projection was absent. That excluded the authorised shoulder corridor. The traffic list now retains the student's real body at all positions, using the detour road when available. Vehicle-to-player contact also uses the same oriented, category-specific bodies that traffic checks, replacing a fixed-size rectangle used for every rigid vehicle.
+
+Reproduction: `node scripts/test-driving-detour-traffic.mjs` failed before the fix on the first AM approach. After the fix, all 40 vehicle variants on both sides passed: 80 bus approaches, stops and resumptions. This checks a stationary student, trailer rear body, removal of the detour scene while outside the ordinary road, and subsequent departure after the student clears the path. Existing living-city and world tests were also run. These are scripted checks; they do not constitute a manual drive through the whole map. Production verification and further driving follow deployment.
