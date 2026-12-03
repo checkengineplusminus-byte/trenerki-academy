@@ -39,7 +39,13 @@ test('visitor: recurring AutoCAD screenshots removed from all lesson bodies',()=
  assert(orientation.includes("tab==='interface'"));
  assert(orientation.includes('<AutoCADOriginalScreen'));
  assert(orientation.includes("slug==='autocad-skroty'?<AutoCADOriginalScreen"));
- assert(load('app/nauka.tsx').includes("index===0&&slug!=='autocad-skroty'&&<CourseIntroPhoto"));
+ const photoCondition=load('app/nauka.tsx').match(/\{([^{}\n]+)&&<CourseIntroPhoto\b/);
+ assert(photoCondition,'Course photo rendering condition must be present');
+ const showPhoto=new Function('busy','courseInfo','slug','index','return Boolean('+photoCondition[1]+');');
+ assert.equal(showPhoto(false,{slug:'autocad-skroty'},'autocad-skroty',0),false);
+ assert.equal(showPhoto(false,{slug:'excel-skroty'},'excel-skroty',0),false);
+ assert.equal(showPhoto(false,{slug:'bednarz'},'bednarz',0),true);
+ assert.equal(showPhoto(false,{slug:'bednarz'},'bednarz',1),false);
 });
 test('original interactive CAD drawing workspace is restored in relevant AutoCAD lessons',()=>{
  const src=load('app/nauka.tsx'),workspace=load('src/CadWorkspace.tsx');

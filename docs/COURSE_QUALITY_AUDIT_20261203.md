@@ -14,7 +14,7 @@ Zakres obejmuje 83 opublikowane oferty, 2525 lekcji zwykłych kursów, 100 temat
 | Zdjęcia wewnątrz SJA | Zastąpiono 16 obrazów zawierających twarze, także w tle. Ponowny odczyt z produkcyjnej bazy potwierdził dokładne sumy SHA-256 wszystkich 16 plików. Identyfikatory i liczba zdjęć pozostały zachowane. |
 | Menu | Katalog otwiera się bez dużego banera. Jeden zestaw kategorii, wyszukiwarka i zwykła karta Driving Academy. Usunięto powielony skrót Driving Academy ze wspólnego menu. |
 | Excel | Usunięto powieloną okładkę z pierwszego widoku nauki, w którym jest już interfejs programu. |
-| Regresje | 44 testy postępów, gotowości egzaminu, księgowości, rynku norweskiego i praktyki SJA zakończone poprawnie. |
+| Regresje | 44 testy postępów, gotowości egzaminu, księgowości, rynku norweskiego i praktyki SJA oraz 7 testów metodologii AutoCAD zakończone poprawnie. Dodatkowo 128 prób przeglądarkowych na danych ćwiczebnych, obejmujących 64 scenariusze w widoku komputerowym i mobilnym. |
 
 W każdej z 2525 zwykłych lekcji sprawdzono strukturę danych, obecność wyjaśnień, ciekawostek, pracy domowej, klucza pytań i dostępnych referencji do mediów. Identyfikatory lekcji są ciągłe, a indeksy poprawnych odpowiedzi mieszczą się w wariantach. Pełna weryfikacja merytoryczna każdego zdania i wszystkich ćwiczeń pozostaje do wykonania.
 
