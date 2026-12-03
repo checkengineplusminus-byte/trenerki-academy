@@ -1013,7 +1013,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const z=driveScales[zoom],look=Math.min(65,Math.abs(g.v)*1.5,(Math.abs(Math.cos(pose.a))*w+Math.abs(Math.sin(pose.a))*h)/z*.29);
   cameraState=E.cameraFollow(cameraState,pose.a,elapsed,mobileDisplay);
   const yaw=cameraState.angle;
-  const camera=oblique?E.cameraView(pose.x,pose.y,yaw,w,h,z,true,zoom===driveScales.length-1):E.cameraView(pose.x+Math.cos(yaw)*look,pose.y+Math.sin(yaw)*look,0,w,h,z,false),P=camera.project;
+  const camera=oblique?E.cameraView(pose.x,pose.y,yaw,w,h,z,true,zoom===driveScales.length-1,E.terrainElevation):E.cameraView(pose.x+Math.cos(yaw)*look,pose.y+Math.sin(yaw)*look,0,w,h,z,false),P=camera.project;
   g.trafficRadius=Math.ceil(camera.radius+Math.hypot(camera.x-pose.x,camera.y-pose.y)+45);
   const objects=[],add=(x,y,paint)=>objects.push({depth:P(x,y)[1],paint});
   const actorView={x:camera.x,y:camera.y,worldT:visualT,accident:g.accident,medicalRemoved:g.medicalRemoved};
@@ -1054,7 +1054,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const visible=(x,y,pad=20)=>{if(!oblique)return Math.abs(x-camera.x)<w/(2*z)+pad&&Math.abs(y-camera.y)<h/(2*z)+pad;if(Math.hypot(x-camera.x,y-camera.y)>camera.radius+pad)return false;const p=P(x,y),margin=pad*camera.scaleAt(x,y);return p[0]>-margin&&p[0]<w+margin&&p[1]>-margin&&p[1]<h+margin;};
   const sight=oblique?camera.radius:Math.max(w,h)/(2*z)+35,ex=oblique?sight:w/(2*z),ey=oblique?sight:h/(2*z);
   const span=E.roadsNear(camera.x,camera.y,sight).filter(r=>Math.min(r.A.x,r.B.x)<camera.x+ex+20&&Math.max(r.A.x,r.B.x)>camera.x-ex-20&&Math.min(r.A.y,r.B.y)<camera.y+ey+20&&Math.max(r.A.y,r.B.y)>camera.y-ey-20);
-  function line(x1,y1,x2,y2,color,width,dash=[]){
+  function line(x1,y1,x2,y2,color,width,dash=[],phase=0){
    if(oblique){
     // Clip long road segments before projecting to keep the near plane bounded.
     const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy);if(len<1e-6)return;
@@ -1063,13 +1063,21 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     if(lo>=hi)return;const nx=-dy/len*width/2,ny=dx/len*width/2;
     const strip=(a,b)=>E.groundRibbon(camera,x1+dx*a,y1+dy*a,x1+dx*b,y1+dy*b,width);
     const quad=strip(lo,hi);if(quad.every(p=>p[0]<-6)||quad.every(p=>p[0]>w+6)||quad.every(p=>p[1]<-6)||quad.every(p=>p[1]>h+6))return;
-    if(!dash.length){polygon(quad,color);return;}
+    if(!dash.length){
+     // Curved vertical profiles need ground-following strips: one projected
+     // quad would draw a ruler-straight road across a hill or valley.
+     const pieces=Math.min(32,Math.max(1,Math.ceil((hi-lo)*len/22)));
+     if(pieces===1){polygon(quad,color);return;}
+     ctx.beginPath();
+     for(let j=0;j<pieces;j++)appendPolygon(strip(lo+(hi-lo)*j/pieces,lo+(hi-lo)*(j+1)/pieces));
+     ctx.fillStyle=color;ctx.fill();return;
+    }
     // All dashes of one marking are subpaths in one fill, not hundreds of separate draws.
     const period=dash[0]+dash[1];if(period<=0)return;ctx.beginPath();
-    for(let i=Math.floor(lo*len/period)*period;i<hi*len;i+=period){const a=Math.max(lo,i/len),b=Math.min(hi,(i+dash[0])/len);if(b>a)appendPolygon(strip(a,b));}
+    for(let i=Math.floor((lo*len+phase)/period)*period-phase;i<hi*len;i+=period){const a=Math.max(lo,i/len),b=Math.min(hi,(i+dash[0])/len);if(b>a)appendPolygon(strip(a,b));}
     ctx.fillStyle=color;ctx.fill();return;
    }
-   const a=P(x1,y1),b=P(x2,y2);ctx.strokeStyle=color;ctx.lineWidth=width*z;ctx.setLineDash(dash.map(x=>x*z));ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();ctx.setLineDash([]);
+   const a=P(x1,y1),b=P(x2,y2);ctx.strokeStyle=color;ctx.lineWidth=width*z;ctx.setLineDash(dash.map(x=>x*z));ctx.lineDashOffset=-phase*z;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;
   }
   function pathRoad(r,color,width){line(r.A.x,r.A.y,r.B.x,r.B.y,color,width);}
   function box(x,y,ww,hh,c){if(oblique){polygon(camera.groundPolygon([[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]]),c);return;}const a=P(x,y);ctx.fillStyle=c;ctx.fillRect(a[0],a[1],ww*z,hh*z);}
@@ -1382,13 +1390,18 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(Number.isInteger(r.feature.practicePad)||r.feature.turnaround||r.feature.pedestrian||r.tag.surface==="gravel")continue;
     const range=E.roadMarkingRange(r),a=E.lane(r,1,range.start,0),b=E.lane(r,1,range.end,0);
    if(range.end>range.start+.2&&!r.feature.roundabout){
-    for(const side of [-1,1])line(a.x-r.dy*(r.width/2-.18)*side,a.y+r.dx*(r.width/2-.18)*side,b.x-r.dy*(r.width/2-.18)*side,b.y+r.dx*(r.width/2-.18)*side,"#c7cbd0",.10);
+    for(const side of [-1,1])line(a.x-r.dy*(r.width/2-.18)*side,a.y+r.dx*(r.width/2-.18)*side,b.x-r.dy*(r.width/2-.18)*side,b.y+r.dx*(r.width/2-.18)*side,"#e0e3e0",.14);
     if(!r.station&&!r.ramp&&!r.feature.localOneWay&&!r.feature.siteAisle){
-     if(r.crest){
-      const {start,end}=r.crest,mark=(u,v,offset,dash)=>{u=Math.max(u,range.start);v=Math.min(v,range.end);if(v<=u)return;const p=E.lane(r,1,u,offset),q=E.lane(r,1,v,offset);line(p.x,p.y,q.x,q.y,"#f0eee5",.13,dash);};
-      mark(range.start,start,0,[3,5]);mark(end,range.end,0,[3,5]);
-      mark(start,end,-.12,[]);mark(start,end,.12,[]);
-     }else line(a.x,a.y,b.x,b.y,"#f0eee5",.13,r.motorway||r.expressway?[4,8]:[3,5]);
+     for(const mark of E.roadMarkings(r)){
+      const center=(off,width,dash=[])=>{
+       const p=E.lane(r,1,mark.start,off),q=E.lane(r,1,mark.end,off);
+       const chainStart=Number.isFinite(r.chain?.start)?r.chain.start:r.id*7;
+       line(p.x,p.y,q.x,q.y,"#f7f5e9",width,dash,chainStart+mark.start);
+      };
+      if(mark.kind==="P-4"){center(-.12,.18);center(.12,.18);}
+      else if(mark.kind==="P-6")center(0,.21,[7,2]);
+      else center(0,.19,r.motorway||r.expressway?[4,8]:[3,6]);
+     }
     }
    }
    if(!r.station&&!r.ramp&&!r.feature.roundabout&&r.len>20){
