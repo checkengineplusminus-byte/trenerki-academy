@@ -19,6 +19,7 @@ on:
       - 'scripts/test-driving-properties*.mjs'
       - 'scripts/test-driving-living-details*.mjs'
       - 'scripts/test-driving-trailer*.mjs'
+      - 'scripts/test-driving-owidz-junction.mjs'
       - 'scripts/test-driving-dealerships.mjs'
       - 'scripts/test-driving-garage-browser.mjs'
       - 'scripts/test-driving-detour-traffic.mjs'
@@ -63,6 +64,7 @@ jobs:
           node scripts/test-driving-properties.mjs
           node scripts/test-driving-living-details.mjs
           node scripts/test-driving-dealerships.mjs
+          node scripts/test-driving-owidz-junction.mjs
           node scripts/test-driving-road-quality.mjs
           node scripts/test-driving-work-traffic.mjs
           node scripts/test-driving-traffic-survey.mjs

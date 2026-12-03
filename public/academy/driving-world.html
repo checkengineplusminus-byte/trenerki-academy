@@ -253,7 +253,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-theory-content.js?v=20261203-3"></script><script src="./driving-world-engine.js?v=20261203-garage-recovery"></script>
+<script src="./driving-theory-content.js?v=20261203-3"></script><script src="./driving-world-engine.js?v=20261203-owidz-junction"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -1405,6 +1405,32 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      line(p.x+nx,p.y+ny,q.x,q.y,"#83efff",.22);line(p.x-nx,p.y-ny,q.x,q.y,"#83efff",.22);
     }
    }
+  }
+  // One enamel-and-glass public telephone on the paved corner in Owidz.
+  const phone=E.owidzPhone;
+  if(visible(phone.x,phone.y,4)){
+   const x=phone.x,y=phone.y;
+   box(x-4.6,y-.63,4.2,1.26,"#c1beb0");
+   box(x-1.1,y-1.1,2.2,2.15,"#abaaa3");
+   const paint=()=>{
+    const at=(u,v,h)=>P(x+u,y+v,h);
+    const roof=[[-.77,-.68],[.77,-.68],[.77,.68],[-.77,.68]];
+    if(oblique){
+     const sides=[[-.65,-.55,.65,-.55],[.65,-.55,.65,.55],[-.65,.55,-.65,-.55]];
+     for(const [u,v,a,b] of sides){
+      polygon([at(u,v,.12),at(a,b,.12),at(a,b,1.96),at(u,v,1.96)],"rgba(109,180,195,.48)");
+      polygon([at(u,v,.12),at(a,b,.12),at(a,b,.49),at(u,v,.49)],shade("#276f8b",ambient));
+     }
+     const ink=(a,b,color,width)=>{ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=Math.max(.85,camera.scaleAt(x,y)*width);ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();};
+     solid(x-.32,y-.46,.58,.19,1.40,"#c5d1d1",.88);
+     ink(at(-.18,-.18,1.36),at(-.18,-.18,1.05),"#232e34",.09);
+     for(const [u,v] of roof)ink(at(u*.86,v*.82,.03),at(u*.86,v*.82,2.04),shade("#216382",ambient),.08);
+     polygon([at(-.77,.68,1.90),at(.77,.68,1.90),at(.77,.68,2.16),at(-.77,.68,2.16)],"#dff2ec");
+     const plaque=at(0,.69,2.03);ctx.fillStyle="#174e70";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="bold "+Math.max(4,camera.scaleAt(x,y)*.22)+"px sans-serif";ctx.fillText("TEL",...plaque);
+    }
+    polygon(roof.map(([u,v])=>at(u,v,2.18)),shade("#317c94",ambient));
+   };
+   if(oblique)add(x,y,paint);else paint();
   }
   // Stops and rails are physical features of the map, not HUD icons.
   for(const stop of E.busStopsNear(camera.x,camera.y,sight+25)){
