@@ -1553,7 +1553,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const bar=(p,q,color,width)=>{ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,scale*width);ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...q);ctx.stroke();};
    for(const side of [-1,1])bar(P(tail.hitch.x,tail.hitch.y,.48),vertex(tail.length/2,side*half*.55,.48),"#788991",.11);
    const paintTail=()=>{
-    const corners=[[-tail.length/2,-half],[tail.length/2,-half],[tail.length/2,half],[-tail.length/2,half]],bottom=corners.map(q=>vertex(...q,.45)),top=corners.map(q=>vertex(...q,height));
+    const corners=[[-tail.length/2,-half],[tail.length/2,-half],[tail.length/2,half],[-tail.length/2,half]],bottom=corners.map(q=>vertex(...q,v.cat==="C+E"?1.4:.45)),top=corners.map(q=>vertex(...q,height));
     const axle=geometry.bodyOffset-geometry.axleDistance;
     for(const side of [-1,1])for(const offset of v.type==="hgv"?[-.4,.4]:[0])roadWheel(vertex,axle+offset,side*half*.88,.35);
     if(oblique)for(const {i} of bottom.map((p,i)=>({i,depth:(p[1]+bottom[(i+1)%4][1])/2})).sort((a,b)=>a.depth-b.depth)){const j=(i+1)%4;polygon([bottom[i],bottom[j],top[j],top[i]],shade(body,ambient*(i%2?.65:.86)));}
@@ -1562,7 +1562,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const braking=actor?actor.braking:g.braking,signal=actor?(actor.signal||actor.junctionSignal):g.signal,on=actor?visualT%.8<.4:E.blink(g);
     for(const side of [-1,1]){const p=vertex(-tail.length/2,side*half*.7,.65);ctx.fillStyle=braking?"#ff4242":"#b24242";ctx.beginPath();ctx.arc(...p,Math.max(1,scale*.13),0,Math.PI*2);ctx.fill();if(on&&(signal===side||(!actor&&E.hazardLights(g))||actor?.crashed)){const q=vertex(-tail.length/2,side*half*.9,.65);ctx.fillStyle="#ffac24";ctx.beginPath();ctx.arc(...q,Math.max(1,scale*.15),0,Math.PI*2);ctx.fill();}}
    };
-   const paintTow=()=>trainingVehicle(tow.x,tow.y,tow.a,{...v,trailer:false,length:tow.length,width:tow.width},actor?{...actor,serviceType:undefined,towHead:true}:null);
+   const paintTow=()=>trainingVehicle(tow.x,tow.y,tow.a,{...v,trailer:false,articulatedTow:v.cat==="C+E",length:tow.length,width:tow.width},actor?{...actor,serviceType:undefined,towHead:true}:null);
    if(P(tow.x,tow.y)[1]<P(tail.x,tail.y)[1]){paintTow();paintTail();}else{paintTail();paintTow();}
   }
   function trainingVehicle(x,y,a,v,actor=null){
@@ -1580,7 +1580,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const split=v.trailer?-len*.06:-len/2,axle=tractor?.67:.37;
     for(const side of [-1,1]){wheel(len*.36,side*half*.9,tractor?.45:.38);wheel(split+(len/2-split)*.19,side*half*.9,axle);if(v.trailer)wheel(-len*.36,side*half*.9,.39);}
     if(tractor){box(split,len*.40,half*.66,.55,1.15,body);box(split+.18,split+1.45,half*.69,1.15,2.75,"#385c67");box(split+.12,split+1.50,half*.78,2.75,2.91,body);}
-    else if(v.type==="hgv"){box(split,len*.46,half*.92,.42,1.05,"#34495a");box(len*.15,len*.48,half*.93,1.05,Math.min(v.height,3.3),body);box(split,len*.12,half*.91,1.05,v.trailer?1.2:Math.min(v.height,3.5),"#b9cbd6");}
+    else if(v.type==="hgv"){box(split,len*.46,half*.92,.42,1.05,"#34495a");box(len*.15,len*.48,half*.93,1.05,Math.min(v.height,3.3),body);box(split,len*.12,half*.91,1.05,v.trailer||v.articulatedTow?1.2:Math.min(v.height,3.5),"#b9cbd6");}
     else if(v.type==="bus"){box(split,len*.48,half*.95,.40,Math.min(v.height,3.1),body);for(let u=split+.5;u<len*.35;u+=.75)box(u,u+.48,half*.95,2.0,2.55,"#344e65");}
     else if(v.type==="quad"){box(-len*.40,len*.40,half*.70,.34,.78,body);box(-len*.18,len*.12,.22,.78,.98,"#263a46");}
     else{box(split,len*.47,half*.96,.25,1.05,body);box(split+.5,len*.23,half*.78,1.05,1.5,"#38576b");}

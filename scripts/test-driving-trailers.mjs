@@ -40,4 +40,19 @@ for(const {v,index} of trailers){
  assert.equal(E.combinationWheels(g,v,g.trailerState).length,6,'rear axle included in contacts');
  const travelled=g.dist,fuel=g.fuel;assert.equal(E.switchVehicle(g,E.defaultVehicle),true);assert.equal(g.trailerState,null);assert.equal(g.dist,travelled);assert.equal(g.fuel,fuel);
 }
+// A late right-turn assist formerly folded the C+E body into its trailer
+// and froze the trip instead of completing the available junction.
+for(const [from,to,dir] of [[2235,341,1],[212,2518,-1]]){
+ const index=E.R.vehicles.findIndex(v=>v.cat==='C+E'),r=E.roads[from],out=E.roads[to],g=E.fresh(index);
+ Object.assign(g,E.lane(r,dir,r.len-4,r.width*.25-.44),{a:E.direct(r,dir).a-.085,v:10,weather:{grip:.68},worldT:100});
+ let finished=false;
+ for(let i=0;i<400;i++){
+  const before={x:g.x,y:g.y};E.step(g,{gas:true,right:i<4},.025,false);
+  assert.ok(!g.trailerState.blocked&&!g.off&&!g.done,'late assist keeps the articulated set moving safely');
+  assert.ok(Math.hypot(g.x-before.x,g.y-before.y)<=g.v*.025+1e-6,'assist never teleports');
+  assert.equal(E.combinationSelfContact(g,E.vehicle(index),g.trailerState),false,'assistant cannot overlap the cab and trailer');
+  const p=E.projection(out,g.x,g.y);if(p.t>30&&Math.abs(E.ang(g.a-out.a))<.18){finished=true;break;}
+ }
+ assert.ok(finished,'late C+E turn reaches outgoing carriageway');
+}
 console.log('PASS articulated combinations:',JSON.stringify({categories:trailers.map(x=>x.v.cat),samples,jackknifes,checks:'left/right forward, reverse, recovery, stationary, hitch, collision, wheels, save, category switch'}));
