@@ -1,0 +1,211 @@
+[
+  {
+    "id": "road-1",
+    "file": "road-1.webp",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/2024-09-11_Droga_wojew%C3%B3dzka_nr_182_ko%C5%82o_Klempicza.jpg/1280px-2024-09-11_Droga_wojew%C3%B3dzka_nr_182_ko%C5%82o_Klempicza.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:2024-09-11_Droga_wojew%C3%B3dzka_nr_182_ko%C5%82o_Klempicza.jpg",
+    "title": "File:2024-09-11 Droga wojewódzka nr 182 koło Klempicza.jpg",
+    "author": "Miko101",
+    "license": "CC BY 4.0",
+    "licenseURL": "https://creativecommons.org/licenses/by/4.0",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "road-2",
+    "file": "road-2.webp",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Autostrada_A2_Siedlce_Zach%C3%B3d_-_Siedlce_Po%C5%82udnie.jpg/1280px-Autostrada_A2_Siedlce_Zach%C3%B3d_-_Siedlce_Po%C5%82udnie.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Autostrada_A2_Siedlce_Zach%C3%B3d_-_Siedlce_Po%C5%82udnie.jpg",
+    "title": "File:Autostrada A2 Siedlce Zachód - Siedlce Południe.jpg",
+    "author": "Rafafa1234",
+    "license": "CC BY-SA 4.0",
+    "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "road-3",
+    "file": "road-3.webp",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/DK_81_-_Ober_Lazisk.jpg/1280px-DK_81_-_Ober_Lazisk.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:DK_81_-_Ober_Lazisk.jpg",
+    "title": "File:DK 81 - Ober Lazisk.jpg",
+    "author": "Pudelek (Marcin Szala)",
+    "license": "CC BY-SA 3.0",
+    "licenseURL": "https://creativecommons.org/licenses/by-sa/3.0",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "road-4",
+    "file": "road-4.webp",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Droga_krajowa_nr_92.jpg/1280px-Droga_krajowa_nr_92.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Droga_krajowa_nr_92.jpg",
+    "title": "File:Droga krajowa nr 92.jpg",
+    "author": "Miko101",
+    "license": "CC BY 3.0",
+    "licenseURL": "https://creativecommons.org/licenses/by/3.0",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "road-5",
+    "file": "road-5.webp",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/DW797_Celestyn%C3%B3w_2021-09-04.jpg/1280px-DW797_Celestyn%C3%B3w_2021-09-04.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:DW797_Celestyn%C3%B3w_2021-09-04.jpg",
+    "title": "File:DW797 Celestynów 2021-09-04.jpg",
+    "author": "Miko101",
+    "license": "CC BY-SA 4.0",
+    "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "road-6",
+    "file": "road-6.webp",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/D%C4%85br%C3%B3wka-Pal%C4%99dzie_autobus_727_2023.jpg/1280px-D%C4%85br%C3%B3wka-Pal%C4%99dzie_autobus_727_2023.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:D%C4%85br%C3%B3wka-Pal%C4%99dzie_autobus_727_2023.jpg",
+    "title": "File:Dąbrówka-Palędzie autobus 727 2023.jpg",
+    "author": "A.Budz.",
+    "license": "CC BY-SA 4.0",
+    "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "yield",
+    "file": "yield.webp",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/20181216_100005_kaminskiego-polnocna_intersection_december_2018.jpg/1280px-20181216_100005_kaminskiego-polnocna_intersection_december_2018.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:20181216_100005_kaminskiego-polnocna_intersection_december_2018.jpg",
+    "title": "File:20181216 100005 kaminskiego-polnocna intersection december 2018.jpg",
+    "author": "Rakoon",
+    "license": "CC0",
+    "licenseURL": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "stop",
+    "file": "stop.webp",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/2012-04_Urbanowice_07.jpg/1280px-2012-04_Urbanowice_07.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:2012-04_Urbanowice_07.jpg",
+    "title": "File:2012-04 Urbanowice 07.jpg",
+    "author": "Ralf Lotys (Sicherlich)",
+    "license": "CC BY 3.0",
+    "licenseURL": "https://creativecommons.org/licenses/by/3.0",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "rail",
+    "file": "rail.webp",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/2018_Warszawa_Gol%C4%99dzinowska_oznaczenie_przejazdu_kolejowego.jpg/1280px-2018_Warszawa_Gol%C4%99dzinowska_oznaczenie_przejazdu_kolejowego.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:2018_Warszawa_Gol%C4%99dzinowska_oznaczenie_przejazdu_kolejowego.jpg",
+    "title": "File:2018 Warszawa Golędzinowska oznaczenie przejazdu kolejowego.jpg",
+    "author": "Cybularny",
+    "license": "CC0",
+    "licenseURL": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "crossing",
+    "file": "crossing.webp",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/c/cc/004_National_road_1_%28Poland%29_Gocza%C5%82kowice_Zdr..JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:004_National_road_1_(Poland)_Gocza%C5%82kowice_Zdr..JPG",
+    "title": "File:004 National road 1 (Poland) Goczałkowice Zdr..JPG",
+    "author": "Silar",
+    "license": "CC BY-SA 3.0",
+    "licenseURL": "https://creativecommons.org/licenses/by-sa/3.0",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "roundabout",
+    "file": "roundabout.webp",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/2025_Warszawa_Rondo_Kulikowskiego%2C_1.jpg/1280px-2025_Warszawa_Rondo_Kulikowskiego%2C_1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:2025_Warszawa_Rondo_Kulikowskiego,_1.jpg",
+    "title": "File:2025 Warszawa Rondo Kulikowskiego, 1.jpg",
+    "author": "Cybularny",
+    "license": "CC0",
+    "licenseURL": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "works",
+    "file": "works.webp",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/4/47/097_National_road_1_%28Poland%29_Podwarpie.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:097_National_road_1_(Poland)_Podwarpie.JPG",
+    "title": "File:097 National road 1 (Poland) Podwarpie.JPG",
+    "author": "Silar",
+    "license": "CC BY-SA 3.0",
+    "licenseURL": "https://creativecommons.org/licenses/by-sa/3.0",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "seat",
+    "file": "seat.webp",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/ZAZ-1103_Slavuta_front_seats_and_dashboard_interior_view.jpg/1280px-ZAZ-1103_Slavuta_front_seats_and_dashboard_interior_view.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:ZAZ-1103_Slavuta_front_seats_and_dashboard_interior_view.jpg",
+    "title": "File:ZAZ-1103 Slavuta front seats and dashboard interior view.jpg",
+    "author": "Natalka Ukraine",
+    "license": "CC BY 4.0",
+    "licenseURL": "https://creativecommons.org/licenses/by/4.0",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "tyre",
+    "file": "tyre.webp",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/TyreDepthGauge.JPG/1280px-TyreDepthGauge.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:TyreDepthGauge.JPG",
+    "title": "File:TyreDepthGauge.JPG",
+    "author": "Simon Speed",
+    "license": "CC0",
+    "licenseURL": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "helmet",
+    "file": "helmet.webp",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Full-Face_Helmet_9274.jpg/1280px-Full-Face_Helmet_9274.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Full-Face_Helmet_9274.jpg",
+    "title": "File:Full-Face Helmet 9274.jpg",
+    "author": "Ashley Pomeroy",
+    "license": "CC BY-SA 4.0",
+    "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "hitch",
+    "file": "hitch.webp",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Trailer_hitch_and_ball.jpg/1280px-Trailer_hitch_and_ball.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Trailer_hitch_and_ball.jpg",
+    "title": "File:Trailer hitch and ball.jpg",
+    "author": "Belinda Hankins Miller from U.S.A.",
+    "license": "CC BY 2.0",
+    "licenseURL": "https://creativecommons.org/licenses/by/2.0",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "rain",
+    "file": "rain.webp",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/4/4e/Driving_rain_road_cars.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Driving_rain_road_cars.jpg",
+    "title": "File:Driving rain road cars.jpg",
+    "author": "Jon Sullivan",
+    "license": "Public domain",
+    "licenseURL": "",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "firstaid",
+    "file": "firstaid.webp",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/KFOR_conducts_CPR_training_%286519586%29.jpg/1280px-KFOR_conducts_CPR_training_%286519586%29.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:KFOR_conducts_CPR_training_(6519586).jpg",
+    "title": "File:KFOR conducts CPR training (6519586).jpg",
+    "author": "U.S. Army National Guard photo by Sgt. Zachary Zippe",
+    "license": "Public domain",
+    "licenseURL": "",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  },
+  {
+    "id": "lights",
+    "file": "lights.webp",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/07_Driving_in_fog_-_car_in_low_visibility_dangerous_weather_conditions.jpg/1280px-07_Driving_in_fog_-_car_in_low_visibility_dangerous_weather_conditions.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:07_Driving_in_fog_-_car_in_low_visibility_dangerous_weather_conditions.jpg",
+    "title": "File:07 Driving in fog - car in low visibility dangerous weather conditions.jpg",
+    "author": "Marek Ślusarczyk (Tupungato) Photo portfolio",
+    "license": "CC BY 3.0",
+    "licenseURL": "https://creativecommons.org/licenses/by/3.0",
+    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+  }
+]

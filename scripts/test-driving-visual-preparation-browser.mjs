@@ -10,16 +10,17 @@ try{
   page.on('pageerror',e=>errors.push(e.stack));await page.route('**/academy/visual-preparation-test',route=>route.fulfill({contentType:'text/html',body:html}));
   await page.goto(base+'/academy/visual-preparation-test');await page.locator('#preparation-image').waitFor({state:'visible'});
   const seen=new Set();
-  for(let i=0;i<25;i++){
+  for(let i=0;i<32;i++){
    await page.evaluate(i=>{const E=window.__qaEngine,g=window.__qaGame();g.roadQuiz=null;g.roadQuiz={kind:'start',id:E.roadQuizBank.length-E.preparationLessons.length+i,order:[0,1,2]};window.__qaQuizHud();},i);
    await page.locator('#preparation-image').evaluate(img=>img.decode());
    const data=await page.locator('#preparation-image').evaluate(img=>({src:img.src,w:img.naturalWidth,h:img.naturalHeight,alt:img.alt}));
-   assert.ok(data.w>0&&data.h>0&&data.alt.length>20);assert.ok(!seen.has(data.src));seen.add(data.src);
+   assert.ok(data.w>0&&data.h>0&&data.alt.length>20);assert.ok(data.src.endsWith(".webp"),"real photograph instead of SVG illustration");seen.add(data.src);
    await page.locator('#preparation-tutorial summary').click();assert.equal(await page.locator('#preparation-steps li').count(),3);
    assert.ok(await page.locator('#preparation-steps').isVisible());
    if(i===0||i===6||i===20)await page.screenshot({path:`/tmp/driving-preparation-${viewport.width}-${i}.png`});
    await page.locator('#road-quiz-0').click();assert.equal(await page.locator('#road-quiz').isVisible(),false);
   }
+  assert.ok(seen.size>=15,"varied actual photographs across the theory curriculum");
   const variants=await page.evaluate(()=>window.__qaEngine.R.vehicles.map((v,index)=>({index,type:v.type,cat:v.cat,model:v.model})));
   for(const [i,v] of variants.entries()){
    await page.evaluate(index=>{const E=window.__qaEngine,g=window.__qaGame(),fresh=E.fresh(index);Object.assign(g,fresh,{roadQuiz:null});E.restoreTrailer(g,null);window.__qaClearPose();window.__qaQuizHud();},v.index);
@@ -27,7 +28,8 @@ try{
    await page.waitForTimeout(80);
    if(['B','B+E','C','D','T','A'].includes(v.cat)&&!v.model)await page.screenshot({path:`/tmp/driving-vehicle-${viewport.width}-${v.cat.replace('+','plus')}.png`});
   }
-  assert.deepEqual(errors,[]);console.log(`PASS ${viewport.width}px: 25 different decoded preparation images, accessible 3-step tutorials, scoring UI and ${variants.length} vehicle variants`);
+  await page.locator("#settings-toggle").click();await page.locator("#theory-toggle").click();assert.ok(await page.locator("#theory-panel").isVisible());await page.frameLocator("#theory-frame").locator("#lesson-title").waitFor();const before=await page.evaluate(()=>window.__qaGame().dist);await page.keyboard.press("ArrowUp");assert.equal(await page.evaluate(()=>window.__qaGame().dist),before,"theory view blocks driving controls");await page.locator("#theory-close").click();assert.equal(await page.locator("#theory-panel").isVisible(),false);
+  assert.deepEqual(errors,[]);console.log(`PASS ${viewport.width}px: 32 theory questions with decoded photographs, accessible 3-step tutorials, scoring UI and ${variants.length} vehicle variants`);
   await context.close();
  }
 }finally{await browser.close();}

@@ -19,8 +19,8 @@ for(const [index,v] of E.R.vehicles.entries()){
  }
  assert.ok(E.offerRoadQuiz(g,'start',()=>.3));assert.ok(g.roadQuizSeen.includes(0)&&g.roadQuizSeen.includes(1)&&g.roadQuizSeen.includes(2),'preparation cycle preserves unrelated red-light history');
 }
-assert.equal(E.preparationLessons.length,25);assert.equal(new Set(E.preparationLessons.map(l=>l.art)).size,25);assert.equal(new Set(E.preparationLessons.map(l=>l.row[0])).size,25);
+assert.equal(E.preparationLessons.length,32);assert.equal(new Set(E.preparationLessons.map(l=>l.art)).size,32);assert.equal(new Set(E.preparationLessons.map(l=>l.row[0])).size,32);
 const legacy=E.fresh();E.restoreRoadQuiz(legacy,{roadQuiz:{kind:'start',id:0,order:[0,1,2]}});assert.equal(legacy.roadQuiz,undefined,'obsolete generic start questions are replaced on next start');
 for(const r of E.roads){const all=E.roadSurfaceDetails(r);for(const d of all){assert.ok(Number.isFinite(d.x)&&Number.isFinite(d.y)&&d.d>=14&&d.d<=r.len-14);assert.ok(Math.abs(d.lateral)+(d.kind==='manhole'?.46:.2)<=r.width/2+.001);assert.ok(!r.motorway&&!r.ramp&&!r.feature.roundabout);details++;}}
 assert.ok(details>1000);assert.equal(E.roadSurfaceDetails(E.roads.find(r=>r.motorway)).length,0);
-console.log('PASS appearance support:',JSON.stringify({lightStates:lights,categoryPreparationQuestions:questions,uniqueLessons:25,roadDetails:details}));
+console.log('PASS appearance support:',JSON.stringify({lightStates:lights,categoryPreparationQuestions:questions,uniqueLessons:32,roadDetails:details}));
