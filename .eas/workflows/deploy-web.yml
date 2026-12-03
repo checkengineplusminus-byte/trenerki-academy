@@ -30,6 +30,8 @@ jobs:
           run: node scripts/audit-course-cover-assets.mjs
         - name: Verify complete catalogue progress beyond API pagination
           run: node --test scripts/test-course-progress.mjs
+        - name: Verify unfinished answers and required stage checkpoints after lesson updates
+          run: node --test scripts/test-lesson-revisions.mjs
         - name: Verify exam never accepts obsolete lesson completions
           run: node --test scripts/test-exam-readiness.mjs
         - name: Verify all 30 CAD exercises and their geometric and action criteria

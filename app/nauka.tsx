@@ -24,6 +24,9 @@ import CourseStudyPlan,{type StudyProject} from '../src/CourseStudyPlan';
 import ConceptAtlas from '../src/ConceptAtlas';
 import EcoAtlas from '../src/EcoAtlas';
 import FinalExam from '../src/FinalExam';
+import LessonPhotographs from '../src/LessonPhotographs';
+import LessonProcessClip,{type ProcessClip} from '../src/LessonProcessClip';
+import {isCurrentLessonAttempt} from '../src/learning/lesson-attempts';
 import LessonIllustratedSections,{type LearningSection,type LessonVisual} from '../src/LessonIllustratedSections';
 import PastryHomework from '../src/PastryHomework';
 import NorwegianWordBridge,{type NorwegianBridgeData} from '../src/NorwegianWordBridge';
@@ -41,7 +44,7 @@ import CampaignWorkshop,{hasCampaignLab} from '../src/CampaignWorkshop';
 import {isLogisticsCourse,LogisticsAtlas,LogisticsWorkshop} from '../src/LogisticsWorkshop';
 type Lesson={
  lesson_no:number,title_pl:string,updated_at?:string,
- material:{experiment?:Experiment,section?:number,stage_name?:string,lesson_kind?:string,study_project?:StudyProject,practice?:{diagram?:string[],visual?:LessonVisual},raw?:string[],curiosity?:string,sections?:LearningSection[],illustration?:string,construction?:ConstructionMaterial,learning?:LearningCase,shortcuts?:KeyboardShortcut[],quickTips?:string[],exercise?:string,homework?:{title?:string,instructions:string,self_check?:string,review_status?:string},anielka?:{mission?:string,starter?:string,rubric?:string[],pitfalls?:string[]},lesson_tips?:string[],language_bridge?:NorwegianBridgeData,redteam_quiz?:RedTeamQuiz,editorial_status?:string}
+ material:{process_clip?:ProcessClip,photos_count?:number,experiment?:Experiment,section?:number,stage_name?:string,stage_count?:number,lesson_kind?:string,study_project?:StudyProject,practice?:{diagram?:string[],visual?:LessonVisual},raw?:string[],curiosity?:string,sections?:LearningSection[],illustration?:string,construction?:ConstructionMaterial,learning?:LearningCase,shortcuts?:KeyboardShortcut[],quickTips?:string[],exercise?:string,homework?:{title?:string,instructions:string,self_check?:string,review_status?:string},anielka?:{mission?:string,starter?:string,rubric?:string[],pitfalls?:string[]},lesson_tips?:string[],language_bridge?:NorwegianBridgeData,redteam_quiz?:RedTeamQuiz,editorial_status?:string}
 };
 type NoteState=Record<string,string>;
 type AttemptMode='case'|'construction'|'keyboard'|'carpentry'|'stage';
@@ -52,7 +55,7 @@ export default function Learning(){
  const {course,lesson:lessonParam,review:reviewParam}=useLocalSearchParams<{course?:string;lesson?:string;review?:string}>(),slug=typeof course==='string'?course:'',router=useRouter();
  const {width:screenWidth}=useWindowDimensions(),mobile=screenWidth<640;
  const desktop=Platform.OS==='web'&&screenWidth>=1024;
- const scrollRef=React.useRef<React.ComponentRef<typeof ScrollView>>(null),exerciseYRef=React.useRef(0),carpentryYRef=React.useRef(0),workshopYRef=React.useRef(0),coachYRef=React.useRef(0);
+ const scrollRef=React.useRef<React.ComponentRef<typeof ScrollView>>(null),exerciseYRef=React.useRef(0),stageYRef=React.useRef(0),carpentryYRef=React.useRef(0),workshopYRef=React.useRef(0),coachYRef=React.useRef(0);
  const pendingWorkshopRef=React.useRef(false);
  const pendingExcelHomeworkRef=React.useRef(false);
  function scrollToTop(){
@@ -69,7 +72,12 @@ export default function Learning(){
  }
  function returnToExercise(){
   setMsg(requirementMessage);
-  const y=Math.max(0,exerciseYRef.current-24);
+  const stagePending=missingRequirements[0]?.key==='stage';
+  if(stagePending&&Platform.OS==='web'){
+   const stage=document.querySelector('[data-testid="course-stage-checkpoint"], [data-testid="ai-stage-checkpoint"]');
+   if(stage){stage.scrollIntoView({block:'start'});return;}
+  }
+  const y=Math.max(0,(stagePending?stageYRef.current:exerciseYRef.current)-24);
   scrollRef.current?.scrollTo({y,animated:true});
   if(Platform.OS==='web'&&typeof window!=='undefined'&&y===0)window.scrollTo(0,0);
  }
@@ -162,7 +170,7 @@ export default function Learning(){
     supabase.from('ta_drafts').select('last_module,notes,updated_at').eq('user_id',u.id).eq('course_slug',slug).maybeSingle(),
     supabase.from('ta_learning_progress').select('lesson_no').eq('user_id',u.id).eq('course_slug',slug),
     supabase.from('ta_courses').select('title_pl,description_pl').eq('slug',slug).maybeSingle(),
-    supabase.from('ta_learning_attempts').select('lesson_no,mode,correct').eq('user_id',u.id).eq('course_slug',slug)
+    supabase.from('ta_learning_attempts').select('lesson_no,mode,correct,created_at').eq('user_id',u.id).eq('course_slug',slug)
    ]);
    if(lessons.error||draft.error||progress.error||details.error||attempts.error)throw lessons.error||draft.error||progress.error||details.error||attempts.error;
    const all=(lessons.data||[]) as Lesson[],completed=(progress.data||[]).map(v=>v.lesson_no);
@@ -176,11 +184,12 @@ export default function Learning(){
     setUserId(u.id);setItems(all);setDone(completed);setCourseInfo({slug,title:details.data?.title_pl||slug,description:details.data?.description_pl||''});
     const passed:Record<number,Checks>={};
     const perLesson:Record<string,{correct:number,incorrect:number}>={};
+    const lessonsByNumber=new Map(all.map(item=>[item.lesson_no,item]));
     for(const attempt of attempts.data||[]){
      const k=String(attempt.lesson_no);if(!perLesson[k])perLesson[k]={correct:0,incorrect:0};
      if(attempt.correct){
       perLesson[k].correct++;
-      if(['case','construction','keyboard','carpentry','stage'].includes(attempt.mode)){
+      if(isCurrentLessonAttempt(attempt,lessonsByNumber.get(attempt.lesson_no))&&['case','construction','keyboard','carpentry','stage'].includes(attempt.mode)){
        const mode=attempt.mode as AttemptMode;
        passed[attempt.lesson_no]={...passed[attempt.lesson_no],[mode]:true};
       }
@@ -232,6 +241,7 @@ export default function Learning(){
     if(refreshed.error||!refreshed.data)throw new Error('Nie udało się wczytać nowej wersji pytania.');
     const current=refreshed.data as Lesson;
     setItems(list=>list.map(item=>item===lesson?current:item));
+    setChecks(currentChecks=>({...currentChecks,[module]:{}}));
     setRefreshedQuestion(current);
     return false;
    }
@@ -273,7 +283,7 @@ export default function Learning(){
  const passed=checks[module]||{};
  const objective=lesson?.material?.construction?'construction':lesson?.material?.learning?'case':undefined;
  const carpentry=slug==='ciesla-przygotowanie-czeladnicze'&&hasCarpentryLab(module);
- const stageRequired=slug==='ai-bez-tajemnic'&&lesson?.material?.lesson_kind==='stage_checkpoint';
+ const stageRequired=lesson?.material?.lesson_kind==='stage_checkpoint';
  const passedCount=(objective&&passed[objective]?1:0)+(lesson?.material?.shortcuts?.length&&passed.keyboard?1:0)+(carpentry&&passed.carpentry?1:0);
  const requirements=[
   ...(objective?[{key:objective,label:objective==='construction'?'Zadanie z rysunku lub obliczeń':'Pytanie do przeczytanej lekcji',passed:!!passed[objective]}]:[]),
@@ -303,13 +313,32 @@ export default function Learning(){
   try{
    if(!done.includes(module)){
     // Server verifies objective attempts and chronological ordering.
-    const {data:result,error:pe}=await supabase.functions.invoke<{ok?:boolean;completed?:boolean;error?:string}>('ta-lesson-guide',{
-      body:{action:'complete',course_slug:slug,lesson_no:module,require_carpentry:carpentry}
+    const {data:result,error:pe}=await supabase.functions.invoke<{ok?:boolean;completed?:boolean;stale?:boolean;error?:string}>('ta-lesson-guide',{
+      body:{action:'complete',course_slug:slug,lesson_no:module,lesson_revision:lesson.updated_at,require_carpentry:carpentry}
     });
     if(noteStore.current!==notebook)return;
+    let completionCode=result?.error;
+    if(pe?.context?.json){
+      try{completionCode=(await pe.context.json()).error;}catch{}
+    }
+    if(completionCode==='exercise_required'){
+      setReload(value=>value+1);
+      return;
+    }
+    if(result?.stale){
+      const refreshed=await supabase.from('ta_lessons').select('lesson_no,title_pl,material,updated_at')
+       .eq('course_slug',slug).eq('lesson_no',module).single();
+      if(noteStore.current!==notebook)return;
+      if(refreshed.error||!refreshed.data)throw new Error('Nie udało się wczytać bieżącej wersji zadania. Spróbuj ponownie.');
+      const current=refreshed.data as Lesson;
+      setItems(list=>list.map(item=>item.lesson_no===module?current:item));
+      setChecks(currentChecks=>({...currentChecks,[module]:{}}));
+      setRefreshedQuestion(current);
+      setMsg('Przeczytaj aktualne zadanie i potwierdź odpowiedź. Zapisane notatki pozostają dostępne.');
+      return;
+    }
     if(pe||!result?.completed){
-      const msg=result?.error==='exercise_required'?'Zalicz wymagane zadanie, a potem spróbuj ponownie.':
-       result?.error==='previous_lessons_required'?'Najpierw ukończ poprzednie lekcje.':
+      const msg=completionCode==='previous_lessons_required'?'Najpierw ukończ poprzednie lekcje.':
        'Nie udało się potwierdzić zaliczenia na serwerze. Spróbuj ponownie.';
       throw new Error(msg);
     }
@@ -485,11 +514,11 @@ export default function Learning(){
    {index>=0&&index<=2&&hasSoftwareMenuLab(slug)&&<SoftwareMenuLab slug={slug}/>}
     {hasCampaignLab(slug)&&index>=0&&[0,2,4,5,7,10,11].includes(index)&&<CampaignWorkshop slug={slug} lessonNo={module}/>}
    {slug!=='ciesla-przygotowanie-czeladnicze'&&(index===0||(items.length===30&&index%10===0))&&(slug==='jestem-eko'?<EcoAtlas/>:isLogisticsCourse(slug)?<LogisticsAtlas slug={slug}/>:hasSoftwareOrientation(slug)?null:<ConceptAtlas slug={slug}/>)}
-   {(items.length===30||slug==='ciesla-przygotowanie-czeladnicze')&&<View style={{borderLeftWidth:4,borderColor:index<10?'#D9B76D':index<20?'#B68A36':'#14263B',paddingHorizontal:13,paddingVertical:9,backgroundColor:'#EFF3F8',marginBottom:12}}>
+   {!lesson.material.stage_count&&(items.length===30||slug==='ciesla-przygotowanie-czeladnicze')&&<View style={{borderLeftWidth:4,borderColor:index<10?'#D9B76D':index<20?'#B68A36':'#14263B',paddingHorizontal:13,paddingVertical:9,backgroundColor:'#EFF3F8',marginBottom:12}}>
      <Text style={{fontWeight:'900',color:ink}}>{slug==='ciesla-przygotowanie-czeladnicze'?(index<10?'I · TECHNOLOGIA':index<20?'II · MASZYNOZNAWSTWO':index<30?'III · MATERIAŁOZNAWSTWO':index<42?'IV · TECHNOLOGIE':index<50?'V · DETALE':index<56?'VI · WARSZTAT':'VII · EGZAMIN PISEMNY'):(index<10?'DZIAŁ I · PODSTAWY — OD ZERA':index<20?'DZIAŁ II · PRAKTYKA':'DZIAŁ III · ZAAWANSOWANE')}</Text>
    </View>}
    <Text style={{color:'#53677D',fontWeight:'700'}}>Lekcja {index+1} z {items.length}{!reviewMode&&progress<100&&done.includes(module)?' · Zaliczone ćwiczenia ✓':''}</Text>
-   {slug==='ai-bez-tajemnic'&&<Text testID="ai-course-stage" style={{color:'#49647A',fontSize:13,fontWeight:'900',marginBottom:6}}>ETAP {lesson.material.section||Math.floor(module/4)+1}/8 · {lesson.material.stage_name||'Pracownia umiejętności'}</Text>}
+   {(slug==='ai-bez-tajemnic'||!!lesson.material.stage_count)&&<Text testID={slug==='ai-bez-tajemnic'?'ai-course-stage':'course-stage'} style={{color:'#49647A',fontSize:13,fontWeight:'900',marginBottom:6}}>ETAP {lesson.material.section||Math.floor(module/4)+1}/{lesson.material.stage_count||8} · {lesson.material.stage_name||'Pracownia umiejętności'}</Text>}
    <Text testID="lesson-heading" accessibilityRole="header" style={{color:ink,fontSize:mobile?23:26,fontWeight:'900',marginTop:10,marginBottom:12,lineHeight:mobile?30:33}}>{lesson.title_pl}</Text>
    {slug==='ai-bez-tajemnic'&&<Pressable testID="anielka-top-cta" accessibilityRole="button" onPress={focusAnielka}
     style={{padding:15,backgroundColor:'#EFF3F8',borderRadius:13,borderWidth:1,borderColor:'#D8E2EB',marginBottom:14,minHeight:51}}>
@@ -525,13 +554,17 @@ export default function Learning(){
      sections={lesson.material?.sections} illustration={lesson.material?.illustration}
      diagram={lesson.material.practice?.diagram} visual={lesson.material.practice?.visual}
     />}
+   {!!lesson.material?.photos_count&&<LessonPhotographs key={'photos-'+slug+'-'+module} course={slug} lesson={module}/>}
+   {!!lesson.material.process_clip&&<LessonProcessClip key={slug+'-'+module+'-'+lesson.material.process_clip.sha256} course={slug} lesson={module} clip={lesson.material.process_clip}/>}
    {refreshedQuestion===lesson&&<Text accessibilityLiveRegion="polite" testID="lesson-revision-notice" style={{color:ink,fontWeight:'700',lineHeight:22,marginVertical:10}}>
     W trakcie nauki zaktualizowano treść lekcji. Wyświetlamy jej nową wersję. Przeczytaj pytanie i wybierz odpowiedź ponownie.
    </Text>}
    {slug!=='ksiegowosc-od-podstaw'&&!!lesson.material?.redteam_quiz&&
+    <View onLayout={event=>{stageYRef.current=event.nativeEvent.layout.y}}>
     <AdversarialLessonTest key={'redteam-'+slug+'-'+module+'-'+(lesson.updated_at??'')} courseSlug={slug} lessonNo={module}
      test={lesson.material.redteam_quiz} required={stageRequired} alreadyVerified={!!passed.stage}
-     onAttempt={stageRequired?(answerIndex,correct)=>recordAttempt('stage',answerIndex,correct):undefined}/>}
+     onAttempt={stageRequired?(answerIndex,correct)=>recordAttempt('stage',answerIndex,correct):undefined}/>
+    </View>}
    <CourseNoteStatus state={noteStatus} lesson={module} onResolve={remote=>noteStore.current?.resolve(module,remote)}/>
    {slug!=='ksiegowosc-od-podstaw'&&slug!=='norweski-na-budowie'&&slug!=='lepszy-cukiernik'&&!!lesson.material?.homework?.instructions&&
     <CourseLessonExtras
@@ -633,7 +666,7 @@ export default function Learning(){
     onPress={()=>{if(canFinish)void finishLesson();else if(carpentry&&(!objective||passed[objective])&&!passed.carpentry)openCarpentry();else returnToExercise()}}
     style={{backgroundColor:canFinish?ink:'#E4EAF1',paddingVertical:19,paddingHorizontal:15,borderRadius:15,marginTop:14,opacity:saving?0.6:1}}>
     <Text style={{color:canFinish?'white':ink,fontWeight:'900',textAlign:'center',fontSize:17,lineHeight:25}}>
-     {saving?'Zapisuję…':!canFinish?(carpentry?'Zaliczone '+passedCount+'/2 · dokończ zadanie ↑':'↑ Pozostało zadań: '+missingRequirements.length):next!==undefined?'Dalej · lekcja '+(index+2)+' →':reviewMode?'Zakończ powtórkę →':'Przejdź do egzaminu →'}
+     {saving?'Zapisuję…':!canFinish?(carpentry?'Zaliczone '+passedCount+'/2 · dokończ zadanie ↑':missingRequirements[0]?.key==='stage'?'Otwórz sprawdzian etapu ↑':'↑ Pozostało zadań: '+missingRequirements.length):next!==undefined?'Dalej · lekcja '+(index+2)+' →':reviewMode?'Zakończ powtórkę →':'Przejdź do egzaminu →'}
     </Text>
     {canFinish&&next!==undefined&&<Text style={{color:'#E4EAF1',textAlign:'center',fontSize:12,marginTop:4}} numberOfLines={1}>{items[index+1]?.title_pl}</Text>}
    </Pressable>

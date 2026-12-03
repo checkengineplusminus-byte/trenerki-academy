@@ -155,8 +155,8 @@ Deno.serve(async(req:Request)=>{
     return respond({error:'exercise_not_configured'},422);
    correct=selected===answer;
   }else if(mode==='stage'){
-   // AI Academy milestones require a second, independently validated checkpoint.
-   if(slug!=='ai-bez-tajemnic'||material.lesson_kind!=='stage_checkpoint')return respond({error:'exercise_not_configured'},422);
+   // Only a checkpoint explicitly authored into this course may be assessed.
+   if(material.lesson_kind!=='stage_checkpoint')return respond({error:'exercise_not_configured'},422);
    const quiz=material.redteam_quiz||{}, options=quiz.options||[], answer=Number(quiz.correct);
    if(!Array.isArray(options)||options.length!==4||selected>=options.length||
       !Number.isInteger(answer)||answer<0||answer>=4||!options.every((v:any)=>typeof v==='string'&&v.length>6))
@@ -200,6 +200,8 @@ Deno.serve(async(req:Request)=>{
  }
  if(action==='complete'){
   if(alreadyDone)return respond({ok:true,completed:true,next:lessons.find(l=>l.lesson_no>no)?.lesson_no??null});
+  if(typeof payload.lesson_revision==='string'&&payload.lesson_revision!==lesson.updated_at)
+   return respond({ok:false,stale:true});
   // Conversation is voluntary support, never a prerequisite for lesson completion.
   // Completion still requires prior lessons and correct, server-validated practice.
   const mat=lesson.material||{};
@@ -207,13 +209,13 @@ Deno.serve(async(req:Request)=>{
   if(mat.construction)required.push('construction');
   else if(mat.learning)required.push('case');
   if(Array.isArray(mat.shortcuts)&&mat.shortcuts.length)required.push('keyboard');
-  if(slug==='ai-bez-tajemnic'&&mat.lesson_kind==='stage_checkpoint')required.push('stage');
+  if(mat.lesson_kind==='stage_checkpoint')required.push('stage');
   // The server, not a client flag, enforces the second checkpoint for carpentry calculation lessons.
   // Historical completed lessons remain completed via the existing alreadyDone check above.
   if(slug==='ciesla-przygotowanie-czeladnicze'&&[1,8,18,23,56,58].includes(no))required.push('carpentry');
   for(const mode of required){
    const {data:passed,error:e}=await db.from('ta_learning_attempts').select('id').eq('user_id',user.id).eq('course_slug',slug)
-    .eq('lesson_no',no).eq('mode',mode).eq('correct',true).limit(1);
+    .eq('lesson_no',no).eq('mode',mode).eq('correct',true).gte('created_at',lesson.updated_at).limit(1);
    if(e)return respond({error:'database_unavailable'},503);
    if(!passed?.length)return respond({error:'exercise_required',mode},409);
   }
