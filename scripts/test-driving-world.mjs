@@ -985,8 +985,9 @@ console.log("PASS: connected bend oncoming traffic, conservative sight margin, b
  const q=E.fresh(B),r=E.locate(q.x,q.y,q.a).r,n={id:"wreck-test",road:r.id,dir:1,d:Math.min(r.len-10,30),kind:"car",v:12,color:"#888888"};
  q.traffic=[n];assert.ok(E.startAccident(q,{x:q.x,y:q.y,a:q.a},()=>0,n));assert.ok(n.crashed&&n.v===0);
  for(let i=0;i<3;i++){assert.ok(E.answerAccident(q,q.accident.orders[i].indexOf(0)));assert.ok(E.nextAccidentQuestion(q));}
- E.tickAccident(q,2);assert.ok(q.traffic.includes(n)&&E.accidentVehicles(q).some(o=>o.n.kind==="tow"));
- E.tickAccident(q,1);assert.ok(!q.traffic.includes(n)&&q.accident.wreck.loaded&&E.accidentVehicles(q).some(o=>o.n.towed));
+ E.tickAccident(q,2);assert.ok(!q.traffic.includes(n)&&E.accidentVehicles(q).some(o=>o.n.kind==="tow"));
+ const before=E.accidentVehicles(q).find(o=>o.n.id===n.id);assert.ok(before&&!before.n.towed);
+ E.tickAccident(q,1);const after=E.accidentVehicles(q).find(o=>o.n.id===n.id);assert.ok(after&&!after.n.towed&&!q.accident.wreck.loaded);assert.ok(Math.hypot(after.p.x-before.p.x,after.p.y-before.p.y)<.01,"wreck stays in place while the truck arrives");
 }
 // Progressive steering: short press, held turn, speed sensitivity and centring.
 {
@@ -2005,9 +2006,9 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
  E.restoreParkedDamage(reload,reload);
  assert.ok(E.accidentVehicles(reload).some(o=>o.n.id===p.id&&o.n.crashed));
  for(let i=0;i<3;i++){assert.ok(E.answerAccident(reload,reload.accident.orders[i].indexOf(0)));assert.ok(E.nextAccidentQuestion(reload));}
- E.tickAccident(reload,2.4);assert.ok(E.parkedNear(p.x,p.y,2,reload).some(n=>n.id===p.id));assert.ok(!reload.accident.wreck.loaded);
- E.tickAccident(reload,.1);assert.ok(reload.accident.wreck.loaded);assert.ok(!E.parkedNear(p.x,p.y,2,reload).some(n=>n.id===p.id));assert.ok(!E.parkedCollision(reload));
- assert.ok(E.accidentVehicles(reload).some(o=>o.n.towed));assert.ok(!E.accidentVehicles(reload).some(o=>o.n.id===p.id));
+ E.tickAccident(reload,2.4);assert.ok(!reload.accident.wreck.loaded);assert.ok(E.recoveryControls(reload,p.id));
+ E.tickAccident(reload,.1);assert.ok(!reload.accident.wreck.loaded);assert.ok(!E.parkedNear(p.x,p.y,2,reload).some(n=>n.id===p.id));assert.ok(E.accidentVehicles(reload).some(o=>o.n.id===p.id&&!o.n.towed),"parked wreck remains visible in recovery custody");
+ assert.ok(E.accidentVehicles(reload).some(o=>o.n.id===p.id&&!o.n.towed),"wreck identity remains visible until actual loading completes");
  const post=E.fresh(B);Object.assign(post,JSON.parse(JSON.stringify(reload)));post.traffic=[];E.restoreParkedDamage(post,{removedParked:[p.id,p.id,"invalid",null]});
  assert.equal(post.removedParked.length,1);assert.ok(!E.parkedNear(p.x,p.y,2,post).some(n=>n.id===p.id));
  E.tickAccident(post,5);assert.ok(!post.accident&&!post.done);assert.ok(!E.parkedNear(p.x,p.y,2,post).some(n=>n.id===p.id));
@@ -2621,8 +2622,9 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  g.traffic=[n];for(let i=0;i<19;i++)E.advanceWorld(g,.25);
  assert.ok(g.traffic.includes(n));E.advanceWorld(g,.25);
  assert.ok(!g.traffic.includes(n));assert.ok(E.npcRecoveryVehicles(g).some(v=>v.n.kind==="tow"));assert.equal(g.fuel,50);assert.equal(g.dist,0);
- assert.ok(E.npcRecoveryVehicles(g).every(v=>Math.abs(E.projection(r,v.p.x,v.p.y).side)>r.width/2));
- console.log("PASS: autonomous wreck removed exactly after 5s, visual tow on roadside, no player penalty.");
+ assert.ok(E.npcRecoveryVehicles(g).filter(v=>v.n.kind==="tow").every(v=>Math.abs(E.projection(r,v.p.x,v.p.y).side)>r.width/2));
+ assert.ok(E.npcRecoveryVehicles(g).some(v=>v.n.id===n.id&&!v.n.towed),"wreck stays on the road until winched");
+ console.log("PASS: persistent autonomous wreck custody after 5s, approaching roadside tow, no player penalty.");
 }
 
 // Exercise the real overview event handlers in both pointer and native-touch
@@ -2713,7 +2715,8 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  g.traffic=[n,other];assert.ok(E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>0,n));
  for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(0));E.nextAccidentQuestion(g);}
  let shown=0;
- for(let i=0;i<=90;i++){g.accident.elapsed=i/10;if(i>=50)g.accident.wreck.loaded=true;
+ E.accidentVehicles(g);
+ for(let i=0;i<=90;i++){g.accident.recovery.elapsed=i/10;
   for(const item of E.accidentVehicles(g).filter(o=>o.n.kind==="tow")){
    shown++;const road=E.roads[g.accident.towPlan.road],p=E.projection(road,item.p.x,item.p.y);
    assert.ok(Math.abs(p.side)>=road.width/2+1.2);

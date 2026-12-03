@@ -16,6 +16,7 @@ on:
       - 'scripts/test-driving-close-view.mjs'
       - 'scripts/test-driving-road-*.mjs'
       - 'scripts/test-driving-properties*.mjs'
+      - 'scripts/test-driving-living-details*.mjs'
       - 'scripts/test-driving-trailer*.mjs'
       - 'scripts/test-driving-detour-traffic.mjs'
       - 'scripts/test-driving-junction-clearance.mjs'
@@ -52,6 +53,7 @@ jobs:
           node scripts/test-driving-detour-traffic.mjs
           node scripts/test-driving-trailers.mjs
           node scripts/test-driving-properties.mjs
+          node scripts/test-driving-living-details.mjs
           node scripts/test-driving-road-quality.mjs
           node scripts/test-driving-work-traffic.mjs
           node scripts/test-driving-traffic-survey.mjs
@@ -66,6 +68,7 @@ jobs:
           node scripts/test-driving-close-view.mjs
           node scripts/test-driving-road-scenery-browser.mjs
           node scripts/test-driving-properties-browser.mjs
+          node scripts/test-driving-living-details-browser.mjs
           node scripts/test-driving-trailer-browser.mjs
           node scripts/test-driving-visual-preparation-browser.mjs
           node scripts/test-driving-theory-browser.mjs
