@@ -44,6 +44,13 @@ for(let i=0;i<64;i++){
  const restored=E.fresh();Object.assign(restored,{x:g.x,y:g.y,a:g.a,worldT:g.worldT});E.restoreRecoveryState(restored,JSON.parse(JSON.stringify(g)));
  assert.equal(restored.npcRecovery.length,1);const resumed=E.recoveryWreckPose(restored.npcRecovery[0]);assert.ok(Math.hypot(resumed.x-last.x,resumed.y-last.y)<.001,'reload preserves the loaded car position');report.restore++;
 }
+// Two crashes must not send recovery trucks through each other.
+{
+ const r=roads[0],g=E.fresh();Object.assign(g,E.lane(r,1,70),{a:r.a,worldT:0});g.traffic=[];g.npcRecovery=[];
+ for(const [i,u] of [200,212].entries()){const p=E.lane(r,1,u),scene=E.createRecovery(g,{...p,id:'multi-wreck-'+i,road:r.id,dir:1,a:r.a,kind:'car',length:4.5,width:1.85});assert.ok(scene.plan);g.npcRecovery.push(scene);}
+ for(let i=0;i<900;i++){g.worldT+=.05;for(const scene of g.npcRecovery)E.recoveryTick(g,scene,.05);const trucks=g.npcRecovery.map(s=>({...E.recoveryTruckPose(s),length:8,width:2.4}));assert.ok(!E.npcContact(trucks[0],trucks[1]),'recovery trucks cannot overlap');}
+ assert.ok(g.npcRecovery.some(s=>s.elapsed>=17),'at least one recovery completes while the other yields');
+}
 // A new obstacle blocks loading; moving it away resumes the same scene.
 {
  const r=roads[0],g=E.fresh(),p=E.lane(r,1,200),scene=E.createRecovery(g,{...p,id:'blocked-load',road:r.id,dir:1,a:r.a,kind:'car',length:4.5,width:1.85});

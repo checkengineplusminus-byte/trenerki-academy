@@ -3764,7 +3764,7 @@ function worldEngine(options={}){
  function recoveryPoseClear(g,p,scene,truck=false){
   const w=scene.wreck,body={...(!truck?orientedPoint(p.x,p.y,p.a,w.frontExtent-w.length/2,0):p),a:p.a,length:truck?8:w.length,width:truck?2.4:w.width};
   const origin={x:w.x,y:w.y,a:w.a,length:w.length,width:w.width},initial=scene.elapsed<7;
-  const others=[{x:g.x,y:g.y,a:g.a,length:playerLength(g),width:vehicle(g.index).width},...g.traffic.filter(n=>n.id!==w.id).map(n=>({...npcPoint(n),a:npcHeading(n),length:actorLength(n),width:actorWidth(n)})),...parkedNear(p.x,p.y,18,g).filter(n=>n.id!==w.id).map(n=>({...n,length:4.5,width:1.85}))];
+  const others=[...recoveryActors(g).filter(o=>o.id!==w.id&&o.id!=="recovery-truck-"+w.id),{x:g.x,y:g.y,a:g.a,length:playerLength(g),width:vehicle(g.index).width},...g.traffic.filter(n=>n.id!==w.id).map(n=>({...npcPoint(n),a:npcHeading(n),length:actorLength(n),width:actorWidth(n)})),...parkedNear(p.x,p.y,18,g).filter(n=>n.id!==w.id).map(n=>({...n,length:4.5,width:1.85}))];
   if(others.some(o=>npcContact(body,o)&&!(initial&&!truck&&npcContact(origin,o))))return false;
   if(landAt(p.x,p.y)==="water"||railCorridor(p.x,p.y))return false;
   return [-.45,0,.45].every(u=>{const q=orientedPoint(p.x,p.y,p.a,u*body.length,0);return propertySegmentClear(q,q,null,body.width/2+.15);});
@@ -4774,7 +4774,7 @@ function worldEngine(options={}){
  function towShoulderPlan(g,w){
   const nearby=roadsNear(w.x,w.y,95).filter(r=>r.len>=12&&!r.feature.roundabout&&!r.feature.closed);
   const ordered=[...nearby].sort((a,b)=>Number(b.id===w.road)-Number(a.id===w.road)||projection(a,w.x,w.y).dist-projection(b,w.x,w.y).dist);
-  const actors=[{x:g.x,y:g.y,a:g.a,length:playerLength(g),width:vehicle(g.index).width},...g.traffic.filter(n=>n.id!==w.id).map(n=>({...npcPoint(n),a:npcHeading(n),length:actorLength(n),width:actorWidth(n)})),...parkedNear(w.x,w.y,100,g).filter(n=>n.id!==w.id).map(n=>({...n,length:actorLength(n),width:actorWidth(n)}))];
+  const actors=[...recoveryActors(g).filter(o=>o.id!==w.id&&o.id!=="recovery-truck-"+w.id),{x:g.x,y:g.y,a:g.a,length:playerLength(g),width:vehicle(g.index).width},...g.traffic.filter(n=>n.id!==w.id).map(n=>({...npcPoint(n),a:npcHeading(n),length:actorLength(n),width:actorWidth(n)})),...parkedNear(w.x,w.y,100,g).filter(n=>n.id!==w.id).map(n=>({...n,length:actorLength(n),width:actorWidth(n)}))];
   for(const r of ordered.slice(0,18)){
    const pr=projection(r,w.x,w.y);if(pr.dist>80)continue;
    const dir=Number.isInteger(w.dir)&&w.road===r.id?w.dir:Math.cos(w.a-r.a)>=0?1:-1,heading=direct(r,dir).a,at=dir===1?pr.u:r.len-pr.u,margin=5.5;

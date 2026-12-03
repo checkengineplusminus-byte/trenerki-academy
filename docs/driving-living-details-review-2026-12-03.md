@@ -24,7 +24,7 @@ These are selected single-product training vehicles. They do not represent every
 
 ## Validation
 
-- `test-driving-living-details.mjs`: 467 path geometries, 64 ADR encounters, 64 recovery scenes, 40,960 sampled frames, smooth loading/height/departure, a blocked winch route and subsequent resumption, 64 scene reloads, non-ADR negative cases, malformed saved data.
+- `test-driving-living-details.mjs`: 467 path geometries, 64 ADR encounters, 64 recovery scenes, 40,960 sampled frames, smooth loading/height/departure, a blocked winch route and subsequent resumption, simultaneous recovery trucks yielding without overlap, 64 scene reloads, non-ADR negative cases, malformed saved data.
 - `test-driving-living-details-browser.mjs`: 12 desktop/touch-phone views of encounter notices, tanker geometry, woodland path, winching, securing and departure. ADR encounter history also survives the actual game save/reload handlers. Screenshots inspected separately.
 - Full existing world regression, property access, settlements, road/camera/work-zone quality, articulated-vehicle checks and traffic/junction/detour suites retained. Earlier assertions requiring a 2.5-second teleport were replaced by assertions of visible custody at the original crash position; medical-only and collision-clearance assertions remain.
 - All 5,124 residential/farm approaches still pass, including 30,768 movement samples, 64 street turns and 64 forward/reverse approaches. The map survey still covers 19,895 roads, 37,554 directions, 330,438 geometric samples, 414,948 short physics steps and 64 adversarial scenarios.
