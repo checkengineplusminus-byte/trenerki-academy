@@ -72,6 +72,7 @@ const dual=E.fresh(B);dual.v=3;const baseHeading=dual.a;E.step(dual,{gas:true,ri
 {
  const codes=new Set();
  for(const s of E.signs){
+  assert.ok(E.signSiteClear(s),"unsafe sign "+s.code+" on "+s.r.id);
   const a=s.heading;assert.ok(Number.isFinite(a),s.code);
   if(!s.visualOnly){
    assert.ok(Math.abs(E.ang(a-E.direct(s.r,s.dir).a))<1e-8);
@@ -1973,19 +1974,21 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
     else {assert.ok(p.onSidewalk&&!p.reflective);walkChecks++;}
    }
    for(const p of E.cyclePathRidersNear(g,200).filter(p=>p.road===r.id)){
-    const q=E.projection(r,p.x,p.y);
-    assert.ok(p.onCycleTrack&&q.side>r.width/2+f.walkWidth);
-    assert.ok(Math.abs(q.side-f.cycleOffset)<f.cycleWidth/2);
-    if(!p.turning)assert.ok(Math.abs(E.ang(p.a-E.direct(r,p.dir).a))<1e-8);
+    const route=E.cycleRoutes[p.route],track=E.cycleSegmentsNear(p.x,p.y,2).filter(s=>s.route===route.id);
+    assert.ok(p.onCycleTrack&&track.some(s=>E.projection(s,p.x,p.y).dist<1.3));
     const next=E.cyclePathRidersNear({...g,worldT:time+.1},200).find(n=>n.id===p.id);
-    if(next){const moved=Math.hypot(next.x-p.x,next.y-p.y);assert.ok(moved<=p.v*.1+1e-5&&moved>=p.v*.1*.90,JSON.stringify({id:p.id,road:p.road,moved,v:p.v,turning:p.turning,before:p,after:next}));}
+    if(next){
+     const moved=Math.hypot(next.x-p.x,next.y-p.y),along=next.progress-p.progress;
+     assert.ok(along>0&&along<=Math.max(p.v,next.v)*.1+.00001);
+     assert.ok(moved<=along+.00001&&moved>=along*.92);
+    }
     cycleChecks++;
    }
   }
   if(f.cycle){
    assert.ok(f.cycleOffset-f.cycleWidth/2>f.walkOffset+f.walkWidth/2);
    const signs=E.signs.filter(s=>s.r===r&&s.cycleTrack);
-   assert.equal(signs.length,4);assert.ok(signs.every(s=>s.visualOnly));
+   assert.ok(signs.every(s=>s.visualOnly&&E.signSiteClear(s)));
    assert.ok(!E.signsAhead({r,dir:1,u:0},r.len).some(s=>s.code==="C-13"||s.code==="C-13a"));
   }
  }

@@ -13,6 +13,7 @@ on:
       - 'scripts/test-driving-rural*'
       - 'scripts/test-driving-browser.mjs'
       - 'scripts/test-driving-living-city.mjs'
+      - 'scripts/test-driving-driver-feedback.mjs'
       - 'scripts/test-driving-close-view.mjs'
       - 'scripts/test-driving-road-*.mjs'
       - 'scripts/test-driving-properties*.mjs'
@@ -65,6 +66,7 @@ jobs:
           node scripts/test-driving-keyboard-forest-browser.mjs
           node scripts/test-driving-rural-browser.mjs
           node scripts/test-driving-browser.mjs
+          node scripts/test-driving-driver-feedback.mjs
           node scripts/test-driving-close-view.mjs
           node scripts/test-driving-road-scenery-browser.mjs
           node scripts/test-driving-properties-browser.mjs

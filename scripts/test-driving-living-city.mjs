@@ -63,19 +63,46 @@ console.log('PASS lane assistance below 50 km/h in both directions, with immedia
 
 // Local walkers and cyclists keep their identity and move by physical distance
 // at the former end-of-segment disappearance times.
-for(const kind of ['cycle','walk']){
- const road=E.roads.find(r=>r.len>80&&r.len<220&&!E.urbanSplits.has(r.id)&&E.roadsideProfile(r)?.[kind==='cycle'?'cycle':'sidewalk']);
- const fallback=road||E.roads.find(r=>r.len>80&&r.len<220&&(kind==='cycle'?E.roadsideProfile(r)?.cycle:E.roadsideProfile(r)?.walk));
- assert.ok(fallback,'stream fixture');
- const g=E.fresh(B);Object.assign(g,E.lane(fallback,1,fallback.len/2),{worldT:0});
- const query=()=>kind==='cycle'?E.cyclePathRidersNear(g,450):E.walkersNear(g,450),initial=query();assert.ok(initial.length);
- const actor=initial.find(p=>p.road===fallback.id)||initial[0],id=actor.id;let previous=actor;
+{
+ const road=E.roads.find(r=>r.len>80&&r.len<220&&!E.urbanSplits.has(r.id)&&E.roadsideProfile(r)?.sidewalk);
+ const g={...E.lane(road,1,road.len/2),worldT:0},initial=E.walkersNear(g,450);
+ let previous=initial.find(p=>p.road===road.id)||initial[0];assert.ok(previous);
  for(let i=1;i<=6000;i++){
-  g.worldT=i*.1;const next=query().find(p=>p.id===id);assert.ok(next,'visible '+kind+' disappeared: '+id);
-  assert.ok(distance(previous,next)<=next.v*.1+1e-5,'stream teleport: '+id);previous=next;
+  g.worldT=i*.1;const next=E.walkersNear(g,450).find(p=>p.id===previous.id);
+  assert.ok(next&&distance(previous,next)<=next.v*.1+1e-5);previous=next;
  }
 }
-console.log('PASS ten minutes of continuous walkers and cycle-track riders without identity gaps or position jumps');
+let trips=0,samples=0;
+for(const route of E.cycleRoutes){
+ assert.ok(route.length>=1000&&route.segments.every(s=>E.propertySegmentClear(s.A,s.B,null,1.3)));
+ const ends=[route.segments[0],route.segments.at(-1)];
+ for(const [i,end] of ends.entries()){
+  const point=i?end.B:end.A;
+  assert.ok(!E.locate(point.x,point.y,0,1.4));
+  assert.equal(E.signs.filter(s=>s.cycleTrack&&Math.hypot(s.x-point.x,s.y-point.y)<6).length,2);
+ }
+ for(const dir of [1,-1]){
+  const length=route.lanes[dir].at(-1),speed=4.25+route.id%4*.22,duration=length/speed+speed/1.25;
+  const period=duration+37,count=Math.max(2,Math.round(route.length/320));
+  const start=period-route.id*13-(dir<0?.51:.13)*period/count+.001;
+  const startSeg=dir===1?ends[0]:ends[1],begin=dir===1?startSeg.A:startSeg.B;
+  const g={...begin,worldT:start};
+  let previous=E.cyclePathRidersNear(g,5).find(p=>p.route===route.id&&p.dir===dir&&p.progress<.1);
+  assert.ok(previous);const seen=new Set(),id=previous.id;
+  for(let t=.5;t<duration;t+=.5){
+   Object.assign(g,{x:previous.x,y:previous.y,worldT:start+t});
+   const next=E.cyclePathRidersNear(g,6).find(p=>p.id===id);
+   assert.ok(next&&next.progress>previous.progress&&distance(previous,next)<=speed*.5+1e-5);
+   assert.ok(E.cycleSegmentsNear(next.x,next.y,2).some(s=>s.route===route.id&&E.projection(s,next.x,next.y).dist<=1.31));
+   seen.add(next.road);previous=next;samples++;
+  }
+  assert.ok(seen.size>=5&&length-previous.progress<.18);
+  const end=dir===1?ends[1].B:ends[0].A;assert.ok(distance(previous,end)<1);
+  assert.ok(!E.cyclePathRidersNear({...end,worldT:start+duration+1},15).some(p=>p.id===id));
+  trips++;
+ }
+}
+console.log('PASS '+trips+' complete one-way cycle trips, '+samples+' moving samples and continuous pedestrian streams');
 
 // Actual customer departure, legal approach and reverse parking. Save in the
 // middle of the manoeuvre and compare the rebuilt path and body pose.

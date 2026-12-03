@@ -50,7 +50,7 @@ async function scenario(mobile){
    await page.locator('#last-fault').waitFor({state:'hidden',timeout:11500});
    assert.deepEqual(await page.evaluate(()=>window.tones),[]);
    const spoken=await page.evaluate(()=>window.spoken);
-   assert.equal(spoken.length,1);assert.match(spoken[0],/Zjazd z jezdni.*Zwolnij/);
+   assert.deepEqual(spoken,[],'free driving must stay silent even after a penalty');
   }else{
    await page.keyboard.down('ArrowUp');
    await page.waitForFunction(()=>Number(document.querySelector('#speed').textContent)>=5);
@@ -82,6 +82,14 @@ async function scenario(mobile){
   await page.locator('#settings-toggle').click();
   const history=page.locator('#fault-history li').first();
   assert.match(await history.innerText(),mobile?/Zjazd z jezdni · −10 pkt gry\s+Zwolnij/:/km\/h przy limicie 30 km\/h · −\d+ pkt gry\s+Zwolnij/);
+  await page.locator('#settings-close').click();
+  await page.locator('#missions-toggle').click();await page.locator('#mission-start').click();
+  await page.keyboard.down('ArrowUp');
+  await page.waitForFunction(()=>window.spoken.length===1);
+  await page.keyboard.up('ArrowUp');
+  assert.deepEqual(await page.evaluate(()=>window.spoken),[E.missions[0].goal]);
+  await page.waitForTimeout(1500);assert.equal(await page.evaluate(()=>window.spoken.length),1);
+  await page.locator('#settings-toggle').click();
   await page.locator('#sound').click();
   assert.equal(await page.locator('#sound').getAttribute('aria-pressed'),'false');
   assert.equal(await page.locator('#coach-voice').isDisabled(),true);
@@ -90,7 +98,7 @@ async function scenario(mobile){
   assert.equal(await page.locator('#sound').getAttribute('aria-pressed'),'false');
   assert.match(await history.innerText(),/Zwolnij/);
   assert.deepEqual(errors,[]);
-  console.log('PASS '+(mobile?'touch: quiz, off-road fault, tip, speech, history and reload':'keyboard: speeding, 4 s repeat, braking, reduced motion, history and mute'));
+  console.log('PASS '+(mobile?'touch: free drive stays silent after a fault, visual tip, history and reload':'keyboard: speeding, 4 s repeat, braking, reduced motion, history and mute'));
  }finally{await ctx.close();}
 }
 try{await scenario(false);await scenario(true);}finally{await browser.close();}
