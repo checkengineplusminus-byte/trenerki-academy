@@ -26,6 +26,8 @@ jobs:
           run: node --test scripts/test-norway-market.mjs
         - name: Verify that public pages reference the deployed CSS and JS
           run: node scripts/test-navigation-asset-versions.mjs
+        - name: Verify reviewed Polish and Norwegian course photographs
+          run: node scripts/audit-course-cover-assets.mjs
         - name: Verify complete catalogue progress beyond API pagination
           run: node --test scripts/test-course-progress.mjs
         - name: Verify exam never accepts obsolete lesson completions

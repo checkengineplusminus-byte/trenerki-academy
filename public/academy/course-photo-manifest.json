@@ -7,7 +7,13 @@
       "iconBundle": 5,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "3df4c0bd80b48c354ab7077d080f1d2d6f460834ecc3e1ffdb11c19a90100c76"
+      }
     },
     "ciesla-przygotowanie-czeladnicze": {
       "file": "ciesla-przygotowanie-czeladnicze.webp",
@@ -15,7 +21,13 @@
       "iconBundle": 1,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "91d26737c396606710bdd7da699bdea524acaa2058d63d14bf1108a02b8e4873"
+      }
     },
     "brygadzista": {
       "file": "brygadzista.webp",
@@ -23,7 +35,13 @@
       "iconBundle": 1,
       "origin": "generated_inhouse",
       "width": 1200,
-      "height": 675
+      "height": 675,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "2032b1f45412ab82775f11bed29b7f825c98cc9ece2bfdf50ab49d7c9e416e5b"
+      }
     },
     "kierownik-budowy": {
       "file": "kierownik-budowy.webp",
@@ -31,7 +49,13 @@
       "iconBundle": 1,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "f23a83f4bbb4513beedb6b38c0c25e7d264a889eb5598cde58f3a9edf9eb8972"
+      }
     },
     "lepszy-szef": {
       "file": "lepszy-szef.webp",
@@ -39,7 +63,13 @@
       "iconBundle": 1,
       "origin": "generated_inhouse",
       "width": 1200,
-      "height": 675
+      "height": 675,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "fc97855ffe9eb8211270366cfd6c3826727bfa4422c417eb022fba2a7c4ba379"
+      }
     },
     "apartamenty": {
       "file": "apartamenty.webp",
@@ -47,7 +77,13 @@
       "iconBundle": 1,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "2ef383d6e694a9df749ea39c79c69adffe3461e7097221d78ab7f8d9a781ad1d"
+      }
     },
     "gpsr": {
       "file": "gpsr.webp",
@@ -55,7 +91,13 @@
       "iconBundle": 1,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "840b31aaafdff1786b40ca9235d72ce477166c91c20fd545df0a2e2a83534ddc"
+      }
     },
     "bdo": {
       "file": "bdo.webp",
@@ -63,7 +105,13 @@
       "iconBundle": 1,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "0a06175686ffa7ed326f8d359f0e14ade7d52bfafce70d441e366ce1f2594da6"
+      }
     },
     "dostepne-pdf": {
       "file": "dostepne-pdf.webp",
@@ -71,7 +119,13 @@
       "iconBundle": 1,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "9a5c035e4a21c4c0f7b3a39e4a40095d581269b747f579a4d65940ba1528ba66"
+      }
     },
     "kgw": {
       "file": "kgw.webp",
@@ -79,7 +133,13 @@
       "iconBundle": 1,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "7a500fb0d88d8022d9c908f95de20494220a286d41013bd9e91bba33b35f821d"
+      }
     },
     "festyn": {
       "file": "festyn.webp",
@@ -87,7 +147,13 @@
       "iconBundle": 1,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "bf7c21d9b9bc942c1f4b40014836b89442e1cc000718ccd06e80da41f100c355"
+      }
     },
     "petsitter": {
       "file": "petsitter.webp",
@@ -95,7 +161,13 @@
       "iconBundle": 1,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "560316cd00d56f1a4b52ec23fe7e6d11025e1eea2dab02dcc650f8de68fa45a4"
+      }
     },
     "odbiory": {
       "file": "odbiory.webp",
@@ -103,16 +175,27 @@
       "iconBundle": 1,
       "origin": "generated_inhouse",
       "width": 1200,
-      "height": 675
+      "height": 675,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "94a250a3c6691b30c1b8d91c18a546b4ec625c70f4a4bae564bf51cdf04e17e4"
+      }
     },
     "wspolnota": {
       "file": "wspolnota.webp",
-      "alt": "Budynek wspólnoty mieszkaniowej",
+      "alt": "Plany budynku, oferty konserwacji i klucze na stole zarządu wspólnoty.",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "e0ac829f1aac8a2e0de500fe8bdca35b4df724ddbca050b430781eb3307ab307"
+      }
     },
     "pasieka": {
       "file": "pasieka.webp",
@@ -120,25 +203,41 @@
       "iconBundle": 1,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "0caef3d62c5ee3dd7d103ea4b971426789caeecdc10453e80948cbe7fa980560"
+      }
     },
     "koordynator": {
       "file": "koordynator.webp",
-      "alt": "Przybory do sprzątania i lista zadań",
+      "alt": "Wózek z wyposażeniem do sprzątania i lista zadań w korytarzu biurowym.",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "25e1d91392605509d03adc3ee14b765ac40750382814abf3e290974710b458db"
+      }
     },
     "dziennik-kota": {
       "file": "dziennik-kota.webp",
-      "alt": "Kot i kalendarz opieki",
+      "alt": "Kot w wyposażonym boksie hoteliku z półką i kartą opieki.",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "f9eead490600cbb391c1fa514bbb4311cee9f3bcaa6926c0b12e1c11e5e0c680"
+      }
     },
     "opieka-seniorzy": {
       "file": "opieka-seniorzy.webp",
@@ -146,16 +245,27 @@
       "iconBundle": 2,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "5c19fd96b0347c162433f7fd6c7aef7dc55e9357366b8738bb8bb4961b22a893"
+      }
     },
     "wsparcie-adhd": {
       "file": "wsparcie-adhd.webp",
-      "alt": "Lista zadań i kalendarz",
+      "alt": "Plan dnia, karty z zadaniami i minutnik na uporządkowanym biurku.",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "0ae81e7e52567bd1f4f8fd8b4344ea46047a210d595a0f5f0568233bffb1bf45"
+      }
     },
     "poznaj-siebie": {
       "file": "poznaj-siebie.webp",
@@ -163,7 +273,13 @@
       "iconBundle": 2,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "f2efe4781e716b6571e7ae3919002227939e77106d601c0928808592f0740d67"
+      }
     },
     "mocny-charakter": {
       "file": "mocny-charakter.webp",
@@ -171,7 +287,13 @@
       "iconBundle": 2,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "74820f0c47e948ac228b3728b94c186412edf9cffdeee22743ed08e9fd9c5036"
+      }
     },
     "zwiazek-rozmowa": {
       "file": "zwiazek-rozmowa.webp",
@@ -179,7 +301,13 @@
       "iconBundle": 2,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "37a5bcf138b7d47a9c2251f5c203881a291219c257972d51a34c4454bde22beb"
+      }
     },
     "blizej-dziecka": {
       "file": "blizej-dziecka.webp",
@@ -187,16 +315,27 @@
       "iconBundle": 2,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "989c091a5c6e300a1cbe836076de5030732fe669a869b93042aacab2c2ffeade"
+      }
     },
     "rodzice-50-50": {
       "file": "rodzice-50-50.webp",
-      "alt": "Kalendarz opieki naprzemiennej",
+      "alt": "Kalendarz opieki w dwóch kolorach, klucze i szkolny plecak dziecka.",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "1a537b3400c8e581560350e35d9c203bae173cf61e8de7eb91bf07a878d54c74"
+      }
     },
     "zaczynam-od-zera": {
       "file": "zaczynam-od-zera.webp",
@@ -204,7 +343,13 @@
       "iconBundle": 2,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "99eba96d419f607213aac6d57662ceea2e5c350b8d0ab5b28c398fd59746be7b"
+      }
     },
     "obowiazki-domowe": {
       "file": "obowiazki-domowe.webp",
@@ -212,7 +357,13 @@
       "iconBundle": 2,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "5041603747ec97b006aeea6a11134d18ea9237bf42376f367afe7100859cbc58"
+      }
     },
     "lepszy-cukiernik": {
       "file": "lepszy-cukiernik.webp",
@@ -220,7 +371,13 @@
       "iconBundle": 2,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "4c01aafa5a77b726679c42524d63d6584327ebad135e10db18871304fa2bcc83"
+      }
     },
     "lepszy-kucharz": {
       "file": "lepszy-kucharz.webp",
@@ -228,24 +385,41 @@
       "iconBundle": 2,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "1f34f28f75bbcc0dabcc8cae206b774115a86fd70b6251957f939871e96a7008"
+      }
     },
     "nie-lubie-ludzi": {
       "file": "nie-lubie-ludzi.webp",
-      "alt": "Osoba widziana od tyłu przy osobnym stoliku w kawiarni, w oddali inni goście",
+      "alt": "Spokojny stolik w pustej części kawiarni z filiżanką i notesem.",
       "iconBundle": 2,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "10fa4d3d8033ac88ac46077e2739c726ba4bcb96d99b3f606a287dbb290c6f22"
+      }
     },
     "jak-kupic-samochod": {
       "file": "jak-kupic-samochod.webp",
-      "alt": "Samochód i symbol sprawdzania",
+      "alt": "Pomiar grubości lakieru na nadwoziu używanego samochodu.",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "b4ff8f8b2807792fa31e94fa5007707242afbb7ea978542e7a037367040e71fd"
+      }
     },
     "mierz-ponad-sily": {
       "file": "mierz-ponad-sily.webp",
@@ -253,25 +427,41 @@
       "iconBundle": 2,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "b2423389d3926ec1439f49bc4caaf785a54a4906532bfd70b857be5963c3e5d5"
+      }
     },
     "excel-skroty": {
       "file": "excel-skroty.webp",
-      "alt": "Autorska ilustracja arkusza kalkulacyjnego",
+      "alt": "Laptop z arkuszem kosztów i wykresem, kalkulator i dokumenty budżetu.",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "f4d98703e75bbdea28e8f2f77292cbbc90fc719d0eeb11f8ccfc7a0b3b9c6570"
+      }
     },
     "autocad-skroty": {
       "file": "autocad-skroty.webp",
-      "alt": "Cyrkiel i rysunek techniczny",
+      "alt": "Rzut architektoniczny na monitorze, plan papierowy i przyrządy kreślarskie.",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "6b7ede0f6e842f37e725229b46809c1362316a179836c1abd0b4e1eedcba0a4d"
+      }
     },
     "google-ads-promocja": {
       "file": "google-ads-promocja.webp",
@@ -279,7 +469,13 @@
       "iconBundle": 3,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "6d588101797268b6c5717eb8d760bd654257156b99fd1e530042ed103d3b2766"
+      }
     },
     "facebook-ads-promocja": {
       "file": "facebook-ads-promocja.webp",
@@ -287,7 +483,13 @@
       "iconBundle": 3,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "9f85919b6f141047d8ac65f79b046630db3ae906f77d337b99544cedb96fa642"
+      }
     },
     "swiety-mikolaj": {
       "file": "swiety-mikolaj.webp",
@@ -295,32 +497,55 @@
       "iconBundle": 3,
       "origin": "generated_inhouse",
       "width": 1599,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "13ed3e9a7e934c7cd4b4ddb156fe2959c288a835c17e9603aa325530f8b905d3"
+      }
     },
     "lepszy-tata": {
       "file": "lepszy-tata.webp",
-      "alt": "Ojciec i dziecko widziani od tyłu wspólnie naprawiają rower w domowym garażu",
+      "alt": "Dłonie dorosłego i dziecka przy wspólnej naprawie drewnianej zabawki.",
       "iconBundle": 3,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "ef6b41750e2b23c302fa6f413ef7da131756d2604dd961769db61bb75283ab45"
+      }
     },
     "lepsza-mama": {
       "file": "lepsza-mama.webp",
-      "alt": "Mama i dziecko widziane od tyłu wspólnie dekorują domowe ciasteczka",
+      "alt": "Dłonie dorosłego i dziecka odmierzające mąkę do miski.",
       "iconBundle": 3,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "08f8613680f169428c6fb1b7ef043ad1915a17fb963bb6260c4a995a226ac6f9"
+      }
     },
     "word-skroty": {
       "file": "word-skroty.webp",
-      "alt": "Dokument tekstowy",
+      "alt": "Dokument tekstowy na laptopie, wydruk do korekty i ołówek.",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "7d9758fcfe569a906298031e3731a7881d1426f209fb94fe7fdc09cd1002197c"
+      }
     },
     "wyjdz-z-toksycznego-zwiazku": {
       "file": "wyjdz-z-toksycznego-zwiazku.webp",
@@ -328,43 +553,69 @@
       "iconBundle": 3,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "54af057e47bc0f3f5d5f325541757317a9634cde593998393142c8f44e363a4d"
+      }
     },
     "kryzys-po-40-bez-dlugow": {
       "file": "kryzys-po-40-bez-dlugow.webp",
-      "alt": "Portfel i symbol bezpieczeństwa",
+      "alt": "Domowe rachunki, kalkulator i notes do planowania budżetu.",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "b98e468ffae7b9e6134de8d18c0509a15e180afcb3542b89803039715840a76d"
+      }
     },
     "partner-z-uzaleznieniem": {
       "file": "partner-z-uzaleznieniem.webp",
-      "alt": "Symbol wsparcia i bezpieczeństwa",
+      "alt": "Przygotowane miejsce spokojnej rozmowy z notesem i wodą.",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "aed4d8621e787bf3c06fe1be6ad717c9b646f91a9c16f935ca4e81abf5e68609"
+      }
     },
     "nie-marnuj-jedzenia": {
       "file": "nie-marnuj-jedzenia.webp",
-      "alt": "Garnek i liść",
+      "alt": "Porcjowanie warzyw do wielorazowych pojemników w kuchni.",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "c6cf98ff81b368fdcfc984b5e9fc53092bf9d265e697309481c6424405447825"
+      }
     },
     "trawnik-jestem-ogrodnikiem": {
       "file": "trawnik-jestem-ogrodnikiem.webp",
-      "alt": "Kosiarka i liść",
+      "alt": "Próbka darni z korzeniami, łopatka i zestaw do oceny gleby.",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "a5dba672b6793951dc3157c2cd913acec5b538b720768d30bdaf16ed31374ecb"
+      }
     },
     "ekonomia-domowa-bez-dlugow": {
       "file": "ekonomia-domowa-bez-dlugow.webp",
@@ -372,28 +623,52 @@
       "iconBundle": 3,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "aee8e7d87141a01ea18686be2ca1a361adc7d95deb9dea7b8b4a62aeb9b3f43b"
+      }
     },
     "angielski-na-budowie": {
       "file": "angielski-na-budowie.webp",
-      "alt": "Pracownicy budowy omawiają rysunki techniczne przy stole z narzędziami i notatnikiem.",
+      "alt": "Notes z angielsko-polskim słownictwem, plan i wyposażenie budowlane.",
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "5226336d08079ca95c1dad0576da16bc1f5871d18ac1e29bcd2e6555c6a9ac79"
+      }
     },
     "norweski-na-budowie": {
       "file": "norweski-na-budowie.webp",
-      "alt": "Pracownicy w kaskach analizują plany drewnianego budynku na budowie w norweskim krajobrazie.",
+      "alt": "Notes z norwesko-polskim słownictwem, ołówek ciesielski i plan.",
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "4998f991fd24da2a827d92be78ff82900fa79841701068970a5e9f056e9f9f29"
+      }
     },
     "niemiecki-na-budowie": {
       "file": "niemiecki-na-budowie.webp",
-      "alt": "Dwaj pracownicy w kaskach omawiają rysunek techniczny przy budynku z cegły i rusztowaniami.",
+      "alt": "Niemiecko-polskie słownictwo budowlane obok kasku i kątownika.",
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "c35182c956edbedc992c54d0175cc288b6f0ee7bd141f040bd49301ee18568d9"
+      }
     },
     "pomagaj-dziecku-w-lekcjach": {
       "file": "pomagaj-dziecku-w-lekcjach.webp",
@@ -401,25 +676,41 @@
       "iconBundle": 3,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "c91f96bf0d5f91cb9cbac9814104f944799d0417b398d496a2efd19f2b2569bf"
+      }
     },
     "windows-skroty": {
       "file": "windows-skroty.webp",
-      "alt": "Monitor i dokument",
+      "alt": "Pulpit komputera z menedżerem plików i folderami.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "2bec0a640b49d1288d09597be53f943c4ba034aa4eea3f4294752418d3b53de5"
+      }
     },
     "transport-logistyka-praktycznie": {
       "file": "transport-logistyka-praktycznie.webp",
-      "alt": "Samochód dostawczy i trasa",
+      "alt": "Lista dostawy, skaner i palety przy stanowisku wysyłki.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "a07c43becc84f9dc071608dcac343cb9050a5e986ab261a2aa8cf2326c838ee0"
+      }
     },
     "kowal-tradycja": {
       "file": "kowal-tradycja.webp",
@@ -427,16 +718,27 @@
       "iconBundle": 4,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "2547f4f3651335d527435e4d8f9771bff4664232f33e0ebe215fe4e235002db4"
+      }
     },
     "zdun-tradycja": {
       "file": "zdun-tradycja.webp",
-      "alt": "Piec kaflowy",
+      "alt": "Dłonie dopasowujące zielony kafel do pieca.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "29d0d4ab07198400b25e6a2b3fe61f990a7d4773557083d539b48eb9c49bea85"
+      }
     },
     "kolodziej": {
       "file": "kolodziej.webp",
@@ -444,7 +746,13 @@
       "iconBundle": 4,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "d313a628af1d8a51c11ea9f8a52904ef1e7d3e7950b50f6fe82f881063f90330"
+      }
     },
     "bednarz": {
       "file": "bednarz.webp",
@@ -452,7 +760,13 @@
       "iconBundle": 4,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "1b63711e8a06a2a1835f0d5bc5f47dc059b59a63aa3d054b3432a7f44712849a"
+      }
     },
     "woznica": {
       "file": "woznica.webp",
@@ -460,7 +774,13 @@
       "iconBundle": 4,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "f504d63284d5bf545f2cd28cd929b40e1523f98680e79bc8af910ef817e3a6f2"
+      }
     },
     "rymarz": {
       "file": "rymarz.webp",
@@ -468,7 +788,13 @@
       "iconBundle": 4,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "34cd8ee9111dfceb0890e16077beac773ae971cf65ece6e702c8426ed152040c"
+      }
     },
     "garncarz-tradycja": {
       "file": "garncarz-tradycja.webp",
@@ -476,7 +802,13 @@
       "iconBundle": 4,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "c81a80db28b4116486fb10084127303edfe9651d7163f2bd8cb8e182e3b0800b"
+      }
     },
     "plecionkarz": {
       "file": "plecionkarz.webp",
@@ -484,7 +816,13 @@
       "iconBundle": 4,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "8eeebd1983a04d679637778db7db457f45f99b9c603504c3836dc8f7d6812bf7"
+      }
     },
     "powroznik": {
       "file": "powroznik.webp",
@@ -492,7 +830,13 @@
       "iconBundle": 4,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "54c926e2a8108c996ae80b276af54f083b4eacfa423103e575fa0b23c30b4f3f"
+      }
     },
     "snycerz": {
       "file": "snycerz.webp",
@@ -500,25 +844,41 @@
       "iconBundle": 4,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "401c6ca977347f820469866512832fac0893753368e6c094da7cb59345e3bfa8"
+      }
     },
     "sitarz": {
       "file": "sitarz.webp",
-      "alt": "Tradycyjne sito",
+      "alt": "Dłonie mocujące siatkę w drewnianej obręczy sita.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "771cb90a20c8f6f1fe70fb22a1530bf9315f65163b77f2710bf9a04a345feef4"
+      }
     },
     "zecer": {
       "file": "zecer.webp",
-      "alt": "Kasetka czcionek drukarskich",
+      "alt": "Ręczny skład z metalowych czcionek w wierszowniku.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "468589d2190bf06a7215c3f5558e3609ffc59ac66a1356292b1de33bc8229f59"
+      }
     },
     "ludwisarz": {
       "file": "ludwisarz.webp",
@@ -526,7 +886,13 @@
       "iconBundle": 4,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "36a4f0c203ea6bbdd9b38b073bfee919731c739dacc653fba7f2ab42df56c859"
+      }
     },
     "introligator-tradycja": {
       "file": "introligator-tradycja.webp",
@@ -534,145 +900,394 @@
       "iconBundle": 4,
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "7f9389da723df9bde578590fc45c34b6f3e5e0149b016406adec7a0a264732f8"
+      }
     },
     "tkacz-reczny": {
       "file": "tkacz-reczny.webp",
-      "alt": "Plansza przedmiotowa. Krosno oraz skręcone włókna.",
+      "alt": "Drewniane krosno z czerwono-kremową tkaniną i czółenkiem.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "208550162f9af1f96dad9a18c7e9711bc7f86f6971279d860af5796140645b45"
+      }
     },
     "kaletnik-tradycja": {
       "file": "kaletnik-tradycja.webp",
-      "alt": "Plansza przedmiotowa. Teczka oraz klamra.",
+      "alt": "Ręczne szycie skórzanej torby w warsztacie.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "6b560788e7de54c366bb408190dbe4d19fae29a2a7d7ae21a010c2dcbd40d72f"
+      }
     },
     "zegarmistrz-tradycja": {
       "file": "zegarmistrz-tradycja.webp",
-      "alt": "Plansza przedmiotowa. Tarcza zegarka oraz cyrkiel pomiarowy.",
+      "alt": "Mechanizm zegarka, pęseta i narzędzia na macie zegarmistrza.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "69637a4cb613b782086e6d1b42ffbedf685622feaa015fe16365ce5d318446b0"
+      }
     },
     "mlynarz-tradycyjny": {
       "file": "mlynarz-tradycyjny.webp",
-      "alt": "Plansza przedmiotowa. Kamień młyński oraz sito.",
+      "alt": "Kamień młyński, mąka i worek ziarna w tradycyjnym młynie.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "b26a457559b249f90950bb628db1c5165e3058bd5f9627cf0984c4baac21c25c"
+      }
     },
     "gontarz": {
       "file": "gontarz.webp",
-      "alt": "Drewniane gonty",
+      "alt": "Ręczne łupanie drewnianej deszczułki na gont.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "37edd21b3d96f06e2f9e7733d5ab6cefc055fa3184e53a6ba8bdd61e52613d51"
+      }
     },
     "szewc-tradycja": {
       "file": "szewc-tradycja.webp",
-      "alt": "Plansza przedmiotowa. But oraz pasek z klamrą.",
+      "alt": "But na kopycie, podeszwa i narzędzia szewskie.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "0d80a72cdd927b171ace13ef4b459116b0f2c6565bb39d3ca5fed2650294bfc1"
+      }
     },
     "axapta-dynamics-magazyn": {
       "file": "axapta-dynamics-magazyn.webp",
-      "alt": "Plansza przedmiotowa. Lokalizacja regałowa oraz dokument przyjęcia.",
+      "alt": "Dokument dostawy i komputer na stanowisku przyjęcia towaru.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "6170714d4dae4c9fe20cca0b6ac0558548e5eddea26793bebcb42b9f91794c9a"
+      }
     },
     "sap-ewm-magazyn": {
       "file": "sap-ewm-magazyn.webp",
-      "alt": "Plansza przedmiotowa. Regał magazynowy oraz kod skanowania.",
+      "alt": "Skanowanie etykiety paletowej terminalem magazynowym.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "c0b3cc310afcb6cfaa278c982e83bebd3b08969ce2b59667cef3253478e7858a"
+      }
     },
     "oracle-wms-cloud": {
       "file": "oracle-wms-cloud.webp",
-      "alt": "Plansza przedmiotowa. Potwierdzenie w chmurze oraz paczka.",
+      "alt": "Tablet z wykazem zapasów przy planowaniu pracy magazynu.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "550183e176cc6a6a2c2c9cee3c9ceffb06c98f95583fe30e8b037d287e5dba25"
+      }
     },
     "manhattan-active-wms": {
       "file": "manhattan-active-wms.webp",
-      "alt": "Plansza przedmiotowa. Kod kreskowy oraz jednostka pakunkowa.",
+      "alt": "Alejka kompletacji zamówień i wózek z pojemnikiem.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "02e93cf3af5af705928263f15e24ca5fe5b6b9772b47f91b5b1e41d7c5b71ae8"
+      }
     },
     "blue-yonder-wms": {
       "file": "blue-yonder-wms.webp",
-      "alt": "Przenośnik magazynowy i kod kreskowy",
+      "alt": "Stanowisko kontroli zapasów z widokiem na magazyn.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "59228ea3d17237b7f7c6228750a39633a3c09873b70caadb4246795debf4f46d"
+      }
     },
     "infor-wms": {
       "file": "infor-wms.webp",
-      "alt": "Plansza przedmiotowa. Terminal oraz miejsce odkładcze.",
+      "alt": "Waga paczkowa, drukarka etykiet i terminal pakowania.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "dd158d7aab892c2a3b7a17a456fc5a607562e19495e4ef51bf0cefc0a281beb6"
+      }
     },
     "ongoing-wms": {
       "file": "ongoing-wms.webp",
-      "alt": "Plansza przedmiotowa. Paczka wysyłkowa oraz trasa dostawy.",
+      "alt": "Przygotowanie paczek z zamówieniami sklepu internetowego.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "5a579c4a512bc028c913e573efd387575fe5bb32ecce8e8277d822f10c578215"
+      }
     },
     "astro-consafe-wms": {
       "file": "astro-consafe-wms.webp",
-      "alt": "Przenośnik magazynowy i paczka",
+      "alt": "Pojemnik na przenośniku przy magazynowej bramce skanującej.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
       "height": 900,
-      "replacementPending": true
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "72958430ebf79c8dc626857ff3dc657b6ba4943f8a3ca7620e98ed0f50f0739a"
+      }
     },
     "sap-tm-transport": {
       "file": "sap-tm-transport.webp",
-      "alt": "Plansza przedmiotowa. Trasa przewozu oraz samochód ciężarowy.",
+      "alt": "Planowanie tras transportowych i harmonogramu załadunku.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "89921625a6b90cc3e7f79cf2a3de7c6da591ff6d8fdf03a495bcb1753bad7dda"
+      }
     },
     "jestem-eko": {
       "file": "jestem-eko.webp",
-      "alt": "Plansza przedmiotowa. Liść oraz tektura.",
+      "alt": "Słoik wielorazowy, torba materiałowa i produkty na wagę.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "50a94d37cee9e28cc5db1b02981aedf8cb3c11a9597ec3cd589454da52369cdf"
+      }
     },
     "ksiegowosc-od-podstaw": {
       "file": "ksiegowosc-od-podstaw.webp",
       "alt": "Kalkulator, dokumenty księgowe i segregatory na biurku obok laptopa z arkuszem kalkulacyjnym",
       "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "bfa544c5661872fe8c5a20f1fe64b705e0fdba0e73abe69905c81f54b7802c44"
+      }
+    },
+    "ai-bez-tajemnic": {
+      "file": "ai-bez-tajemnic.webp",
+      "iconBundle": 5,
+      "alt": "Laptop z tekstową rozmową z asystentem oraz notes z listą zadań.",
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900,
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "ccc4e101d4050758e07cf3fe8c2bef809f3d260357866de49a43424f9ebf07a0"
+      }
+    }
+  },
+  "supplemental": {
+    "covers/norge/no-fallsikring-teori-1600.webp": {
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "299723d829b02da18eee46b8fb6609f119739d2611ed618c3225cd68c19ceade"
+      }
+    },
+    "covers/norge/no-fallsikring-teori-800.webp": {
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "300bc1456434972a74fc6f520dada722a9cbbb8ded889a5dd26f6a5f01727499"
+      }
+    },
+    "covers/norge/no-grunnleggende-hms-1600.webp": {
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "0463c8823db29a4b91596d6dc3d6b7830adf3b310cab2ef62779703d77df7e0b"
+      }
+    },
+    "covers/norge/no-grunnleggende-hms-800.webp": {
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "6aca14455ac9dc5492fe28ad5a5dd88fffe164b0a46e26856fc548453618f0fd"
+      }
+    },
+    "covers/norge/no-hms-for-ledere-1600.webp": {
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "7d89cdc31e8d8c4299223867dafbbbd3e10b122f8f373c7527cfc9373564f145"
+      }
+    },
+    "covers/norge/no-hms-for-ledere-800.webp": {
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "566221fd2f20063e42cd28949397d72477a9b8f111896fbd4756c878e9e9c038"
+      }
+    },
+    "covers/norge/no-internkontroll-1600.webp": {
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "b1cff098609f6d154897b675cc177a1361b9af97c0a9d09222a6b88b5f443bec"
+      }
+    },
+    "covers/norge/no-internkontroll-800.webp": {
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "9bd1d0b7d2e6a92e4e41c3a5fe5d2b1a18f10aa924ebc9cd252dbf562069e91e"
+      }
+    },
+    "covers/norge/no-lift-teori-1600.webp": {
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "50e33a8e10e86b89b7c714f4eb305ec85dceddf3a58f2e0d3ae8aebad9614eea"
+      }
+    },
+    "covers/norge/no-lift-teori-800.webp": {
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "2bc6f1a099e8cd95166935fbcaba42d29c8a0c509244ac70f5ce945d9a0e23bc"
+      }
+    },
+    "covers/norge/no-sja-risikovurdering-1600.webp": {
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "3a1efa899f521316f0a5ab4e98160ba2cc8f86bcc57052082329c52e99e5626c"
+      }
+    },
+    "covers/norge/no-sja-risikovurdering-800.webp": {
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "551241c40dbbe086babe1e25e6efcbef2ba9b396d016d4f027b70521adc1cb0e"
+      }
+    },
+    "covers/norge/no-stillas-stiger-bruker-1600.webp": {
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "953c6b38dd1ee7cf8661debe79c898d9cb88d2ccc43baee19fe3450274c9f376"
+      }
+    },
+    "covers/norge/no-stillas-stiger-bruker-800.webp": {
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "c43705cb85e555e566dbe473b116665027e55af1f263efa05ef4aaa18f8f7218"
+      }
+    },
+    "covers/norge/no-verneombud-40-1600.webp": {
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "922aa9843e21866598df6f72a01dc671c43b28b66c6b55489aa06336e74e6aff"
+      }
+    },
+    "covers/norge/no-verneombud-40-800.webp": {
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "7e9d8bef13dbb0734887b485d4dd3f4d5efe5e052b4b6903437d30d3bd4459ee"
+      }
     }
   }
 }

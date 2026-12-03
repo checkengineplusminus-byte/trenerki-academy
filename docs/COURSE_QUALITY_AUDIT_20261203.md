@@ -1,0 +1,122 @@
+# Przegląd zgodności Trenerki.com z obowiązującą checklistą
+
+Stan kontroli z 3 grudnia 2026. Pełny odbiór wszystkich kursów pozostaje otwarty.
+
+Zakres obejmuje 83 opublikowane oferty, 2525 lekcji zwykłych kursów, 100 tematów podstawowego programu księgowości oraz 8 norweskich programów po 30 lekcji w językach nb, pl i en. Encyklopedia księgowości ma oddzielnie 100000 rekordów, z których 99895 ma status outline. Te rekordy nie są doliczane do ukończonych lekcji programu.
+
+| Kontrola | Wykonanie i wynik |
+| --- | --- |
+| Publiczne adresy | 140 adresów, 140 poprawnych odpowiedzi HTTP. Potwierdzono dostępność adresów. |
+| Wejścia na istniejącym koncie | Otworzono rzeczywiste widoki 82 zwykłych kursów oraz podstawowy program i temat księgowości. Nie zmieniano zapisanych postępów tego konta. |
+| Pierwsze lekcje i przejścia | 81 kursów na komputerze i 81 w widoku mobilnym przeszło pierwsze ćwiczenie, przejście do drugiej lekcji i powrót. Materiały pobrano z bazy. Warstwa konta i zapisu była symulowana w lokalnym teście przeglądarkowym. |
+| Układ katalogu | Chromium, szerokości 390, 820, 1100, 1440, 1600 i 1920 px. To sześć rozmiarów okna jednego silnika przeglądarki. |
+| Obrazy katalogu | Przygotowano 41 polskich i 8 norweskich okładek bez widocznych twarzy. Sprawdzono 83 polskie obrazy oraz 16 wariantów rozmiaru okładek norweskich. Przegląd wizualny wykonany modelowo jest powiązany z sumą SHA-256 pliku. |
+| Zdjęcia wewnątrz SJA | Zastąpiono 16 obrazów zawierających twarze, także w tle. Ponowny odczyt z produkcyjnej bazy potwierdził dokładne sumy SHA-256 wszystkich 16 plików. Identyfikatory i liczba zdjęć pozostały zachowane. |
+| Menu | Katalog otwiera się bez dużego banera. Jeden zestaw kategorii, wyszukiwarka i zwykła karta Driving Academy. Usunięto powielony skrót Driving Academy ze wspólnego menu. |
+| Excel | Usunięto powieloną okładkę z pierwszego widoku nauki, w którym jest już interfejs programu. |
+| Regresje | 44 testy postępów, gotowości egzaminu, księgowości, rynku norweskiego i praktyki SJA zakończone poprawnie. |
+
+W każdej z 2525 zwykłych lekcji sprawdzono strukturę danych, obecność wyjaśnień, ciekawostek, pracy domowej, klucza pytań i dostępnych referencji do mediów. Identyfikatory lekcji są ciągłe, a indeksy poprawnych odpowiedzi mieszczą się w wariantach. Pełna weryfikacja merytoryczna każdego zdania i wszystkich ćwiczeń pozostaje do wykonania.
+
+W zapisanych materiałach zwykłych kursów nie ma kompletu 20 fotografii przypisanego do którejkolwiek lekcji. Takie zestawy istnieją w dwóch lekcjach norweskiego SJA. Pełny standard fotografii oraz realistycznych animacji wymaga dalszego opracowania. Schematy SVG i animacje izometryczne pozostają opisane zgodnie z ich rzeczywistym rodzajem.
+
+Pozostają do wykonania pełne przejścia wszystkich lekcji i egzaminów, pięć rund uczeń → nauczyciel → krytyk na lekcję, kontrole merytoryczne oraz testy na dziesięciu wymaganych środowiskach. Testy fizycznych urządzeń i pozostałych silników przeglądarek pozostają otwarte.
+
+| Kurs | Lekcje programu | Zestawy ≥20 zdjęć w lekcjach | Zapisany szacunek nauki | Obowiązkowe końce etapów w metadanych |
+| --- | --- | --- | --- | --- |
+| AI bez tajemnic — od pierwszego pytania do samodzielności | 32 | 0/32 | 600 min, szacunek | 8 |
+| Angielski na budowie — od zera, krok po kroku | 30 | 0/30 | 1050 min, szacunek | 0 |
+| Obsługa apartamentów premium | 30 | 0/30 | 1060 min, szacunek | 0 |
+| Consafe Astro WMS — magazyn i automatyka | 30 | 0/30 | 650 min, szacunek | 0 |
+| AutoCAD — skróty i komendy w praktyce | 30 | 0/30 | 650 min, szacunek | 0 |
+| Axapta (Dynamics AX) i Dynamics 365 SCM — magazyn od zera | 30 | 0/30 | 650 min, szacunek | 0 |
+| BDO dla małego e-commerce | 30 | 0/30 | 1090 min, szacunek | 0 |
+| Bednarstwo od podstaw — beczki i drewniane naczynia | 30 | 0/30 | 810 min, szacunek | 0 |
+| Bądź bliżej swojego dziecka | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Blue Yonder WMS — magazyn, ludzie i automatyzacja | 30 | 0/30 | 650 min, szacunek | 0 |
+| Lepszy brygadzista — zespół, tempo i jakość | 30 | 0/30 | 680 min, szacunek | 0 |
+| Ciesielstwo — przygotowanie teoretyczne do egzaminu czeladniczego | 63 | 0/63 | 485 min, szacunek | 0 |
+| Dostępne PDF i materiały cyfrowe | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Organizacja małego hoteliku dla kotów | 30 | 0/30 | 1060 min, szacunek | 0 |
+| Ekonomia domowa — budżet, wydatki i zadłużenie | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Excel — kompletny kurs od podstaw do eksperta | 30 | 0/30 | 650 min, szacunek | 0 |
+| Promocja firmy w Facebook Ads i Instagramie | 30 | 0/30 | 920 min, szacunek | 0 |
+| Organizacja stoiska na festynie | 30 | 0/30 | 1090 min, szacunek | 0 |
+| Garncarstwo od podstaw — glina i koło garncarskie | 30 | 0/30 | 1050 min, szacunek | 0 |
+| Gontarstwo od podstaw — drewniane pokrycia dachowe | 30 | 0/30 | 1050 min, szacunek | 0 |
+| Promocja firmy w Google Ads od podstaw | 30 | 0/30 | 920 min, szacunek | 0 |
+| GPSR dla rękodzielników | 30 | 0/30 | 1090 min, szacunek | 0 |
+| Infor CloudSuite WMS — profesjonalna gospodarka magazynowa | 30 | 0/30 | 650 min, szacunek | 0 |
+| Introligatorstwo od podstaw — ręczna oprawa książek | 30 | 0/30 | 1050 min, szacunek | 0 |
+| Jak kupić samochód i nie żałować | 30 | 0/30 | 730 min, szacunek | 0 |
+| JESTEM EKO — żyj świadomie, segreguj mądrze | 30 | 0/30 | 650 min, szacunek | 0 |
+| Kaletnictwo od podstaw — torby, paski i portfele | 30 | 0/30 | 980 min, szacunek | 0 |
+| Dotacje i rozliczenia KGW | 30 | 0/30 | 1090 min, szacunek | 0 |
+| Organizacja budowy — decyzje, zespół i harmonogram | 30 | 0/30 | 1060 min, szacunek | 0 |
+| Kołodziejstwo od podstaw — drewniane koła dawnych wozów | 30 | 0/30 | 760 min, szacunek | 0 |
+| Pierwsze zlecenie w małej firmie sprzątającej | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Kowalstwo od podstaw — ogień, stal i tradycja kuźni | 30 | 0/30 | 650 min, szacunek | 0 |
+| Kryzys po czterdziestce — finanse w okresie zmian | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Księgowość od podstaw | 100 | 0/100 | Osobny program | 10 działów, odbiór etapów otwarty |
+| Bądź lepszą mamą — bliskość, spokój i zaufanie | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Bądź lepszym cukiernikiem | 50 | 0/50 | 2200 min, szacunek | 0 |
+| Bądź lepszym kucharzem | 30 | 0/30 | 1050 min, szacunek | 0 |
+| Bądź lepszym szefem — codzienna praktyka | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Bądź lepszym tatą — obecność, rozmowa i zaufanie | 30 | 0/30 | 730 min, szacunek | 0 |
+| Ludwisarstwo od podstaw — dzwony i tradycyjne odlewnictwo | 30 | 0/30 | 980 min, szacunek | 0 |
+| Manhattan Active Warehouse Management — procesy magazynowe | 30 | 0/30 | 650 min, szacunek | 0 |
+| Zawsze mierz ponad swoje siły — nawet bez szkoły | 30 | 0/30 | 1050 min, szacunek | 0 |
+| Młynarstwo od podstaw — od ziarna do mąki | 30 | 0/30 | 980 min, szacunek | 0 |
+| Wybuduj mocny charakter i bądź stanowczy | 30 | 0/30 | 1050 min, szacunek | 0 |
+| Nie lubię ludzi — jak to zmienić? | 30 | 0/30 | 1050 min, szacunek | 0 |
+| Nie wyrzucaj jedzenia — gotuj z tego, co masz | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Niemiecki na budowie — od pierwszego słowa | 30 | 0/30 | 980 min, szacunek | 0 |
+| Norweski na budowie — od zera do pierwszego dnia pracy | 30 | 0/30 | 1500 min, szacunek | 0 |
+| Obowiązki domowe — dom, który działa | 30 | 0/30 | 730 min, szacunek | 0 |
+| Dokumentowanie usterek mieszkań | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Ongoing WMS — magazyn, e-commerce i 3PL w Skandynawii | 30 | 0/30 | 650 min, szacunek | 0 |
+| Codzienne wsparcie osób starszych | 30 | 0/30 | 980 min, szacunek | 0 |
+| Oracle Warehouse Management Cloud — procesy magazynowe | 30 | 0/30 | 650 min, szacunek | 0 |
+| Uzależnienie bliskiej osoby — wsparcie i ochrona siebie | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Pierwsza pasieka — plan sezonu | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Petsitter kotów — odpowiedzialna opieka | 30 | 0/30 | 1060 min, szacunek | 0 |
+| Plecionkarstwo od podstaw — kosze z wikliny | 30 | 0/30 | 760 min, szacunek | 0 |
+| Jak wspierać dziecko w nauce i odrabianiu lekcji | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Powroźnictwo od podstaw — tradycyjne liny i powrozy | 30 | 0/30 | 980 min, szacunek | 0 |
+| Poznaj siebie — odkryj swoje mocne strony | 30 | 0/30 | 1050 min, szacunek | 0 |
+| Rodzice na 50 procent — dobra opieka naprzemienna | 30 | 0/30 | 1060 min, szacunek | 0 |
+| Rymarstwo od podstaw — uprzęże i wyroby skórzane | 30 | 0/30 | 980 min, szacunek | 0 |
+| SAP EWM — od pierwszego skanu do obsługi procesów magazynowych | 30 | 0/30 | 650 min, szacunek | 0 |
+| SAP Transportation Management — planowanie transportu TMS | 30 | 0/30 | 650 min, szacunek | 0 |
+| Sitarstwo od podstaw — ręczne wykonywanie sit | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Snycerstwo od podstaw — ornament i rzeźba w drewnie | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Bądź lepszym Świętym Mikołajem | 30 | 0/30 | 730 min, szacunek | 0 |
+| Podstawy szewstwa — ocena i naprawa obuwia | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Tkactwo ręczne od podstaw — krosno i dawne tkaniny | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Transport i logistyka — zostań dobry w planowaniu dostaw | 30 | 0/30 | 1060 min, szacunek | 0 |
+| Trawnik — jestem swoim ogrodnikiem | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Windows od zera — historia, pliki i bezpieczna praca | 30 | 0/30 | 746 min, szacunek | 0 |
+| Word — skróty klawiaturowe od podstaw | 30 | 0/30 | 650 min, szacunek | 0 |
+| Powożenie zaprzęgiem — podstawy teoretyczne | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Codzienne wsparcie osób z ADHD | 30 | 0/30 | 980 min, szacunek | 0 |
+| Zarząd małej wspólnoty mieszkaniowej | 30 | 0/30 | 1060 min, szacunek | 0 |
+| Trudna relacja — granice, bezpieczeństwo i wsparcie | 30 | 0/30 | 1150 min, szacunek | 0 |
+| Zaczynam od zera po utracie majątku | 30 | 0/30 | 1050 min, szacunek | 0 |
+| Zaufany wolontariusz | 40 | 0/40 | Brak policzonego szacunku w sprawdzonych polach | 0 |
+| Zduństwo od podstaw — budowa i działanie pieców kaflowych | 30 | 0/30 | 1060 min, szacunek | 0 |
+| Zecerstwo od podstaw — ręczny skład drukarski | 30 | 0/30 | 1060 min, szacunek | 0 |
+| Zegarmistrzostwo od podstaw — mechanizmy zegarków | 30 | 0/30 | 1060 min, szacunek | 0 |
+| Związek to rozmowa | 30 | 0/30 | 1060 min, szacunek | 0 |
+
+| Kurs norweski | Lekcje na język | Języki | Zestawy ≥20 zdjęć | Stan |
+| --- | --- | --- | --- | --- |
+| no-lift-teori | 30 | nb, pl, en | 0/30 | Odbiór otwarty, sprzedaż zamknięta |
+| no-verneombud-40 | 30 | nb, pl, en | 0/30 | Odbiór otwarty, sprzedaż zamknięta |
+| no-fallsikring-teori | 30 | nb, pl, en | 0/30 | Odbiór otwarty, sprzedaż zamknięta |
+| no-hms-for-ledere | 30 | nb, pl, en | 0/30 | Odbiór otwarty, sprzedaż zamknięta |
+| no-sja-risikovurdering | 30 | nb, pl, en | 2/30 | Odbiór otwarty, sprzedaż zamknięta |
+| no-grunnleggende-hms | 30 | nb, pl, en | 0/30 | Odbiór otwarty, sprzedaż zamknięta |
+| no-stillas-stiger-bruker | 30 | nb, pl, en | 0/30 | Odbiór otwarty, sprzedaż zamknięta |
+| no-internkontroll | 30 | nb, pl, en | 0/30 | Odbiór otwarty, sprzedaż zamknięta |
+
+Odbiór wszystkich kursów następuje według COURSE_QUALITY_STANDARD.md po zamknięciu pozostałych punktów.

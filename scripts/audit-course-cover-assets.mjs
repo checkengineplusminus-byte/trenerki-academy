@@ -33,15 +33,28 @@ for(const [slug,p] of Object.entries(manifest.courses)){
   assert(typeof p.alt==='string'&&p.alt.trim(),'Missing alt text');
   assert(['illustrated_inhouse','generated_inhouse'].includes(p.origin),'Unknown origin');
   const bytes=read('photos/'+p.file),[w,h]=dimensions(bytes),sha=hash(bytes);
+  assert.equal(p.origin,'generated_inhouse','Course cover must be a generated photograph');
+  assert.equal(p.visual_review?.faces_visible,false,'Missing no-faces visual review');
+  assert.equal(p.visual_review?.sha256,sha,'Image changed after its visual review');
   assert.deepEqual([p.width,p.height],[w,h],'Incorrect manifest dimensions');
   assert(Math.abs(w/h-16/9)<0.025,'Non-16:9 cover');
   assert(!seen.has(sha),'Duplicate bytes: '+seen.get(sha));seen.set(sha,slug);
   const reasons=[];if(w<1200||h<675)reasons.push('below 1200x675');if(p.origin==='illustrated_inhouse')reasons.push('illustration awaiting photo');
   if(reasons.length)backlog.push({slug,width:w,height:h,origin:p.origin,reasons});
-  records.push({slug,file:p.file,w,h,sha,bytes:bytes.length});
+  records.push({slug,file:p.file,url:'photos/'+p.file,w,h,sha,bytes:bytes.length});
  }catch(e){errors.push(slug+': '+e.message)}
 }
-console.log(JSON.stringify({total:Object.keys(manifest.courses).length,valid:records.length,remaining:backlog.length,lowResolution:backlog.filter(x=>x.width<1200||x.height<675).length,backlog,errors},null,2));
+for(const [path,p] of Object.entries(manifest.supplemental||{})){
+ try{
+  assert.match(path,/^covers\/norge\/no-[a-z0-9-]+-(800|1600)\.webp$/,'Invalid supplemental cover path');
+  const bytes=read(path),[w,h]=dimensions(bytes),sha=hash(bytes);
+  assert.equal(p.visual_review?.faces_visible,false,'Missing Norwegian no-faces visual review');
+  assert.equal(p.visual_review?.sha256,sha,'Norwegian cover changed after its visual review');
+  assert.equal(w*9,h*16,'Norwegian cover ratio');
+  records.push({slug:path,file:path,url:path,w,h,sha,bytes:bytes.length});
+ }catch(e){errors.push(path+': '+e.message)}
+}
+console.log(JSON.stringify({total:Object.keys(manifest.courses).length+Object.keys(manifest.supplemental||{}).length,courseCovers:Object.keys(manifest.courses).length,valid:records.length,remaining:backlog.length,lowResolution:backlog.filter(x=>x.width<1200||x.height<675).length,backlog,errors},null,2));
 assert.equal(errors.length,0,'Cover integrity errors: '+errors.join('; '));
 // The low-resolution legacy accounting cover is explicit debt, not HD.
 assert(!backlog.some(x=>x.origin==='generated_inhouse'&&x.slug!=='ksiegowosc-od-podstaw'&&(x.width<1200||x.height<675)),'Generated cover below minimum');
@@ -56,7 +69,7 @@ if(process.argv.includes('--live')){
  assert(current,'Production deployment for this manifest/cache version NOT confirmed');
  const bad=[];
  for(let i=0;i<records.length;i+=6)await Promise.all(records.slice(i,i+6).map(async p=>{
-  try{const r=await get(base+'photos/'+p.file+'?v='+encodeURIComponent(version));assert.match(r.headers.get('content-type')||'',/^image\/webp\b/i,'Wrong MIME');const b=Buffer.from(await r.arrayBuffer());assert.equal(hash(b),p.sha,'Public bytes differ');assert.deepEqual(dimensions(b),[p.w,p.h])}catch(e){bad.push(p.slug+': '+e.message)}
+  try{const r=await get(base+p.url+'?v='+encodeURIComponent(version));assert.match(r.headers.get('content-type')||'',/^image\/webp\b/i,'Wrong MIME');const b=Buffer.from(await r.arrayBuffer());assert.equal(hash(b),p.sha,'Public bytes differ');assert.deepEqual(dimensions(b),[p.w,p.h])}catch(e){bad.push(p.slug+': '+e.message)}
  }));
  assert.equal(bad.length,0,'Public cover errors: '+bad.join('; '));
  console.log('Production verified: '+records.length+' public WebP files match repository bytes.');

@@ -16,24 +16,20 @@ async function testViewport(name,width,height,mobile){
   await page.route('**/rest/v1/**',route=>route.fulfill({status:503,contentType:'application/json',body:'[]'}));
   const result=await page.goto(origin+'/academy/index.html',{waitUntil:'domcontentloaded',timeout:30000});
   assert.equal(result?.status(),200,'Public homepage must load');
-  await page.locator('.hero-laptop .hero-sheet').waitFor({state:'visible'});
-  assert.match(await page.locator('.hero h1').innerText(),/Ucz się umiejętności, które wykorzystasz/);
-  assert.match(await page.locator('.hero-laptop').innerText(),/660/,'Real worked numerical example');
-  assert.equal(await page.locator('.hero .hero-product-showcase img').count(),0,'No synthetic people in the main illustration');
+  await page.getByRole('heading',{name:'Katalog kursów',exact:true}).waitFor();
+  assert.equal(await page.locator('main .hero,.driving-feature-card').count(),0);
+  assert.equal(await page.locator('a[href="/academy/driving-academy.html"]').count(),1);
   assert.equal(await page.locator('link[href*="premium-theme.css"]').count(),1,'Premium theme should be loaded once');
-  assert.equal(await page.locator('.category-tiles .category-tile').count(),6);
-  assert.equal(await page.locator('.category-tiles .category-tile svg').count(),6,'Category illustrations must be unique inline icons');
-  assert.equal(await page.locator('#course-cards .course-card').count(),6,'Homepage has 3 free and 3 paid courses');
+  assert.equal(await page.locator('#chips a[data-course-category]:not([data-course-category=""])').count(),6);
+  assert.equal(await page.locator('#course-cards .course-card').count(),7,'Homepage has 4 free and 3 paid courses');
   assert.equal(await page.locator('#course-cards .btn-buy-card').count(),0,'Each card has only a clear program link');
-  assert.equal(await page.locator('#course-cards .btn-inline').count(),6);
+  assert.equal(await page.locator('#course-cards .btn-inline').count(),7);
   assert.equal(await page.locator('#anielka-question').count(),1,'Exactly one catalog search');
   const headerPaint=await page.locator('.ta-academy-bar').evaluate(el=>{
    const style=getComputedStyle(el);return {image:style.backgroundImage,color:style.backgroundColor};
   });
   assert(headerPaint.image.includes('gradient')||headerPaint.color!=='rgba(0, 0, 0, 0)',
    'Header must have an opaque premium background');
-  const primary=await page.locator('.hero .btn-dark').evaluate(el=>getComputedStyle(el).color);
-  assert.equal(primary,'rgb(23, 35, 53)','Gold CTA must use legible dark text');
   if(mobile){
    const menu=page.locator('header .ta-academy-mobile');
    await menu.locator('summary').click();
