@@ -32,7 +32,7 @@ function installDriver(){
  const start=E.locate(g.x,g.y,g.a);
  let road=start.r, dir=start.dir, clock=performance.now(), frames=0, stationary=0, offRoad=0;
  let passUntil=-1, passOffset=0, biggestStep=0, lastOdometer=g.dist, collisions=0, atCrash=false;
- const pressed=new Set(), streets=new Set([road.id]), junctions=new Set(), models=new Set(), trail=[];
+ const pressed=new Set(), streets=new Set([road.id]), junctions=new Set(), models=new Set(), trail=[], incidents=[];
  function key(code,down){
   if(down===pressed.has(code))return;
   if(down)pressed.add(code);else pressed.delete(code);
@@ -54,17 +54,23 @@ function installDriver(){
    .map(r=>E.direct(r,r.A===here.to?1:-1)).filter(q=>E.gpsAllowed(q.r,q.dir,g.index))
    .sort((q,r)=>Math.cos(r.a-here.a)-Math.cos(q.a-here.a))[0];
   if(left<50&&here.to.edges.length>=3)junctions.add(here.to.id+' '+[...new Set(here.to.edges.map(r=>r.name))].join(' / '));
-  const actors=g.traffic.map(n=>{
-   const pos=E.npcPoint(n),local=E.projection(road,pos.x,pos.y);
-   models.add(n.model||n.kind);
-   return {n,pos,along:(local.t-p.t)*dir,side:local.side*dir,alignment:Math.cos(E.npcHeading(n)-here.a)};
+  const vehicles=g.traffic.filter(n=>!E.recoveryControls(g,n.id)).map(n=>({
+   ...E.npcPoint(n),id:n.id,kind:n.kind,model:n.model,a:E.npcHeading(n),v:n.v,length:E.actorLength(n),width:E.actorWidth(n)
+  }));
+  const responders=E.recoveryDetails(g).workers.map(n=>({...n,kind:'pedestrian',v:0,length:.65,width:.65}));
+  const pedestrians=E.crossingPeopleNear(g,55).filter(p=>p.crossing||p.entering)
+   .map(p=>({...p,kind:'pedestrian',v:0,a:g.a,length:.65,width:.65}));
+  const actors=[...vehicles,...E.recoveryActors(g),...responders,...pedestrians].map(n=>{
+   const local=E.projection(road,n.x,n.y);
+   if(Math.hypot(n.x-g.x,n.y-g.y)<120)models.add(n.model||n.kind);
+   return {n,pos:n,along:(local.t-p.t)*dir,side:local.side*dir,alignment:Math.cos(n.a-here.a)};
   });
   const ahead=actors.filter(o=>Math.abs(o.side)<road.width*.6);
   const oncoming=ahead.filter(o=>o.alignment<-.5&&o.along>=-10&&o.side<.7);
   const gap=Math.min(Infinity,...oncoming.map(o=>o.along));
   const slow=ahead.filter(o=>o.alignment>-.2&&o.side>-.2&&o.along>-10&&o.along<Math.max(25,g.v*2+15)&&o.n.v<9.8)
    .sort((a,b)=>a.along-b.along)[0];
-  if(slow&&!road.urban&&!road.oneway&&gap>130&&(left>40||here.to.edges.length<3)){
+  if(slow&&(slow.n.kind==='cycle'||slow.n.v<.4&&stationary>8)&&!road.urban&&!road.oneway&&gap>180&&(left>40||here.to.edges.length<3)){
    passUntil=g.dist+Math.max(16,slow.along+16);
    passOffset=slow.n.kind==='cycle'?.35:-1.65;
   }
@@ -83,13 +89,13 @@ function installDriver(){
   if(left>5&&left<85&&E.rule(road,dir)==='light'&&E.light(here.to,g.worldT,road)!=='green')slowBefore(left-4,0);
   for(const o of actors){
    const x=o.pos.x-g.x,y=o.pos.y-g.y,front=x*Math.cos(g.a)+y*Math.sin(g.a),side=-x*Math.sin(g.a)+y*Math.cos(g.a);
-   if(front<=0||front>100||Math.abs(side)>2.05)continue;
-   if(Math.abs(o.side-offset)>(o.n.kind==='cycle'?1.8:2.2)){
+   if(front<=0||front>100||Math.abs(side)>1.32+(o.n.width||1.7)/2)continue;
+   if(Math.abs(o.side-offset)>1.3+(o.n.width||1.7)/2+(o.n.kind==='cycle'?.65:0)){
     if(Math.abs(side)<1.4&&front<13)speed=Math.min(speed,2.3);
     continue;
    }
-   const length=o.n.length||(o.n.model==='tanker'||o.n.kind==='bus'?10:4.6);
-   slowBefore(front-length/2-2.4,Math.max(0,o.n.v*Math.cos(E.npcHeading(o.n)-g.a)));
+   const length=o.n.length||4.6;
+   slowBefore(front-length/2-2.4,Math.max(0,o.n.v*Math.cos(o.n.a-g.a)));
   }
   key('ArrowLeft',steer<-.024);key('ArrowRight',steer>.024);
   if(!window.roadSurvey().running&&speed>.15)key('ArrowUp',false);
@@ -98,6 +104,7 @@ function installDriver(){
  }
  window.runSurveyBatch=()=>{
   for(let i=0;i<60;i++){
+   const entrySpeed=g.v;
    drive();
    // Feed the normal browser frame clock in 200 ms slices. Each slice still
    // runs the game's eight 25 ms physics steps, traffic, controls and HUD.
@@ -106,14 +113,18 @@ function installDriver(){
    const travelled=g.dist-lastOdometer;lastOdometer=g.dist;
    stationary=travelled<.01?stationary+.2:0;offRoad=g.off?offRoad+.2:0;
    biggestStep=Math.max(biggestStep,travelled);
-   if(g.accident&&!atCrash)collisions++;
+   if(g.accident&&!atCrash){
+    collisions++;
+    const other=g.accident.wreck||g.accident.victim;
+    incidents.push({metres:Math.round(g.dist),x:Math.round(g.x),y:Math.round(g.y),kmh:Math.round(entrySpeed*3.6),actor:other?.id,kind:other?.model||other?.kind});
+   }
    atCrash=!!g.accident;
    if(frames%50===0)trail.push([Math.round(g.x),Math.round(g.y),Math.round(g.dist)]);
    if(g.done||stationary>185||offRoad>4||g.dist>=20000)break;
   }
   window.skipSurveyPaint=false;save();
   return {metres:g.dist,x:g.x,y:g.y,road:road.name,worldSeconds:g.t,frames,biggestStep,collisions,stationary,offRoad,
-   done:g.done,roadIds:[...streets],junctions:[...junctions],models:[...models],trail,events:g.events.slice(-15)};
+   done:g.done,roadIds:[...streets],junctions:[...junctions],models:[...models],trail,incidents,events:g.events.slice(-15)};
  };
 }
 
