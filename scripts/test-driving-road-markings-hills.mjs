@@ -46,4 +46,4 @@ assert.equal(warning,crests.length*2);
 assert.ok(profiles>=Math.min(10,crests.length),"hill geometry must be visible at no-overtaking crests");
 const planar=E.cameraView(1000,1000,0,500,500,4,false,false,E.terrainElevation);
 assert.deepEqual(planar.project(1040,1050),E.cameraView(1000,1000,0,500,500,4,false).project(1040,1050),"top-down maps remain level");
-console.log("PASS markings and relief",JSON.stringify({roadChecks,crests,dashed,double,warning,visibleHills:profiles}));
+console.log("PASS markings and relief",JSON.stringify({roadChecks,crests:crests.length,dashed,double,warning,visibleHills:profiles}));
