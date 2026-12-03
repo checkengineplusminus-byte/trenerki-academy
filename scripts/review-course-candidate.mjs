@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {mkdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
 import {createDraftFixture} from './draft-fixture.mjs';
@@ -12,15 +12,22 @@ if (!origin || !['localhost', '127.0.0.1'].includes(new URL(origin).hostname) ||
 }
 const lessons = JSON.parse(readFileSync(lessonsPath));
 const galleryInputs = [
-  {lessonNo: lessons[0].lesson_no, manifestPath, mediaDirectory},
+  {lessonNo: lessons[0].lesson_no, manifestPath, mediaDirectory, clipPath, webmPath},
   ...(galleriesPath ? JSON.parse(readFileSync(galleriesPath)) : []),
 ];
 const galleries = new Map();
+const clips = new Map();
 const reviewHashes = new Set();
 for (const input of galleryInputs) {
   const lesson = lessons.find(item => item.lesson_no === input.lessonNo);
   assert(lesson, 'Unknown lesson in photo manifest');
   assert(!galleries.has(input.lessonNo), 'Duplicate lesson in photo manifest');
+  if (input.clipPath) {
+    const mp4 = readFileSync(input.clipPath);
+    const webm = readFileSync(input.webmPath);
+    assert.equal(createHash('sha256').update(mp4).digest('hex'), lesson.material.process_clip.sha256);
+    clips.set(input.lessonNo, {mp4, webm});
+  }
   const photos = JSON.parse(readFileSync(input.manifestPath));
   assert.equal(photos.length, lesson.material.photos_count);
   const images = new Map();
@@ -36,10 +43,9 @@ for (const input of galleryInputs) {
   galleries.set(input.lessonNo, {photos, images});
 }
 for (const lesson of lessons) {
+  if (lesson.material.process_clip) assert(clips.has(lesson.lesson_no), 'Missing declared process clip');
   if (lesson.material.photos_count > 0) assert(galleries.has(lesson.lesson_no), 'Missing declared lesson gallery');
 }
-const clipBytes = clipPath ? readFileSync(clipPath) : null;
-if (clipBytes) assert.equal(createHash('sha256').update(clipBytes).digest('hex'), lessons[0].material.process_clip.sha256);
 const user = {id:'00000000-0000-4000-a000-00000000a151',email:'qa@example.test',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
 const headers = {'access-control-allow-origin':origin,'access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,PATCH,OPTIONS'};
 const browser = await chromium.launch();
@@ -64,10 +70,12 @@ async function review(width) {
     if(table==='ta_drafts')return draft(route,headers);
     if(table==='ta_learning_progress')return reply([...done].map(lesson_no=>({lesson_no})));
     if(table==='ta_learning_attempts')return reply(attempts);
-    if(table==='ta_lesson_process_clip' && clipBytes){
-      const format=req.postDataJSON().p_format;
+    if(table==='ta_lesson_process_clip'){
+      const {p_lesson,p_format:format}=req.postDataJSON();
+      const pair=clips.get(p_lesson);
+      if(!pair)return reply(null);
       assert(['mp4','webm'].includes(format));
-      return reply((format==='webm'?readFileSync(webmPath):clipBytes).toString('base64'));
+      return reply(pair[format].toString('base64'));
     }
     if(table==='ta_lesson_photographs'){
       const {p_lesson:lessonNo,p_photo:n}=req.postDataJSON();
@@ -94,7 +102,7 @@ async function review(width) {
     if(table==='ta-exam')return reply({ok:true,state:done.size===lessons.length?'ready':'not_ready',available:true,completed:done.size,total:lessons.length});
     return reply([]);
   });
-  let visitedPhotos=0, checkpoints=0;
+  let visitedPhotos=0, playedClips=0, checkpoints=0;
   try{
     await page.goto(origin+'/nauka?course='+encodeURIComponent(slug));
     await page.getByRole('button',{name:'Przejdź do wyjaśnień pierwszej lekcji →'}).click();
@@ -117,14 +125,20 @@ async function review(width) {
           const box=await img.boundingBox();
           assert(box.width<=width && box.width>100);
           assert(Math.abs(box.width/box.height-p.width/p.height)<0.02);
+          if (process.env.TRENERKI_PRIVATE_REVIEW_DIR) {
+            const directory=join(process.env.TRENERKI_PRIVATE_REVIEW_DIR,String(width),String(lesson.lesson_no));
+            mkdirSync(directory,{recursive:true});
+            await img.screenshot({path:join(directory,String(p.n).padStart(2,'0')+'.jpg'),type:'jpeg',quality:82});
+          }
           visitedPhotos++;
           if(photoIndex+1<lessonGallery.photos.length)await gallery.getByRole('button',{name:/Następne zdjęcie/}).click();
         }
       }
-      if(index===0 && clipBytes){
+      if(clips.has(lesson.lesson_no)){
         const section=page.getByTestId('lesson-process-clip'), video=section.locator('video');
         await section.getByRole('button',{name:'Otwórz nagranie ćwiczenia'}).click();
         await video.waitFor();
+        assert.equal(await video.getAttribute('aria-label'), m.process_clip.title);
         const duration=await video.evaluate(async el=>{
           if(el.readyState<1)await new Promise((resolve,reject)=>{el.addEventListener('loadedmetadata',resolve,{once:true});el.addEventListener('error',reject,{once:true});});
           if(!el.controls||!el.paused)throw Error('Video must start paused with controls');
@@ -136,6 +150,7 @@ async function review(width) {
         await video.evaluate(el=>el.pause());assert(await video.evaluate(el=>el.paused));
         await video.evaluate(el=>el.play());
         await page.waitForFunction(()=>document.querySelector('[data-testid="lesson-process-clip"] video')?.ended,null,{timeout:(duration+10)*1000});
+        playedClips++;
       }
       const quiz=page.getByTestId('case-checkpoint');
       await quiz.getByRole('button').filter({hasText:q.options[q.correct]}).click();
@@ -168,7 +183,8 @@ async function review(width) {
     await page.getByText('Egzamin końcowy',{exact:true}).waitFor();
     assert.equal(done.size,lessons.length);
     assert.equal(visitedPhotos,reviewHashes.size);
-    console.log(JSON.stringify({width,completed:done.size,photos:visitedPhotos,checkpoints,wrongStageAnswers:attempts.filter(a=>a.mode==='stage'&&!a.correct).length,reloaded:true,examScreen:true,playedPausedAndFinishedClip:!!clipBytes}));
+    assert.equal(playedClips,clips.size);
+    console.log(JSON.stringify({width,completed:done.size,photos:visitedPhotos,checkpoints,wrongStageAnswers:attempts.filter(a=>a.mode==='stage'&&!a.correct).length,reloaded:true,examScreen:true,playedPausedAndFinishedClips:playedClips}));
   }finally{await context.close();}
 }
 try {await Promise.all([review(390),review(1440)]);}finally{await browser.close();}
