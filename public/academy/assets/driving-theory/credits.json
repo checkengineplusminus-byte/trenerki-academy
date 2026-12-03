@@ -187,15 +187,13 @@
     "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
   },
   {
-    "id": "firstaid",
-    "file": "firstaid.webp",
-    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/KFOR_conducts_CPR_training_%286519586%29.jpg/1280px-KFOR_conducts_CPR_training_%286519586%29.jpg",
-    "page": "https://commons.wikimedia.org/wiki/File:KFOR_conducts_CPR_training_(6519586).jpg",
-    "title": "File:KFOR conducts CPR training (6519586).jpg",
-    "author": "U.S. Army National Guard photo by Sgt. Zachary Zippe",
-    "license": "Public domain",
-    "licenseURL": "",
-    "changes": "Zmiana formatu na WebP i zmniejszenie rozdzielczości; bez zmiany treści zdjęcia."
+    "id": "firstaid-nofaces",
+    "file": "firstaid-nofaces.webp",
+    "page": "/academy/driving-theory.html?lesson=lesson-29",
+    "title": "Dłonie ćwiczące uciskanie klatki piersiowej na fantomie",
+    "author": "TRENERKI",
+    "license": "Materiał autorski TRENERKI",
+    "licenseURL": "/academy/driving-theory.html?lesson=lesson-29"
   },
   {
     "id": "lights",

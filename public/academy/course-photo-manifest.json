@@ -1288,6 +1288,15 @@
         "faces_visible": false,
         "sha256": "7e9d8bef13dbb0734887b485d4dd3f4d5efe5e052b4b6903437d30d3bd4459ee"
       }
+    },
+    "assets/driving-theory/firstaid-nofaces.webp": {
+      "alt": "Dłonie ćwiczące uciskanie klatki piersiowej na fantomie; w tle treningowe AED.",
+      "visual_review": {
+        "date": "2026-12-03",
+        "method": "model_visual_inspection",
+        "faces_visible": false,
+        "sha256": "f8872d57b31be9ca787d697db7f7079893af7284da034969f5b7c7796a667c42"
+      }
     }
   }
 }

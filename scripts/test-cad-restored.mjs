@@ -42,7 +42,12 @@ test('camera fits 4000 x 3000 mm and converts mouse clicks back to CAD coordinat
 test('UI reconnects CAD workshop only to relevant lessons, independently of checkout or pricing',()=>{
  const app=awaitRead('app/nauka.tsx'),cad=awaitRead('src/CadWorkspace.tsx');
  assert(app.includes("<CadWorkspace key={'autocad-workshop-'+module} storageKey={userId}"));
- assert(app.includes("slug!=='autocad-skroty'&&<CourseIntroPhoto"));
+ const condition=app.match(/\{([^{}\n]+)&&<CourseIntroPhoto\b/);
+ assert(condition,'Course photo rendering condition must be present');
+ const showPhoto=new Function('busy','courseInfo','slug','index','return Boolean('+condition[1]+');');
+ for(const slug of ['autocad-skroty','excel-skroty'])assert.equal(showPhoto(false,{slug},slug,0),false);
+ assert.equal(showPhoto(false,{slug:'bednarz'},'bednarz',0),true);
+ assert.equal(showPhoto(false,{slug:'bednarz'},'bednarz',1),false);
  for(const fragment of ['testID="cad-command"','testID="cad-canvas"','joinCadLines(shapes,selected)','ZOOM E']) assert(cad.includes(fragment));
  const web=awaitRead('src/CadWorkspace.web.tsx');
  assert(web.includes("joinCadLines(visible,selected)"),'Expo Web implementation must recognize JOIN');

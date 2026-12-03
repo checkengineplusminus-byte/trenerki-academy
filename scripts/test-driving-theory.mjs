@@ -9,4 +9,4 @@ assert.equal(questions,64);assert.ok(credits.length>=19);for(const c of credits)
 const binary=data.lessons.flatMap(l=>[l.question,l.review]).filter(q=>q.text.startsWith('Czy')&&/^(Tak|Nie)[., ]/.test(q.options[q.correct]));assert.ok(binary.length>=20);
 for(let i=0;i<64;i++){const on=3,off=5,phase=i*.37,start=i*.71,end=start+81,whole=E.dashIntervals(start,end,on,off,phase),split=[...E.dashIntervals(start,(start+end)/2,on,off,phase),...E.dashIntervals((start+end)/2,end,on,off,phase)];const length=a=>a.reduce((sum,[x,y])=>sum+y-x,0);assert.ok(Math.abs(length(whole)-length(split))<1e-8);for(const [a,b] of whole){assert.ok(a>=start&&b<=end&&b>a&&b-a<=on+1e-8);}assert.deepEqual(E.dashIntervals(NaN,end,on,off),[]);}
 assert.ok(!fs.readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8').includes('data:image/svg+xml'));
-console.log('PASS 32 theory topics / 8 modules / 64 authored questions / 19 licensed real photos / 64 dash-phase split regressions');
+console.log('PASS 32 theory topics / 8 modules / 64 authored questions / 19 credited teaching images / 64 dash-phase split regressions');

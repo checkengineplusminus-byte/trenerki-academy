@@ -46,11 +46,11 @@ for(const [slug,p] of Object.entries(manifest.courses)){
 }
 for(const [path,p] of Object.entries(manifest.supplemental||{})){
  try{
-  assert.match(path,/^covers\/norge\/no-[a-z0-9-]+-(800|1600)\.webp$/,'Invalid supplemental cover path');
+  assert.match(path,/^(?:covers\/norge\/no-[a-z0-9-]+-(800|1600)|assets\/driving-theory\/firstaid-nofaces)\.webp$/,'Invalid reviewed image path');
   const bytes=read(path),[w,h]=dimensions(bytes),sha=hash(bytes);
-  assert.equal(p.visual_review?.faces_visible,false,'Missing Norwegian no-faces visual review');
-  assert.equal(p.visual_review?.sha256,sha,'Norwegian cover changed after its visual review');
-  assert.equal(w*9,h*16,'Norwegian cover ratio');
+  assert.equal(p.visual_review?.faces_visible,false,'Missing no-faces visual review');
+  assert.equal(p.visual_review?.sha256,sha,'Image changed after its visual review');
+  assert.equal(w*9,h*16,'Reviewed image ratio');
   records.push({slug:path,file:path,url:path,w,h,sha,bytes:bytes.length});
  }catch(e){errors.push(path+': '+e.message)}
 }

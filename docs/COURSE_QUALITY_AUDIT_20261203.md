@@ -12,6 +12,7 @@ Zakres obejmuje 83 opublikowane oferty, 2525 lekcji zwykłych kursów, 100 temat
 | Układ katalogu | Chromium, szerokości 390, 820, 1100, 1440, 1600 i 1920 px. To sześć rozmiarów okna jednego silnika przeglądarki. |
 | Obrazy katalogu | Przygotowano 41 polskich i 8 norweskich okładek bez widocznych twarzy. Sprawdzono 83 polskie obrazy oraz 16 wariantów rozmiaru okładek norweskich. Przegląd wizualny wykonany modelowo jest powiązany z sumą SHA-256 pliku. |
 | Zdjęcia wewnątrz SJA | Zastąpiono 16 obrazów zawierających twarze, także w tle. Ponowny odczyt z produkcyjnej bazy potwierdził dokładne sumy SHA-256 wszystkich 16 plików. Identyfikatory i liczba zdjęć pozostały zachowane. |
+| Teoria jazdy — pierwsza pomoc | Zastąpiono zdjęcie z twarzami własnym obrazem dłoni ćwiczących na fantomie. Usunięto poprzedni plik, zachowano treść i pytania. Pozostałe 18 zdjęć tego programu pochodzi ze źródeł zewnętrznych i nie spełnia wymogu własnej produkcji. |
 | Menu | Katalog otwiera się bez dużego banera. Jeden zestaw kategorii, wyszukiwarka i zwykła karta Driving Academy. Usunięto powielony skrót Driving Academy ze wspólnego menu. |
 | Excel | Usunięto powieloną okładkę z pierwszego widoku nauki, w którym jest już interfejs programu. |
 | Regresje | 44 testy postępów, gotowości egzaminu, księgowości, rynku norweskiego i praktyki SJA oraz 7 testów metodologii AutoCAD zakończone poprawnie. Dodatkowo 128 prób przeglądarkowych na danych ćwiczebnych, obejmujących 64 scenariusze w widoku komputerowym i mobilnym. |
