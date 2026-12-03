@@ -5,8 +5,7 @@ const academySections = [
   ['Moje kursy','/moje-kursy'],
   ['Jak to działa','/academy/index.html#jak-dziala'],
   ['Dyplomy','/moje-dyplomy'],
-  ['Dla firm','/firma'],
-  ['Driving Academy','/academy/driving-academy.html']
+  ['Dla firm','/firma']
 ];
 
 // No release notice on paid course offers; genuine demo entitlements remain distinct in the exam and diploma records.
@@ -53,12 +52,6 @@ function initializeAcademyShortcuts() {
   const header=document.querySelector('body > header');
   if(!header)return;
   if(!header.querySelector('.ta-academy-bar'))header.innerHTML=academyMenuMarkup();
-  // Legacy static pages already have a header. Add the new module once, without replacing their navigation.
-  for(const group of header.querySelectorAll('.ta-academy-links,.ta-academy-mobile > div')){
-    if(!group.querySelector('a[href="/academy/driving-academy.html"]')){
-      const link=document.createElement('a');link.href='/academy/driving-academy.html';link.textContent='Driving Academy';group.appendChild(link);
-    }
-  }
   for(const group of header.querySelectorAll('.ta-academy-links,.ta-academy-mobile > div')){
     if(!group.querySelector('a[href="/academy/wybierz-kraj.html"]')){
       const link=document.createElement('a');link.href='/academy/wybierz-kraj.html';link.className='ta-market-link';link.setAttribute('aria-label','Zmień kraj i język');link.textContent=group.classList.contains('ta-academy-links')?'PL · Polski ▾':'Zmień kraj i język · PL';group.appendChild(link);

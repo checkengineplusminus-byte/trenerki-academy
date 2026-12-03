@@ -11,8 +11,9 @@ async function verifyAllCataloguePhotos(ctx,expectedSlugs){
  try{
   await page.route('**/rest/v1/**',route=>route.fulfill({status:503,contentType:'application/json',body:'[]'}));
   await page.goto(root+'/academy/index.html',{waitUntil:'domcontentloaded'});
-  const categories=page.locator('.category-tiles .category-tile');
+  const categories=page.locator('#chips a[data-course-category]:not([data-course-category=""])');
   await categories.first().waitFor();
+  const manifest=await (await page.request.get(root+'/academy/course-photo-manifest.json')).json();
   const seen=[];
   for(const tile of await categories.all()){
    const category=await tile.getAttribute('data-course-category');
@@ -42,18 +43,15 @@ async function verifyAllCataloguePhotos(ctx,expectedSlugs){
     slug:img.closest('.course-card').dataset.courseId,file:new URL(img.currentSrc).pathname,
     width:img.naturalWidth,height:img.naturalHeight,
    })))){
-    if(slug==='ai-bez-tajemnic'){
-      assert.equal(file,'/academy/assets/lesson-visual-ai-bez-tajemnic-001.svg');
-      assert(width>0&&height>0,'AI illustration should render');
-    }else{
-      assert.equal(file,'/academy/photos/'+slug+'.webp',slug+': curated course card photo path');
-      if(slug==='ksiegowosc-od-podstaw')assert.equal(file,'/academy/photos/ksiegowosc-od-podstaw.webp','Accounting must use its own generated WebP');
-      assert.equal(width*9,height*16,slug+': course card photo ratio');
-    }
+    const expected=slug==='driving-academy'?'/academy/assets/driving-owidz-rain-20261202.webp':'/academy/photos/'+slug+'.webp';
+    assert.equal(file,expected,slug+': curated course card photo path');
+    const dimensions=slug==='driving-academy'?{width:1600,height:900}:manifest.courses[slug];
+    assert.deepEqual([width,height],[dimensions.width,dimensions.height],slug+': delivered photo matches manifest');
+    assert(Math.abs(width/height-16/9)<0.025,slug+': landscape cover');
     seen.push(slug);
    }
   }
-  assert.deepEqual(seen.sort(),[...expectedSlugs,'ksiegowosc-od-podstaw','ai-bez-tajemnic'].sort(),
+  assert.deepEqual(seen.sort(),[...expectedSlugs,'ksiegowosc-od-podstaw','ai-bez-tajemnic','driving-academy'].sort(),
   'All 81 standard course cards and the additional official accounting course must load their distinct photos');
  }finally{await page.close();}
 }
@@ -73,19 +71,8 @@ async function verify(name,viewport,isMobile){
  try{
   const r=await page.goto(root+'/academy/index.html',{waitUntil:'domcontentloaded',timeout:30000});
   assert(r&&r.status()===200,'Academy HTML route failed');
-  await page.waitForFunction(()=>{
-   const card=document.getElementById('hero-course-spotlight');
-   const img=card?.querySelector('.spotlight-photo');
-   if(!card||!img)return false;
-   const href=card.getAttribute('href')||'';
-   const slug=href.startsWith('/academy/kursy/')&&href.endsWith('.html')?href.split('/').pop().slice(0,-5):'';
-   return !!slug&&img.dataset.courseId===slug&&img.getAttribute('src')?.startsWith('/academy/photos/')&&img.complete&&img.naturalWidth>0;
-  },null,{timeout:15000});
-  assert(await page.locator('#hero-course-spotlight').evaluate(card=>{
-   const title=card.querySelector('.spotlight-title')?.getBoundingClientRect();
-   const photo=card.querySelector('.spotlight-illustration')?.getBoundingClientRect();
-   return title&&photo&&(title.right<=photo.left+3||photo.right<=title.left+3||title.bottom<=photo.top||title.top>=photo.bottom);
-  }),'The rotating course photo must not overlap its title');
+  await page.getByRole('heading',{name:'Katalog kursów',exact:true}).waitFor();
+  assert.equal(await page.locator('main .hero,.driving-feature-card').count(),0);
   const field=page.locator('#anielka-question');
   const help=page.locator('header .nav-help');
   const account=page.locator('header .ta-academy-profile');
@@ -202,11 +189,11 @@ async function verify(name,viewport,isMobile){
   assert.equal(prices.length,81,'Public catalogue should contain all courses');
   assert.deepEqual(prices.filter(c=>c.price===0).map(c=>c.slug).sort(),['excel-skroty','swiety-mikolaj','zaufany-wolontariusz']);
   assert.equal(Math.min(...prices.filter(c=>c.price>0).map(c=>c.price)),69);
-  assert.equal(await page.locator('.category-tiles .category-tile').count(),6,'Six clickable category cards must appear on homepage');
-  assert.equal(await page.locator('#course-cards .course-card').count(),6,'Homepage should show six curated courses');
+  assert.equal(await page.locator('#chips a[data-course-category]:not([data-course-category=""])').count(),6,'Six clickable category cards must appear on homepage');
+  assert.equal(await page.locator('#course-cards .course-card').count(),7,'Homepage should show seven curated courses');
   const freeCards=page.locator('#course-cards .free-starter-grid .course-card');
-   assert.deepEqual(await freeCards.evaluateAll(nodes=>nodes.map(node=>node.dataset.courseId)),['excel-skroty','zaufany-wolontariusz','swiety-mikolaj'],'Free courses must appear together in the first catalogue row');
-   assert.deepEqual(await freeCards.locator('.price').allTextContents(),['GRATIS','GRATIS','GRATIS']);
+   assert.deepEqual(await freeCards.evaluateAll(nodes=>nodes.map(node=>node.dataset.courseId)),['excel-skroty','zaufany-wolontariusz','swiety-mikolaj','driving-academy'],'Free courses must appear together in the first catalogue row');
+   assert.deepEqual(await freeCards.locator('.price').allTextContents(),['GRATIS','GRATIS','GRATIS','GRATIS']);
    if(!isMobile)assert(await freeCards.evaluateAll(nodes=>nodes.every(node=>Math.abs(node.getBoundingClientRect().top-nodes[0].getBoundingClientRect().top)<3)),'Free courses must sit side by side on desktop');
    assert.match(await page.locator('#course-cards .course-card .card-title').first().innerText(),/Excel — kompletny kurs od podstaw do eksperta/);
   const firstMedia=page.locator('#course-cards .card-media').first();
@@ -217,10 +204,10 @@ async function verify(name,viewport,isMobile){
    img.naturalWidth>=1280&&img.naturalHeight>=720&&
    img.naturalWidth/img.naturalHeight>1.6&&img.naturalWidth/img.naturalHeight<2.1&&
    img.getAttribute('alt')===''&&img.loading==='lazy'&&
-   getComputedStyle(img).objectFit==='contain'&&getComputedStyle(img).opacity==='1'),
+   getComputedStyle(img).objectFit==='cover'&&getComputedStyle(img).opacity==='1'),
    'The local Excel catalogue cover must render fully, crisply and without duplicate screen-reader text');
   assert.equal(await page.locator('#course-cards .btn-buy-card').count(),0,'Cards should present one clear action');
-   assert(await page.locator('#course-cards .card-foot .btn-inline').evaluateAll(links=>links.length===6&&links.every(link=>{
+   assert(await page.locator('#course-cards .card-foot .btn-inline').evaluateAll(links=>links.length===7&&links.every(link=>{
     const card=link.closest('.course-card').getBoundingClientRect(),action=link.getBoundingClientRect();
     return action.left>=card.left&&action.right<=card.right&&link.href.includes('/academy/');
    })),'Every curated card must expose a clear programme link');
@@ -229,12 +216,12 @@ async function verify(name,viewport,isMobile){
   assert.equal(await page.locator('.excel-free-intro').count(),0,'No separate Excel hero banner');
    assert.equal(await page.locator('header .ta-academy-links a[href*="excel"]').count(),0,'No extra Excel nav link');
   assert.equal(await page.locator('.catalog-more').count(),0,'No more-courses buttons');
-  await page.locator('.category-tiles .category-tile').first().click();
+  await page.locator('#chips a[data-course-category]:not([data-course-category=""])').first().click();
   assert.equal(await page.locator('#course-cards .course-card').count(),9,'Selecting construction must show all nine courses');
-  await page.locator('.category-tiles .category-tile').nth(1).click();
+  await page.locator('#chips a[data-course-category]:not([data-course-category=""])').nth(1).click();
   assert.equal(await page.locator('#course-cards .course-card').count(),25,'Craft category must show all twenty-five courses');
   await page.locator('#chips .chip').first().click();
-  assert.equal(await page.locator('#course-cards .course-card').count(),83,'Clicking Wszystkie must show all 81 core courses and both additional public offers');
+  assert.equal(await page.locator('#course-cards .course-card').count(),84,'Clicking Wszystkie must show all 81 core courses and both additional public offers');
   assert.equal(await page.locator('#course-search').count(),0,'Duplicate search field');
   assert.equal(await page.locator('#anielka-form').count(),0,'Secondary Anielka form');
   assert.equal(await page.locator('.anielka-examples').count(),0,'Hardcoded example prompts');
@@ -248,7 +235,7 @@ async function verify(name,viewport,isMobile){
   await page.waitForFunction(()=>document.querySelector('#anielka-output')?.textContent?.includes('Ponieważ chcesz używać Excela'),{timeout:9000});
   const excelCard=page.locator('#course-cards [data-course-id="excel-skroty"]');
   await excelCard.locator('.card-media').scrollIntoViewIfNeeded();
-  // Excel now uses a genuine licensed screenshot; verify the rendered photo,
+  // Excel uses a locally generated course cover; verify the rendered photo,
   // falling back to the legacy SVG only for older entries without a photo.
   const photo=excelCard.locator('img.card-photo');
   if(await photo.count()){

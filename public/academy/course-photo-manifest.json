@@ -107,12 +107,11 @@
     },
     "wspolnota": {
       "file": "wspolnota.webp",
-      "alt": "Budynek wspólnoty mieszkaniowej",
+      "alt": "Spotkanie mieszkańców przy planie budynku.",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "pasieka": {
       "file": "pasieka.webp",
@@ -124,21 +123,19 @@
     },
     "koordynator": {
       "file": "koordynator.webp",
-      "alt": "Przybory do sprzątania i lista zadań",
+      "alt": "Zespół sprzątający sprawdza listę zadań przy wózku z wyposażeniem.",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "dziennik-kota": {
       "file": "dziennik-kota.webp",
-      "alt": "Kot i kalendarz opieki",
+      "alt": "Opieka nad kotem i zapis jego potrzeb w hoteliku dla zwierząt.",
       "iconBundle": 1,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "opieka-seniorzy": {
       "file": "opieka-seniorzy.webp",
@@ -150,12 +147,11 @@
     },
     "wsparcie-adhd": {
       "file": "wsparcie-adhd.webp",
-      "alt": "Lista zadań i kalendarz",
+      "alt": "Plan dnia, minutnik i karty z zadaniami na biurku.",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "poznaj-siebie": {
       "file": "poznaj-siebie.webp",
@@ -191,12 +187,11 @@
     },
     "rodzice-50-50": {
       "file": "rodzice-50-50.webp",
-      "alt": "Kalendarz opieki naprzemiennej",
+      "alt": "Rodzice ustalają plan opieki nad dzieckiem przy wspólnym kalendarzu.",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "zaczynam-od-zera": {
       "file": "zaczynam-od-zera.webp",
@@ -240,12 +235,11 @@
     },
     "jak-kupic-samochod": {
       "file": "jak-kupic-samochod.webp",
-      "alt": "Samochód i symbol sprawdzania",
+      "alt": "Oględziny nadwozia używanego samochodu przed zakupem.",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "mierz-ponad-sily": {
       "file": "mierz-ponad-sily.webp",
@@ -257,21 +251,19 @@
     },
     "excel-skroty": {
       "file": "excel-skroty.webp",
-      "alt": "Autorska ilustracja arkusza kalkulacyjnego",
+      "alt": "Arkusz z budżetem i wykresem na ekranie laptopa.",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "autocad-skroty": {
       "file": "autocad-skroty.webp",
-      "alt": "Cyrkiel i rysunek techniczny",
+      "alt": "Stanowisko projektanta z rzutem budynku na monitorze i papierowym planem.",
       "iconBundle": 2,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "google-ads-promocja": {
       "file": "google-ads-promocja.webp",
@@ -315,12 +307,11 @@
     },
     "word-skroty": {
       "file": "word-skroty.webp",
-      "alt": "Dokument tekstowy",
+      "alt": "Redakcja dokumentu w edytorze tekstu z wydrukiem do korekty.",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "wyjdz-z-toksycznego-zwiazku": {
       "file": "wyjdz-z-toksycznego-zwiazku.webp",
@@ -332,39 +323,35 @@
     },
     "kryzys-po-40-bez-dlugow": {
       "file": "kryzys-po-40-bez-dlugow.webp",
-      "alt": "Portfel i symbol bezpieczeństwa",
+      "alt": "Analiza domowych rachunków z notesem i kalkulatorem.",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "partner-z-uzaleznieniem": {
       "file": "partner-z-uzaleznieniem.webp",
-      "alt": "Symbol wsparcia i bezpieczeństwa",
+      "alt": "Indywidualna rozmowa z osobą udzielającą wsparcia.",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "nie-marnuj-jedzenia": {
       "file": "nie-marnuj-jedzenia.webp",
-      "alt": "Garnek i liść",
+      "alt": "Przygotowanie posiłku z warzyw i porcjowanie jedzenia do pojemników.",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "trawnik-jestem-ogrodnikiem": {
       "file": "trawnik-jestem-ogrodnikiem.webp",
-      "alt": "Kosiarka i liść",
+      "alt": "Ogrodnik sprawdza stan darni i korzeni trawy.",
       "iconBundle": 3,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "ekonomia-domowa-bez-dlugow": {
       "file": "ekonomia-domowa-bez-dlugow.webp",
@@ -405,21 +392,19 @@
     },
     "windows-skroty": {
       "file": "windows-skroty.webp",
-      "alt": "Monitor i dokument",
+      "alt": "Okno menedżera plików i foldery na ekranie laptopa.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "transport-logistyka-praktycznie": {
       "file": "transport-logistyka-praktycznie.webp",
-      "alt": "Samochód dostawczy i trasa",
+      "alt": "Kontrola dokumentów przy wysyłce ładunku z magazynu.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "kowal-tradycja": {
       "file": "kowal-tradycja.webp",
@@ -431,12 +416,11 @@
     },
     "zdun-tradycja": {
       "file": "zdun-tradycja.webp",
-      "alt": "Piec kaflowy",
+      "alt": "Zdun dopasowuje zielony kafel do pieca.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "kolodziej": {
       "file": "kolodziej.webp",
@@ -504,21 +488,19 @@
     },
     "sitarz": {
       "file": "sitarz.webp",
-      "alt": "Tradycyjne sito",
+      "alt": "Rzemieślnik mocuje siatkę w drewnianej obręczy sita.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "zecer": {
       "file": "zecer.webp",
-      "alt": "Kasetka czcionek drukarskich",
+      "alt": "Zecer składa wiersz z metalowych czcionek.",
       "iconBundle": 4,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "ludwisarz": {
       "file": "ludwisarz.webp",
@@ -538,134 +520,131 @@
     },
     "tkacz-reczny": {
       "file": "tkacz-reczny.webp",
-      "alt": "Plansza przedmiotowa. Krosno oraz skręcone włókna.",
+      "alt": "Praca przy drewnianym krośnie z kolorową przędzą.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "kaletnik-tradycja": {
       "file": "kaletnik-tradycja.webp",
-      "alt": "Plansza przedmiotowa. Teczka oraz klamra.",
+      "alt": "Ręczne szycie skórzanej torby w warsztacie kaletniczym.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "zegarmistrz-tradycja": {
       "file": "zegarmistrz-tradycja.webp",
-      "alt": "Plansza przedmiotowa. Tarcza zegarka oraz cyrkiel pomiarowy.",
+      "alt": "Zegarmistrz ogląda otwarty mechanizm zegarka przy stole warsztatowym.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "mlynarz-tradycyjny": {
       "file": "mlynarz-tradycyjny.webp",
-      "alt": "Plansza przedmiotowa. Kamień młyński oraz sito.",
+      "alt": "Sprawdzanie mąki w tradycyjnym młynie.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "gontarz": {
       "file": "gontarz.webp",
-      "alt": "Drewniane gonty",
+      "alt": "Ręczne łupanie drewna na gonty.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "szewc-tradycja": {
       "file": "szewc-tradycja.webp",
-      "alt": "Plansza przedmiotowa. But oraz pasek z klamrą.",
+      "alt": "Naprawa skórzanego buta na szewskim kopycie.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "axapta-dynamics-magazyn": {
       "file": "axapta-dynamics-magazyn.webp",
-      "alt": "Plansza przedmiotowa. Lokalizacja regałowa oraz dokument przyjęcia.",
+      "alt": "Porównanie dokumentu dostawy z danymi na stanowisku przyjęcia towaru.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "sap-ewm-magazyn": {
       "file": "sap-ewm-magazyn.webp",
-      "alt": "Plansza przedmiotowa. Regał magazynowy oraz kod skanowania.",
+      "alt": "Skanowanie etykiety paletowej przy regale magazynowym.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "oracle-wms-cloud": {
       "file": "oracle-wms-cloud.webp",
-      "alt": "Plansza przedmiotowa. Potwierdzenie w chmurze oraz paczka.",
+      "alt": "Kontrola zapasów na tablecie w centrum dystrybucyjnym.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "manhattan-active-wms": {
       "file": "manhattan-active-wms.webp",
-      "alt": "Plansza przedmiotowa. Kod kreskowy oraz jednostka pakunkowa.",
+      "alt": "Kompletacja towaru w alejce magazynu wysyłkowego.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "blue-yonder-wms": {
       "file": "blue-yonder-wms.webp",
-      "alt": "Przenośnik magazynowy i kod kreskowy",
+      "alt": "Stanowisko nadzoru nad zapasami i przepływem towaru w magazynie.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "infor-wms": {
       "file": "infor-wms.webp",
-      "alt": "Plansza przedmiotowa. Terminal oraz miejsce odkładcze.",
+      "alt": "Ważenie paczki na stanowisku pakowania z drukarką etykiet.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "ongoing-wms": {
       "file": "ongoing-wms.webp",
-      "alt": "Plansza przedmiotowa. Paczka wysyłkowa oraz trasa dostawy.",
+      "alt": "Zespół przygotowuje paczki z zamówieniami sklepu internetowego.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "astro-consafe-wms": {
       "file": "astro-consafe-wms.webp",
-      "alt": "Przenośnik magazynowy i paczka",
+      "alt": "Technik nadzoruje transport pojemników na magazynowym przenośniku.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
+      "origin": "generated_inhouse",
       "width": 1600,
-      "height": 900,
-      "replacementPending": true
+      "height": 900
     },
     "sap-tm-transport": {
       "file": "sap-tm-transport.webp",
-      "alt": "Plansza przedmiotowa. Trasa przewozu oraz samochód ciężarowy.",
+      "alt": "Planowanie tras przejazdu w biurze transportowym.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "jestem-eko": {
       "file": "jestem-eko.webp",
-      "alt": "Plansza przedmiotowa. Liść oraz tektura.",
+      "alt": "Napełnianie wielorazowego słoika produktami na wagę.",
       "iconBundle": 5,
-      "origin": "illustrated_inhouse",
-      "width": 960,
-      "height": 540
+      "origin": "generated_inhouse",
+      "width": 1600,
+      "height": 900
     },
     "ksiegowosc-od-podstaw": {
       "file": "ksiegowosc-od-podstaw.webp",
@@ -673,6 +652,14 @@
       "origin": "generated_inhouse",
       "width": 1600,
       "height": 900
+    },
+    "ai-bez-tajemnic": {
+      "file": "ai-bez-tajemnic.webp",
+      "iconBundle": 5,
+      "alt": "Praca z asystentem tekstowym na laptopie i notatkami przy biurku.",
+      "width": 1600,
+      "height": 900,
+      "origin": "generated_inhouse"
     }
   }
 }
