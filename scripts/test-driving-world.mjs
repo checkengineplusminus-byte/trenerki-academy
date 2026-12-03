@@ -1204,7 +1204,8 @@ console.log("PASS: soft light texture reuse, real time for visual actors, FPS di
 {
  const select=doc.getElementById("vehicle"),category=doc.getElementById("category"),cats=[...new Set(E.R.vehicles.map(v=>v.cat))];assert.equal(category.children.length,cats.length);
  for(const [i,v] of E.R.vehicles.entries()){
-  category.value=v.cat;category.onchange();assert.equal(select.children.length,E.R.vehicles.filter(q=>q.cat===v.cat).length);assert.ok(select.children.some(o=>o.value===String(i)&&o.textContent.includes(v.icon)));select.value=String(i);select.onchange();
+  if(v.price)continue;
+  category.value=v.cat;category.onchange();assert.equal(select.children.length,E.R.vehicles.filter(q=>q.cat===v.cat&&!q.price).length);assert.ok(select.children.some(o=>o.value===String(i)&&o.textContent.includes(v.icon)));select.value=String(i);select.onchange();
   const s=posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot;
   assert.equal(s.vehicle,i);assert.equal(s.game.index,i);assert.equal(select.value,String(i));assert.ok(doc.getElementById("vehicle-info").textContent.includes(v.label));
   const before=canvasStats.fills;nextFrame(3000+i*16);assert.ok(canvasStats.fills>before);assert.equal(doc.getElementById("map-state").hidden,true);
@@ -2625,7 +2626,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  g.traffic=[n];for(let i=0;i<19;i++)E.advanceWorld(g,.25);
  assert.ok(g.traffic.includes(n));E.advanceWorld(g,.25);
  assert.ok(!g.traffic.includes(n));assert.ok(E.npcRecoveryVehicles(g).some(v=>v.n.kind==="tow"));assert.equal(g.fuel,50);assert.equal(g.dist,0);
- assert.ok(E.npcRecoveryVehicles(g).filter(v=>v.n.kind==="tow").every(v=>Math.abs(E.projection(r,v.p.x,v.p.y).side)>r.width/2));
+ assert.ok(E.npcRecoveryVehicles(g).filter(v=>v.n.kind==="tow").every(v=>Math.abs(E.projection(r,v.p.x,v.p.y).side-E.projection(r,E.npcPoint(n).x,E.npcPoint(n).y).side)<.01));
  assert.ok(E.npcRecoveryVehicles(g).some(v=>v.n.id===n.id&&!v.n.towed),"wreck stays on the road until winched");
  console.log("PASS: persistent autonomous wreck custody after 5s, approaching roadside tow, no player penalty.");
 }
@@ -2722,13 +2723,14 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  for(let i=0;i<=90;i++){g.accident.recovery.elapsed=i/10;
   for(const item of E.accidentVehicles(g).filter(o=>o.n.kind==="tow")){
    shown++;const road=E.roads[g.accident.towPlan.road],p=E.projection(road,item.p.x,item.p.y);
-   assert.ok(Math.abs(p.side)>=road.width/2+1.2);
+   const wreck=E.npcPoint(n);assert.ok(Math.abs(p.side-E.projection(road,wreck.x,wreck.y).side)<.02);
+   assert.ok((wreck.x-item.p.x)*Math.cos(item.p.a)+(wreck.y-item.p.y)*Math.sin(item.p.a)<-4);
    for(const car of [n,other])assert.ok(!E.npcContact({...item.p,length:8,width:2.4},{...E.npcPoint(car),a:E.npcHeading(car),length:E.actorLength(car),width:E.actorWidth(car)}));
   }
  }
- assert.ok(shown>=70,"tow should be visible on clear shoulder");
+ assert.ok(shown>=70,"tow should be visible aligned in front of the wreck");
  assert.ok(html.includes(">Plac manewrowy</button>")&&html.includes('C.fillText("Plac manewrowy"'));
- console.log("PASS: player-accident tow stays on clear shoulder and never overlaps queued cars; full map practice label.");
+ console.log("PASS: player-accident tow reverses in line with the wreck and never overlaps queued cars; full map practice label.");
 }
 
  // Ten nonrepeating five-question visits and an interrupted saved attempt.

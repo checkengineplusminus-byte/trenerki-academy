@@ -31,9 +31,15 @@ for(const cargo of E.adrLoads){assert.ok(['1202','1203'].includes(cargo.un));ass
 for(const mark of E.adrMarkings({model:'tanker'})){if(mark.kind==='orange'){assert.equal(mark.width,.4);assert.equal(mark.height,.3);}assert.equal(mark.normal[2],0,'all hazard signs stand vertically, not on the roof');}
 for(let i=0;i<64;i++){
  const r=roads[Math.floor(i*roads.length/64)],g=E.fresh(),u=Math.min(r.len*.4,220),p=E.lane(r,1,u),w={...p,id:'recovery-fixture-'+i,road:r.id,dir:1,a:r.a,model:i%3?'polonez':'126p',kind:'car',length:4.4,width:1.8};
- Object.assign(g,E.lane(r,1,Math.max(15,u-80)),{a:r.a,worldT:0});g.traffic=[];const scene=E.createRecovery(g,w);assert.ok(scene.plan,'a clear shoulder should have a recovery plan');g.npcRecovery=[scene];let last=E.recoveryWreckPose(scene),loaded=false;
- for(let step=0;step<640;step++){
+ Object.assign(g,E.lane(r,1,Math.max(15,u-80)),{a:r.a,worldT:0});g.traffic=[];const scene=E.createRecovery(g,w);assert.ok(scene.plan,'an unobstructed rear ramp should have a recovery plan');g.npcRecovery=[scene];let last=E.recoveryWreckPose(scene),loaded=false;
+ for(let step=0;step<1000;step++){
   g.worldT+=.05;E.recoveryTick(g,scene,.05);const items=E.npcRecoveryVehicles(g),car=items.find(o=>o.n.id===w.id);assert.ok(car,'wreck cannot disappear during recovery');
+  if(scene.elapsed>=4&&scene.elapsed<14){
+   const truck=E.recoveryTruckPose(scene),side=-(car.p.x-truck.x)*Math.sin(truck.a)+(car.p.y-truck.y)*Math.cos(truck.a);
+   assert.ok(Math.abs(side)<1e-6,'the winch pulls along the deck centreline');
+   const crew=E.recoveryDetails(g);assert.equal(crew.workers.length,2);assert.equal(crew.triangles.length,1);
+   if(scene.elapsed>6){assert.ok(crew.workers.some(o=>o.directing));assert.equal(crew.triangles[0].z,0);}
+  }
   const gap=Math.hypot(car.p.x-last.x,car.p.y-last.y);assert.ok(gap<1,'winch and departure must be continuous, not a teleport: '+gap);assert.ok(Math.abs((car.p.z||0)-(last.z||0))<.15,'continuous ascent of the ramp');
   if(scene.elapsed<6)assert.ok(Math.hypot(car.p.x-w.x,car.p.y-w.y)<.001,'wreck stays at the collision point during arrival');
   if(scene.elapsed>=14){assert.ok(car.n.towed);assert.ok(Math.abs(car.p.z-.86)<1e-7);loaded=true;}
@@ -47,14 +53,14 @@ for(let i=0;i<64;i++){
 // Two crashes must not send recovery trucks through each other.
 {
  const r=roads[0],g=E.fresh();Object.assign(g,E.lane(r,1,70),{a:r.a,worldT:0});g.traffic=[];g.npcRecovery=[];
- for(const [i,u] of [200,212].entries()){const p=E.lane(r,1,u),scene=E.createRecovery(g,{...p,id:'multi-wreck-'+i,road:r.id,dir:1,a:r.a,kind:'car',length:4.5,width:1.85});assert.ok(scene.plan);g.npcRecovery.push(scene);}
- for(let i=0;i<900;i++){g.worldT+=.05;for(const scene of g.npcRecovery)E.recoveryTick(g,scene,.05);const trucks=g.npcRecovery.map(s=>({...E.recoveryTruckPose(s),length:8,width:2.4}));assert.ok(!E.npcContact(trucks[0],trucks[1]),'recovery trucks cannot overlap');}
+ for(const [i,u] of [200,212].entries()){const p=E.lane(r,1,u),scene=E.createRecovery(g,{...p,id:'multi-wreck-'+i,road:r.id,dir:1,a:r.a,kind:'car',length:4.5,width:1.85});g.npcRecovery.push(scene);}
+ for(let i=0;i<1300;i++){g.worldT+=.05;for(const scene of g.npcRecovery)E.recoveryTick(g,scene,.05);const trucks=g.npcRecovery.filter(s=>s.plan).map(s=>({...E.recoveryTruckPose(s),length:8,width:2.4}));assert.ok(trucks.length<2||!E.npcContact(trucks[0],trucks[1]),'recovery trucks cannot overlap');}
  assert.ok(g.npcRecovery.some(s=>s.elapsed>=17),'at least one recovery completes while the other yields');
 }
 // A new obstacle blocks loading; moving it away resumes the same scene.
 {
  const r=roads[0],g=E.fresh(),p=E.lane(r,1,200),scene=E.createRecovery(g,{...p,id:'blocked-load',road:r.id,dir:1,a:r.a,kind:'car',length:4.5,width:1.85});
- Object.assign(g,E.lane(r,1,70),{a:r.a,worldT:0});g.traffic=[];scene.elapsed=8;
+ Object.assign(g,E.lane(r,1,70),{a:r.a,worldT:0});g.traffic=[];scene.elapsed=8;scene.crew=100;
  const candidate=E.recoveryWreckPose(scene,8.05);g.traffic=[{id:'obstacle',kind:'car',road:r.id,dir:1,d:150,v:0,parkingTrip:{path:{points:[{...candidate},{x:candidate.x+.01,y:candidate.y}],arc:[0,.01],length:.01},s:0}}];
  E.recoveryTick(g,scene,.05);assert.equal(scene.elapsed,8);assert.ok(scene.waiting);g.traffic=[];E.recoveryTick(g,scene,.05);assert.ok(scene.elapsed>8&&!scene.waiting);report.blocked++;
 }
