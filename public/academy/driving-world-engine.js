@@ -1689,7 +1689,8 @@ function worldEngine(options={}){
  function homeAccessWidth(access,seg,u){
   if(seg!==access.segments[0])return access.width;
   const start=Math.min(seg.len*.5,roads[access.road].width/2),end=Math.min(seg.len,start+6),t=clamp((u-start)/Math.max(.1,end-start),0,1);
-  return 7.6+(access.width-7.6)*t;
+  const road=roads[access.road],mouth=road.width<6&&road.feature.settlement?8.8:7.6;
+  return mouth+(access.width-mouth)*t;
  }
  function homeAccessMesh(access,seg,pad=0){
   const first=seg===access.segments[0],start=Math.min(seg.len*.5,roads[access.road].width/2),end=Math.min(seg.len,start+6),at=first?[0,start,end,seg.len]:[0,seg.len];
@@ -1997,10 +1998,16 @@ function worldEngine(options={}){
  // Pedestrianised centre blocks break the repeated four-way traffic grid.
  // Keep every frontage reachable around the block and leave bus/tram routes open.
  const pedestrianStreets=[],transitRoads=new Set(busRoutes.flatMap(b=>b.legs.map(l=>l.road)));
+ const propertyEntrances=new Set(homeAccesses.map(h=>h.road));
  for(const t of towns){
   const eligible=roads.filter(r=>r.urban&&r.name.startsWith("ul. ")&&!r.oneway&&!r.feature.parking&&!r.feature.closed&&!r.feature.settlement&&!r.feature.school&&!r.feature.bump&&!r.feature.bridge&&!r.feature.narrow&&!r.feature.underpass&&r.len>=70&&r.len<=200&&Math.abs((r.A.x+r.B.x)/2-t.x)<850&&Math.abs((r.A.y+r.B.y)/2-t.y)<500&&!transitRoads.has(r.id)&&!crossings.some(c=>c.r===r)&&!tramCrossings.some(c=>c.road===r.id));
   for(let i=0;i<Math.min(1+t.id%3,eligible.length);i++){
-   const r=eligible[(t.id*7+i*11)%eligible.length];if(r.feature.pedestrian)continue;
+   const first=(t.id*7+i*11)%eligible.length;
+   let r=eligible[first];if(r.feature.pedestrian)continue;
+   if(propertyEntrances.has(r.id)){
+    r=eligible.slice(first+1).concat(eligible.slice(0,first)).find(alt=>!propertyEntrances.has(alt.id)&&!alt.feature.pedestrian);
+    if(!r)continue;
+   }
    r.feature={...r.feature,closed:true,pedestrian:true};r.tag={...r.tag,access:"no",highway:"pedestrian"};pedestrianStreets.push(r);
    for(const dir of [1,-1])addSign(r,dir,Math.min(5,r.len*.1),"B-1");
   }
@@ -3811,10 +3818,12 @@ function worldEngine(options={}){
  function npcPoint(n){if(n.parkingTrip)return travelPose(n.parkingTrip.path,n.parkingTrip.s);if(n.supportPass)return travelPose(n.supportPass.path,n.supportPass.s);if(n.kind==="farm")return {x:n.x,y:n.y};if(n.turn)return turnPoint(n.turn);const r=roads[n.road],bay=busBayPose(n,r),off=bay?bay.lateral:Number.isFinite(n.lateral)?n.lateral:defaultOffset(r,n);return ringPose(r,n.d,off)||lane(r,n.dir,n.d,off);}
  function npcHeading(n){if(n.parkingTrip)return travelPose(n.parkingTrip.path,n.parkingTrip.s).a;if(n.supportPass)return travelPose(n.supportPass.path,n.supportPass.s).a;if(n.kind==="farm")return n.a;return n.turn?turnPoint(n.turn).a:ringPose(roads[n.road],n.d)?.a??busBayPose(n,roads[n.road])?.a??direct(roads[n.road],n.dir).a;}
  function enterRoad(n,next,remaining){
+  const previous=roads[n.road],continuingPass=n.pass&&!n.turn&&followingContinuation(previous,n.dir)?.r===next.r;
   const wasRing=!!roads[n.road].feature.roundabout;if(next.r.feature.roundabout)n.ringSteps=wasRing?(n.ringSteps||0)+1:0;else if(wasRing){n.ringSteps=0;n.ringEntry=null;}
   if(n.kind==="garbage"&&housingRoutes[n.route])n.routeIndex=(n.routeIndex+1)%housingRoutes[n.route].legs.length;
   if(n.kind==="bus"&&busRoutes[n.route])n.routeIndex=(n.routeIndex+1)%busRoutes[n.route].legs.length;
-  n.road=next.r.id;n.dir=next.dir;n.d=Math.min(next.r.len,remaining);n.wait=0;n.served=false;n.dwell=0;n.pass=null;n.signal=0;n.junctionSignal=0;n.lateral=defaultOffset(next.r,n);n.nextRoad=null;n.turn=null;
+  n.road=next.r.id;n.dir=next.dir;n.d=Math.min(next.r.len,remaining);n.wait=0;n.served=false;n.dwell=0;n.junctionSignal=0;n.nextRoad=null;n.turn=null;
+  if(!continuingPass){n.pass=null;n.signal=0;n.lateral=defaultOffset(next.r,n);}
  }
  function moveTurn(n,metres){
   const c=n.turn;c.s+=Math.max(0,metres);
@@ -4363,7 +4372,14 @@ function worldEngine(options={}){
  function returnLaneClear(r,dir,p,actors,id,v,length=4.5){
   const normal=r.width*.25;
   return !actors.some(o=>{
-   if(o.id===id||o.road!==r.id||o.dir!==dir||!Number.isFinite(o.v))return false;
+   if(o.id===id||!Number.isFinite(o.v))return false;
+   // Vehicles straddling a map segment boundary still occupy the same lane.
+   if(o.road===r.id){if(o.dir!==dir)return false;}
+   else{
+    const adjacent=roads[o.road];
+    if(!adjacent||!o.dir||!(adjacent.A===r.A||adjacent.B===r.A||adjacent.A===r.B||adjacent.B===r.B)||
+     Math.cos(direct(adjacent,o.dir).a-direct(r,dir).a)<.9)return false;
+   }
    const side=projection(r,o.x,o.y).side*dir;
    if(Math.abs(side-normal)>2.1)return false;
    const rel=relative(r,dir,p,o),gap=Math.abs(rel.ahead)-(length+(o.length||actorLength(o.n||o)))/2;
@@ -6064,7 +6080,11 @@ function worldEngine(options={}){
   }
   const next=junctionGuidePoint(a,a.progress+g.v*dt*.5);
   const desired=next.a-Math.atan2(lateral,clamp(g.v*.45,1.7,4.5));
-  const cap=Math.max(1.65,g.v/a.radius*1.65);
+  // A short cubic connector can turn much more sharply at its entry than its
+  // mean radius suggests. Follow its local tangent before drifting across the exit.
+  const lookDist=Math.max(.25,g.v*dt),ahead=junctionGuidePoint(a,a.progress+lookDist);
+  const curvature=Math.max(1/a.radius,Math.abs(ang(ahead.a-p.a))/lookDist);
+  const cap=Math.max(1.65,g.v*curvature*1.65);
   g.a=ang(headingBefore+clamp(ang(desired-headingBefore),-cap*dt,cap*dt));g.steering=0;
   if(a.progress>=a.length+a.runout){
    g.turnAssist=null;g.turnHeld=sign===a.sign?sign:0;

@@ -27,13 +27,14 @@ const html=readFileSync(join(assets,'driving-world.html'),'utf8')
  .replace('function draw(elapsed=1/60){','function draw(elapsed=1/60){if(window.skipSurveyPaint)return;');
 assert.ok(html.includes('window.roadSurvey=') && html.includes('if(window.skipSurveyPaint)'));
 
-function installDriver(){
+function installDriver(previous){
  const {g,E,save}=window.roadSurvey();
  const start=E.locate(g.x,g.y,g.a);
- let road=start.r, dir=start.dir, clock=performance.now(), frames=0, stationary=0, offRoad=0;
+ let road=start.r, dir=start.dir, clock=performance.now(), frames=previous?.frames||0, stationary=0, offRoad=0;
  let retreat=null;
- let passUntil=-1, passOffset=0, biggestStep=0, lastOdometer=g.dist, collisions=0, atCrash=false;
- const pressed=new Set(), streets=new Set([road.id]), junctions=new Set(), models=new Set(), trail=[], incidents=[];
+ let passUntil=-1, passOffset=0, biggestStep=previous?.biggestStep||0, lastOdometer=g.dist, collisions=previous?.collisions||0, atCrash=!!g.accident;
+ const pressed=new Set(), streets=new Set([...(previous?.roadIds||[]),road.id]), junctions=new Set(previous?.junctions), models=new Set(previous?.models), trail=previous?.trail||[], incidents=previous?.incidents||[];
+ const approachHistory=[];
  function key(code,down){
   if(down===pressed.has(code))return;
   if(down)pressed.add(code);else pressed.delete(code);
@@ -66,6 +67,12 @@ function installDriver(){
    if(Math.hypot(n.x-g.x,n.y-g.y)<120)models.add(n.model||n.kind);
    return {n,pos:n,along:(local.t-p.t)*dir,side:local.side*dir,alignment:Math.cos(n.a-here.a)};
   });
+  const nearby=actors.filter(o=>Math.abs(o.along)<50&&Math.abs(o.side-p.side*dir)<8).map(o=>({
+   actor:o.n.id,kind:o.n.model||o.n.kind,front:Math.round(o.along*10)/10,side:Math.round((o.side-p.side*dir)*10)/10,
+   kmh:Math.round((o.n.v||0)*3.6),alignment:Math.round(o.alignment*100)/100
+  }));
+  approachHistory.push({metres:Math.round(g.dist*10)/10,kmh:Math.round(g.v*3.6),road:road.id,nearby});
+  if(approachHistory.length>15)approachHistory.shift();
   const forward=(g.x-road.A.x)*road.dx*dir+(g.y-road.A.y)*road.dy*dir;
   const sceneAhead=actors.some(o=>o.n.id?.startsWith('recovery-truck-')&&o.along>=0&&o.along<23);
   const behindClear=actors.every(o=>o.along>=0||o.along< -19||Math.abs(o.side-p.side*dir)>2.8);
@@ -81,13 +88,17 @@ function installDriver(){
   const ahead=actors.filter(o=>Math.abs(o.side)<road.width*.6);
   const oncoming=ahead.filter(o=>o.alignment<-.5&&o.along>=-10&&o.side<.7);
   const gap=Math.min(Infinity,...oncoming.map(o=>o.along));
+  const incidentLane=-road.width*.25;
+  const clearBypass=actors.every(o=>o.along< -12||o.along>Math.max(55,(o.n.v||0)*8)||Math.abs(o.side-incidentLane)>(o.n.width||1.8)/2+1.4);
+  const passingIncident=sceneAhead&&!behindClear&&stationary>6&&clearBypass&&!road.oneway&&(left>40||here.to.edges.length===2);
+  if(passingIncident){passUntil=g.dist+48;passOffset=incidentLane;}
   const slow=ahead.filter(o=>o.alignment>-.2&&o.side>-.2&&o.along>-10&&o.along<Math.max(25,g.v*2+15)&&o.n.v<9.8)
    .sort((a,b)=>a.along-b.along)[0];
   if(slow&&(slow.n.kind==='cycle'||slow.n.v<.4&&stationary>8)&&!sceneAhead&&!road.urban&&!road.oneway&&gap>200&&(left>40||here.to.edges.length<3)){
    passUntil=g.dist+Math.max(16,slow.along+16);
    passOffset=slow.n.kind==='cycle'?.35:-1.65;
   }
-  if(gap<65&&(!slow||slow.along>12||slow.along<-6||p.side*dir>=1))passUntil=-1;
+  if(gap<65&&!clearBypass&&(!slow||slow.along>12||slow.along<-6||p.side*dir>=1))passUntil=-1;
   const passing=g.dist<passUntil, offset=passing?passOffset:road.width*.25;
   const look=at+Math.max(6,g.v*1.05);
   const targetRoad=look>road.len&&next?next:here;
@@ -95,12 +106,13 @@ function installDriver(){
   const aim=passing?E.lane(targetRoad.r,targetRoad.dir,targetAt,passOffset):E.workLane(targetRoad.r,targetRoad.dir,targetAt);
   const steer=E.ang(Math.atan2(aim.y-g.y,aim.x-g.x)-g.a);
   let speed=Math.min(passing?9:22,E.drivingLimit({r:road,dir,u:p.u},g.index)/3.6-.8);
-  function slowBefore(distance,leaderSpeed){
-   const buffer=4+Math.max(0,g.v)*1.35;
+  function slowBefore(distance,leaderSpeed,heavy=false){
+   const buffer=(heavy?6:4)+Math.max(0,g.v)*(heavy?2:1.35);
    speed=Math.min(speed,Math.sqrt(leaderSpeed**2+4*Math.max(0,distance-buffer)));
    if(distance<buffer)speed=Math.min(speed,Math.max(0,leaderSpeed+(distance-buffer)*.6));
   }
   if(left>5&&left<85&&E.rule(road,dir)==='light'&&E.light(here.to,g.worldT,road)!=='green')slowBefore(left-4,0);
+  if(left>0&&left<33&&here.to.type&&g.passWarning?.startsWith('Nie wjeżdżaj na skrzyżowanie'))slowBefore(left-E.approachStopDistance(road,dir),0);
   for(const o of actors){
    // The driver must already be clear of a cyclist before accelerating into a pass.
    // Use the actual and intended lateral positions, not just the target lane.
@@ -108,7 +120,7 @@ function installDriver(){
     const clearance=E.vehicle(g.index).width/2+(o.n.width||1.8)/2+(o.n.kind==='cycle'?1.25:.65);
     const actual=p.side*dir, low=Math.min(actual,offset)-clearance,high=Math.max(actual,offset)+clearance;
     if(o.side>=low&&o.side<=high){
-     slowBefore(o.along-(o.n.length||4.6)/2-E.playerLength(g)/2,Math.max(0,(o.n.v||0)*o.alignment));
+     slowBefore(o.along-(o.n.length||4.6)/2-E.playerLength(g)/2,Math.max(0,(o.n.v||0)*o.alignment),o.n.length>=7);
     }
    }
    const x=o.pos.x-g.x,y=o.pos.y-g.y,front=x*Math.cos(g.a)+y*Math.sin(g.a),side=-x*Math.sin(g.a)+y*Math.cos(g.a);
@@ -118,8 +130,9 @@ function installDriver(){
     continue;
    }
    const length=o.n.length||4.6;
-   slowBefore(front-length/2-2.4,Math.max(0,o.n.v*Math.cos(o.n.a-g.a)));
+   slowBefore(front-length/2-2.4,Math.max(0,o.n.v*Math.cos(o.n.a-g.a)),length>=7);
   }
+  if(passing&&passOffset===incidentLane&&clearBypass&&speed<1.2&&actors.every(o=>o.along<=0||o.along-(o.n.length||4.6)/2-E.playerLength(g)/2>3||Math.abs(o.side-p.side*dir)>(o.n.width||1.8)/2+1.4))speed=1.2;
   key('ArrowLeft',steer<-.024);key('ArrowRight',steer>.024);
   if(!window.roadSurvey().running&&speed>.15)key('ArrowUp',false);
   key('ArrowUp',g.v<speed-.05&&speed>.15);key('KeyB',g.v>speed+.30||speed<.15&&g.v>.03);
@@ -139,7 +152,8 @@ function installDriver(){
    if(g.accident&&!atCrash){
     collisions++;
     const other=g.accident.wreck||g.accident.victim;
-    incidents.push({metres:Math.round(g.dist),x:Math.round(g.x),y:Math.round(g.y),kmh:Math.round(entrySpeed*3.6),actor:other?.id,kind:other?.model||other?.kind});
+    const approach=approachHistory.map(({nearby,...sample})=>({...sample,other:nearby.find(n=>n.actor===other?.id)||null}));
+    incidents.push({metres:Math.round(g.dist),x:Math.round(g.x),y:Math.round(g.y),kmh:Math.round(entrySpeed*3.6),actor:other?.id,kind:other?.model||other?.kind,approach});
    }
    atCrash=!!g.accident;
    if(frames%50===0)trail.push([Math.round(g.x),Math.round(g.y),Math.round(g.dist)]);
@@ -167,13 +181,20 @@ try{
   return route.fulfill({contentType:name.endsWith('.js')?'text/javascript':name.endsWith('.webp')?'image/webp':'application/octet-stream',body:readFileSync(filename)});
  });
  await page.goto('http://drive.test/academy/survey.html');
- await page.evaluate(installDriver);
+ const resumeReport=process.env.SURVEY_RESUME?join(resolve(process.env.SURVEY_RESUME,'..'),'survey.json'):null;
+ let previous=snapshot.survey;
+ if(!previous&&resumeReport&&existsSync(resumeReport)){
+  const candidate=JSON.parse(readFileSync(resumeReport,'utf8'));
+  if(candidate.place===place&&candidate.bearing===bearing&&Math.abs(candidate.metres-snapshot.game.dist)<.01)previous=candidate;
+ }
+ await page.evaluate(installDriver,previous||null);
  let result;
  for(let batch=0;batch<550;batch++){
   result=await page.evaluate(()=>window.runSurveyBatch());
   const ended=result.done||result.offRoad>4||result.stationary>185||result.metres>=20000;
   if(batch%10===0||ended){
-   writeFileSync(join(destination,'checkpoint.json'),await page.evaluate(()=>localStorage.getItem('trenerki-world-3')));
+   const checkpoint=await page.evaluate(()=>JSON.parse(localStorage.getItem('trenerki-world-3')));
+   writeFileSync(join(destination,'checkpoint.json'),JSON.stringify({...checkpoint,survey:result}));
    await page.screenshot({path:join(destination,'drive-'+String(batch).padStart(3,'0')+'.png')});
    console.log(place,bearing,Math.round(result.metres)+' m',result.road);
   }

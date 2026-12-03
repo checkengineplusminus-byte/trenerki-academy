@@ -27,3 +27,22 @@ for(const [index,v] of E.R.vehicles.entries())for(const side of [-1,1]){
  assert.equal(bus.supportPass,null,'bus resumes once the route is clear');cases++;
 }
 console.log('PASS visible learner and trailer on shoulder detour: '+cases+' bus approaches, stops and resumptions');
+
+// Wierzbica south: an overtaking vehicle used to jump back into the learner at
+// a boundary between two geometry segments of the same uninterrupted road.
+const boundary=E.locate(65490.5,24302,1.33).r;
+for(const model of ['jelcz','tanker','komar'])for(const dir of [1,-1]){
+ const out=E.followingContinuation(boundary,dir),g=E.fresh();
+ assert.ok(out&&boundary.name===out.r.name);
+ const v={id:'overtaker',kind:'car',model,road:boundary.id,dir,d:boundary.len-.2,v:9,lateral:-boundary.width*.25,pass:{id:'player',age:2},signal:-1,wait:0};
+ Object.assign(g,E.lane(out.r,out.dir,1),{a:out.a,worldT:100,emergencyNext:1e12});
+ const previous=E.npcPoint(v);
+ g.traffic=[v];E.advanceWorld(g,.05);
+ assert.equal(v.road,out.r.id);
+ const p=E.npcPoint(v);
+ assert.ok(Math.hypot(p.x-previous.x,p.y-previous.y)<.9,'smooth physical movement across segment boundary');
+ assert.ok(!E.playerContact(g,p,E.npcHeading(v),E.actorLength(v),E.actorWidth(v)),'no collision beside an overtaking vehicle');
+ const behind={...E.lane(boundary,dir,boundary.len-.4),road:boundary.id,dir,id:'learner',v:3,length:4.6};
+ assert.equal(E.returnLaneClear(out.r,out.dir,p,[behind],v.id,v.v,E.actorLength(v)),false,'wait for a vehicle still on the adjoining segment');
+}
+console.log('PASS Wierzbica overtaking across segment boundaries in both directions for Jelcz, tanker and Komar');
