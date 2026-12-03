@@ -2,6 +2,8 @@
 
 Stan kontroli z 3 grudnia 2026. Pełny odbiór wszystkich kursów pozostaje otwarty.
 
+Poprawki menu i obrazów zostały opublikowane w wersji 509514f61eda071864257ede2e00865ee5eecccd. Wdrożenie Expo zakończyło się poprawnie. Odczyt z publicznej strony potwierdził zgodność sum SHA-256 wszystkich 100 sprawdzanych plików WebP z zatwierdzonymi plikami.
+
 Zakres obejmuje 83 opublikowane oferty, 2525 lekcji zwykłych kursów, 100 tematów podstawowego programu księgowości oraz 8 norweskich programów po 30 lekcji w językach nb, pl i en. Encyklopedia księgowości ma oddzielnie 100000 rekordów, z których 99895 ma status outline. Te rekordy nie są doliczane do ukończonych lekcji programu.
 
 | Kontrola | Wykonanie i wynik |
@@ -14,6 +16,7 @@ Zakres obejmuje 83 opublikowane oferty, 2525 lekcji zwykłych kursów, 100 temat
 | Zdjęcia wewnątrz SJA | Zastąpiono 16 obrazów zawierających twarze, także w tle. Ponowny odczyt z produkcyjnej bazy potwierdził dokładne sumy SHA-256 wszystkich 16 plików. Identyfikatory i liczba zdjęć pozostały zachowane. |
 | Teoria jazdy — pierwsza pomoc | Zastąpiono zdjęcie z twarzami własnym obrazem dłoni ćwiczących na fantomie. Usunięto poprzedni plik, zachowano treść i pytania. Pozostałe 18 zdjęć tego programu pochodzi ze źródeł zewnętrznych i nie spełnia wymogu własnej produkcji. |
 | Menu | Katalog otwiera się bez dużego banera. Jeden zestaw kategorii, wyszukiwarka i zwykła karta Driving Academy. Usunięto powielony skrót Driving Academy ze wspólnego menu. |
+| Katalog na produkcji | Chromium, dwa rozmiary okna 390 i 1440 px. Poprawne wczytanie okładki Excel, wyszukanie Driving Academy, filtrowanie Budownictwa, rozwinięcie 84 kart i wejście na program Driving Academy. To testy widoków przeglądarki, nie fizycznych urządzeń. |
 | Excel | Usunięto powieloną okładkę z pierwszego widoku nauki, w którym jest już interfejs programu. |
 | Regresje | 44 testy postępów, gotowości egzaminu, księgowości, rynku norweskiego i praktyki SJA oraz 7 testów metodologii AutoCAD zakończone poprawnie. Dodatkowo 128 prób przeglądarkowych na danych ćwiczebnych, obejmujących 64 scenariusze w widoku komputerowym i mobilnym. |
 
@@ -119,5 +122,7 @@ Pozostają do wykonania pełne przejścia wszystkich lekcji i egzaminów, pięć
 | no-grunnleggende-hms | 30 | nb, pl, en | 0/30 | Odbiór otwarty, sprzedaż zamknięta |
 | no-stillas-stiger-bruker | 30 | nb, pl, en | 0/30 | Odbiór otwarty, sprzedaż zamknięta |
 | no-internkontroll | 30 | nb, pl, en | 0/30 | Odbiór otwarty, sprzedaż zamknięta |
+
+Przeszły wszystkie 42 grupy kontroli używane przed wdrożeniem. Pierwszy lokalny przebieg kontroli krótkich adresów wymagał zwykłego przygotowania plików przez generator; powtórzenie po przygotowaniu zakończyło się poprawnie. Te kontrole regresji nie zastępują odbioru treści, fotografii, animacji i pełnych ścieżek wszystkich kursów.
 
 Odbiór wszystkich kursów następuje według COURSE_QUALITY_STANDARD.md po zamknięciu pozostałych punktów.
