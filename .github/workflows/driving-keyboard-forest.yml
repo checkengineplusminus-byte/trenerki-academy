@@ -12,6 +12,7 @@ on:
       - 'scripts/test-driving-living-city.mjs'
       - 'scripts/test-driving-close-view.mjs'
       - 'scripts/test-driving-road-*.mjs'
+      - 'scripts/test-driving-trailer*.mjs'
       - 'scripts/test-driving-work-traffic.mjs'
       - 'scripts/test-driving-traffic-survey.mjs'
       - '.github/workflows/driving-keyboard-forest.yml'
@@ -21,7 +22,7 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,6 +38,7 @@ jobs:
           node scripts/test-driving-keyboard-bridge.mjs
           node scripts/test-driving-rural-world.mjs
           node scripts/test-driving-living-city.mjs
+          node scripts/test-driving-trailers.mjs
           node scripts/test-driving-road-quality.mjs
           node scripts/test-driving-work-traffic.mjs
           node scripts/test-driving-traffic-survey.mjs
@@ -50,6 +52,7 @@ jobs:
           node scripts/test-driving-browser.mjs
           node scripts/test-driving-close-view.mjs
           node scripts/test-driving-road-scenery-browser.mjs
+          node scripts/test-driving-trailer-browser.mjs
       - name: Save forest screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -61,5 +64,6 @@ jobs:
             /tmp/trenerki-driving-*.png
             /tmp/driving-close-*.png
             /tmp/driving-scenery-*.png
+            /tmp/driving-trailer-*.png
           if-no-files-found: ignore
           retention-days: 7

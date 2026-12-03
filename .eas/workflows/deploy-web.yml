@@ -97,7 +97,7 @@ jobs:
         - name: Sprawdz kolejnosc nauki i zachowanie postepow
           run: node --test scripts/test-accounting-study-path.mjs
         - name: Verify driving simulator before production packaging
-          run: node scripts/test-driving-road-quality.mjs && node scripts/test-driving-work-traffic.mjs && node scripts/test-driving-world.mjs && node scripts/test-driving-keyboard-bridge.mjs && node scripts/test-driving-rural-world.mjs && node scripts/test-driving-settlements.mjs && node scripts/test-driving.mjs && node scripts/test-driving-release.mjs
+          run: node scripts/test-driving-trailers.mjs && node scripts/test-driving-road-quality.mjs && node scripts/test-driving-work-traffic.mjs && node scripts/test-driving-world.mjs && node scripts/test-driving-keyboard-bridge.mjs && node scripts/test-driving-rural-world.mjs && node scripts/test-driving-settlements.mjs && node scripts/test-driving.mjs && node scripts/test-driving-release.mjs
         - name: Verify approved Driving Academy photo and catalogue links
           run: node scripts/test-driving-landing.mjs
         - name: Generate driving social preview and compact authored world
