@@ -16,6 +16,13 @@ assert.ok(craft.A === side && craft.oneway);
 assert.ok(Math.abs(Math.cos(craft.a - sports.a)) < .10, 'side entrance is nearly square');
 assert.ok(E.roadsNear(E.owidzPhone.x, E.owidzPhone.y, 30).every(r => E.projection(r,E.owidzPhone.x,E.owidzPhone.y).dist > r.width/2 + 2));
 
+for(let i=1;i<E.owidzFootway.length;i++){
+ const a=E.owidzFootway[i-1],b=E.owidzFootway[i];
+ for(let step=0;step<=10;step++){
+  const x=a.x+(b.x-a.x)*step/10,y=a.y+(b.y-a.y)*step/10;
+  assert.ok(E.roadsNear(x,y,18).every(r=>E.projection(r,x,y).dist>=r.width/2+1.05));
+ }
+}
 const g = E.fresh();
 const whenGreen = [...Array(44).keys()].find(t => E.light(corner,t,main) === 'green' && E.light(corner,t+4,main) === 'green');
 Object.assign(g, E.lane(main,1,main.len-17), {a:main.a, v:3, worldT:whenGreen, turnHelp:true});

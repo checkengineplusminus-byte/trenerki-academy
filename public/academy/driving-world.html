@@ -1406,6 +1406,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     }
    }
   }
+  if(visible(E.owidzFootway[0].x,E.owidzFootway[0].y,20)){
+   for(let i=1;i<E.owidzFootway.length;i++){const a=E.owidzFootway[i-1],b=E.owidzFootway[i];line(a.x,a.y,b.x,b.y,"#ded9ce",2.2);}
+  }
   // One enamel-and-glass public telephone on the paved corner in Owidz.
   const phone=E.owidzPhone;
   if(visible(phone.x,phone.y,4)){
