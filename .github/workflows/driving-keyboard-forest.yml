@@ -31,6 +31,10 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [controls, scenery]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -42,7 +46,8 @@ jobs:
           npm install --prefix /tmp/driving-qa --no-audit --no-fund playwright@1.56.1
           ln -s /tmp/driving-qa/node_modules node_modules
           node node_modules/playwright/cli.js install --with-deps chromium
-      - name: Verify host key isolation
+      - name: Verify driving physics, routing and keyboard input
+        if: matrix.suite == 'controls'
         run: |
           node scripts/test-driving-keyboard-bridge.mjs
           node scripts/test-driving-rural-world.mjs
@@ -58,27 +63,32 @@ jobs:
           node scripts/test-driving-road-quality.mjs
           node scripts/test-driving-work-traffic.mjs
           node scripts/test-driving-traffic-survey.mjs
-      - name: Render reported forest and drive from outer toolbar
+      - name: Test the simulator in Chromium
+        env:
+          SUITE: ${{ matrix.suite }}
         run: |
           python3 -m http.server 8787 --directory public >/tmp/driving-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
-          node scripts/test-driving-keyboard-forest-browser.mjs
-          node scripts/test-driving-rural-browser.mjs
-          node scripts/test-driving-browser.mjs
-          node scripts/test-driving-driver-feedback.mjs
-          node scripts/test-driving-close-view.mjs
-          node scripts/test-driving-road-scenery-browser.mjs
-          node scripts/test-driving-properties-browser.mjs
-          node scripts/test-driving-living-details-browser.mjs
-          node scripts/test-driving-trailer-browser.mjs
-          node scripts/test-driving-visual-preparation-browser.mjs
-          node scripts/test-driving-theory-browser.mjs
-      - name: Save forest screenshots
+          if [ "$SUITE" = controls ]; then
+            node scripts/test-driving-keyboard-forest-browser.mjs
+            node scripts/test-driving-rural-browser.mjs
+            node scripts/test-driving-browser.mjs
+            node scripts/test-driving-driver-feedback.mjs
+            node scripts/test-driving-close-view.mjs
+          else
+            node scripts/test-driving-road-scenery-browser.mjs
+            node scripts/test-driving-properties-browser.mjs
+            node scripts/test-driving-living-details-browser.mjs
+            node scripts/test-driving-trailer-browser.mjs
+            node scripts/test-driving-visual-preparation-browser.mjs
+            node scripts/test-driving-theory-browser.mjs
+          fi
+      - name: Save simulator screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: driving-forest-keyboard
+          name: driving-forest-keyboard-${{ matrix.suite }}
           path: |
             /tmp/trenerki-forest-reported-*.png
             /tmp/trenerki-rural-*.png
