@@ -46,3 +46,18 @@ for(const model of ['jelcz','tanker','komar'])for(const dir of [1,-1]){
  assert.equal(E.returnLaneClear(out.r,out.dir,p,[behind],v.id,v.v,E.actorLength(v)),false,'wait for a vehicle still on the adjoining segment');
 }
 console.log('PASS Wierzbica overtaking across segment boundaries in both directions for Jelcz, tanker and Komar');
+
+// Reproduce the low-speed contact from Wierzbica with a stopped learner.
+const roadside=E.locate(65519,24456,1.38).r;
+for(const model of ['shl','junak']){
+ const game=E.fresh(),d=roadside.len*.52;
+ Object.assign(game,E.lane(roadside,1,d),{a:roadside.a,worldT:100,emergencyNext:1e12});
+ const bike={id:'same-side-motor',kind:'car',model,lateral:roadside.width*.25+1.42,
+  d:d+.35,dir:1,road:roadside.id,v:0,wait:0,signal:0};
+ for(let tick=0;tick<30;tick++){
+  game.traffic=[bike];E.advanceWorld(game,.05);
+  assert.ok(!E.playerContact(game,E.npcPoint(bike),E.npcHeading(bike),E.actorLength(bike),E.actorWidth(bike)),
+   model+' must keep clear while moving laterally beside a stopped vehicle');
+ }
+}
+console.log('PASS SHL and Junak leave room beside a stopped car');

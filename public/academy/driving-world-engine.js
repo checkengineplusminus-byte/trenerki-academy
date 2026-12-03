@@ -5607,7 +5607,15 @@ function worldEngine(options={}){
    const work=workControl(r,n.dir,n.d,now,actors,n.id,actorLength(n));
    if(work){target=Math.min(target,work.limit/3.6);if(work.stop)target=Math.min(target,Math.sqrt(Math.max(0,6*grip*(work.gap-.5))));else if(work.zone.kind!=="shoulder"&&!n.pass)desired=work.lateral;}
    if(incident){n.pass=null;desired=incident.lateral;target=Math.min(target,incident.cap);n.signal=incident.signal;}
-   const lateralStep=(n.kind==="bus"?1.1:1.65)*dt;n.lateral=(incident?null:busBayPose(n,r)?.lateral)??(n.lateral+clamp(desired-n.lateral,-lateralStep,lateralStep));
+   const lateralStep=(n.kind==="bus"?1.1:1.65)*dt,oldLateral=n.lateral;
+   n.lateral=(incident?null:busBayPose(n,r)?.lateral)??(n.lateral+clamp(desired-n.lateral,-lateralStep,lateralStep));
+   if(n.lateral!==oldLateral&&Math.abs(g.x-p.x)<32&&Math.abs(g.y-p.y)<32){
+    const playerSide=projection(r,g.x,g.y).side*n.dir;
+    if(Math.abs(n.lateral-playerSide)<Math.abs(oldLateral-playerSide)){
+     const next=lane(r,n.dir,n.d+n.v*dt,n.lateral);
+     if(playerContact(g,next,q.a,actorLength(n)+.4,actorWidth(n)+.5))n.lateral=oldLateral;
+    }
+   }
    const lanePoint=npcPoint(n);
    // While emerging from the bay, watch the destination lane before the
    // actual lateral position reaches it.
