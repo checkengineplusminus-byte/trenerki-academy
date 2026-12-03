@@ -3152,6 +3152,11 @@ function worldEngine(options={}){
   }
   // A vehicle traversing the junction has priority to clear the conflict area.
   if(others.some(o=>o.n?.turn?.node===node.id))return "occupied";
+  // A student already leaving the node still occupies it until the rear clears.
+  // Its road projection can switch to the outgoing segment before that happens.
+  if(others.some(o=>o.kind==="player"&&!junctionApproach(o,node)&&
+    Math.abs(Math.sin(o.a-q.a))>.35&&
+    Math.hypot(o.x-node.x,o.y-node.y)<Math.max(8,(o.length||4.5)/2+r.width/2+1)))return "occupied";
   if(others.some(o=>o.n?.supportPass&&Math.hypot(o.x-node.x,o.y-node.y)<18))return "occupied";
   const own=actors.find(o=>o.id===id);
   if(exitQueueBlocked(exit,others,id,length,width,Math.max(0,left-6)/Math.max(v,2.5),own?.kind||"car"))return "queue";
@@ -4165,7 +4170,7 @@ function worldEngine(options={}){
    const junction=left<85?junctionReason(r,n.dir,n.d,n.v,actors,n.id,exit,actorLength(n),now,actorWidth(n)):null;
    // Even a reckless driver will brake for a blocked exit or occupied junction.
    const courtesy=claims[q.to.id],courtesyHold=!!courtesy&&courtesy.owner!==n.id&&left<85;
-   const conflict=courtesyHold||junction&&(!n.reckless||junction==="queue"||junction==="occupied"),stopAt=approachStopDistance(r,n.dir);
+   const conflict=courtesyHold||junction&&(!n.reckless||junction==="queue"||junction==="occupied"),stopAt=Math.max(approachStopDistance(r,n.dir),junction==="occupied"?actorLength(n)/2+Math.max(...q.to.edges.filter(e=>e!==r).map(e=>e.width/2),0)+.6:0);
    if(left<85&&(red||wait||conflict))target=Math.min(target,Math.sqrt(Math.max(0,6*grip*(left-stopAt))));
    if(wait&&!red&&left<=stopAt+.5&&n.v<.2)n.wait=(n.wait||0)+dt;
    for(const c of crossingsOnRoad(r)){
