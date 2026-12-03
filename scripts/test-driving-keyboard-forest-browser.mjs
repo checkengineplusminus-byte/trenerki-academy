@@ -25,7 +25,22 @@ try{
   await page.locator('#host-save').click();await page.waitForFunction(()=>(window.lastSave?.game?.dist||0)>0);const first=await page.evaluate(()=>window.lastSave.game.dist);assert.ok(first>0);
   await page.keyboard.down('KeyW');await page.keyboard.down('KeyD');await page.waitForTimeout(250);await page.keyboard.up('KeyD');await page.keyboard.up('KeyW');await page.locator('#host-save').click();
   await page.waitForFunction(old=>(window.lastSave?.game?.dist||0)>old,first);
-  await page.locator('#host-text').fill('wasd');await page.keyboard.press('ArrowUp');assert.equal(await f.locator('#speed').textContent(),'0','typing does not drive');
+  // W+D can leave the car coasting. Establish a stopped starting point before
+  // measuring input isolation, and observe the bridge as well as the HUD.
+  await page.keyboard.down('KeyB');
+  await page.waitForFunction(()=>document.querySelector('iframe').contentDocument.querySelector('#speed').textContent==='0');
+  await page.keyboard.up('KeyB');
+  await f.locator('#map').evaluate(()=>{
+   window.typingRelays=[];
+   window.addEventListener('message',event=>{
+    if(event.data?.type==='trenerki-driving-key'&&event.data.action==='down')window.typingRelays.push(event.data.code);
+   });
+  });
+  await page.locator('#host-text').focus();
+  await page.keyboard.type('wasd');await page.keyboard.press('ArrowUp');
+  assert.equal(await page.locator('#host-text').inputValue(),'wasd');
+  assert.deepEqual(await f.locator('#map').evaluate(()=>window.typingRelays),[],'typing must not send driving keys');
+  assert.equal(await f.locator('#speed').textContent(),'0','typing does not drive');
   assert.deepEqual(errors,[]);console.log('PASS reported forest '+label+'; outer-toolbar arrows, W+D, brake and text-field isolation',JSON.stringify(forest));
   }catch(error){console.error('QA DIAGNOSTIC',JSON.stringify({label,errors,state:await page.evaluate(()=>({bridge:window.__qaBridge,ready:window.__qaReady,body:document.querySelector('iframe')?.contentDocument?.body?.innerText?.slice(-1600)}))}));await page.screenshot({path:'/tmp/trenerki-forest-reported-'+label+'-failure.png'});throw error;}finally{await context.close();}
  }
