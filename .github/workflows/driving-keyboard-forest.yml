@@ -16,6 +16,7 @@ on:
       - 'scripts/test-driving-detour-traffic.mjs'
       - 'scripts/test-driving-junction-clearance.mjs'
       - 'scripts/test-driving-work-traffic.mjs'
+      - 'scripts/test-driving-visual-preparation*.mjs'
       - 'scripts/test-driving-traffic-survey.mjs'
       - '.github/workflows/driving-keyboard-forest.yml'
   workflow_dispatch:
@@ -39,6 +40,7 @@ jobs:
         run: |
           node scripts/test-driving-keyboard-bridge.mjs
           node scripts/test-driving-rural-world.mjs
+          node scripts/test-driving-visual-preparation.mjs
           node scripts/test-driving-living-city.mjs
           node scripts/test-driving-junction-clearance.mjs
           node scripts/test-driving-detour-traffic.mjs
@@ -57,6 +59,7 @@ jobs:
           node scripts/test-driving-close-view.mjs
           node scripts/test-driving-road-scenery-browser.mjs
           node scripts/test-driving-trailer-browser.mjs
+          node scripts/test-driving-visual-preparation-browser.mjs
       - name: Save forest screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -69,5 +72,7 @@ jobs:
             /tmp/driving-close-*.png
             /tmp/driving-scenery-*.png
             /tmp/driving-trailer-*.png
+            /tmp/driving-preparation-*.png
+            /tmp/driving-vehicle-*.png
           if-no-files-found: ignore
           retention-days: 7
