@@ -1201,6 +1201,20 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     for(let i=0;i<4;i++){const j=(i+1)%4;const a=P(...corners[i],H+.26),b=P(...corners[j],H+.26);ctx.strokeStyle=shade("#babcb0",ambient);ctx.lineWidth=Math.max(.8,camera.scaleAt(cx,cy)*.18);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();}
     solid(x+ww*.2,y+hh*.25,1.0,1.0,H+.7,"#949e98",H);solid(x+ww*.63,y+hh*.53,1.2,1.7,H+.55,"#aeb6af",H);
    }else if(shape==="spire"){
+    if(b.bellGallery){
+     for(const {i} of faces.slice(-2)){
+      const a=corners[i],end=corners[(i+1)%4];
+      const face=(u,z)=>P(a[0]+(end[0]-a[0])*u,a[1]+(end[1]-a[1])*u,z);
+      const panel=(points,color)=>polygon(points.map(([u,z])=>face(u,z)),shade(color,ambient));
+      panel([[0,H-7.3],[1,H-7.3],[1,H-6.8],[0,H-6.8]],"#523e31");
+      for(const u of [.30,.70]){
+       panel([[u-.14,H-6.8],[u-.14,H-2.7],[u,H-1.45],[u+.14,H-2.7],[u+.14,H-6.8]],"#302f29");
+       panel([[u-.025,H-2.2],[u+.025,H-2.2],[u+.025,H-3.2],[u-.025,H-3.2]],"#544637");
+       panel([[u-.042,H-3.1],[u+.042,H-3.1],[u+.07,H-4.65],[u+.095,H-5.05],[u-.095,H-5.05],[u-.07,H-4.65]],"#be9760");
+       panel([[u-.014,H-5.05],[u+.014,H-5.05],[u+.018,H-5.38],[u-.018,H-5.38]],"#aa8b5e");
+      }
+     }
+    }
     if(b.clockTower){
      for(const {i} of faces.slice(-2)){
       const a=corners[i],b=corners[(i+1)%4],len=Math.hypot(b[0]-a[0],b[1]-a[1]);

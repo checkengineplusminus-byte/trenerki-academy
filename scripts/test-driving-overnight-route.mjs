@@ -97,11 +97,18 @@ function installDriver({previous,itinerary}){
   const responders=E.recoveryDetails(g).workers.map(n=>({...n,kind:'pedestrian',v:0,a:g.a,length:.65,width:.65}));
   const pedestrians=E.crossingPeopleNear(g,55).filter(p=>p.crossing||p.entering)
    .map(p=>({...p,kind:'pedestrian',v:0,a:g.a,length:.65,width:.65}));
-  const actors=[...vehicles,...E.recoveryActors(g),...responders,...pedestrians].map(n=>{
+  const riders=E.cyclePathRidersNear(g,65).filter(n=>n.crossing||n.entering).map(n=>({...n,length:1.8,width:.65}));
+  const actors=[...riders,...vehicles,...E.recoveryActors(g),...responders,...pedestrians].map(n=>{
    const local=E.projection(road,n.x,n.y);
    if(Math.hypot(n.x-g.x,n.y-g.y)<120)models.add(n.model||n.kind);
    return {n,pos:n,along:(local.t-p.t)*dir,side:local.side*dir,alignment:Math.cos(n.a-here.a)};
   });
+  const nearby=actors.filter(o=>Math.abs(o.along)<50&&Math.abs(o.side-p.side*dir)<8).map(o=>({
+   actor:o.n.id,kind:o.n.model||o.n.kind,front:Math.round(o.along*10)/10,side:Math.round((o.side-p.side*dir)*10)/10,
+   kmh:Math.round((o.n.v||0)*3.6),alignment:Math.round(o.alignment*100)/100
+  }));
+  approachHistory.push({metres:Math.round(g.dist*10)/10,kmh:Math.round(g.v*3.6),road:road.id,nearby});
+  if(approachHistory.length>15)approachHistory.shift();
   const detour=E.drivableLocation(g);
   if(detour?.detour&&detour.dir===dir&&g.roadSupport.path.length-detour.pathD>2){
    const path=g.roadSupport.path;
@@ -112,8 +119,8 @@ function installDriver({previous,itinerary}){
     const pos=E.travelPose(path,detour.pathD+d);
     const occupied=actors.some(({n})=>{
      if(Math.hypot(n.x-g.x,n.y-g.y)>25)return false;
-     if((n.x-g.x)*Math.cos(g.a)+(n.y-g.y)*Math.sin(g.a)<0)return false;
-     return E.npcContact({...pos,length:E.playerLength(g)+.25,width:E.vehicle(g.index).width+.15},n);
+     if((n.x-g.x)*Math.cos(g.a)+(n.y-g.y)*Math.sin(g.a)<-(E.playerLength(g)+n.length)/2-1)return false;
+     return E.npcContact({...pos,length:E.playerLength(g)+.25,width:E.vehicle(g.index).width+(n.kind==="cycle"?2.5:.3)},n);
     });
     if(occupied){safeSpeed=Math.min(safeSpeed,Math.sqrt(4*Math.max(0,d-1)));break;}
    }
@@ -121,12 +128,6 @@ function installDriver({previous,itinerary}){
    key('KeyB',g.v>safeSpeed+.12);key('ArrowUp',safeSpeed>.15&&g.v<safeSpeed-.08);
    return;
   }
-  const nearby=actors.filter(o=>Math.abs(o.along)<50&&Math.abs(o.side-p.side*dir)<8).map(o=>({
-   actor:o.n.id,kind:o.n.model||o.n.kind,front:Math.round(o.along*10)/10,side:Math.round((o.side-p.side*dir)*10)/10,
-   kmh:Math.round((o.n.v||0)*3.6),alignment:Math.round(o.alignment*100)/100
-  }));
-  approachHistory.push({metres:Math.round(g.dist*10)/10,kmh:Math.round(g.v*3.6),road:road.id,nearby});
-  if(approachHistory.length>15)approachHistory.shift();
   const forward=(g.x-road.A.x)*road.dx*dir+(g.y-road.A.y)*road.dy*dir;
   const sceneAhead=actors.some(o=>o.n.id?.startsWith('recovery-truck-')&&o.along>=0&&o.along<23);
   const behindClear=actors.every(o=>o.along>=0||o.along< -19||Math.abs(o.side-p.side*dir)>2.8);

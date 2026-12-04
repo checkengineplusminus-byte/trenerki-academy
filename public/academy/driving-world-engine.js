@@ -482,7 +482,9 @@ function worldEngine(options={}){
    const tint=tints[town.id%6];
    if(kind==="market"){b(94,19,82,42,7.5,tint,"#56726b","MARKET","store");b(47,23,34,32,4.8,"#e0c7a0","#8c624b","PIEKARNIA","store");}
    else if(kind==="mall"){b(43,18,136,83,11+town.id%3,tint,"#627987","GALERIA","mall");b(44,108,32,14,4.2,"#d9b67f","#7c7364","KAWIARNIA","store");}
-   else if(kind==="church"){b(82,32,27,69,10.5,"#d2bca0","#985e4c","","gable");const clock=town.name==="Wierzbica";b(87,18,17,20,clock?23:19+town.id%3,clock?"#aa6048":"#d2bca0",clock?"#57897e":"#526866","KOŚCIÓŁ","spire");if(clock)site.buildings.at(-1).clockTower=true;b(113,64,26,26,5.5,tint,"#9d6755","","gable");court(42,20,34,100,"garden");}
+   else if(kind==="church"){b(82,32,27,69,10.5,"#d2bca0","#985e4c","","gable");const clock=town.name==="Wierzbica";b(87,18,17,20,clock?23:19+town.id%3,clock?"#aa6048":"#d2bca0",clock?"#57897e":"#526866","KOŚCIÓŁ","spire");if(clock)site.buildings.at(-1).clockTower=true;
+    if(town.name==="Kalinów")Object.assign(site.buildings.at(-1),{bellGallery:true,height:22,wall:"#8d684e",roof:"#54665f"});
+    b(113,64,26,26,5.5,tint,"#9d6755","","gable");court(42,20,34,100,"garden");}
    else if(kind==="estate"){for(let i=0;i<3;i++)b(46+i*47,19+(i%2)*8,33,88-(i%2)*16,12+3*((town.id+i)%4),tints[(town.id+i)%6],"#798d97",i===0?"OSIEDLE":"","apartments");court(83,111,51,24,"garden");}
    else if(kind==="playground"){court(41,19,131,85,"playground");b(143,107,25,17,3.6,"#d4c7a0","#9e7959","PARK","gable");}
    else if(kind==="school"){b(43,20,87,46,9.5,tint,"#8e6250","SZKOŁA","gable");b(138,25,37,37,8.4,"#c1c8bc","#6b8b83","SALA");court(45,74,129,53,"sport");}
@@ -3978,7 +3980,7 @@ function worldEngine(options={}){
   const b=candidates[0],same=r.chain?.key&&r.chain.key===b.r.chain?.key||r.name===b.r.name;
   return same&&Math.abs(ang(b.a-q.a))<=.9?b:null;
  }
- function followingLeader(r,dir,p,actors,id,length=4.5,range=180){
+ function followingLeader(r,dir,p,actors,id,length=4.5,range=180,rider=null){
   if(r.feature.roundabout&&dir===1)return ringLeader(r,p,actors,id,length);
   const pr=projection(r,p.x,p.y),ownSide=pr.side*dir,highway=r.motorway||r.expressway,ownAlong=dir===1?pr.u:r.len-pr.u;
   const segments=new Map([[r.id+":"+dir,{r,dir,base:-ownAlong}]]);let q={r,dir},base=r.len-ownAlong;
@@ -3996,6 +3998,12 @@ function worldEngine(options={}){
    const expected=ownSide+(ownSide<0?-1:1)*(seg.r.width-r.width)*.25;
    if(!highway&&Math.abs(side-expected)>2.1)continue;
    if(ahead<=0||ahead>range)continue;
+   // A stopped parallel vehicle can leave a clear strip on its right.
+   if(rider&&seg.r===r&&ahead<16&&o.v===0&&!o.bodies&&!o.signal&&Number.isFinite(o.a)){
+    const theta=ang(o.a-direct(r,dir).a),width=o.width||actorWidth(o.n||o),long=o.length||actorLength(o.n||o);
+    const span=(Math.abs(Math.cos(theta))*width+Math.abs(Math.sin(theta))*long)/2;
+    if(Math.abs(theta)<.22&&ownSide-side>actorWidth(rider)/2+span+.42)continue;
+   }
    const gap=ahead-(length+(o.length||actorLength(o.n||o)))/2;
    if(!best||gap<best.gap)best={id:o.id,gap,centre:ahead,v:o.v,actor:o};
   }
@@ -5657,7 +5665,8 @@ function worldEngine(options={}){
    // While emerging from the bay, watch the destination lane before the
    // actual lateral position reaches it.
    const merging=n.kind==="bus"&&n.served&&Math.abs(n.lateral-normal)>.15&&!!stop;
-   const leader=followingLeader(r,n.dir,merging?lane(r,n.dir,n.d,normal):lanePoint,actors,n.id,actorLength(n));
+   const leader=followingLeader(r,n.dir,merging?lane(r,n.dir,n.d,normal):lanePoint,actors,n.id,actorLength(n),180,n.kind==="cycle"?n:null);
+   if(n.kind==="cycle"&&actors.some(o=>o.id!==n.id&&o.v===0&&o.road===r.id&&Math.hypot(o.x-p.x,o.y-p.y)<17))target=Math.min(target,2);
    if(leader)target=Math.min(target,followingCap(n.v,leader,r.motorway||r.expressway,n.kind==="pirate",grip));
    function ahead(o){const rel=relative(r,n.dir,lanePoint,o),gap=(n.kind==="bus"?8:n.kind==="cycle"?2.8:5.5)+(o.kind==="bus"?3:0);if(rel.ahead>0&&Math.abs(rel.side)<(n.kind==="emergency"?(actorWidth(n)+actorWidth(o.n||o))/2+.35:n.kind==="cycle"?1.1:2.2))target=Math.min(target,Math.sqrt(Math.max(0,6*grip*(rel.ahead-gap))));}
    for(const o of actors)if(o.id!==n.id&&o.id!==leader?.id&&!(r.feature.roundabout&&roads[o.road]?.feature.roundabout))ahead(o);
