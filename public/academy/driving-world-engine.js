@@ -3687,7 +3687,8 @@ function worldEngine(options={}){
  }
  function answerMission(g,choice){const m=g.mission,q=missionQuestion(g);if(!q||!Number.isInteger(choice)||choice<0||choice>2)return false;const cat=m.category;g.missionCompleted??={};g.missionCompleted[cat]??=[];if(g.missionCompleted[cat].includes(m.id)){m.phase="complete";return false;}const ok=choice===q.correct;g.missionCompleted[cat].push(m.id);g.bank+=ok?m.id:-1;m.phase="complete";m.quizOk=ok;m.reason=ok?(q.explanation||""):"Poprawna odpowiedź: "+q.options[q.correct]+". "+(q.explanation||"");return ok;}
  function fault(g,p,msg,hint){g.score=Math.max(0,g.score-p);g.events.push({msg,hint,roadPenalty:p,t:g.t});if(g.mission?.phase==="drive"){g.mission.errors++;g.mission.reason=msg;/* Driving mistakes incur deductions, not an automatic mission failure. */}}
- function roadGrip(g){const v=g.weather?.grip,base=Number.isFinite(v)?clamp(v,.6,1):1;return wetRaceAt(g)?base/3:base;}
+ function weatherGrip(g){const v=g.weather?.grip;return Number.isFinite(v)?clamp(v,.6,1):1;}
+ function roadGrip(g){const base=weatherGrip(g);return wetRaceAt(g)?base/3:base;}
  function steer(g,k,dt,limit=null){const v=vehicle(g.index),gas=!!k.gas&&!k.reverse,reverse=!!k.reverse&&!k.gas,grip=roadGrip(g);g.handbrake=!!k.handbrake;g.braking=g.handbrake||!!k.brake||!gas&&!reverse||(gas&&g.v<0)||(reverse&&g.v>0);
   // Release accelerator brakes normally on PC and mobile; Space is the separate handbrake.
   // Both brakes are traction-limited, without a full rear-axle skid model.
@@ -5558,7 +5559,7 @@ function worldEngine(options={}){
   }
  }
  function traffic(g,dt){
-  const now=g.worldT??g.t,grip=roadGrip(g),radius=Math.max(245,Math.min(1200,Number(g.trafficRadius)||245));
+  const now=g.worldT??g.t,grip=weatherGrip(g),radius=Math.max(245,Math.min(1200,Number(g.trafficRadius)||245));
   yardTick(g,dt);syncRuralWorld(g,dt);
   clearNpcIncidents(g,now);
   g.traffic=g.traffic.filter(n=>{const p=npcPoint(n);return n.crashed||Math.hypot(p.x-g.x,p.y-g.y)<Math.max(radius,n.parkingTrip?1200:n.serviceType||n.kind==="bus"?460:245);});
@@ -6345,7 +6346,7 @@ function worldEngine(options={}){
    for(const c of nearby(g,30)){if(c.r!==r||casualtyUnavailable(g,c.id))continue;const p=ped(c,g.worldT);if((p.crossing||p.entering)&&Math.hypot(g.x-c.x,g.y-c.y)<5&&Math.abs(g.v)>.3&&g.pedFlag!==c.id){fault(g,40,"Nieustąpienie pieszemu","Zwolnij przed przejściem i pozwól pieszemu przejść.");g.pedFlag=c.id;}if(Math.hypot(g.x-c.x,g.y-c.y)>12&&g.pedFlag===c.id)g.pedFlag=null;}
   }
   surfaceTick(g,{x:ox,y:oy,a:oa,trailerState:oldTrailer},dt,cur);
-  recordTerrainTracks(g,{x:ox,y:oy,a:oa,trailerState:oldTrailer},dt);
+  recordTerrainTracks(g,{x:ox,y:oy,a:oa,trailerState:oldTrailer},dt,old,cur);
   g.raceWarning=cur?.r.feature.raceWet?(g.raceSlip>.08?"POŚLIZG · zmniejsz gaz i skoryguj tor jazdy":"Mokry sektor toru · przyczepność 1/3 · bez limitu prędkości"):cur?.r.feature.raceTrack?"Tor zamknięty · sektor suchy · bez limitu prędkości":"";
   g.workWarning="";
   if(cur){const wc=workControl(cur.r,cur.dir,cur.dir===1?cur.u:cur.r.len-cur.u,g.worldT,localActors(g),"player",playerLength(g));if(wc){g.workWarning=wc.zone.kind==="shoulder"?"Roboty na poboczu · zwolnij i zachowaj odstęp":wc.green?"Roboty drogowe · zielone · jedź żółtym torem do 30 km/h":"Roboty drogowe · czerwone · czekaj przed sygnalizatorem";if(old?.r===cur.r&&wc.zone.kind!=="shoulder"&&!wc.green){const entry=wc.zone.d-cur.dir*(wc.zone.length/2+47),before=(entry-old.u)*cur.dir-playerLength(g)/2;if(before>=0&&wc.gap<0&&g.workViolation!==wc.zone.id){fault(g,15,"Wjazd na czerwonym świetle przed robotami","Poczekaj przed sygnalizatorem tymczasowym.");g.workViolation=wc.zone.id;}}}}
@@ -6707,11 +6708,10 @@ function worldEngine(options={}){
   if(locate(x,y,a)||railCorridor(x,y)||footpathAt(x,y,.1)||urbanParcelAt(x,y,0))return null;
   const kind=landAt(x,y);return ["field","meadow","forest","town","village"].includes(kind)?kind:null;
  }
- function recordTerrainTracks(g,previous,dt){
+ function recordTerrainTracks(g,previous,dt,prior=locate(previous.x,previous.y,previous.a),loc=locate(g.x,g.y,g.a)){
   const v=vehicle(g.index),moved=Math.hypot(g.x-previous.x,g.y-previous.y);
   if(moved<.005)return;
   // Only invoke the more detailed wheel sampling near an actual road edge.
-  const loc=locate(g.x,g.y,g.a),prior=locate(previous.x,previous.y,previous.a);
   if(loc&&prior&&loc.r===prior.r&&!loc.propertyAccess&&loc.r.width/2-Math.abs(loc.side)>v.width/2+.5&&prior.r.width/2-Math.abs(prior.side)>v.width/2+.5){g.terrainAnchors=null;return;}
   const before=combinationWheels(previous,v,previous.trailerState),after=combinationWheels(g,v,g.trailerState);
   g.terrainMarks??=[];g.terrainAnchors??=[];g.terrainWear??=new Map();

@@ -185,5 +185,23 @@ assert.ok(!E.locate(f.x,f.y,f.a));
 for(let i=0;i<120;i++)E.step(f,{gas:true},.025,false);
 assert.ok((f.terrainMarks||[]).length>8,'continuous tyre ruts on loose soil');
 assert.ok(E.terrainTracksNear(f,f.x,f.y,30).length>0);
-assert.ok(rt.access.every(r=>E.gpsSiteTarget(rt.siteId,E.defaultVehicle)));
+for(const r of rt.access){
+ const anchor=E.roads[12572],dir=anchor.B===r.A?1:-1;
+ for(const [i] of E.R.vehicles.entries()){
+  const goal=E.gpsTarget(r.B.x,r.B.y,i);
+  const start=E.lane(anchor,dir,anchor.len*.5);
+  const loc=E.locate(start.x,start.y,E.direct(anchor,dir).a);
+  assert.ok(E.gpsPlan(loc,goal,i),'both entrances connected for every vehicle');
+ }
+}
+for(const r of rt.roads.concat(rt.access)){
+ const cx=(r.A.x+r.B.x)/2,cy=(r.A.y+r.B.y)/2;
+ for(const b of E.roadsNear(cx,cy,r.len/2+20)){
+  if(r===b||r.A===b.A||r.A===b.B||r.B===b.A||r.B===b.B)continue;
+  const cross=r.dx*b.dy-r.dy*b.dx;if(Math.abs(cross)<1e-6)continue;
+  const dx=b.A.x-r.A.x,dy=b.A.y-r.A.y,u=(dx*b.dy-dy*b.dx)/cross,v=(dx*r.dy-dy*r.dx)/cross;
+  assert.ok(u<=.01||u>=r.len-.01||v<=.01||v>=b.len-.01,'unconnected raceway intersection');
+ }
+}
+assert.ok(E.gpsSiteTarget(rt.siteId,E.defaultVehicle));
 console.log('PASS 4 km figure eight, 2 km wet, 40 cannons, two connections, all vehicle access, grip and off-road ruts');
