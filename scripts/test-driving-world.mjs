@@ -2993,3 +2993,16 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.deepEqual(E.npcPoint(restored.traffic[0]),E.npcPoint(n));
  const other=E.fresh();other.worldT=g.worldT+3600;E.restoreNearbyTraffic(other,save);assert.equal(other.traffic.length,0);
 }
+
+// The two optical fields are independent; clipped near geometry must stay inside the glass.
+{
+ const p={x:0,y:0,a:0},l=E.sideMirror(p,-1,1.8,160,90),r=E.sideMirror(p,1,1.8,160,90);
+ assert.ok(l.origin.y<0&&r.origin.y>0);
+ assert.ok(l.sees({x:-1,y:-4.5},4.5,1.8)&&!l.sees({x:-1,y:4.5},4.5,1.8));
+ assert.ok(r.sees({x:-1,y:4.5},4.5,1.8)&&!r.sees({x:-1,y:-4.5},4.5,1.8));
+ assert.ok(!l.sees({x:18,y:-3})&&!r.sees({x:18,y:3}));
+ for(const v of [l,r])for(const poly of [[[-20,-10,0],[20,-10,0],[20,10,0],[-20,10,0]],[[-1,-3,0],[-1,3,0],[-1,3,2],[-1,-3,2]]])assert.ok(v.polygon(poly).every(([x,y])=>Number.isFinite(x)&&Number.isFinite(y)&&x>=-.0001&&x<=160.0001&&y>=-.0001&&y<=90.0001));
+ const mirror=html.slice(html.indexOf(" function drawMirrors("),html.indexOf(" function draw(elapsed"));
+ for(const k of ["E.roadsideProfile","E.roadsideClearRanges","E.roadMarkingRange","E.signsNear","E.roadFace","paintSignBoard","E.vehicleSilhouette","E.busStopGeometry","E.homeAccessNear"])assert.ok(mirror.includes(k),"mirror must render actual world feature "+k);
+ console.log("PASS: independent side optics, forward exclusion, bounded frustum and shared map geometry");
+}

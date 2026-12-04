@@ -173,17 +173,29 @@ function groundRibbon(camera,x1,y1,x2,y2,width){
 // crossing the glass instead of stretching them across the entire mirror.
 function sideMirror(pose,side,vehicleWidth,w,h){
  const origin=orientedPoint(pose.x,pose.y,pose.a,.8,side*(vehicleWidth/2+.12));
- const heading=pose.a+Math.PI-side*.52,c=Math.cos(heading),s=Math.sin(heading),focal=w/(2*Math.tan(Math.PI*.25)),near=.35;
+ // Independent outward aim; a 76 degree optical field instead of a shared rear window.
+ const heading=pose.a+Math.PI-side*.63,c=Math.cos(heading),s=Math.sin(heading),half=.66,tan=Math.tan(half),focal=w/(2*tan),near=.35,horizon=h*.31,eye=1.25;
  const local=(x,y,z=0)=>{const dx=x-origin.x,dy=y-origin.y;return {right:-dx*s+dy*c,depth:dx*c+dy*s,z};};
- const projectLocal=p=>[w/2-p.right*focal/p.depth,h*.28+(1.25-p.z)*focal/p.depth];
- function polygon(points){let out=[];for(let i=0;i<points.length;i++){const a=local(...points[i]),b=local(...points[(i+1)%points.length]);if(a.depth>=near)out.push(a);if((a.depth>=near)!==(b.depth>=near)){const t=(near-a.depth)/(b.depth-a.depth);out.push({right:a.right+(b.right-a.right)*t,depth:near,z:a.z+(b.z-a.z)*t});}}return out.map(projectLocal);}
+ const projectLocal=p=>[w/2-p.right*focal/p.depth,horizon+(eye-p.z)*focal/p.depth];
+ // Clip to all five visible frustum planes BEFORE division by depth. A nearby
+ // bumper, sign or road edge must not stretch into enormous screen polygons.
+ function polygon(points){
+  let out=points.map(p=>local(...p));
+  for(const distance of [p=>p.depth-near,p=>p.depth*tan-p.right,p=>p.depth*tan+p.right,p=>horizon*p.depth+(eye-p.z)*focal,p=>(h-horizon)*p.depth-(eye-p.z)*focal]){
+   const input=out;out=[];if(!input.length)break;
+   for(let i=0;i<input.length;i++){const a=input[i],b=input[(i+1)%input.length],da=distance(a),db=distance(b);
+    if(da>=0)out.push(a);if((da>=0)!==(db>=0)){const t=da/(da-db);out.push({right:a.right+(b.right-a.right)*t,depth:a.depth+(b.depth-a.depth)*t,z:a.z+(b.z-a.z)*t});}
+   }
+  }
+  return out.map(projectLocal);
+ }
  function sees(p,length=4.5,width=1.8){
   const forward=(p.x-pose.x)*Math.cos(pose.a)+(p.y-pose.y)*Math.sin(pose.a);
-  if(forward>length*.5+.8||Math.hypot(p.x-origin.x,p.y-origin.y)>100)return false;
+  if(forward>length*.5+.8||Math.hypot(p.x-origin.x,p.y-origin.y)>110)return false;
   const q=local(p.x,p.y),radius=Math.hypot(length,width)/2;
-  return q.depth+radius>near&&Math.abs(q.right)<q.depth*Math.tan(Math.PI*.25)+radius;
+  return q.depth+radius>near&&Math.abs(q.right)<Math.max(0,q.depth)*tan+radius;
  }
- return {origin,heading,polygon,sees,project:(x,y,z=0)=>{const p=local(x,y,z);return p.depth>=near?projectLocal(p):null;}};
+ return {origin,heading,polygon,sees,depth:(x,y)=>local(x,y).depth,scaleAt:(x,y)=>focal/Math.max(near,local(x,y).depth),project:(x,y,z=0)=>{const p=local(x,y,z);return p.depth>=near?projectLocal(p):null;}};
 }
 // North-up overview of the same authored world. Zoom follows the actual player.
 function overviewLabelLayout(items,w,h,reserved=[]){
