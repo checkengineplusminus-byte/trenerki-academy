@@ -31,6 +31,10 @@ for(let yaw=0;yaw<2*Math.PI;yaw+=Math.PI/16){
    // the centre of the car is outside the left mirror's inward edge.
    const distant=E.orientedPoint(pose.x,pose.y,yaw,-60,-4.5),rear=E.orientedPoint(pose.x,pose.y,yaw,-60,0);
    const adjacent=mirror.project(distant.x,distant.y,.75),central=mirror.project(rear.x,rear.y,.75);
+   const far=E.orientedPoint(pose.x,pose.y,yaw,-85,-4.5),farPixel=mirror.project(far.x,far.y,.75);
+   const shoulder=E.orientedPoint(pose.x,pose.y,yaw,-15,4),shoulderPixel=mirror.project(shoulder.x,shoulder.y,0);
+   assert.ok(farPixel&&farPixel[0]>0&&farPixel[0]<120,'distant adjacent traffic');
+   assert.ok(!shoulderPixel||shoulderPixel[0]>120,'right shoulder excluded from left mirror');
    assert.ok(adjacent&&adjacent[0]>0&&adjacent[0]<120,'left mirror retains the distant overtaking lane');
    assert.ok(central&&central[0]>120,'left mirror must not behave like a central rear window');
    for(const [x,y] of [[20,40],[60,45],[110,60]]){
@@ -40,6 +44,36 @@ for(let yaw=0;yaw<2*Math.PI;yaw+=Math.PI/16){
   }
  }
 }
+// Every multi-exit approach in the current atlas must remain manual even
+// when GPS names another branch. No steering assistant may re-capture it.
+let ambiguousApproaches=0;
+for(const r of E.roads){
+ if(r.len<26||r.station||r.ramp||r.motorway||r.expressway||r.feature.roundabout||r.feature.closed||r.feature.parking)continue;
+ for(const dir of r.oneway?[1]:[1,-1]){
+  if(!E.gpsAllowed(r,dir,E.defaultVehicle))continue;
+  const q=E.direct(r,dir);if(q.to.type==="roundabout"||E.rule(r,dir)==="light")continue;
+  for(const sign of [-1,1]){
+   const choices=E.playerTurnChoices(q,sign,E.defaultVehicle);if(choices.length<=1)continue;
+   const g=E.fresh();Object.assign(g,E.lane(r,dir,r.len-5),{a:q.a,v:3,signal:sign,signalAt:0});
+   const input={gas:true,[sign===1?"right":"left"]:true,routeExit:choices[0].out.r.id},loc={r,dir,...E.projection(r,g.x,g.y)};
+   assert.equal(E.assistJunctionTurn(g,input,loc,.025,q.a),false);
+   assert.equal(g.turnManualNode,q.to.id);
+   assert.equal(E.assistJunctionTurn(g,input,loc,.025,q.a),false);
+   assert.equal(g.turnAssist,null);ambiguousApproaches++;
+  }
+ }
+}
+assert.ok(ambiguousApproaches>100);
+const uniqueRoad=E.roads.find(r=>r.name==="Droga Regionalna 1"&&r.urban&&r.len>80&&E.direct(r,1).to.edges.filter(r=>!r.oneway).length>=4);
+for(const sign of [-1,1]){
+ const g=E.fresh();Object.assign(g,E.lane(uniqueRoad,1,uniqueRoad.len-5),{a:uniqueRoad.a,v:3,signal:sign,signalAt:0});
+ const input={gas:true,[sign===1?"right":"left"]:true},loc=E.locate(g.x,g.y,g.a);
+ assert.equal(E.assistJunctionTurn(g,input,loc,.025,g.a),true);
+ E.assistJunctionTurn(g,{gas:true},loc,.025,g.a);
+ assert.equal(E.assistJunctionTurn(g,input,loc,.025,g.a),false);
+ assert.equal(g.turnAssist,null);
+}
+console.log('PASS manual steering at',ambiguousApproaches,'ambiguous approaches and same-direction override');
 assert.equal(E.workZones.length,24);assert.equal(E.surfaceSites.length,48);
 assert.equal(new Set(E.workZones.map(z=>z.kind)).size,3);
 let phases=0;

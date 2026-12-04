@@ -144,7 +144,7 @@ console.log('PASS settlements, every-road survey, sampled driving, all question 
    if(q.to.edges.length<3||q.to.type==='roundabout'||E.rule(r,dir)==='light')continue;
    for(const sign of [-1,1]){
     const out=E.turnExit(r,dir,sign);
-    if(out&&out.r.len>45&&!out.r.feature.roundabout&&Math.abs(E.ang(out.a-q.a))<2.6&&E.gpsAllowed(out.r,out.dir,B))arms.push({r,q,dir,sign,out});
+    if(out&&out.r.len>45&&!out.r.feature.roundabout&&Math.abs(E.ang(out.a-q.a))<2.6&&E.gpsAllowed(out.r,out.dir,B)&&E.playerTurnChoices(q,sign,B).length===1&&E.playerTurnChoices(q,sign,B)[0].out.r===out.r)arms.push({r,q,dir,sign,out});
    }
   }
  }
