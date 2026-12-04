@@ -5,3 +5,7 @@ Existing road IDs retained. 313 initial facility types, 5 independently funded b
 ## Persistence and shared vehicle geometry
 
 Dual local snapshots with revision checking, invalid-save preservation and stale-tab detection; 30 sequential reload checks. Garage and dealer previews now use the same projected mesh renderer as road vehicles; per-model cabin proportions, lamps, wheel positions, mirror paint and contours improve model distinction. All 50 selectable variants exercise the shared drawing code. This is procedural 2.5D geometry, not photorealistic licensed vehicle scans. Full persistent server world and every NPC identity remain incomplete; browser screenshot review is required before production.
+
+## Touch camera and vehicle finish
+
+Two-finger zoom on the driving canvas selects the existing five camera levels in both directions; the regional atlas keeps its continuous anchored zoom. Map gestures are excluded from pedal input. Browser tests exercise native touch in portrait and landscape. The shared procedural vehicle renderer adds layered rims, body shoulder bevels, differentiated glass, grille and wheel arch details, larger garage previews. These are modeled vehicles, not photographic scans. No change to driving physics or ownership indices.

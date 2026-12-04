@@ -5,6 +5,8 @@ on:
       - 'public/academy/driving-city-economy.js'
       - 'public/academy/driving-world*'
       - 'scripts/test-driving-city-economy*.mjs'
+      - 'scripts/test-driving-pinch-browser.mjs'
+      - 'scripts/test-driving-shared-vehicle-models.mjs'
       - '.github/workflows/driving-city-economy.yml'
   workflow_dispatch:
 permissions:
@@ -30,3 +32,4 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           node scripts/test-driving-city-economy-browser.mjs
           node scripts/test-driving-garage-browser.mjs
+          node scripts/test-driving-pinch-browser.mjs
