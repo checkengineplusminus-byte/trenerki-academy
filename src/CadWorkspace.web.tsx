@@ -983,7 +983,7 @@ export default function CadWorkspace({shortcut,runId,storageKey,lessonNo}:{short
     {tool!=='select'&&<LabButton label="Anuluj · Esc" onPress={cancel}/>}
     <LabButton label="Historia poleceń · F2" selected={expandLog} onPress={()=>setExpandLog(v=>!v)}/>
    </View>
-   <Text accessibilityLiveRegion="polite" style={labStyles.body}>{message}</Text>
+   <Text testID="cad-command-feedback" accessibilityLiveRegion="polite" style={labStyles.body}>{message}</Text>
    {expandLog&&<View style={{gap:3}}>{log.map((entry,i)=><Text key={i} style={labStyles.eyebrow}>{entry}</Text>)}</View>}
   </View>
   <View testID="cad-status-bar" style={{backgroundColor:'#222c3a',borderRadius:6,

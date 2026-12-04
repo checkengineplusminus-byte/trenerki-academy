@@ -17,6 +17,7 @@ on:
       - 'public/academy/ksiegowosc-od-podstaw.html'
       - 'scripts/test-navigation-consistency.mjs'
       - 'scripts/navigation-browser.mjs'
+      - 'scripts/test-course-purchase-entry-browser.mjs'
       - 'scripts/public-release-browser.mjs'
       - 'src/CourseReleaseNotice.tsx'
       - 'src/navigationAssets.json'
@@ -40,6 +41,7 @@ on:
       - 'public/academy/ksiegowosc-od-podstaw.html'
       - 'scripts/test-navigation-consistency.mjs'
       - 'scripts/navigation-browser.mjs'
+      - 'scripts/test-course-purchase-entry-browser.mjs'
       - 'scripts/public-release-browser.mjs'
       - 'src/CourseReleaseNotice.tsx'
       - 'src/navigationAssets.json'
@@ -84,6 +86,12 @@ jobs:
           sleep 2
           node scripts/navigation-browser.mjs http://127.0.0.1:8787
           node scripts/public-release-browser.mjs http://127.0.0.1:8787
+      - name: Check all 83 course purchases and free claims without charging a card
+        run: |
+          python3 -m http.server 8788 --directory /tmp/trenerki-nav-build >/tmp/trenerki-purchase-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          node scripts/test-course-purchase-entry-browser.mjs http://127.0.0.1:8788
       - name: Store snapshots
         if: always()
         uses: actions/upload-artifact@v4

@@ -1,5 +1,9 @@
 # NORWAY — delivery checklist / register
 
+## Obowiązkowe narzędzie zdjęć — potwierdzenie 4 grudnia 2026
+
+Wszystkie zdjęcia i okładki Trenerki Norge generujemy wyłącznie w ChatGPT przez `image_gen`, zgodnie z punktem „Zdjęcia i animacje własnej produkcji” w `COURSE_QUALITY_STANDARD.md` v2.2. Nie korzystamy do zdjęć z fal.ai ani innych zewnętrznych generatorów. Sprawdzamy dowód pochodzenia każdego odbieranego pliku, realistyczną treść, brak widocznych twarzy i zgodność sumy SHA-256 z obejrzanym plikiem. Metryka pozostaje po stronie redakcji. Brak dowodu pozostawia punkt odbioru otwarty.
+
 ## Test ucznia, nauczyciela i krytyka, 3 grudnia 2026
 
 Osiem kursów pozostaje przed odbiorem. Sprzedaż całej grupy wymaga pełnego odbioru. Ceny brutto po obniżce o 20% wynoszą 392 NOK za SJA i podstawy HMS, 552 NOK za fallsikring i użytkowanie rusztowań, 632 NOK za lift i internkontroll, 792 NOK za HMS dla kierowników oraz 3192 NOK za verneombud/AMU.

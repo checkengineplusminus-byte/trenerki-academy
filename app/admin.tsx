@@ -430,7 +430,7 @@ export default function AdminPage(){
    <Text style={{color:'#B8C5D5',fontSize:12,marginBottom:8}}>CENTRUM ZARZĄDZANIA</Text>
    {sections.map(section=><View key={section.title} style={{gap:4,marginBottom:8}}>
     <Text style={{color:'#B8C5D5',fontSize:10,letterSpacing:1.2,fontWeight:'800',marginBottom:5}}>{section.title}</Text>
-    {section.items.map(([key,label])=><Pressable key={key} accessibilityRole="button" accessibilityState={{selected:tab===key}} onPress={()=>{setTab(key);setNavOpen(false)}} style={{paddingVertical:11,paddingHorizontal:12,borderRadius:8,backgroundColor:tab===key?'#31475F':'transparent',borderLeftWidth:3,borderLeftColor:tab===key?'#E2C17B':'transparent'}}><Text style={{color:tab===key?'white':'#D8E2EE',fontWeight:tab===key?'800':'500'}}>{symbols[key]||'▤'}  {label}</Text></Pressable>)}
+    {section.items.map(([key,label])=><Pressable key={key} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected:tab===key}} onPress={()=>{setTab(key);setNavOpen(false)}} style={{paddingVertical:11,paddingHorizontal:12,borderRadius:8,backgroundColor:tab===key?'#31475F':'transparent',borderLeftWidth:3,borderLeftColor:tab===key?'#E2C17B':'transparent'}}><Text style={{color:tab===key?'white':'#D8E2EE',fontWeight:tab===key?'800':'500'}}>{symbols[key]||'▤'}  {label}</Text></Pressable>)}
    </View>)}
    <Pressable accessibilityRole="button" onPress={()=>router.push('/partner-admin')} style={{padding:12,borderWidth:1,borderColor:'#52677E',borderRadius:8}}><Text style={{color:'#E2C17B',fontWeight:'800'}}>♙  Rozliczenia partnerów ↗</Text></Pressable>
    <Pressable onPress={()=>router.replace('/')} style={{padding:12}}><Text style={{color:'#D8E2EE'}}>← Strona główna</Text></Pressable>

@@ -14,7 +14,7 @@ assert.equal(new Set(lessons.map(l=>l.material.curiosity)).size,30);
 const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const user={id:'00000000-0000-4000-a000-000000000030',email:'autocad@example.test',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{full_name:'Test AutoCAD'}};
 for(const mobile of [false,true]){
- const browser=await chromium.launch({headless:true});
+ const browser=await chromium.launch({headless:true,...(process.env.TRENERKI_TEST_EXECUTABLE?{executablePath:process.env.TRENERKI_TEST_EXECUTABLE}:{})});
  const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},isMobile:mobile,hasTouch:mobile});
  const page=await ctx.newPage();page.setDefaultTimeout(12000);
  const completed=[],attempts=[],errors=[];let examStep=0,examStarted=false;
@@ -92,7 +92,7 @@ for(const mobile of [false,true]){
   await send('MOVE');await send('0,0');await send('@2000,0');
   await cad.getByText(/Przesunięto 1 obiekt o 2000, 0/).waitFor();
   await send('ZOOM E');
-  await cad.getByText(/Dopasowano widok/).waitFor();
+  await cad.getByTestId('cad-command-feedback').filter({hasText:'Dopasowano widok'}).waitFor();
   await cad.getByTestId('cad-canvas').screenshot({path:'/tmp/trenerki-autocad-canvas-'+(mobile?'mobile':'desktop')+'.png'});
   console.log('✓ '+(mobile?'mobile':'desktop')+' AutoCAD: LINE → 3 segments → JOIN → one closed polyline → MOVE → ZOOM E');
   await send('LINE');await send('0,0');await send('300,0');await send('');

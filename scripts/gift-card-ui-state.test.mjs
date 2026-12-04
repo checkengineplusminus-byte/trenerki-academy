@@ -97,7 +97,7 @@ function createScreen(path,params={}){
  function text(node){if(Array.isArray(node))return node.map(text).join('');if(node==null||typeof node==='boolean')return '';if(typeof node!=='object')return String(node);return text(node.props?.children);}
  function findAll(type,predicate){const list=[];walk(tree,node=>{if(node.type===type&&predicate(node))list.push(node)});return list;}
  function find(type,predicate){const list=findAll(type,predicate);assert.ok(list.length,'Missing '+type);return list[0];}
- const button=label=>find('Pressable',node=>text(node)===label);
+ const button=label=>find('Pressable',node=>(node.props.accessibilityLabel??text(node))===label);
  async function press(label){const node=button(label);assert.equal(!!node.props.disabled,false,'button disabled: '+label);await node.props.onPress();await flush();}
  async function fill(label,value){find('TextInput',node=>node.props.accessibilityLabel===label).props.onChangeText(value);await flush();}
  async function fillPlaceholder(placeholder,value){find('TextInput',node=>node.props.placeholder===placeholder).props.onChangeText(value);await flush();}
@@ -225,7 +225,9 @@ for(const sample of samples){
 activeUser=null;
 const anonymousSwitcher=createScreen('app/konto.tsx',{gift:samples[0].input});await anonymousSwitcher.flush();
 await anonymousSwitcher.press('Konto prywatne');
-assert.deepEqual(anonymousSwitcher.navigation.at(-1).to,{pathname:'/konto',params:{gift:samples[0].canonical}},'switching account type must retain the gift');
+assert.equal(anonymousSwitcher.navigation.length,0,'selecting the active private tab must retain the current gift URL');
+await anonymousSwitcher.press('Dla firm');
+assert.deepEqual(anonymousSwitcher.navigation.at(-1).to,{pathname:'/konto',params:{gift:samples[0].canonical,next:'company'}},'switching account type must retain the gift');
 activeUser=user;
 const retained=createScreen('app/konto.tsx',{gift:samples[0].input});await retained.flush();
 await retained.press('Wyloguj się');

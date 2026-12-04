@@ -642,7 +642,8 @@
         "method": "model_visual_inspection",
         "faces_visible": false,
         "sha256": "5226336d08079ca95c1dad0576da16bc1f5871d18ac1e29bcd2e6555c6a9ac79"
-      }
+      },
+      "iconBundle": 3
     },
     "norweski-na-budowie": {
       "file": "norweski-na-budowie.webp",
@@ -655,7 +656,8 @@
         "method": "model_visual_inspection",
         "faces_visible": false,
         "sha256": "4998f991fd24da2a827d92be78ff82900fa79841701068970a5e9f056e9f9f29"
-      }
+      },
+      "iconBundle": 3
     },
     "niemiecki-na-budowie": {
       "file": "niemiecki-na-budowie.webp",
@@ -668,7 +670,8 @@
         "method": "model_visual_inspection",
         "faces_visible": false,
         "sha256": "c35182c956edbedc992c54d0175cc288b6f0ee7bd141f040bd49301ee18568d9"
-      }
+      },
+      "iconBundle": 3
     },
     "pomagaj-dziecku-w-lekcjach": {
       "file": "pomagaj-dziecku-w-lekcjach.webp",

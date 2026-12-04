@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync, existsSync} from 'node:fs';
 import {resolve, join} from 'node:path';
+import {runInNewContext} from 'node:vm';
 const root=resolve(process.argv[2]||'dist');
 function required(relative){
  const file=join(root,relative);
@@ -32,12 +33,17 @@ assert.equal(catalog.length,81,'Expected 81 exported courses');
 assert(academy.includes('class="course-icon-art"'),'Catalog does not preserve topic-specific fallback icons');
 const photoManifest=JSON.parse(required('academy/course-photo-manifest.json'));
 assert.equal(photoManifest.version,1,'Unsupported course photo manifest version');
-assert.deepEqual(Object.keys(photoManifest.courses).sort(),[...catalog.map(course=>course.id),'ksiegowosc-od-podstaw'].sort(),
- 'Photo manifest must cover the original 81 courses and the additional official accounting course');
+const standaloneDefinitions=academy.slice(academy.indexOf('const ACCOUNTING_CATALOG='),academy.indexOf('const $='));
+assert(standaloneDefinitions.includes('function publicCatalogCourses()'),'Missing public catalogue definitions');
+const publicCourses=JSON.parse(runInNewContext('const COURSES='+JSON.stringify(catalog)+';'+standaloneDefinitions+';JSON.stringify(publicCatalogCourses())',{window:{}}));
+const photographedCourses=publicCourses.filter(course=>course.id!=='driving-academy');
+assert.equal(publicCourses.length,84,'Expected all public course cards, including Driving Academy, AI and accounting');
+assert.deepEqual(Object.keys(photoManifest.courses).sort(),photographedCourses.map(course=>course.id).sort(),
+ 'Every regular public course, including AI and accounting, must have its own photo entry');
 const photoDigests=new Set();
-for(const course of catalog){
+for(const course of photographedCourses){
  const photo=photoManifest.courses[course.id];
- assert.equal(photo.iconBundle,course.iconBundle,'Incorrect fallback icon bundle for '+course.id);
+ if(course.iconBundle!==undefined)assert.equal(photo.iconBundle,course.iconBundle,'Incorrect fallback icon bundle for '+course.id);
  assert(typeof photo.alt==='string'&&photo.alt.trim(),'Missing photo description for '+course.id);
  assert(['generated_inhouse','illustrated_inhouse'].includes(photo.origin),'Only in-house cover artwork is allowed: '+course.id);
  assert(!photo.source&&!photo.license&&!photo.credits,'Remove obsolete external cover references: '+course.id);
@@ -45,6 +51,8 @@ for(const course of catalog){
  const image=readFileSync(join(root,'academy/photos',photo.file));
  assert(image.length>100&&image.toString('ascii',0,4)==='RIFF'&&image.toString('ascii',8,12)==='WEBP','Invalid WebP photo for '+course.id);
  const digest=createHash('sha256').update(image).digest('hex');
+ assert.equal(photo.visual_review?.sha256,digest,'Cover differs from its visually reviewed file: '+course.id);
+ assert.equal(photo.visual_review?.faces_visible,false,'Cover has no recorded review without visible faces: '+course.id);
  assert(!photoDigests.has(digest),'The same photo is used on more than one course: '+course.id);
  photoDigests.add(digest);
 }
@@ -53,7 +61,7 @@ for(const course of catalog){
 const accountingPhoto=photoManifest.courses['ksiegowosc-od-podstaw'];
 assert.equal(accountingPhoto.file,'ksiegowosc-od-podstaw.webp','Missing accounting photo filename');
 assert.equal(accountingPhoto.origin,'generated_inhouse','Accounting thumbnail must be generated in-house');
-assert(typeof accountingPhoto.alt==='string'&&accountingPhoto.alt.includes('kalkulator'),
+assert(typeof accountingPhoto.alt==='string'&&/kalkulator/i.test(accountingPhoto.alt),
  'Accounting photo must have a descriptive alt');
 assert(!('license' in accountingPhoto||'source_page' in accountingPhoto||'photographer' in accountingPhoto),
  'Accounting thumbnail must not depend on stock-photo metadata');
@@ -61,8 +69,7 @@ const accountingImage=readFileSync(join(root,'academy/photos',accountingPhoto.fi
 assert(accountingImage.length>100&&accountingImage.toString('ascii',0,4)==='RIFF'&&
  accountingImage.toString('ascii',8,12)==='WEBP','Missing/broken generated accounting WebP');
 const accountingDigest=createHash('sha256').update(accountingImage).digest('hex');
-assert(!photoDigests.has(accountingDigest),'Accounting thumbnail must be unique');
-photoDigests.add(accountingDigest);
+assert(photoDigests.has(accountingDigest),'Accounting thumbnail must be checked with every regular public course');
 assert(!/^https?:\/\//.test(accountingPhoto.file),'Accounting thumbnail must not be an external URL');
 
 assert(!academy.includes('<span class="card-emoji" role="img"'),'Obsolete emoji icons are still in use');

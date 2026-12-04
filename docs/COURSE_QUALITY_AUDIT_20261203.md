@@ -1,5 +1,19 @@
 # Przegląd zgodności Trenerki.com z obowiązującą checklistą
 
+## 4 grudnia 2026 — narzędzie zdjęć i ponowna kontrola usterek technicznych
+
+Adrian ponownie potwierdził obowiązującą zasadę: zdjęcia i okładki generujemy wyłącznie w ChatGPT przez `image_gen`. Wpisano ją do `AGENTS.md`, standardu v2.2 i norweskiej checklisty. Metryka „generated_inhouse” bez dowodu narzędzia nie zamyka odbioru. Pierwsza próba użycia innego generatora została odrzucona przed utworzeniem obrazu; nie stanowi materiału Trenerki. Produkcję nowych zdjęć wznowiono bezpośrednio w ChatGPT.
+
+Usunięto rozbieżności trzech kontroli technicznych. Test eksportu obejmuje wszystkie 83 zwykłe oferty wraz z AI i księgowością, sprawdza unikatowość plików, zgodność SHA-256 z wcześniejszym odbiorem wizualnym oraz odnotowany brak twarzy. Uzupełniono brakujące przypisanie ikon zastępczych trzech kursów językowych. Menu administratora otrzymało jednoznaczne nazwy dostępności. Testy kart podarunkowych korzystają z tych nazw i uwzględniają zachowanie aktywnej zakładki konta. Test AutoCAD odróżnia bieżący komunikat od historii poleceń. Nie usuwano kontroli ani nie oznaczano ich jako pominiętych.
+
+- Pełny test AutoCAD w Chromium przy 1440 i 390 px przeszedł 30 lekcji, błędne i poprawne odpowiedzi, warsztat geometrii, ponowne wejście, egzamin próbny i widok dyplomu. Konta, odpowiedzi API i dokument były testowe, więc wynik nie zamyka odbioru merytorycznego ani procesu rzeczywistego dyplomu.
+- Przeglądarkowa próba kart podarunkowych przeszła wystawienie pakietu, blokadę dwukliku, błąd i ponowienie, zachowanie identyfikatora po przeładowaniu, pobranie PDF, ponowienie wysyłki, ekran mobilny, kody TA/TW oraz powrót po zalogowaniu bez automatycznego odebrania karty. Wszystkie karty, konta, API, PDF i wiadomości były symulowane.
+- Zakończyły się poprawnie 73 kontrole źródłowe logowania, nawigacji, księgowości i gotowości egzaminu. Audyt zasobów potwierdził poprawność wszystkich 100 plików, w tym 83 okładek. Są to kontrole techniczne, a nie nowy odbiór treści zdjęć ani dowód ich generatora.
+- W produkcyjnej bazie wykonano z wycofaniem transakcji testy zakupu wszystkich ośmiu kursów norweskich oraz formularzy i oceny praktyki. Potwierdzono NOK, błędną walutę i kupującego, ponowienia, duplikaty, dostęp po płatności, zwrot i ponowione zdarzenie. Sprawdzono wgranie do właściwego kursu, brak podpisu, niezgodną tożsamość, 64 kombinacje nieprawidłowych danych, prywatność i wydanie dokumentu dopiero po obu wymaganych częściach. Nie obciążono karty, nie wysłano wiadomości i nie zachowano danych prób.
+- Po testach w bazie pozostało osiem zamkniętych norweskich ofert, zero zamówień norweskich oraz 40 istniejących zdjęć w dwóch lekcjach SJA. Polski sklep, wcześniejsze dostępy i postępy pozostają zachowane. Nie uruchamiano automatycznej produkcji treści.
+
+Pełny odbiór pozostaje otwarty. Obrazy ChatGPT powstające w bieżącej pracy wymagają osobnego obejrzenia, przypisania do lekcji i zapisania w chronionej bazie. Samo wygenerowanie pliku nie zamyka lekcji ani kursu. Nadal brakuje pełnych mediów większości lekcji, indywidualnych pięciu rund oraz wszystkich końcowych prób wymaganych przez standard.
+
 ## 4 grudnia 2026 — wejścia do wszystkich kursów i utrata wyboru podczas logowania
 
 Odtworzono utratę wyboru kursu na stronie konta. Kliknięcie aktywnej zakładki „Konto prywatne” zmieniało adres z `/konto?course=word-skroty&next=kup&ref=TA123456789ABC` na `/konto`. Po takim przejściu brakowało informacji potrzebnej do powrotu do wybranego zakupu. Poprawiono obsługę zakładek prywatnej i firmowej, zachowując identyfikator kursu, kod polecenia, język i kontekst praktyki. Rozszerzono istniejące pełne przejście przeglądarki na zakup i otwieranie wszystkich kupionych kursów, aby przy wejściu pobierać aktualną wersję strony po wdrożeniu.

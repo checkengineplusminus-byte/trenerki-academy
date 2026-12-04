@@ -87,7 +87,7 @@ try{
   throw new Error('Unexpected credit action: '+body.action);
  });
  async function openForm(){
-  await page.getByText('Karty podarunkowe',{exact:true}).click();
+  await page.getByRole('button',{name:'Karty podarunkowe',exact:true}).click();
   assert.equal(await page.getByRole('radio',{name:'Do przekazania dalej'}).getAttribute('aria-checked'),'true','new admin cards must default to delivery-only transfer mode');
   await page.getByRole('textbox',{name:'Liczba kart',exact:true}).fill('3');
   await page.getByRole('textbox',{name:'Wartość jednej karty w złotych',exact:true}).fill('100');

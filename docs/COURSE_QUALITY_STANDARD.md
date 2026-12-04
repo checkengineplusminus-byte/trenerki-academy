@@ -1,5 +1,5 @@
 # TRENERKI — OBOWIĄZUJĄCY STANDARD TWORZENIA I ODBIORU KAŻDEGO KURSU
-Wersja 2.1 · 03.12.2026 · decyzja właściciela projektu
+Wersja 2.2 · 04.12.2026 · decyzja właściciela projektu
 
 ## Zasada nadrzędna
 Standard obowiązuje wszystkie kursy Trenerki.com, we wszystkich językach i niezależnie od ceny. Przy nowej lekcji stosujemy go od pierwszego szkicu. Istniejące lekcje podlegają tym samym kryteriom podczas przeglądu i przed oficjalnym wydaniem ich kolejnej wersji. W karcie odbioru wpisujemy konkretną wersję i wykonane próby. Wydanie i uruchomienie sprzedaży wymagają spełnienia wszystkich obowiązkowych kryteriów. Aktualizując kurs, zachowujemy zakupy, oddane zadania i dotychczasowe postępy uczestników.
@@ -47,6 +47,8 @@ Dotyczy każdego kursu we wszystkich krajach i językach, przy tworzeniu nowej l
 
 ### Zdjęcia i animacje własnej produkcji
 
+- [ ] **Zdjęcia, ilustracje fotograficzne i okładki generujemy wyłącznie w ChatGPT, narzędziem `image_gen`.** Stała decyzja Adriana, ponownie potwierdzona 04.12.2026. Nie używamy do generowania zdjęć fal.ai, Runway, vidIQ ani innych zewnętrznych programów, modeli czy usług. Nie zastępujemy ChatGPT innym generatorem z powodu błędu, braku środków lub wygody. Zmianę tej zasady może wyraźnie zlecić Adrian. Nie prosimy o doładowanie innego generatora w celu realizacji zdjęć Trenerki.
+- [ ] Przed odbiorem zdjęcia sprawdź jego rzeczywiste pochodzenie. W dokumentacji redakcyjnej zapisz użycie ChatGPT / `image_gen`, zlecenie, wynik oraz sumę SHA-256 odebranego pliku. Brak dowodu pochodzenia oznacza punkt otwarty; sam wpis „generated_inhouse” nie jest dowodem. Te metadane nie trafiają na ekran ucznia.
 - [ ] Do każdej lekcji przypisz co najmniej **20 różnych fotorealistycznych zdjęć** wygenerowanych dla Trenerki. Sprawdź osobno, czy każdy etap ma zestaw co najmniej **20 różnych zdjęć** odpowiadających jego celom. Fotografie z lekcji mogą dokumentować pokrycie etapu, jeśli etap rzeczywiście je wykorzystuje. W liczniku jednego zestawu dany obraz występuje raz.
 - [ ] Najpierw zapisz, czego ma nauczyć każde ujęcie. Dobierz m.in. widok całego stanowiska, dłonie wykonujące pracę, detal, kolejne fazy, poprawny wynik, typową pomyłkę i zmienione warunki. Zdjęcie pojawia się obok pytania, kroku lub zadania, do którego jest potrzebne. Każde ma opis alternatywny w języku ucznia.
 - [ ] Weryfikuj realia pracy, proporcje ludzi i sprzętu, dłonie, mocowania, otoczenie i prawidłowość pokazanej czynności. Usuń obraz, który mógłby nauczyć błędnego zachowania. Makiety izometryczne, generowane programowo bryły, ikony, schematy, bankowe zdjęcia, kolaż liczony jako wiele ujęć, kadrowanie jednego zdjęcia i klatki z jednego filmu nie wchodzą do minimum 20 zdjęć.
