@@ -161,6 +161,15 @@ function installDriver({previous,itinerary}){
    speed=Math.min(speed,Math.sqrt(leaderSpeed**2+4*Math.max(0,distance-buffer)));
    if(distance<buffer)speed=Math.min(speed,Math.max(0,leaderSpeed+(distance-buffer)*.6));
   }
+  // Hold behind a rider whenever the current car body has too little lateral clearance.
+  for(const o of ahead){
+   if(o.n.kind!=="cycle"||o.alignment<.65||o.along< -4||o.along>60)continue;
+   const gap=Math.abs(o.side-p.side*dir)-(E.vehicle(g.index).width+o.n.width)/2;
+   if(gap<1.65){
+    if(o.along<=8)speed=Math.min(speed,Math.max(0,o.n.v-.8));
+    else slowBefore(o.along-E.playerLength(g)/2-o.n.length/2,o.n.v,true);
+   }
+  }
   const work=E.workControl(road,dir,at,g.worldT,g.traffic.filter(n=>n.road===road.id).map(n=>({...E.npcPoint(n),n,road:n.road,dir:n.dir,id:n.id})),null,E.playerLength(g));
   if(work?.stop)slowBefore(work.gap,0);
   for(const tram of E.tramsNear(g,160)){
