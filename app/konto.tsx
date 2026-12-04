@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {View,Text,TextInput,Pressable,ScrollView,Linking,useWindowDimensions} from 'react-native';
+import {View,Text,TextInput,Pressable,ScrollView,Linking,Platform,useWindowDimensions} from 'react-native';
 import {useLocalSearchParams,useRouter} from 'expo-router';
 import {supabase,isPasswordRecoveryRedirect,clearPasswordRecoveryFlag,getAuthRedirectError,clearAuthRedirectError,hasPasswordRecoveryCallback,getInitialAuthCallbackHash} from '../src/supabase';
 import {academyAction} from '../src/academyApi';
@@ -12,7 +12,7 @@ const siteUrl=(typeof window!=='undefined' && /^https:\/\/(?:www\.)?(?:trenerki\
 export default function AccountPage(){
  const {width}=useWindowDimensions();
  const compact=width<560;
- const router=useRouter(),params=useLocalSearchParams<{lang?:string;kurs?:string;praktyka?:string;course?:string;next?:string;gift?:string;ref?:string;'#'?:string;link_error?:string;link_flow?:string}>(),
+ const router=useRouter(),params=useLocalSearchParams<{lang?:string;kurs?:string;praktyka?:string;course?:string;next?:string;private_next?:string;gift?:string;ref?:string;'#'?:string;link_error?:string;link_flow?:string}>(),
  course=typeof params.course==='string' && /^[a-z0-9][a-z0-9_-]{1,79}$/.test(params.course)?params.course:'',
  gift=validGiftCode(params.gift),
  referral=typeof params.ref==='string'&&/^TA[A-F0-9]{12}$/.test(params.ref)?params.ref:'';
@@ -35,6 +35,21 @@ export default function AccountPage(){
  function deferConfirmation(){nextConfirmationAt.current=Date.now()+60000;setResendWait(60);}
  const isCompanyLogin=params.next==='company';
  const norwayPilot=params.next==='norge-pilot';
+ const checkoutContext={
+  ...(course?{course}:{}),...(gift?{gift}:{}),...(referral?{ref:referral}:{}),
+  ...(['pl','nb','en'].includes(params.lang||'')?{lang:params.lang!}:{}),
+  ...(typeof params.kurs==='string'&&/^no-[a-z0-9-]{1,70}$/.test(params.kurs)?{kurs:params.kurs}:{}),
+  ...(params.praktyka==='1'?{praktyka:'1'}:{})
+ };
+ const accountNext=['kup','gift','company','norge-kjop','norge-pilot','driving','affiliate','valuegift'];
+ const privateNext=isCompanyLogin?params.private_next:params.next;
+ function chooseAccountType(company:boolean){
+  if(authRequest.current||company===isCompanyLogin)return;
+  const savedNext=accountNext.includes(privateNext||'')&&privateNext!=='company'?privateNext:undefined;
+  router.replace({pathname:'/konto',params:{...checkoutContext,
+   ...(company?{next:'company',...(savedNext?{private_next:savedNext}:{})}:savedNext?{next:savedNext}:{})
+  }});
+ }
  const continueToSelectedCourse=async()=>{
     if(params.next==='norge-kjop'&&course.startsWith('no-')){router.replace({pathname:'/norge-kjop',params:{kurs:course,lang:params.lang==='pl'||params.lang==='en'?params.lang:'nb'}});return;}
     if(params.next==='norge-pilot'){router.replace({pathname:'/norge-pilot',params:{lang:params.lang==='pl'||params.lang==='en'?params.lang:'nb',...(typeof params.kurs==='string'&&/^no-[a-z0-9-]{1,70}$/.test(params.kurs)?{kurs:params.kurs}:{}),...(params.praktyka==='1'?{praktyka:'1'}:{})}});return;}
@@ -43,7 +58,15 @@ export default function AccountPage(){
     if(params.next==='affiliate'){router.replace('/partner');return;}
     if(params.next==='valuegift'){router.replace('/prezent');return;}
     if(gift){router.replace({pathname:'/prezent',params:{code:gift}});return;}
-    if(course){router.replace({pathname:params.next==='gift'?'/prezent':'/kup',params:{course,...(referral?{ref:referral}:{})}});return;}
+    if(course){
+     const destination=params.next==='gift'?'/prezent':'/kup';
+     if(Platform.OS==='web'&&typeof window!=='undefined'){
+      const query=new URLSearchParams({course,...(referral?{ref:referral}:{})});
+      window.location.replace(destination+'?'+query);
+      return;
+     }
+     router.replace({pathname:destination,params:{course,...(referral?{ref:referral}:{})}});return;
+    }
     // Email confirmation sends users back to /konto without original query params.
     // Recover the chosen course from signup metadata for navigation only;
     // enrollment authorization is always checked independently by the server.
@@ -238,10 +261,10 @@ export default function AccountPage(){
  <View style={{maxWidth:desktopProfile?1920:530,width:'100%',alignSelf:'center',backgroundColor:'white',borderRadius:compact?15:20,padding:compact?17:28,borderWidth:1,borderColor:'#DCE4ED'}}>
  <Pressable onPress={()=>router.push('/')}><Text style={{color:ink,fontWeight:'700',marginBottom:compact?12:22}}>← Wszystkie kursy</Text></Pressable>
  {!activeEmail&&<View style={{flexDirection:'row',gap:9,marginBottom:compact?12:18}}>
-  <Pressable accessibilityRole="button" disabled={busy} onPress={()=>{if(!authRequest.current)router.replace(gift?{pathname:'/konto',params:{gift}}:'/konto')}} style={{flex:1,backgroundColor:isCompanyLogin?'#f0f4fb':ink,padding:13,borderRadius:11,alignItems:'center'}}>
+  <Pressable accessibilityRole="button" disabled={busy} onPress={()=>chooseAccountType(false)} style={{flex:1,backgroundColor:isCompanyLogin?'#f0f4fb':ink,padding:13,borderRadius:11,alignItems:'center'}}>
    <Text style={{color:isCompanyLogin?ink:'white',fontWeight:'900',fontSize:13}}>Konto prywatne</Text>
   </Pressable>
-  <Pressable accessibilityRole="button" disabled={busy} onPress={()=>{if(!authRequest.current)router.replace({pathname:'/konto',params:{next:'company'}})}} style={{flex:1,backgroundColor:isCompanyLogin?ink:'#f0f4fb',padding:13,borderRadius:11,alignItems:'center'}}>
+  <Pressable accessibilityRole="button" disabled={busy} onPress={()=>chooseAccountType(true)} style={{flex:1,backgroundColor:isCompanyLogin?ink:'#f0f4fb',padding:13,borderRadius:11,alignItems:'center'}}>
    <Text style={{color:isCompanyLogin?'white':ink,fontWeight:'900',fontSize:13}}>Dla firm</Text>
   </Pressable>
  </View>}

@@ -54,11 +54,10 @@ export default function Purchase(){
   finally{if(active)setBusy(false);}
  })();return()=>{active=false}},[slug,reload]);
  function openOwnedCourse(){
-  // Direct browser navigation avoids a navigator reset to / during the
-  // transition from checkout to an authenticated AI lesson.
-  // Same-origin localStorage keeps the current Supabase session; RLS still
-  // verifies this learner's active enrollment on the lesson route.
-  if(slug==='ai-bez-tajemnic'&&Platform.OS==='web'&&typeof window!=='undefined'){
+  // Load the current route bundle even if checkout was opened before a deployment.
+  // The destination still verifies this learner and enrollment through Supabase.
+  if(Platform.OS==='web'&&typeof window!=='undefined'){
+   if(accountingCourse){window.location.assign('/program-ksiegowosci');return;}
    window.location.assign('/nauka?course='+encodeURIComponent(slug));return;
   }
   router.replace(accountingCourse?'/program-ksiegowosci':{pathname:'/nauka',params:{course:slug}});

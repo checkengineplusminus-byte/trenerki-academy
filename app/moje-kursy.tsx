@@ -108,7 +108,13 @@ export default function MyCourses(){
     <Text style={{fontSize:11,fontWeight:done?'800':'500',color:done?'#9A7028':'#63768A'}}>{accounting?(done?'Egzamin zdany':'Po tematach i praktyce w biurze czeka egzamin.'):done?'Lekcje ukończone':row.progress+'% ukończono'}</Text>
    </View>
    <View style={{gap:6}}>
-    {active?<Pressable onPress={()=>{if(row.course_slug==='ai-bez-tajemnic'&&Platform.OS==='web'&&typeof window!=='undefined'){window.location.assign('/nauka?course='+encodeURIComponent(row.course_slug));return;}router.push(courseDestination(row.course_slug));}} accessibilityRole="button" style={{backgroundColor:'#14263B',paddingVertical:10,paddingHorizontal:5,borderRadius:9}}><Text style={{textAlign:'center',fontSize:12,color:'white',fontWeight:'800'}}>{done?'Otwórz kurs':'Kontynuuj naukę'}</Text></Pressable>:<Text style={{fontSize:12,color:'#956532'}}>Dostęp wygasł</Text>}
+    {active?<Pressable onPress={()=>{
+      if(Platform.OS==='web'&&typeof window!=='undefined'){
+       if(isAccountingCourse(row.course_slug)){window.location.assign('/program-ksiegowosci');return;}
+       window.location.assign('/nauka?course='+encodeURIComponent(row.course_slug));return;
+      }
+      router.push(courseDestination(row.course_slug));
+     }} accessibilityRole="button" style={{backgroundColor:'#14263B',paddingVertical:10,paddingHorizontal:5,borderRadius:9}}><Text style={{textAlign:'center',fontSize:12,color:'white',fontWeight:'800'}}>{done?'Otwórz kurs':'Kontynuuj naukę'}</Text></Pressable>:<Text style={{fontSize:12,color:'#956532'}}>Dostęp wygasł</Text>}
     {active&&!accounting&&<Pressable testID={'restart-course-'+row.course_slug} accessibilityRole="button" accessibilityLabel={'Zacznij od początku: '+(row.ta_courses?.title_pl||row.course_slug)}
       onPress={()=>router.push({pathname:'/nauka',params:{course:row.course_slug,lesson:'1',review:'1'}})}
       style={{backgroundColor:'#F2F6F9',borderWidth:1,borderColor:'#C8D5E4',borderRadius:9,padding:10}}>

@@ -1,5 +1,17 @@
 # Przegląd zgodności Trenerki.com z obowiązującą checklistą
 
+## 4 grudnia 2026 — wejścia do wszystkich kursów i utrata wyboru podczas logowania
+
+Odtworzono utratę wyboru kursu na stronie konta. Kliknięcie aktywnej zakładki „Konto prywatne” zmieniało adres z `/konto?course=word-skroty&next=kup&ref=TA123456789ABC` na `/konto`. Po takim przejściu brakowało informacji potrzebnej do powrotu do wybranego zakupu. Poprawiono obsługę zakładek prywatnej i firmowej, zachowując identyfikator kursu, kod polecenia, język i kontekst praktyki. Rozszerzono istniejące pełne przejście przeglądarki na zakup i otwieranie wszystkich kupionych kursów, aby przy wejściu pobierać aktualną wersję strony po wdrożeniu.
+
+- W rzeczywistej przeglądarce Chrome otwarto wszystkie 84 publiczne strony programów w polskim katalogu. Na istniejącej zalogowanej sesji otwarto ekrany zakupu i nauki wszystkich 83 zwykłych kursów. Księgowość poprawnie prowadziła do własnego programu. Osobno sprawdzono publiczną stronę Driving Academy.
+- Otworzono wszystkie 24 publiczne programy norweskie, osiem kursów w trzech językach. Wszystkie osiem ofert w bazie miało status `closed`, zgodny z wcześniejszym warunkiem pełnego odbioru przed sprzedażą.
+- Produkcyjne zapytanie o cenę zwróciło poprawną kwotę dla wszystkich 83 opublikowanych polskich kursów, w tym 80 płatnych i trzech darmowych.
+- Po poprawce lokalny eksport Expo przeszedł 166 prób przeglądarkowych, po 83 kursy w Chromium przy 1440 i 390 px. Każda próba obejmowała stronę programu, prywatną i firmową zakładkę konta, logowanie oraz powrót do tego samego kursu. W płatnych ofertach sprawdzono kwotę, wymagane potwierdzenia, błąd operatora płatności, ponowienie i przejście do zastępczego ekranu płatności. W darmowych ofertach sprawdzono odebranie kursu. Konta, API i płatności w tych 166 próbach były symulowane. Nie wykonano rzeczywistego obciążenia karty.
+- Zakończyły się poprawnie 43 kontrole regresji wejścia do nauki, sesji i księgowości oraz kontrole nawigacji i wyszukiwania kursów. Nowy test powtarzalny jest w `scripts/test-course-purchase-entry-browser.mjs`.
+
+Ten zapis dotyczy działania wejść i zakupu. Pozostałe wymagania odbioru treści, mediów i dyplomów zachowują stan opisany poniżej.
+
 Stan kontroli z 3 grudnia 2026. Pełny odbiór wszystkich kursów pozostaje otwarty.
 
 Poprawki menu i obrazów zostały opublikowane w wersji 509514f61eda071864257ede2e00865ee5eecccd. Wdrożenie Expo zakończyło się poprawnie. Odczyt z publicznej strony potwierdził zgodność sum SHA-256 wszystkich 100 sprawdzanych plików WebP z zatwierdzonymi plikami.
