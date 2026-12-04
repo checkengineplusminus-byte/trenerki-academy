@@ -103,7 +103,7 @@ function installDriver({previous,itinerary}){
    if(Math.hypot(n.x-g.x,n.y-g.y)<120)models.add(n.model||n.kind);
    return {n,pos:n,along:(local.t-p.t)*dir,side:local.side*dir,alignment:Math.cos(n.a-here.a)};
   });
-  const nearby=actors.filter(o=>Math.abs(o.along)<50&&Math.abs(o.side-p.side*dir)<8).map(o=>({
+  const nearby=actors.filter(o=>Math.abs(o.along)<50&&Math.abs(o.side-p.side*dir)<45).map(o=>({
    actor:o.n.id,kind:o.n.model||o.n.kind,front:Math.round(o.along*10)/10,side:Math.round((o.side-p.side*dir)*10)/10,
    kmh:Math.round((o.n.v||0)*3.6),alignment:Math.round(o.alignment*100)/100
   }));
@@ -129,7 +129,7 @@ function installDriver({previous,itinerary}){
    return;
   }
   const forward=(g.x-road.A.x)*road.dx*dir+(g.y-road.A.y)*road.dy*dir;
-  const sceneAhead=actors.some(o=>o.n.id?.startsWith('recovery-truck-')&&o.along>=0&&o.along<23);
+  const sceneAhead=actors.some(o=>String(o.n.id).startsWith('recovery-truck-')&&o.along>=0&&o.along<23);
   const behindClear=actors.every(o=>o.along>=0||o.along< -19||Math.abs(o.side-p.side*dir)>2.8);
   const alreadyRetreated=lastRetreat&&Math.hypot(g.x-lastRetreat.x,g.y-lastRetreat.y)<32;
   if(!retreat&&!alreadyRetreated&&stationary>3&&sceneAhead&&behindClear){
@@ -188,6 +188,17 @@ function installDriver({previous,itinerary}){
    if(gap<1.8){
     if(o.along<=Math.max(14,2*g.v))speed=Math.min(speed,Math.max(0,o.n.v-.8));
     else slowBefore(o.along-E.playerLength(g)/2-o.n.length/2,o.n.v,true);
+   }
+  }
+  // Look along the crossing street before the junction comes into braking range.
+  if(here.to.edges.length>=3&&left>0&&left<85&&!road.feature.roundabout){
+   for(const o of actors){
+    if(Math.abs(o.alignment)>.6||o.along<0||Math.abs(o.along-left)>14||!(o.n.v>1))continue;
+    const lateralVelocity=Math.sin(o.n.a-here.a)*o.n.v;
+    const arrival=(p.side*dir-o.side)/lateralVelocity;
+    const travelTime=o.along/Math.max(2.5,g.v);
+    if(arrival>=-1.5&&arrival<7&&travelTime<arrival+2.5)
+     slowBefore(o.along-(o.n.width||2)/2-E.playerLength(g)/2,0);
    }
   }
   const work=E.workControl(road,dir,at,g.worldT,g.traffic.filter(n=>n.road===road.id).map(n=>({...E.npcPoint(n),n,road:n.road,dir:n.dir,id:n.id})),null,E.playerLength(g));
