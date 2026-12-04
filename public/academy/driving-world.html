@@ -1476,6 +1476,25 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    };
    if(oblique)add(x,y,paint);else paint();
   }
+  const hive=E.pineHive;
+  if(visible(hive.x,hive.y,6)){
+   const {x,y,w,h}=hive;
+   const paint=()=>{
+    solid(x+.18,y+.18,w-.36,h-.36,.34,"#6a5741");
+    solid(x+.11,y+.09,w-.22,h-.18,.94,"#4b8681",.34);
+    solid(x+.11,y+.09,w-.22,h-.18,1.44,"#b5944e",.94);
+    solid(x+.10,y+.08,w-.20,h-.16,1.50,"#4c625c",1.44);
+    if(camera.eye.x>x+w){
+     const slot=(u,z)=>P(x+w-.10,y+u,z);
+     polygon([slot(.26,.49),slot(h-.26,.49),slot(h-.26,.56),slot(.26,.56)],"#333c33");
+     solid(x+w-.11,y+.21,.11,h-.42,.49,"#86643b",.43);
+    }
+    const ridge=y+h/2;
+    for(const [edge,color] of [[y,"#94563c"],[y+h,"#b97450"]])
+     polygon([P(x,edge,1.5),P(x+w,edge,1.5),P(x+w,ridge,1.83),P(x,ridge,1.83)],shade(color,ambient));
+   };
+   if(oblique)add(x+w/2,y+h/2,paint);else paint();
+  }
   const board=E.borkiTrailMap;
   if(visible(board.x,board.y,7)){
    const {x,y,w,h}=board,center=x+w/2;
