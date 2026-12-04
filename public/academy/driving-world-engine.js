@@ -173,8 +173,9 @@ function groundRibbon(camera,x1,y1,x2,y2,width){
 // crossing the glass instead of stretching them across the entire mirror.
 function sideMirror(pose,side,vehicleWidth,w,h){
  const origin=orientedPoint(pose.x,pose.y,pose.a,.8,side*(vehicleWidth/2+.12));
- // Independent outward aim; a 76 degree optical field instead of a shared rear window.
- const heading=pose.a+Math.PI-side*.63,c=Math.cos(heading),s=Math.sin(heading),half=.66,tan=Math.tan(half),focal=w/(2*tan),near=.35,horizon=h*.31,eye=1.25;
+ // The driver-side mirror sees the adjacent lane far behind, but not the
+ // opposite carriageway or a centred rear-window view. Leave the right optics unchanged.
+ const heading=pose.a+Math.PI-side*(side<0?.72:.63),c=Math.cos(heading),s=Math.sin(heading),half=side<0?.70:.66,tan=Math.tan(half),focal=w/(2*tan),near=.35,horizon=h*.31,eye=1.25;
  const local=(x,y,z=0)=>{const dx=x-origin.x,dy=y-origin.y;return {right:-dx*s+dy*c,depth:dx*c+dy*s,z};};
  const projectLocal=p=>[w/2-p.right*focal/p.depth,horizon+(eye-p.z)*focal/p.depth];
  // Clip to all five visible frustum planes BEFORE division by depth. A nearby
@@ -195,7 +196,14 @@ function sideMirror(pose,side,vehicleWidth,w,h){
   const q=local(p.x,p.y),radius=Math.hypot(length,width)/2;
   return q.depth+radius>near&&Math.abs(q.right)<Math.max(0,q.depth)*tan+radius;
  }
- return {origin,heading,polygon,sees,depth:(x,y)=>local(x,y).depth,scaleAt:(x,y)=>focal/Math.max(near,local(x,y).depth),project:(x,y,z=0)=>{const p=local(x,y,z);return p.depth>=near?projectLocal(p):null;}};
+ // Invert the very same reflected projection at road level. Sampling the
+ // authored terrain through this ray avoids projecting large square map tiles.
+ function groundAt(x,y,maxRange=85){
+  if(y<=horizon)return null;
+  const u=(w/2-x)/focal,d=Math.min(maxRange/Math.hypot(1,u),eye*focal/(y-horizon)),r=u*d;
+  return {x:origin.x+d*c-r*s,y:origin.y+d*s+r*c};
+ }
+ return {origin,heading,polygon,sees,groundAt,depth:(x,y)=>local(x,y).depth,scaleAt:(x,y)=>focal/Math.max(near,local(x,y).depth),project:(x,y,z=0)=>{const p=local(x,y,z);return p.depth>=near?projectLocal(p):null;}};
 }
 // North-up overview of the same authored world. Zoom follows the actual player.
 function overviewLabelLayout(items,w,h,reserved=[]){

@@ -26,6 +26,18 @@ for(let yaw=0;yaw<2*Math.PI;yaw+=Math.PI/16){
   assert.ok(mirror.sees(own,4.2,1.7));assert.equal(mirror.sees(other,4.2,1.7),false);assert.equal(mirror.sees(front,4.2,1.7),false);
   const car=[[-2,-.8],[2,-.8],[2,.8],[-2,.8]].map(([u,v])=>{const p=E.orientedPoint(own.x,own.y,yaw,u,v);return [p.x,p.y,1.2];});
   assert.ok(mirror.polygon(car).every(p=>p.every(Number.isFinite)));
+  if(side===-1){
+   // A distant overtaking vehicle remains inside the glass; straight behind
+   // the centre of the car is outside the left mirror's inward edge.
+   const distant=E.orientedPoint(pose.x,pose.y,yaw,-60,-4.5),rear=E.orientedPoint(pose.x,pose.y,yaw,-60,0);
+   const adjacent=mirror.project(distant.x,distant.y,.75),central=mirror.project(rear.x,rear.y,.75);
+   assert.ok(adjacent&&adjacent[0]>0&&adjacent[0]<120,'left mirror retains the distant overtaking lane');
+   assert.ok(central&&central[0]>120,'left mirror must not behave like a central rear window');
+   for(const [x,y] of [[20,40],[60,45],[110,60]]){
+    const ground=mirror.groundAt(x,y),screen=mirror.project(ground.x,ground.y,0);
+    assert.ok(Math.hypot(screen[0]-x,screen[1]-y)<1e-7,'left mirror terrain must use the inverse optical projection');
+   }
+  }
  }
 }
 assert.equal(E.workZones.length,24);assert.equal(E.surfaceSites.length,48);
