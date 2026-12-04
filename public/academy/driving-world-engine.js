@@ -6658,8 +6658,8 @@ function worldEngine(options={}){
  const raceScale=4000/raceRaw.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-raceRaw[i][0],q[1]-raceRaw[i][1]),0);
  const raceNodes=raceRaw.map(([x,y],i)=>i===0||i===80||i===160?node(raceTrack.x,raceTrack.y):node(raceTrack.x+raceScale*(raceAxis.x*x+raceNormal.x*y),raceTrack.y+raceScale*(raceAxis.y*x+raceNormal.y*y)));
  function addRaceRoad(A,B,track,wet,start){
-  const feature={raceTrack:track,raceAccess:!track,raceWet:wet,width:track?16:12,siteId:raceTrack.siteId,siteDestination:true};
-  const r={id:roads.length,name:track?"Tor Ósemka · "+(wet?"sektor mokry":"sektor suchy"):"Dojazd · Tor Ósemka",width:feature.width,urban:false,station:false,oneway:false,motorway:false,expressway:false,ramp:false,feature,tag:track?{highway:"raceway",training_zone:"track",surface:"asphalt",maxspeed:"none"}:{highway:"service",training_zone:"rural",surface:"asphalt",maxspeed:"30"}};
+  const feature={raceTrack:track,raceAccess:!track,raceWet:wet,width:(track?16:12)/1.2,siteId:raceTrack.siteId,siteDestination:true};
+  const r={id:roads.length,name:track?"Tor Ósemka · "+(wet?"sektor mokry":"sektor suchy"):"Dojazd · Tor Ósemka",width:feature.width*1.2,urban:false,station:false,oneway:false,motorway:false,expressway:false,ramp:false,feature,tag:track?{highway:"raceway",training_zone:"track",surface:"asphalt",maxspeed:"none"}:{highway:"service",training_zone:"rural",surface:"asphalt",maxspeed:"30"}};
   const length=Math.hypot(B.x-A.x,B.y-A.y);
   regeometry(r,A,B,{key:track?"race-eight":"race-access",ref:null,kind:"local",start,end:start+length});
   r.markingRange={start:0,end:r.len};r.stopMarks=[6,6];
@@ -6674,6 +6674,13 @@ function worldEngine(options={}){
  }
  for(const [A,B] of [[raceAnchor.A,raceNodes[100]],[raceAnchor.B,raceNodes[20]]]){
   const r=addRaceRoad(A,B,false,false,0);raceTrack.access.push(r);
+ }
+ // Recompute markings on new roads AND existing approaches whose node changed.
+ const raceMarkingRoads=new Set(raceTrack.roads.concat(raceTrack.access).flatMap(r=>[...r.A.edges,...r.B.edges]));
+ for(const r of raceMarkingRoads){
+  r.markingRange={start:markingTrim(r,r.A),end:r.len-markingTrim(r,r.B)};
+  const offsets=r.oneway?[-r.width*.48,0,r.width*.48]:[-r.width*.48,0];
+  r.stopMarks=[r.B,r.A].map(n=>Math.max(6,Math.round((markingTrim(r,n,offsets)+.1)*100)/100));
  }
  // Fixed water cannons spaced every 50 m along the entire wet lobe.
  for(let at=25;at<raceTrack.wetLength;at+=50){
