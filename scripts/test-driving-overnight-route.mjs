@@ -92,7 +92,7 @@ function installDriver({previous,itinerary}){
    const code=signalAhead>0?'KeyX':'KeyZ';key(code,true);key(code,false);
   }
   const vehicles=g.traffic.filter(n=>!E.recoveryControls(g,n.id)).map(n=>({
-   ...E.npcPoint(n),id:n.id,kind:n.kind,model:n.model,a:E.npcHeading(n),v:n.v,length:E.actorLength(n),width:E.actorWidth(n)
+   ...E.npcPoint(n),id:n.id,road:n.road,dir:n.dir,kind:n.kind,model:n.model,a:E.npcHeading(n),v:n.v,length:E.actorLength(n),width:E.actorWidth(n)
   }));
   const responders=E.recoveryDetails(g).workers.map(n=>({...n,kind:'pedestrian',v:0,a:g.a,length:.65,width:.65}));
   const pedestrians=E.crossingPeopleNear(g,55).filter(p=>p.crossing||p.entering)
@@ -228,7 +228,8 @@ function installDriver({previous,itinerary}){
    const toLine=left-E.approachStopDistance(road,dir);
    const warning=g.passWarning||'';
    const giveWay=warning.startsWith('Nie wjeżdżaj na skrzyżowanie')||warning.startsWith('Ustąp pojazd')||warning.startsWith('Skrzyżowanie: pojazd nadjeżdża z prawej');
-   if(toLine>=0&&giveWay)slowBefore(toLine,0);
+   const queued=next&&E.exitQueueBlocked(next,vehicles,'player',E.playerLength(g),E.vehicle(g.index).width,0);
+   if(toLine>=0&&(giveWay||queued))slowBefore(toLine,0);
   }
   for(const o of actors){
    // The driver must already be clear of a cyclist before accelerating into a pass.

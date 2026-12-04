@@ -107,3 +107,19 @@ console.log('PASS Kalinów cyclist clears a stopped parallel car and waits behin
  assert.ok(scene.departed-before>10,'truck can follow again after lane clears');
  console.log('PASS Borki, loaded recovery truck stops behind driver and resumes');
 }
+
+// Recorded standstill beside a slightly angled car on Droga Wzgórz.
+for(const blocked of [false,true]){
+ const g=E.fresh(),road=E.roads[8167],dir=-1;
+ const rider={id:'edge-rider',kind:'cycle',road:road.id,dir,d:647.5947193,v:0,lateral:4.65};
+ Object.assign(g,{x:69831.0380621,y:78982.4718214,a:2.492563698,worldT:100,emergencyNext:1e9,v:0});
+ if(blocked)Object.assign(g,E.lane(road,dir,rider.d+5,rider.lateral),{a:E.direct(road,dir).a});
+ const start=rider.d;
+ for(let i=0;i<400;i++){
+  g.traffic=[rider];E.advanceWorld(g,.025,false);
+  assert.ok(rider.lateral+E.actorWidth(rider)/2<road.width/2);
+  assert.ok(!E.playerContact(g,E.npcPoint(rider),E.npcHeading(rider),E.actorLength(rider),E.actorWidth(rider)));
+ }
+ if(blocked)assert.equal(rider.d,start);else assert.ok(rider.d-start>12);
+}
+console.log('PASS stopped angled car, cycle clears on asphalt or waits when blocked');

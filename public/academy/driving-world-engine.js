@@ -483,6 +483,7 @@ function worldEngine(options={}){
    if(kind==="market"){b(94,19,82,42,7.5,tint,"#56726b","MARKET","store");b(47,23,34,32,4.8,"#e0c7a0","#8c624b","PIEKARNIA","store");}
    else if(kind==="mall"){b(43,18,136,83,11+town.id%3,tint,"#627987","GALERIA","mall");b(44,108,32,14,4.2,"#d9b67f","#7c7364","KAWIARNIA","store");}
    else if(kind==="church"){b(82,32,27,69,10.5,"#d2bca0","#985e4c","","gable");const clock=town.name==="Wierzbica";b(87,18,17,20,clock?23:19+town.id%3,clock?"#aa6048":"#d2bca0",clock?"#57897e":"#526866","KOŚCIÓŁ","spire");if(clock)site.buildings.at(-1).clockTower=true;
+    if(town.name==="Nowe Łąki")Object.assign(site.buildings.at(-1),{roseWindow:true,wall:"#ac7560",roof:"#59716d"});
     if(town.name==="Kalinów")Object.assign(site.buildings.at(-1),{bellGallery:true,height:22,wall:"#8d684e",roof:"#54665f"});
     b(113,64,26,26,5.5,tint,"#9d6755","","gable");court(42,20,34,100,"garden");}
    else if(kind==="estate"){for(let i=0;i<3;i++)b(46+i*47,19+(i%2)*8,33,88-(i%2)*16,12+3*((town.id+i)%4),tints[(town.id+i)%6],"#798d97",i===0?"OSIEDLE":"","apartments");court(83,111,51,24,"garden");}
@@ -5661,6 +5662,18 @@ function worldEngine(options={}){
    }
    if(n.kind==="emergency"){if(rescueCorridor(r,n,p,actors,left))desired=0;else if(Math.abs(n.lateral)<normal-.15&&!returnLaneClear(r,n.dir,p,actors,n.id,n.v,actorLength(n)))desired=n.lateral;}
    else if(!atBus){const yieldTo=rescueYield(r,n,p,actors);if(yieldTo){if(n.pass)n.pass.returning=true;else desired=yieldTo.desired;target=Math.min(target,yieldTo.target);}}
+   // A stopped car angled slightly towards the centre can leave a rideable
+   // strip at the edge. Keep the full rider on asphalt and yield to its users.
+   if(n.kind==="cycle"&&!n.column&&!g.signal&&Math.abs(g.v)<.05&&!g.trailerState&&
+      left>24&&n.d>24&&Math.hypot(p.x-g.x,p.y-g.y)<14&&Math.abs(ang(g.a-q.a))<.22){
+    const carSide=projection(r,g.x,g.y).side*n.dir,theta=g.a-q.a;
+    const span=(vehicle(g.index).width*Math.abs(Math.cos(theta))+playerLength(g)*Math.abs(Math.sin(theta)))/2;
+    const outside=carSide+span+actorWidth(n)/2+.48;
+    if(carSide>0&&n.lateral>carSide&&outside>desired&&outside<=r.width/2-actorWidth(n)/2-.15){
+     const edge=lane(r,n.dir,n.d,outside);
+     if(!actors.some(o=>o.id!==n.id&&o.id!=="player"&&Math.hypot(o.x-edge.x,o.y-edge.y)<(actorLength(n)+(o.length||4.5))/2+.5))desired=outside;
+    }
+   }
    const work=workControl(r,n.dir,n.d,now,actors,n.id,actorLength(n));
    if(work){target=Math.min(target,work.limit/3.6);if(work.stop)target=Math.min(target,Math.sqrt(Math.max(0,6*grip*(work.gap-.5))));else if(work.zone.kind!=="shoulder"&&!n.pass)desired=work.lateral;}
    if(incident){n.pass=null;desired=incident.lateral;target=Math.min(target,incident.cap);n.signal=incident.signal;}
