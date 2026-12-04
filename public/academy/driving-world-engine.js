@@ -4464,7 +4464,7 @@ function worldEngine(options={}){
  function emergencyApproach(g,l=locate(g.x,g.y,g.a)){
   if(!l)return null;let best=null;
   for(const n of g.traffic){
-   if(n.kind!=="emergency"||n.road!==l.r.id||n.turn)continue;
+   if(n.kind!=="emergency"||n.crashed||recoveryControls(g,n.id)||n.road!==l.r.id||n.turn)continue;
    const p=npcPoint(n),rel=relative(l.r,l.dir,g,p),same=n.dir===l.dir;
    const gap=same?-rel.ahead:rel.ahead;if(gap< -actorLength(n)-3||gap>155)continue;
    if(!best||Math.max(0,gap)<best.gap)best={actor:n,gap:Math.max(0,gap),same,label:rescueInfo(n).label,highway:l.r.motorway||l.r.expressway,side:l.side*l.dir};
@@ -4472,7 +4472,7 @@ function worldEngine(options={}){
  }
  // Art. 9: make space and stop when necessary, without forcing traffic off the road.
  function rescueYield(r,n,p,actors){
-  const rescue=actors.find(o=>o.kind==="emergency"&&o.road===r.id&&o.id!==n.id&&(()=>{const rel=relative(r,n.dir,p,o);return o.dir===n.dir?rel.ahead<4&&rel.ahead> -145:rel.ahead> -4&&rel.ahead<145;})());
+  const rescue=actors.find(o=>o.kind==="emergency"&&!o.crashed&&!o.n?.crashed&&o.road===r.id&&o.id!==n.id&&(()=>{const rel=relative(r,n.dir,p,o);return o.dir===n.dir?rel.ahead<4&&rel.ahead> -145:rel.ahead> -4&&rel.ahead<145;})());
   if(!rescue)return null;
   const gap=Math.abs(relative(r,n.dir,p,rescue).ahead),edge=Math.max(0,r.width/2-actorWidth(n)/2-.18);
   const desired=(r.motorway||r.expressway)&&n.lateral<0?-edge:edge;
@@ -4829,7 +4829,7 @@ function worldEngine(options={}){
    const speed=scene.motionSpeed||0,loaded=p&&scene.elapsed>=17&&!scene.unload;
    // A backwards-loaded wreck still travels with the truck. Keep its physical
    // centre and dimensions while reporting the direction of travel to traffic.
-   const actors=scene.delivered?[]:[{...recoveryBody(scene,w),...(loaded?{a:p.a}:{}),id:scene.id,kind:scene.wreck.kind,road,dir,v:loaded?speed:0}];
+   const actors=scene.delivered?[]:[{...recoveryBody(scene,w),...(loaded?{a:p.a}:{}),id:scene.id,kind:scene.wreck.kind,crashed:true,road,dir,v:loaded?speed:0}];
    if(p)actors.push({...p,id:"recovery-truck-"+scene.id,kind:"tow",road,dir,v:speed,length:8,width:2.4});
    return actors;
   });

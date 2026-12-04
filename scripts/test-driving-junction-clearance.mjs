@@ -105,6 +105,9 @@ console.log('PASS Kalinów cyclist clears a stopped parallel car and waits behin
  Object.assign(g,E.orientedPoint(stopped.x,stopped.y,stopped.a,120,0));
  for(let i=0;i<80;i++)E.recoveryTick(g,scene,.025);
  assert.ok(scene.departed-before>10,'truck can follow again after lane clears');
+ const actors=E.recoveryActors(g),load=actors.find(o=>o.id===wreck.id),truck=actors.find(o=>o.kind==='tow');
+ assert.ok(load.v>0&&load.v===truck.v,'a backwards-loaded wreck travels with the truck');
+ assert.ok(Math.cos(load.a-truck.a)>.999,'traffic sees the direction of travel');
  console.log('PASS Borki, loaded recovery truck stops behind driver and resumes');
 }
 
@@ -123,3 +126,13 @@ for(const blocked of [false,true]){
  if(blocked)assert.equal(rider.d,start);else assert.ok(rider.d-start>12);
 }
 console.log('PASS stopped angled car, cycle clears on asphalt or waits when blocked');
+
+// The Sosnowe Pole queue held next to a disabled emergency vehicle on a flatbed.
+{
+ const road=E.roads[7560],dir=-1,lead={id:'queue-leader',kind:'car',model:'jelcz',road:road.id,dir,d:212,lateral:3.97,v:0};
+ const p=E.npcPoint(lead),emergency={...E.lane(road,dir,190),id:'rescue',road:road.id,dir,kind:'emergency',v:0};
+ assert.equal(E.rescueYield(road,lead,p,[emergency]).target,0,'yield to an active emergency vehicle');
+ assert.equal(E.rescueYield(road,lead,p,[{...emergency,crashed:true}]),null,'a recovered emergency vehicle is cargo');
+ assert.equal(E.rescueYield(road,lead,p,[{...emergency,n:{crashed:true}}]),null,'a disabled emergency vehicle awaits recovery');
+}
+console.log('PASS Sosnowe Pole, disabled emergency vehicle releases the queue');

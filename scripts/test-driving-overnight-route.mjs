@@ -162,7 +162,17 @@ function installDriver({previous,itinerary}){
    passUntil=g.dist+Math.max(16,slow.along+16);
    passOffset=slow.n.kind==='cycle'?.3:-1.65;
   }
-  if(gap<65&&!clearBypass&&(!slow||slow.along>12||slow.along<-6||p.side*dir>=1))passUntil=-1;
+  if(passOffset<E.vehicle(g.index).width/2&&gap<65&&!clearBypass&&(!slow||slow.along>12||slow.along<-6||p.side*dir>=1))passUntil=-1;
+  // On a wide lane a stopped rider can be cleared without crossing the centre
+  // line. Check the spare width against both the bicycle and opposing traffic.
+  if(!emergency&&!sceneAhead&&!road.urban&&!road.oneway&&stationary>3&&(left>40||here.to.edges.length===2)){
+   const rider=ahead.find(o=>o.n.kind==='cycle'&&o.alignment>.8&&o.n.v<.4&&o.along>0&&o.along<24);
+   const ownHalf=E.vehicle(g.index).width/2,inside=ownHalf+.25;
+   if(rider&&rider.side-inside>=ownHalf+rider.n.width/2+1.85&&
+      actors.every(o=>o.alignment>-.5||o.along< -8||o.along>65||inside-o.side>ownHalf+(o.n.width||1.8)/2+1)){
+    passOffset=inside;passUntil=g.dist+rider.along+12;
+   }
+  }
   const passing=g.dist<passUntil;
   let offset=passing?passOffset:road.width*.25;
   const crossingWrecks=E.recoveryActors(g).filter(n=>Math.abs(Math.cos(n.a-here.a))<.65);
@@ -253,7 +263,11 @@ function installDriver({previous,itinerary}){
   }
   if(passing&&passOffset===incidentLane&&clearBypass&&speed<1.2&&actors.every(o=>o.along<=0||o.along-(o.n.length||4.6)/2-E.playerLength(g)/2>3||Math.abs(o.side-p.side*dir)>(o.n.width||1.8)/2+1.4))speed=1.2;
   const requestRing=enteringRing&&left<=11&&left>=0||road.feature.roundabout&&next&&!next.r.feature.roundabout&&left<6;
-  const guiding=g.turnAssist&&(enteringRing||road.feature.roundabout||E.roads[g.turnAssist.inRoad]?.feature.roundabout);
+  // A steering correction at a straight-through junction can engage the turn
+  // assistant on the side street. Hold the current lane across that junction.
+  const straightThrough=next&&here.to.edges.length>2&&left>=0&&left<26&&!circle&&
+   Math.abs(E.ang(next.a-here.a))<.15&&Math.abs(E.ang(g.a-here.a))<.1&&Math.abs(p.side*dir-offset)<.65;
+  const guiding=straightThrough||g.turnAssist&&(enteringRing||road.feature.roundabout||E.roads[g.turnAssist.inRoad]?.feature.roundabout);
   key('ArrowLeft',!guiding&&!requestRing&&steer<-.024);key('ArrowRight',!guiding&&(requestRing||steer>.024));
   if(!window.roadSurvey().running&&speed>.15)key('ArrowUp',false);
   key('ArrowUp',g.v<speed-.05&&speed>.15);key('KeyB',g.v>speed+(circle&&speed>=2.5?2.2:.30)||speed<.15&&g.v>.03);
@@ -293,6 +307,10 @@ function installDriver({previous,itinerary}){
 const browser=await chromium.launch();
 try{
  const ctx=await browser.newContext({viewport:{width:970,height:640},timezoneId:'Europe/Oslo'}),page=await ctx.newPage(),errors=[];
+ // Reload at the saved simulation instant so the game restores the traffic
+ // around the car even if the real clock and accelerated test clock differ.
+ if(process.env.SURVEY_RESUME&&Number.isFinite(snapshot.game.worldT))
+  await page.clock.setFixedTime(new Date(snapshot.game.worldT*1000));
  page.on('pageerror',e=>errors.push(e.message));
  await ctx.addInitScript(s=>{
   localStorage.setItem('trenerki-world-3',JSON.stringify(s));
