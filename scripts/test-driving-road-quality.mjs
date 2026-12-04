@@ -205,3 +205,56 @@ for(const r of rt.roads.concat(rt.access)){
 }
 assert.ok(E.gpsSiteTarget(rt.siteId,E.defaultVehicle));
 console.log('PASS 4 km figure eight, 2 km wet, 40 cannons, two connections, all vehicle access, grip and off-road ruts');
+
+
+// Both race circuits are present on the real atlas and reachable by all vehicles.
+assert.equal(E.raceTracks.length,2);const coastal=E.coastalRaceTrack;
+assert.ok(Math.abs(coastal.length-8000)<1e-6&&Math.abs(coastal.wetLength-4000)<1e-6);
+assert.equal(coastal.access.length,2);assert.equal(coastal.sprinklers.length,80);
+assert.equal(coastal.roads[0].A,coastal.roads[159].B);assert.equal(coastal.roads[160].A,coastal.roads[319].B);
+for(const r of coastal.roads.concat(coastal.access)){
+ const mid=E.lane(r,1,r.len/2,0);
+ assert.ok(E.landAt(mid.x,mid.y)!=="water","dry road "+r.id);
+ for(const [i] of E.R.vehicles.entries())assert.ok(E.gpsAllowed(r,1,i)&&E.gpsAllowed(r,-1,i));
+ if(r.feature.raceTrack){const g=E.fresh();Object.assign(g,mid,{a:r.a});assert.ok(Math.abs(E.roadGrip(g)-(r.feature.raceWet?1/3:1))<1e-9,"sector "+r.id);}
+}
+for(const access of coastal.access){
+ const anchor=E.roads[211],dir=anchor.B===access.A?1:-1;
+ for(const [i] of E.R.vehicles.entries()){
+  const start=E.lane(anchor,dir,anchor.len/2),loc=E.locate(start.x,start.y,E.direct(anchor,dir).a);
+  assert.ok(E.gpsPlan(loc,E.gpsTarget(access.B.x,access.B.y,i),i),"coastal circuit access "+i);
+ }
+}
+assert.equal(E.bathingSites.length,5);assert.equal(E.beachResorts.length,11);
+for(const b of E.bathingSites){
+ const road=E.roads[b.parkingRoad];assert.ok(road.feature.parking&&road.feature.siteAisle&&road.A.edges.includes(road));
+ const site=E.urbanSites.find(s=>s.id===b.site);assert.equal(site.spaces.length,25);
+ for(const [i] of E.R.vehicles.entries())assert.ok(E.gpsSiteTarget(b.site,i),"parking destination "+i);
+}
+for(const side of ["north","east","south","west"])for(let u=1800;u<98500;u+=1700){
+ const d=E.coastDepth(side,u),w=E.coastPoint(side,u,d.water-15),p=E.coastPoint(side,u,d.water+15);
+ assert.equal(E.coastAt(w.x,w.y),"water");assert.equal(E.coastAt(p.x,p.y),"beach");
+}
+for(const [hh,mm,active] of [[9,59,false],[10,0,true],[12,0,true],[14,59,true],[15,0,false],[22,0,false]]){
+ const clock=new Date(2026,11,4,hh,mm).getTime()/1000;
+ assert.equal(E.beachActive(clock),active);
+ for(const b of E.beachResorts){
+  const q=E.coastPoint(b.side,b.u,E.coastDepth(b.side,b.u).water),life=E.beachPopulationNear({...q,worldT:clock},160);
+  const people=life.people.filter(p=>p.beach===b.id),swimmers=life.swimmers.filter(p=>p.beach===b.id);
+  assert.ok(active?people.length>=10&&people.length<=20&&swimmers.length>=2&&swimmers.length<=10:people.length===0&&swimmers.length===0,"population "+b.id);
+  for(const p of people)assert.equal(E.coastAt(p.x,p.y),"beach");
+  for(const p of swimmers)assert.equal(E.coastAt(p.x,p.y),"water");
+ }
+}
+const wavePoint=E.coastPoint("south",40000,350),waves=E.coastWaves(wavePoint.x,wavePoint.y,100,0),waves2=E.coastWaves(wavePoint.x,wavePoint.y,100,1);
+assert.ok(waves.length&&waves.some((w,i)=>waves2[i]&&Math.hypot(w.a.x-waves2[i].a.x,w.a.y-waves2[i].a.y)>.01));
+for(const r of coastal.roads.concat(coastal.access,...E.bathingSites.map(b=>b.roads.map(id=>E.roads[id])))){
+ const cx=(r.A.x+r.B.x)/2,cy=(r.A.y+r.B.y)/2;
+ for(const b of E.roadsNear(cx,cy,r.len/2+20)){
+  if(r===b||r.A===b.A||r.A===b.B||r.B===b.A||r.B===b.B)continue;
+  const cross=r.dx*b.dy-r.dy*b.dx;if(Math.abs(cross)<1e-6)continue;
+  const dx=b.A.x-r.A.x,dy=b.A.y-r.A.y,u=(dx*b.dy-dy*b.dx)/cross,v=(dx*r.dy-dy*r.dx)/cross;
+  assert.ok(u<=.01||u>=r.len-.01||v<=.01||v>=b.len-.01,"unconnected coastal intersection "+r.id+" / "+b.id);
+ }
+}
+console.log("PASS coastal 8 km track, 4 km wet, 80 sprinklers, 5 parks and swimming areas, 11 populated beaches, shoreline and waves");

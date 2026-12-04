@@ -370,7 +370,56 @@ function worldEngine(options={}){
  ];
  const riverSegments=rivers.flatMap(r=>r.points.slice(1).map((b,i)=>{const a=r.points[i],dx=b[0]-a[0],dy=b[1]-a[1];return {river:r.id,name:r.name,width:r.width,a,b,dx,dy,len2:dx*dx+dy*dy};}));
  function riverAt(x,y){return riverSegments.find(s=>{const h=s.width/2;if(x<Math.min(s.a[0],s.b[0])-h||x>Math.max(s.a[0],s.b[0])+h||y<Math.min(s.a[1],s.b[1])-h||y>Math.max(s.a[1],s.b[1])+h)return false;const u=clamp(((x-s.a[0])*s.dx+(y-s.a[1])*s.dy)/s.len2,0,1);return Math.hypot(x-s.a[0]-u*s.dx,y-s.a[1]-u*s.dy)<=h;})||null;}
- function coastAt(x,y){const side=Math.min(x,SIZE-x),edge=Math.min(y,SIZE-y);const shore=300+80*clamp(Math.min((y-18000)/3000,(82000-y)/3000),0,1);return side<shore||edge<300?"water":side<600||edge<600?"beach":null;}
+ // Preserve legacy graph generation; activate the smoother coast only after
+ // all existing roads and site identifiers have been allocated.
+ let enhancedCoast=false,coastalCircuitSand=null;
+ const coastSides=["north","east","south","west"];
+ function coastPoint(side,u,d){return side==="north"?{x:u,y:d}:side==="south"?{x:u,y:SIZE-d}:side==="west"?{x:d,y:u}:{x:SIZE-d,y:u};}
+ function coastUV(side,x,y){return side==="north"?[x,y]:side==="south"?[x,SIZE-y]:side==="west"?[y,x]:[y,SIZE-x];}
+ function coastDepth(side,u){
+  const phase=coastSides.indexOf(side)*1.7,corner=clamp(1-Math.min(u,SIZE-u)/1800,0,1),water=320+39*Math.sin(u/1180+phase)+23*Math.sin(u/370-phase)+420*corner*corner;
+  return {water,sand:Math.max(650,water+275+45*Math.sin(u/2100+phase))};
+ }
+ function coastalSandAt(x,y){
+  const c=coastalCircuitSand;if(!c||Math.abs(x-c.x)>1900||y<c.y-900)return false;
+  return ((x-c.x)/1750)**2+((y-c.y)/850)**2<=1||(Math.abs(x-c.x)<650&&y>=c.y&&y<=SIZE);
+ }
+ function coastAt(x,y){
+  if(!enhancedCoast){const side=Math.min(x,SIZE-x),edge=Math.min(y,SIZE-y);const shore=300+80*clamp(Math.min((y-18000)/3000,(82000-y)/3000),0,1);return side<shore||edge<300?"water":side<600||edge<600?"beach":null;}
+  if(x<0||x>SIZE||y<0||y>SIZE)return "water";
+  let sand=false;
+  if(Math.min(x,y,SIZE-x,SIZE-y)<1150)for(const side of coastSides){
+   const [u,d]=coastUV(side,x,y);if(d>1150)continue;const profile=coastDepth(side,u);
+   if(d<profile.water)return "water";if(d<profile.sand)sand=true;
+  }
+  return sand||coastalSandAt(x,y)?"beach":null;
+ }
+ function coastBands(x,y,radius,step=35){
+  const bands=[];
+  for(const side of coastSides){
+   const [u,d]=coastUV(side,x,y);if(d>radius+1150||d< -radius)continue;
+   const lo=clamp(Math.floor((u-radius-60)/step)*step,0,SIZE),hi=clamp(Math.ceil((u+radius+60)/step)*step,0,SIZE);
+   if(hi<=lo)continue;
+   const us=[];for(let at=lo;at<hi;at+=step)us.push(at);us.push(hi);
+   const edge=kind=>us.map(at=>coastPoint(side,at,coastDepth(side,at)[kind]));
+   const outside=[coastPoint(side,lo,-radius-20),coastPoint(side,hi,-radius-20)];
+   bands.push({side,sand:outside.concat(edge("sand").reverse()),water:outside.concat(edge("water").reverse())});
+  }
+  return bands;
+ }
+ function coastWaves(x,y,radius,t){
+  const lines=[];
+  for(const side of coastSides){
+   const [u,d]=coastUV(side,x,y);if(d>radius+440||d< -radius)continue;
+   const lo=Math.max(0,Math.floor((u-radius)/18)*18),hi=Math.min(SIZE,u+radius+18);
+   for(let at=lo;at<hi;at+=18)for(let j=0;j<3;j++){
+    const depth=5+j*17+3.5*Math.sin(t*1.1+j*1.4+at*.006),end=Math.min(SIZE,at+18);
+    const a=coastPoint(side,at,coastDepth(side,at).water-depth),b=coastPoint(side,end,coastDepth(side,end).water-depth);
+    if(Math.hypot((a.x+b.x)/2-x,(a.y+b.y)/2-y)<radius+22)lines.push({a,b,width:j===0?.85:.32,foam:j===0});
+   }
+  }
+  return lines;
+ }
  const airport={x:95800,y:36200,w:2800,h:1250,name:"Lotnisko Regionalne Srebrna",runway:{x:95900,y:36850,w:1900,h:46}};
  const airportAt=(x,y)=>x>=airport.x&&x<=airport.x+airport.w&&y>=airport.y&&y<=airport.y+airport.h;
  const hamlets=[];
@@ -6650,18 +6699,18 @@ function worldEngine(options={}){
  // Closed training circuit, appended after the existing atlas so legacy road,
  // node, service and checkpoint identifiers remain unchanged. A symmetric
  // figure eight has exactly two 2 km lobes; the center is a real at-grade node.
- const raceTrack={name:"Tor Ósemka · 4 km",roads:[],access:[],sprinklers:[],length:0,wetLength:0};
+ const raceTrack={name:"Tor Ósemka · 4 km",short:"Tor Ósemka",key:"race-eight",roads:[],access:[],sprinklers:[],length:0,wetLength:0};
  const raceAnchor=roads[12572],raceAxis={x:raceAnchor.dx,y:raceAnchor.dy},raceNormal={x:-raceAxis.y,y:raceAxis.x};
  raceTrack.x=(raceAnchor.A.x+raceAnchor.B.x)/2-raceNormal.x*650;
  raceTrack.y=(raceAnchor.A.y+raceAnchor.B.y)/2-raceNormal.y*650;
  const raceRaw=Array.from({length:161},(_,i)=>[Math.sin(i*Math.PI/80),.4*Math.sin(i*Math.PI/40)]);
  const raceScale=4000/raceRaw.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-raceRaw[i][0],q[1]-raceRaw[i][1]),0);
  const raceNodes=raceRaw.map(([x,y],i)=>i===0||i===80||i===160?node(raceTrack.x,raceTrack.y):node(raceTrack.x+raceScale*(raceAxis.x*x+raceNormal.x*y),raceTrack.y+raceScale*(raceAxis.y*x+raceNormal.y*y)));
- function addRaceRoad(A,B,track,wet,start){
-  const feature={raceTrack:track,raceAccess:!track,raceWet:wet,width:(track?16:12)/1.2,siteId:raceTrack.siteId,siteDestination:true};
-  const r={id:roads.length,name:track?"Tor Ósemka · "+(wet?"sektor mokry":"sektor suchy"):"Dojazd · Tor Ósemka",width:feature.width*1.2,urban:false,station:false,oneway:false,motorway:false,expressway:false,ramp:false,feature,tag:track?{highway:"raceway",training_zone:"track",surface:"asphalt",maxspeed:"none"}:{highway:"service",training_zone:"rural",surface:"asphalt",maxspeed:"30"}};
+ function addRaceRoad(A,B,track,wet,start,venue=raceTrack){
+  const feature={raceTrack:track,raceAccess:!track,raceWet:wet,width:(track?16:12)/1.2,siteId:venue.siteId,siteDestination:true};
+  const r={id:roads.length,name:track?venue.short+" · "+(wet?"sektor mokry":"sektor suchy"):"Dojazd · "+venue.short,width:feature.width*1.2,urban:false,station:false,oneway:false,motorway:false,expressway:false,ramp:false,feature,tag:track?{highway:"raceway",training_zone:"track",surface:"asphalt",maxspeed:"none"}:{highway:"service",training_zone:"rural",surface:"asphalt",maxspeed:"30"}};
   const length=Math.hypot(B.x-A.x,B.y-A.y);
-  regeometry(r,A,B,{key:track?"race-eight":"race-access",ref:null,kind:"local",start,end:start+length});
+  regeometry(r,A,B,{key:track?venue.key:venue.key==="race-eight"?"race-access":venue.key+"-access",ref:null,kind:"local",start,end:start+length});
   r.markingRange={start:0,end:r.len};r.stopMarks=[6,6];
   roads.push(r);A.edges.push(r);B.edges.push(r);
   indexItem(roadCells,r,boundsKeys(Math.min(A.x,B.x)-20,Math.min(A.y,B.y)-20,Math.max(A.x,B.x)+20,Math.max(A.y,B.y)+20,CELL));
@@ -6675,13 +6724,6 @@ function worldEngine(options={}){
  for(const [A,B] of [[raceAnchor.A,raceNodes[100]],[raceAnchor.B,raceNodes[20]]]){
   const r=addRaceRoad(A,B,false,false,0);raceTrack.access.push(r);
  }
- // Recompute markings on new roads AND existing approaches whose node changed.
- const raceMarkingRoads=new Set(raceTrack.roads.concat(raceTrack.access).flatMap(r=>[...r.A.edges,...r.B.edges]));
- for(const r of raceMarkingRoads){
-  r.markingRange={start:markingTrim(r,r.A),end:r.len-markingTrim(r,r.B)};
-  const offsets=r.oneway?[-r.width*.48,0,r.width*.48]:[-r.width*.48,0];
-  r.stopMarks=[r.B,r.A].map(n=>Math.max(6,Math.round((markingTrim(r,n,offsets)+.1)*100)/100));
- }
  // Fixed water cannons spaced every 50 m along the entire wet lobe.
  for(let at=25;at<raceTrack.wetLength;at+=50){
   const r=raceTrack.roads.find(r=>r.feature.raceWet&&at>=r.chain.start&&at<r.chain.end),d=at-r.chain.start,side=Math.floor(at/50)%2?1:-1;
@@ -6690,9 +6732,93 @@ function worldEngine(options={}){
  }
  const raceEntrance=lane(raceTrack.access[0],1,raceTrack.access[0].len*.72,0);
  urbanSites.push({id:raceTrack.siteId,town:null,kind:"raceway",label:raceTrack.name,short:"Tor Ósemka",icon:"8",color:"#e8a64f",x:raceTrack.x-800,y:raceTrack.y-430,w:1600,h:860,targetX:raceEntrance.x,targetY:raceEntrance.y,buildings:[],courts:[],spaces:[]});
- function raceSprinklersNear(x,y,radius=180){return raceTrack.sprinklers.filter(p=>Math.hypot(p.x-x,p.y-y)<radius+20);}
+ // Second figure eight on the southern coast, twice the dimensions.
+ const coastalRaceTrack={name:"Tor Ósemka Nadmorska · 8 km",short:"Tor Ósemka Nadmorska",key:"race-eight-coastal",roads:[],access:[],sprinklers:[],length:0,wetLength:0,siteId:urbanSites.length};
+ const coastalAnchor=roads[211],coastalAxis={x:coastalAnchor.dx,y:coastalAnchor.dy},coastalNormal={x:-coastalAxis.y,y:coastalAxis.x};
+ coastalRaceTrack.x=(coastalAnchor.A.x+coastalAnchor.B.x)/2-coastalNormal.x*1250;
+ coastalRaceTrack.y=(coastalAnchor.A.y+coastalAnchor.B.y)/2-coastalNormal.y*1250;
+ const coastalRaw=Array.from({length:321},(_,i)=>[Math.sin(i*Math.PI/160),.4*Math.sin(i*Math.PI/80)]),coastalScale=8000/coastalRaw.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-coastalRaw[i][0],q[1]-coastalRaw[i][1]),0);
+ const coastalNodes=coastalRaw.map(([x,y],i)=>i===0||i===160||i===320?node(coastalRaceTrack.x,coastalRaceTrack.y):node(coastalRaceTrack.x+coastalScale*(coastalAxis.x*x+coastalNormal.x*y),coastalRaceTrack.y+coastalScale*(coastalAxis.y*x+coastalNormal.y*y)));
+ for(let i=0;i<320;i++){
+  const r=addRaceRoad(coastalNodes[i],coastalNodes[i+1],true,i<160,coastalRaceTrack.length,coastalRaceTrack);
+  coastalRaceTrack.roads.push(r);coastalRaceTrack.length+=r.len;if(r.feature.raceWet)coastalRaceTrack.wetLength+=r.len;
+ }
+ for(const [A,B] of [[coastalAnchor.A,coastalNodes[200]],[coastalAnchor.B,coastalNodes[40]]])coastalRaceTrack.access.push(addRaceRoad(A,B,false,false,0,coastalRaceTrack));
+ for(let at=25;at<coastalRaceTrack.wetLength;at+=50){
+  const r=coastalRaceTrack.roads.find(r=>r.feature.raceWet&&at>=r.chain.start&&at<r.chain.end),d=at-r.chain.start,side=Math.floor(at/50)%2?1:-1;
+  const p=lane(r,1,d,side*(r.width/2+2.5)),q=lane(r,1,d,-side*(r.width/2-.4));
+  coastalRaceTrack.sprinklers.push({id:raceTrack.sprinklers.length+coastalRaceTrack.sprinklers.length,x:p.x,y:p.y,tx:q.x,ty:q.y,road:r.id,at});
+ }
+ const coastalEntrance=lane(coastalRaceTrack.access[0],1,coastalRaceTrack.access[0].len*.72,0);
+ urbanSites.push({id:coastalRaceTrack.siteId,town:null,kind:"raceway",label:coastalRaceTrack.name,short:"Tor nadmorski 8 km",icon:"8",color:"#e8a64f",x:coastalRaceTrack.x-1600,y:coastalRaceTrack.y-860,w:3200,h:1720,targetX:coastalEntrance.x,targetY:coastalEntrance.y,buildings:[],courts:[],spaces:[]});
+ const raceTracks=[raceTrack,coastalRaceTrack];
+ coastalCircuitSand={x:coastalRaceTrack.x,y:coastalRaceTrack.y};
+ function raceSprinklersNear(x,y,radius=180){return raceTracks.flatMap(t=>t.sprinklers.filter(p=>Math.hypot(p.x-x,p.y-y)<radius+20));}
+ // Five new connected coastal parking loops and marked swimming areas.
+ const bathingSites=[],beachResorts=[];
+ function addBeachRoad(A,B,site,aisle=false){
+  const r={id:roads.length,name:(aisle?"Parking · ":"Dojazd · ")+site.label,width:aisle?18:12,urban:false,station:false,oneway:false,motorway:false,expressway:false,ramp:false,feature:{coast:true,parking:true,siteId:site.id,siteAisle:aisle,siteDestination:aisle,width:aisle?18:12/1.2},tag:{highway:"service",training_zone:"rural",maxspeed:"20",surface:"asphalt"}};
+  regeometry(r,A,B,{key:"coastal-parking-"+site.id,ref:null,kind:"local",start:0,end:Math.hypot(B.x-A.x,B.y-A.y)});
+  r.markingRange={start:0,end:r.len};r.stopMarks=[6,6];roads.push(r);A.edges.push(r);B.edges.push(r);
+  indexItem(roadCells,r,boundsKeys(Math.min(A.x,B.x)-20,Math.min(A.y,B.y)-20,Math.max(A.x,B.x)+20,Math.max(A.y,B.y)+20,CELL));
+  return r;
+ }
+ for(const [i,[side,anchorId,title]] of [["north",4583,"Bursztynowa"],["east",53,"Mewia"],["south",3149,"Ósemka Nadmorska"],["west",16,"Wydmowa"],["south",3200,"Słoneczna"]].entries()){
+  const anchor=nodes[anchorId],u=coastUV(side,anchor.x,anchor.y)[0],target=coastPoint(side,u,620),a=coastPoint(side,u-65,588),b=coastPoint(side,u+65,735);
+  const site={id:urbanSites.length,town:null,kind:"coastal-bathing",label:"Kąpielisko "+title+" · parking",short:"Kąpielisko "+title,icon:"P",color:"#e3cb83",x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y),targetX:target.x,targetY:target.y,buildings:[],spaces:[],courts:[],side,u};
+  urbanSites.push(site);indexItem(urbanSiteCells,site,boundsKeys(site.x,site.y,site.x+site.w,site.y+site.h,CELL));
+  const pts=[anchor,...[[-55,690],[-55,620],[55,620],[55,690]].map(([du,d])=>{const q=coastPoint(side,u+du,d);return node(q.x,q.y);}),anchor];
+  const access=[];for(let j=1;j<pts.length;j++)access.push(addBeachRoad(pts[j-1],pts[j],site,j===3));
+  for(let j=0;j<25;j++){
+   const along=u-42+j*3.5,q=coastPoint(side,along,607),a=coastPoint(side,along-1.5,604),b=coastPoint(side,along+1.5,610),occupied=(i+j*3)%7<2;
+   const space={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y),occupied};site.spaces.push(space);
+   if(occupied){const car={id:"park-coast-new-"+i+"-"+j,site:site.id,x:q.x,y:q.y,a:side==="north"?Math.PI/2:side==="south"?-Math.PI/2:side==="east"?0:Math.PI,kind:"car",color:["#ced8d9","#7d98b4","#b66e63","#d4bf80"][j%4]};parkedCars.push(car);parkedById.set(car.id,car);indexItem(parkedCells,car,[Math.floor(q.x/CELL)+":"+Math.floor(q.y/CELL)]);}
+  }
+  const resort={id:"bath-"+i,site:site.id,name:"Kąpielisko "+title,side,u,parkingRoad:access[2].id,roads:access.map(r=>r.id),official:true};
+  bathingSites.push(resort);beachResorts.push(resort);
+ }
+ for(const site of urbanSites.filter(s=>s.kind==="beach")){
+  const side=site.x<SIZE/2?"west":"east",u=site.y+145;
+  beachResorts.push({id:"beach-existing-"+site.id,site:site.id,name:site.label,side,u,official:false});
+ }
+ function beachActive(t){const d=new Date(t*1000),m=d.getHours()*60+d.getMinutes();return Number.isFinite(m)&&m>=600&&m<900;}
+ function beachPopulationNear(g,radius=180,t=g.worldT??g.t){
+  if(!Number.isFinite(t)||!beachActive(t))return {people:[],swimmers:[]};
+  const people=[],swimmers=[],date=new Date(t*1000),day=Math.floor(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000);
+  for(const [i,b] of beachResorts.entries()){
+   const center=coastPoint(b.side,b.u,coastDepth(b.side,b.u).water);
+   if(Math.hypot(center.x-g.x,center.y-g.y)>radius+140)continue;
+   const landCount=10+((day*7+i*3)%11+11)%11,waterCount=2+((day*5+i*4)%9+9)%9;
+   for(let j=0;j<landCount;j++){
+    const phase=t*(.16+j%3*.035)+j*1.7+i,along=b.u-65+(j%7)*20+Math.sin(phase)*3,water=coastDepth(b.side,along).water;
+    const d=water+18+Math.floor(j/7)*9+Math.cos(phase)*2,q=coastPoint(b.side,along,d);
+    if(Math.hypot(q.x-g.x,q.y-g.y)<=radius+2)people.push({...q,id:b.id+"-person-"+j,beach:b.id,walking:j%3===0,sunbathing:j%3!==0,a:phase*.25,color:playColors[(i+j)%playColors.length]});
+   }
+   for(let j=0;j<waterCount;j++){
+    const phase=t*.32+j*1.4+i,along=b.u-48+(j%5)*24+6*Math.sin(phase),water=coastDepth(b.side,along).water,d=water-28-Math.floor(j/5)*24+5*Math.cos(phase),q=coastPoint(b.side,along,d);
+    if(Math.hypot(q.x-g.x,q.y-g.y)<=radius+2)swimmers.push({...q,id:b.id+"-swimmer-"+j,beach:b.id,swimming:true,a:phase*.35,color:playColors[(i+j)%playColors.length]});
+   }
+  }
+  return {people,swimmers};
+ }
+ function beachBuoysNear(x,y,radius=180){
+  const buoys=[];for(const b of bathingSites){
+   for(let i=0;i<=12;i++){
+    const along=b.u-72+i*12,q=coastPoint(b.side,along,coastDepth(b.side,along).water-80);
+    if(Math.hypot(q.x-x,q.y-y)<radius+5)buoys.push({...q,id:b.id+"-buoy-"+i});
+   }
+  }return buoys;
+ }
+ // Preserve the concurrent junction-marking fix, also recalculating new coastal connections.
+ const addedRoads=raceTracks.flatMap(t=>t.roads.concat(t.access)).concat(bathingSites.flatMap(b=>b.roads.map(id=>roads[id])));
+ for(const r of new Set(addedRoads.flatMap(r=>[...r.A.edges,...r.B.edges]))){
+  r.markingRange={start:markingTrim(r,r.A),end:r.len-markingTrim(r,r.B)};
+  const offsets=r.oneway?[-r.width*.48,0,r.width*.48]:[-r.width*.48,0];
+  r.stopMarks=[r.B,r.A].map(n=>Math.max(6,Math.round((markingTrim(r,n,offsets)+.1)*100)/100));
+ }
+ enhancedCoast=true;
  function wetRaceAt(g){
-  if(!Number.isFinite(g.x)||!Number.isFinite(g.y)||Math.hypot(g.x-raceTrack.x,g.y-raceTrack.y)>900)return false;
+  if(!Number.isFinite(g.x)||!Number.isFinite(g.y)||!raceTracks.some(t=>Math.hypot(g.x-t.x,g.y-t.y)<t.length/4+100))return false;
   return !!locate(g.x,g.y,g.a||0)?.r.feature.raceWet;
  }
  // Heading of the body is distinct from the velocity direction when tyres
@@ -6713,7 +6839,7 @@ function worldEngine(options={}){
  // 2,400 tyre strips without enlarging cloud checkpoints.
  function looseSurface(x,y,a){
   if(locate(x,y,a)||railCorridor(x,y)||footpathAt(x,y,.1)||urbanParcelAt(x,y,0))return null;
-  const kind=landAt(x,y);return ["field","meadow","forest","town","village"].includes(kind)?kind:null;
+  const kind=landAt(x,y);return ["field","meadow","forest","town","village","beach"].includes(kind)?kind:null;
  }
  function recordTerrainTracks(g,previous,dt,prior=locate(previous.x,previous.y,previous.a),loc=locate(g.x,g.y,g.a)){
   const v=vehicle(g.index),moved=Math.hypot(g.x-previous.x,g.y-previous.y);
@@ -6738,7 +6864,7 @@ function worldEngine(options={}){
  }
  function terrainTracksNear(g,x,y,radius=180){return (g.terrainMarks||[]).filter(m=>Math.hypot((m.x+m.tx)/2-x,(m.y+m.ty)/2-y)<radius+4);}
  function trainingWorldReport(g){const list=initLearners(g);return {total:list.length,categories:trainingCategories.map(cat=>({category:cat,count:list.filter(n=>vehicle(n.trainingIndex).cat===cat).length})),local:g.traffic.filter(n=>n.learner!==undefined).length,transitions:g.schoolTransitions||0,deadEnds:g.schoolDeadEnds||0,turnarounds:g.schoolTurnarounds||0,collisions:g.schoolIncidents||0,awaitingRecovery:list.filter(n=>n.crashed).length,farmCrossings:g.farmCrossings||0};}
- return {raceTrack,raceSprinklersNear,wetRaceAt,terrainTracksNear,recordTerrainTracks,neighborhoodPlaygrounds,parkingFootball,neighborhoodPlayActive,neighborhoodPlayNear,playgroundGeometry,roadQuizBank,aidBank,missionGeneral,missionCategoryChallenges,legacyPreparationLessons,pineHive,borkiTrailMap,oldRoadStone,hillsCemetery,wierzbicaKiosk,junctionWorks,junctionChanges,bypassGeometry,owidzPhone,owidzFootway,garageBalance,yardVehicles,yardStage,dealers,salvageYard,ownsVehicle,buyVehicle,sellVehicle,restoreGarage,dealerAt,pendingWrecks,signSiteClear,cycleRoutes,cyclePoint,cycleSegmentsNear,recoveryDetails,createRecovery,recoveryTick,recoveryPhase,recoveryTruckPose,recoveryWreckPose,recoverySceneView,recoveryControls,recoveryActors,restoreRecoveryState,adrLoads,tankerLoad,adrCargo,adrMarkings,adrEncounterTick,adrNotice,footpaths,footpathsNear,footpathAt,footpathWalkers,homeAccesses,homeAccessWidth,homeAccessMesh,homeAccessNear,homeAccessLocation,inaccessibleHomes,propertySegmentClear,roadDashPhase,dashIntervals,vehicleLighting,roadSurfaceDetails,roadSurfaceMesh,preparationLessons,preparationPool,combinationSelfContact,trailerGeometry,combinationBodies,trailerStep,restoreTrailer,playerBodies,playerContact,combinationWheels,playerContacts,drivingLimit,workLane,groundRibbon,sideMirror,workZones,surfaceSites,workPhase,workControl,surfaceTick,repairWheels,missionStage,missionStageHint,missionInteract,missionCanInteract,missionAtTarget,OVERVIEW_MAX_ZOOM,nearbyTrafficSave,restoreNearbyTraffic,restoreServiceState,warehouses,wasteBins,housingRoutes,beginParkingDeparture,beginParkingArrival,parkingMove,garbageWorkers,garbageBinPose,drivableLocation,roadSupportView,roadSupportLocation,roadSupportTick,restoreRoadSupport,travelPose,truckIndex,serviceFleet,dockStock,cargoColors,truckAt,schoolLines,schoolRun,schoolBusAt,schoolChildrenNear,rescueDepartureSeconds,hamlets,farmSave,restoreFarms,syncRuralWorld,crops,cropAt,learnerCatalog,initLearners,worldPopulationSave,restoreWorldPopulation,switchVehicle,farmSites,farmPose,farmMachinesNear,trainingWorldReport,npcTrainingVehicle,pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,urbanSplits,junctionGuidePoint,assistJunctionTurn,playerTurnChoices,faunaNear,forestPlants,animalDimensions,animalContact,animalYield,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signFacePixels,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
+ return {raceTrack,raceTracks,coastalRaceTrack,coastalCircuitSand,coastPoint,coastDepth,coastBands,coastWaves,bathingSites,beachResorts,beachActive,beachPopulationNear,beachBuoysNear,raceSprinklersNear,wetRaceAt,terrainTracksNear,recordTerrainTracks,neighborhoodPlaygrounds,parkingFootball,neighborhoodPlayActive,neighborhoodPlayNear,playgroundGeometry,roadQuizBank,aidBank,missionGeneral,missionCategoryChallenges,legacyPreparationLessons,pineHive,borkiTrailMap,oldRoadStone,hillsCemetery,wierzbicaKiosk,junctionWorks,junctionChanges,bypassGeometry,owidzPhone,owidzFootway,garageBalance,yardVehicles,yardStage,dealers,salvageYard,ownsVehicle,buyVehicle,sellVehicle,restoreGarage,dealerAt,pendingWrecks,signSiteClear,cycleRoutes,cyclePoint,cycleSegmentsNear,recoveryDetails,createRecovery,recoveryTick,recoveryPhase,recoveryTruckPose,recoveryWreckPose,recoverySceneView,recoveryControls,recoveryActors,restoreRecoveryState,adrLoads,tankerLoad,adrCargo,adrMarkings,adrEncounterTick,adrNotice,footpaths,footpathsNear,footpathAt,footpathWalkers,homeAccesses,homeAccessWidth,homeAccessMesh,homeAccessNear,homeAccessLocation,inaccessibleHomes,propertySegmentClear,roadDashPhase,dashIntervals,vehicleLighting,roadSurfaceDetails,roadSurfaceMesh,preparationLessons,preparationPool,combinationSelfContact,trailerGeometry,combinationBodies,trailerStep,restoreTrailer,playerBodies,playerContact,combinationWheels,playerContacts,drivingLimit,workLane,groundRibbon,sideMirror,workZones,surfaceSites,workPhase,workControl,surfaceTick,repairWheels,missionStage,missionStageHint,missionInteract,missionCanInteract,missionAtTarget,OVERVIEW_MAX_ZOOM,nearbyTrafficSave,restoreNearbyTraffic,restoreServiceState,warehouses,wasteBins,housingRoutes,beginParkingDeparture,beginParkingArrival,parkingMove,garbageWorkers,garbageBinPose,drivableLocation,roadSupportView,roadSupportLocation,roadSupportTick,restoreRoadSupport,travelPose,truckIndex,serviceFleet,dockStock,cargoColors,truckAt,schoolLines,schoolRun,schoolBusAt,schoolChildrenNear,rescueDepartureSeconds,hamlets,farmSave,restoreFarms,syncRuralWorld,crops,cropAt,learnerCatalog,initLearners,worldPopulationSave,restoreWorldPopulation,switchVehicle,farmSites,farmPose,farmMachinesNear,trainingWorldReport,npcTrainingVehicle,pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,urbanSplits,junctionGuidePoint,assistJunctionTurn,playerTurnChoices,faunaNear,forestPlants,animalDimensions,animalContact,animalYield,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signFacePixels,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
