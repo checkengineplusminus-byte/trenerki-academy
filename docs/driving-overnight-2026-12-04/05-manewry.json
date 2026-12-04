@@ -1,0 +1,758 @@
+{
+ "before": {
+  "distanceM": 20000.16746191947,
+  "faults": [
+   {
+    "message": "Wjazd na skrzyżowanie bez miejsca do dalszej jazdy (art. 25 ust. 4 pkt 1 PoRD)",
+    "metres": 5636.752772443962,
+    "x": 35081.702486932234,
+    "y": 31455.13034377082,
+    "heading": 0.8982810484005885,
+    "road": 8873,
+    "leg": 22,
+    "approach": [
+     {
+      "metres": 5634.4,
+      "kmh": 13,
+      "road": 8873,
+      "nearby": [
+       {
+        "actor": "npc-49",
+        "kind": "junak",
+        "front": 11.8,
+        "side": -3.5,
+        "kmh": 16,
+        "alignment": 0.8
+       },
+       {
+        "actor": "npc-51",
+        "kind": "cycle",
+        "front": 32.7,
+        "side": -17.5,
+        "kmh": 19,
+        "alignment": 0.81
+       },
+       {
+        "actor": "npc-55",
+        "kind": "125p",
+        "front": -8.5,
+        "side": 0,
+        "kmh": 12,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-57",
+        "kind": "cycle",
+        "front": -44.8,
+        "side": 1.9,
+        "kmh": 12,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-58",
+        "kind": "warszawa",
+        "front": -19.9,
+        "side": 0,
+        "kmh": 11,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-65",
+        "kind": "tanker",
+        "front": -31.2,
+        "side": 0,
+        "kmh": 11,
+        "alignment": 1
+       }
+      ]
+     },
+     {
+      "metres": 5635.2,
+      "kmh": 14,
+      "road": 8873,
+      "nearby": [
+       {
+        "actor": "npc-49",
+        "kind": "junak",
+        "front": 11.8,
+        "side": -4.1,
+        "kmh": 16,
+        "alignment": 0.8
+       },
+       {
+        "actor": "npc-51",
+        "kind": "cycle",
+        "front": 32.8,
+        "side": -18.1,
+        "kmh": 19,
+        "alignment": 0.81
+       },
+       {
+        "actor": "npc-55",
+        "kind": "125p",
+        "front": -8.6,
+        "side": 0,
+        "kmh": 13,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-57",
+        "kind": "cycle",
+        "front": -44.9,
+        "side": 1.9,
+        "kmh": 12,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-58",
+        "kind": "warszawa",
+        "front": -20,
+        "side": 0,
+        "kmh": 12,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-65",
+        "kind": "tanker",
+        "front": -31.3,
+        "side": 0,
+        "kmh": 12,
+        "alignment": 1
+       }
+      ]
+     },
+     {
+      "metres": 5636,
+      "kmh": 16,
+      "road": 8873,
+      "nearby": [
+       {
+        "actor": "npc-49",
+        "kind": "junak",
+        "front": 11.7,
+        "side": -4.6,
+        "kmh": 16,
+        "alignment": 0.81
+       },
+       {
+        "actor": "npc-51",
+        "kind": "cycle",
+        "front": 32.8,
+        "side": -18.7,
+        "kmh": 19,
+        "alignment": 0.81
+       },
+       {
+        "actor": "npc-55",
+        "kind": "125p",
+        "front": -8.7,
+        "side": 0,
+        "kmh": 14,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-57",
+        "kind": "cycle",
+        "front": -45.1,
+        "side": 1.9,
+        "kmh": 12,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-58",
+        "kind": "warszawa",
+        "front": -20.1,
+        "side": 0,
+        "kmh": 13,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-65",
+        "kind": "tanker",
+        "front": -31.5,
+        "side": 0,
+        "kmh": 12,
+        "alignment": 1
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "incidents": []
+ },
+ "turns": {
+  "turns": [
+   [
+    20336,
+    2765,
+    55,
+    1,
+    20
+   ],
+   [
+    20336,
+    2765,
+    21906,
+    -1,
+    27
+   ],
+   [
+    20339,
+    622,
+    2758,
+    -1,
+    25
+   ],
+   [
+    20339,
+    21909,
+    2758,
+    1,
+    21
+   ],
+   [
+    20340,
+    557,
+    698,
+    -1,
+    26
+   ],
+   [
+    20340,
+    21910,
+    698,
+    1,
+    20
+   ],
+   [
+    20340,
+    698,
+    557,
+    1,
+    21
+   ],
+   [
+    20340,
+    698,
+    21910,
+    -1,
+    27
+   ],
+   [
+    20341,
+    21911,
+    694,
+    1,
+    20
+   ],
+   [
+    20341,
+    694,
+    14842,
+    1,
+    20
+   ],
+   [
+    20341,
+    694,
+    21911,
+    -1,
+    25
+   ],
+   [
+    20342,
+    633,
+    699,
+    1,
+    20
+   ],
+   [
+    20342,
+    21912,
+    699,
+    -1,
+    26
+   ],
+   [
+    20342,
+    699,
+    633,
+    -1,
+    25
+   ],
+   [
+    20342,
+    699,
+    21912,
+    1,
+    21
+   ],
+   [
+    20343,
+    21913,
+    695,
+    -1,
+    25
+   ],
+   [
+    20343,
+    695,
+    14862,
+    -1,
+    26
+   ],
+   [
+    20343,
+    695,
+    21913,
+    1,
+    20
+   ],
+   [
+    20344,
+    575,
+    700,
+    -1,
+    26
+   ],
+   [
+    20344,
+    21914,
+    700,
+    1,
+    20
+   ],
+   [
+    20344,
+    700,
+    575,
+    1,
+    21
+   ],
+   [
+    20344,
+    700,
+    21914,
+    -1,
+    27
+   ],
+   [
+    20345,
+    21915,
+    696,
+    1,
+    21
+   ],
+   [
+    20345,
+    696,
+    14895,
+    1,
+    19
+   ],
+   [
+    20345,
+    696,
+    21915,
+    -1,
+    26
+   ],
+   [
+    20346,
+    581,
+    701,
+    1,
+    22
+   ],
+   [
+    20346,
+    21916,
+    701,
+    -1,
+    26
+   ],
+   [
+    20346,
+    701,
+    581,
+    -1,
+    26
+   ],
+   [
+    20346,
+    701,
+    21916,
+    1,
+    20
+   ],
+   [
+    20347,
+    582,
+    692,
+    -1,
+    26
+   ],
+   [
+    20347,
+    21917,
+    692,
+    1,
+    22
+   ],
+   [
+    20347,
+    692,
+    582,
+    1,
+    21
+   ],
+   [
+    20347,
+    692,
+    21917,
+    -1,
+    26
+   ],
+   [
+    20348,
+    21918,
+    697,
+    -1,
+    25
+   ],
+   [
+    20348,
+    697,
+    14911,
+    -1,
+    26
+   ],
+   [
+    20348,
+    697,
+    21918,
+    1,
+    19
+   ],
+   [
+    20349,
+    588,
+    693,
+    1,
+    22
+   ],
+   [
+    20349,
+    693,
+    588,
+    -1,
+    26
+   ],
+   [
+    20349,
+    693,
+    21919,
+    1,
+    21
+   ],
+   [
+    12563,
+    19031,
+    14797,
+    -1,
+    25
+   ],
+   [
+    12563,
+    19031,
+    548,
+    1,
+    19
+   ],
+   [
+    12703,
+    14918,
+    2762,
+    1,
+    21
+   ],
+   [
+    12703,
+    585,
+    2762,
+    -1,
+    25
+   ]
+  ],
+  "fail": []
+ },
+ "garncarski": {
+  "turns": [
+   [
+    3556,
+    8873,
+    5943,
+    1,
+    11
+   ],
+   [
+    3556,
+    8873,
+    12310,
+    -1,
+    21
+   ],
+   [
+    3556,
+    5943,
+    8873,
+    -1,
+    23
+   ],
+   [
+    3556,
+    12310,
+    8873,
+    1,
+    19
+   ]
+  ],
+  "fail": []
+ },
+ "twoTrucks": {
+  "bothFrames": 1500,
+  "overlap": 0,
+  "scenes": [
+   {
+    "phase": "departure",
+    "loaded": true,
+    "waiting": false,
+    "departed": 501.45733596832054
+   },
+   {
+    "phase": "departure",
+    "loaded": true,
+    "waiting": false,
+    "departed": 501.60000000000497
+   }
+  ]
+ },
+ "borkiResume": {
+  "startM": 18689.985372615523,
+  "endM": 20000.949622615186,
+  "incidentsIncludingSavedHistory": [
+   {
+    "metres": 18586,
+    "x": 69911,
+    "y": 78939,
+    "kmh": 10,
+    "actor": "npc-73",
+    "kind": "125p",
+    "approach": [
+     {
+      "metres": 18578.8,
+      "kmh": 10,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -47.4,
+       "side": -2.3,
+       "kmh": 63,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18579.2,
+      "kmh": 6,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -44.3,
+       "side": -2.2,
+       "kmh": 64,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18579.5,
+      "kmh": 7,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -41,
+       "side": -2.2,
+       "kmh": 64,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18580,
+      "kmh": 9,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -37.9,
+       "side": -2.2,
+       "kmh": 65,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18580.5,
+      "kmh": 10,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -34.8,
+       "side": -2.4,
+       "kmh": 66,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18581,
+      "kmh": 8,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -31.6,
+       "side": -2.4,
+       "kmh": 67,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18581.5,
+      "kmh": 9,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -28.4,
+       "side": -2.4,
+       "kmh": 68,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18582.1,
+      "kmh": 11,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -25.1,
+       "side": -2.4,
+       "kmh": 69,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18582.5,
+      "kmh": 6,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -21.7,
+       "side": -2.4,
+       "kmh": 70,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18582.9,
+      "kmh": 8,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -18.2,
+       "side": -2.4,
+       "kmh": 71,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18583.4,
+      "kmh": 9,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -14.7,
+       "side": -2.4,
+       "kmh": 72,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18584,
+      "kmh": 11,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -11.2,
+       "side": -2.4,
+       "kmh": 72,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18584.7,
+      "kmh": 13,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -7.9,
+       "side": -2.6,
+       "kmh": 72,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18585.2,
+      "kmh": 8,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -4.4,
+       "side": -2.6,
+       "kmh": 72,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18585.7,
+      "kmh": 10,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -0.9,
+       "side": -2.5,
+       "kmh": 72,
+       "alignment": 1
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "cyclist10s": {
+  "beforeM": 0,
+  "afterM": 17.325,
+  "blockedM": 0,
+  "contact": false
+ }
+}
