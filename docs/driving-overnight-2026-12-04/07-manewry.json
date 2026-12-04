@@ -1,0 +1,886 @@
+{
+  "turns": {
+    "turns": [
+      [
+        20372,
+        2961,
+        1427,
+        1,
+        20
+      ],
+      [
+        20372,
+        2961,
+        21942,
+        -1,
+        26
+      ],
+      [
+        20373,
+        1362,
+        1503,
+        -1,
+        26
+      ],
+      [
+        20373,
+        21943,
+        1503,
+        1,
+        20
+      ],
+      [
+        20373,
+        1503,
+        1362,
+        1,
+        21
+      ],
+      [
+        20373,
+        1503,
+        21943,
+        -1,
+        27
+      ],
+      [
+        20374,
+        21944,
+        1499,
+        1,
+        20
+      ],
+      [
+        20374,
+        1499,
+        16762,
+        1,
+        20
+      ],
+      [
+        20374,
+        1499,
+        21944,
+        -1,
+        26
+      ],
+      [
+        20375,
+        1438,
+        1504,
+        1,
+        21
+      ],
+      [
+        20375,
+        21945,
+        1504,
+        -1,
+        26
+      ],
+      [
+        20375,
+        1504,
+        1438,
+        -1,
+        26
+      ],
+      [
+        20375,
+        1504,
+        21945,
+        1,
+        21
+      ],
+      [
+        20376,
+        21946,
+        1500,
+        -1,
+        25
+      ],
+      [
+        20376,
+        1500,
+        16784,
+        -1,
+        26
+      ],
+      [
+        20376,
+        1500,
+        21946,
+        1,
+        20
+      ],
+      [
+        20377,
+        1380,
+        1505,
+        -1,
+        26
+      ],
+      [
+        20377,
+        21947,
+        1505,
+        1,
+        20
+      ],
+      [
+        20377,
+        1505,
+        1380,
+        1,
+        21
+      ],
+      [
+        20377,
+        1505,
+        21947,
+        -1,
+        27
+      ],
+      [
+        20378,
+        21948,
+        1501,
+        1,
+        21
+      ],
+      [
+        20378,
+        1501,
+        16816,
+        1,
+        19
+      ],
+      [
+        20378,
+        1501,
+        21948,
+        -1,
+        26
+      ],
+      [
+        20379,
+        1386,
+        1506,
+        1,
+        22
+      ],
+      [
+        20379,
+        21949,
+        1506,
+        -1,
+        26
+      ],
+      [
+        20379,
+        1506,
+        1386,
+        -1,
+        26
+      ],
+      [
+        20379,
+        1506,
+        21949,
+        1,
+        20
+      ],
+      [
+        20380,
+        1387,
+        1497,
+        -1,
+        26
+      ],
+      [
+        20380,
+        21950,
+        1497,
+        1,
+        22
+      ],
+      [
+        20380,
+        1497,
+        1387,
+        1,
+        21
+      ],
+      [
+        20380,
+        1497,
+        21950,
+        -1,
+        26
+      ],
+      [
+        20381,
+        21951,
+        1502,
+        -1,
+        25
+      ],
+      [
+        20381,
+        1502,
+        16833,
+        -1,
+        26
+      ],
+      [
+        20381,
+        1502,
+        21951,
+        1,
+        19
+      ],
+      [
+        20382,
+        1393,
+        1498,
+        1,
+        22
+      ],
+      [
+        20382,
+        1498,
+        1393,
+        -1,
+        26
+      ],
+      [
+        20382,
+        1498,
+        21952,
+        1,
+        21
+      ],
+      [
+        20445,
+        1447,
+        1466,
+        1,
+        20
+      ],
+      [
+        20445,
+        22015,
+        1466,
+        -1,
+        25
+      ]
+    ],
+    "fail": []
+  },
+  "additionalTurns": {
+    "turns": [
+      [
+        2394,
+        121,
+        1397,
+        1,
+        21
+      ],
+      [
+        2394,
+        121,
+        16869,
+        -1,
+        27
+      ],
+      [
+        2394,
+        122,
+        1397,
+        -1,
+        26
+      ],
+      [
+        2394,
+        122,
+        16869,
+        1,
+        21
+      ],
+      [
+        2394,
+        1397,
+        121,
+        -1,
+        27
+      ],
+      [
+        2394,
+        1397,
+        122,
+        1,
+        21
+      ],
+      [
+        2394,
+        16869,
+        121,
+        1,
+        21
+      ],
+      [
+        2394,
+        16869,
+        122,
+        -1,
+        26
+      ],
+      [
+        2395,
+        122,
+        16895,
+        -1,
+        26
+      ],
+      [
+        2395,
+        122,
+        1403,
+        1,
+        21
+      ],
+      [
+        2395,
+        123,
+        16895,
+        1,
+        20
+      ],
+      [
+        2395,
+        123,
+        1403,
+        -1,
+        27
+      ],
+      [
+        2395,
+        16895,
+        122,
+        1,
+        21
+      ],
+      [
+        2395,
+        16895,
+        123,
+        -1,
+        27
+      ],
+      [
+        2395,
+        1403,
+        122,
+        -1,
+        25
+      ],
+      [
+        2395,
+        1403,
+        123,
+        1,
+        18
+      ]
+    ],
+    "fail": []
+  },
+  "twoTrucks": {
+    "bothFrames": 1500,
+    "overlap": 0,
+    "scenes": [
+      {
+        "phase": "departure",
+        "loaded": true,
+        "waiting": false,
+        "departed": 501.4905562115738
+      },
+      {
+        "phase": "departure",
+        "loaded": true,
+        "waiting": false,
+        "departed": 501.60000000000497
+      }
+    ]
+  },
+  "before": [
+    {
+      "metres": 9422,
+      "x": 71808,
+      "y": 48684,
+      "kmh": 9,
+      "actor": "npc-161",
+      "kind": "shl",
+      "approach": [
+        {
+          "metres": 9416.1,
+          "kmh": 4,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 3.6,
+            "side": 2.2,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9416.4,
+          "kmh": 6,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 3.4,
+            "side": 2.2,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9416.8,
+          "kmh": 7,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 3,
+            "side": 2.2,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9417.1,
+          "kmh": 5,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 2.7,
+            "side": 2.3,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9417.4,
+          "kmh": 6,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 2.4,
+            "side": 2.3,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9417.8,
+          "kmh": 8,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 2,
+            "side": 2.3,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9418.1,
+          "kmh": 5,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 1.6,
+            "side": 2.3,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9418.5,
+          "kmh": 7,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 1.3,
+            "side": 2.3,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9418.9,
+          "kmh": 8,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 0.9,
+            "side": 2.3,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9419.3,
+          "kmh": 6,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 0.5,
+            "side": 2.3,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9419.6,
+          "kmh": 7,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 0.2,
+            "side": 2,
+            "kmh": 1,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9420,
+          "kmh": 5,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": -0.1,
+            "side": 1.6,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9420.3,
+          "kmh": 6,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": -0.4,
+            "side": 1.6,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9420.7,
+          "kmh": 8,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": -0.8,
+            "side": 1.5,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9421.1,
+          "kmh": 9,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": -1.2,
+            "side": 1.5,
+            "kmh": 2,
+            "alignment": 1
+          }
+        }
+      ]
+    },
+    {
+      "metres": 9422,
+      "x": 71809,
+      "y": 48684,
+      "kmh": 5,
+      "actor": "npc-161",
+      "approach": [
+        {
+          "metres": 9417.4,
+          "kmh": 6,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 2.4,
+            "side": 2.3,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9417.8,
+          "kmh": 8,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 2,
+            "side": 2.3,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9418.1,
+          "kmh": 5,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 1.6,
+            "side": 2.3,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9418.5,
+          "kmh": 7,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 1.3,
+            "side": 2.3,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9418.9,
+          "kmh": 8,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 0.9,
+            "side": 2.3,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9419.3,
+          "kmh": 6,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 0.5,
+            "side": 2.3,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9419.6,
+          "kmh": 7,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": 0.2,
+            "side": 2,
+            "kmh": 1,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9420,
+          "kmh": 5,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": -0.1,
+            "side": 1.6,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9420.3,
+          "kmh": 6,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": -0.4,
+            "side": 1.6,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9420.7,
+          "kmh": 8,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": -0.8,
+            "side": 1.5,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9421.1,
+          "kmh": 9,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "shl",
+            "front": -1.2,
+            "side": 1.5,
+            "kmh": 2,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9421.6,
+          "kmh": 0,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "car",
+            "front": -1.5,
+            "side": 1.4,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9421.7,
+          "kmh": 2,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "car",
+            "front": -1.6,
+            "side": 1.4,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9421.8,
+          "kmh": 3,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "car",
+            "front": -1.7,
+            "side": 1.5,
+            "kmh": 0,
+            "alignment": 1
+          }
+        },
+        {
+          "metres": 9422,
+          "kmh": 5,
+          "road": 7839,
+          "other": {
+            "actor": "npc-161",
+            "kind": "car",
+            "front": -1.9,
+            "side": 1.4,
+            "kmh": 0,
+            "alignment": 1
+          }
+        }
+      ]
+    }
+  ],
+  "after": {
+    "metres": 20000.009348039133,
+    "collisions": 0,
+    "faults": [],
+    "errors": []
+  },
+  "otherRegressions": [
+    "PASS Lipowa physical junction clearance: 64 vehicle approaches, stopped clearances and resumptions",
+    "PASS Zielone Wzgórza, three recorded models stop and resume at the east arm",
+    "PASS Jasny Brzeg emergency approach, corridor and ordinary lane",
+    "PASS Kalinów cyclist clears a stopped parallel car and waits behind an obstruction",
+    "PASS Borki, rigid Jelcz lifted at the accessible end of the wreck",
+    "PASS Borki, loaded recovery truck stops behind driver and resumes",
+    "PASS stopped angled car, cycle clears on asphalt or waits when blocked",
+    "PASS Sosnowe Pole, disabled emergency vehicle releases the queue",
+    "PASS Wierzbica, crossing traffic waits outside the loading area"
+  ],
+  "public": {
+    "host": "/driving",
+    "pagePath": "/academy/driving-world.5ad4a875f943.html",
+    "engine": "driving-world-engine.b2d07798f728.js",
+    "mobile": true,
+    "errors": [],
+    "z": {
+      "unresolved": 0,
+      "trailMap": {
+        "x": 87450,
+        "y": 75612,
+        "w": 1.05,
+        "h": 2.9
+      },
+      "roses": 1,
+      "oaks": 1,
+      "hive": {
+        "x": 82642,
+        "y": 24087,
+        "w": 1.48,
+        "h": 1.22
+      },
+      "rings": 74,
+      "bells": 1,
+      "stone": {
+        "x": 84189,
+        "y": 47450,
+        "w": 1.4,
+        "h": 1.3
+      },
+      "cemetery": {
+        "x": 38750,
+        "y": 50024,
+        "w": 23,
+        "h": 18,
+        "pathY": 50007
+      },
+      "kiosk": true,
+      "churchClocks": 1,
+      "dealers": 6,
+      "revision": 8
+    }
+  }
+}

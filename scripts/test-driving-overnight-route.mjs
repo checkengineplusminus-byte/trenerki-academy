@@ -55,6 +55,7 @@ function installDriver({previous,itinerary}){
   if(down)pressed.add(code);else pressed.delete(code);
   document.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key:code==='Space'?' ':code,code,bubbles:true,cancelable:true}));
  }
+ function twoWheeler(n){return n.kind==="cycle"||["bike","heavybike","moped","scooter"].includes(E.classicProfile(n.model)?.style);}
  function drive(){
   if(g.roadQuiz){const quiz=E.roadQuizQuestion(g);if(quiz)document.getElementById('road-quiz-'+quiz.correct)?.click();}
   if(E.accidentActive(g)||E.policeHold(g)){
@@ -130,7 +131,7 @@ function installDriver({previous,itinerary}){
         Math.hypot(n.x-pos.x,n.y-pos.y)>distance&&
         !E.npcContact({...pos,length:E.playerLength(g)+.25,width:E.vehicle(g.index).width+.3},n))return false;
      if((n.x-g.x)*Math.cos(g.a)+(n.y-g.y)*Math.sin(g.a)<-(E.playerLength(g)+n.length)/2-1)return false;
-     return E.npcContact({...pos,length:E.playerLength(g)+.25,width:E.vehicle(g.index).width+(n.kind==="cycle"?2.5:.3)},n);
+     return E.npcContact({...pos,length:E.playerLength(g)+.25,width:E.vehicle(g.index).width+(twoWheeler(n)?2.5:.3)},n);
     });
     if(occupied){safeSpeed=Math.min(safeSpeed,Math.sqrt(4*Math.max(0,d-1)));break;}
    }
@@ -210,7 +211,7 @@ function installDriver({previous,itinerary}){
   }
   // Hold behind a rider whenever the current car body has too little lateral clearance.
   for(const o of ahead){
-   if(o.n.kind!=="cycle"||o.alignment<.65||o.along< -6||o.along>60)continue;
+   if(!twoWheeler(o.n)||o.alignment<.65||o.along< -6||o.along>60)continue;
    const longitudinal=(o.n.x-g.x)*Math.cos(g.a)+(o.n.y-g.y)*Math.sin(g.a);
    const angle=o.n.a-g.a,nearEnd=(o.n.length*Math.abs(Math.cos(angle))+o.n.width*Math.abs(Math.sin(angle)))/2;
    if(longitudinal+nearEnd< -E.playerLength(g)/2-.6&&o.n.v<=Math.max(0,g.v)+.1)continue;
@@ -272,7 +273,7 @@ function installDriver({previous,itinerary}){
    // Use the actual and intended lateral positions, not just the target lane.
    if(o.along>0&&o.along<115&&o.alignment>-.30){
     const sine=Math.sqrt(Math.max(0,1-o.alignment**2)),width=o.n.width||1.8,length=o.n.length||4.6;
-    const clearance=E.vehicle(g.index).width/2+(width*Math.abs(o.alignment)+length*sine)/2+(o.n.kind==='cycle'?1.45:.45);
+    const clearance=E.vehicle(g.index).width/2+(width*Math.abs(o.alignment)+length*sine)/2+(twoWheeler(o.n)?1.45:.45);
     const actual=p.side*dir, low=Math.min(actual,offset)-clearance,high=Math.max(actual,offset)+clearance;
     if(o.side>=low&&o.side<=high){
      slowBefore(o.along-(length*Math.abs(o.alignment)+width*sine)/2-E.playerLength(g)/2,Math.max(0,(o.n.v||0)*o.alignment),o.n.length>=7);
