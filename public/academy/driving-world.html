@@ -1013,32 +1013,134 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const panel=$("mirrors");
   panel.hidden=zoom!==driveScales.length-1||!ready||overviewOpen||!$("settings-panel").hidden||!$("theory-panel").hidden||!$("mission-panel").hidden||E.accidentActive(g)||E.policeHold(g);
   if(panel.hidden)return;
+  // Both mirrors query the SAME authored world as the main view. Only the
+  // optical projection and level of detail differ; nothing is a screen proxy.
+  const reach=85,world={x:pose.x,y:pose.y,worldT:g.worldT,accident:g.accident,medicalRemoved:g.medicalRemoved},
+   roads=E.roadsNear(pose.x,pose.y,reach+10).filter(r=>E.projection(r,pose.x,pose.y).dist<reach+r.width),
+   signs=E.signsNear(pose.x,pose.y,reach),stops=E.busStopsNear(pose.x,pose.y,reach),
+   sites=E.urbanSitesNear(pose.x,pose.y,reach+25),homes=E.homeAccessNear(pose.x,pose.y,reach+15),
+   parked=E.parkedNear(pose.x,pose.y,reach,g).filter(n=>!E.recoveryControls(g,n.id)&&g.accident?.wreck?.id!==n.id),
+   people=E.walkersNear(world,reach).concat(E.crossingPeopleNear(world,reach)),
+   riders=E.cyclePathRidersNear(world,reach),tracks=E.cycleSegmentsNear(pose.x,pose.y,reach),
+   furniture=E.roadsideNear(pose.x,pose.y,reach),crossings=E.nearby(world,reach),
+   buildings=[...new Set([...sites.flatMap(s=>s.buildings),...homes.map(h=>h.building)])],
+   palettes={forest:"#68825d",field:"#b0ad7c",meadow:"#899f70",town:"#9eaf8b",village:"#a4ad80",airport:"#a3a9a0",beach:"#ddc48c",water:"#6ea3bc",boundary:"#405046"};
+  const landscape=[];
+  for(let x=Math.floor((pose.x-reach)/25)*25;x<=pose.x+reach;x+=25)for(let y=Math.floor((pose.y-reach)/25)*25;y<=pose.y+reach;y+=25){
+   if(Math.hypot(x+12-pose.x,y+12-pose.y)>reach+12||(x+12-pose.x)*Math.cos(pose.a)+(y+12-pose.y)*Math.sin(pose.a)>20)continue;
+   const tile=terrainTile(x,y);landscape.push({x,y,...tile});
+  }
+  const ambient=.48+.52*sunlight.level;
+  function shade(color,k){if(!/^#[0-9a-f]{6}$/i.test(color))return color;const n=parseInt(color.slice(1),16);return "#"+[n>>16&255,n>>8&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*k))).toString(16).padStart(2,"0")).join("");}
   for(const [id,side] of [["mirror-left",-1],["mirror-right",1]]){
    const glass=$(id),box=glass.getBoundingClientRect(),ratio=Math.min(1.5,devicePixelRatio||1),width=Math.round(box.width*ratio),height=Math.round(box.height*ratio);
+   if(width<2||height<2)continue;
    if(glass.width!==width)glass.width=width;if(glass.height!==height)glass.height=height;
-   const c=glass.getContext("2d"),view=E.sideMirror(pose,side,E.vehicle(g.index).width,width,height);
+   const c=glass.getContext("2d"),view=E.sideMirror(pose,side,selected.width,width,height),horizon=height*.31;
    c.fillStyle=sunlight.night?"#1c2b36":"#b3c8cf";c.fillRect(0,0,width,height);
-   c.fillStyle=sunlight.night?"#334337":"#8a9e73";c.fillRect(0,height*.28,width,height*.72);
-   function polygon(points,color){const projected=view.polygon(points);if(projected.length<3)return;c.fillStyle=color;c.beginPath();for(const [i,p] of projected.entries()){if(i)c.lineTo(...p);else c.moveTo(...p);}c.closePath();c.fill();}
-   const ribbon=(r,lo,hi,offset,wide,color)=>polygon([E.lane(r,1,lo,offset-wide/2),E.lane(r,1,hi,offset-wide/2),E.lane(r,1,hi,offset+wide/2),E.lane(r,1,lo,offset+wide/2)].map(p=>[p.x,p.y]),color);
-   for(const r of E.roadsNear(view.origin.x,view.origin.y,100)){
-    const p=E.projection(r,view.origin.x,view.origin.y),lo=Math.max(0,p.u-100),hi=Math.min(r.len,p.u+100);if(hi<=lo)continue;
-    ribbon(r,lo,hi,0,r.width,sunlight.night?"#263440":"#5c6669");
-    for(const offset of [-r.width/2+.15,r.width/2-.15])ribbon(r,lo,hi,offset,.12,"#c4c8c4");
-    if(!r.oneway&&!r.feature.parking)for(let u=Math.ceil(lo/8)*8;u<hi;u+=8)ribbon(r,u,Math.min(hi,u+3),0,.13,"#dde0d8");
+   const land=E.landAt(view.origin.x,view.origin.y);c.fillStyle=shade(palettes[land]||palettes.town,ambient);c.fillRect(0,horizon,width,height-horizon);
+   function polygon(points,color){const pp=view.polygon(points);if(pp.length<3)return;c.fillStyle=color;c.beginPath();for(const [i,p] of pp.entries()){if(i)c.lineTo(...p);else c.moveTo(...p);}c.closePath();c.fill();}
+   function strip(a,b,wide,color){const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<.001)return;const nx=-dy*wide/(2*len),ny=dx*wide/(2*len);polygon([[a.x+nx,a.y+ny],[b.x+nx,b.y+ny],[b.x-nx,b.y-ny],[a.x-nx,a.y-ny]],color);}
+   function ribbon(r,lo,hi,offset,wide,color){if(hi<=lo)return;strip(E.lane(r,1,lo,offset),E.lane(r,1,hi,offset),wide,color);}
+   function disc(x,y,r,color){polygon(Array.from({length:24},(_,i)=>[x+r*Math.cos(i*Math.PI/12),y+r*Math.sin(i*Math.PI/12)]),color);}
+   const objects=[],queue=(x,y,paint,pad=3)=>{if(view.sees({x,y},pad*2,pad*2))objects.push({depth:view.depth(x,y),paint});};
+   function segment(a,b,color,thickness){const p=view.project(...a),q=view.project(...b);if(!p||!q||!p.every(Number.isFinite)||!q.every(Number.isFinite))return;c.strokeStyle=color;c.lineWidth=Math.max(.5,Math.min(5,thickness));c.beginPath();c.moveTo(...p);c.lineTo(...q);c.stroke();}
+   function tree(x,y,r,forest){const v=E.vegetationVariant(x,y,r,forest),top=view.project(x,y,v.height),base=view.project(x,y,v.height*.52),sc=view.scaleAt(x,y);if(!top||!base)return;
+    segment([x,y,0],[x,y,v.height*.65],shade("#72513b",ambient),sc*.15);
+    if(v.conifer){for(let i=0;i<3;i++){const p=view.project(x,y,v.height*(.25+i*.2)),q=view.project(x,y,v.height*(.72+i*.14));if(!p||!q)continue;const rr=v.spread*sc*(1-i*.25);c.fillStyle=shade("#3f693b",ambient*(.85+i*.1));c.beginPath();c.moveTo(...q);c.lineTo(p[0]-rr,p[1]);c.lineTo(p[0]+rr,p[1]);c.closePath();c.fill();}}
+    else {const rr=Math.min(width,sc*v.spread);for(const [i,l] of v.lobes.entries()){c.fillStyle=shade("#587b3d",ambient*(.8+i*.06));c.beginPath();c.ellipse(top[0]+Math.cos(l.angle)*rr*.35,top[1]+Math.sin(l.angle)*rr*.3,Math.max(.5,rr*l.size),Math.max(.5,rr*l.size*.9),0,0,Math.PI*2);c.fill();}}
    }
-   const rear=actors.filter(({n,p})=>view.sees(p,E.actorLength(n),E.actorWidth(n)));
-   rear.sort((a,b)=>Math.hypot(b.p.x-view.origin.x,b.p.y-view.origin.y)-Math.hypot(a.p.x-view.origin.x,a.p.y-view.origin.y));
-   for(const {n,p} of rear){
-    const length=E.actorLength(n),half=E.actorWidth(n)/2,height=n.kind==="cycle"?1.3:n.kind==="bus"?2.9:E.classicProfile(n.model)?.height||1.5;
-    const footprint=[[-length/2,-half],[length/2,-half],[length/2,half],[-length/2,half]].map(([u,v])=>E.orientedPoint(p.x,p.y,p.a,u,v));
-    for(let i=0;i<4;i++){const a=footprint[i],b=footprint[(i+1)%4];polygon([[a.x,a.y,0],[b.x,b.y,0],[b.x,b.y,height],[a.x,a.y,height]],n.color||"#c6d6df");}
-    polygon(footprint.map(q=>[q.x,q.y,height]),"#819aa5");
-    for(const lateral of [-half*.65,half*.65]){const q=E.orientedPoint(p.x,p.y,p.a,length/2,lateral),light=view.project(q.x,q.y,.65);if(light){c.fillStyle="#fff0c5";c.fillRect(light[0]-ratio,light[1]-ratio,2*ratio,ratio);}}
+   // Actual terrain and plants, with the same cached tile population as the main scene.
+   for(const tile of landscape){const {x,y,land:kind,trees,shrubs,free}=tile,color=kind==="field"?E.cropAt(x+12,y+12).color:palettes[kind];
+    if(kind!==land&&color)polygon([[x,y],[x+25,y],[x+25,y+25],[x,y+25]],shade(color,ambient));
+    for(const [px,py,r] of (kind==="forest"?trees.slice(0,5):kind==="town"&&free&&(Math.floor(x/25)*17+Math.floor(y/25)*11)%5===0?[[x+10,y+10,3.7]]:kind==="meadow"&&free&&(Math.floor(x/25)+Math.floor(y/25))%4===0?[[x+7,y+8,3]]:[]))queue(px,py,()=>tree(px,py,r,kind==="forest"),r);
    }
-   // A sliver of the corresponding rear quarter gives the driver a reference.
-   const edge=side<0?width-7*ratio:0;c.fillStyle="#526776";c.beginPath();c.moveTo(edge,height);c.lineTo(edge+(side<0?7:-7)*ratio,height*.48);c.lineTo(side<0?width:0,height*.43);c.lineTo(side<0?width:7*ratio,height);c.fill();
-   c.fillStyle="#f0f4ef";c.font=`bold ${9*ratio}px system-ui`;c.textAlign=side<0?"left":"right";c.fillText(side<0?"LEWE":"PRAWE",side<0?4*ratio:width-4*ratio,11*ratio);
+   // Road surface, junctions, genuine roadside profiles, curb edges and paving joints.
+   const clips=roads.map(r=>{const p=E.projection(r,view.origin.x,view.origin.y);return {r,lo:Math.max(0,p.u-reach-8),hi:Math.min(r.len,p.u+reach+8)};});
+   const asphalt=shade("#48525b",ambient*(1-weather.wet*.23));
+   for(const {r,lo,hi} of clips)ribbon(r,lo,hi,0,r.width+(r.urban?3.6:1.4),shade(r.urban?"#c5cbc2":"#b3b9a6",ambient));
+   for(const {r,lo,hi} of clips)ribbon(r,lo,hi,0,r.width, r.feature.pedestrian?shade("#c1b49e",ambient):r.tag.surface==="gravel"?shade("#a59879",ambient):r.tag.surface==="cobblestone"?shade("#86857b",ambient):asphalt);
+   for(const n of new Set(roads.flatMap(r=>[r.A,r.B])))if(n.edges.length>1&&!n.edges.every(r=>r.feature.roundabout)&&view.sees(n,20,20))disc(n.x,n.y,Math.max(...n.edges.map(r=>r.width/2)),asphalt);
+   for(const q of E.roundabouts)if(view.sees(q,40,40)){const geo=E.roundaboutGeometry(q);disc(q.x,q.y,geo.outer,asphalt);disc(q.x,q.y,geo.inner,shade("#819766",ambient));}
+   for(const {r,lo,hi} of clips){
+    const f=E.roadsideProfile(r);
+    if(f)for(const range of E.roadsideRanges(r))for(const sign of [-1,1]){
+     const off=sign*f.walkOffset,w=f.walkWidth;
+     for(const seg of E.roadsideClearRanges(r,off,w,range.start,range.end)){
+      const a=Math.max(lo,seg.start),b=Math.min(hi,seg.end);if(b<=a)continue;
+      ribbon(r,a,b,off,w,shade(f.village?"#b8af91":"#ded9ce",ambient));
+      if(f.sidewalk){ribbon(r,a,b,sign*(f.walkOffset-w/2),.20,shade("#f4f0e5",ambient));ribbon(r,a,b,sign*(f.walkOffset+w/2),.16,shade("#a09d94",ambient));
+       for(let u=Math.ceil(a/2.5)*2.5;u<b;u+=2.5)strip(E.lane(r,1,u,off-w/2+.1),E.lane(r,1,u,off+w/2-.1),.045,shade("#b9b5ac",ambient));}
+     }
+    }
+    if(r.feature.roundabout||r.feature.parking||r.feature.pedestrian||r.feature.turnaround||Number.isInteger(r.feature.practicePad)||r.tag.surface==="gravel")continue;
+    const range=E.roadMarkingRange(r),a=Math.max(lo,range.start),b=Math.min(hi,range.end);
+    for(const s of [-1,1])ribbon(r,a,b,s*(r.width/2-.18),.13,shade("#c7cbd0",ambient));
+    if(!r.station&&!r.ramp&&!r.feature.localOneWay&&!r.feature.siteAisle){
+     const mark=(u,v,off,dash)=>{u=Math.max(a,u);v=Math.min(b,v);if(v<=u)return;if(dash){const [on,gap]=dash;for(const [l,h] of E.dashIntervals(0,v-u,on,gap,E.roadDashPhase(r,u,on)))ribbon(r,u+l,u+h,off,.15,shade("#f0eee5",ambient));}else ribbon(r,u,v,off,.15,shade("#f0eee5",ambient));};
+     if(r.crest){mark(a,r.crest.start,0,[3,5]);mark(r.crest.end,b,0,[3,5]);mark(r.crest.start,r.crest.end,-.12,null);mark(r.crest.start,r.crest.end,.12,null);}
+     else mark(a,b,0,r.motorway||r.expressway?[4,8]:[3,5]);
+    }
+   }
+   for(const path of E.footpathsNear(pose.x,pose.y,reach))if(path.kind!=="property")for(const seg of path.segments)strip(seg.A,seg.B,path.width,shade("#d0c5ac",ambient));
+   for(const home of homes)for(const seg of home.segments)polygon(E.homeAccessMesh(home,seg),shade("#b4b2a6",ambient));
+   for(const seg of tracks){const pts=[[0,-1.3],[seg.len,-1.3],[seg.len,1.3],[0,1.3]].map(([d,off])=>{const p=E.cyclePoint(seg,d,off);return [p.x,p.y];});polygon(pts,shade("#aa554c",ambient));}
+   for(const p of crossings){const r=p.r;for(let j=-3;j<=3;j++){const off=j*r.width/7.7;strip({x:p.x-r.dy*off-r.dx*1.25,y:p.y+r.dx*off-r.dy*1.25},{x:p.x-r.dy*off+r.dx*1.25,y:p.y+r.dx*off+r.dy*1.25},.36,shade("#f4f4ed",ambient));}}
+   // Physical bus bay, shelter and roof, and real road furniture.
+   for(const stop of stops){const geo=E.busStopGeometry(stop);strip(geo.from,geo.to,4.2,shade("#aeb8b6",ambient));strip(geo.from,geo.to,3.1,asphalt);
+    queue(geo.shelter.x,geo.shelter.y,()=>{const at=(u,v,z)=>{const p=geo.local(u,v);return [p.x,p.y,z];};const a=[[-3.1,-1.05],[3.1,-1.05],[3.1,1.05],[-3.1,1.05]];
+     for(const i of [1,2,3]){const j=(i+1)%4;polygon([at(...a[i],0),at(...a[j],0),at(...a[j],2.45),at(...a[i],2.45)],shade("#8daeb0",ambient));}
+     polygon(a.map(q=>at(...q,2.45)),shade("#dfe7e5",ambient));},5);
+   }
+   for(const lamp of furniture.lamps)queue(lamp.x,lamp.y,()=>{segment([lamp.x,lamp.y,0],[lamp.x,lamp.y,lamp.height],shade("#9ca8ab",ambient),view.scaleAt(lamp.x,lamp.y)*.14);segment([lamp.x,lamp.y,lamp.height],[lamp.hx,lamp.hy,lamp.height],shade("#9ca8ab",ambient),view.scaleAt(lamp.x,lamp.y)*.12);},3);
+   for(const post of furniture.posts)queue(post.x,post.y,()=>segment([post.x,post.y,0],[post.x,post.y,1],shade("#e9e5db",ambient),view.scaleAt(post.x,post.y)*.15),1);
+   // Use the shared sign artwork with its actual orientation, including blank
+   // reverse faces and their mounting brackets, never a HUD sign icon.
+   for(const sign of signs)queue(sign.x,sign.y,()=>{
+    const heading=sign.heading??sign.r.a+(sign.dir===-1?Math.PI:0),elev=sign.code==="S-1"?3.1:2.2,face=E.roadFace(heading,Math.atan2(sign.y-view.origin.y,sign.x-view.origin.x)).face,center=view.project(sign.x,sign.y,elev);
+    if(!center||center[0]<-width*.15||center[0]>width*1.15||center[1]<-height*.25||center[1]>height*1.25)return;
+    const unit=.023,l=E.orientedPoint(sign.x,sign.y,heading,0,-16*unit),r=E.orientedPoint(sign.x,sign.y,heading,0,16*unit),p=view.project(l.x,l.y,elev),q=view.project(r.x,r.y,elev);
+    segment([sign.x,sign.y,0],[sign.x,sign.y,elev],shade("#a2adb1",ambient),view.scaleAt(sign.x,sign.y)*.08);
+    if(!p||!q)return;const sx=(q[0]-p[0])/32,sy=(q[1]-p[1])/32,scale=Math.min(2,view.scaleAt(sign.x,sign.y)*unit);
+    c.save();c.transform(Math.abs(sx)<.018?(sx<0?-.018:.018):sx,sy,0,scale,...center);paintSignBoard(c,sign,face,shade,ambient);c.restore();
+   },2);
+   // Real map parcels; visible walls, window bays and roof geometry instead of blocks.
+   for(const b of buildings){if(!b)continue;queue(b.x+b.w/2,b.y+b.h/2,()=>{
+    const at=(u,v,z)=>[b.x+u*b.w,b.y+v*b.h,z],corners=[[0,0],[1,0],[1,1],[0,1]],H=b.height||4,wall=b.wall||"#d2c7b5",roof=b.roof||"#865f4e";
+    const faces=corners.map((p,i)=>({i,d:(view.depth(...at(...p,0))+view.depth(...at(...corners[(i+1)%4],0)))/2})).sort((a,b)=>b.d-a.d);
+    for(const {i} of faces){const a=corners[i],d=corners[(i+1)%4],pt=(t,z)=>at(a[0]+(d[0]-a[0])*t,a[1]+(d[1]-a[1])*t,z);polygon([pt(0,0),pt(1,0),pt(1,H),pt(0,H)],shade(wall,ambient*(i%2?.8:.95)));
+     const count=Math.max(1,Math.min(8,Math.floor((i%2?b.h:b.w)/4)));for(let n=0;n<count;n++)for(let z=1.1;z+1.1<H;z+=3.1){const t=(n+.5)/count,hw=.24/count;polygon([pt(t-hw,z),pt(t+hw,z),pt(t+hw,z+1.1),pt(t-hw,z+1.1)],shade("#355368",ambient));}
+    }
+    if(b.shape==="gable"){polygon([at(0,0,H),at(1,0,H),at(1,.5,H+1.5),at(0,.5,H+1.5)],shade(roof,ambient));polygon([at(0,.5,H+1.5),at(1,.5,H+1.5),at(1,1,H),at(0,1,H)],shade(roof,ambient*.8));}else polygon(corners.map(q=>at(...q,H)),shade(roof,ambient));
+   },Math.max(b.w,b.h)/2+3);}
+   // All live vehicles use their physical lengths, widths, heading and model
+   // silhouette. Model the cabin, windscreens, wheels and lights in world space.
+   function vehicle(n,p,own=false){
+    const model=E.classicProfile(n.model),training=n.learner!==undefined?E.vehicle(n.trainingIndex):null,L=own?selected.length:E.actorLength(n),W=own?selected.width:E.actorWidth(n),H=own?selected.height:training?.height||model?.height||(n.kind==="emergency"?E.rescueInfo(n).height:n.kind==="bus"?2.9:n.kind==="tram"?3.1:n.kind==="trailer"?2.5:1.5);
+    if(![L,W,H,p.a].every(Number.isFinite))return;const col=n.color||model?.color||"#c6d6df",at=(u,v,z)=>{const q=E.orientedPoint(p.x,p.y,p.a,u,v);return [q.x,q.y,z];};
+    const mesh=[],face=(pts,color)=>mesh.push({pts,color,d:pts.reduce((sum,q)=>sum+view.depth(q[0],q[1]),0)/pts.length});
+    const two=n.kind==="cycle"||["bike","heavybike","moped","scooter"].includes(model?.style)||["motorcycle","moped"].includes(training?.type);
+    if(two){for(const u of [-L*.34,L*.34])for(const side of [-1,1])face(Array.from({length:12},(_,i)=>at(u+Math.cos(i*Math.PI/6)*.31,side*.05,.34+Math.sin(i*Math.PI/6)*.31)),"#293138");
+     face([at(-L*.28,0,.35),at(0,0,.86),at(L*.32,0,.35),at(0,0,.45)],col);face([at(-.22,-.14,.72),at(.15,-.14,.72),at(.15,.14,.72),at(-.22,.14,.72)],"#333c42");face([at(-.22,-.16,.79),at(.05,-.16,.79),at(.16,-.13,1.32),at(-.08,-.13,1.43)],col);face([at(-.08,-.10,1.35),at(.18,-.10,1.35),at(.18,.10,1.6),at(-.08,.10,1.6)],"#d6d9d2");
+    }else{
+     const tall=n.kind==="bus"||n.kind==="tram"||n.kind==="trailer"||n.serviceType==="freight"||H>2.1,l=L/2,w=W/2;
+     const profile=E.vehicleSilhouette(L,W,tall),lower=profile.map(([u,v])=>at(u,v,.26)),upper=profile.map(([u,v])=>at(u,v,tall?H*.82:H*.48));
+     for(let i=0;i<profile.length;i++){const j=(i+1)%profile.length;face([lower[i],lower[j],upper[j],upper[i]],col);}
+     face(upper,shade(col,1.08));
+     const cabin=tall?[[-l+.12,-w*.91],[l-.12,-w*.91],[l-.12,w*.91],[-l+.12,w*.91]]:[[-l*.56,-w*.87],[l*.37,-w*.87],[l*.37,w*.87],[-l*.56,w*.87]],top=cabin.map(([u,v])=>at(u*(tall?1:.76),v*.83,H)),bottom=cabin.map(([u,v])=>at(u,v,tall?H*.35:H*.48));
+     for(let i=0;i<4;i++){const j=(i+1)%4;face([bottom[i],bottom[j],top[j],top[i]],n.kind==="trailer"?shade(col,.82):"#365565");}face(top,shade(col,1.13));
+     for(const u of [-l*.62,l*.62])for(const v of [-w,w])face(Array.from({length:12},(_,i)=>at(u+Math.cos(i*Math.PI/6)*Math.min(.42,H*.22),v,.34+Math.sin(i*Math.PI/6)*Math.min(.34,H*.22))),"#232c31");
+     for(const [u,color] of [[l,"#fff0c5"],[-l,"#df4240"]])for(const v of [-w*.61,w*.61])face([at(u,v-.12,.48),at(u,v+.12,.48),at(u,v+.12,.65),at(u,v-.12,.65)],color);
+    }
+    mesh.sort((a,b)=>b.d-a.d);for(const m of mesh)polygon(m.pts,m.color);
+   }
+   for(const {n,p} of [...actors,...parked.map(n=>({n,p:n})),...riders.map(n=>({n,p:n}))])if(view.sees(p,E.actorLength(n),E.actorWidth(n)))objects.push({depth:view.depth(p.x,p.y),paint:()=>vehicle(n,p)});
+   for(const p of people)queue(p.x,p.y,()=>{const at=(x,z)=>[p.x+Math.cos(view.heading+Math.PI/2)*x,p.y+Math.sin(view.heading+Math.PI/2)*x,z];polygon([at(-.18,.55),at(.18,.55),at(.22,1.39),at(-.22,1.39)],p.color||"#7896ba");segment(at(-.10,.6),at(-.13,.03),"#3e4851",view.scaleAt(p.x,p.y)*.14);segment(at(.10,.6),at(.13,.03),"#3e4851",view.scaleAt(p.x,p.y)*.14);const q=view.project(p.x,p.y,1.58);if(q){c.fillStyle="#bd9779";c.beginPath();c.arc(...q,Math.max(.5,view.scaleAt(p.x,p.y)*.12),0,Math.PI*2);c.fill();}},1);
+   objects.sort((a,b)=>b.depth-a.depth);for(const o of objects)o.paint();
+   // The player's actual rear quarter can enter the inner edge of its mirror.
+   // No artificial grey wedge or copied forward-camera rectangle.
+   vehicle({kind:"car",color:"#e8b743"},pose,true);
+   c.fillStyle="#f0f4ef";c.font="bold "+9*ratio+"px system-ui";c.textAlign=side<0?"left":"right";c.fillText(side<0?"LEWE":"PRAWE",side<0?4*ratio:width-4*ratio,11*ratio);
   }
  }
  function draw(elapsed=1/60){
