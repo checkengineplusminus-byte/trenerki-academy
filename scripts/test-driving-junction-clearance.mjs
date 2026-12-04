@@ -52,3 +52,19 @@ for(const corridor of [true,false]){
  assert.ok(crossed);
 }
 console.log('PASS Jasny Brzeg emergency approach, corridor and ordinary lane');
+
+// Recorded standstill on Droga Wzgórz. The bicycle is 2.14 m behind the car centre.
+const hillsRoad=E.roads[154];
+for(const obstruction of ['beside','in front','angled']){
+ const g=E.fresh(),rider={id:'kalinow-rider',kind:'cycle',road:hillsRoad.id,dir:1,d:1228.34421,v:0,lateral:4.65};
+ const adjacent=obstruction!=='in front',ahead=adjacent?2.13537:5,side=adjacent?2.68169:rider.lateral;
+ Object.assign(g,E.lane(hillsRoad,1,rider.d+ahead,side),{a:hillsRoad.a+(obstruction==='angled'?.5:adjacent?.10729:0),worldT:100,emergencyNext:1e9,v:0});
+ const start=rider.d;
+ for(let tick=0;tick<400;tick++){
+  g.traffic=[rider];E.advanceWorld(g,.025,false);
+  assert.ok(!E.playerContact(g,E.npcPoint(rider),E.npcHeading(rider),E.actorLength(rider),E.actorWidth(rider)));
+ }
+ if(obstruction==='beside')assert.ok(rider.d-start>12,'cyclist clears a parallel car');
+ else assert.equal(rider.d,start,'cyclist waits at an obstructed passage');
+}
+console.log('PASS Kalinów cyclist clears a stopped parallel car and waits behind an obstruction');
