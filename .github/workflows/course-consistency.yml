@@ -107,10 +107,18 @@ jobs:
         run: node scripts/test-affiliate-static-pages.mjs
       - name: Version all shared menu and theme assets for mobile Safari
         run: node scripts/version-public-navigation-assets.mjs
+      - name: Verify written SJA practice and critical scoring rules
+        run: node --test scripts/test-sja-practice.mjs
+      - name: Verify Norwegian market language and catalogue isolation
+        run: node --test scripts/test-norway-market.mjs
       - name: Verify that public pages reference the deployed CSS and JS
         run: node scripts/test-navigation-asset-versions.mjs
+      - name: Verify reviewed Polish and Norwegian course photographs
+        run: node scripts/audit-course-cover-assets.mjs
       - name: Verify complete catalogue progress beyond API pagination
         run: node --test scripts/test-course-progress.mjs
+      - name: Verify unfinished answers and required stage checkpoints after lesson updates
+        run: node --test scripts/test-lesson-revisions.mjs
       - name: Verify exam never accepts obsolete lesson completions
         run: node --test scripts/test-exam-readiness.mjs
       - name: Verify all 30 CAD exercises and their geometric and action criteria
@@ -180,6 +188,8 @@ jobs:
       - name: Sprawdz kolejnosc nauki i zachowanie postepow
         run: node --test scripts/test-accounting-study-path.mjs
       - name: Verify driving simulator before production packaging
-        run: node scripts/test-driving-world.mjs && node scripts/test-driving.mjs
+        run: node scripts/test-driving-theory-release.mjs && node scripts/test-driving-theory.mjs && node scripts/test-driving-visual-preparation.mjs && node scripts/test-driving-junction-clearance.mjs && node scripts/test-driving-detour-traffic.mjs && node scripts/test-driving-trailers.mjs && node scripts/test-driving-road-quality.mjs && node scripts/test-driving-properties.mjs && node scripts/test-driving-living-details.mjs && node scripts/test-driving-bypass-roundabouts.mjs && node scripts/test-driving-work-traffic.mjs && node scripts/test-driving-world.mjs && node scripts/test-driving-keyboard-bridge.mjs && node scripts/test-driving-rural-world.mjs && node scripts/test-driving-settlements.mjs && node scripts/test-driving.mjs && node scripts/test-driving-release.mjs
+      - name: Verify approved Driving Academy photo and catalogue links
+        run: node scripts/test-driving-landing.mjs
       - name: Generate driving social preview and compact authored world
         run: node scripts/generate-driving-share.mjs && node scripts/prepare-driving-release.mjs

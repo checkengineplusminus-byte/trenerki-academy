@@ -99,10 +99,10 @@ assert.equal(E.hazards.filter(h=>h.type==='pet').length,12);
 for(const [kind,bank] of [['start',E.roadQuizBank],['practice',E.practiceExamBank]]){
  assert.equal(new Set(bank.map(q=>q[0])).size,bank.length);
  for(const [id,row] of bank.entries()){
-  assert.equal(row.length,5);assert.equal(new Set(row.slice(1,4)).size,3);assert.ok(row.every(v=>typeof v==='string'&&v.trim()));
+  assert.equal(row.length,6);assert.equal(new Set(row.slice(1,4)).size,3);assert.ok(row.every(v=>typeof v==='string'&&v.trim()));assert.ok(row[5].length>35,'Each question must explain the correct answer');
   for(const order of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]])for(let choice=0;choice<3;choice++){
    const g=E.fresh(B);if(kind==='practice')g.practiceExam={ids:[id,id,id,id,id],orders:[order,order,order,order,order],index:0,correct:0};else g.roadQuiz={id,kind,order};
-   const q=E.roadQuizQuestion(g),correct=order.indexOf(0);assert.equal(q.correct,correct);assert.equal(q.options[correct],row[1]);
+   const q=E.roadQuizQuestion(g),correct=order.indexOf(0);assert.equal(q.correct,correct);assert.equal(q.options[correct],row[1]);assert.ok(q.explanation.includes(row[5]));
    const result=E.answerRoadQuiz(g,choice);assert.equal(result.ok,choice===correct);assert.equal(g.bank,choice===correct?5:-1);report.questions++;
   }
  }
@@ -131,7 +131,7 @@ for(const sign of [-1,1]){
  }
  const loc=E.locate(g.x,g.y,g.a);assert.ok(engaged&&loc?.r===out.r&&Math.abs(E.ang(g.a-out.a))<.3,`turn ${sign} failed`);
 }
-console.log('PASS settlements, every-road survey, sampled driving, 90 questions and turn assistance:',JSON.stringify(report));
+console.log('PASS settlements, every-road survey, sampled driving, all question permutations, explanations and turn assistance:',JSON.stringify(report));
 
 // Sample ordinary intersections across the actual atlas, including narrow,
 // angled and offset roads, one-way exits, short taps and continuously held keys.
