@@ -253,7 +253,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-theory-content.js?v=20261203-3"></script><script src="./driving-world-engine.js?v=20261204-public-junctions"></script>
+<script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261204-challenge"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -738,7 +738,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    hint.textContent="Etap "+step+" · "+(m.target?.label||"Cel GPS")+" · "+E.missionStageHint(g);
    if(!act.hidden)act.textContent=stage.button||(g.fuel<49.99?"Zatankuj · −10 pkt":"Potwierdź poziom paliwa");
   }else if(m?.phase==="drive")hint.textContent=m.seen?"Zadanie wykonane · dojedź do celu GPS.":spec.goal;
-  $("mission-feedback").textContent=m?.phase==="complete"?(m.quizOk===false?"Misja ukończona · −1 pkt. "+(m.reason||""):"Misja zaliczona · +"+m.id+" pkt treningowych."):m?.phase==="failed"?"Misja niezaliczona. "+(m.reason||"Nie wykonano zadania.")+" Spróbuj ponownie.":m?.phase==="drive"&&m.reason?"Uwaga: "+m.reason:"";
+  $("mission-feedback").textContent=m?.phase==="complete"?(m.quizOk===false?"Misja ukończona · −1 pkt. "+(m.reason||""):"Misja zaliczona · +"+m.id+" pkt treningowych."+(m.reason?" "+m.reason:"")):m?.phase==="failed"?"Misja niezaliczona. "+(m.reason||"Nie wykonano zadania.")+" Spróbuj ponownie.":m?.phase==="drive"&&m.reason?"Uwaga: "+m.reason:"";
   $("mission-quiz").hidden=!q;$("mission-start").hidden=!!q;$("mission-close").disabled=!!q;
   const result=m?.phase==="failed"?m.category+":"+m.id+":"+m.start+":"+m.phase:"";
   if(result&&result!==lastMissionResult&&!E.accidentActive(g)&&!E.policeHold(g)&&!g.done){lastMissionResult=result;gpsClear();pause();missionMenu();return;}

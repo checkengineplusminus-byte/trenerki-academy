@@ -3006,3 +3006,23 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  for(const k of ["E.roadsideProfile","E.roadsideClearRanges","E.roadMarkingRange","E.signsNear","E.roadFace","paintSignBoard","E.vehicleSilhouette","E.busStopGeometry","E.homeAccessNear"])assert.ok(mirror.includes(k),"mirror must render actual world feature "+k);
  console.log("PASS: independent side optics, forward exclusion, bounded frustum and shared map geometry");
 }
+
+// A red-light question is from the road-law bank, not the startup lessons.
+// Keep stable indices and the existing scoring even after a bank rewrite.
+{
+ const redCount=E.roadQuizBank.length-E.preparationLessons.length;
+ assert.equal(redCount,40);assert.equal(E.practiceExamBank.length,50);assert.equal(E.aidBank.length,15);
+ for(const bank of [E.roadQuizBank,E.practiceExamBank]){
+  assert.equal(new Set(bank.map(r=>r[0])).size,bank.length);
+  for(const row of bank){assert.equal(new Set(row.slice(1,4)).size,3);assert.ok(row[4]&&row[5].length>35);}
+ }
+ const g=E.fresh(B),seen=new Set();
+ for(let i=0;i<redCount;i++){assert.ok(E.offerRoadQuiz(g,"red",()=>.19));const q=E.roadQuizQuestion(g);assert.equal(q.lesson,null);assert.ok(!seen.has(q.text));assert.ok(q.explanation.length>40);seen.add(q.text);g.roadQuiz=null;}
+ assert.equal(seen.size,40);assert.ok(E.offerRoadQuiz(g,"start",()=>.1));assert.ok(E.roadQuizQuestion(g).lesson);assert.ok(E.answerRoadQuiz(g,E.roadQuizQuestion(g).correct).ok);
+ for(const [i,v] of E.R.vehicles.entries()){
+  const g=E.fresh(i),qs=new Set();
+  for(const spec of E.missions){g.mission={id:spec.id,category:v.cat,phase:"quiz"};const q=E.missionQuestion(g);assert.ok(q.explanation&&q.options[q.correct]);assert.ok(!qs.has(q.text),"distinct scenario within category");qs.add(q.text);}
+ }
+ assert.equal(E.legacyPreparationLessons.length,25);
+ console.log("PASS upgraded road, practice, preparation, aid and category-specific mission banks with feedback");
+}
