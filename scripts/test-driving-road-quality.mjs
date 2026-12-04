@@ -113,3 +113,43 @@ g.wheelDamage=[1,0,0,0];E.surfaceTick(g,{...g},.05,{r:rut.r,u:rut.d+1});assert.o
 const station=E.stations[0];Object.assign(g,{x:station.x,y:station.y,v:0});assert.equal(E.repairWheels(g),true);assert.ok(g.wheelDamage.every(x=>x===0));
 assert.match(html,/g\.wheelDamage=Array\.isArray/);assert.match(html,/g\.suspension/);assert.match(html,/E\.groundRibbon\(camera/);
 console.log('PASS road quality:',JSON.stringify({cameraProjections:projections,mirrorDirections:64,workZones:E.workZones.length,workPhases:phases,surfaceSites:E.surfaceSites.length,damage:'slow / fast / missed / repeated / service / save',syntax:true}));
+
+
+// Estate recreation: all 50 new plots and eight parking scenes, real clock.
+assert.equal(E.neighborhoodPlaygrounds.length,50);
+assert.equal(E.parkingFootball.length,8);
+assert.equal(new Set(E.neighborhoodPlaygrounds.map(p=>p.district)).size,24);
+assert.equal(new Set(E.parkingFootball.map(p=>p.town)).size,8);
+const playTime=(h,m,s=0)=>new Date(2026,11,4,h,m,s).getTime()/1000;
+for(const [h,m,sec,active] of [[14,59,59,false],[15,0,0,true],[17,25,0,true],[19,29,59,true],[19,30,0,false],[23,0,0,false]]){
+ const clock=playTime(h,m,sec);assert.equal(E.neighborhoodPlayActive(clock),active);
+ for(const p of E.neighborhoodPlaygrounds){
+  const view={x:p.targetX,y:p.targetY,worldT:clock};
+  const children=E.neighborhoodPlayNear(view,28).children.filter(c=>c.id.startsWith(p.id+"-"));
+  assert.equal(children.length>0,active);
+  for(const c of children)assert.ok(c.x>=p.x&&c.x<=p.x+p.w&&c.y>=p.y&&c.y<=p.y+p.h);
+ }
+ for(const p of E.parkingFootball){
+  const view={x:p.x,y:p.y,worldT:clock},game=E.neighborhoodPlayNear(view,20);
+  assert.equal(game.children.length,active?6:0);
+  assert.equal(game.balls.length,active?1:0);
+  const road=E.roads[p.road];
+  for(const c of game.children){assert.ok(c.child&&c.parkingFootball&&E.projection(road,c.x,c.y).dist<road.width/2);assert.ok(E.parkedNear(c.x,c.y,6).length===0);}
+ }
+}
+for(const p of E.neighborhoodPlaygrounds){
+ const x=p.targetX,y=p.targetY,rad=Math.hypot(p.w,p.h)/2;
+ assert.ok(E.roadsNear(x,y,rad+45).every(r=>E.projection(r,x,y).dist>=rad+r.width/2+3));
+ assert.ok(E.homeAccessNear(x,y,rad+8).every(h=>h.segments.every(s=>E.projection(s,x,y).dist>=rad+5)));
+ assert.ok(E.urbanSitesNear(x,y,rad+5).every(s=>s===p||s.x>=p.x+p.w+2||s.x+s.w<=p.x-2||s.y>=p.y+p.h+2||s.y+s.h<=p.y-2));
+ assert.ok(E.urbanSitesNear(x,y,1).includes(p));
+ const geo=E.playgroundGeometry(p.courts[0],playTime(16,0));assert.ok(geo.lines.length>30&&geo.surfaces.length>=6);
+ const moving=E.neighborhoodPlayNear({x,y,worldT:playTime(16,0)},30).children;
+ assert.ok(moving.some(c=>c.playing==="swing")&&moving.some(c=>c.playing==="slide"));
+}
+for(const p of E.parkingFootball){
+ const a=E.neighborhoodPlayNear({x:p.x,y:p.y,worldT:playTime(16,0)},20),b=E.neighborhoodPlayNear({x:p.x,y:p.y,worldT:playTime(16,0)+.1},20);
+ assert.ok(a.balls.some((ball,i)=>Math.hypot(ball.x-b.balls[i].x,ball.y-b.balls[i].y)>0));
+ assert.ok(a.children.every((child,i)=>Math.hypot(child.x-b.children[i].x,child.y-b.children[i].y)<1));
+}
+console.log("PASS 50 estate playgrounds, 8 football scenes, time boundaries, real geometry, continuous movement");
