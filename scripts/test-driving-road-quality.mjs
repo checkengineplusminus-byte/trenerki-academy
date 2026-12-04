@@ -153,3 +153,37 @@ for(const p of E.parkingFootball){
  assert.ok(a.children.every((child,i)=>Math.hypot(child.x-b.children[i].x,child.y-b.children[i].y)<1));
 }
 console.log("PASS 50 estate playgrounds, 8 football scenes, time boundaries, real geometry, continuous movement");
+
+
+// Closed figure-eight track and local tyre/terrain physics.
+const rt=E.raceTrack;
+assert.ok(Math.abs(rt.length-4000)<1e-6);
+assert.ok(Math.abs(rt.wetLength-2000)<1e-6);
+assert.equal(rt.roads.length,160);assert.equal(rt.access.length,2);
+assert.equal(rt.sprinklers.length,40);
+assert.equal(rt.roads[0].A,rt.roads[79].B);assert.equal(rt.roads[80].A,rt.roads[159].B);
+for(const r of rt.roads.concat(rt.access)){
+ assert.ok(r.A.edges.includes(r)&&r.B.edges.includes(r));
+ assert.ok(E.roadsNear((r.A.x+r.B.x)/2,(r.A.y+r.B.y)/2,1).includes(r));
+ for(const [i] of E.R.vehicles.entries()){
+  assert.ok(E.gpsAllowed(r,1,i)&&E.gpsAllowed(r,-1,i));
+  if(r.feature.raceTrack)assert.equal(E.drivingLimit({r,dir:1,u:r.len/2},i),null);
+ }
+}
+const wet=rt.roads[25],dry=rt.roads[105],makeRace=(r,index=E.defaultVehicle)=>{const g=E.fresh(index);Object.assign(g,E.lane(r,1,r.len*.5,0),{a:r.a,v:12,turnHelp:false,worldT:100});return g;};
+assert.ok(Math.abs(E.roadGrip(makeRace(wet))*3-E.roadGrip(makeRace(dry)))<1e-9);
+for(const [i] of E.R.vehicles.entries()){
+ const a=makeRace(wet,i),b=makeRace(dry,i);E.step(a,{brake:true},.05,false);E.step(b,{brake:true},.05,false);
+ assert.ok(Math.abs((12-a.v)*3-(12-b.v))<1e-7,'wet brake grip '+i);
+}
+const slide=makeRace(wet);slide.v=20;slide.steering=1;
+for(let i=0;i<5;i++)E.step(slide,{gas:true,right:true},.025,false);
+assert.ok(slide.raceSlip>0.015,'velocity direction must lag body heading on wet asphalt');
+assert.equal((slide.terrainMarks||[]).length,0);
+const f=makeRace(dry);const q=E.lane(dry,1,dry.len*.5,dry.width/2+16);Object.assign(f,q,{a:dry.a,v:3});
+assert.ok(!E.locate(f.x,f.y,f.a));
+for(let i=0;i<120;i++)E.step(f,{gas:true},.025,false);
+assert.ok((f.terrainMarks||[]).length>8,'continuous tyre ruts on loose soil');
+assert.ok(E.terrainTracksNear(f,f.x,f.y,30).length>0);
+assert.ok(rt.access.every(r=>E.gpsSiteTarget(rt.siteId,E.defaultVehicle)));
+console.log('PASS 4 km figure eight, 2 km wet, 40 cannons, two connections, all vehicle access, grip and off-road ruts');
