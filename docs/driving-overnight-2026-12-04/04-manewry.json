@@ -1,0 +1,2595 @@
+{
+ "test": "Borki — 04:00, west",
+ "initialCrash": [
+  {
+   "metres": 56,
+   "x": 87403,
+   "y": 75597,
+   "kmh": 24,
+   "actor": "npc-10",
+   "kind": "jelcz",
+   "approach": [
+    {
+     "metres": 29.9,
+     "kmh": 27,
+     "road": 180,
+     "other": null
+    },
+    {
+     "metres": 31.4,
+     "kmh": 28,
+     "road": 180,
+     "other": null
+    },
+    {
+     "metres": 33,
+     "kmh": 30,
+     "road": 180,
+     "other": null
+    },
+    {
+     "metres": 34.7,
+     "kmh": 31,
+     "road": 180,
+     "other": null
+    },
+    {
+     "metres": 36.5,
+     "kmh": 33,
+     "road": 180,
+     "other": null
+    },
+    {
+     "metres": 38.3,
+     "kmh": 34,
+     "road": 180,
+     "other": null
+    },
+    {
+     "metres": 40.3,
+     "kmh": 36,
+     "road": 180,
+     "other": null
+    },
+    {
+     "metres": 42.3,
+     "kmh": 37,
+     "road": 180,
+     "other": null
+    },
+    {
+     "metres": 44.4,
+     "kmh": 39,
+     "road": 180,
+     "other": null
+    },
+    {
+     "metres": 46.6,
+     "kmh": 40,
+     "road": 180,
+     "other": null
+    },
+    {
+     "metres": 48.7,
+     "kmh": 36,
+     "road": 180,
+     "other": null
+    },
+    {
+     "metres": 50.6,
+     "kmh": 32,
+     "road": 180,
+     "other": null
+    },
+    {
+     "metres": 52.2,
+     "kmh": 27,
+     "road": 180,
+     "other": null
+    },
+    {
+     "metres": 53.6,
+     "kmh": 23,
+     "road": 180,
+     "other": null
+    },
+    {
+     "metres": 54.9,
+     "kmh": 24,
+     "road": 180,
+     "other": {
+      "actor": "npc-10",
+      "kind": "jelcz",
+      "front": 2.1,
+      "side": -5.7,
+      "kmh": 42,
+      "alignment": 0
+     }
+    }
+   ]
+  }
+ ],
+ "rulesBeforeDriverCorrection": [
+  {
+   "message": "Nieustąpienie pierwszeństwa na skrzyżowaniu",
+   "metres": 17137.617364922095,
+   "x": 71143.23470622177,
+   "y": 78280.8546442624,
+   "heading": 2.00884895391275,
+   "road": 8169,
+   "leg": 68,
+   "approach": [
+    {
+     "metres": 17137.1,
+     "kmh": 12,
+     "road": 8169,
+     "nearby": [
+      {
+       "actor": "npc-110",
+       "kind": "polonez",
+       "front": -17.6,
+       "side": -3.6,
+       "kmh": 11,
+       "alignment": 1
+      },
+      {
+       "actor": "npc-112",
+       "kind": "warszawa",
+       "front": -7.9,
+       "side": -3.6,
+       "kmh": 10,
+       "alignment": 1
+      },
+      {
+       "actor": "npc-115",
+       "kind": "lublin",
+       "front": 32.7,
+       "side": -3.6,
+       "kmh": 19,
+       "alignment": 1
+      },
+      {
+       "actor": "npc-117",
+       "kind": "cycle",
+       "front": 42.3,
+       "side": -1.6,
+       "kmh": 19,
+       "alignment": 1
+      }
+     ]
+    },
+    {
+     "metres": 17137.3,
+     "kmh": 12,
+     "road": 8169,
+     "nearby": [
+      {
+       "actor": "npc-110",
+       "kind": "polonez",
+       "front": -17.6,
+       "side": -3.5,
+       "kmh": 11,
+       "alignment": 1
+      },
+      {
+       "actor": "npc-112",
+       "kind": "warszawa",
+       "front": -7.9,
+       "side": -3.5,
+       "kmh": 10,
+       "alignment": 1
+      },
+      {
+       "actor": "npc-115",
+       "kind": "lublin",
+       "front": 32.8,
+       "side": -3.5,
+       "kmh": 19,
+       "alignment": 1
+      },
+      {
+       "actor": "npc-117",
+       "kind": "cycle",
+       "front": 42.4,
+       "side": -1.5,
+       "kmh": 19,
+       "alignment": 1
+      }
+     ]
+    },
+    {
+     "metres": 17137.4,
+     "kmh": 13,
+     "road": 8169,
+     "nearby": [
+      {
+       "actor": "npc-110",
+       "kind": "polonez",
+       "front": -17.6,
+       "side": -3.4,
+       "kmh": 12,
+       "alignment": 1
+      },
+      {
+       "actor": "npc-112",
+       "kind": "warszawa",
+       "front": -7.9,
+       "side": -3.4,
+       "kmh": 11,
+       "alignment": 1
+      },
+      {
+       "actor": "npc-115",
+       "kind": "lublin",
+       "front": 32.9,
+       "side": -3.4,
+       "kmh": 19,
+       "alignment": 1
+      },
+      {
+       "actor": "npc-117",
+       "kind": "cycle",
+       "front": 42.5,
+       "side": -1.4,
+       "kmh": 19,
+       "alignment": 1
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "blockedBefore": {
+  "initial": null,
+  "contacts": 0,
+  "loaded": false,
+  "departed": 0,
+  "samples": [
+   [
+    0,
+    "waiting",
+    0
+   ],
+   [
+    10,
+    "waiting",
+    0
+   ],
+   [
+    20,
+    "waiting",
+    0
+   ],
+   [
+    30,
+    "waiting",
+    0
+   ],
+   [
+    40,
+    "waiting",
+    0
+   ],
+   [
+    50,
+    "waiting",
+    0
+   ],
+   [
+    60,
+    "waiting",
+    0
+   ],
+   [
+    70,
+    "waiting",
+    0
+   ]
+  ]
+ },
+ "sameTrafficAfter": {
+  "initial": {
+   "flip": true,
+   "reverse": 7
+  },
+  "contacts": 0,
+  "loaded": true,
+  "departed": 451.49999999999244,
+  "samples": [
+   [
+    0,
+    "waiting",
+    0
+   ],
+   [
+    10,
+    "winching",
+    0
+   ],
+   [
+    20,
+    "securing",
+    0
+   ],
+   [
+    30,
+    "departure",
+    46.95000000000008
+   ],
+   [
+    40,
+    "departure",
+    136.95000000000036
+   ],
+   [
+    50,
+    "departure",
+    226.94999999999808
+   ],
+   [
+    60,
+    "departure",
+    316.94999999999584
+   ],
+   [
+    70,
+    "departure",
+    406.94999999999357
+   ]
+  ]
+ },
+ "twoTowTrucks": {
+  "bothFrames": 1500,
+  "overlap": 0,
+  "scenes": [
+   {
+    "phase": "departure",
+    "loaded": true,
+    "waiting": false,
+    "departed": 501.60000000000497
+   },
+   {
+    "phase": "departure",
+    "loaded": true,
+    "waiting": false,
+    "departed": 501.60000000000497
+   }
+  ]
+ },
+ "junctions": {
+  "turns": [
+   [
+    20427,
+    2232,
+    3158,
+    -1,
+    25
+   ],
+   [
+    20427,
+    21997,
+    3158,
+    1,
+    21
+   ],
+   [
+    20428,
+    2167,
+    2308,
+    -1,
+    26
+   ],
+   [
+    20428,
+    21998,
+    2308,
+    1,
+    20
+   ],
+   [
+    20428,
+    2308,
+    2167,
+    1,
+    21
+   ],
+   [
+    20428,
+    2308,
+    21998,
+    -1,
+    27
+   ],
+   [
+    20429,
+    21999,
+    2304,
+    1,
+    21
+   ],
+   [
+    20429,
+    2304,
+    18669,
+    1,
+    21
+   ],
+   [
+    20429,
+    2304,
+    21999,
+    -1,
+    26
+   ],
+   [
+    20430,
+    2243,
+    2309,
+    1,
+    20
+   ],
+   [
+    20430,
+    22000,
+    2309,
+    -1,
+    26
+   ],
+   [
+    20430,
+    2309,
+    2243,
+    -1,
+    26
+   ],
+   [
+    20430,
+    2309,
+    22000,
+    1,
+    21
+   ],
+   [
+    20431,
+    22001,
+    2305,
+    -1,
+    25
+   ],
+   [
+    20431,
+    2305,
+    18690,
+    -1,
+    26
+   ],
+   [
+    20431,
+    2305,
+    22001,
+    1,
+    20
+   ],
+   [
+    20432,
+    2185,
+    2310,
+    -1,
+    26
+   ],
+   [
+    20432,
+    22002,
+    2310,
+    1,
+    20
+   ],
+   [
+    20432,
+    2310,
+    2185,
+    1,
+    21
+   ],
+   [
+    20432,
+    2310,
+    22002,
+    -1,
+    27
+   ],
+   [
+    20433,
+    2306,
+    18723,
+    1,
+    19
+   ],
+   [
+    20434,
+    2191,
+    2311,
+    1,
+    22
+   ],
+   [
+    20434,
+    22004,
+    2311,
+    -1,
+    26
+   ],
+   [
+    20434,
+    2311,
+    2191,
+    -1,
+    26
+   ],
+   [
+    20434,
+    2311,
+    22004,
+    1,
+    20
+   ],
+   [
+    20435,
+    2192,
+    2302,
+    -1,
+    26
+   ],
+   [
+    20435,
+    22005,
+    2302,
+    1,
+    22
+   ],
+   [
+    20435,
+    2302,
+    2192,
+    1,
+    21
+   ],
+   [
+    20435,
+    2302,
+    22005,
+    -1,
+    26
+   ],
+   [
+    20436,
+    22006,
+    2307,
+    -1,
+    25
+   ],
+   [
+    20436,
+    2307,
+    18739,
+    -1,
+    26
+   ],
+   [
+    20436,
+    2307,
+    22006,
+    1,
+    19
+   ],
+   [
+    20437,
+    2303,
+    22007,
+    1,
+    21
+   ]
+  ],
+  "fail": []
+ },
+ "kwiatowa": {
+  "turns": [
+   [
+    2848,
+    179,
+    4495,
+    -1,
+    26
+   ],
+   [
+    2848,
+    179,
+    2160,
+    1,
+    21
+   ],
+   [
+    2848,
+    180,
+    4495,
+    1,
+    21
+   ],
+   [
+    2848,
+    180,
+    2160,
+    -1,
+    26
+   ],
+   [
+    2848,
+    4495,
+    179,
+    1,
+    20
+   ],
+   [
+    2848,
+    4495,
+    180,
+    -1,
+    26
+   ],
+   [
+    2848,
+    2160,
+    179,
+    -1,
+    26
+   ],
+   [
+    2848,
+    2160,
+    180,
+    1,
+    20
+   ]
+  ],
+  "fail": []
+ },
+ "checkedTrip": {
+  "distanceM": 20000.290372615273,
+  "errors": [],
+  "faults": [],
+  "incidents": [
+   {
+    "metres": 18586,
+    "x": 69911,
+    "y": 78939,
+    "kmh": 10,
+    "actor": "npc-73",
+    "kind": "125p",
+    "approach": [
+     {
+      "metres": 18578.8,
+      "kmh": 10,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -47.4,
+       "side": -2.3,
+       "kmh": 63,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18579.2,
+      "kmh": 6,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -44.3,
+       "side": -2.2,
+       "kmh": 64,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18579.5,
+      "kmh": 7,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -41,
+       "side": -2.2,
+       "kmh": 64,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18580,
+      "kmh": 9,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -37.9,
+       "side": -2.2,
+       "kmh": 65,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18580.5,
+      "kmh": 10,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -34.8,
+       "side": -2.4,
+       "kmh": 66,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18581,
+      "kmh": 8,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -31.6,
+       "side": -2.4,
+       "kmh": 67,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18581.5,
+      "kmh": 9,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -28.4,
+       "side": -2.4,
+       "kmh": 68,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18582.1,
+      "kmh": 11,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -25.1,
+       "side": -2.4,
+       "kmh": 69,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18582.5,
+      "kmh": 6,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -21.7,
+       "side": -2.4,
+       "kmh": 70,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18582.9,
+      "kmh": 8,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -18.2,
+       "side": -2.4,
+       "kmh": 71,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18583.4,
+      "kmh": 9,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -14.7,
+       "side": -2.4,
+       "kmh": 72,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18584,
+      "kmh": 11,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -11.2,
+       "side": -2.4,
+       "kmh": 72,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18584.7,
+      "kmh": 13,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -7.9,
+       "side": -2.6,
+       "kmh": 72,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18585.2,
+      "kmh": 8,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -4.4,
+       "side": -2.6,
+       "kmh": 72,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 18585.7,
+      "kmh": 10,
+      "road": 8167,
+      "other": {
+       "actor": "npc-73",
+       "kind": "125p",
+       "front": -0.9,
+       "side": -2.5,
+       "kmh": 72,
+       "alignment": 1
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "loadedTruckFollowing": {
+  "before": {
+   "bumperGap": 0.10312423744535693,
+   "resumed": 31.999999999970896
+  },
+  "after": {
+   "bumperGap": 2.535592645760823,
+   "resumed": 31.999999999970896
+  }
+ },
+ "bor-final": {
+  "metres": 20000.44608162129,
+  "x": 68689.61003135248,
+  "y": 79604.9187437219,
+  "incidents": [],
+  "faults": [],
+  "errors": [],
+  "maxPositionStep": 1.862208155298731
+ },
+ "bor-verify": {
+  "metres": 20000.907467743942,
+  "x": 68697.80230216941,
+  "y": 79600.45380575268,
+  "incidents": [],
+  "faults": [],
+  "errors": [],
+  "maxPositionStep": 2.7949488989135425
+ },
+ "bor-continued": {
+  "metres": 20000.91826451801,
+  "x": 68647.80416875584,
+  "y": 79627.56538710237,
+  "incidents": [
+   {
+    "metres": 56,
+    "x": 87403,
+    "y": 75597,
+    "kmh": 24,
+    "actor": "npc-10",
+    "kind": "jelcz",
+    "approach": [
+     {
+      "metres": 29.9,
+      "kmh": 27,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 31.4,
+      "kmh": 28,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 33,
+      "kmh": 30,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 34.7,
+      "kmh": 31,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 36.5,
+      "kmh": 33,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 38.3,
+      "kmh": 34,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 40.3,
+      "kmh": 36,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 42.3,
+      "kmh": 37,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 44.4,
+      "kmh": 39,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 46.6,
+      "kmh": 40,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 48.7,
+      "kmh": 36,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 50.6,
+      "kmh": 32,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 52.2,
+      "kmh": 27,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 53.6,
+      "kmh": 23,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 54.9,
+      "kmh": 24,
+      "road": 180,
+      "other": {
+       "actor": "npc-10",
+       "kind": "jelcz",
+       "front": 2.1,
+       "side": -5.7,
+       "kmh": 42,
+       "alignment": 0
+      }
+     }
+    ]
+   }
+  ],
+  "faults": [
+   {
+    "message": "37 km/h / limit 20 km/h · przekroczenie o 17 km/h · −10 pkt",
+    "metres": 136.18081249973287,
+    "x": 87322.92561596053,
+    "y": 75597.10741581237,
+    "heading": -3.050901466188303,
+    "road": 179,
+    "leg": 1,
+    "approach": [
+     {
+      "metres": 134.6,
+      "kmh": 40,
+      "road": 179,
+      "nearby": []
+     },
+     {
+      "metres": 135.1,
+      "kmh": 39,
+      "road": 179,
+      "nearby": []
+     },
+     {
+      "metres": 135.7,
+      "kmh": 38,
+      "road": 179,
+      "nearby": []
+     }
+    ]
+   },
+   {
+    "message": "Nieustąpienie pierwszeństwa na skrzyżowaniu",
+    "metres": 17119.77630864767,
+    "x": 71143.18223717641,
+    "y": 78280.86525599427,
+    "heading": 2.169219838486773,
+    "road": 8169,
+    "leg": 68,
+    "approach": [
+     {
+      "metres": 17119.3,
+      "kmh": 11,
+      "road": 8169,
+      "nearby": [
+       {
+        "actor": "freight-8",
+        "kind": "freight",
+        "front": -48,
+        "side": -3.5,
+        "kmh": 14,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-131",
+        "kind": "zuk",
+        "front": 33,
+        "side": -3.5,
+        "kmh": 20,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-160",
+        "kind": "osa",
+        "front": -16.8,
+        "side": -3.5,
+        "kmh": 11,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-166",
+        "kind": "warszawa",
+        "front": -8.3,
+        "side": -3.5,
+        "kmh": 10,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-169",
+        "kind": "lublin",
+        "front": -29.5,
+        "side": -3.5,
+        "kmh": 13,
+        "alignment": 1
+       }
+      ]
+     },
+     {
+      "metres": 17119.5,
+      "kmh": 11,
+      "road": 8169,
+      "nearby": [
+       {
+        "actor": "freight-8",
+        "kind": "freight",
+        "front": -47.9,
+        "side": -3.4,
+        "kmh": 14,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-131",
+        "kind": "zuk",
+        "front": 33.1,
+        "side": -3.4,
+        "kmh": 20,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-160",
+        "kind": "osa",
+        "front": -16.8,
+        "side": -3.4,
+        "kmh": 11,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-166",
+        "kind": "warszawa",
+        "front": -8.3,
+        "side": -3.4,
+        "kmh": 10,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-169",
+        "kind": "lublin",
+        "front": -29.5,
+        "side": -3.4,
+        "kmh": 13,
+        "alignment": 1
+       }
+      ]
+     },
+     {
+      "metres": 17119.6,
+      "kmh": 12,
+      "road": 8169,
+      "nearby": [
+       {
+        "actor": "freight-8",
+        "kind": "freight",
+        "front": -47.9,
+        "side": -3.4,
+        "kmh": 14,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-131",
+        "kind": "zuk",
+        "front": 33.2,
+        "side": -3.4,
+        "kmh": 20,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-160",
+        "kind": "osa",
+        "front": -16.8,
+        "side": -3.4,
+        "kmh": 11,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-166",
+        "kind": "warszawa",
+        "front": -8.3,
+        "side": -3.4,
+        "kmh": 11,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-169",
+        "kind": "lublin",
+        "front": -29.4,
+        "side": -3.4,
+        "kmh": 13,
+        "alignment": 1
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "errors": [],
+  "maxPositionStep": 4.423250000006376
+ },
+ "bor-repeat": {
+  "metres": 9638.518687499913,
+  "x": 78165.8439949307,
+  "y": 76142.9466415417,
+  "incidents": [
+   {
+    "metres": 56,
+    "x": 87403,
+    "y": 75597,
+    "kmh": 24,
+    "actor": "npc-10",
+    "kind": "jelcz",
+    "approach": [
+     {
+      "metres": 29.9,
+      "kmh": 27,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 31.4,
+      "kmh": 28,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 33,
+      "kmh": 30,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 34.7,
+      "kmh": 31,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 36.5,
+      "kmh": 33,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 38.3,
+      "kmh": 34,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 40.3,
+      "kmh": 36,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 42.3,
+      "kmh": 37,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 44.4,
+      "kmh": 39,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 46.6,
+      "kmh": 40,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 48.7,
+      "kmh": 36,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 50.6,
+      "kmh": 32,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 52.2,
+      "kmh": 27,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 53.6,
+      "kmh": 23,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 54.9,
+      "kmh": 24,
+      "road": 180,
+      "other": {
+       "actor": "npc-10",
+       "kind": "jelcz",
+       "front": 2.1,
+       "side": -5.7,
+       "kmh": 42,
+       "alignment": 0
+      }
+     }
+    ]
+   },
+   {
+    "metres": 9639,
+    "x": 78166,
+    "y": 76143,
+    "kmh": 7,
+    "actor": "recovery-truck-npc-64",
+    "approach": [
+     {
+      "metres": 9631,
+      "kmh": 12,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.6,
+       "side": -1,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9631.5,
+      "kmh": 7,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.3,
+       "side": -1,
+       "kmh": 22,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9632,
+      "kmh": 9,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.4,
+       "side": -1,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9632.5,
+      "kmh": 10,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.5,
+       "side": -1.1,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9633.1,
+      "kmh": 12,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.7,
+       "side": -1.3,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9633.7,
+      "kmh": 8,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.4,
+       "side": -1.4,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9634.1,
+      "kmh": 9,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.5,
+       "side": -1.4,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9634.7,
+      "kmh": 11,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.6,
+       "side": -1.5,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9635.2,
+      "kmh": 8,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.3,
+       "side": -1.7,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9635.7,
+      "kmh": 10,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.4,
+       "side": -1.8,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9636.3,
+      "kmh": 11,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.6,
+       "side": -1.8,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9636.8,
+      "kmh": 9,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.3,
+       "side": -1.9,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9637.3,
+      "kmh": 10,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.4,
+       "side": -2.1,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9638,
+      "kmh": 12,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.6,
+       "side": -2.2,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9638.5,
+      "kmh": 7,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -3.9,
+       "side": -2.2,
+       "kmh": 22,
+       "alignment": 1
+      }
+     }
+    ]
+   }
+  ],
+  "faults": [],
+  "errors": [],
+  "maxPositionStep": 4.1932499999831405
+ },
+ "bor-finish": {
+  "metres": 9638.518687499913,
+  "x": 78165.8439949307,
+  "y": 76142.9466415417,
+  "incidents": [
+   {
+    "metres": 56,
+    "x": 87403,
+    "y": 75597,
+    "kmh": 24,
+    "actor": "npc-10",
+    "kind": "jelcz",
+    "approach": [
+     {
+      "metres": 29.9,
+      "kmh": 27,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 31.4,
+      "kmh": 28,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 33,
+      "kmh": 30,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 34.7,
+      "kmh": 31,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 36.5,
+      "kmh": 33,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 38.3,
+      "kmh": 34,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 40.3,
+      "kmh": 36,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 42.3,
+      "kmh": 37,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 44.4,
+      "kmh": 39,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 46.6,
+      "kmh": 40,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 48.7,
+      "kmh": 36,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 50.6,
+      "kmh": 32,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 52.2,
+      "kmh": 27,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 53.6,
+      "kmh": 23,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 54.9,
+      "kmh": 24,
+      "road": 180,
+      "other": {
+       "actor": "npc-10",
+       "kind": "jelcz",
+       "front": 2.1,
+       "side": -5.7,
+       "kmh": 42,
+       "alignment": 0
+      }
+     }
+    ]
+   },
+   {
+    "metres": 9639,
+    "x": 78166,
+    "y": 76143,
+    "kmh": 7,
+    "actor": "recovery-truck-npc-64",
+    "approach": [
+     {
+      "metres": 9631,
+      "kmh": 12,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.6,
+       "side": -1,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9631.5,
+      "kmh": 7,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.3,
+       "side": -1,
+       "kmh": 22,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9632,
+      "kmh": 9,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.4,
+       "side": -1,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9632.5,
+      "kmh": 10,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.5,
+       "side": -1.1,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9633.1,
+      "kmh": 12,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.7,
+       "side": -1.3,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9633.7,
+      "kmh": 8,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.4,
+       "side": -1.4,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9634.1,
+      "kmh": 9,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.5,
+       "side": -1.4,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9634.7,
+      "kmh": 11,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.6,
+       "side": -1.5,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9635.2,
+      "kmh": 8,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.3,
+       "side": -1.7,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9635.7,
+      "kmh": 10,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.4,
+       "side": -1.8,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9636.3,
+      "kmh": 11,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.6,
+       "side": -1.8,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9636.8,
+      "kmh": 9,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.3,
+       "side": -1.9,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9637.3,
+      "kmh": 10,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.4,
+       "side": -2.1,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9638,
+      "kmh": 12,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.6,
+       "side": -2.2,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9638.5,
+      "kmh": 7,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -3.9,
+       "side": -2.2,
+       "kmh": 22,
+       "alignment": 1
+      }
+     }
+    ]
+   }
+  ],
+  "faults": [],
+  "errors": [],
+  "maxPositionStep": 4.1932499999831405
+ },
+ "bor-followup": {
+  "metres": 20000.186238890044,
+  "x": 68650.26598740846,
+  "y": 79626.02680960167,
+  "incidents": [
+   {
+    "metres": 56,
+    "x": 87403,
+    "y": 75597,
+    "kmh": 24,
+    "actor": "npc-10",
+    "kind": "jelcz",
+    "approach": [
+     {
+      "metres": 29.9,
+      "kmh": 27,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 31.4,
+      "kmh": 28,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 33,
+      "kmh": 30,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 34.7,
+      "kmh": 31,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 36.5,
+      "kmh": 33,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 38.3,
+      "kmh": 34,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 40.3,
+      "kmh": 36,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 42.3,
+      "kmh": 37,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 44.4,
+      "kmh": 39,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 46.6,
+      "kmh": 40,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 48.7,
+      "kmh": 36,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 50.6,
+      "kmh": 32,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 52.2,
+      "kmh": 27,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 53.6,
+      "kmh": 23,
+      "road": 180,
+      "other": null
+     },
+     {
+      "metres": 54.9,
+      "kmh": 24,
+      "road": 180,
+      "other": {
+       "actor": "npc-10",
+       "kind": "jelcz",
+       "front": 2.1,
+       "side": -5.7,
+       "kmh": 42,
+       "alignment": 0
+      }
+     }
+    ]
+   },
+   {
+    "metres": 9639,
+    "x": 78166,
+    "y": 76143,
+    "kmh": 7,
+    "actor": "recovery-truck-npc-64",
+    "approach": [
+     {
+      "metres": 9631,
+      "kmh": 12,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.6,
+       "side": -1,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9631.5,
+      "kmh": 7,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.3,
+       "side": -1,
+       "kmh": 22,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9632,
+      "kmh": 9,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.4,
+       "side": -1,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9632.5,
+      "kmh": 10,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.5,
+       "side": -1.1,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9633.1,
+      "kmh": 12,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.7,
+       "side": -1.3,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9633.7,
+      "kmh": 8,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.4,
+       "side": -1.4,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9634.1,
+      "kmh": 9,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.5,
+       "side": -1.4,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9634.7,
+      "kmh": 11,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.6,
+       "side": -1.5,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9635.2,
+      "kmh": 8,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.3,
+       "side": -1.7,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9635.7,
+      "kmh": 10,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.4,
+       "side": -1.8,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9636.3,
+      "kmh": 11,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.6,
+       "side": -1.8,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9636.8,
+      "kmh": 9,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.3,
+       "side": -1.9,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9637.3,
+      "kmh": 10,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.4,
+       "side": -2.1,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9638,
+      "kmh": 12,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -6.6,
+       "side": -2.2,
+       "kmh": 0,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 9638.5,
+      "kmh": 7,
+      "road": 8181,
+      "other": {
+       "actor": "recovery-truck-npc-64",
+       "kind": "tow",
+       "front": -3.9,
+       "side": -2.2,
+       "kmh": 22,
+       "alignment": 1
+      }
+     }
+    ]
+   }
+  ],
+  "faults": [],
+  "errors": [],
+  "maxPositionStep": 4.1932499999831405
+ },
+ "bor-shipped": {
+  "metres": 20000.919557468435,
+  "x": 68662.45380670113,
+  "y": 79619.54968284267,
+  "incidents": [
+   {
+    "metres": 17389,
+    "x": 70940,
+    "y": 78392,
+    "kmh": 31,
+    "actor": "rescue-1",
+    "kind": "emergency",
+    "approach": [
+     {
+      "metres": 17362.4,
+      "kmh": 30,
+      "road": 8168,
+      "other": {
+       "actor": "rescue-1",
+       "kind": "emergency",
+       "front": -14.8,
+       "side": 2.3,
+       "kmh": 43,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 17364.1,
+      "kmh": 31,
+      "road": 8168,
+      "other": {
+       "actor": "rescue-1",
+       "kind": "emergency",
+       "front": -14.2,
+       "side": 2.4,
+       "kmh": 42,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 17365.9,
+      "kmh": 33,
+      "road": 8168,
+      "other": {
+       "actor": "rescue-1",
+       "kind": "emergency",
+       "front": -13.6,
+       "side": 2.5,
+       "kmh": 43,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 17367.6,
+      "kmh": 30,
+      "road": 8168,
+      "other": {
+       "actor": "rescue-1",
+       "kind": "emergency",
+       "front": -12.9,
+       "side": 2.4,
+       "kmh": 44,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 17369.3,
+      "kmh": 32,
+      "road": 8168,
+      "other": {
+       "actor": "rescue-1",
+       "kind": "emergency",
+       "front": -12.2,
+       "side": 2.4,
+       "kmh": 46,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 17371.1,
+      "kmh": 33,
+      "road": 8168,
+      "other": {
+       "actor": "rescue-1",
+       "kind": "emergency",
+       "front": -11.4,
+       "side": 2.5,
+       "kmh": 47,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 17372.9,
+      "kmh": 31,
+      "road": 8168,
+      "other": {
+       "actor": "rescue-1",
+       "kind": "emergency",
+       "front": -10.5,
+       "side": 2.5,
+       "kmh": 48,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 17374.7,
+      "kmh": 32,
+      "road": 8168,
+      "other": {
+       "actor": "rescue-1",
+       "kind": "emergency",
+       "front": -9.6,
+       "side": 2.4,
+       "kmh": 49,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 17376.4,
+      "kmh": 30,
+      "road": 8168,
+      "other": {
+       "actor": "rescue-1",
+       "kind": "emergency",
+       "front": -8.6,
+       "side": 2.4,
+       "kmh": 50,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 17378.1,
+      "kmh": 31,
+      "road": 8168,
+      "other": {
+       "actor": "rescue-1",
+       "kind": "emergency",
+       "front": -7.4,
+       "side": 2.5,
+       "kmh": 51,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 17379.9,
+      "kmh": 33,
+      "road": 8168,
+      "other": {
+       "actor": "rescue-1",
+       "kind": "emergency",
+       "front": -6.3,
+       "side": 2.5,
+       "kmh": 52,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 17381.6,
+      "kmh": 30,
+      "road": 8168,
+      "other": {
+       "actor": "rescue-1",
+       "kind": "emergency",
+       "front": -5.1,
+       "side": 2.4,
+       "kmh": 54,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 17383.3,
+      "kmh": 32,
+      "road": 8168,
+      "other": {
+       "actor": "rescue-1",
+       "kind": "emergency",
+       "front": -3.8,
+       "side": 2.4,
+       "kmh": 55,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 17385.2,
+      "kmh": 33,
+      "road": 8168,
+      "other": {
+       "actor": "rescue-1",
+       "kind": "emergency",
+       "front": -2.5,
+       "side": 2.5,
+       "kmh": 56,
+       "alignment": 1
+      }
+     },
+     {
+      "metres": 17386.9,
+      "kmh": 31,
+      "road": 8168,
+      "other": {
+       "actor": "rescue-1",
+       "kind": "emergency",
+       "front": -1.2,
+       "side": 2.6,
+       "kmh": 57,
+       "alignment": 1
+      }
+     }
+    ]
+   }
+  ],
+  "faults": [
+   {
+    "message": "Jazda lewym pasem bez bezpiecznego wyprzedzania (art. 16 i 24 PoRD)",
+    "metres": 17393.912307468334,
+    "x": 70945.34006847299,
+    "y": 78390.49794621096,
+    "heading": 2.8605733872109775,
+    "road": 8168,
+    "leg": 69,
+    "approach": [
+     {
+      "metres": 17393,
+      "kmh": -7,
+      "road": 8168,
+      "nearby": [
+       {
+        "actor": "npc-54",
+        "kind": "cycle",
+        "front": -13.3,
+        "side": 5.2,
+        "kmh": 0,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-87",
+        "kind": "cycle",
+        "front": -22.4,
+        "side": 5.2,
+        "kmh": 4,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-88",
+        "kind": "osa",
+        "front": -33,
+        "side": 3.2,
+        "kmh": 8,
+        "alignment": 1
+       },
+       {
+        "actor": "rescue-1",
+        "kind": "emergency",
+        "front": 4.6,
+        "side": 3.2,
+        "kmh": 0,
+        "alignment": 1
+       },
+       {
+        "actor": "recovery-truck-rescue-1",
+        "kind": "tow",
+        "front": 15.7,
+        "side": 3.2,
+        "kmh": 0,
+        "alignment": 1
+       },
+       {
+        "actor": "recovery-worker-rescue-1",
+        "kind": "pedestrian",
+        "front": 16.4,
+        "side": 5,
+        "kmh": 0,
+        "alignment": 0.98
+       },
+       {
+        "actor": "recovery-marshal-rescue-1",
+        "kind": "pedestrian",
+        "front": 7.1,
+        "side": 6.7,
+        "kmh": 0,
+        "alignment": 0.98
+       }
+      ]
+     },
+     {
+      "metres": 17393.3,
+      "kmh": -4,
+      "road": 8168,
+      "nearby": [
+       {
+        "actor": "npc-54",
+        "kind": "cycle",
+        "front": -13,
+        "side": 5.2,
+        "kmh": 0,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-87",
+        "kind": "cycle",
+        "front": -21.9,
+        "side": 5.2,
+        "kmh": 4,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-88",
+        "kind": "osa",
+        "front": -32.3,
+        "side": 3.3,
+        "kmh": 8,
+        "alignment": 1
+       },
+       {
+        "actor": "rescue-1",
+        "kind": "emergency",
+        "front": 4.9,
+        "side": 3.3,
+        "kmh": 0,
+        "alignment": 1
+       },
+       {
+        "actor": "recovery-truck-rescue-1",
+        "kind": "tow",
+        "front": 16,
+        "side": 3.3,
+        "kmh": 0,
+        "alignment": 1
+       },
+       {
+        "actor": "recovery-worker-rescue-1",
+        "kind": "pedestrian",
+        "front": 16.7,
+        "side": 5.1,
+        "kmh": 0,
+        "alignment": 0.98
+       },
+       {
+        "actor": "recovery-marshal-rescue-1",
+        "kind": "pedestrian",
+        "front": 6.9,
+        "side": 6.8,
+        "kmh": 0,
+        "alignment": 0.98
+       }
+      ]
+     },
+     {
+      "metres": 17393.6,
+      "kmh": -5,
+      "road": 8168,
+      "nearby": [
+       {
+        "actor": "npc-54",
+        "kind": "cycle",
+        "front": -12.7,
+        "side": 5.3,
+        "kmh": 0,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-87",
+        "kind": "cycle",
+        "front": -21.4,
+        "side": 5.3,
+        "kmh": 4,
+        "alignment": 1
+       },
+       {
+        "actor": "npc-88",
+        "kind": "osa",
+        "front": -31.6,
+        "side": 3.3,
+        "kmh": 8,
+        "alignment": 1
+       },
+       {
+        "actor": "rescue-1",
+        "kind": "emergency",
+        "front": 5.1,
+        "side": 3.3,
+        "kmh": 0,
+        "alignment": 1
+       },
+       {
+        "actor": "recovery-truck-rescue-1",
+        "kind": "tow",
+        "front": 16.2,
+        "side": 3.3,
+        "kmh": 0,
+        "alignment": 1
+       },
+       {
+        "actor": "recovery-worker-rescue-1",
+        "kind": "pedestrian",
+        "front": 16.9,
+        "side": 5.1,
+        "kmh": 0,
+        "alignment": 0.98
+       },
+       {
+        "actor": "recovery-marshal-rescue-1",
+        "kind": "pedestrian",
+        "front": 6.6,
+        "side": 6.8,
+        "kmh": 0,
+        "alignment": 0.98
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "errors": [],
+  "maxPositionStep": 4.412250000023645
+ },
+ "bor-confirm": {
+  "metres": 20001.54093055911,
+  "x": 68557.47684639292,
+  "y": 79676.20907094773,
+  "incidents": [],
+  "faults": [],
+  "errors": [],
+  "maxPositionStep": 4.43524931732515
+ },
+ "resumeVerification": {
+  "saved": {
+   "x": 69831.03806211683,
+   "y": 78982.47182135138,
+   "dist": 18689.985372615523
+  },
+  "resumed": {
+   "x": 69831.03806211683,
+   "y": 78982.47182135138,
+   "dist": 18689.985372615523
+  }
+ }
+}

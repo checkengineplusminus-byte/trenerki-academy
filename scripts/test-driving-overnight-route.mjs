@@ -155,9 +155,10 @@ function installDriver({previous,itinerary}){
   const clearBypass=actors.every(o=>o.along< -12||o.along>Math.max(55,(o.n.v||0)*8)||Math.abs(o.side-incidentLane)>(o.n.width||1.8)/2+1.4);
   const passingIncident=sceneAhead&&(alreadyRetreated||!behindClear)&&stationary>6&&clearBypass&&!road.oneway&&(left>40||here.to.edges.length===2);
   if(passingIncident){passUntil=g.dist+48;passOffset=incidentLane;}
+  const emergency=E.emergencyApproach(g,actual);
   const slow=ahead.filter(o=>o.alignment>-.2&&o.side>-.2&&o.along>-10&&o.along<Math.max(25,g.v*2+15)&&o.n.v<9.8)
    .sort((a,b)=>a.along-b.along)[0];
-  if(slow&&slow.along>0&&(slow.n.kind==='cycle'||slow.n.v<.4&&stationary>8)&&!sceneAhead&&!road.urban&&!road.oneway&&gap>200&&(left>40||here.to.edges.length<3)){
+  if(!emergency&&slow&&slow.along>0&&(slow.n.kind==='cycle'||slow.n.v<.4&&stationary>8)&&!sceneAhead&&!road.urban&&!road.oneway&&gap>200&&(left>40||here.to.edges.length<3)){
    passUntil=g.dist+Math.max(16,slow.along+16);
    passOffset=slow.n.kind==='cycle'?.3:-1.65;
   }
@@ -185,6 +186,7 @@ function installDriver({previous,itinerary}){
    const look=E.orientedPoint(g.x,g.y,g.a,Math.max(8,g.v*1.8));
    if(detour?.detour||E.roadSupportLocation(g,look.x,look.y))speed=Math.min(speed,20/3.6-.8);
   }
+  if(emergency?.same)speed=Math.min(speed,emergency.gap<40?2:5);
   if(Math.abs(steer)>.45)speed=Math.min(speed,3.2);
   function slowBefore(distance,leaderSpeed,heavy=false){
    const buffer=(heavy?6:4)+Math.max(0,g.v)*(heavy?2:1.35);

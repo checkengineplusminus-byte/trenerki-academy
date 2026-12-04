@@ -87,3 +87,23 @@ console.log('PASS Kalinów cyclist clears a stopped parallel car and waits behin
  assert.ok(scene.wreck.loaded&&scene.departed>30,'Jelcz leaves the intersection on the tow truck');
  console.log('PASS Borki, rigid Jelcz lifted at the accessible end of the wreck');
 }
+
+// Same loaded truck and westbound road as the rear contact at 9.639 km.
+{
+ const g=E.fresh();
+ Object.assign(g,{v:0,worldT:100,traffic:[],npcRecovery:[]});
+ const wreck={id:'borki-follow',kind:'car',model:'jelcz',road:8215,dir:1,x:86866.5812,y:75602.7,a:0,length:7.55,width:2.5};
+ const scene=E.createRecovery(g,wreck);
+ scene.plan={road:8215,dir:-1,center:315.293717,offset:-2.7,x:86854.706203,y:75602.7,a:Math.PI,reverse:14,flip:true};
+ scene.elapsed=60;scene.departed=8851.6339;scene.wreck.loaded=true;g.npcRecovery.push(scene);
+ const start=E.recoveryTruckPose(scene);
+ Object.assign(g,E.orientedPoint(start.x,start.y,start.a,26,.2),{a:start.a});
+ for(let i=0;i<400;i++)E.recoveryTick(g,scene,.025);
+ const stopped=E.recoveryTruckPose(scene),bumperGap=Math.hypot(g.x-stopped.x,g.y-stopped.y)-4-E.playerLength(g)/2;
+ assert.ok(bumperGap>=2.4&&bumperGap<3.0,'loaded recovery vehicle preserves a stopped bumper gap');
+ const before=scene.departed;
+ Object.assign(g,E.orientedPoint(stopped.x,stopped.y,stopped.a,120,0));
+ for(let i=0;i<80;i++)E.recoveryTick(g,scene,.025);
+ assert.ok(scene.departed-before>10,'truck can follow again after lane clears');
+ console.log('PASS Borki, loaded recovery truck stops behind driver and resumes');
+}
