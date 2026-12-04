@@ -3835,7 +3835,28 @@ function worldEngine(options={}){
  }
  function turnSpeed(n,actors,dt,grip=1){
   const c=n.turn,p=turnPoint(c),corner=n.kind==="bus"?3.5:n.kind==="cycle"?3.8:4.5;
-  let target=corner*Math.sqrt(grip);
+  let target=corner*Math.sqrt(grip),clearTravel=Infinity;
+  const player=actors.find(o=>o.id==="player");
+  if(player&&Math.abs(player.v)<.25&&Math.hypot(player.x-p.x,player.y-p.y)<actorLength(n)+player.length+15){
+   const length=actorLength(n),width=actorWidth(n);
+   // The rear corner also swings across the road as the heading changes.
+   // Sample the oriented body through the curve and onto its receiving lane.
+   const horizon=Math.max(3,n.v*n.v/(2*4.8*grip)+1.5);
+   for(let d=.2;d<=horizon+.2;d+=.2){
+    const next=c.s+d;
+    let pose;
+    if(next<=c.length)pose=turnPoint(c,next);
+    else{
+     const out=roads[c.road],along=c.end+next-c.length;
+     pose=ringPose(out,along)||{...lane(out,c.dir,along,defaultOffset(out,n)),a:direct(out,c.dir).a};
+    }
+    if(npcContact({...pose,length:length+.16,width:width+.16},player)){
+     clearTravel=Math.max(0,d-.4);
+     target=Math.min(target,Math.sqrt(2*4.8*grip*clearTravel));
+     break;
+    }
+   }
+  }
   // Brake for an obstacle on the actual curve, not for traffic on adjacent lanes.
   for(const o of actors){
    if(o.id===n.id)continue;
@@ -3850,6 +3871,7 @@ function worldEngine(options={}){
   }
   n.blockedFor=target<.15&&n.v<.2?(n.blockedFor||0)+dt:0;
   n.v=target>n.v?Math.min(target,n.v+1.2*dt):Math.max(target,n.v-4.8*grip*dt);
+  if(n.v*dt>clearTravel)n.v=clearTravel/dt;
   moveTurn(n,n.v*dt);
  }
  // Distances are metres between bumpers, not between vehicle centres.
