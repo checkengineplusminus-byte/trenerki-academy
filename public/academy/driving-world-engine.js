@@ -4851,6 +4851,27 @@ function worldEngine(options={}){
  }
  // Give approaching vehicles a stop line before the warning triangle. A
  // marshal releases a driver only when the neighbouring lane is clear.
+ // A truck working beside a roundabout can extend across a different approach.
+ // Reserve the full loading corridor there, even when its centre is on another road.
+ function crossRoadRecoveryGap(n,r,p,zones){
+  let gap=Infinity;
+  const a=npcHeading(n),length=actorLength(n),width=actorWidth(n),q=direct(r,n.dir);
+  for(const scene of zones){
+   if(!scene.plan||scene.elapsed>=17||scene.plan.road===r.id||Math.hypot(p.x-scene.wreck.x,p.y-scene.wreck.y)>45)continue;
+   const plan=scene.plan,w=scene.wreck;
+   const rear=Math.hypot(plan.x-w.x,plan.y-w.y)+w.length/2+.5;
+   const front=4+Math.max(0,scene.elapsed<4?plan.reverse*(1-scene.elapsed/4):0);
+   const corridor={...orientedPoint(plan.x,plan.y,plan.a,(front-rear)/2),a:plan.a,length:front+rear,width:Math.max(2.4,w.width)+.45};
+   const body={...p,a,length,width:width+.25};
+   // An NPC already in the zone must retain its ordinary chance to leave.
+   if(npcContact(body,corridor))continue;
+   for(let d=.5;d<=Math.min(35,r.len-n.d);d+=.5){
+    const point=ringPose(r,n.d+d,n.lateral)||lane(r,n.dir,n.d+d,n.lateral);
+    if(npcContact({...body,...point,a:point.a??q.a},corridor)){gap=Math.min(gap,d-.5);break;}
+   }
+  }
+  return gap;
+ }
  function incidentControl(g,r,n,actors,zones){
   const following=n.incidentPass;
   if(following&&(following.road!==r.id||n.d>following.end+.1))delete n.incidentPass;
@@ -5719,14 +5740,16 @@ function worldEngine(options={}){
     if(delta>=-h.length/2&&delta<90)target=Math.min(target,Math.sqrt((35/3.6)**2+4*grip*Math.max(0,delta-h.length/2)));
    }
    for(const {h,animal} of animals)if(h.r===r)target=Math.min(target,animalYield(r,n.dir,n.d,actorLength(n),h,animal,grip));
+   const recoveryGap=crossRoadRecoveryGap(n,r,lanePoint,zones);
+   if(Number.isFinite(recoveryGap))target=Math.min(target,Math.sqrt(5*grip*Math.max(0,recoveryGap-1)));
    const braking=Math.max(followingBrake(n.v,leader),Number.isFinite(pedestrianStop.stop)?clamp(n.v*n.v/(2*Math.max(.15,pedestrianStop.stop-.25)),4.8,8.5):0);
    n.braking=target<n.v-.15;
    n.blockedFor=target<.15&&n.v<.2&&!red&&!wait&&!atBus&&!Number.isFinite(pedestrianStop.stop)?(n.blockedFor||0)+dt:0;
    n.v=target>n.v?Math.min(target,n.v+(n.kind==="cycle"?.8:n.kind==="bus"?.95:1.6)*dt):Math.max(target,n.v-Math.min(braking,n.kind==="cycle"?6:n.kind==="bus"?7:8.5)*grip*dt);
    if(!atBus){
     const mustMerge=junctionAhead&&n.pass&&Math.abs(n.lateral-normal)>.2;
-    const travel=mustMerge?Math.min(n.v*dt,Math.max(0,left-12)):n.v*dt;
-    if(mustMerge&&travel<n.v*dt)n.v=travel/dt;
+    const travel=Math.min(recoveryGap,mustMerge?Math.min(n.v*dt,Math.max(0,left-12)):n.v*dt);
+    if(travel<n.v*dt)n.v=travel/dt;
     const connector=exit&&left<10&&!red&&!wait&&!conflict&&!n.pass?turnConnector(r,n.dir,exit,n):null;
     if(connector&&n.d<=connector.start+1e-6&&n.d+travel>=connector.start){
      const remaining=Math.max(0,n.d+travel-connector.start);

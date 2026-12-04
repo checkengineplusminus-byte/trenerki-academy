@@ -136,3 +136,24 @@ console.log('PASS stopped angled car, cycle clears on asphalt or waits when bloc
  assert.equal(E.rescueYield(road,lead,p,[{...emergency,n:{crashed:true}}]),null,'a disabled emergency vehicle awaits recovery');
 }
 console.log('PASS Sosnowe Pole, disabled emergency vehicle releases the queue');
+
+// A side street ends beside the flatbed at the east entrance to Wierzbica's ring.
+{
+ const g=E.fresh(),road=E.roads[3201];
+ Object.assign(g,{x:65819.7703,y:18697.2891,a:Math.PI,worldT:100,emergencyNext:1e9,traffic:[],npcRecovery:[]});
+ const wreck={id:'ring-wreck',kind:'pirate',model:'125p',road:20606,dir:1,x:65802.2070,y:18679.5554,a:-1.6514278,length:4.23,width:1.63,frontExtent:2.115};
+ const scene=E.createRecovery(g,wreck);
+ scene.plan={road:20606,dir:1,center:4.70804,offset:6.24345,x:65801.384287,y:18669.373636,a:wreck.a,reverse:14,flip:false};
+ Object.assign(scene,{elapsed:6,crew:35.403,lastAt:g.worldT});g.npcRecovery.push(scene);
+ const car={id:'side-street',kind:'car',model:'polonez',road:road.id,dir:1,d:465,v:6,lateral:3,wait:0};
+ let stopped=false;
+ for(let i=0;i<500;i++){
+  g.traffic=[car];E.advanceWorld(g,.05,false);
+  if(scene.elapsed>=17)continue;
+  const p={...E.npcPoint(car),a:E.npcHeading(car),length:E.actorLength(car),width:E.actorWidth(car)};
+  assert.ok(!E.npcContact(p,{...E.recoveryTruckPose(scene),length:8,width:2.4}),'cross traffic must clear the ramp');
+  stopped||=car.v<.2;
+ }
+ assert.ok(stopped&&scene.departed>0,'loading completes while cross traffic waits');
+}
+console.log('PASS Wierzbica, crossing traffic waits outside the loading area');

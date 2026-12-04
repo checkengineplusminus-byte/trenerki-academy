@@ -206,6 +206,9 @@ function installDriver({previous,itinerary}){
   // Hold behind a rider whenever the current car body has too little lateral clearance.
   for(const o of ahead){
    if(o.n.kind!=="cycle"||o.alignment<.65||o.along< -6||o.along>60)continue;
+   const longitudinal=(o.n.x-g.x)*Math.cos(g.a)+(o.n.y-g.y)*Math.sin(g.a);
+   const angle=o.n.a-g.a,nearEnd=(o.n.length*Math.abs(Math.cos(angle))+o.n.width*Math.abs(Math.sin(angle)))/2;
+   if(longitudinal+nearEnd< -E.playerLength(g)/2-.6&&o.n.v<=Math.max(0,g.v)+.1)continue;
    const gap=Math.abs(o.side-p.side*dir)-(E.vehicle(g.index).width+o.n.width)/2;
    if(gap<1.8){
     if(o.along<=Math.max(14,2*g.v))speed=Math.min(speed,Math.max(0,o.n.v-.8));
