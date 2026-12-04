@@ -167,3 +167,14 @@ Na rzeczywiście zalogowanym koncie produkcyjnym otwarto kurs księgowości. Wid
 Chroniona wersja `draft-20261204-domestic-v5` po ostatnich poprawkach przeszła test czytnika przy 390 i 1440 px. W obu widokach ukończono 30 lekcji, odczytano 40 różnych zdjęć, wykonano osiem sprawdzianów i wszystkie 24 błędne warianty odpowiedzi, przeładowano zapis oraz uruchomiono, wstrzymano i zakończono dwie animacje. Próba doszła do ekranu egzaminu. Konto i postęp tego testu były symulowane; wynik nie potwierdza nowego dokumentu ani sprzedaży.
 
 **Następna praca:** wykonać pięć rund lekcji 2, następnie zamknąć 20 własnych zdjęć, lokalne opisy i realistyczną animację lekcji 3. Równolegle przygotować świeże, odizolowane konto testowe bez istniejących ukończeń do rzeczywistego testu losowania egzaminu, ponownego logowania i nowego dyplomu bez naruszania danych klientów. Pełnych zestawów zdjęć i animacji nadal brakuje w 28 z 30 lekcji tego kursu. Pozostałe kursy pozostają otwarte zgodnie z tabelą. Nowa sprzedaż pozostaje zamknięta.
+
+
+### 4 grudnia, piąty przebieg — pięć rund drugiej lekcji
+
+Utworzono chronioną wersję `draft-20261204-domestic-v6` z 30 lekcjami. Zachowano pięć rund pierwszej lekcji i zapisano pięć rund modelowych dla lekcji 2 „Lista zadań w całym domu”. Rundy objęły pierwszy kontakt z samymi nazwami pomieszczeń, otwartą zmywarkę bez potwierdzenia stanu programu, błędne zaliczenie czasu pracy urządzenia jako czasu domownika, próbę przekazania zadania bez zgody oraz samodzielne wykonanie pracy domowej. Wszystkie dziesięć zapisanych rund obu lekcji ma wynik ponownej próby `passed`. Rund z udziałem człowieka nadal nie wykonano.
+
+Na podstawie krytyki dodano jednolity szablon wpisu: sygnał → osoba, która przyjęła zadanie → czas własnej pracy → sprawdzalny wynik. Dopisano, że brak odpowiedzi nie oznacza przyjęcia obowiązku. Czas pracy i czas oczekiwania są wymagane osobno. Poprawiono informację zwrotną dla błędnej odpowiedzi o zakończeniu prania. Praca domowa odsyła teraz wprost do wcześniejszej listy 12 czynności, wymaga oznaczenia rodzaju terminu oraz zapisania stanu przed i po.
+
+Po zmianach test czytnika ponownie przeszedł przy 390 i 1440 px: 30 ukończonych lekcji, 40 różnych zdjęć, osiem sprawdzianów, 24 błędne warianty, przeładowanie, ekran egzaminu oraz uruchomienie, pauza i zakończenie dwóch animacji. Konto i zapis pozostawały symulowane. Materiały wersji v6 nie zostały otwarte do sprzedaży.
+
+**Następna praca:** przygotować, obejrzeć i odebrać 20 własnych zdjęć z lokalnymi opisami oraz realistyczną animację dla lekcji 3. Następnie przeprowadzić jej pięć rund. Równolegle pozostaje rzeczywisty nowy egzamin i nowy dyplom na świeżym, odizolowanym koncie testowym. Pełnych zestawów zdjęć i animacji nadal brakuje w 28 z 30 lekcji tego kursu, a pozostałe kursy pozostają otwarte zgodnie z tabelą. Nowa sprzedaż pozostaje zamknięta.
