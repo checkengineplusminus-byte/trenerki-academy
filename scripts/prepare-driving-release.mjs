@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 import {publishDrivingPage} from './driving-release-page.mjs';
+import {ensureAcademyHelpLink} from './academy-help-links.mjs';
 
 const require = createRequire(import.meta.url);
 const academy = path.resolve('public/academy');
@@ -44,6 +45,19 @@ async function prepareCode() {
     console.log(filename,terser?'minified (no source maps)':'comments stripped (no source maps; minifier unavailable)');
   }
 }
+// Restore links before versioning the immutable game page. The homepage has
+// its own existing header shortcut, so do not add a second footer link there.
+function addHelpLinks(dir){
+ for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+  const file=path.join(dir,entry.name);
+  if(entry.isDirectory())addHelpLinks(file);
+  else if(entry.isFile()&&entry.name.endsWith('.html')&&file!==path.join(academy,'index.html')){
+   const html=fs.readFileSync(file,'utf8'),next=ensureAcademyHelpLink(html,file);
+   if(next!==html)fs.writeFileSync(file,next);
+  }
+ }
+}
+addHelpLinks(academy);
 await prepareCode();
 // This external script defines worldEngine for the game page. Preserve its
 // global name while minifying its implementation. No external map imports.
@@ -74,4 +88,4 @@ const release=publishDrivingPage(academy,path.resolve('src/drivingRelease.json')
 console.log('Driving world ready: authored map; no external maps requested; engine '+hash+'; page '+release.path);
 
 // Preserve old links, but never ship the obsolete network-dependent map game.
-fs.writeFileSync(path.join(academy,'driving-poland.html'),'<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=/academy/driving-world.html"><title>Driving Academy</title></head><body><a href="/academy/driving-world.html">Otwórz nową autorską mapę</a></body></html>');
+fs.writeFileSync(path.join(academy,'driving-poland.html'),'<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=/academy/driving-world.html"><title>Driving Academy</title></head><body><a href="/academy/driving-world.html">Otwórz nową autorską mapę</a><footer><a href="/pomoc">Pomoc</a></footer></body></html>');

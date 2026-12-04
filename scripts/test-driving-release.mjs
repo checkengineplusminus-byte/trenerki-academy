@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {publishDrivingPage} from './driving-release-page.mjs';
+import {ensureAcademyHelpLink} from './academy-help-links.mjs';
 const root=mkdtempSync(join(tmpdir(),'driving-release-'));
 try{
  const page=join(root,'driving-world.html'),manifest=join(root,'manifest.json');
@@ -23,3 +24,12 @@ try{
  writeFileSync(join(root,secondEngine),'corrupted');assert.throws(()=>publishDrivingPage(root,manifest),/fingerprint mismatch/);
  console.log('PASS: immutable driving HTML, manifest, visible release, engine and UI changes, idempotence, integrity (9 assertions).');
 }finally{rmSync(root,{recursive:true,force:true});}
+
+// Help links survive packaging without adding a footer to the driving canvas.
+for(const [html,path] of [["<html lang=\"pl\"><body><footer>© Test</footer></body></html>","test.html"],["<html lang=\"nb\"><body><main>Test</main></body></html>","norge/nb.html"],["<html><body><section id=\"settings-panel\"><small id=\"release-version\">Wersja: lokalna</small></section></body></html>","driving-world.html"],["<html lang=\"en\"><body><footer><a href=\"/pomoc\">Help</a></footer></body></html>","en.html"]]){
+ const out=ensureAcademyHelpLink(html,path);
+ assert.match(out,/<footer\b[^>]*>.*href="\/pomoc"/s);
+ assert.equal(ensureAcademyHelpLink(out,path),out);
+ if(path==='driving-world.html')assert.match(out,/<section id="settings-panel"><footer[^>]*>.*?<\/footer><small id="release-version">/s);
+}
+console.log('PASS: static support links and fullscreen settings placement, idempotent.');
