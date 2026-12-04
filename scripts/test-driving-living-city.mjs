@@ -38,12 +38,17 @@ for(let i=0;i<changed.length;i+=19){
  for(const dir of [1,-1])for(const fraction of [.15,.5,.85]){
   const u=old.len*fraction,part=pieces.find(p=>u<=p.end+1e-6)||pieces.at(-1),along=(u-part.start)/(part.end-part.start)*part.r.len;
   const pose=E.lane(old,1,u,dir*old.width*.25),saved={...pose,a:E.ang(old.a+(dir===1?0:Math.PI)),fuel:24,dist:15200,bank:275,mission:{id:1,target:{road:old.id,u}},nearTraffic:[['v4-car','car',old.id,dir,dir===1?u:old.len-u,3]]};
-  const original=JSON.stringify(saved),result=E.migrateRoadGeometry(saved,4),expected=E.lane(part.r,1,along,dir*old.width*.25);
+  // A v5 street may have been split again by the later junction redesign.
+  const change=E.junctionChanges.get(part.r.id);
+  const oldU=change?(u-part.start)/(part.end-part.start)*change.old.len:along;
+  const section=change?.pieces.find(p=>oldU<=p.end+1e-6)||change?.pieces.at(-1);
+  const finalRoad=section?.r||part.r,finalU=section?(oldU-section.start)/(section.end-section.start)*finalRoad.len:along;
+  const original=JSON.stringify(saved),result=E.migrateRoadGeometry(saved,4),expected=E.lane(finalRoad,1,finalU,dir*old.width*.25);
   assert.ok(distance(result,expected)<.01,'migrated road pose '+old.id);
-  assert.ok(Math.abs(E.ang(result.a-part.r.a-(dir===1?0:Math.PI)))<1e-6);
+  assert.ok(Math.abs(E.ang(result.a-finalRoad.a-(dir===1?0:Math.PI)))<1e-6);
   assert.deepEqual([result.fuel,result.dist,result.bank],[24,15200,275]);
-  assert.equal(result.mission.target.road,part.r.id);assert.ok(Math.abs(result.mission.target.u-along)<.01);
-  assert.equal(result.nearTraffic[0][0],'v4-car');assert.equal(result.nearTraffic[0][2],part.r.id);
+  assert.equal(result.mission.target.road,finalRoad.id);assert.ok(Math.abs(result.mission.target.u-finalU)<.01);
+  assert.equal(result.nearTraffic[0][0],'v4-car');assert.equal(result.nearTraffic[0][2],finalRoad.id);
   assert.equal(JSON.stringify(saved),original,'migration must not mutate the stored checkpoint');migrations++;
  }
 }

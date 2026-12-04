@@ -34,3 +34,21 @@ for(const model of ['jelcz','warszawa','polonez']){
  assert.ok(E.roads[n.road].feature.roundabout,model+' enters the roundabout after the stopped car clears');
 }
 console.log('PASS Zielone Wzgórza, three recorded models stop and resume at the east arm');
+
+// Recreate the closing speed at a seam on the southern approach from Jasny Brzeg.
+const regional=E.roads[337],continuation=E.followingContinuation(regional,1);
+for(const corridor of [true,false]){
+ const g=E.fresh(),offset=corridor?0:regional.width*.25;
+ Object.assign(g,E.lane(continuation.r,continuation.dir,corridor?10:85),{a:continuation.a,v:0,worldT:100,emergencyNext:1e12});
+ const n={id:'rescue-seam-test',kind:'emergency',road:regional.id,dir:1,d:regional.len-.15,v:23,lateral:offset,wait:0};
+ let crossed=false;
+ for(let tick=0;tick<550;tick++){
+  g.traffic=[n];E.advanceWorld(g,.025,false);
+  if(!crossed&&n.road!==regional.id){
+   assert.ok(Math.abs(n.lateral-offset)<.1,'no lane jump at road seam');crossed=true;
+  }
+  assert.ok(!E.playerContact(g,E.npcPoint(n),E.npcHeading(n),E.actorLength(n),E.actorWidth(n)),'emergency vehicle clears the stopped car');
+ }
+ assert.ok(crossed);
+}
+console.log('PASS Jasny Brzeg emergency approach, corridor and ordinary lane');

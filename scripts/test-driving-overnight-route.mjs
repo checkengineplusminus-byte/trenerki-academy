@@ -102,6 +102,25 @@ function installDriver({previous,itinerary}){
    if(Math.hypot(n.x-g.x,n.y-g.y)<120)models.add(n.model||n.kind);
    return {n,pos:n,along:(local.t-p.t)*dir,side:local.side*dir,alignment:Math.cos(n.a-here.a)};
   });
+  const detour=E.drivableLocation(g);
+  if(detour?.detour&&detour.dir===dir&&g.roadSupport.path.length-detour.pathD>2){
+   const path=g.roadSupport.path;
+   const aim=E.travelPose(path,detour.pathD+4);
+   const angle=E.ang(Math.atan2(aim.y-g.y,aim.x-g.x)-g.a);
+   let safeSpeed=3;
+   for(let d=.5;d<=12;d+=.75){
+    const pos=E.travelPose(path,detour.pathD+d);
+    const occupied=actors.some(({n})=>{
+     if(Math.hypot(n.x-g.x,n.y-g.y)>25)return false;
+     if((n.x-g.x)*Math.cos(g.a)+(n.y-g.y)*Math.sin(g.a)<0)return false;
+     return E.npcContact({...pos,length:E.playerLength(g)+.25,width:E.vehicle(g.index).width+.15},n);
+    });
+    if(occupied){safeSpeed=Math.min(safeSpeed,Math.sqrt(4*Math.max(0,d-1)));break;}
+   }
+   key('ArrowDown',false);key('ArrowLeft',angle<-.025);key('ArrowRight',angle>.025);
+   key('KeyB',g.v>safeSpeed+.12);key('ArrowUp',safeSpeed>.15&&g.v<safeSpeed-.08);
+   return;
+  }
   const nearby=actors.filter(o=>Math.abs(o.along)<50&&Math.abs(o.side-p.side*dir)<8).map(o=>({
    actor:o.n.id,kind:o.n.model||o.n.kind,front:Math.round(o.along*10)/10,side:Math.round((o.side-p.side*dir)*10)/10,
    kmh:Math.round((o.n.v||0)*3.6),alignment:Math.round(o.alignment*100)/100
@@ -163,10 +182,10 @@ function installDriver({previous,itinerary}){
   }
   // Hold behind a rider whenever the current car body has too little lateral clearance.
   for(const o of ahead){
-   if(o.n.kind!=="cycle"||o.alignment<.65||o.along< -4||o.along>60)continue;
+   if(o.n.kind!=="cycle"||o.alignment<.65||o.along< -6||o.along>60)continue;
    const gap=Math.abs(o.side-p.side*dir)-(E.vehicle(g.index).width+o.n.width)/2;
-   if(gap<1.65){
-    if(o.along<=8)speed=Math.min(speed,Math.max(0,o.n.v-.8));
+   if(gap<1.8){
+    if(o.along<=Math.max(14,2*g.v))speed=Math.min(speed,Math.max(0,o.n.v-.8));
     else slowBefore(o.along-E.playerLength(g)/2-o.n.length/2,o.n.v,true);
    }
   }
@@ -220,7 +239,7 @@ function installDriver({previous,itinerary}){
    const dt=nearRing||g.off||g.turnAssist||road.len<80 ? .05 : .2;
    clock+=dt*1000;window.surveyFrame(clock);
    const newest=g.events.at(-1);
-   if(newest&&newest!==lastEvent&&newest.roadPenalty){faults.push({message:newest.msg,metres:g.dist,x:g.x,y:g.y,heading:g.a,road:road.id,leg});}
+   if(newest&&newest!==lastEvent&&newest.roadPenalty){faults.push({message:newest.msg,metres:g.dist,x:g.x,y:g.y,heading:g.a,road:road.id,leg,approach:approachHistory.slice(-3)});}
    const travelled=g.dist-lastOdometer;lastOdometer=g.dist;
    stationary=travelled<.01?stationary+dt:0;offRoad=g.off?offRoad+dt:0;
    biggestStep=Math.max(biggestStep,travelled);
