@@ -4775,8 +4775,24 @@ function worldEngine(options={}){
     }return;
    }
    const current=recoveryTruckPose(scene),road=roads[current.road??scene.plan.road];
-   const speed=road.feature.parking?4:road.urban?9:16;
-   scene.departed=Math.min(path.length,scene.departed+dt*(scene.departed<24?5:speed));
+   let speed=scene.departed<24?5:road.feature.parking?4:road.urban?9:16;
+   if(scene.departed>=24){
+    // A loaded truck shares the carriageway with slower traffic. Reserve a
+    // bumper gap before the physical overlap check, including angled bodies.
+    const c=Math.cos(current.a),s=Math.sin(current.a);
+    for(const body of others){
+     const dx=body.x-current.x,dy=body.y-current.y,front=dx*c+dy*s;
+     if(front<=0||front>60)continue;
+     const along=Math.cos(body.a-current.a),across=Math.abs(Math.sin(body.a-current.a));
+     if(along<.65)continue;
+     const lateral=Math.abs(-dx*s+dy*c);
+     if(lateral>1.2+(body.width*along+body.length*across)/2+.55)continue;
+     const gap=front-4-(body.length*along+body.width*across)/2;
+     speed=Math.min(speed,Math.max(0,(gap-2.5)*.75));
+    }
+   }
+   if(speed<.025){scene.waiting=true;return;}
+   scene.departed=Math.min(path.length,scene.departed+dt*speed);
   }
   const truck=recoveryTruckPose(scene,next),wreck=recoveryWreckPose(scene,next);
   const origin=scene.elapsed<14?recoveryBody(scene,scene.wreck):null;

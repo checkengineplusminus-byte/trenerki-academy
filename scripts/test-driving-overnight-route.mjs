@@ -114,11 +114,16 @@ function installDriver({previous,itinerary}){
    const path=g.roadSupport.path;
    const aim=E.travelPose(path,detour.pathD+4);
    const angle=E.ang(Math.atan2(aim.y-g.y,aim.x-g.x)-g.a);
-   let safeSpeed=3;
+   let safeSpeed=g.handoverContacts?.length?1:3;
    for(let d=.5;d<=12;d+=.75){
     const pos=E.travelPose(path,detour.pathD+d);
     const occupied=actors.some(({n})=>{
-     if(Math.hypot(n.x-g.x,n.y-g.y)>25)return false;
+     const distance=Math.hypot(n.x-g.x,n.y-g.y);
+     if(distance>25)return false;
+     // After a rear impact, the car can creep forward to separate the bodies.
+     if(g.handoverContacts?.includes(n.id)&&n.v===0&&
+        (n.x-g.x)*Math.cos(g.a)+(n.y-g.y)*Math.sin(g.a)<0&&
+        Math.hypot(n.x-pos.x,n.y-pos.y)>distance)return false;
      if((n.x-g.x)*Math.cos(g.a)+(n.y-g.y)*Math.sin(g.a)<-(E.playerLength(g)+n.length)/2-1)return false;
      return E.npcContact({...pos,length:E.playerLength(g)+.25,width:E.vehicle(g.index).width+(n.kind==="cycle"?2.5:.3)},n);
     });
@@ -175,6 +180,11 @@ function installDriver({previous,itinerary}){
   const aim=E.ringPose(targetRoad.r,targetAt)||(passing||offset>road.width*.25+.01?E.lane(targetRoad.r,targetRoad.dir,targetAt,offset):E.workLane(targetRoad.r,targetRoad.dir,targetAt));
   const steer=E.ang(Math.atan2(aim.y-g.y,aim.x-g.x)-g.a);
   let speed=Math.min(circle?3.4:passing?9:22,E.drivingLimit({r:road,dir,u:p.u},g.index)/3.6-.8);
+  if(g.roadSupport?.phase==='open'){
+   // At the taper the ordinary lane overlaps the signed 20 km/h detour again.
+   const look=E.orientedPoint(g.x,g.y,g.a,Math.max(8,g.v*1.8));
+   if(detour?.detour||E.roadSupportLocation(g,look.x,look.y))speed=Math.min(speed,20/3.6-.8);
+  }
   if(Math.abs(steer)>.45)speed=Math.min(speed,3.2);
   function slowBefore(distance,leaderSpeed,heavy=false){
    const buffer=(heavy?6:4)+Math.max(0,g.v)*(heavy?2:1.35);
@@ -212,7 +222,12 @@ function installDriver({previous,itinerary}){
    if(Math.min(side,future)<16&&Math.max(side,future)>-16)slowBefore(forward-4,0);
   }
   if(left>5&&left<85&&E.rule(road,dir)==='light'&&E.light(here.to,g.worldT,road)!=='green')slowBefore(left-4,0);
-  if(left>0&&left<33&&here.to.type&&g.passWarning?.startsWith('Nie wjeżdżaj na skrzyżowanie'))slowBefore(left-E.approachStopDistance(road,dir),0);
+  if(left>0&&left<33&&here.to.type){
+   const toLine=left-E.approachStopDistance(road,dir);
+   const warning=g.passWarning||'';
+   const giveWay=warning.startsWith('Nie wjeżdżaj na skrzyżowanie')||warning.startsWith('Ustąp pojazd')||warning.startsWith('Skrzyżowanie: pojazd nadjeżdża z prawej');
+   if(toLine>=0&&giveWay)slowBefore(toLine,0);
+  }
   for(const o of actors){
    // The driver must already be clear of a cyclist before accelerating into a pass.
    // Use the actual and intended lateral positions, not just the target lane.

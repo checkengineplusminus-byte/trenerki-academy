@@ -68,3 +68,22 @@ for(const obstruction of ['beside','in front','angled']){
  else assert.equal(rider.d,start,'cyclist waits at an obstructed passage');
 }
 console.log('PASS Kalinów cyclist clears a stopped parallel car and waits behind an obstruction');
+
+// Kwiatowa, Borki: the player's stopped car occupies the pull from the nose
+// of a rigid Jelcz. A straight pickup from the other end remains clear.
+{
+ const g=E.fresh();
+ Object.assign(g,{x:87403.381875,y:75597.3,a:Math.PI,v:0,worldT:100,traffic:[],npcRecovery:[]});
+ const wreck={id:'borki-jelcz',kind:'car',model:'jelcz',road:2160,dir:-1,
+  x:87401.931737,y:75601.824019,a:-1.567588,length:7.55,width:2.5};
+ const scene=E.createRecovery(g,wreck);
+ g.npcRecovery.push(scene);
+ assert.ok(scene.plan?.flip,'clear rear pickup for a rigid vehicle');
+ for(let i=0;i<800;i++){
+  g.worldT+=.05;E.recoveryTick(g,scene,.05);
+  const truck=E.recoveryTruckPose(scene);
+  assert.ok(!E.playerContact(g,truck,truck.a,8,2.4),'recovery truck clears stopped player');
+ }
+ assert.ok(scene.wreck.loaded&&scene.departed>30,'Jelcz leaves the intersection on the tow truck');
+ console.log('PASS Borki, rigid Jelcz lifted at the accessible end of the wreck');
+}
