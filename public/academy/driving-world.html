@@ -1007,6 +1007,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=E.renderPixelRatio(w,h,devicePixelRatio||1,quality);const W=Math.round(w*dpr),H=Math.round(h*dpr);if(canvas.width!==W)canvas.width=W;if(canvas.height!==H)canvas.height=H;}
  if(typeof ResizeObserver==="function")new ResizeObserver(resize).observe(canvas);else window.addEventListener("resize",resize);resize();
  $("repair").onclick=()=>{if(E.repairWheels(g)){hud();save();}};
+ // Small continuously sampled ground buffer, shared across frames of the
+ // left mirror only. The actual roads, curbs and actors are drawn above it.
+ const leftMirrorGround=document.createElement("canvas"),leftMirrorGroundCache=new Map();
+ leftMirrorGround.width=28;leftMirrorGround.height=14;
  function drawMirrors(pose,actors){
   const selected=E.vehicle(g.index);
   if(selected.trailer){const bodies=E.combinationBodies(pose,selected,g.trailerState),tail=bodies[1];pose=bodies[0];actors=[...actors,{n:{kind:"trailer",length:tail.length,width:tail.width,color:"#a5bbc9"},p:tail}];}
@@ -1039,6 +1043,20 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const c=glass.getContext("2d"),view=E.sideMirror(pose,side,selected.width,width,height),horizon=height*.31;
    c.fillStyle=sunlight.night?"#1c2b36":"#b3c8cf";c.fillRect(0,0,width,height);
    const land=E.landAt(view.origin.x,view.origin.y);c.fillStyle=shade(palettes[land]||palettes.town,ambient);c.fillRect(0,horizon,width,height-horizon);
+   if(side<0){
+    const ground=leftMirrorGround.getContext("2d",{alpha:false}),gw=leftMirrorGround.width,gh=leftMirrorGround.height,colors=new Map();
+    for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){
+     const p=view.groundAt((i+.5)*width/gw,horizon+(j+.5)*(height-horizon)/gh,reach);
+     const x=Math.round(p.x/2)*2,y=Math.round(p.y/2)*2,key=x+":"+y;
+     let color=leftMirrorGroundCache.get(key);
+     if(!color){const kind=E.landAt(x,y);color=kind==="field"?E.cropAt(x,y).color:(palettes[kind]||palettes.town);
+      if(leftMirrorGroundCache.size>=4096)leftMirrorGroundCache.delete(leftMirrorGroundCache.keys().next().value);
+      leftMirrorGroundCache.set(key,color);}
+     if(!colors.has(color))colors.set(color,shade(color,ambient));
+     ground.fillStyle=colors.get(color);ground.fillRect(i,j,1,1);
+    }
+    c.save();c.imageSmoothingEnabled=true;c.drawImage(leftMirrorGround,0,horizon,width,height-horizon);c.restore();
+   }
    function polygon(points,color){const pp=view.polygon(points);if(pp.length<3)return;c.fillStyle=color;c.beginPath();for(const [i,p] of pp.entries()){if(i)c.lineTo(...p);else c.moveTo(...p);}c.closePath();c.fill();}
    function strip(a,b,wide,color){const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<.001)return;const nx=-dy*wide/(2*len),ny=dx*wide/(2*len);polygon([[a.x+nx,a.y+ny],[b.x+nx,b.y+ny],[b.x-nx,b.y-ny],[a.x-nx,a.y-ny]],color);}
    function ribbon(r,lo,hi,offset,wide,color){if(hi<=lo)return;strip(E.lane(r,1,lo,offset),E.lane(r,1,hi,offset),wide,color);}
@@ -1052,7 +1070,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    // Actual terrain and plants, with the same cached tile population as the main scene.
    for(const tile of landscape){const {x,y,land:kind,trees,shrubs,free}=tile,color=kind==="field"?E.cropAt(x+12,y+12).color:palettes[kind];
-    if(kind!==land&&color)polygon([[x,y],[x+25,y],[x+25,y+25],[x,y+25]],shade(color,ambient));
+    if(side>0&&kind!==land&&color)polygon([[x,y],[x+25,y],[x+25,y+25],[x,y+25]],shade(color,ambient));
     for(const [px,py,r] of (kind==="forest"?trees.slice(0,5):kind==="town"&&free&&(Math.floor(x/25)*17+Math.floor(y/25)*11)%5===0?[[x+10,y+10,3.7]]:kind==="meadow"&&free&&(Math.floor(x/25)+Math.floor(y/25))%4===0?[[x+7,y+8,3]]:[]))queue(px,py,()=>tree(px,py,r,kind==="forest"),r);
    }
    // Road surface, junctions, genuine roadside profiles, curb edges and paving joints.
