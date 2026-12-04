@@ -134,7 +134,7 @@ function installDriver({previous,itinerary}){
    return;
   }
   const forward=(g.x-road.A.x)*road.dx*dir+(g.y-road.A.y)*road.dy*dir;
-  const sceneAhead=actors.some(o=>String(o.n.id).startsWith('recovery-truck-')&&o.along>=0&&o.along<23);
+  const sceneAhead=!road.feature.roundabout&&actors.some(o=>String(o.n.id).startsWith('recovery-truck-')&&o.along>=0&&o.along<23&&Math.abs(o.side-p.side*dir)<(o.n.width+E.vehicle(g.index).width)/2+1.5);
   const behindClear=actors.every(o=>o.along>=0||o.along< -19||Math.abs(o.side-p.side*dir)>2.8);
   const alreadyRetreated=lastRetreat&&Math.hypot(g.x-lastRetreat.x,g.y-lastRetreat.y)<32;
   if(!retreat&&!alreadyRetreated&&stationary>3&&sceneAhead&&behindClear){
@@ -237,14 +237,32 @@ function installDriver({previous,itinerary}){
    if(Math.min(side,future)<16&&Math.max(side,future)>-16)slowBefore(forward-4,0);
   }
   if(left>5&&left<85&&E.rule(road,dir)==='light'&&E.light(here.to,g.worldT,road)!=='green')slowBefore(left-4,0);
-  if(left>0&&left<33&&here.to.type){
+  if(left>0&&left<33&&here.to.type&&!road.feature.roundabout){
    const toLine=left-E.approachStopDistance(road,dir);
    const warning=g.passWarning||'';
    const giveWay=warning.startsWith('Nie wjeżdżaj na skrzyżowanie')||warning.startsWith('Ustąp pojazd')||warning.startsWith('Skrzyżowanie: pojazd nadjeżdża z prawej');
    const queued=next&&E.exitQueueBlocked(next,vehicles,'player',E.playerLength(g),E.vehicle(g.index).width,0);
    if(toLine>=0&&(giveWay||queued))slowBefore(toLine,0);
   }
+  // A stopped vehicle at a feeder may project onto the straight chord of the
+  // ring. Check the swept curve up to the next exit before treating it as a leader.
+  const ringSweep=[];
+  const origin=road.feature.roundabout&&E.ringPose(road,at);
+  if(origin){
+   for(let d=0;d<=16;d++){
+    let along=at+d,segment=here,i=leg;
+    while(along>segment.r.len&&i+1<itinerary.length){
+     along-=segment.r.len;const l=itinerary[++i];segment=E.direct(E.roads[l.road],l.dir);
+    }
+    const pos=E.ringPose(segment.r,along)||{...E.lane(segment.r,segment.dir,along),a:segment.a};
+    const residual=Math.max(0,1-d/8);
+    ringSweep.push({x:pos.x+(g.x-origin.x)*residual,y:pos.y+(g.y-origin.y)*residual,
+     a:pos.a+E.ang(g.a-origin.a)*residual,length:E.playerLength(g)+.7,width:E.vehicle(g.index).width+.7});
+   }
+  }
   for(const o of actors){
+   if(ringSweep.length&&o.n.v<.15&&Number.isInteger(o.n.road)&&!E.roads[o.n.road]?.feature.roundabout&&
+      ringSweep.every(body=>!E.npcContact(body,{...o.n,width:(o.n.width||1.8)+(o.n.kind==='cycle'?2.6:.4)})))continue;
    // The driver must already be clear of a cyclist before accelerating into a pass.
    // Use the actual and intended lateral positions, not just the target lane.
    if(o.along>0&&o.along<115&&o.alignment>-.30){
