@@ -113,6 +113,7 @@ async function review(width) {
       const lessonGallery=galleries.get(lesson.lesson_no);
       if(lessonGallery){
         const gallery=page.getByTestId('lesson-photographs');
+        await gallery.scrollIntoViewIfNeeded();
         for(const [photoIndex,p] of lessonGallery.photos.entries()){
           const img=gallery.getByTestId('lesson-photograph-image');
           await img.waitFor();
