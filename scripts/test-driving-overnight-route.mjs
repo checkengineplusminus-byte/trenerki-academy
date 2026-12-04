@@ -124,6 +124,11 @@ function installDriver({previous,itinerary}){
      if(g.handoverContacts?.includes(n.id)&&n.v===0&&
         (n.x-g.x)*Math.cos(g.a)+(n.y-g.y)*Math.sin(g.a)<0&&
         Math.hypot(n.x-pos.x,n.y-pos.y)>distance)return false;
+     // A stationary rider beside the rear bumper can already be inside the
+     // clearance margin. Move away only while the real bodies stay separate.
+     if(n.kind==='cycle'&&n.v<.05&&(n.x-g.x)*Math.cos(g.a)+(n.y-g.y)*Math.sin(g.a)<0&&
+        Math.hypot(n.x-pos.x,n.y-pos.y)>distance&&
+        !E.npcContact({...pos,length:E.playerLength(g)+.25,width:E.vehicle(g.index).width+.3},n))return false;
      if((n.x-g.x)*Math.cos(g.a)+(n.y-g.y)*Math.sin(g.a)<-(E.playerLength(g)+n.length)/2-1)return false;
      return E.npcContact({...pos,length:E.playerLength(g)+.25,width:E.vehicle(g.index).width+(n.kind==="cycle"?2.5:.3)},n);
     });

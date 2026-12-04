@@ -483,6 +483,7 @@ function worldEngine(options={}){
    if(kind==="market"){b(94,19,82,42,7.5,tint,"#56726b","MARKET","store");b(47,23,34,32,4.8,"#e0c7a0","#8c624b","PIEKARNIA","store");}
    else if(kind==="mall"){b(43,18,136,83,11+town.id%3,tint,"#627987","GALERIA","mall");b(44,108,32,14,4.2,"#d9b67f","#7c7364","KAWIARNIA","store");}
    else if(kind==="church"){b(82,32,27,69,10.5,"#d2bca0","#985e4c","","gable");const clock=town.name==="Wierzbica";b(87,18,17,20,clock?23:19+town.id%3,clock?"#aa6048":"#d2bca0",clock?"#57897e":"#526866","KOŚCIÓŁ","spire");if(clock)site.buildings.at(-1).clockTower=true;
+    if(town.name==="Dębowy Las")Object.assign(site.buildings.at(-1),{oakFrame:true,wall:"#d5c7aa",roof:"#564e43"});
     if(town.name==="Nowe Łąki")Object.assign(site.buildings.at(-1),{roseWindow:true,wall:"#ac7560",roof:"#59716d"});
     if(town.name==="Kalinów")Object.assign(site.buildings.at(-1),{bellGallery:true,height:22,wall:"#8d684e",roof:"#54665f"});
     b(113,64,26,26,5.5,tint,"#9d6755","","gable");court(42,20,34,100,"garden");}
