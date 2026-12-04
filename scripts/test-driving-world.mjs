@@ -2993,3 +2993,22 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.deepEqual(E.npcPoint(restored.traffic[0]),E.npcPoint(n));
  const other=E.fresh();other.worldT=g.worldT+3600;E.restoreNearbyTraffic(other,save);assert.equal(other.traffic.length,0);
 }
+
+// The emergency warning must include the required action even when mobile CSS hides the coach.
+{
+ const original=E.emergencyApproach;
+ const alert=doc.getElementById("rescue-alert"),coach=doc.getElementById("coach");
+ try{
+  for(const [i,label] of ["POLICJA","KARETKA","STRAŻ POŻARNA"].entries()){
+   E.emergencyApproach=()=>({label,gap:80,highway:false});nextFrame(6700+i*200);
+   assert.equal(alert.hidden,false);assert.equal(coach.hidden,true);
+   assert.ok(alert.textContent.includes(label+" NA SYGNALE"));
+   assert.ok(alert.textContent.includes("Ustąp!")&&alert.textContent.includes("zjedź z drogi pojazdu uprzywilejowanego")&&alert.textContent.includes("zatrzymaj się"));
+  }
+  E.emergencyApproach=()=>({label:"KARETKA",gap:40,highway:true});nextFrame(7300);
+  assert.ok(alert.textContent.includes("korytarz życia")&&alert.textContent.includes("skrajny lewy pas w lewo, pozostałe w prawo"));
+  E.emergencyApproach=()=>null;nextFrame(7500);
+  assert.equal(alert.hidden,true);assert.equal(alert.textContent,"");assert.equal(coach.hidden,false);
+ }finally{E.emergencyApproach=original;}
+ console.log("PASS: visible emergency yielding instructions for every service, rescue corridor and alert dismissal");
+}
