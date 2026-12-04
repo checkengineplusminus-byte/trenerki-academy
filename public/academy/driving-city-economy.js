@@ -72,14 +72,15 @@ const CityEconomy=(function cityEconomyModule(){
   const projects=firms.map((f,i)=>newProject(i,f.id,byName[initialTargets[i]].id,stamp(now)));
   return {version:1,day:stamp(now),actors,households,treasury:7500000,shipments:[],projects,shortage:{},spent:0,tax:0,events:projects.map((p,i)=>({day:stamp(now),msg:"Zatwierdzono inwestycję: "+initialTargets[i]})),externalCash:0,player:blankPlayer()};
  }
- function restore(raw,now=Date.now()){
-  if(!raw||raw.version!==1||!Number.isInteger(raw.day)||raw.day>stamp(now)||!raw.actors||!Array.isArray(raw.households)||raw.households.length!==250)return seed(now);
-  if(!catalog.every(s=>raw.actors[s.id]&&Number.isFinite(raw.actors[s.id].cash)&&raw.actors[s.id].cash>=0&&raw.actors[s.id].stock&&Object.values(raw.actors[s.id].stock).every(n=>Number.isFinite(n)&&n>=0)))return seed(now);
-  if(!raw.households.every(h=>Number.isFinite(h.cash)&&h.cash>=0&&h.people===4&&raw.actors[h.job])||!Number.isFinite(raw.treasury)||raw.treasury<0||!Array.isArray(raw.shipments)||!Array.isArray(raw.projects))return seed(now);
-  if(!raw.shipments.every(s=>raw.actors[s.to]&&prices[s.good]&&Number.isFinite(s.qty)&&s.qty>0&&Number.isInteger(s.arrival))||!raw.projects.every(p=>firms.some(f=>f.id===p.firm)&&catalog.some(c=>c.id===p.type)&&Number.isInteger(p.id)&&p.id>=0&&Number.isInteger(p.progress)&&p.progress>=0&&p.progress<=projectDays(p)&&Number.isInteger(projectDays(p))&&projectDays(p)>=12&&projectDays(p)<=365&&Number.isFinite(p.escrow)&&p.escrow>=0))return seed(now);
-  if(Object.values(raw.actors).some(a=>!a||!Number.isFinite(a.cash)||a.cash<0||!a.stock||Object.values(a.stock).some(n=>!Number.isFinite(n)||n<0)))return seed(now);
+ function restore(raw,now=Date.now(),strict=false){
+  const invalid=()=>{if(strict)throw Error("Nieprawidłowy zapis miasta");return seed(now);};
+  if(!raw||raw.version!==1||!Number.isInteger(raw.day)||raw.day>stamp(now)+36500||!raw.actors||!Array.isArray(raw.households)||raw.households.length!==250)return invalid();
+  if(!catalog.every(s=>raw.actors[s.id]&&Number.isFinite(raw.actors[s.id].cash)&&raw.actors[s.id].cash>=0&&raw.actors[s.id].stock&&Object.values(raw.actors[s.id].stock).every(n=>Number.isFinite(n)&&n>=0)))return invalid();
+  if(!raw.households.every(h=>Number.isFinite(h.cash)&&h.cash>=0&&h.people===4&&raw.actors[h.job])||!Number.isFinite(raw.treasury)||raw.treasury<0||!Array.isArray(raw.shipments)||!Array.isArray(raw.projects))return invalid();
+  if(!raw.shipments.every(s=>raw.actors[s.to]&&prices[s.good]&&Number.isFinite(s.qty)&&s.qty>0&&Number.isInteger(s.arrival))||!raw.projects.every(p=>firms.some(f=>f.id===p.firm)&&catalog.some(c=>c.id===p.type)&&Number.isInteger(p.id)&&p.id>=0&&Number.isInteger(p.progress)&&p.progress>=0&&p.progress<=projectDays(p)&&Number.isInteger(projectDays(p))&&projectDays(p)>=12&&projectDays(p)<=365&&Number.isFinite(p.escrow)&&p.escrow>=0))return invalid();
+  if(Object.values(raw.actors).some(a=>!a||!Number.isFinite(a.cash)||a.cash<0||!a.stock||Object.values(a.stock).some(n=>!Number.isFinite(n)||n<0)))return invalid();
   for(const p of raw.projects)if(done(p)&&!raw.actors["project-"+p.id])raw.actors["project-"+p.id]={cash:0,stock:{},workers:0};
-  const p=raw.player;if(!p||typeof p.active!=="boolean"||p.job!==null&&!raw.actors[p.job]||p.home!==null&&!raw.actors[p.home]||p.started!==null&&(!Number.isFinite(p.started)||p.started>now)||!p.goods||Object.values(p.goods).some(n=>!Number.isFinite(n)||n<0))raw.player=blankPlayer();
+  const p=raw.player;if(!p||typeof p.active!=="boolean"||p.job!==null&&!raw.actors[p.job]||p.home!==null&&!raw.actors[p.home]||p.started!==null&&(!Number.isFinite(p.started)||p.started>now+36500*86400000)||!p.goods||Object.values(p.goods).some(n=>!Number.isFinite(n)||n<0))raw.player=blankPlayer();
   const homes=catalog.filter(c=>c.group==="housing");for(const [i,h] of raw.households.entries())if(!homes.some(c=>c.id===h.home))h.home=homes[i%homes.length].id;
   raw.events=Array.isArray(raw.events)?raw.events.slice(-25):[];raw.shortage=raw.shortage||{};return raw;
  }
@@ -189,9 +190,19 @@ const CityEconomy=(function cityEconomyModule(){
    return {id,name:first[(h.id*3+i*7)%first.length]+" "+last[h.id%last.length],age,household:h.id,home,job,activity,destination:activity==="praca"||activity==="szkoła"?job:activity==="zakupy"?market:home};}));
  }
  function summary(s){return {residents:s.households.reduce((n,h)=>n+h.people,0),facilities:catalog.length,contractors:firms.length,treasury:s.treasury,shipments:s.shipments.length,active:s.projects.filter(p=>!done(p)).length,completed:s.projects.filter(p=>done(p)).length,shortage:s.shortage,day:s.day,events:s.events.slice(-6)};}
+ const SAVE_KEY="trenerki-city-economy-v1",BACKUP_KEY=SAVE_KEY+"-backup";
  function install(E,storage=null,now=Date.now()){
-  let raw;try{raw=JSON.parse(storage?.getItem("trenerki-city-economy-v1")||"null");}catch{}
-  const state=restore(raw,now),placed=new Map();
+  const keys=[SAVE_KEY,BACKUP_KEY],expected=keys.map(k=>storage?.getItem(k)??null);
+  const candidates=expected.map(raw=>{if(raw===null)return null;try{const s=restore(JSON.parse(raw),now,true);if(s.saveRevision!==undefined&&(!Number.isSafeInteger(s.saveRevision)||s.saveRevision<0))return null;return s;}catch{return null;}}).filter(Boolean).sort((a,b)=>(b.saveRevision||0)-(a.saveRevision||0)||b.day-a.day);
+  if(!candidates.length&&expected.some(x=>x!==null))throw Error("Obie kopie zapisu miasta są uszkodzone. Zachowano dane bez nadpisywania.");
+  const state=candidates[0]||seed(now),placed=new Map();let revision=state.saveRevision||0,saveStatus=storage?"saved":"unavailable";
+  function canSave(){if(!storage){saveStatus="unavailable";return true;}try{if(keys.some((k,i)=>(storage.getItem(k)??null)!==expected[i])){saveStatus="conflict";return false;}return true;}catch{saveStatus="unavailable";return false;}}
+  function persist(){if(!storage||!canSave())return false;try{
+   const next=JSON.stringify({...state,saveRevision:revision+1});
+   storage.setItem(BACKUP_KEY,next);expected[1]=next;state.saveRevision=++revision;
+   try{storage.setItem(SAVE_KEY,next);expected[0]=next;saveStatus="saved";}catch{saveStatus="backup";}
+   return true;
+  }catch{saveStatus="unavailable";return false;}}
   for(const spec of catalog){const site=E.economyPlace(spec);if(site)placed.set(spec.id,site);}
   function sync(){
    let changed=false;
@@ -204,10 +215,9 @@ const CityEconomy=(function cityEconomyModule(){
    return changed;
   }
   advance(state,now);sync();
-  function persist(){try{storage?.setItem("trenerki-city-economy-v1",JSON.stringify(state));}catch{}}
   persist();
   function nearby(x,y){let best=null,d=100;for(const [id,site] of placed){if(!state.actors[id])continue;const gap=Math.hypot(site.targetX-x,site.targetY-y);if(gap<d){best={id,site,actor:state.actors[id],spec:actorSpecs(state).find(c=>c.id===id)};d=gap;}}return best;}
-  return {state,placed,nearby,residents:(now)=>residents(state,now),summary:()=>({...summary(state),placed:catalog.filter(s=>placed.has(s.id)).length}),action(action,id,good,now){const result=playerAction(state,action,id,good,now);persist();return result;},update(t=Date.now()){const days=advance(state,t);const changed=sync();if(days||changed)persist();return changed;}};
+  return {state,placed,nearby,residents:(now)=>residents(state,now),saveStatus:()=>saveStatus,summary:()=>({...summary(state),placed:catalog.filter(s=>placed.has(s.id)).length}),action(action,id,good,now){if(!canSave())return "Zapis niedostępny lub nowszy w innej karcie. Odśwież stronę.";const result=playerAction(state,action,id,good,now);persist();return result;},update(t=Date.now()){if(!canSave())return false;const days=advance(state,t);const changed=sync();if(days||changed)persist();return changed;}};
  }
  return {catalog,categories,firms,prices,production,seed,restore,advance,daily,summary,install,actorSpecs,playerAction,retailPrice,stages,assortment,sellNames,residents,done,projectDays};
 })();

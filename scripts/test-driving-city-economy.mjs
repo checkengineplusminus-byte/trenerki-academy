@@ -23,3 +23,15 @@ for(const spec of City.catalog){const site=city.placed.get(spec.id);assert.ok(si
 const first=city.placed.get(City.catalog[0].id);
 const same=City.install(E,storage,now);assert.equal(same.placed.get(City.catalog[0].id),first,'idempotent map placement');
 console.log('PASS '+City.catalog.length+' unique parcels, five contractors, conserved cash, nonnegative inventory and GPS targets');
+
+const KEY='trenerki-city-economy-v1',BACKUP=KEY+'-backup',journal=new Map(),disk={getItem:k=>journal.get(k)??null,setItem:(k,v)=>journal.set(k,v)};
+let live=City.install(E,disk,now);
+const geometry=s=>[...s.placed].map(([id,p])=>[id,p.x,p.y,p.w,p.h,p.economyRoad,p.economyU]);
+const initialGeometry=geometry(live);
+live.action("enable",null,null,now);
+for(let day=1;day<=30;day++){const at=now+day*DAY;live.update(at);const expected=JSON.parse(JSON.stringify(live.state)),savedGeometry=geometry(live);const next=City.install(E,disk,at);assert.deepEqual(geometry(next),savedGeometry);assert.deepEqual({...next.state,saveRevision:expected.saveRevision},expected);assert.equal(next.state.player.active,true);assert.equal(next.summary().placed,313);live=next;}
+assert.deepEqual(geometry(live).slice(0,initialGeometry.length),initialGeometry);
+const old=live,newer=City.install(E,disk,now+30*DAY),beforeConflict=journal.get(KEY);old.action("enable",null,null,now+30*DAY);assert.equal(old.saveStatus(),"conflict");assert.equal(journal.get(KEY),beforeConflict);
+const good=JSON.parse(journal.get(KEY));journal.set(KEY,"{broken");const recovered=City.install(E,disk,now+30*DAY);assert.equal(recovered.state.day,good.day);assert.equal(recovered.state.player.active,true);assert.deepEqual(recovered.state.projects,good.projects);assert.equal(JSON.parse(journal.get(KEY)).saveRevision,JSON.parse(journal.get(BACKUP)).saveRevision);
+journal.set(KEY,"bad");journal.set(BACKUP,"bad");assert.throws(()=>City.install(E,disk,now+30*DAY));assert.equal(journal.get(KEY),"bad");assert.equal(journal.get(BACKUP),"bad");
+console.log('PASS 30 reloads, same locations, financial state, stale tab and damaged save protection');
