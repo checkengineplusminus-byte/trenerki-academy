@@ -1,0 +1,23 @@
+name: Driving city economy checks
+on:
+  pull_request:
+    paths:
+      - 'public/academy/driving-city-economy.js'
+      - 'public/academy/driving-world*'
+      - 'scripts/test-driving-city-economy.mjs'
+      - '.github/workflows/driving-city-economy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  economy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check public/academy/driving-city-economy.js && node --check public/academy/driving-world-engine.js
+      - run: node scripts/test-driving-city-economy.mjs
+      - run: node scripts/test-driving-living-city.mjs
