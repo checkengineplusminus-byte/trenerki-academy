@@ -6886,7 +6886,9 @@ function worldEngine(options={}){
     if(around(homeBuildingCells,p.x,p.y,rad+10).some(b=>x<b.x+b.w+5&&x+w>b.x-5&&y<b.y+b.h+5&&y+h>b.y-5))continue;
     if(homeAccessNear(p.x,p.y,rad+8).length||footpathsNear(p.x,p.y,rad+8).length||cycleSegmentsNear(p.x,p.y,rad+8).length)continue;
     const at=lane(r,1,u,0),s=newSite("economy",spec.name,spec.name,"•",colors[0],x,y,w,h,[at.x,at.y],{economyKey:spec.id,economyGroup:spec.group,economyRoad:r.id,economyU:u,economyHeight:broad?10:7});
-    building(s,x+4,y+4,w-8,h-8,s.economyHeight,colors[0],colors[1],spec.name,broad?"flat":"store");
+    const name=spec.name,shape=/Kościół|Kaplica/.test(name)?"spire":/Blok|Apartament|Kamienica|Hotel|Akademik|Wieża/.test(name)?"apartments":spec.group==="housing"?"gable":/Magazyn|Terminal|Fabryka|Huta|Cementownia|Betoniarnia|Tartak/.test(name)?"warehouse":/Centrum handlowe|Hipermarket|Szpital|Lotnisko/.test(name)?"mall":spec.group==="retail"||spec.group==="food"?"store":broad?"flat":"gable";
+    s.economyHeight=shape==="apartments"?14:shape==="spire"?18:broad?10:7;
+    building(s,x+4,y+4,w-8,h-8,s.economyHeight,colors[0],colors[1],spec.name,shape);
     indexItem(urbanSiteCells,s,boundsKeys(s.x,s.y,s.x+s.w,s.y+s.h,CELL));
     for(const b of s.buildings)indexItem(homeBuildingCells,b,boundsKeys(b.x-5,b.y-5,b.x+b.w+5,b.y+b.h+5,CELL));
     return s;
