@@ -7,9 +7,10 @@ const total=money(s);
 assert.equal(City.firms.length,5);assert.equal(s.projects.length,5);assert.ok(City.catalog.length>=250);
 assert.equal(new Set(City.catalog.map(c=>c.id)).size,City.catalog.length);
 assert.equal(City.advance(s,now+30*DAY,30),30);assert.equal(money(s),total);
-assert.ok(s.projects.filter(p=>p.progress===12).length>=5);assert.ok(City.actorSpecs(s).length>City.catalog.length);assert.ok(s.shipments.length>0);assert.ok(s.households.every(h=>h.cash>=0));
+assert.ok(s.projects.every(p=>p.duration>=30));assert.equal(City.residents(s,now).length,1000);assert.equal(new Set(City.residents(s,now).map(p=>p.id)).size,1000);assert.equal(Object.keys(City.production).length,70);assert.equal(Object.keys(City.prices).length,63);assert.ok(s.shipments.length>0);assert.ok(s.households.every(h=>h.cash>=0));
 for(const a of Object.values(s.actors)){assert.ok(a.cash>=0);assert.ok(Object.values(a.stock).every(n=>n>=0));}
 assert.deepEqual(City.restore(JSON.parse(JSON.stringify(s)),now+30*DAY),s);
+assert.equal(City.advance(s,now+365*DAY,335),335);assert.equal(money(s),total);assert.ok(s.projects.slice(0,5).every(City.done));assert.ok(City.actorSpecs(s).length>City.catalog.length);for(const a of Object.values(s.actors)){assert.ok(a.cash>=0);assert.ok(Object.values(a.stock).every(n=>n>=0));}
 const p=City.seed(now),beforePlayer=money(p),shop=City.catalog.find(c=>c.name==="Supermarket").id;
 City.playerAction(p,"enable",null,null,now);City.playerAction(p,"job",shop,null,now);City.playerAction(p,"start",shop,null,now);City.playerAction(p,"finish",shop,null,now+8*3600000);City.playerAction(p,"buy",shop,"bread",now+8*3600000);
 assert.equal(p.player.goods.bread,1);assert.equal(p.player.started,null);assert.equal(money(p),beforePlayer);
