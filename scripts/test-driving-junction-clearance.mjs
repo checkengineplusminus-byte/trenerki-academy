@@ -17,3 +17,20 @@ for(const road of [396,4305])for(const model of ['tanker','star','jelcz','refuse
  assert.notEqual(n.road,r.id,'traffic resumes once the junction is clear');cases++;
 }
 console.log('PASS Lipowa physical junction clearance: '+cases+' vehicle approaches, stopped clearances and resumptions');
+
+// The east arm of the Zielone Wzgórza roundabout, at the queue recorded at 623 m.
+const dolinna=E.roads[112];
+for(const model of ['jelcz','warszawa','polonez']){
+ const g=E.fresh();
+ Object.assign(g,{x:39312.84074844132,y:50002.212245554445,a:.8549921747444786,v:0,worldT:100,emergencyNext:1e12});
+ const n={id:'east-arm-test',kind:'car',model,road:dolinna.id,dir:-1,d:dolinna.len-22,v:4.5,lateral:dolinna.width*.25};
+ for(let tick=0;tick<280;tick++){
+  g.traffic=[n];E.advanceWorld(g,.025,false);
+  assert.equal(E.playerContact(g,E.npcPoint(n),E.npcHeading(n),E.actorLength(n),E.actorWidth(n)),false,model+' clips the parked car while rotating');
+ }
+ assert.equal(n.v,0,model+' stops before its rear corner reaches the driver');
+ Object.assign(g,E.lane(dolinna,1,40),{a:dolinna.a});
+ for(let tick=0;tick<480&&n.road===dolinna.id;tick++){g.traffic=[n];E.advanceWorld(g,.025,false);}
+ assert.ok(E.roads[n.road].feature.roundabout,model+' enters the roundabout after the stopped car clears');
+}
+console.log('PASS Zielone Wzgórza, three recorded models stop and resume at the east arm');
