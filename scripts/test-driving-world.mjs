@@ -2595,7 +2595,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   assert.equal(a.lobes.length,5);assert.ok(a.height>=12&&a.height<=28);
  }
  assert.equal(types.size,2);assert.ok(heights.size>15&&tones.size===4);
- assert.ok(html.includes("E.vehicleSilhouette(len,width,tall)")&&html.includes("function bush(")&&html.includes("E.vegetationVariant"));
+ assert.ok(html.includes("E.vehicleSilhouette(len,width,tall,design)")&&html.includes("function bush(")&&html.includes("E.vegetationVariant"));
  console.log("PASS: rounded vehicle render bounds and stable varied natural tree and shrub silhouettes.");
 }
 

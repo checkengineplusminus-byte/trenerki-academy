@@ -8,6 +8,7 @@ on:
       - 'scripts/test-driving-pinch-browser.mjs'
       - 'scripts/test-driving-shared-vehicle-models.mjs'
       - 'scripts/test-driving-world.mjs'
+      - 'scripts/test-driving-vehicle-gallery.mjs'
       - '.github/workflows/driving-city-economy.yml'
   workflow_dispatch:
 permissions:
@@ -34,3 +35,14 @@ jobs:
           node scripts/test-driving-city-economy-browser.mjs
           node scripts/test-driving-garage-browser.mjs
           node scripts/test-driving-pinch-browser.mjs
+          node scripts/test-driving-vehicle-gallery.mjs
+      - name: Save visual evidence from actual browser
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: driving-vehicle-visual-review
+          path: |
+            /tmp/academy-dealer-*.png
+            /tmp/vehicle-gallery-*.png
+          if-no-files-found: warn
+          retention-days: 7

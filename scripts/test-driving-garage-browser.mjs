@@ -15,6 +15,7 @@ try{
   await page.route('**/academy/garage-test',route=>route.fulfill({contentType:'text/html',body:pageSource}));
   const open=async()=>{await page.goto(base+'/academy/garage-test');await page.locator('#road-quiz-0').click();await page.locator('#dealer-tab').waitFor({state:'visible'});};
   await open();const balance=async()=>parseInt(await page.locator('#garage-balance').innerText(),10),before=await balance();
+  await page.screenshot({path:'/tmp/academy-dealer-cars-'+width+'.png'});
   assert.equal(await page.locator('#garage-list .garage-row').count(),5);
   assert.equal(await page.locator('.garage-preview[data-renderer="shared-world-mesh"]').count(),5);
   const previews=await page.locator('.garage-preview').evaluateAll(canvases=>canvases.map(c=>({model:c.dataset.model,colors:new Set(Array.from(c.getContext('2d').getImageData(0,0,c.width,c.height).data).filter((_,i)=>i%16===0)).size})));assert.equal(new Set(previews.map(p=>p.model)).size,5);assert.ok(previews.every(p=>p.colors>20));
