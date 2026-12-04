@@ -7,6 +7,7 @@ on:
       - 'scripts/test-driving-city-economy*.mjs'
       - 'scripts/test-driving-pinch-browser.mjs'
       - 'scripts/test-driving-shared-vehicle-models.mjs'
+      - 'scripts/test-driving-world.mjs'
       - '.github/workflows/driving-city-economy.yml'
   workflow_dispatch:
 permissions:
