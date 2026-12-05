@@ -132,7 +132,313 @@ function signBoardLayout(signs,camera,heading,oblique=true,loc=null,project=sign
   "komis-b1":{front:.22,rear:.18,lamps:"slim",cabin:[-.80,.53,-.40,.18,.78]},"komis-b2":{front:.22,rear:.19,lamps:"slim",cabin:[-.53,.54,-.29,.21,.74]},"komis-b3":{front:.30,rear:.23,lamps:"slim",belt:.56,cabin:[-.87,.55,-.39,.16,.73]},"komis-b4":{front:.34,rear:.25,lamps:"slim",belt:.52,cabin:[-.76,.39,-.35,.07,.71]},"komis-b5":{front:.37,rear:.26,lamps:"slim",belt:.49,cabin:[-.80,.48,-.31,.12,.68]},
   wsk:{axles:[-.72,.72]},junak:{axles:[-.74,.74]},komar:{axles:[-.72,.72]},ogar:{axles:[-.73,.73]},osa:{axles:[-.68,.68]},shl:{axles:[-.73,.73]},"komis-a1":{axles:[-.75,.75]},"komis-a2":{axles:[-.73,.73]},"komis-a3":{axles:[-.71,.71]},"komis-a4":{axles:[-.72,.72]},"komis-a5":{axles:[-.70,.70]}
  };
- function vehicleDesign(profile={}){const base=bodyDesigns[profile.style]||{cabin:[-.58,.57,-.26,.18,.75],front:.13,rear:.12,belt:.60,axles:[-.65,.63],wheel:.29,lamps:"rect",lampWidth:.15};return {...base,...(modelDesigns[profile.id]||{}),...(profile.modern&&profile.style==="sedan"?{lamps:"slim"}:{})};}
+ const finishDesigns={
+ "126p": {
+  "lamps": "rect",
+  "lampWidth": 0.135,
+  "grille": "none",
+  "doors": 2,
+  "rim": "steel",
+  "trim": "black",
+  "hoodDrop": 0.065,
+  "crown": 0.035,
+  "bumper": "black"
+ },
+ "125p": {
+  "lamps": "quad",
+  "lampWidth": 0.105,
+  "grille": "chrome",
+  "doors": 4,
+  "rim": "hubcap",
+  "trim": "chrome",
+  "hoodDrop": 0.025,
+  "crown": 0.035,
+  "bumper": "chrome"
+ },
+ "polonez": {
+  "lamps": "quad",
+  "lampWidth": 0.1,
+  "grille": "black",
+  "doors": 4,
+  "rim": "steel",
+  "trim": "black",
+  "hoodDrop": 0.08,
+  "crown": 0.055,
+  "bumper": "black"
+ },
+ "syrena": {
+  "lamps": "round",
+  "lampWidth": 0.14,
+  "grille": "chrome",
+  "doors": 2,
+  "rim": "hubcap",
+  "trim": "chrome",
+  "hoodDrop": 0.1,
+  "crown": 0.1,
+  "bumper": "chrome"
+ },
+ "warszawa": {
+  "lamps": "round",
+  "lampWidth": 0.15,
+  "grille": "chrome",
+  "doors": 4,
+  "rim": "hubcap",
+  "trim": "chrome",
+  "hoodDrop": 0.09,
+  "crown": 0.13,
+  "bumper": "chrome"
+ },
+ "zuk": {
+  "lamps": "round",
+  "lampWidth": 0.13,
+  "grille": "vertical",
+  "doors": 2,
+  "rim": "steel",
+  "trim": "black",
+  "crown": 0.045,
+  "bumper": "black"
+ },
+ "nysa": {
+  "lamps": "round",
+  "lampWidth": 0.13,
+  "grille": "chrome",
+  "doors": 3,
+  "rim": "hubcap",
+  "trim": "chrome",
+  "crown": 0.13,
+  "bumper": "chrome"
+ },
+ "lublin": {
+  "lamps": "rect",
+  "lampWidth": 0.16,
+  "grille": "black",
+  "doors": 3,
+  "rim": "steel",
+  "trim": "black",
+  "crown": 0.045,
+  "bumper": "black"
+ },
+ "tarpan": {
+  "lamps": "round",
+  "lampWidth": 0.13,
+  "grille": "black",
+  "doors": 2,
+  "rim": "steel",
+  "trim": "black",
+  "bumper": "black"
+ },
+ "star": {
+  "lamps": "round",
+  "lampWidth": 0.16,
+  "grille": "vertical",
+  "doors": 2,
+  "rim": "truck",
+  "trim": "black",
+  "bumper": "black"
+ },
+ "jelcz": {
+  "lamps": "rect",
+  "lampWidth": 0.18,
+  "grille": "vertical",
+  "doors": 2,
+  "rim": "truck",
+  "trim": "black",
+  "bumper": "black"
+ },
+ "jelcz043": {
+  "lamps": "round",
+  "lampWidth": 0.16,
+  "grille": "chrome",
+  "doors": 2,
+  "rim": "hubcap",
+  "trim": "chrome",
+  "crown": 0.16,
+  "bumper": "chrome"
+ },
+ "autosan": {
+  "lamps": "rect",
+  "lampWidth": 0.18,
+  "grille": "black",
+  "doors": 2,
+  "rim": "truck",
+  "trim": "black",
+  "crown": 0.055,
+  "bumper": "black"
+ },
+ "wsk": {
+  "bike": "classic",
+  "tank": [
+   0.29,
+   0.54,
+   0.16
+  ],
+  "rim": "spoke",
+  "exhaust": "chrome"
+ },
+ "junak": {
+  "bike": "classic-heavy",
+  "tank": [
+   0.34,
+   0.66,
+   0.23
+  ],
+  "rim": "spoke",
+  "exhaust": "chrome"
+ },
+ "komar": {
+  "bike": "moped",
+  "tank": [
+   0.18,
+   0.31,
+   0.08
+  ],
+  "rim": "spoke",
+  "exhaust": "chrome"
+ },
+ "ogar": {
+  "bike": "moped",
+  "tank": [
+   0.24,
+   0.43,
+   0.13
+  ],
+  "rim": "spoke",
+  "exhaust": "black"
+ },
+ "osa": {
+  "bike": "scooter",
+  "tank": [
+   0.22,
+   0.64,
+   0.19
+  ],
+  "rim": "steel",
+  "exhaust": "chrome"
+ },
+ "shl": {
+  "bike": "classic",
+  "tank": [
+   0.31,
+   0.58,
+   0.18
+  ],
+  "rim": "spoke",
+  "exhaust": "chrome"
+ },
+ "ursus": {
+  "lamps": "round",
+  "lampWidth": 0.14,
+  "grille": "vertical",
+  "rim": "tractor",
+  "trim": "black",
+  "bumper": "black"
+ },
+ "tanker": {
+  "lamps": "rect",
+  "lampWidth": 0.19,
+  "grille": "vertical",
+  "rim": "truck",
+  "bumper": "black"
+ },
+ "refuse": {
+  "lamps": "rect",
+  "lampWidth": 0.18,
+  "grille": "vertical",
+  "rim": "truck",
+  "bumper": "black"
+ },
+ "komis-b1": {
+  "lamps": "slim",
+  "grille": "mesh",
+  "rim": "alloy",
+  "doors": 5,
+  "hoodDrop": 0.09,
+  "crown": 0.065
+ },
+ "komis-b2": {
+  "lamps": "slim",
+  "grille": "mesh",
+  "rim": "alloy",
+  "doors": 4,
+  "hoodDrop": 0.08,
+  "crown": 0.07
+ },
+ "komis-b3": {
+  "lamps": "slim",
+  "grille": "mesh",
+  "rim": "sport",
+  "doors": 3,
+  "hoodDrop": 0.1,
+  "crown": 0.045
+ },
+ "komis-b4": {
+  "lamps": "slim",
+  "grille": "mesh",
+  "rim": "sport",
+  "doors": 2,
+  "hoodDrop": 0.09,
+  "crown": 0.05
+ },
+ "komis-b5": {
+  "lamps": "slim",
+  "grille": "mesh",
+  "rim": "sport",
+  "doors": 2,
+  "hoodDrop": 0.12,
+  "crown": 0.045
+ },
+ "komis-a1": {
+  "bike": "adventure",
+  "tank": [
+   0.32,
+   0.68,
+   0.2
+  ],
+  "rim": "spoke",
+  "exhaust": "black"
+ },
+ "komis-a2": {
+  "bike": "naked",
+  "tank": [
+   0.32,
+   0.65,
+   0.19
+  ],
+  "rim": "alloy",
+  "exhaust": "chrome"
+ },
+ "komis-a3": {
+  "bike": "sport",
+  "tank": [
+   0.31,
+   0.69,
+   0.2
+  ],
+  "rim": "sport",
+  "exhaust": "black"
+ },
+ "komis-a4": {
+  "bike": "sport",
+  "tank": [
+   0.3,
+   0.68,
+   0.21
+  ],
+  "rim": "sport",
+  "exhaust": "black"
+ },
+ "komis-a5": {
+  "bike": "supersport",
+  "tank": [
+   0.29,
+   0.7,
+   0.23
+  ],
+  "rim": "sport",
+  "exhaust": "chrome"
+ }
+};
+ function vehicleDesign(profile={}){const base=bodyDesigns[profile.style]||{cabin:[-.58,.57,-.26,.18,.75],front:.13,rear:.12,belt:.60,axles:[-.65,.63],wheel:.29,lamps:"rect",lampWidth:.15};return {...base,doors:4,grille:"black",rim:"steel",trim:"black",hoodDrop:.05,crown:.045,bumper:"body",bike:profile.style==="moped"?"moped":profile.style==="heavybike"?"naked":"classic",tank:[.29,.60,.17],exhaust:"chrome",...(modelDesigns[profile.id]||{}),...(profile.modern&&profile.style==="sedan"?{lamps:"slim",rim:"alloy",grille:"mesh"}:{}),...(finishDesigns[profile.id]||{})};}
 function vehicleSilhouette(length,width,van=false,design=null){
  const l=length/2,w=width/2,front=van?Math.min(.32,l*.1):design?Math.min(l*.46,l*design.front):Math.min(.52,l*.25),rear=van?Math.min(.24,l*.1):design?Math.min(l*.43,l*design.rear):Math.min(.36,l*.18);
  return [[-l+rear,-w], [l-front,-w], [l-front*.35,-w*.96], [l,-w*.65],[l,w*.65],[l-front*.35,w*.96],[l-front,w],[-l+rear,w],[-l+rear*.3,w*.94],[-l,w*.72],[-l,-w*.72],[-l+rear*.3,-w*.94]];

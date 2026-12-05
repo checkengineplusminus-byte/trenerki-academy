@@ -12,3 +12,5 @@ Two-finger zoom on the driving canvas selects the existing five camera levels in
 
 ## Vehicle depth revision
 Reviewed previous real browser gallery: the showroom camera used the reverse depth basis, which exposed far wheels and rear surfaces over the body. Corrected the basis and added bounded per-pixel depth for showroom and nearby oblique road render. Retained lightweight distant painter. Wheel arch openings are tested independently of submission order.
+
+Model-specific finishes for 32 named vehicles: different headlamp assemblies, trim, wheels/hubcaps, rounded roof, hood and motorcycle tank profiles. Fiat 125p four-round-lamp configuration checked against https://commons.wikimedia.org/wiki/Category:Polski_Fiat_125p. Authored geometry, no downloaded images. All selectable variants tested through the depth rasterizer. Actual new gallery screenshots still required for visual acceptance.

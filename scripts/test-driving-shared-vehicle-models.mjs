@@ -26,3 +26,13 @@ const arch={points:[[0,0,1],[3,0,1],[3,5,1],[7,5,1],[7,0,1],[10,0,1],[10,10,1],[
 const r=raster([arch,back],project,depth,1),pixel=(x,y)=>[...r.pixels.slice(((y-r.y)*r.width+x-r.x)*4,((y-r.y)*r.width+x-r.x)*4+4)];
 assert.deepEqual(pixel(5,2),[0,0,204,255]);assert.deepEqual(pixel(5,7),[204,0,0,255]);
 console.log("PASS depth occlusion, independent draw order and wheel-arch opening");
+
+for(const model of E.classicModels){const p=E.vehicleDesign(model);assert.ok(p.rim&&p.grille&&p.lamps);assert.ok(p.tank.length===3);}
+assert.equal(E.vehicleDesign(E.classicProfile("126p")).lamps,"rect");assert.equal(E.vehicleDesign(E.classicProfile("125p")).lamps,"quad");
+let depthParts=0,opaque=0;
+const surface={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(im){opaque+=im.data.filter((v,i)=>i%4===3&&v>0).length;}};
+const owner={createElement:()=>({width:0,height:0,getContext:()=>surface})};
+const actual=new Proxy({canvas:{ownerDocument:owner},createLinearGradient:()=>({addColorStop(){}}),drawImage(){depthParts++;}},{get(o,k){return k in o?o[k]:(()=>{})}});
+for(const [i,v] of E.R.vehicles.entries()){const before=depthParts;draw({width:510,height:312,dataset:{},getContext:()=>actual},i);assert.ok(depthParts>before,v.label+" must have a depth-rendered body");}
+assert.ok(opaque>100000);
+console.log("PASS all 50 vehicle variants draw opaque depth-tested surfaces and individual finish profiles");
