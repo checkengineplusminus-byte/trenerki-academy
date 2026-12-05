@@ -683,7 +683,11 @@ console.log("PASS: continuous left/right curve, arc-length travel, heading, actu
  for(let j=1;j<=100;j++){n.d=stop.d+span*j/100;const q=E.npcPoint(n),b=E.npcHeading(n);assert.ok(Math.hypot(q.x-p.x,q.y-p.y)<.4);assert.ok(Math.abs(E.ang(b-a))<.08);p=q;a=b;}
  assert.ok(Math.abs(E.busBayPose(n,r).lateral-normal)<1e-8);
  const c=E.turnConnector(inRoad.r,inRoad.dir,rightExit,{...smoothActor,kind:"bus"});assert.ok(c&&c.length>0);
- assert.ok(html.includes('E.vehicleSilhouette(len,width,tall)')&&html.includes('height*.82'));
+ const busProfile=E.vehicleAppearance(E.R.vehicles.find(v=>v.cat==="D"&&!v.trailer));
+ const busDesign=E.vehicleDesign(busProfile),outline=E.vehicleSilhouette(9.3,2.5,true,busDesign);
+ assert.equal(busProfile.style,"bus");assert.ok(outline.length>=8&&outline.every(p=>p.every(Number.isFinite)));
+ assert.ok(html.includes('E.vehicleSilhouette(len,width,tall,design)')&&html.includes('height*.82'));
+ assert.ok(html.includes('function createVehicleRenderer(')&&html.includes('renderer.trainingVehicle(0,0,0,v,'));
 }
 
 // A fully stopped four-way equal-junction group must not restart together.
@@ -2591,7 +2595,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   assert.equal(a.lobes.length,5);assert.ok(a.height>=12&&a.height<=28);
  }
  assert.equal(types.size,2);assert.ok(heights.size>15&&tones.size===4);
- assert.ok(html.includes("E.vehicleSilhouette(len,width,tall)")&&html.includes("function bush(")&&html.includes("E.vegetationVariant"));
+ assert.ok(html.includes("E.vehicleSilhouette(len,width,tall,design)")&&html.includes("function bush(")&&html.includes("E.vegetationVariant"));
  console.log("PASS: rounded vehicle render bounds and stable varied natural tree and shrub silhouettes.");
 }
 

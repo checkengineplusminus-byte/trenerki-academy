@@ -84,6 +84,17 @@ const worldPage=path.join(academy,'driving-world.html'),worldHTML=fs.readFileSyn
 const engineRef=/src="\.\/driving-world-engine(?:\.[a-f0-9]{12})?\.js(?:\?[^"]*)?"/g;
 if([...worldHTML.matchAll(engineRef)].length!==1)throw Error('Expected exactly one driving engine script');
 fs.writeFileSync(worldPage,worldHTML.replace(engineRef,'src="./'+versioned+'"'));
+// Hash the economy module together with the immutable game page.
+const economyPath=path.join(academy,'driving-city-economy.js');
+let economy=fs.readFileSync(economyPath,'utf8');new vm.Script(economy);
+if(terser){const result=await terser.minify(economy,{ecma:2020,compress:{passes:1},mangle:{toplevel:false},sourceMap:false,format:{comments:false}});economy=result.code;}
+if(!economy)throw Error('Missing economy output');new vm.Script(economy);fs.writeFileSync(economyPath,economy);
+const economyName='driving-city-economy.'+createHash('sha256').update(economy).digest('hex').slice(0,12)+'.js';
+fs.writeFileSync(path.join(academy,economyName),economy);
+const economyRef=/src="\.\/driving-city-economy(?:\.[a-f0-9]{12})?\.js(?:\?[^"]*)?"/g;
+const packedPage=fs.readFileSync(worldPage,'utf8');
+if([...packedPage.matchAll(economyRef)].length!==1)throw Error('Expected one economy script');
+fs.writeFileSync(worldPage,packedPage.replace(economyRef,'src="./'+economyName+'"'));
 const release=publishDrivingPage(academy,path.resolve('src/drivingRelease.json'));
 console.log('Driving world ready: authored map; no external maps requested; engine '+hash+'; page '+release.path);
 

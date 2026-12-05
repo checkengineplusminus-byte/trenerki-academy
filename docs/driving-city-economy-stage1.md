@@ -1,0 +1,18 @@
+# Living city — experimental stages 1–2
+
+Existing road IDs retained. 313 initial facility types, 5 independently funded builders, 250 households / 1,000 modeled residents with stable IDs and schedules, 70 recipes and 63 goods, retail and wholesale demand, salaries, taxes and accounting deliveries. New construction lasts 30–150 real days subject to material supply, with 12 visual stages; old saves without duration retain 12-day projects. Completed businesses open funded accounts and produce when staffed. Player household can take a job, move into a home, work a timed shift and purchase nearby goods for fictional PLN. Local storage only; one real day per economic day (UTC). No real payments. All prices, production ratios, demographics and construction periods are game assumptions. Resident activity is a schedule model, not yet individual rendered NPC travel. Goods transfers are still accounting shipments; utilities, port/rail/metro, service delivery, shared server persistence, full finance, employment competition and multiplayer remain incomplete. Do not call this the finished city or publish until visual and regression tests pass.
+
+## Persistence and shared vehicle geometry
+
+Dual local snapshots with revision checking, invalid-save preservation and stale-tab detection; 30 sequential reload checks. Garage and dealer previews now use the same projected mesh renderer as road vehicles; per-model cabin proportions, lamps, wheel positions, mirror paint and contours improve model distinction. All 50 selectable variants exercise the shared drawing code. This is procedural 2.5D geometry, not photorealistic licensed vehicle scans. Full persistent server world and every NPC identity remain incomplete; browser screenshot review is required before production.
+
+## Touch camera and vehicle finish
+
+Two-finger zoom on the driving canvas selects the existing five camera levels in both directions; the regional atlas keeps its continuous anchored zoom. Map gestures are excluded from pedal input. Browser tests exercise native touch in portrait and landscape. The shared procedural vehicle renderer adds layered rims, body shoulder bevels, differentiated glass, grille and wheel arch details, larger garage previews. These are modeled vehicles, not photographic scans. No change to driving physics or ownership indices.
+
+## Vehicle depth revision
+Reviewed previous real browser gallery: the showroom camera used the reverse depth basis, which exposed far wheels and rear surfaces over the body. Corrected the basis and added bounded per-pixel depth for showroom and nearby oblique road render. Retained lightweight distant painter. Wheel arch openings are tested independently of submission order.
+
+Model-specific finishes for 32 named vehicles: different headlamp assemblies, trim, wheels/hubcaps, rounded roof, hood and motorcycle tank profiles. Fiat 125p four-round-lamp configuration checked against https://commons.wikimedia.org/wiki/Category:Polski_Fiat_125p. Authored geometry, no downloaded images. All selectable variants tested through the depth rasterizer. Actual new gallery screenshots still required for visual acceptance.
+
+Following inspection of raster samples, the boxy van geometry was replaced with segmented roof profiles and a real descending bonnet/windscreen for the Lublin-style van. Coaches/minivans receive rounded roof sections, window surrounds, wipers, door seams and more appropriately sized wheels. Tractor base is narrowed visually. Physics, vehicle dimensions and persistent indices are unchanged.
