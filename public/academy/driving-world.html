@@ -1249,7 +1249,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   function trainingVehicle(x,y,a,v,actor=null){
    if(v.trailer){articulatedVehicle(x,y,a,v,actor);return;}
    const profile=E.vehicleAppearance(v);
-   classicVehicle(x,y,a,profile,v.length,v.width,v.height,actor?.color||profile.color,!actor||!!actor.garagePreview,actor);
+   classicVehicle(x,y,a,profile,v.length,v.width,v.height,actor?.color||profile.color,!actor,actor);
   }
 
   function classicVehicle(x,y,a,m,L,W,H,col,player,actor){
@@ -1258,11 +1258,29 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const damage=actor?.damage||(player?g.damage:null);
    const at=(u,v,z=0)=>{if(damage&&u>l*.55){const dent=(u-l*.55)/(l*.45)*damage.severity;u-=dent*.25;if(z>.4)z-=dent*.12;}return P(x+c*u-s*v,y+s*u+c*v,oblique?z+(actor?.towZ||0)+u*Math.sin(actor?.towPitch||0):0);};
    const mesh=[],details=sc>2.1,lightState=E.vehicleLighting({model:m.id,type:["bike","heavybike","moped","scooter"].includes(m.style)?"motorcycle":m.style==="tractor"?"agricultural":"motorcar"},{...weather,level:sunlight.level},actor?.site!==undefined);
-   const depth=points=>points.reduce((sum,[u,v,z=0])=>sum+((c*u-s*v)*Math.cos(yaw)+(s*u+c*v)*Math.sin(yaw))*.82-z*camera.tilt,0)/points.length;
+   const vertexDepth=([u,v,z=0])=>((c*u-s*v)*Math.cos(yaw)+(s*u+c*v)*Math.sin(yaw))*.82-z*camera.tilt;
+   const depth=points=>points.reduce((sum,p)=>sum+vertexDepth(p),0)/points.length;
    const face=(points,colour)=>mesh.push({points,colour,depth:depth(points)});
    const stroke=(points,colour,size)=>mesh.push({points,colour,size,depth:depth(points)-.012});
    const ellipse=(u,v,z,rx,ry,colour)=>{const points=Array.from({length:12},(_,i)=>{const t=i*Math.PI/6;return [u+rx*Math.cos(t),v+ry*Math.sin(t),z];});face(points,colour);};
-   const flush=()=>{mesh.sort((a,b)=>b.depth-a.depth);for(const f of mesh){if(f.size){ctx.beginPath();ctx.strokeStyle=f.colour;ctx.lineWidth=Math.max(.45,sc*f.size);ctx.lineCap="round";ctx.lineJoin="round";f.points.forEach((p,i)=>{const q=at(...p);if(i)ctx.lineTo(...q);else ctx.moveTo(...q);});ctx.stroke();}else polygon(f.points.map(q=>at(...q)),f.colour);}};
+   const flush=()=>{
+    const owner=ctx.canvas?.ownerDocument,depthMode=oblique&&owner&&(actor?.garagePreview||sc>=9);
+    if(depthMode){
+     const layers=mesh.filter(f=>!f.colour.startsWith("rgba(")),shadow=mesh.filter(f=>f.colour.startsWith("rgba("));
+     const raster=rasterVehicleMesh(layers,at,vertexDepth,sc,actor?.garagePreview?180000:55000);
+     if(raster){
+      const cache=createVehicleRenderer.surfaces??=new WeakMap();let scratch=cache.get(ctx);
+      if(!scratch){scratch=owner.createElement("canvas");cache.set(ctx,scratch);}
+      if(scratch.width!==raster.width)scratch.width=raster.width;if(scratch.height!==raster.height)scratch.height=raster.height;
+      const surface=scratch.getContext("2d");
+      if(surface&&typeof surface.createImageData==="function"){
+       for(const f of shadow)polygon(f.points.map(q=>at(...q)),f.colour);
+       const im=surface.createImageData(raster.width,raster.height);im.data.set(raster.pixels);surface.putImageData(im,0,0);ctx.drawImage(scratch,raster.x,raster.y);return;
+      }
+     }
+    }
+    mesh.sort((a,b)=>b.depth-a.depth);for(const f of mesh){if(f.size){ctx.beginPath();ctx.strokeStyle=f.colour;ctx.lineWidth=Math.max(.45,sc*f.size);ctx.lineCap="round";ctx.lineJoin="round";f.points.forEach((p,i)=>{const q=at(...p);if(i)ctx.lineTo(...q);else ctx.moveTo(...q);});ctx.stroke();}else polygon(f.points.map(q=>at(...q)),f.colour);}
+   };
    const slab=(outline,base,top,colour,sideColour)=>{if(oblique)for(let i=0;i<outline.length;i++){const j=(i+1)%outline.length,a=outline[i],b=outline[j],dx=b[0]-a[0],dy=b[1]-a[1],normal=(dy*c+dx*s)*-.45+(dy*s-dx*c)*-.7;face([[...a,base],[...b,base],[...b,top],[...a,top]],shade(sideColour,normal>0?1.09:.88));}face(outline.map(q=>[...q,top]),colour);};
    const wheelMesh=(u,v,r,tireHalf=.10)=>{const n=quality>0?18:10;for(const side of [-1,1]){const rim=v+side*tireHalf,ring=Array.from({length:n},(_,i)=>{const t=i*Math.PI*2/n;return [u+r*Math.cos(t),rim,r+r*Math.sin(t)];});face(ring,"#171d21");
     const disc=(f,o)=>ring.map(([x,y,z])=>[u+(x-u)*f,y+side*o,r+(z-r)*f]);
@@ -1298,14 +1316,14 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const design=E.vehicleDesign(m),shape=E.vehicleSilhouette(len,width,tall,design),base=.18,bz=H*(heavy?.31:van?.89:pickup?.48:design.belt),wheelRadius=u=>m.style==="tractor"&&u<0?.67:m.style==="combine"&&u>0?.72:heavy?.40:van?.34:Math.min(.35,H*.22,design.wheel),axles=m.style==="tanker"?[-l*.68,-l*.37,l*.65]:heavy?[-l*.63,l*.65]:design.axles.map(f=>l*f);
    face(shape.map(([u,v])=>[u,v,0]),"rgba(20,29,30,.24)");
    for(const side of [-1,1])for(const u of axles){
-    wheelMesh(u,side*w*.91,wheelRadius(u));
+    wheelMesh(u,side*Math.max(w*.65,w-.11),wheelRadius(u),heavy?.13:.095);
    }
    const sculpted=!tall&&m.style!=="quad",shoulder=sculpted?Math.min(.13,H*.10):0;
    const bonnet=shape.map(([u,v])=>[u*(sculpted?.986:1),v*(sculpted?.90:1)]);
    face(bonnet.map(q=>[...q,bz]),lightPaint);
    for(let i=0;i<shape.length;i++){const a=shape[i],b=shape[(i+1)%shape.length],lower=[[...a,base]];
-    if(Math.abs(b[0]-a[0])>L*.5){const lo=Math.min(a[0],b[0]),hi=Math.max(a[0],b[0]);
-     const cuts=[];for(const axle of axles){const radius=wheelRadius(axle)*1.13;for(let k=0;k<=10;k++){const u=axle-radius+2*radius*k/10;if(u>lo&&u<hi)cuts.push([u,a[1],Math.min(bz-.03,Math.max(base,radius+Math.sqrt(Math.max(0,radius*radius-(u-axle)**2))))]);}}
+    if(Math.abs(b[0]-a[0])>L*.14&&Math.abs(a[1]-b[1])<W*.04){const lo=Math.min(a[0],b[0]),hi=Math.max(a[0],b[0]);
+     const cuts=[];for(const axle of axles){const radius=wheelRadius(axle)*1.13;for(let k=0;k<=10;k++){const u=axle-radius+2*radius*k/10;if(u>lo&&u<hi)cuts.push([u,a[1],Math.min(bz-shoulder-.02,Math.max(base,wheelRadius(axle)+Math.sqrt(Math.max(0,radius*radius-(u-axle)**2))))]);}}
      cuts.sort((p,q)=>a[0]<b[0]?p[0]-q[0]:q[0]-p[0]);lower.push(...cuts);
     }
     const z=bz-shoulder,dx=b[0]-a[0],dy=b[1]-a[1],surface=Math.atan2(dy,dx),lit=.85+.14*Math.cos(surface-.8);
@@ -1432,15 +1450,55 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 
   return {classicVehicle,trainingVehicle};
  }
+ // Per-pixel depth, including concave faces with wheel-arch openings.
+ function rasterVehicleMesh(mesh,project,depthAt,scale,maxPixels=180000){
+  const faces=[],bounds=[Infinity,Infinity,-Infinity,-Infinity];
+  for(const f of mesh){
+   if(!/^#[0-9a-f]{6}$/i.test(f.colour))continue;
+   const points=f.points.map(p=>{const q=project(...p);return [q[0],q[1],depthAt(p)];});
+   if(!points.every(p=>p.every(Number.isFinite)))return null;
+   const stroke=f.size?Math.max(.65,scale*f.size):0,pad=stroke*.5+1;
+   for(const [x,y] of points){bounds[0]=Math.min(bounds[0],x-pad);bounds[1]=Math.min(bounds[1],y-pad);bounds[2]=Math.max(bounds[2],x+pad);bounds[3]=Math.max(bounds[3],y+pad);}
+   const n=parseInt(f.colour.slice(1),16);faces.push({points,stroke,r:n>>16&255,g:n>>8&255,b:n&255});
+  }
+  if(!faces.length)return null;
+  const x0=Math.floor(bounds[0]),y0=Math.floor(bounds[1]),width=Math.ceil(bounds[2])-x0,height=Math.ceil(bounds[3])-y0;
+  if(width<=0||height<=0||width*height>maxPixels)return null;
+  const zbuf=new Float32Array(width*height);zbuf.fill(Infinity);const pixels=new Uint8ClampedArray(width*height*4);
+  function pixel(x,y,z,f){if(x<0||y<0||x>=width||y>=height)return;const i=y*width+x;if(z>zbuf[i]+.00015)return;zbuf[i]=z;const p=i*4;pixels[p]=f.r;pixels[p+1]=f.g;pixels[p+2]=f.b;pixels[p+3]=255;}
+  for(const f of faces){
+   const pts=f.points.map(([x,y,z])=>[x-x0,y-y0,z]);
+   if(f.stroke){
+    const radius=f.stroke/2;
+    for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dy=b[1]-a[1],ll=dx*dx+dy*dy;
+     for(let y=Math.max(0,Math.floor(Math.min(a[1],b[1])-radius));y<Math.min(height,Math.ceil(Math.max(a[1],b[1])+radius));y++)
+      for(let x=Math.max(0,Math.floor(Math.min(a[0],b[0])-radius));x<Math.min(width,Math.ceil(Math.max(a[0],b[0])+radius));x++){
+       const q=ll?Math.max(0,Math.min(1,((x+.5-a[0])*dx+(y+.5-a[1])*dy)/ll)):0;
+       if(Math.hypot(x+.5-a[0]-dx*q,y+.5-a[1]-dy*q)<=radius+.2)pixel(x,y,a[2]+(b[2]-a[2])*q-.015,f);
+      }
+    }continue;
+   }
+   const ymin=Math.max(0,Math.ceil(Math.min(...pts.map(p=>p[1]))-.5)),ymax=Math.min(height-1,Math.floor(Math.max(...pts.map(p=>p[1]))-.5));
+   for(let y=ymin;y<=ymax;y++){const cross=[],v=y+.5;
+    for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];if((a[1]<=v&&b[1]>v)||(b[1]<=v&&a[1]>v)){const q=(v-a[1])/(b[1]-a[1]);cross.push([a[0]+(b[0]-a[0])*q,a[2]+(b[2]-a[2])*q]);}}
+    cross.sort((a,b)=>a[0]-b[0]);
+    for(let i=0;i+1<cross.length;i+=2){const a=cross[i],b=cross[i+1],span=b[0]-a[0];if(span<1e-7)continue;
+     const from=Math.max(0,Math.ceil(a[0]-.5)),to=Math.min(width-1,Math.floor(b[0]-.5));
+     for(let x=from;x<=to;x++)pixel(x,y,a[1]+(b[1]-a[1])*(x+.5-a[0])/span,f);
+    }
+   }
+  }
+  return {x:x0,y:y0,width,height,pixels};
+ }
  function renderGaragePreview(canvas,index){
   const v=E.vehicle(index),c=canvas.getContext("2d");if(!c)return;
   const W=canvas.width,H=canvas.height,a=.59,ca=Math.cos(a),sa=Math.sin(a),scale=Math.min(W/(v.length+v.width*.65+1.1),H/(v.height+v.width*.55+v.length*.24+.6));
-  const P=(x,y,z=0)=>[W*.5+(x*ca-y*sa)*scale,H*.65+(x*sa+y*ca)*scale*.40-z*scale*.82],camera={scaleAt:()=>scale,tilt:.82};
+  const P=(x,y,z=0)=>[W*.5+(x*ca-y*sa)*scale,H*.65+(x*sa+y*ca)*scale*.40-z*scale*.82],camera={scaleAt:()=>scale,tilt:.40};
   const grad=c.createLinearGradient(0,0,0,H);grad.addColorStop(0,"#273b48");grad.addColorStop(1,"#121e28");c.fillStyle=grad;c.fillRect(0,0,W,H);
   c.fillStyle="rgba(0,0,0,.25)";c.beginPath();c.ellipse(W*.5,H*.71,W*.39,H*.12,a*.26,0,Math.PI*2);c.fill();
   const polygon=(points,color)=>{if(!points.length)return;c.beginPath();for(const [i,p] of points.entries())i?c.lineTo(...p):c.moveTo(...p);c.closePath();c.fillStyle=color;c.fill();};
   const shade=(color,k)=>{if(!/^#[0-9a-f]{6}$/i.test(color))return color;const n=parseInt(color.slice(1),16);return "#"+[n>>16&255,n>>8&255,n&255].map(x=>Math.max(0,Math.min(255,Math.round(x*k))).toString(16).padStart(2,"0")).join("");};
-  const renderer=createVehicleRenderer({ctx:c,camera,P,yaw:Math.PI/2-a,oblique:true,ambient:1,quality:2,weather:{},sunlight:{level:1},visualT:0,polygon,shade,glow:()=>{},g:{braking:false,signal:0,worldT:0},beforeStep:null,renderBlend:1});
+  const renderer=createVehicleRenderer({ctx:c,camera,P,yaw:-Math.PI/2-a,oblique:true,ambient:1,quality:2,weather:{},sunlight:{level:1},visualT:0,polygon,shade,glow:()=>{},g:{braking:false,signal:0,worldT:0},beforeStep:null,renderBlend:1});
   renderer.trainingVehicle(0,0,0,v,{site:"garage",garagePreview:true,trailerState:v.trailer?{key:E.trailerGeometry(v).key,angle:0}:null});
   canvas.dataset.model=v.model||v.cat+":"+v.type;canvas.dataset.renderer="shared-world-mesh";
  }

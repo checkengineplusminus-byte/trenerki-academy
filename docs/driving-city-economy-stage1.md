@@ -9,3 +9,6 @@ Dual local snapshots with revision checking, invalid-save preservation and stale
 ## Touch camera and vehicle finish
 
 Two-finger zoom on the driving canvas selects the existing five camera levels in both directions; the regional atlas keeps its continuous anchored zoom. Map gestures are excluded from pedal input. Browser tests exercise native touch in portrait and landscape. The shared procedural vehicle renderer adds layered rims, body shoulder bevels, differentiated glass, grille and wheel arch details, larger garage previews. These are modeled vehicles, not photographic scans. No change to driving physics or ownership indices.
+
+## Vehicle depth revision
+Reviewed previous real browser gallery: the showroom camera used the reverse depth basis, which exposed far wheels and rear surfaces over the body. Corrected the basis and added bounded per-pixel depth for showroom and nearby oblique road render. Retained lightweight distant painter. Wheel arch openings are tested independently of submission order.

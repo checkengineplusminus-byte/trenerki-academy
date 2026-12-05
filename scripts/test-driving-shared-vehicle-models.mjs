@@ -17,3 +17,12 @@ assert.equal(E.drivingPinchLevel(scales,4,40,400),4);
 assert.equal(E.drivingPinchLevel(scales,0,400,20),0);
 assert.equal(E.drivingPinchLevel(scales,2,0,200),2);
 assert.equal(E.drivingPinchLevel(scales,2,100,NaN),2);
+
+const raster=new Function("E",code+"\nreturn rasterVehicleMesh;")(E);
+const rect=(z,color)=>({points:[[0,0,z],[10,0,z],[10,10,z],[0,10,z]],colour:color});
+const project=(x,y)=>[x,y],depth=p=>p[2],front=rect(1,"#cc0000"),back=rect(5,"#0000cc");
+for(const input of [[front,back],[back,front]]){const r=raster(input,project,depth,1);const offset=((5-r.y)*r.width+5-r.x)*4;assert.deepEqual([...r.pixels.slice(offset,offset+4)],[204,0,0,255]);}
+const arch={points:[[0,0,1],[3,0,1],[3,5,1],[7,5,1],[7,0,1],[10,0,1],[10,10,1],[0,10,1]],colour:"#cc0000"};
+const r=raster([arch,back],project,depth,1),pixel=(x,y)=>[...r.pixels.slice(((y-r.y)*r.width+x-r.x)*4,((y-r.y)*r.width+x-r.x)*4+4)];
+assert.deepEqual(pixel(5,2),[0,0,204,255]);assert.deepEqual(pixel(5,7),[204,0,0,255]);
+console.log("PASS depth occlusion, independent draw order and wheel-arch opening");
