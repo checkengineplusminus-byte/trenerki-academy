@@ -234,7 +234,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 .garage-head h2{margin:0;font-size:20px}.garage-tools{margin:12px 0;flex-wrap:wrap}.garage-tools label{display:flex;align-items:center;gap:6px}.garage-tools b{margin-left:auto;color:#f7ce7e}.garage-row{padding:8px 0;border-top:1px solid #40535e}.garage-row span{flex:1}.garage-row small{display:block;color:#b7cad3}
 .garage-row button,.garage-tools button{font-size:13px;padding:6px 9px}.garage-row .sell{background:#293640}.garage-row .choose{border-color:#84a6b0}
 #garage-feedback{min-height:1.3em;color:#f4d594;margin:8px 0 0}.bar #garage-toggle{font-size:11px;padding-inline:5px}
-/* Independent live minimap, with a dedicated rail in mobile landscape. */
+/* Independent live minimap, without narrowing the driving surface. */
 #driving-minimap{grid-column:2;grid-row:2;align-self:start;justify-self:end;position:relative;z-index:2;display:flex;flex-direction:column;gap:2px;width:148px;margin:6px;padding:4px;background:#102631f2;border:1px solid #7da7b6;border-radius:9px;color:#f3f8f8;box-shadow:0 2px 8px #0005;overflow:hidden;min-width:0;touch-action:manipulation}
 #driving-minimap[hidden]{display:none!important}#driving-minimap:disabled{opacity:.8}
 #driving-minimap canvas{width:100%;height:100px;display:block;border-radius:5px;pointer-events:none;background:#263e3c;touch-action:manipulation}
@@ -245,19 +245,18 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  #driving-minimap canvas{height:64px}#driving-minimap span{font-size:9px}
  .stage:has(#driving-minimap:not([hidden]))>.left-panel .notice{top:98px}
 }
-@media(pointer:coarse) and (min-width:600px) and (orientation:landscape),(max-width:759px) and (min-width:600px) and (orientation:landscape){
- .stage:has(#driving-minimap:not([hidden])){background:#122432}
- .stage:has(#driving-minimap:not([hidden]))>.map-surface{right:114px;width:calc(100% - 114px)}
- .stage:has(#driving-minimap:not([hidden]))>.left-panel{right:114px}
- .stage:has(#driving-minimap:not([hidden]))>.left-panel .notice{top:2px}
- .stage:has(#driving-minimap:not([hidden]))>.dash{right:119px}
- .stage:has(#driving-minimap:not([hidden]))>#mirrors{right:119px}
- .stage:has(#driving-minimap:not([hidden]))>.gps-hud{left:calc((100% - 114px)/2)}
- .stage:has(#driving-minimap:not([hidden])):has(#last-fault:not([hidden]))>.gps-hud{left:auto;right:120px}
- #driving-minimap{left:auto;right:3px;top:4px;width:108px;max-height:calc(100% - 8px)}
- #driving-minimap canvas{height:clamp(42px,23vh,100px);min-height:0;flex-shrink:1}
+/* Full-width road remains unchanged on landscape and other short screens. */
+@media(pointer:coarse) and (orientation:landscape),(max-width:759px) and (orientation:landscape){
+ #driving-minimap{top:4px;left:4px;right:auto;width:96px;max-height:calc(40% - 7px)}
+ #driving-minimap canvas{height:clamp(32px,13vh,64px);min-height:0;flex-shrink:1}
+ .stage:has(#driving-minimap:not([hidden]))>.left-panel .notice{top:2px;left:104px;width:24%;max-width:144px}
 }
-@media(max-height:300px){#driving-minimap canvas{height:46px}}
+@media(max-height:430px) and (pointer:coarse),(max-height:430px) and (max-width:759px){
+ #driving-minimap{width:88px;min-height:0;max-height:calc(40% - 7px);padding:2px}
+ #driving-minimap canvas{height:36px;min-height:0;flex-shrink:1}
+ #minimap-caption{display:none!important}
+ .stage:has(#driving-minimap:not([hidden]))>.left-panel .notice{top:2px;left:96px;width:25%;max-width:144px}
+}
 </style></head><body><div id="game">
 <div class="bar"><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie jazdy, poziom 2 z 5" data-level="2/5">Zoom 2/5</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="repair" hidden>Serwis kół</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button><select id="category" aria-label="Kategoria prawa jazdy" title="Zmień kategorię prawa jazdy"></select><button id="garage-toggle" title="Otwórz swój garaż">Garaż</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div>
 <div class="stage"><div class="map-surface"><canvas id="map" tabindex="0" aria-label="Autorska mapa 2.5D z dwukierunkowym ruchem"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
@@ -369,7 +368,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  let miniAt=-Infinity,miniRoadCache=null,miniError=false;
  function drawMiniMap(t){
   const hidden=overviewOpen||!ready||g.done;
-  if(miniMap.hidden!==hidden){miniMap.hidden=hidden;miniAt=-Infinity;resize();}
+  if(miniMap.hidden!==hidden){miniMap.hidden=hidden;miniAt=-Infinity;}
   if(hidden)return;
   miniMap.disabled=$("map-toggle").disabled;
   if(t-miniAt<100)return;miniAt=t;
