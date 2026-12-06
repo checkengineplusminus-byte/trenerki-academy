@@ -7,6 +7,15 @@ assert.equal(E.inaccessibleHomes.length,0,'every authored residential building n
 assert.equal(E.homeAccesses.length,residential.length);
 assert.ok(E.homeAccesses.length>=5000);
 const report={properties:0,segments:0,physicsSamples:0,reverseSamples:0,blocked:0,manholeAngles:0,fullDrives:0,streetTurns:0};
+const buildings=[...new Set([...E.urbanSites,...E.frontages].flatMap(s=>s.buildings).concat(E.wierzbicaKiosk))].filter(b=>b.shape!=='container');
+const addresses=new Set(buildings.map(b=>b.houseNumber));
+assert.equal(addresses.size,buildings.length,'every permanent building has a unique address');
+for(const b of buildings){assert.match(b.houseNumber,/^[1-9][0-9]{0,3}[A-Z]*$/);assert.ok(parseInt(b.houseNumber,10)<=1000);}
+for(const h of E.homeAccesses){
+ assert.equal(h.address,h.building.houseNumber);
+ const road=E.roads[h.road],seg=h.segments[0],side=Math.sign(E.projection(road,seg.B.x,seg.B.y).side)||1;
+ for(const [x,y] of E.homeAccessMesh(h,seg,.15))assert.ok(side*E.projection(road,x,y).side>=road.width/2-1e-6,'rendered apron stays outside selected carriageway');
+}
 const used=new Set();
 for(const h of E.homeAccesses){
  assert.ok(!used.has(h.building));used.add(h.building);
