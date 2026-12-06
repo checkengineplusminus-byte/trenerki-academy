@@ -1598,7 +1598,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  // Address plate lies on the entrance wall itself: 32 cm by 18 cm.
  // The local basis is projected from metre coordinates, not CSS pixels.
- function paintHouseAddress(ctx,number,a,b,H,project,ambient){
+ function paintHouseAddress(ctx,number,a,b,H,project,ambient,shade){
    if(!number)return;
    const len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<1.2)return;
    const t=Math.min(.86,.5+.95/len),z=Math.min(1.65,H*.7),pt=(u,v)=>project(a[0]+(b[0]-a[0])*(t+u/len),a[1]+(b[1]-a[1])*(t+u/len),z-v);
@@ -2101,7 +2101,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      panel(a,b,.5+.33/len,.5+.42/len,.95,1.03,"#c3b58e");
      }
      paintPanels();
-     if(houseNumber&&i===frontFace)paintHouseAddress(ctx,houseNumber,a,b,H,P,ambient);
+     if(houseNumber&&i===frontFace)paintHouseAddress(ctx,houseNumber,a,b,H,P,ambient,shade);
    }
    polygon(top,shade(roof,ambient));
    if(shape==="gable"){
@@ -3420,7 +3420,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   try{if(t-hudAt>=100||g.done){hud();hudAt=t;}else{const kmh=Math.round(Math.abs(g.v)*3.6),speed=$("speed");if(String(speed.textContent)!==String(kmh))speed.textContent=kmh;}
    if(overviewOpen){if(t-mapAt>=200){drawOverview();mapAt=t;}}else{draw(elapsed||1/60);$("map-state").hidden=true;renderFailed=false;}}
   catch(error){
-   if(oblique&&!renderFailed){renderFailed=true;oblique=false;cameraState=null;
+   if(oblique&&!renderFailed){console.error("Driving 3D render failed:",error);renderFailed=true;oblique=false;cameraState=null;
     try{resize();draw();$("map-state").hidden=true;status("Awaryjny widok mapy — odśwież stronę, aby wrócić do widoku przestrzennego.");}catch{$("map-state").textContent="Nie udało się wyświetlić mapy. Odśwież stronę.";$("map-state").hidden=false;}}
    else{$("map-state").textContent="Nie udało się wyświetlić mapy. Odśwież stronę.";$("map-state").hidden=false;}
   }
