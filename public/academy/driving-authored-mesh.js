@@ -2,8 +2,8 @@
 No external models, photographic textures or runtime libraries. */
 (function(root){"use strict";
 const spec=Object.freeze({id:"126p",variant:"Polski Fiat 126p 650 — early 1977 body",length:3.054,width:1.377,height:1.335,wheelbase:1.840,frontOverhang:.529,rearOverhang:.685,frontTrack:1.142,rearTrack:1.203,clearance:.144,curbMassKg:600,payloadKg:320,powerKw:17.65,torqueNm:42.5,displacementCm3:652,drive:"RWD",enginePosition:"rear",gears:4,topKmh:105,zeroTo100Seconds:51,turnCircleM:8.6,fuelCapacityL:21,consumptionL100km:7.1,tireWidth:.135,tireRadius:.2604,doors:2,seats:4,sourceUrls:["https://webshop.fiat500126.com/downloads/datenblatt_126_650.pdf","https://magazynauto.pl/wiadomosci/polski-fiat-126p-650-badanie-drogowe-motoru-z-1979-roku%2Caid%2C1861","https://muzeumgryf.pl/eksponaty/polski-fiat-126p-maluch-1977-r/","https://www.autocentrum.pl/dane-techniczne/fiat/126p-maluch/hatchback-3d/silnik-benzynowy-0.65-24km-1977-2001/","https://www.otomoto.pl/news/fiat-126p","https://dzieje.pl/rozmaitosci/nowy-maluch-po-34-latach-odnaleziony-w-garazu"]});
-const materials=[["paint","#e6b54f",.52],["tire","#25272a",.04],["steel","#9da6ac",.45],["chrome","#c4ccd0",.84],["glass","#567784",.76],["seal","#20272b",.10],["lamp","#e6e2d1",.68],["red","#b22b22",.55],["amber","#c97a24",.50],["plate","#ecebe4",.25],["vent","#363936",.13],["underbody","#383a38",.06],["badge","#323f48",.25],["interior","#4a4842",.08]];
-const M={paint:0,tire:1,steel:2,chrome:3,glass:4,seal:5,lamp:6,red:7,amber:8,plate:9,vent:10,underbody:11,badge:12,interior:13};
+const materials=[["paint","#e6b54f",.52],["tire","#25272a",.04],["steel","#9da6ac",.45],["chrome","#c4ccd0",.84],["glass","#567784",.76],["seal","#20272b",.10],["lamp","#e6e2d1",.68],["red","#b22b22",.55],["amber","#c97a24",.50],["plate","#101214",.10],["vent","#363936",.13],["underbody","#383a38",.06],["badge","#323f48",.25],["interior","#4a4842",.08],["plateInk","#eeeae0",.12],["rimCream","#d6cdb5",.28]];
+const M={paint:0,tire:1,steel:2,chrome:3,glass:4,seal:5,lamp:6,red:7,amber:8,plate:9,vent:10,underbody:11,badge:12,interior:13,plateInk:14,rimCream:15};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,lerp=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t)),sub=(a,b)=>a.map((x,i)=>x-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),unit=a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l);};
 function builder(name,center=[0,0,0],wheel=null){
  const data=[];let triangles=0;
@@ -223,8 +223,183 @@ function buildClassic(S,detail){
 function build125p(detail="high"){return buildClassic(spec125p,detail);}
 function buildPolonez(detail="high"){return buildClassic(specPolonez,detail);}
 
+
+// Rounded coachwork, model-specific station coordinates in metres. Original
+// visual approximations from reference photos and a dimensioned side drawing.
+const specSyrena=Object.freeze({"id":"syrena","variant":"FSM Syrena 105 S-31, 1973–1983","length":4.04,"width":1.565,"height":1.515,"wheelbase":2.3,"frontOverhang":0.774,"rearOverhang":0.966,"frontTrack":1.2,"rearTrack":1.24,"clearance":0.2,"curbMassKg":905,"payloadKg":375,"powerKw":29.4,"torqueNm":78.8,"displacementCm3":842,"drive":"FWD","enginePosition":"front","gears":4,"topKmh":120,"zeroTo100Seconds":32.5,"turnCircleM":10.8,"fuelCapacityL":35,"consumptionL100km":8.8,"tireWidth":0.155,"tireRadius":0.3175,"doors":2,"seats":4,"estimated":["tireRadius","turnCircleM"],"sourceUrls":["https://cdn.deagostini.com/dea/live/media/3635pie001-syrena-105-boost/3635pie001-syrena-105-boost.pdf","https://www.auto-swiat.pl/syrena-105-zabytek-calkiem-polski/skk87hz"]});
+const specWarszawa=Object.freeze({"id":"warszawa","variant":"FSO Warszawa M20 1951–1957, 50 KM","length":4.665,"width":1.695,"height":1.64,"wheelbase":2.7,"frontOverhang":0.8,"rearOverhang":1.165,"frontTrack":1.365,"rearTrack":1.36,"clearance":0.2,"curbMassKg":1460,"payloadKg":375,"powerKw":37,"torqueNm":116,"displacementCm3":2120,"drive":"RWD","enginePosition":"front","gears":3,"topKmh":105,"zeroTo100Seconds":45,"turnCircleM":12.6,"fuelCapacityL":55,"consumptionL100km":13.5,"tireWidth":0.16,"tireRadius":0.365,"doors":4,"seats":5,"estimated":["payloadKg","turnCircleM","tireWidth","tireRadius","clearance"],"sourceUrls":["https://www.autocentrum.pl/dane-techniczne/fso/warszawa/m20/silnik-benzynowy-2.1-50km-1951-1957/","https://www.zabytki-techniki.org.pl/index.php/muzeum-techniki-i-motoryzacji-w-otrebusach-wirtualny/313-samochody-otrebusy/335-prl-otrebusy/2565-samochod-osobowy-warszawa-m20","https://www.auto-swiat.pl/klasyki/fso-warszawa-m-20-garbaty-dar-przyjazni/tpytd2k","https://otoklasyki.pl/404/fso-warszawa-m-20-garbus-niebieski-1958"]});
+function smoothSample(rows,x,col){
+ let i=1;while(i<rows.length-1&&x>rows[i][0])i++;
+ const a=rows[i-1],b=rows[i],t=clamp((x-a[0])/(b[0]-a[0]),0,1);
+ const slope=(j)=>{if(j===0||j===rows.length-1)return 0;const l=(rows[j][col]-rows[j-1][col])/(rows[j][0]-rows[j-1][0]),r=(rows[j+1][col]-rows[j][col])/(rows[j+1][0]-rows[j][0]);return l*r<=0?0:2*l*r/(l+r);};
+ const d=b[0]-a[0],t2=t*t,t3=t2*t;
+ return clamp((2*t3-3*t2+1)*a[col]+(t3-2*t2+t)*d*slope(i-1)+(-2*t3+3*t2)*b[col]+(t3-t2)*d*slope(i),Math.min(a[col],b[col]),Math.max(a[col],b[col]));
+}
+function periodWheels(S,detail){
+ const parts=[],R=S.tireRadius,half=S.tireWidth/2,n=detail==="high"?48:24,front=S.length/2-S.frontOverhang,rear=front-S.wheelbase,wa=S.id==="warszawa",rim=wa?.2032:.1905;
+ const p=(r,y,t)=>[r*Math.cos(t),y,r*Math.sin(t)];
+ for(const [axle,track,isFront] of [[rear,S.rearTrack,false],[front,S.frontTrack,true]])for(const side of [-1,1]){
+  const W=builder(isFront?"front-wheel":"rear-wheel",[axle,side*track/2,R],{side,front:isFront});
+  const section=[[-half*.68,rim],[-half*.89,R*.68],[-half,R*.81],[-half*.96,R*.91],[-half*.78,R*.975],[-half*.52,R],[half*.52,R],[half*.78,R*.975],[half*.96,R*.91],[half,R*.81],[half*.89,R*.68],[half*.68,rim]];
+  for(let j=0;j<section.length-1;j++)for(let i=0;i<n;i++){
+   const t=i*2*Math.PI/n,u=(i+1)*2*Math.PI/n,a=section[j],b=section[j+1];W.quad(p(a[1],a[0],t),p(a[1],a[0],u),p(b[1],b[0],u),p(b[1],b[0],t),M.tire,unit([Math.cos((t+u)/2),j<5?-.65:j>6?.65:0,Math.sin((t+u)/2)]));
+  }
+  for(const q of [-1,1]){
+   const y=q*half*.73,discMat=wa?M.rimCream:M.paint;
+   for(let i=0;i<n;i++){
+    const t=i*2*Math.PI/n,u=(i+1)*2*Math.PI/n;
+    W.tri([0,y,0],p(rim,y,t),p(rim,y,u),discMat,[0,q,0]);
+    W.quad(p(rim*.91,y+q*.004,t),p(rim,y+q*.004,t),p(rim,y+q*.004,u),p(rim*.91,y+q*.004,u),M.chrome,[0,q,0]);
+    const cap=wa?.126:.101;
+    for(const [r0,r1,d0,d1] of [[0,cap*.45,.034,.031],[cap*.45,cap*.80,.031,.020],[cap*.80,cap,.020,.007]]){
+     W.quad(p(r0,y+q*d0,t),p(r1,y+q*d1,t),p(r1,y+q*d1,u),p(r0,y+q*d0,u),M.chrome,[0,q,0]);
+    }
+    // Warsaw's period white/cream wheel insert is not a modern alloy wheel.
+    if(wa)W.quad(p(rim*1.06,q*half*.91,t),p(rim*1.16,q*half*.91,t),p(rim*1.16,q*half*.91,u),p(rim*1.06,q*half*.91,u),M.rimCream,[0,q,0]);
+   }
+   if(!wa)for(let j=0;j<10;j++){const a=j*Math.PI/5,cx=.144*Math.cos(a),cz=.144*Math.sin(a);W.plate(Array.from({length:10},(_,i)=>[cx+.012*Math.cos(i*Math.PI/5),y+q*.006,cz+.009*Math.sin(i*Math.PI/5)]),M.vent,[0,q,0]);}
+   // Valve stem is present in the close model.
+   if(detail==="high")W.box(.147,.155,y-.003,y+.012,-.005,.005,M.seal);
+  }
+  parts.push(W.finish());
+ }return parts;
+}
+function buildRounded(S,detail){
+ const B=builder("body"),wa=S.id==="warszawa",L=S.length/2,W=S.width/2,H=S.height,R=S.tireRadius,front=L-S.frontOverhang,rear=front-S.wheelbase,arch=R+.047;
+ // The M20 has distinct bulbous front/rear wings and a continuous fastback;
+ // the Syrena has a narrow boot, rounded wings and a separate two-door cabin.
+ const shape=wa?[[-L+.060,.54,.77],[-2.15,.64,.83],[-1.93,.76,.91],[-1.65,.83,.96],[-1.25,W,.98],[-.86,.815,.955],[-.44,.775,.93],[.10,.765,.925],[.61,.784,.915],[1.04,.831,.929],[1.42,W,.954],[1.74,.826,.949],[2.02,.765,.90],[L-.12,.664,.83],[L-.060,.590,.77]]:
+ [[-L+.055,.535,.67],[-1.91,.641,.76],[-1.73,.718,.83],[-1.44,.769,.87],[-1.12,W,.87],[-.80,.766,.86],[-.34,.755,.858],[.16,.752,.865],[.67,.762,.882],[1.06,.780,.885],[1.32,W,.885],[1.62,.755,.858],[1.83,.701,.802],[L-.12,.632,.746],[L-.055,.575,.704]];
+ const sample=(x,col)=>smoothSample(shape,x,col),sill=wa?.265:.225;
+ const bottom=x=>{let z=sill;for(const a of [front,rear]){const d=Math.abs(x-a);if(d<arch)z=Math.max(z,R+Math.sqrt(Math.max(0,arch*arch-d*d)));}return Math.min(sample(x,2)-.075,z);};
+ const xs=new Set(shape.map(r=>r[0])),n=detail==="high"?24:12;
+ for(let i=0;i<shape.length-1;i++)for(let j=1;j<=(detail==="high"?3:1);j++)xs.add(mix(shape[i][0],shape[i+1][0],j/(detail==="high"?4:2)));
+ for(const a of [front,rear]){for(let j=0;j<=n;j++)xs.add(a+arch*Math.cos(Math.PI*j/n)*.9999);xs.add(a-arch-.003);xs.add(a+arch+.003);}
+ const sorted=[...xs].filter(x=>x>=shape[0][0]&&x<=shape.at(-1)[0]).sort((a,b)=>a-b),bands=detail==="high"?10:6;
+ const section=(x,side)=>{const w=sample(x,1),z=sample(x,2),b=bottom(x),out=[[x,side*w*.87,b]];
+  for(let j=0;j<=bands;j++){const t=j/bands,q=t*Math.PI/2;
+   const yy=w*(j===0?1:Math.cos(q)),zz=mix(Math.min(z-.06,b+.042),z,Math.sin(q));
+   out.push([x,side*yy,zz]);}
+  return out;
+ };
+ for(let i=0;i<sorted.length-1;i++)for(const side of [-1,1]){
+  const a=section(sorted[i],side),b=section(sorted[i+1],side);
+  for(let j=0;j<a.length-1;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,[0,side*Math.max(.05,1-j/bands),Math.max(0,j/bands)]);
+ }
+ for(const [x,normal] of [[shape[0][0],[-1,0,0]],[shape.at(-1)[0],[1,0,0]]]){
+  const a=section(x,-1),b=section(x,1);for(let j=0;j<a.length-1;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,normal);
+ }
+ B.box(-L*.77,L*.77,-W*.58,W*.58,S.clearance,S.clearance+.035,M.underbody);
+ // Elliptical longitudinal upper-body sections. Windshield and rear glass
+ // are independent rounded surfaces, with their own body pillars and seals.
+ const rings=wa?[[-2.0,.52,.86,.73],[-1.72,.61,1.10,.90],[-1.39,.656,1.36,.92],[-1.0,.673,1.55,.925],[-.54,.675,1.631,.925],[-.05,.672,1.635,.925],[.44,.660,1.595,.920],[.76,.625,1.47,.922],[1.10,.586,1.00,.917]]:
+ [[-1.47,.557,.883,.859],[-1.19,.607,1.15,.859],[-.88,.645,1.40,.859],[-.56,.660,1.494,.857],[-.08,.665,1.512,.856],[.30,.655,1.505,.865],[.61,.635,1.45,.874],[.97,.586,.93,.881]];
+ const sampleCab=(x,col)=>smoothSample(rings,x,col);
+ const cabStart=rings[0][0],cabEnd=rings.at(-1)[0];
+ const cabPoint=(x,t,side,offset=0)=>{const angle=t*Math.PI/2,ww=sampleCab(x,1),top=sampleCab(x,2),base=sampleCab(x,3);return [x,side*(ww*Math.cos(angle)+offset*Math.cos(angle)),Math.min(H,base+(top-base)*Math.sin(angle)+offset*Math.sin(angle))];};
+ const cuts=new Set(rings.map(r=>r[0])),step=detail==="high"?.055:.12;
+ for(let x=cabStart;x<cabEnd;x+=step)cuts.add(x);
+ const cx=[...cuts].sort((a,b)=>a-b),nb=detail==="high"?14:8;
+ for(let i=0;i<cx.length-1;i++)for(const side of [-1,1])for(let j=0;j<nb;j++){
+  const x=cx[i],y=cx[i+1],t=j/nb,u=(j+1)/nb;
+  B.quad(cabPoint(x,t,side),cabPoint(y,t,side),cabPoint(y,u,side),cabPoint(x,u,side),M.paint,[0,side*Math.cos(t*Math.PI/2),Math.sin(t*Math.PI/2)]);
+ }
+ // Curved side windows follow the shell. Each rounded aperture is clipped
+ // to its own x/t ellipse at the corners instead of one oversized glass box.
+ function sideWindow(a,b,t0,t1,side){
+  const rx=.065,rt=.075,clipped=(u,v,inset)=>{const q=clamp(u,rx,1-rx),p=clamp(v,rt,1-rt);return ((u-q)/rx)**2+((v-p)/rt)**2<=1.05&&u>=inset&&u<=1-inset&&v>=inset&&v<=1-inset;};
+  const nx=Math.max(5,Math.ceil((b-a)/(detail==="high"?.035:.075))),ny=detail==="high"?10:6;
+  for(const [m,off,inset] of [[M.seal,.009,0],[M.glass,.015,.045]])for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
+   const u=(i+.5)/nx,v=(j+.5)/ny;if(!clipped(u,v,inset))continue;
+   const u0=i/nx,u1=(i+1)/nx,v0=j/ny,v1=(j+1)/ny;
+   const p=(u,v)=>cabPoint(mix(a,b,u),mix(t0,t1,v),side,off);
+   B.quad(p(u0,v0),p(u1,v0),p(u1,v1),p(u0,v1),m,[0,side, .2]);
+  }
+ }
+ for(const side of [-1,1]){
+  if(wa){sideWindow(-1.50,-.37,.10,.63,side);sideWindow(-.28,.65,.10,.65,side);}
+  else{sideWindow(-1.12,-.32,.095,.65,side);sideWindow(-.24,.75,.095,.65,side);}
+ }
+ // Front and rear windows mapped on the actual sloping roof surface,
+ // leaving a wide painted perimeter and rounded ends.
+ function endWindow(x0,x1,t0,t1){
+  const nx=detail==="high"?18:10,ny=detail==="high"?18:10;
+  const p=(u,v,off)=>{const t=mix(t0,t1,Math.abs(v)),side=v<0?-1:1;return cabPoint(mix(x0,x1,u),t,side,off);};
+  for(const [m,off,inset] of [[M.seal,.011,0],[M.glass,.017,.055]])for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
+   const u=(i+.5)/nx,v=-1+2*(j+.5)/ny;if(u<inset||u>1-inset||Math.abs(v)>1-inset||((u-.5)/.56)**4+v**4>.97)continue;
+   const a=i/nx,b=(i+1)/nx,c=-1+2*j/ny,d=-1+2*(j+1)/ny;
+   B.quad(p(a,c,off),p(b,c,off),p(b,d,off),p(a,d,off),m,[0,0,1]);
+  }
+ }
+ endWindow(wa?.57:.46,wa?.94:.85,.98,.34);
+ endWindow(wa?-1.71:-1.32,wa?-1.30:-.93,.98,wa?.54:.33);
+ // The M20's split windscreen and small oval rear window; two wipers on Syrena.
+ if(wa){const a=cabPoint(.58,1,1,.023),b=cabPoint(.94,1,1,.023);B.strip(a,b,.018,M.chrome,[0,0,1]);}
+ for(const side of [-1,1]){
+  const a=cabPoint(wa?.86:.80,.56,side,.023),b=cabPoint(wa?.70:.62,.76,side,.023);B.strip(a,b,.014,M.seal,[0,0,1]);
+ }
+ const plate=(x,y0,y1,z0,z1,m,end)=>B.quad([x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1],m,[end,0,0]);
+ function roundLamp(x,y,z,rad,kind,end){
+  const N=detail==="high"?36:18;
+  for(const [r,off,m] of [[rad+.012,0,M.seal],[rad+.004,.006,M.chrome],[rad-.008,.010,kind]]){
+   const points=Array.from({length:N},(_,i)=>[x+end*off,y+r*Math.cos(i*2*Math.PI/N),z+r*Math.sin(i*2*Math.PI/N)]);B.plate(points,m,[end,0,0]);
+  }
+  if(kind===M.lamp&&detail==="high")for(let i=-3;i<=3;i++)plate(x+end*.012,y+i*rad*.19-.002,y+i*rad*.19+.002,z-rad*.64,z+rad*.64,M.steel,end);
+ }
+ const xf=L-.051,xr=-L+.051;
+ // Radiator grille and headlamp housings: Syrena oval mesh, M20 stacked
+ // horizontal chrome slats and separate front wings.
+ const grille=wa?{half:.50,lo:.49,hi:.81}:{half:.425,lo:.43,hi:.65};
+ const ellipse=Array.from({length:40},(_,i)=>[xf,grille.half*Math.cos(i*Math.PI/20),(grille.hi+grille.lo)/2+(grille.hi-grille.lo)/2*Math.sin(i*Math.PI/20)]);
+ B.plate(ellipse,M.chrome,[1,0,0]);B.plate(ellipse.map(([x,y,z])=>[x+.004,y*.95,mix((grille.hi+grille.lo)/2,z,.88)]),M.seal,[1,0,0]);
+ for(let j=1;j<=(wa?8:7);j++){const f=j/(wa?9:8),z=mix(grille.lo,grille.hi,f),w=grille.half*.94*Math.sqrt(Math.max(0,1-(2*f-1)**2));plate(xf+.008,-w,w,z-.006,z+.006,M.chrome,1);}
+ if(!wa)for(let j=-12;j<=12;j++){const y=j*.031,f=y/grille.half,h=(grille.hi-grille.lo)*.43*Math.sqrt(Math.max(0,1-f*f)),z=(grille.hi+grille.lo)/2;plate(xf+.009,y-.003,y+.003,z-h,z+h,M.chrome,1);}
+ for(const side of [-1,1]){
+  // Lamp assemblies fixed in the front wings; individual rear lamps.
+  const ly=side*(wa?.595:.565),lz=wa?.836:.770,fr=wa?.105:.093;
+  roundLamp(xf-.005,ly,lz,fr,M.lamp,1);
+  roundLamp(xf-.004,ly,wa?.612:.555,wa?.046:.051,M.amber,1);
+  if(wa){
+   const y=side*.648;plate(xr,y-.081,y+.081,.498,.612,M.chrome,-1);plate(xr-.006,y-.069,y+.069,.505,.558,M.red,-1);plate(xr-.007,y-.069,y+.069,.562,.603,M.amber,-1);
+   roundLamp(xr-.008,side*.652,.357,.032,M.red,-1);
+  }else{
+   const y=side*.585;plate(xr,y-.050,y+.050,.455,.704,M.chrome,-1);plate(xr-.006,y-.041,y+.041,.469,.586,M.red,-1);plate(xr-.007,y-.041,y+.041,.593,.688,M.amber,-1);
+  }
+ }
+ // Wraparound bumper rails, overriders on the Warszawa.
+ for(const end of [-1,1]){
+  const x0=Math.min(end*L,end*(L-.115)),x1=Math.max(end*L,end*(L-.115)),bwidth=wa?.745:.706;
+  B.box(x0,x1,-bwidth,bwidth,wa?.318:.305,wa?.408:.371,M.chrome);
+  for(const side of [-1,1]){
+   B.box(Math.min(end*(L-.145),end*(L-.07)),Math.max(end*(L-.145),end*(L-.07)),side>0?bwidth-.08:-bwidth,side>0?bwidth:-bwidth+.08,wa?.318:.305,wa?.408:.371,M.chrome);
+   if(wa)B.box(Math.min(end*(L-.045),end*(L-.105)),Math.max(end*(L-.045),end*(L-.105)),side*.40-.035,side*.40+.035,.285,.505,M.chrome);
+  }
+ }
+ for(const side of [-1,1]){
+  const y=side*(W-.001),norm=[0,side,0];
+  const seams=wa?[-1.48,-.33,.84]:[-.91,.78];
+  for(const x of seams){const a=[x,side*sample(x,1),.87],b=[x+.045,side*sample(x+.045,1),sill+.035];B.strip(a,b,.009,M.seal,norm);}
+  for(const x of wa?[-.68,.44]:[-.60]){
+   const yy=side*(sample(x,1)-.004);B.box(x-.055,x+.065,Math.min(yy,yy+side*.009),Math.max(yy,yy+side*.009),.782,.802,M.chrome);
+  }
+  for(let i=0;i<sorted.length-1;i++){const a=sorted[i],b=sorted[i+1];if(Math.abs(a)<L-.22&&Math.abs(b)<L-.22)B.strip([a,side*sample(a,1),wa?.875:.745],[b,side*sample(b,1),wa?.875:.745],.013,M.chrome,norm);}
+  // Outlined rocker, front door mirror, rear fender accent.
+  B.strip([-.75,y,sill+.035],[.78,y,sill+.035],.019,M.chrome,norm);
+  B.box(.70,.765,side>0?W-.065:-W,side>0?W:-W+.065,.965,1.021,M.chrome);
+  if(wa)B.strip([-1.78,side*.71,.68],[-1.42,side*.80,.93],.045,M.chrome,norm);
+ }
+ // Hood and trunk seams are drawn on the actual curved surface.
+ for(const side of [-1,1])for(const [a,b] of [[.99,L-.13],[-L+.18,wa?-1.78:-1.42]]){
+  for(let i=0;i<12;i++){const x=mix(a,b,i/12),u=mix(a,b,(i+1)/12);B.strip([x,side*sample(x,1)*.46,sample(x,2)+.003],[u,side*sample(u,1)*.46,sample(u,2)+.003],.009,M.seal,[0,0,1]);}
+ }
+ const parts=[B.finish(),...periodWheels(S,detail)];
+ return {id:S.id,spec:S,parts,triangles:parts.reduce((n,p)=>n+p.triangles,0),materials};
+}
+function buildSyrena(detail="high"){return buildRounded(specSyrena,detail);}
+function buildWarszawa(detail="high"){return buildRounded(specWarszawa,detail);}
+
 // The measured turning diameter constrains an approximate Ackermann geometry.
 function steeringFor(s=spec){const outerCenter=s.turnCircleM/2-s.tireWidth/2,radius=Math.sqrt(Math.max(.1,outerCenter**2-s.wheelbase**2))-s.frontTrack/2;return {rearAxleRadius:radius,centerAngle:Math.atan(s.wheelbase/radius),innerAngle:Math.atan(s.wheelbase/(radius-s.frontTrack/2)),outerAngle:Math.atan(s.wheelbase/(radius+s.frontTrack/2))};}
-const api={spec,materials,build126p,steeringFor,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez}}};
+const api={spec,materials,build126p,steeringFor,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez},syrena:{spec:specSyrena,build:buildSyrena},warszawa:{spec:specWarszawa,build:buildWarszawa}}};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;root.DrivingAuthoredMesh=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
