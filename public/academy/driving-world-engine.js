@@ -1721,6 +1721,10 @@ function worldEngine(options={}){
  const residentialSites=[...urbanSites,...frontages].filter(s=>["home","farmstead","village","estate","centre"].includes(s.kind));
  const residentialBuildings=residentialSites.flatMap(site=>site.buildings.filter(b=>b.shape==="gable"||b.shape==="apartments").map(building=>({site,building})));
  const allBuildings=[pineHive,borkiTrailMap,oldRoadStone,hillsCemetery,wierzbicaKiosk,...[...urbanSites,...frontages].flatMap(s=>s.buildings)];
+ // Stable global address order: homes first, then all other permanent buildings.
+ const addressBuildings=[...new Set([...residentialBuildings.map(v=>v.building),...[...urbanSites,...frontages].flatMap(v=>v.buildings),wierzbicaKiosk])].filter(b=>b.shape!=="container");
+ function addressNumber(index){let group=Math.floor(index/1000),suffix="";while(group>0){group--;suffix=String.fromCharCode(65+group%26)+suffix;group=Math.floor(group/26);}return String(index%1000+1)+suffix;}
+ for(const [i,b] of addressBuildings.entries()){b.houseNumber=addressNumber(i);b.addressId=i+1;}
  for(const b of allBuildings)indexItem(homeBuildingCells,b,boundsKeys(b.x-5,b.y-5,b.x+b.w+5,b.y+b.h+5,CELL));
  // Segment / expanded building intersection, including both ends of the car.
  function propertySegmentClear(a,b,own,pad=2.6,onRoad=false){
@@ -1767,7 +1771,7 @@ function worldEngine(options={}){
  for(const {site,building:b} of residentialBuildings){
   const plan=propertyPlan(site,b);if(!plan){inaccessibleHomes.push({site:site.id,x:b.x,y:b.y});continue;}
   const id=homeAccesses.length,access={id,site:site.id,building:b,road:plan.r.id,entryU:plan.entryU,points:plan.points,width:4.2,length:plan.length,gateD:Math.min(plan.length-3,plan.r.width/2+1.8),number:id+1,segments:[],target:plan.points.at(-1)};
-  b.frontFace=plan.face;b.houseNumber=access.number;
+  b.frontFace=plan.face;access.address=b.houseNumber;
   for(let i=1;i<access.points.length;i++){const A=access.points[i-1],B=access.points[i],len=Math.hypot(B.x-A.x,B.y-A.y);access.segments.push({A,B,len,dx:(B.x-A.x)/len,dy:(B.y-A.y)/len,width:access.width,access});}
   homeAccesses.push(access);site.homeAccesses??=[];site.homeAccesses.push(id);
   for(const seg of access.segments)indexItem(homeAccessCells,access,boundsKeys(Math.min(seg.A.x,seg.B.x)-5,Math.min(seg.A.y,seg.B.y)-5,Math.max(seg.A.x,seg.B.x)+5,Math.max(seg.A.y,seg.B.y)+5,CELL));
@@ -1785,7 +1789,15 @@ function worldEngine(options={}){
  function homeAccessMesh(access,seg,pad=0){
   const first=seg===access.segments[0],start=Math.min(seg.len*.5,roads[access.road].width/2),end=Math.min(seg.len,start+6),at=first?[0,start,end,seg.len]:[0,seg.len];
   const edge=sign=>at.map(u=>{const p=lane(seg,1,u,sign*(homeAccessWidth(access,seg,u)/2+pad));return [p.x,p.y];});
-  return [...edge(-1),...edge(1).reverse()];
+  const polygon=[...edge(-1),...edge(1).reverse()];
+  // The physics connection retains its centreline; the visible apron ends at
+  // the near carriageway edge, never on the opposite lane.
+  if(!first)return polygon;
+  const road=roads[access.road],side=Math.sign(projection(road,seg.B.x,seg.B.y).side)||1;
+  const distance=p=>side*projection(road,p[0],p[1]).side-road.width/2;
+  const clipped=[];
+  for(let i=0;i<polygon.length;i++){const a=polygon[i],b=polygon[(i+1)%polygon.length],da=distance(a),db=distance(b);if(da>=0)clipped.push(a);if((da>=0)!==(db>=0)){const t=da/(da-db);clipped.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}}
+  return clipped;
  }
  function homeAccessNear(x,y,d=180){return [...new Set(around(homeAccessCells,x,y,d))].filter(h=>h.segments.some(s=>projection(s,x,y).dist<d+4));}
  function homeAccessLocation(x,y,a,extra=0){
@@ -1801,10 +1813,15 @@ function worldEngine(options={}){
  }
 
  const urbanSiteCells=new Map(),parkedCells=new Map();
- for(const s of [...urbanSites,...frontages])indexItem(urbanSiteCells,s,boundsKeys(s.x,s.y,s.x+s.w,s.y+s.h,CELL));
+ const siteBounds=new Map();
+ for(const s of [...urbanSites,...frontages]){
+  const b={x:s.x,y:s.y,right:s.x+s.w,bottom:s.y+s.h};
+  for(const v of s.buildings){b.x=Math.min(b.x,v.x);b.y=Math.min(b.y,v.y);b.right=Math.max(b.right,v.x+v.w);b.bottom=Math.max(b.bottom,v.y+v.h);}
+  siteBounds.set(s,b);indexItem(urbanSiteCells,s,boundsKeys(b.x,b.y,b.right,b.bottom,CELL));
+ }
  for(const p of parkedCars)indexItem(parkedCells,p,[Math.floor(p.x/CELL)+":"+Math.floor(p.y/CELL)]);
- const urbanSitesNear=(x,y,d=180)=>around(urbanSiteCells,x,y,d).filter(s=>s.x<=x+d&&s.x+s.w>=x-d&&s.y<=y+d&&s.y+s.h>=y-d);
- const urbanParcelAt=(x,y,pad=0)=>urbanSitesNear(x,y,pad)[0]||null;
+ const urbanSitesNear=(x,y,d=180)=>around(urbanSiteCells,x,y,d).filter(s=>{const b=siteBounds.get(s);return b.x<=x+d&&b.right>=x-d&&b.y<=y+d&&b.bottom>=y-d;});
+ const urbanParcelAt=(x,y,pad=0)=>urbanSitesNear(x,y,pad).find(s=>s.x<=x+pad&&s.x+s.w>=x-pad&&s.y<=y+pad&&s.y+s.h>=y-pad)||null;
  const parkedById=new Map(parkedCars.map(p=>[p.id,p]));
  const parkedNear=(x,y,d=10,g=null)=>around(parkedCells,x,y,d).filter(p=>Math.abs(p.x-x)<=d&&Math.abs(p.y-y)<=d&&!g?.removedParked?.includes(p.id)).map(p=>g?.parkedOverrides?.[p.id]?{...p,...g.parkedOverrides[p.id]}:p);
  // Only known parked-car identifiers can be carried into a saved training session.
