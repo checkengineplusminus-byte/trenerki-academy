@@ -113,7 +113,7 @@ function signBoardLayout(signs,camera,heading,oblique=true,loc=null,project=sign
  ].map(([cat,label,style,length,width,height,color],i)=>({id:"komis-"+cat.toLowerCase()+(i%5+1),cat,label,style,length,width,height,color,top:upgradeSpeeds[i%5],price:upgradePrices[i%5],acceleration:3.2+i%5*.72}));
  // Sourced values describe the actual early 650. The acceleration and drag
  // coefficients are simulation calibration, not additional manufacturer data.
- const AUTHORED_DRIVING_SPECS=Object.freeze({"126p":Object.freeze({curbMassKg:600,payloadKg:320,wheelbase:1.840,frontTrack:1.142,rearTrack:1.203,frontOverhang:.529,rearOverhang:.685,turnCircleM:8.6,tireWidth:.135,fuelCapacityL:21,powerKw:17.65,torqueNm:42.5,displacementCm3:652,drive:"RWD",gears:4,zeroTo100Seconds:51,calibration:Object.freeze({effectiveWheelPowerW:11300,launchAcceleration:1.35,rollingCoefficient:.015})})});
+ const AUTHORED_DRIVING_SPECS=Object.freeze({"126p":Object.freeze({curbMassKg:600,payloadKg:320,wheelbase:1.840,frontTrack:1.142,rearTrack:1.203,frontOverhang:.529,rearOverhang:.685,turnCircleM:8.6,tireWidth:.135,fuelCapacityL:21,consumptionL100km:7.1,powerKw:17.65,torqueNm:42.5,displacementCm3:652,drive:"RWD",gears:4,zeroTo100Seconds:51,calibration:Object.freeze({effectiveWheelPowerW:11300,launchAcceleration:1.35,rollingCoefficient:.015})})});
  const CLASSIC_BY_ID=new Map([...CLASSIC_MODELS,...shopModels].map(m=>[m.id,m]));
  function classicProfile(id){return CLASSIC_BY_ID.get(id)||null;}
  function classicModelForRoad(r,serial,kind){
@@ -341,8 +341,11 @@ function rules(){
 }
 function journey(){
  const TANK=50,RESERVE=60,GOAL=1000,REFUEL_COST=10,TOW_COST=100;
- function rate(v){const base={moped:2.5,quad:4,motorcycle:5,motorcar:7,hgv:28,bus:24,agricultural:30}[v.type]||7;return base*(v.trailer?1.2:1);}
- function fresh(v,reserve=false){const consumption=rate(v);return {fuel:reserve?consumption*RESERVE/100:TANK,consumption,earned:0,gameLost:0,gameWon:false,tow:false,refuels:0};}
+ function rate(v){const base=v.physical?.consumptionL100km??({moped:2.5,quad:4,motorcycle:5,motorcar:7,hgv:28,bus:24,agricultural:30}[v.type]||7);return base*(v.trailer?1.2:1);}
+ const capacity=v=>v.physical?.fuelCapacityL??TANK,capacityOf=s=>Number.isFinite(s.fuelCapacity)&&s.fuelCapacity>0?s.fuelCapacity:TANK;
+ // Transfer only the fill fraction during a car change or migration. This preserves the journey and never grants a free full tank.
+ function setVehicleFuel(s,v,oldCapacity=capacityOf(s)){const cap=capacity(v),fraction=Math.max(0,Math.min(1,Number.isFinite(s.fuel)?s.fuel/oldCapacity:1));s.fuelCapacity=cap;s.fuel=fraction*cap;s.consumption=rate(v);return s.fuel;}
+ function fresh(v,reserve=false){const consumption=rate(v),fuelCapacity=capacity(v);return {fuel:reserve?Math.min(fuelCapacity,consumption*RESERVE/100):fuelCapacity,fuelCapacity,consumption,earned:0,gameLost:0,gameWon:false,tow:false,refuels:0};}
  const available=s=>Math.max(0,s.fuel/s.consumption*100000);
  const reserve=s=>available(s)<=RESERVE*1000+0.0001;
  const range=s=>Math.max(0,Math.ceil(available(s)/1000-1e-8));
@@ -351,12 +354,12 @@ function journey(){
  function advance(s,metres){const d=Math.min(Math.max(0,metres),available(s));s.dist+=d;s.fuel=Math.max(0,s.fuel-d*s.consumption/100000);
   const km=s.dist/1000+1e-9;s.earned=Math.floor(km/10)*50+Math.floor(km/50)*100+Math.floor(km/100)*500;
   return d;}
- function refuel(s,station,stopped){if(s.tow||s.gameWon||!station||!stopped||s.fuel>=TANK-.01)return false;
-  s.fuel=TANK;s.refuels++;s.gameLost+=REFUEL_COST;s.events.push({msg:"Tankowanie do 50 l · −"+REFUEL_COST+" pkt gry"});return true;}
+ function refuel(s,station,stopped){const cap=capacityOf(s);if(s.tow||s.gameWon||!station||!stopped||s.fuel>=cap-.01)return false;
+  s.fuel=cap;s.refuels++;s.gameLost+=REFUEL_COST;s.events.push({msg:"Tankowanie do "+cap+" l · −"+REFUEL_COST+" pkt gry"});return true;}
  function outcome(s){if(s.tow)return "tow";if(s.gameWon)return "win";
   if(s.fuel<1e-8){s.fuel=0;s.tow=true;s.gameLost+=TOW_COST;s.events.push({msg:"Brak paliwa. Laweta · −"+TOW_COST+" pkt gry. Rozpocznij kurs od nowa."});return "tow";}
   if(!["drive","quiz"].includes(s.mission?.phase)&&points(s)>=GOAL){s.gameWon=true;s.events.push({msg:"Zwycięstwo! Osiągnięto 1000 pkt gry."});return "win";}return null;}
- return {TANK,RESERVE,GOAL,REFUEL_COST,TOW_COST,rate,fresh,available,reserve,range,points,deductions,advance,refuel,outcome};
+ return {TANK,RESERVE,GOAL,REFUEL_COST,TOW_COST,rate,capacity,capacityOf,setVehicleFuel,fresh,available,reserve,range,points,deductions,advance,refuel,outcome};
 }
 
 
@@ -3605,7 +3608,7 @@ function worldEngine(options={}){
  }
  function missionInteract(g){
   if(!missionCanInteract(g))return false;
-  if(missionStage(g).action==="fuel"&&g.fuel<49.99&&!refuel(g))return false;
+  if(missionStage(g).action==="fuel"&&g.fuel<F.capacityOf(g)-.01&&!refuel(g))return false;
   finishMissionStage(g);return true;
  }
  function needsParkingBrake(g){return !["motorcycle","moped"].includes(vehicle(g.index).type);}
@@ -3992,7 +3995,7 @@ function worldEngine(options={}){
  }
  function combinationWheels(pose,v,state=null){
   const c=trailerGeometry(v),track=v.width*.39;
-  if(!c){const two=["moped","motorcycle"].includes(v.type);return [-v.length*.30,v.length*.30].flatMap(u=>(two?[0]:[-track,track]).map(l=>orientedPoint(pose.x,pose.y,pose.a,u,l)));}
+  if(!c){const p=v.physical;if(p?.wheelbase&&p?.frontTrack&&p?.rearTrack){const front=v.length/2-p.frontOverhang,rear=front-p.wheelbase;return [[rear,p.rearTrack],[front,p.frontTrack]].flatMap(([u,t])=>[-t/2,t/2].map(l=>orientedPoint(pose.x,pose.y,pose.a,u,l)));}const two=["moped","motorcycle"].includes(v.type);return [-v.length*.30,v.length*.30].flatMap(u=>(two?[0]:[-track,track]).map(l=>orientedPoint(pose.x,pose.y,pose.a,u,l)));}
   const bodies=combinationBodies(pose,v,state),tow=bodies[0],trailer=bodies[1];
   return [c.towLength*.30,-c.towLength*.30].flatMap(u=>[-track,track].map(l=>orientedPoint(tow.x,tow.y,tow.a,u,l))).concat([-track,track].map(l=>orientedPoint(trailer.axle.x,trailer.axle.y,trailer.a,0,l)));
  }
@@ -6536,13 +6539,13 @@ function worldEngine(options={}){
  }
  function restoreGarage(g,data){
   g.ownedModels=shopModels.filter(m=>Array.isArray(data?.ownedModels)&&data.ownedModels.includes(m.id)).map(m=>m.id);
-  if(!ownsVehicle(g,g.index))g.index=def;
+  if(!ownsVehicle(g,g.index)){g.index=def;F.setVehicleFuel(g,vehicle(def));}
  }
  function switchVehicle(g,index){
   if(!Number.isInteger(index)||!ownsVehicle(g,index)||accidentActive(g)||policeHold(g)||g.practiceExam||g.roadQuiz?.kind==="start"||g.mission?.phase==="quiz")return false;
   const l=locate(g.x,g.y,g.a),v=vehicle(index);if(l&&R.access(l.r.tag,v,l.dir===-1))return false;
   g.categoryMissions??={};g.categoryMissions[vehicle(g.index).cat]=g.mission||null;
-  g.index=index;g.trailerState=null;g.articulationWarning="";g.v=0;g.braking=false;g.handbrake=false;g.pass=null;g.turnAssist=null;g.turnHeld=0;g.bendAssist=null;g.mission=g.categoryMissions[v.cat]||null;
+  F.setVehicleFuel(g,v);g.index=index;g.trailerState=null;g.articulationWarning="";g.v=0;g.braking=false;g.handbrake=false;g.pass=null;g.turnAssist=null;g.turnHeld=0;g.bendAssist=null;g.mission=g.categoryMissions[v.cat]||null;
   return true;
  }
  const farmSites=[];
