@@ -1216,7 +1216,8 @@ console.log("PASS: soft light texture reuse, real time for visual actors, FPS di
   category.value=v.cat;category.onchange();assert.equal(select.children.length,E.R.vehicles.filter(q=>q.cat===v.cat&&!q.price).length);assert.ok(select.children.some(o=>o.value===String(i)&&o.textContent.includes(v.icon)));select.value=String(i);select.onchange();
   const s=posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot;
   assert.equal(s.vehicle,i);assert.equal(s.game.index,i);assert.equal(select.value,String(i));assert.ok(doc.getElementById("vehicle-info").textContent.includes(v.label));
-  const before=canvasStats.fills;nextFrame(3000+i*16);assert.ok(canvasStats.fills>before);assert.equal(doc.getElementById("map-state").hidden,true);
+  // Reserve the fixed 3000–3600 ms test interval regardless of fleet size.
+  const before=canvasStats.fills;nextFrame(3000+600*i/Math.max(1,E.R.vehicles.length-1));assert.ok(canvasStats.fills>before);assert.equal(doc.getElementById("map-state").hidden,true);
  }
 }
 console.log("PASS: all category selections, persisted indices, legal limits and category-specific Canvas drawing.");
