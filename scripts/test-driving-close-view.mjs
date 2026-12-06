@@ -20,8 +20,11 @@ try{
    await page.locator('#map-toggle').click();
    await page.locator('#overview').waitFor({state:'visible'});
    assert.equal(await page.locator('#mirrors').isVisible(),false,'full world map hides mirror UI');
-   await page.locator('#map-minus').click();const beforeMap=await page.evaluate(()=>window.__qaMapZoom());
-   await page.locator('#map-plus').click();assert.ok(await page.evaluate(()=>window.__qaMapZoom())>beforeMap,'map zoom responds after camera zoom '+level);
+   const minus=page.locator('#map-minus'),plus=page.locator('#map-plus');
+   if(!(await minus.isEnabled())){const atMinimum=await page.evaluate(()=>window.__qaMapZoom());assert.ok(await plus.isEnabled());await plus.click();assert.ok(await page.evaluate(()=>window.__qaMapZoom())>atMinimum,'map can zoom in from minimum');}
+   const prior=await page.evaluate(()=>window.__qaMapZoom());await minus.click();
+   const beforeMap=await page.evaluate(()=>window.__qaMapZoom());assert.ok(beforeMap<prior,'map zoom out responds');
+   await plus.click();assert.ok(await page.evaluate(()=>window.__qaMapZoom())>beforeMap,'map zoom in responds after camera zoom '+level);
    await page.locator('#map-close').click();await page.locator('#mirrors').waitFor({state:'visible'});
    await page.locator('#zoom').click();
   }
