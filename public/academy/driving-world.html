@@ -296,7 +296,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261206-reference-profile"></script><script src="./driving-authored-renderer.js?v=20261206-126p"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261206-reference-fleet"></script>
+<script src="./driving-authored-mesh.js?v=20261206-reference-profile"></script><script src="./driving-authored-renderer.js?v=20261206-126p"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261206-world-signs"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -1596,6 +1596,23 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   for(const [id,d] of [["sl",-1],["sr",1]]){$(id).classList.toggle("flash",(g.signal===d||E.hazardLights(g))&&E.blink(g));$(id).setAttribute("aria-pressed",String(g.signal===d||E.hazardLights(g)));}
   if(g.done){$("end").hidden=false;$("endtitle").textContent=g.tow?"Brak paliwa":g.gameWon?"Wygrana!":"Koniec jazdy";$("endtext").textContent=g.tow?"Laweta. Przejazd trzeba rozpocząć od nowa.":g.gameWon?"Zdobyte punkty treningowe zapisane na koncie.":(g.accident?.feedback||(ev?.roadPenalty?[ev.msg,ev.hint,"−"+ev.roadPenalty+" pkt gry."].filter(Boolean).join(" "):"Koniec przejazdu."))+" Spróbuj jeszcze raz.";if(g.tow&&!$("endart").innerHTML)$("endart").innerHTML='<svg viewBox="0 0 130 60"><rect x="5" y="15" width="40" height="30" rx="5" fill="#d8983c"/><rect x="12" y="20" width="24" height="14" fill="#dce9ef"/><rect x="45" y="33" width="79" height="12" fill="#acb9c2"/><circle cx="22" cy="47" r="10" fill="#101a24" stroke="#aab5bd" stroke-width="3"/><circle cx="101" cy="47" r="10" fill="#101a24" stroke="#aab5bd" stroke-width="3"/><rect x="17" y="9" width="20" height="5" fill="#ffbd35"/></svg>';else if(!g.tow)$("endart").replaceChildren();}
  }
+ // Address plate lies on the entrance wall itself: 32 cm by 18 cm.
+ // The local basis is projected from metre coordinates, not CSS pixels.
+ function paintHouseAddress(ctx,number,a,b,H,project,ambient){
+   if(!number)return;
+   const len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<1.2)return;
+   const t=Math.min(.86,.5+.95/len),z=Math.min(1.65,H*.7),pt=(u,v)=>project(a[0]+(b[0]-a[0])*(t+u/len),a[1]+(b[1]-a[1])*(t+u/len),z-v);
+   const p=pt(0,0),l=pt(-.16,0),r=pt(.16,0),top=pt(0,-.09),bottom=pt(0,.09);
+   if(![p,l,r,top,bottom].every(q=>q&&q.every(Number.isFinite)))return;
+   const dx=r[0]-l[0],dy=r[1]-l[1],vx=bottom[0]-top[0],vy=bottom[1]-top[1];
+   if(Math.hypot(dx,dy)<.4||Math.abs(dx*vy-dy*vx)<.08)return;
+   const dir=dx<0?-1:1;
+   ctx.save();ctx.transform(dx*dir/32,dy*dir/32,vx/18,vy/18,...p);
+   ctx.fillStyle=shade("#e4e1d4",ambient);ctx.fillRect(-16,-9,32,18);
+   ctx.strokeStyle=shade("#6c7472",ambient);ctx.lineWidth=.6;ctx.strokeRect(-15.5,-8.5,31,17);
+   if(Math.hypot(dx,dy)>=7&&Math.hypot(vx,vy)>=3){ctx.font="bold 12px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=shade("#26343b",ambient);ctx.fillText(String(number),0,0,29);}
+   ctx.restore();
+ }
  function signBoardSize(s){
     const code=s.code;let ww=32,hh=32;
     if(code==="S-1"){ww=18;hh=40;}
@@ -1859,10 +1876,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    for(const sign of signs)queue(sign.x,sign.y,()=>{
     const heading=sign.heading??sign.r.a+(sign.dir===-1?Math.PI:0),elev=sign.code==="S-1"?3.1:2.2,face=E.roadFace(heading,Math.atan2(sign.y-view.origin.y,sign.x-view.origin.x)).face,center=view.project(sign.x,sign.y,elev);
     if(!center||center[0]<-width*.15||center[0]>width*1.15||center[1]<-height*.25||center[1]>height*1.25)return;
-    const unit=.023,l=E.orientedPoint(sign.x,sign.y,heading,0,-16*unit),r=E.orientedPoint(sign.x,sign.y,heading,0,16*unit),p=view.project(l.x,l.y,elev),q=view.project(r.x,r.y,elev);
-    segment([sign.x,sign.y,0],[sign.x,sign.y,elev],shade("#a2adb1",ambient),view.scaleAt(sign.x,sign.y)*.08);
-    if(!p||!q)return;const sx=(q[0]-p[0])/32,sy=(q[1]-p[1])/32,scale=Math.min(2,view.scaleAt(sign.x,sign.y)*unit);
-    c.save();c.transform(Math.abs(sx)<.018?(sx<0?-.018:.018):sx,sy,0,scale,...center);paintSignBoard(c,sign,face,shade,ambient);c.restore();
+    const unit=E.signWorldUnit(sign),l=E.orientedPoint(sign.x,sign.y,heading,0,-.5),r=E.orientedPoint(sign.x,sign.y,heading,0,.5),p=view.project(l.x,l.y,elev),q=view.project(r.x,r.y,elev),top=view.project(sign.x,sign.y,elev+.5),bottom=view.project(sign.x,sign.y,elev-.5);
+    segment([sign.x,sign.y,0],[sign.x,sign.y,elev],shade("#a2adb1",ambient),view.scaleAt(sign.x,sign.y)*.06);
+    if(!p||!q||!top||!bottom)return;const sx=(q[0]-p[0])*unit,sy=(q[1]-p[1])*unit,vx=(bottom[0]-top[0])*unit,vy=(bottom[1]-top[1])*unit;
+    c.save();c.transform(sx,sy,vx,vy,...center);paintSignBoard(c,sign,face,shade,ambient);c.restore();
    },2);
    // Real map parcels; visible walls, window bays and roof geometry instead of blocks.
    for(const b of buildings){if(!b)continue;queue(b.x+b.w/2,b.y+b.h/2,()=>{
@@ -2084,10 +2101,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      panel(a,b,.5+.33/len,.5+.42/len,.95,1.03,"#c3b58e");
      }
      paintPanels();
-     if(houseNumber&&detail&&i===frontFace){
-      const len=Math.hypot(b[0]-a[0],b[1]-a[1]),t=Math.min(.86,.5+.95/len),n=P(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,Math.min(1.65,H*.7));
-      ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="bold "+Math.max(6,Math.min(13,camera.scaleAt(cx,cy)*.28))+"px system-ui";const width=ctx.measureText(houseNumber).width;ctx.fillStyle="#f4f0df";ctx.fillRect(n[0]-width/2-2,n[1]-6,width+4,12);ctx.fillStyle="#26343b";ctx.fillText(houseNumber,...n);ctx.restore();
-     }
+     if(houseNumber&&i===frontFace)paintHouseAddress(ctx,houseNumber,a,b,H,P,ambient);
    }
    polygon(top,shade(roof,ambient));
    if(shape==="gable"){
@@ -2888,11 +2902,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   for(const lamp of furniture.lamps){if(!visible(lamp.x,lamp.y,12))continue;if(oblique)add(lamp.x,lamp.y,()=>lampPaint(lamp));else lampPaint(lamp);}
   for(const post of furniture.posts){if(!visible(post.x,post.y,3))continue;if(oblique)add(post.x,post.y,()=>postPaint(post));else postPaint(post);}
   function sign(s,layout){
-   const {ground,x,y,size,board}=layout;
-   if(oblique){ctx.strokeStyle=shade("#b0b6b4",ambient);ctx.lineWidth=Math.max(1,camera.scaleAt(s.x,s.y)*.15);ctx.beginPath();ctx.moveTo(...ground);ctx.lineTo(x,y);ctx.stroke();}
-   ctx.save();const unit=size/32;
-   // The face follows its fixed world orientation. Side/back never execute front artwork.
-   ctx.transform(unit*board.ux,unit*board.uy,0,unit,x,y);
+   const {ground,x,y,board,hx,hy,vx,vy}=layout;
+   if(oblique){ctx.strokeStyle=shade("#b0b6b4",ambient);ctx.lineWidth=camera.scaleAt(s.x,s.y)*.06;ctx.beginPath();ctx.moveTo(...ground);ctx.lineTo(x,y);ctx.stroke();}
+   ctx.save();
+   // Fixed horizontal and vertical world axes projected onto the screen.
+   ctx.transform(hx,hy,vx,vy,x,y);
    paintSignBoard(ctx,s,board.face,shade,ambient,(kind,offset)=>glow(kind,0,offset,11,11,.38+.48*night));
    ctx.restore();
   }
