@@ -8,7 +8,13 @@ import {installDrivingKeyboardBridge} from '../src/drivingKeyboardBridge.mjs';
 type Mode='journey'|'exercises';
 type Course={slug:string;title_pl:string;price_grosze:number};
 const ink='#173228';
-const modePath=(m:Mode)=>m==='journey'?drivingRelease.path:'/academy/driving.html';
+type DrivingRelease={path:string;version:string};
+const modePath=(m:Mode,release:DrivingRelease)=>m==='journey'?release.path:'/academy/driving.html';
+function validRelease(value:unknown):value is DrivingRelease{
+ if(!value||typeof value!=='object')return false;
+ const release=value as DrivingRelease;
+ return typeof release.version==='string'&&/^[a-f0-9]{12}$/.test(release.version)&&release.path==='/academy/driving-world.'+release.version+'.html';
+}
 const cost=10000;
 export default function DrivingAccount(){
  const {mode:requested}=useLocalSearchParams<{mode?:string}>();
@@ -16,6 +22,24 @@ export default function DrivingAccount(){
  const [uid,setUid]=useState<string|null>(null),[loadedUid,setLoadedUid]=useState<string|null>(null),[ready,setReady]=useState(false),[loading,setLoading]=useState(true);
  const [saved,setSaved]=useState<Record<Mode,any>>({journey:null,exercises:null}),[balance,setBalance]=useState(0),[status,setStatus]=useState(''),[courses,setCourses]=useState<Course[]>([]),[course,setCourse]=useState(''),[busy,setBusy]=useState(false);
  const [accountOpen,setAccountOpen]=useState(false);
+ const [release,setRelease]=useState<DrivingRelease>(drivingRelease),[releaseReady,setReleaseReady]=useState(Platform.OS!=='web');
+ // Resolve the deployed game independently of the cached application bundle.
+ // Before first iframe mount only; never interrupt an active journey.
+ useEffect(()=>{
+  if(Platform.OS!=='web')return;
+  let live=true;const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),5000);
+  void(async()=>{
+   try{
+    const response=await fetch('/academy/driving-release.json?t='+Date.now(),{cache:'no-store',signal:abort.signal,headers:{Accept:'application/json'}});
+    if(!response.ok)throw Error('Driving release HTTP '+response.status);
+    const latest:unknown=await response.json();
+    if(!validRelease(latest))throw Error('Invalid driving release manifest');
+    if(live)setRelease(latest);
+   }catch{/* The bundled immutable release remains the offline fallback. */}
+   finally{clearTimeout(timer);if(live)setReleaseReady(true);}
+  })();
+  return()=>{live=false;clearTimeout(timer);abort.abort();};
+ },[]);
  const accountDialog=useRef<HTMLDialogElement|null>(null);
  const frame=useRef<HTMLIFrameElement|null>(null),stateRef=useRef({uid:null as string|null,mode:'journey' as Mode}),savedRef=useRef<Record<Mode,any>>({journey:null,exercises:null}),pending=useRef<Promise<unknown>>(Promise.resolve()),request=useRef<{course:string;id:string}|null>(null);
  stateRef.current={uid,mode};
@@ -52,7 +76,7 @@ export default function DrivingAccount(){
   })();return()=>{live=false};
  },[uid]);
  useEffect(()=>{
-  if(Platform.OS!=='web'||!uid||loading||loadedUid!==uid)return;
+  if(Platform.OS!=='web'||!uid||loading||loadedUid!==uid||!releaseReady)return;
   const send=()=>frame.current?.contentWindow?.postMessage({type:'trenerki-driving-restore',mode,snapshot:savedRef.current[mode]},window.location.origin);
   const listener=(event:MessageEvent)=>{
    if(event.origin!==window.location.origin||event.source!==frame.current?.contentWindow||!event.data||event.data.mode!==mode)return;
@@ -70,7 +94,7 @@ export default function DrivingAccount(){
    });
   };
   window.addEventListener('message',listener);return()=>window.removeEventListener('message',listener);
- },[uid,mode,loading,loadedUid]);
+ },[uid,mode,loading,loadedUid,releaseReady]);
  useEffect(()=>{
   if(Platform.OS!=='web'||!uid||loading||loadedUid!==uid||mode!=='journey'||accountOpen)return;
   return installDrivingKeyboardBridge({host:window,document,getFrame:()=>frame.current,origin:window.location.origin});
@@ -93,6 +117,7 @@ export default function DrivingAccount(){
  if(Platform.OS!=='web')return <View style={{flex:1,padding:24}}><Text>Driving Academy działa w przeglądarce.</Text><Pressable onPress={()=>go('/driving')}><Text>Otwórz grę →</Text></Pressable></View>;
  if(!ready)return <ActivityIndicator style={{flex:1}}/>;
  if(!uid)return <View style={{flex:1,padding:24,justifyContent:'center',alignItems:'center',gap:12,backgroundColor:'#F7F9FC'}}><Text style={{fontSize:25,color:ink}}>Driving Academy · 0 zł</Text><Text style={{textAlign:'center',maxWidth:550}}>Zaloguj się na darmowe konto TRENERKI, aby zapisywać jazdę i punkty. Nie potrzebujesz subskrypcji ani zakupu.</Text><Pressable onPress={()=>go('/konto?next=driving')} style={{padding:14,backgroundColor:ink,borderRadius:9}}><Text style={{color:'white'}}>Zaloguj się / załóż konto</Text></Pressable><Pressable onPress={()=>go('/academy/driving-academy.html')}><Text>Powrót do opisu kursu</Text></Pressable></View>;
+ if(!releaseReady&&mode==='journey')return <ActivityIndicator style={{flex:1}}/>;
  if(loading||loadedUid!==uid)return <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:24,gap:12}}><Text>{status||'Wczytuję Twoją jazdę…'}</Text><Pressable onPress={()=>window.location.reload()}><Text>Odśwież</Text></Pressable></View>;
  const practice=Number(saved.journey?.bank||0)+Number(saved.journey?.roundPoints||0);
  const accountControls=<div style={{padding:'4px 7px',display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',fontSize:13}}>
@@ -110,6 +135,6 @@ export default function DrivingAccount(){
    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom:10}}><strong id="driving-account-title">Konto i zapis</strong><button onClick={()=>setAccountOpen(false)} aria-label="Zamknij konto i zapis">×</button></div>
    {accountControls}
   </dialog>
-  <iframe key={uid+'-'+mode} ref={frame} onLoad={restoreFrame} title="Symulator Driving Academy" src={modePath(mode)+'?account=1'+(mode==='journey'?'&v='+encodeURIComponent(drivingRelease.version):'')} style={{flex:1,minHeight:0,width:'100%',border:0,background:'#14212d'}} allow="fullscreen; web-share; clipboard-write"/>
+  <iframe key={uid+'-'+mode} ref={frame} onLoad={restoreFrame} title="Symulator Driving Academy" src={modePath(mode,release)+'?account=1'+(mode==='journey'?'&v='+encodeURIComponent(release.version):'')} style={{flex:1,minHeight:0,width:'100%',border:0,background:'#14212d'}} allow="fullscreen; web-share; clipboard-write"/>
  </div>;
 }
