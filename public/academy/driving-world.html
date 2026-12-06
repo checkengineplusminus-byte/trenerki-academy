@@ -304,7 +304,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  const driveZoomContacts=new Map(),driveZoomPointers=new Set();let drivePinchDistance=0,drivePinchChanged=false;
  let g=E.fresh(),running=false,ready=!embedded,restored=false,shared=false,sharing=false,zoom=1,last=0,carry=0,w=1,h=1,dpr=1,mode=matchMedia("(pointer:fine)").matches?"keyboard":"touch",saveAt=0,lastMessage="";
  let sunlight=E.daylight(),weather=E.weatherAt(),lightAt=0,oblique=true,cameraState=null,passedUntil=0,lastSignLoc=null,signAt=-Infinity,signAhead=[];
- let soundOn=preference("driving-sound",true),voiceOn=preference("driving-voice",true),speedTone=null,nextSpeedTone=-Infinity,audio=null,siren=null,sirenGain=null,renderFailed=false;
+ let soundOn=preference("driving-sound",true),voiceOn=preference("driving-voice",true),speedTone=null,nextSpeedTone=-Infinity,audio=null,siren=null,sirenGain=null,renderFailed=false,cameraRetryAt=0;
  g.weather=weather;
  const terrainCache=new Map(),shadeCache=new Map();
  const mobileDisplay=matchMedia("(pointer:coarse)").matches;
@@ -1747,7 +1747,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const button=$("zoom"),level=zoom+1;
   button.dataset.level=level+"/"+driveScales.length;
   button.textContent="Zoom "+button.dataset.level;
-  button.setAttribute("aria-label","Zmień przybliżenie jazdy, poziom "+level+" z "+driveScales.length);button.title=zoom===0?"Widok z góry":"Kamera perspektywiczna 3D zza pojazdu";
+  button.setAttribute("aria-label","Zmień przybliżenie jazdy, poziom "+level+" z "+driveScales.length);button.title="Kamera perspektywiczna 3D zza pojazdu";
  }
  function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=E.renderPixelRatio(w,h,devicePixelRatio||1,quality);const W=Math.round(w*dpr),H=Math.round(h*dpr);if(canvas.width!==W)canvas.width=W;if(canvas.height!==H)canvas.height=H;}
  if(typeof ResizeObserver==="function")new ResizeObserver(resize).observe(canvas);else window.addEventListener("resize",resize);resize();
@@ -1922,7 +1922,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  // Pinhole chase camera: world points have horizontal, vertical and depth
  // coordinates in metres. A real near plane keeps road meshes continuous.
- // The widest zoom retains the existing elevated overview.
+ // Every driving zoom preserves a forward-facing perspective; the separate map provides an overview.
  function chaseCamera(x,y,a,w,h,level,vehicle,quality,mobile){
   const f=Math.cos(a),s=Math.sin(a),focal=Math.max(w*.58,h*.86),horizon=h*.30;
   const pitch=Math.atan((h*.5-horizon)/focal),cos=Math.cos(pitch),sin=Math.sin(pitch);
@@ -1974,7 +1974,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   cameraState=E.cameraFollow(cameraState,pose.a,elapsed,mobileDisplay);
   const yaw=cameraState.angle;
   const oldCamera=oblique?E.cameraView(pose.x,pose.y,yaw,w,h,z,true,zoom===driveScales.length-1):E.cameraView(pose.x+Math.cos(yaw)*look,pose.y+Math.sin(yaw)*look,0,w,h,z,false);
-  const camera=oblique&&zoom>0&&w>100&&h>95?chaseCamera(pose.x,pose.y,yaw,w,h,zoom,E.vehicle(g.index),quality,mobileDisplay):oldCamera,P=camera.project;
+  const camera=oblique&&w>100&&h>95?chaseCamera(pose.x,pose.y,yaw,w,h,zoom,E.vehicle(g.index),quality,mobileDisplay):oldCamera,P=camera.project;
   g.trafficRadius=Math.ceil(camera.radius+Math.hypot(camera.x-pose.x,camera.y-pose.y)+45);
   const objects=[],add=(x,y,paint)=>{if(camera.viewDepth&&camera.viewDepth(x,y)<camera.near)return;objects.push({depth:P(x,y)[1],paint});};
   const actorView={x:camera.x,y:camera.y,worldT:visualT,accident:g.accident,medicalRemoved:g.medicalRemoved};
@@ -3110,7 +3110,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
  }
  const keymap={ArrowUp:"gas",KeyW:"gas",ArrowDown:"reverse",KeyS:"reverse",ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",KeyB:"brake",Space:"handbrake",KeyH:"handbrake",KeyZ:"sl",KeyX:"sr"};
- function drivingInputBlocked(){return !!garageMode||!ready||(g.roadQuiz?.kind==="start"||g.practiceExam)||g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"||overviewOpen||!$("mission-panel").hidden||!$("settings-panel").hidden||!$("theory-panel").hidden;}
+ function drivingInputBlocked(){return renderFailed||!!garageMode||!ready||(g.roadQuiz?.kind==="start"||g.practiceExam)||g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"||overviewOpen||!$("mission-panel").hidden||!$("settings-panel").hidden||!$("theory-panel").hidden;}
  function input(k,id,m){if(drivingInputBlocked())return false;mode=m;g.mode=m;
   if(k==="sl"||k==="sr"){E.signal(g,k==="sl"?-1:1);return true;}
   // Gas starts/resumes the journey. Other held controls are independent and may be pressed first.
@@ -3418,11 +3418,18 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(!overviewOpen&&t-fpsAt>=1000){fpsAt=t;const el=$("fps");el.textContent=Math.round(1000/Math.max(1,frameMs))+" FPS";el.title=quality===0?"Grafika: płynność":quality===1?"Grafika: automatyczna":"Grafika: wysoka";}
   last=t;
   try{if(t-hudAt>=100||g.done){hud();hudAt=t;}else{const kmh=Math.round(Math.abs(g.v)*3.6),speed=$("speed");if(String(speed.textContent)!==String(kmh))speed.textContent=kmh;}
-   if(overviewOpen){if(t-mapAt>=200){drawOverview();mapAt=t;}}else{draw(elapsed||1/60);$("map-state").hidden=true;renderFailed=false;}}
+   if(overviewOpen){if(t-mapAt>=200){drawOverview();mapAt=t;}}else if(t>=cameraRetryAt){
+    draw(elapsed||1/60);$("map-state").hidden=true;
+    if(renderFailed){renderFailed=false;cameraRetryAt=0;status("Przywrócono kamerę 3D. Naciśnij gaz, aby wznowić.");}
+   }}
   catch(error){
-   if(oblique&&!renderFailed){console.error("Driving 3D render failed:",error);renderFailed=true;oblique=false;cameraState=null;
-    try{resize();draw();$("map-state").hidden=true;status("Awaryjny widok mapy — odśwież stronę, aby wrócić do widoku przestrzennego.");}catch{$("map-state").textContent="Nie udało się wyświetlić mapy. Odśwież stronę.";$("map-state").hidden=false;}}
-   else{$("map-state").textContent="Nie udało się wyświetlić mapy. Odśwież stronę.";$("map-state").hidden=false;}
+   // Never silently replace the driving camera with a north-up map.
+   // Stop moving until the 3D renderer has recovered and retry automatically.
+   if(!renderFailed){console.error("Driving 3D render failed:",error);renderFailed=true;pause();}
+   oblique=true;cameraState=null;quality=0;slowFrames=fastFrames=0;cameraRetryAt=t+750;
+   // Reset canvas state after a possible unmatched save()/transform in failed drawing.
+   canvas.width=canvas.width;resize();
+   $("map-state").textContent="Przywracanie widoku 3D…";$("map-state").hidden=false;
   }
   try{drawMiniMap(t);}catch(error){if(!miniError){miniError=true;console.warn("Minimapa:",error);} $("minimap-road").textContent="Otwórz mapę";}
   const spent=Math.max(0,nowMs()-frameStart);workMs=workMs*.9+Math.min(250,spent)*.1;

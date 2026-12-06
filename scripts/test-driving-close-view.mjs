@@ -10,13 +10,32 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   // Expose the actual game's state to the fixture; the production engine,
   // frame loop, camera and Canvas drawing are otherwise unchanged.
-  await page.route('**/academy/driving-close-test',route=>route.fulfill({contentType:'text/html',body:readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8').replace('function save(){','window.__qaGame=()=>g;window.__qaEngine=E;window.__qaSave=()=>save();window.__qaZoom=()=>zoom;window.__qaMapZoom=()=>mapZoom;window.__qaRenderVehicle=renderVehicleMesh;function save(){')}));
+  await page.route('**/academy/driving-close-test',route=>route.fulfill({contentType:'text/html',body:readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8').replace('function save(){','window.__qaGame=()=>g;window.__qaEngine=E;window.__qaSave=()=>save();window.__qaZoom=()=>zoom;window.__qaMapZoom=()=>mapZoom;window.__qaRenderVehicle=renderVehicleMesh;window.__qaProjection=chaseCamera;window.__qaRecovering=()=>renderFailed;function save(){').replace('function draw(elapsed=1/60){','function draw(elapsed=1/60){if(window.__qaFailNext){window.__qaFailNext=false;throw Error("Injected 3D frame failure");}').replace('g.trafficRadius=Math.ceil(camera.radius','window.__qaCamera={zoom,oblique,horizon:camera.horizon};g.trafficRadius=Math.ceil(camera.radius')}));
   await page.goto(base+'/academy/driving-close-test');
   await page.locator('#road-quiz-0').click();
   await page.locator('#mirrors').waitFor({state:'visible'});
+  await page.waitForFunction(()=>window.__qaCamera?.horizon>0&&!window.__qaRecovering());
+  // Verify the actual projection at every zoom and four headings, including
+  // the widest zoom, on both phone and desktop. World points ahead must be up.
+  const projection=await page.evaluate(()=>{
+   const E=window.__qaEngine,g=window.__qaGame(),rect=document.getElementById('map').getBoundingClientRect();
+   let checked=0;
+   for(let level=0;level<5;level++)for(const a of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+    const camera=window.__qaProjection(g.x,g.y,a,rect.width,rect.height,level,E.vehicle(g.index),0,rect.width<500);
+    const p=camera.project(g.x,g.y),q=camera.project(g.x+20*Math.cos(a),g.y+20*Math.sin(a));
+    if(!Number.isFinite(camera.horizon)||camera.horizon<=0||Math.abs(p[0]-q[0])>.001||q[1]>=p[1])return {level,a,p,q};
+    checked++;
+   }return {checked};
+  });
+  assert.deepEqual(projection,{checked:20},'all driving zooms face the vehicle heading');
+  await page.evaluate(()=>{window.__qaFailNext=true;});
+  await page.waitForFunction(()=>window.__qaRecovering());
+  await page.waitForFunction(()=>!window.__qaRecovering()&&window.__qaCamera?.oblique&&window.__qaCamera?.horizon>0);
+  assert.equal(await page.locator('#map-state').isVisible(),false,'3D recovers without a page refresh or permanent map fallback');
   const visited=new Set();
   for(let i=0;i<5;i++){
    const level=await page.evaluate(()=>window.__qaZoom());visited.add(level);
+   await page.waitForFunction(()=>window.__qaCamera?.zoom===window.__qaZoom()&&window.__qaCamera.oblique&&window.__qaCamera.horizon>0);
    await page.locator('#map-toggle').click();
    await page.locator('#overview').waitFor({state:'visible'});
    assert.equal(await page.locator('#mirrors').isVisible(),false,'full world map hides mirror UI');
