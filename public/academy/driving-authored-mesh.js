@@ -56,7 +56,9 @@ function build126p(detail="high"){
   if(sign===1)for(const y of [.25,.66])B.strip(p.p(y,.12),p.p(y+.21,.25),.014,M.seal,normal);
  }
  for(let i=0;i<cabin.length-1;i++)for(const side of [-1,1]){
-  const a=roof(cabin[i],side),b=roof(cabin[i+1],side),c=[b[0],0,Math.min(S.height,b[2]+.006)],d=[a[0],0,Math.min(S.height,a[2]+.006)];B.quad(a,b,c,d,M.paint,[0,side*.20,1]);
+  const a=roof(cabin[i],side),b=roof(cabin[i+1],side);
+  const crown=(r,t)=>[r[0],r[1]*t,Math.min(S.height,r[2]+.006*(1-t*t))];
+  for(let j=0;j<5;j++){const t=j/5,u=(j+1)/5;B.quad(crown(a,u),crown(b,u),crown(b,t),crown(a,t),M.paint,[0,side*t*.20,1]);}
  }
  const vertical=(x,y0,y1,z0,z1,m,sign)=>B.quad([x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1],m,[sign,0,0]);
  for(const sign of [-1,1]){
@@ -92,13 +94,20 @@ function build126p(detail="high"){
  // Two groups of vertical vents on sloped engine lid.
  for(const side of [-1,1])for(let j=0;j<13;j++){const y=side*.295+(j-6)*.015;B.quad([-1.340,y-.004,.735],[-1.340,y+.004,.735],[-1.190,y+.004,.805],[-1.190,y-.004,.805],M.vent,[-.45,0,1]);}
  for(const side of [-1,1]){
-  const y=side*.6875,path=[[-.38,y,.752],[-.39,y,.235],[-.33,y,.209],[.55,y,.209],[.605,y,.250],[.623,y,.750]];
+  const surface=(x,z)=>{const pts=section(x,side);for(let k=0;k<pts.length-1;k++){const a=pts[k],b=pts[k+1];if(z>=a[2]&&z<=b[2]&&b[2]>a[2])return [x,mix(a[1],b[1],(z-a[2])/(b[2]-a[2]))+side*.003,z];}return [x,side*sample(x,1),z];};
+  const y=side*.6875,path=[[-.38,.752],[-.39,.235],[-.33,.209],[.55,.209],[.605,.250],[.623,.750]].map(([x,z])=>surface(x,z));
   for(let i=1;i<path.length;i++)B.strip(path[i-1],path[i],.009,M.seal,[0,side,0]);
   const y0=side>0?.680:-.6885,y1=side>0?.6885:-.680;
   B.box(-.32,-.207,y0,y1,.686,.711,M.seal);B.box(-.30,-.222,y0,y1,.693,.707,M.chrome);
-  B.strip([-1.28,y,.595],[1.34,y,.599],.009,M.chrome,[0,side,0]);
+  for(let j=0;j<32;j++){const x=-1.28+2.62*j/32,q=-1.28+2.62*(j+1)/32;B.strip(surface(x,.595),surface(q,.595),.009,M.chrome,[0,side,0]);}
+  // Raised rain gutter follows the actual side of the roof.
+  for(let j=0;j<cabin.length-1;j++){const a=roof(cabin[j],side),b=roof(cabin[j+1],side);B.strip(a.map((v,k)=>v+(k===1?side*.003:0)),b.map((v,k)=>v+(k===1?side*.003:0)),.009,M.chrome,[0,side,0]);}
   for(let j=0;j<7;j++){const x=-.97+j*.026;B.quad([x,y,.681],[x+.012,y,.681],[x+.029,y,.719],[x+.017,y,.719],M.vent,[0,side,0]);}
-  B.box(.565,.631,side>0?.602:-.677,side>0?.677:-.602,.820,.866,M.seal);
+  // Stalk and compact period exterior mirror; dimensions are artistic estimates.
+  const mount=surface(.58,.751),stem=[.58,side*.666,.835];
+  B.strip(mount,stem,.022,M.chrome,[0,0,1]);
+  B.box(.550,.615,side>0?.635:-.6885,side>0?.6885:-.635,.820,.875,M.seal);
+  B.quad([.548,side*.643,.829],[.548,side*.680,.829],[.548,side*.680,.865],[.548,side*.643,.865],M.chrome,[-1,0,0]);
  }
  const parts=[B.finish()];
  function wheel(side,axle,track,frontWheel){
