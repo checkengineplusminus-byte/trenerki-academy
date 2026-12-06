@@ -234,9 +234,34 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 .garage-head h2{margin:0;font-size:20px}.garage-tools{margin:12px 0;flex-wrap:wrap}.garage-tools label{display:flex;align-items:center;gap:6px}.garage-tools b{margin-left:auto;color:#f7ce7e}.garage-row{padding:8px 0;border-top:1px solid #40535e}.garage-row span{flex:1}.garage-row small{display:block;color:#b7cad3}
 .garage-row button,.garage-tools button{font-size:13px;padding:6px 9px}.garage-row .sell{background:#293640}.garage-row .choose{border-color:#84a6b0}
 #garage-feedback{min-height:1.3em;color:#f4d594;margin:8px 0 0}.bar #garage-toggle{font-size:11px;padding-inline:5px}
+/* Independent live minimap, with a dedicated rail in mobile landscape. */
+#driving-minimap{grid-column:2;grid-row:2;align-self:start;justify-self:end;position:relative;z-index:2;display:flex;flex-direction:column;gap:2px;width:148px;margin:6px;padding:4px;background:#102631f2;border:1px solid #7da7b6;border-radius:9px;color:#f3f8f8;box-shadow:0 2px 8px #0005;overflow:hidden;min-width:0;touch-action:manipulation}
+#driving-minimap[hidden]{display:none!important}#driving-minimap:disabled{opacity:.8}
+#driving-minimap canvas{width:100%;height:100px;display:block;border-radius:5px;pointer-events:none;background:#263e3c;touch-action:manipulation}
+#driving-minimap span{pointer-events:none;display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;line-height:1.2;text-align:left}
+#minimap-caption{font-weight:700;color:#b6ebf4}
+@media(pointer:coarse),(max-width:759px){
+ #driving-minimap{position:absolute;top:4px;left:4px;right:auto;margin:0;width:clamp(80px,23vw,115px);padding:3px;gap:1px;border-radius:7px}
+ #driving-minimap canvas{height:64px}#driving-minimap span{font-size:9px}
+ .stage:has(#driving-minimap:not([hidden]))>.left-panel .notice{top:98px}
+}
+@media(pointer:coarse) and (min-width:600px) and (orientation:landscape),(max-width:759px) and (min-width:600px) and (orientation:landscape){
+ .stage:has(#driving-minimap:not([hidden])){background:#122432}
+ .stage:has(#driving-minimap:not([hidden]))>.map-surface{right:114px;width:calc(100% - 114px)}
+ .stage:has(#driving-minimap:not([hidden]))>.left-panel{right:114px}
+ .stage:has(#driving-minimap:not([hidden]))>.left-panel .notice{top:2px}
+ .stage:has(#driving-minimap:not([hidden]))>.dash{right:119px}
+ .stage:has(#driving-minimap:not([hidden]))>#mirrors{right:119px}
+ .stage:has(#driving-minimap:not([hidden]))>.gps-hud{left:calc((100% - 114px)/2)}
+ .stage:has(#driving-minimap:not([hidden])):has(#last-fault:not([hidden]))>.gps-hud{left:auto;right:120px}
+ #driving-minimap{left:auto;right:3px;top:4px;width:108px;max-height:calc(100% - 8px)}
+ #driving-minimap canvas{height:clamp(42px,23vh,100px);min-height:0;flex-shrink:1}
+}
+@media(max-height:300px){#driving-minimap canvas{height:46px}}
 </style></head><body><div id="game">
 <div class="bar"><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie jazdy, poziom 2 z 5" data-level="2/5">Zoom 2/5</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="repair" hidden>Serwis kół</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button><select id="category" aria-label="Kategoria prawa jazdy" title="Zmień kategorię prawa jazdy"></select><button id="garage-toggle" title="Otwórz swój garaż">Garaż</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div>
 <div class="stage"><div class="map-surface"><canvas id="map" tabindex="0" aria-label="Autorska mapa 2.5D z dwukierunkowym ruchem"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
+<button id="driving-minimap" type="button" aria-label="Minimapa na żywo. Otwórz mapę w swojej aktualnej pozycji" title="Otwórz mapę w swojej aktualnej pozycji" hidden><span id="minimap-caption">MAPA · ⤢</span><canvas id="minimap-canvas" aria-hidden="true" width="148" height="100"></canvas><span id="minimap-road">Twoja pozycja</span></button>
 <div id="gps-hud" class="gps-hud" aria-label="Nawigacja GPS" hidden><span id="gps-arrow" class="gps-arrow" aria-hidden="true"></span><div class="gps-text"><strong id="gps-instruction"></strong><small id="gps-distance"></small><span id="mission-step-hint" hidden></span><button id="mission-interact" hidden></button></div></div>
 <div id="mirrors" hidden><canvas id="mirror-left" aria-label="Lewe lusterko: lewy bok, lewy tył i sąsiedni pas"></canvas><canvas id="mirror-right" aria-label="Prawe lusterko: prawy bok, prawy tył i pobocze"></canvas></div>
 <div class="dash"><div class="cluster"><div><span class="small">km/h · <span id="clock">--:--</span></span><div class="speed" id="speed">0</div><span class="small" id="gas-mode">LIMIT</span></div><div id="limit-stack"><div class="limit" id="limit" aria-label="Limit prędkości">50</div><small id="speed-excess" hidden></small></div></div><div class="cluster"><div class="fuel"><span class="small" id="fuel-label">PALIWO</span><b id="fuel">50,0 l</b><div class="track"><i id="fuelbar"></i></div><span class="small" id="range">714 km</span><span class="small" id="consumption">7 l/100 km</span></div><div class="points"><span class="small">PUNKTY GRY</span><b id="points">0 / 1000</b><span class="small" id="point-details">+0 / −0</span><span class="small" id="distance">0,00 km</span><span class="small" id="bank">Konto: 0</span><span class="small" id="legal-points">Karne: 0 / 24</span><span class="small" id="fines-pln">Mandaty: 0 zł</span><span class="small" id="light-mode">Dzień</span><span class="small" id="weather-mode">Pogodnie</span><span class="small" id="vehicle-lights">Światła: dzienne</span></div></div></div>
@@ -340,6 +365,57 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  const driveScales=[2.4,4.5,7.5,13.5,24];
  const maxMapZoom=Math.log2(E.OVERVIEW_MAX_ZOOM)/2,overviewCanvas=$("overview-canvas"),overviewCtx=overviewCanvas.getContext("2d");
+ const miniMap=$("driving-minimap"),miniCanvas=$("minimap-canvas"),miniCtx=miniCanvas.getContext("2d");
+ let miniAt=-Infinity,miniRoadCache=null,miniError=false;
+ function drawMiniMap(t){
+  const hidden=overviewOpen||!ready||g.done;
+  if(miniMap.hidden!==hidden){miniMap.hidden=hidden;miniAt=-Infinity;resize();}
+  if(hidden)return;
+  miniMap.disabled=$("map-toggle").disabled;
+  if(t-miniAt<100)return;miniAt=t;
+  const rect=miniCanvas.getBoundingClientRect(),W=rect.width,H=rect.height;
+  if(W<2||H<2||!miniCtx)return;
+  const pixel=Math.min(1.5,devicePixelRatio||1),cw=Math.round(W*pixel),ch=Math.round(H*pixel);
+  if(miniCanvas.width!==cw)miniCanvas.width=cw;if(miniCanvas.height!==ch)miniCanvas.height=ch;
+  const C=miniCtx,scale=Math.min(W,H)/260,cx=g.x,cy=g.y;
+  const P=(x,y)=>[W/2+(x-cx)*scale,H/2+(y-cy)*scale];
+  const radius=Math.hypot(W,H)/(2*scale),cell=50,bx=Math.floor(cx/cell)*cell,by=Math.floor(cy/cell)*cell;
+  const range=Math.ceil((radius+cell*2)/50)*50;
+  if(!miniRoadCache||miniRoadCache.x!==bx||miniRoadCache.y!==by||miniRoadCache.range!==range){
+   miniRoadCache={x:bx,y:by,range,roads:E.roadsNear(bx,by,range).filter(r=>!r.feature.pedestrian)};
+  }
+  C.setTransform(pixel,0,0,pixel,0,0);C.fillStyle="#263e3c";C.fillRect(0,0,W,H);
+  C.lineCap="round";C.lineJoin="round";
+  const groups=[[],[],[]];
+  for(const r of miniRoadCache.roads){
+   if(Math.max(r.A.x,r.B.x)<cx-radius||Math.min(r.A.x,r.B.x)>cx+radius||Math.max(r.A.y,r.B.y)<cy-radius||Math.min(r.A.y,r.B.y)>cy+radius)continue;
+   groups[r.motorway||r.expressway?2:r.chain?.kind==="national"||r.chain?.kind==="regional"?1:0].push(r);
+  }
+  for(const [rank,roads] of groups.entries()){
+   C.beginPath();for(const r of roads){C.moveTo(...P(r.A.x,r.A.y));C.lineTo(...P(r.B.x,r.B.y));}
+   const width=[1.6,2.5,3.6][rank];C.strokeStyle="#152b2d";C.lineWidth=width+1.4;C.stroke();C.strokeStyle=["#c6cebf","#e0c88c","#efac75"][rank];C.lineWidth=width;C.stroke();
+  }
+  if(gpsRoute&&!gpsArrived){
+   C.strokeStyle="#49c4ff";C.lineWidth=3;C.beginPath();
+   for(let i=gpsCursor;i<Math.min(gpsRoute.legs.length,gpsCursor+100);i++){
+    const leg=gpsRoute.legs[i],r=E.roads[leg.road];if(!r)continue;
+    if(Math.max(r.A.x,r.B.x)<cx-radius||Math.min(r.A.x,r.B.x)>cx+radius||Math.max(r.A.y,r.B.y)<cy-radius||Math.min(r.A.y,r.B.y)>cy+radius)continue;
+    const p=E.lane(r,leg.dir,i===gpsCursor&&gpsGuide?gpsGuide.at:leg.start,0),q=E.lane(r,leg.dir,leg.end,0);C.moveTo(...P(p.x,p.y));C.lineTo(...P(q.x,q.y));
+   }C.stroke();
+  }
+  if(gpsDestination&&Math.hypot(gpsDestination.x-cx,gpsDestination.y-cy)<radius){
+   const q=P(gpsDestination.x,gpsDestination.y);C.fillStyle="#fbd278";C.beginPath();C.arc(...q,4,0,Math.PI*2);C.fill();
+  }
+  const x=W/2,y=H/2,dx=Math.cos(g.a),dy=Math.sin(g.a);
+  C.fillStyle="#123e50";C.beginPath();C.arc(x,y,10,0,Math.PI*2);C.fill();
+  C.beginPath();C.moveTo(x+dx*9,y+dy*9);C.lineTo(x-dx*5-dy*5,y-dy*5+dx*5);C.lineTo(x-dx*5+dy*5,y-dy*5-dx*5);C.closePath();C.fillStyle="#78ebff";C.fill();C.strokeStyle="#071e27";C.lineWidth=1;C.stroke();
+  C.fillStyle="#eef6f5";C.font="bold 10px system-ui";C.textAlign="right";C.textBaseline="top";C.fillText("N ↑",W-4,3);
+  C.strokeStyle="#eef6f5";C.lineWidth=1.5;C.beginPath();C.moveTo(4,H-5);C.lineTo(4+50*scale,H-5);C.stroke();
+  C.font="8px system-ui";C.textAlign="left";C.textBaseline="bottom";C.fillText("50 m",4,H-7);
+  const loc=E.locate(cx,cy,g.a),name=loc?.r.name||"Poza jezdnią";
+  $("minimap-road").textContent=name;miniMap.title="Otwórz mapę: "+name;
+  miniMap.dataset.x=String(cx);miniMap.dataset.y=String(cy);miniMap.dataset.heading=String(g.a);
+ }
  const terrainAtlas=typeof Image==="function"?new Image():null;
  let atlasBacking=null,atlasKey="",atlasShields=null;
  if(terrainAtlas){terrainAtlas.onload=()=>{atlasKey="";if(overviewOpen)drawOverview();};}
@@ -2659,6 +2735,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  $("restart").onclick=()=>reset(true);$("endnew").onclick=()=>reset(true);$("vehicle").onchange=()=>{$("vehicle").blur();changeVehicle();focusDriving();};$("category").onchange=()=>{$("category").blur();const i=E.R.vehicles.findIndex(v=>v.cat===$("category").value);if(i<0||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}syncCategory(i);changeVehicle();focusDriving();};$("zoom").onclick=()=>{zoom=(zoom+1)%driveScales.length;updateZoomLabel();save();focusDriving();};
  $("map-fuel").onclick=gpsFuel;$("map-practice").onclick=()=>{const target=E.gpsSiteTarget(E.practiceSite.id,g.index);if(target){gpsSet(target);$("map-place").value=String(E.practiceSite.id);mapCenter={x:E.practiceSite.x+E.practiceSite.w/2,y:E.practiceSite.y+E.practiceSite.h/2};mapZoom=3.5;drawOverview();}};$("map-cancel").onclick=()=>{gpsClear();drawOverview();};$("map-go").onclick=()=>{if(gpsRoute)setOverview(false);};
+ miniMap.onclick=()=>{if(!ready||miniMap.disabled||overviewOpen)return;mapCenter=null;mapZoom=Math.min(maxMapZoom,3.5);setOverview(true);};
  $("map-toggle").onclick=()=>setOverview(!overviewOpen);$("map-close").onclick=()=>setOverview(false);$("map-minus").onclick=()=>{mapZoom=Math.max(0,mapZoom-.5);mapAt=-Infinity;drawOverview();};$("map-plus").onclick=()=>{mapZoom=Math.min(maxMapZoom,mapZoom+.5);mapAt=-Infinity;drawOverview();};$("map-local").onclick=()=>{mapCenter=null;mapZoom=maxMapZoom;mapAt=-Infinity;drawOverview();};
 
  updateAudioOptions();window.speechSynthesis?.addEventListener?.("voiceschanged",updateAudioOptions);
@@ -2769,6 +2846,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     try{resize();draw();$("map-state").hidden=true;status("Awaryjny widok mapy — odśwież stronę, aby wrócić do widoku przestrzennego.");}catch{$("map-state").textContent="Nie udało się wyświetlić mapy. Odśwież stronę.";$("map-state").hidden=false;}}
    else{$("map-state").textContent="Nie udało się wyświetlić mapy. Odśwież stronę.";$("map-state").hidden=false;}
   }
+  try{drawMiniMap(t);}catch(error){if(!miniError){miniError=true;console.warn("Minimapa:",error);} $("minimap-road").textContent="Otwórz mapę";}
   const spent=Math.max(0,nowMs()-frameStart);workMs=workMs*.9+Math.min(250,spent)*.1;
   requestAnimationFrame(frame);
  }
