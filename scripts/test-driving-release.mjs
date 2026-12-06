@@ -14,13 +14,16 @@ try{
  const a=publishDrivingPage(root,manifest),first=readFileSync(join(root,a.path.split('/').at(-1)),'utf8');
  assert.match(a.path,/^\/academy\/driving-world\.[a-f0-9]{12}\.html$/);
  assert.equal(JSON.parse(readFileSync(manifest,'utf8')).path,a.path);
+ assert.deepEqual(JSON.parse(readFileSync(join(root,'driving-release.json'),'utf8')),a);
  assert.ok(first.includes('Wersja: '+a.version)&&first.includes(firstEngine));
  assert.equal(readFileSync(page,'utf8'),first);
  assert.deepEqual(publishDrivingPage(root,manifest),a);
  const secondEngine=engine('second');writeFileSync(page,html(secondEngine));
  const b=publishDrivingPage(root,manifest);assert.notEqual(b.path,a.path);
  assert.equal(readFileSync(join(root,a.path.split('/').at(-1)),'utf8'),first);
- writeFileSync(page,html(secondEngine,'changed UI'));const c=publishDrivingPage(root,manifest);assert.notEqual(c.path,b.path);
+ writeFileSync(page,html(secondEngine,'changed UI'));const sourceHash='a'.repeat(64),c=publishDrivingPage(root,manifest,sourceHash);assert.notEqual(c.path,b.path);
+ assert.equal(JSON.parse(readFileSync(join(root,'driving-release.json'),'utf8')).sourceHash,sourceHash);
+ assert.deepEqual(JSON.parse(readFileSync(manifest,'utf8')),JSON.parse(readFileSync(join(root,'driving-release.json'),'utf8')));
  writeFileSync(join(root,secondEngine),'corrupted');assert.throws(()=>publishDrivingPage(root,manifest),/fingerprint mismatch/);
  console.log('PASS: immutable driving HTML, manifest, visible release, engine and UI changes, idempotence, integrity (9 assertions).');
 }finally{rmSync(root,{recursive:true,force:true});}
