@@ -1,0 +1,29 @@
+name: Driving — verify public release
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/academy/driving-world.html'
+      - 'public/academy/driving-world-engine.js'
+      - 'scripts/driving-release-page.mjs'
+      - 'scripts/prepare-driving-release.mjs'
+      - 'scripts/check-live-driving-release.mjs'
+      - 'app/driving.tsx'
+      - '.github/workflows/driving-live-release.yml'
+  workflow_dispatch:
+concurrency:
+  group: driving-production-release
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify production manifest, exact HTML and engine fingerprints
+        run: node scripts/check-live-driving-release.mjs
