@@ -53,7 +53,11 @@ function build126p(detail="high"){
  for(const [r,sign] of [[cabin[0],-1],[cabin.at(-1),1]]){
   const normal=unit([sign,0,.65]),p=panel(base(r,-1),base(r,1),roof(r,1),roof(r,-1),normal);
   p.glass(.065,.935,.09,.91,M.seal,.004);p.glass(.085,.915,.13,.87,M.glass,.009);
-  if(sign===1)for(const y of [.25,.66])B.strip(p.p(y,.12),p.p(y+.21,.25),.014,M.seal,normal);
+  if(sign===1)for(const y of [.25,.66]){
+   const above=(u,v)=>p.p(u,v).map((x,i)=>x+normal[i]*.014);
+   B.strip(above(y,.12),above(y+.18,.23),.013,M.seal,normal);
+   B.strip(above(y+.08,.22),above(y+.31,.26),.014,M.seal,normal);
+  }
  }
  for(let i=0;i<cabin.length-1;i++)for(const side of [-1,1]){
   const a=roof(cabin[i],side),b=roof(cabin[i+1],side);
@@ -107,7 +111,18 @@ function build126p(detail="high"){
  B.quad(p(-1.511,.023,a),p(-1.511,.015,a),p(-1.511,.015,b),p(-1.511,.023,b),M.chrome,[-1,0,0]);
  B.tri([-1.509,-.413,.237],p(-1.509,.015,a),p(-1.509,.015,b),M.vent,[-1,0,0]);}
  // Two groups of vertical vents on sloped engine lid.
- for(const side of [-1,1])for(let j=0;j<13;j++){const y=side*.295+(j-6)*.015;B.quad([-1.340,y-.004,.735],[-1.340,y+.004,.735],[-1.190,y+.004,.805],[-1.190,y-.004,.805],M.vent,[-.45,0,1]);}
+ const deck=(x,y,offset=.003)=>{
+  const r=section(x,Math.sign(y)||1);for(let k=5;k<r.length-1;k++){const a=r[k],b=r[k+1],ay=Math.abs(a[1]),by=Math.abs(b[1]),v=Math.abs(y);if(v<=ay&&v>=by)return [x,y,mix(a[2],b[2],(ay-v)/(ay-by))+offset];}
+  return [x,y,sample(x,2)+offset];
+ };
+ for(const side of [-1,1]){
+  // Follow the sloped engine lid rather than floating or disappearing inside it.
+  for(let j=0;j<13;j++){const y=side*.285+(j-6)*.015;
+   for(let k=0;k<6;k++){const x=-1.385+k*.032,u=x+.032;B.quad(deck(x,y-.0038),deck(x,y+.0038),deck(u,y+.0038),deck(u,y-.0038),M.vent,[-.45,0,1]);}
+  }
+ }
+ // Engine version and model emblems on the rear fascia.
+ for(const [y,width] of [[-.285,.096],[.285,.123]]){vertical(-1.506,y-width/2,y+width/2,.575,.604,M.badge,-1);for(let j=0;j<3;j++)vertical(-1.508,y-width*.38+j*width*.25,y-width*.20+j*width*.25,.582,.597,M.chrome,-1);}
  for(const side of [-1,1]){
   const surface=(x,z)=>{const pts=section(x,side);for(let k=0;k<pts.length-1;k++){const a=pts[k],b=pts[k+1];if(z>=a[2]&&z<=b[2]&&b[2]>a[2])return [x,side*Math.min(S.width/2-.002,Math.abs(mix(a[1],b[1],(z-a[2])/(b[2]-a[2])))+.003),z];}return [x,side*Math.min(S.width/2-.002,sample(x,1)),z];};
   const path=[[-.38,.752],[-.39,.235],[-.33,.209],[.55,.209],[.605,.250],[.623,.750]];
@@ -119,8 +134,8 @@ function build126p(detail="high"){
   // Side intake housing and horizontal slats; separate round fuel cap.
   patch([[-1.075,.650],[-.845,.650],[-.858,.718],[-1.035,.718]],M.seal);
   for(let i=0;i<5;i++)traced([-1.045+i*.006,.662+i*.010],[-.864,.662+i*.010],.004,M.steel);
-  const cap=[-.68,.602];patch(Array.from({length:24},(_,i)=>[cap[0]+.036*Math.cos(i*Math.PI/12),cap[1]+.036*Math.sin(i*Math.PI/12)]),M.seal);
-  patch(Array.from({length:24},(_,i)=>[cap[0]+.024*Math.cos(i*Math.PI/12),cap[1]+.024*Math.sin(i*Math.PI/12)]),M.chrome,.002);
+  if(side===-1){const cap=[-.68,.602];patch(Array.from({length:24},(_,i)=>[cap[0]+.036*Math.cos(i*Math.PI/12),cap[1]+.036*Math.sin(i*Math.PI/12)]),M.seal);
+  patch(Array.from({length:24},(_,i)=>[cap[0]+.024*Math.cos(i*Math.PI/12),cap[1]+.024*Math.sin(i*Math.PI/12)]),M.chrome,.002);}
   for(let j=0;j<32;j++){const x=-1.28+2.62*j/32,q=-1.28+2.62*(j+1)/32;B.strip(surface(x,.595),surface(q,.595),.009,M.chrome,[0,side,0]);}
   // Raised rain gutter follows the actual side of the roof.
   for(let j=0;j<cabin.length-1;j++){const a=roof(cabin[j],side),b=roof(cabin[j+1],side);B.strip(a.map((v,k)=>v+(k===1?side*.003:0)),b.map((v,k)=>v+(k===1?side*.003:0)),.009,M.chrome,[0,side,0]);}
