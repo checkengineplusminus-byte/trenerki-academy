@@ -96,8 +96,135 @@ function build126p(detail="high"){
  for(const side of [-1,1]){parts.push(wheel(side,front,S.frontTrack,true));parts.push(wheel(side,rear,S.rearTrack,false));}
  return {id:S.id,spec:S,parts,triangles:parts.reduce((n,p)=>n+p.triangles,0),materials};
 }
+
+// Body stations in metres from reference photographs. The original surfacing,
+// not a factory CAD scan; published dimensions are separate from estimates.
+const spec125p=Object.freeze({"id":"125p","variant":"Polski Fiat 125p MR75 1500","length":4.226,"width":1.63,"height":1.44,"wheelbase":2.506,"frontOverhang":0.67,"rearOverhang":1.05,"frontTrack":1.298,"rearTrack":1.275,"curbMassKg":970,"payloadKg":400,"powerKw":55.2,"torqueNm":115,"displacementCm3":1481,"drive":"RWD","enginePosition":"front","gears":4,"topKmh":155,"zeroTo100Seconds":18,"turnCircleM":10.6,"fuelCapacityL":45,"consumptionL100km":8.5,"tireWidth":0.165,"tireRadius":0.2971,"doors":4,"seats":5,"estimated":["turnCircleM","payloadKg","consumptionL100km"],"sourceUrls":["https://classicautomag.pl/ca.classic/zagraniczne-marzenia-471611","https://www.autocentrum.pl/dane-techniczne/fiat/125p/sedan/silnik-benzynowy-1.5-70km-1967-1983/","https://polska-motoryzacja.5v.pl/fso.htm","https://www.auto-swiat.pl/klasyki/polski-fiat-125p-mr-75-marzenie-polakow/k45fctx"]});
+const specPolonez=Object.freeze({"id":"polonez","variant":"FSO Polonez MR78 1500 5d","length":4.272,"width":1.651,"height":1.379,"wheelbase":2.509,"frontOverhang":0.742,"rearOverhang":1.021,"frontTrack":1.314,"rearTrack":1.292,"curbMassKg":1140,"payloadKg":400,"powerKw":55,"torqueNm":115,"displacementCm3":1481,"drive":"RWD","enginePosition":"front","gears":4,"topKmh":150,"zeroTo100Seconds":17.5,"turnCircleM":11,"fuelCapacityL":45,"consumptionL100km":9.6,"tireWidth":0.165,"tireRadius":0.2971,"doors":5,"seats":5,"estimated":[],"sourceUrls":["https://www.forumsamochodowe.pl/dane-techniczne/15125-fso-polonez-i-1-5-mt-75-km-hatchback","https://www.autocentrum.pl/dane-techniczne/fso/polonez/hatchback/silnik-benzynowy-1.3-65km-1978-1980/","https://www.autocentrum.pl/spalanie/fso/polonez/hatchback/silnik-benzynowy-1.5-75km-1978-1988/","https://commons.wikimedia.org/wiki/Category:FSO_Polonez_MR%2778","https://opcwaw.blogspot.com/2013/09/1982-fso-polonez-1500.html"]});
+function classicWheels(S,detail){
+ const parts=[],R=S.tireRadius,half=S.tireWidth/2,n=detail==="high"?40:20,front=S.length/2-S.frontOverhang,rear=front-S.wheelbase;
+ const rim=.1651,p=(r,y,t)=>[r*Math.cos(t),y,r*Math.sin(t)];
+ for(const [axle,track,isFront] of [[rear,S.rearTrack,false],[front,S.frontTrack,true]])for(const side of [-1,1]){
+  const W=builder(isFront?"front-wheel":"rear-wheel",[axle,side*track/2,R],{side,front:isFront});
+  const section=[[-half*.72,rim],[-half*.94,R*.74],[-half,R*.86],[-half*.89,R*.96],[-half*.62,R],[half*.62,R],[half*.89,R*.96],[half,R*.86],[half*.94,R*.74],[half*.72,rim]];
+  for(let j=0;j<section.length-1;j++)for(let i=0;i<n;i++){
+   const t=i*2*Math.PI/n,u=(i+1)*2*Math.PI/n,a=section[j],b=section[j+1];
+   W.quad(p(a[1],a[0],t),p(a[1],a[0],u),p(b[1],b[0],u),p(b[1],b[0],t),M.tire,unit([Math.cos((t+u)/2),j<4?-.5:j>5?.5:0,Math.sin((t+u)/2)]));
+  }
+  for(const q of [-1,1]){
+   const y=q*half*.74,cap=S.id==="125p"?.105:.075;
+   for(let i=0;i<n;i++){
+    const t=i*2*Math.PI/n,u=(i+1)*2*Math.PI/n;
+    W.tri([0,y,0],p(rim,y,t),p(rim,y,u),M.steel,[0,q,0]);
+    W.quad(p(rim*.80,y+q*.003,t),p(rim,y+q*.003,t),p(rim,y+q*.003,u),p(rim*.80,y+q*.003,u),M.chrome,[0,q,0]);
+    W.tri([0,y+q*.022,0],p(cap,y+q*.012,t),p(cap,y+q*.012,u),M.chrome,[0,q,0]);
+   }
+   for(let j=0;j<8;j++){
+    const a=j*Math.PI/4,cx=.127*Math.cos(a),cz=.127*Math.sin(a);
+    W.plate(Array.from({length:10},(_,i)=>[cx+.016*Math.cos(i*Math.PI/5),y+q*.005,cz+.010*Math.sin(i*Math.PI/5)]),M.vent,[0,q,0]);
+   }
+  }parts.push(W.finish());
+ }return parts;
+}
+function buildClassic(S,detail){
+ const B=builder("body"),polo=S.id==="polonez",L=S.length/2,W=S.width/2,H=S.height,R=S.tireRadius,front=L-S.frontOverhang,rear=front-S.wheelbase,arch=R+.045;
+ // Distinct silhouettes: 125p has separate horizontal boot and more upright C pillar;
+ // the MR78 has a lower wedge bonnet and a long slanted tailgate.
+ const shape=polo?[[-L+.06,.728,.772],[-2.02,.790,.835],[-1.83,.815,.860],[-1.55,W,.867],[-1.23,W,.859],[-.86,.822,.846],[0,.821,.833],[.75,.821,.817],[1.34,.820,.780],[1.78,.805,.704],[L-.12,.765,.667],[L-.06,.725,.643]]:
+ [[-L+.055,.730,.822],[-2.00,.793,.862],[-1.80,.811,.875],[-1.32,W,.875],[-.90,W,.857],[0,.810,.844],[.82,.809,.841],[1.40,W,.824],[1.78,.804,.797],[L-.12,.780,.780],[L-.055,.733,.757]];
+ const sample=(x,col)=>{let i=1;while(i<shape.length-1&&x>shape[i][0])i++;const a=shape[i-1],b=shape[i];return mix(a[col],b[col],clamp((x-a[0])/(b[0]-a[0]),0,1));};
+ const sill=polo?.205:.225,bottom=x=>{let z=sill;for(const a of [front,rear]){let d=Math.abs(x-a);if(d<arch)z=Math.max(z,R+Math.sqrt(Math.max(0,arch*arch-d*d)));}return Math.min(sample(x,2)-.07,z);};
+ const xs=new Set(shape.map(r=>r[0])),n=detail==="high"?16:8;
+ for(const a of [front,rear]){for(let j=0;j<=n;j++)xs.add(a+arch*Math.cos(Math.PI*j/n)*.9999);xs.add(a-arch-.003);xs.add(a+arch+.003);}
+ const sorted=[...xs].filter(x=>x>=shape[0][0]&&x<=shape.at(-1)[0]).sort((a,b)=>a-b);
+ const section=(x,side)=>{const w=sample(x,1),z=sample(x,2),b=bottom(x);return [[x,side*w*.92,b],[x,side*w*.995,Math.min(z-.055,b+.05)],[x,side*w,Math.max(b+.055,z-.23)],[x,side*w*.995,z-.092],[x,side*w*.971,z-.025],[x,side*w*.86,z],[x,side*w*.50,z+.017],[x,0,z+.020]];};
+ for(let i=0;i<sorted.length-1;i++)for(const side of [-1,1]){
+  const a=section(sorted[i],side),b=section(sorted[i+1],side);
+  for(let j=0;j<a.length-1;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,[0,side*(j<5?1:.15),j<3?0:.7]);
+ }
+ for(const [x,normal] of [[shape[0][0],[-1,0,0]],[shape.at(-1)[0],[1,0,0]]]){
+  const a=section(x,-1),b=section(x,1);for(let j=0;j<a.length-1;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,normal);
+ }
+ B.box(-L*.83,L*.83,-W*.64,W*.64,.165,.22,M.underbody);
+ // Six longitudinal stations align separate B pillars, doors and hatch glass.
+ const cabin=polo?[[-1.94,.690,.865,-1.04,.570,H-.065],[-1.26,.738,.858,-.98,.619,H-.016],[-.50,.763,.849,-.48,.644,H-.006],[.12,.765,.838,.12,.641,H-.008],[.68,.740,.818,.64,.602,H-.055],[1.04,.708,.817,.47,.586,H-.093]]:
+ [[-1.30,.700,.875,-.86,.584,H-.074],[-.83,.742,.859,-.74,.650,H-.024],[-.25,.760,.851,-.24,.680,H-.006],[.12,.762,.850,.12,.680,H-.007],[.58,.744,.849,.54,.646,H-.037],[.92,.707,.845,.59,.606,H-.077]];
+ // Keep roof stations monotonically ordered to avoid folded front pillar.
+ if(polo){cabin[4][3]=.42;cabin[5][3]=.64;}else{cabin[4][3]=.43;cabin[5][3]=.62;}
+ const base=(r,s)=>[r[0],s*r[1],r[2]],roof=(r,s)=>[r[3],s*r[4],r[5]];
+ function panel(a,b,c,d,normal){
+  B.quad(a,b,c,d,M.paint,normal);
+  const p=(u,v)=>lerp(lerp(a,b,u),lerp(d,c,u),v);
+  function pane(u0,u1,v0,v1,m,eps){const pts=[p(u0,v0),p(u1,v0),p(u1,v1),p(u0,v1)].map(q=>q.map((x,i)=>x+normal[i]*eps));B.quad(...pts,m,normal);}
+  return {p,pane};
+ }
+ for(const side of [-1,1])for(let i=0;i<cabin.length-1;i++){
+  const a=cabin[i],b=cabin[i+1],normal=unit([0,side,.23]),P=panel(base(a,side),base(b,side),roof(b,side),roof(a,side),normal);
+  if(i===0&&polo){P.pane(.30,.92,.08,.87,M.vent,.010);for(let j=1;j<=7;j++){const v=j*.105;B.strip(P.p(.36,v).map((x,a)=>x+normal[a]*.013),P.p(.86,v).map((x,a)=>x+normal[a]*.013),.007,M.steel,normal);}continue;}
+  if(i===0&&!polo)continue;
+  const trim=polo?M.seal:M.chrome,u0=i===1||i===3?.08:.012,u1=i===2||i===4?.92:.988;
+  P.pane(u0,u1,.07,.94,trim,.006);P.pane(u0+.013,u1-.013,.11,.90,M.glass,.010);
+ }
+ for(const [r,end] of [[cabin[0],-1],[cabin.at(-1),1]]){
+  const normal=unit([end,0,polo?.95:.67]),P=panel(base(r,-1),base(r,1),roof(r,1),roof(r,-1),normal);
+  P.pane(.055,.945,.07,.94,polo?M.seal:M.chrome,.006);P.pane(.077,.923,.105,.905,M.glass,.011);
+  if(end===1||polo)for(const u of end===1?[.27,.63]:[.42])B.strip(P.p(u,.12).map((x,i)=>x+normal[i]*.016),P.p(u+.23,.22).map((x,i)=>x+normal[i]*.016),.014,M.seal,normal);
+ }
+ for(let i=0;i<cabin.length-1;i++)for(const side of [-1,1]){
+  const a=roof(cabin[i],side),b=roof(cabin[i+1],side);
+  B.quad(a,b,[b[0],0,Math.min(H,b[2]+.008)],[a[0],0,Math.min(H,a[2]+.008)],M.paint,[0,side*.20,1]);
+ }
+ const plate=(x,y0,y1,z0,z1,m,end)=>B.quad([x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1],m,[end,0,0]);
+ const disc=(x,y,z,r,m,end)=>B.plate(Array.from({length:detail==="high"?32:16},(_,i)=>[x,y+r*Math.cos(i*2*Math.PI/(detail==="high"?32:16)),z+r*Math.sin(i*2*Math.PI/(detail==="high"?32:16))]),m,[end,0,0]);
+ // Full-width black grille, four round lamps; different bezels and bumpers.
+ const xf=shape.at(-1)[0]+.007,xr=shape[0][0]-.007;
+ plate(xf,-.676,.676,polo?.444:.49,polo?.638:.739,M.seal,1);
+ for(let j=0;j<6;j++)plate(xf+.004,-.665,.665,(polo?.454:.50)+j*.032,(polo?.454:.50)+j*.032+.008,M.steel,1);
+ for(const side of [-1,1])for(const y of [.39,.57]){
+  const z=polo?.542:.613,r=polo?.081:.088;disc(xf+.008,side*y,z,r+.012,M.seal,1);disc(xf+.012,side*y,z,r+.004,M.chrome,1);disc(xf+.016,side*y,z,r-.006,M.lamp,1);disc(xf+.018,side*y,z,r*.62,M.lamp,1);
+ }
+ for(const side of [-1,1]){
+  const y=side*.717,z=polo?.510:.568;
+  plate(xf+.010,y-.036,y+.036,z-.061,z+.061,M.amber,1);
+  if(!polo)plate(xf+.012,y-.033,y+.033,z-.060,z-.010,M.lamp,1);
+  const rearY=side*.576,rz=polo?.625:.665,h=polo?.156:.142;
+  plate(xr-.002,rearY-.166,rearY+.166,rz-h/2-.009,rz+h/2+.009,M.seal,-1);
+  plate(xr-.006,rearY-.156,rearY+.156,rz-h/2,rz-.006,M.red,-1);
+  plate(xr-.007,rearY-.156,rearY+.156,rz+.002,rz+h/2,M.amber,-1);
+  const inner=rearY-side*.109;plate(xr-.010,inner-.039,inner+.039,rz+.003,rz+h/2,M.lamp,-1);
+ }
+ for(const end of [-1,1]){
+  const edge=end*L,inside=end*(L-(polo?.14:.105)),x0=Math.min(edge,inside),x1=Math.max(edge,inside);
+  const lo=polo?.30:.345,hi=polo?.455:.405;
+  B.box(x0,x1,-W*.985,W*.985,lo,hi,polo?M.seal:M.chrome);
+  B.box(x0+.004,x1-.004,-W*.965,W*.965,polo?.353:.364,polo?.373:.380,M.seal);
+  const x=end*(L-.008),z=end===1?(polo?.245:.266):(polo?.533:.568);
+  plate(x,-.228,.228,z,z+.092,M.plate,end);
+  for(let j=0;j<7;j++)plate(x+end*.002,-.185+j*.050,-.165+j*.050,z+.022,z+.069,M.badge,end);
+ }
+ plate(xf+.020,-.045,.045,polo?.535:.580,polo?.580:.628,M.badge,1);
+ if(polo){B.box(-1.98,-1.90,-.73,.73,.850,.876,M.seal);B.box(.78,.91,-.28,.28,.822,.844,M.vent);}
+ for(const side of [-1,1]){
+  const y=side*(W-.001),normal=[0,side,0];
+  for(const x of [-1.03,-.12,.80]){
+   const pts=[[x,y,.825],[x+.016,y,.64],[x+.025,y,.255]];
+   for(let j=0;j<pts.length-1;j++)B.strip(pts[j],pts[j+1],.010,M.seal,normal);
+  }
+  B.strip([-L+.23,y,polo?.478:.515],[L-.23,y,polo?.478:.515],polo?.059:.018,M.seal,normal);
+  if(!polo)B.strip([-L+.25,y,.526],[L-.25,y,.526],.009,M.chrome,normal);
+  const a=side>0?W-.012:-W,b=side>0?W:-W+.012;
+  for(const x of [-.91,.02]){B.box(x-.105,x+.012,a,b,.755,.785,M.seal);B.box(x-.09,x-.006,a,b,.763,.777,M.chrome);}
+  B.box(.76,.85,a,b,.903,.955,M.seal);
+  B.box(-1.64,-1.48,a,b,.701,.827,M.badge);
+ }
+ const parts=[B.finish(),...classicWheels(S,detail)];
+ return {id:S.id,spec:S,parts,triangles:parts.reduce((n,p)=>n+p.triangles,0),materials};
+}
+function build125p(detail="high"){return buildClassic(spec125p,detail);}
+function buildPolonez(detail="high"){return buildClassic(specPolonez,detail);}
+
 // The measured turning diameter constrains an approximate Ackermann geometry.
 function steeringFor(s=spec){const outerCenter=s.turnCircleM/2-s.tireWidth/2,radius=Math.sqrt(Math.max(.1,outerCenter**2-s.wheelbase**2))-s.frontTrack/2;return {rearAxleRadius:radius,centerAngle:Math.atan(s.wheelbase/radius),innerAngle:Math.atan(s.wheelbase/(radius-s.frontTrack/2)),outerAngle:Math.atan(s.wheelbase/(radius+s.frontTrack/2))};}
-const api={spec,materials,build126p,steeringFor,models:{"126p":{spec,build:build126p}}};
+const api={spec,materials,build126p,steeringFor,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez}}};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;root.DrivingAuthoredMesh=api;
 })(typeof globalThis!=="undefined"?globalThis:this);

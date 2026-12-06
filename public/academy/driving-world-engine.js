@@ -82,8 +82,8 @@ function signBoardLayout(signs,camera,heading,oblique=true,loc=null,project=sign
  const CLASSIC_MODELS=[
  // id, display name, category, style, length, width, height, training top, colour
  ["126p","Polski Fiat 126p · Maluch","B","micro",3.054,1.377,1.335,105,"#e8b45b"],
- ["125p","Polski Fiat 125p · Duży Fiat","B","sedan",4.23,1.63,1.44,145,"#a3bfa3"],
- ["polonez","FSO Polonez","B","liftback",4.27,1.65,1.43,150,"#c3d0d5"],
+ ["125p","Polski Fiat 125p · Duży Fiat","B","sedan",4.226,1.63,1.44,155,"#a3bfa3"],
+ ["polonez","FSO Polonez","B","liftback",4.272,1.651,1.379,150,"#c3d0d5"],
  ["syrena","FSO Syrena 105","B","rounded",4.04,1.56,1.51,115,"#83a8c8"],
  ["warszawa","FSO Warszawa M20","B","fastback",4.66,1.70,1.65,110,"#c8b595"],
  ["zuk","FSC Żuk","B","utility",4.35,1.76,2.20,95,"#72938c"],
@@ -113,7 +113,7 @@ function signBoardLayout(signs,camera,heading,oblique=true,loc=null,project=sign
  ].map(([cat,label,style,length,width,height,color],i)=>({id:"komis-"+cat.toLowerCase()+(i%5+1),cat,label,style,length,width,height,color,top:upgradeSpeeds[i%5],price:upgradePrices[i%5],acceleration:3.2+i%5*.72}));
  // Sourced values describe the actual early 650. The acceleration and drag
  // coefficients are simulation calibration, not additional manufacturer data.
- const AUTHORED_DRIVING_SPECS=Object.freeze({"126p":Object.freeze({curbMassKg:600,payloadKg:320,wheelbase:1.840,frontTrack:1.142,rearTrack:1.203,frontOverhang:.529,rearOverhang:.685,turnCircleM:8.6,tireWidth:.135,fuelCapacityL:21,consumptionL100km:7.1,powerKw:17.65,torqueNm:42.5,displacementCm3:652,drive:"RWD",gears:4,zeroTo100Seconds:51,calibration:Object.freeze({effectiveWheelPowerW:11300,launchAcceleration:1.35,rollingCoefficient:.015})})});
+ const AUTHORED_DRIVING_SPECS=Object.freeze({"126p":Object.freeze({curbMassKg:600,payloadKg:320,wheelbase:1.840,frontTrack:1.142,rearTrack:1.203,frontOverhang:.529,rearOverhang:.685,turnCircleM:8.6,tireWidth:.135,fuelCapacityL:21,consumptionL100km:7.1,powerKw:17.65,torqueNm:42.5,displacementCm3:652,drive:"RWD",gears:4,zeroTo100Seconds:51,calibration:Object.freeze({effectiveWheelPowerW:11300,launchAcceleration:1.35,rollingCoefficient:.015})}),"125p":Object.freeze({"curbMassKg":970,"payloadKg":400,"wheelbase":2.506,"frontTrack":1.298,"rearTrack":1.275,"frontOverhang":0.67,"rearOverhang":1.05,"turnCircleM":10.6,"tireWidth":0.165,"fuelCapacityL":45,"consumptionL100km":8.5,"powerKw":55.2,"torqueNm":115,"displacementCm3":1481,"drive":"RWD","gears":4,"zeroTo100Seconds":18,"estimated":["turnCircleM","payloadKg","consumptionL100km"],"calibration":{"effectiveWheelPowerW":40600,"launchAcceleration":1.65,"rollingCoefficient":0.015}}),"polonez":Object.freeze({"curbMassKg":1140,"payloadKg":400,"wheelbase":2.509,"frontTrack":1.314,"rearTrack":1.292,"frontOverhang":0.742,"rearOverhang":1.021,"turnCircleM":11,"tireWidth":0.165,"fuelCapacityL":45,"consumptionL100km":9.6,"powerKw":55,"torqueNm":115,"displacementCm3":1481,"drive":"RWD","gears":4,"zeroTo100Seconds":17.5,"estimated":[],"calibration":{"effectiveWheelPowerW":41400,"launchAcceleration":1.95,"rollingCoefficient":0.015}})});
  const CLASSIC_BY_ID=new Map([...CLASSIC_MODELS,...shopModels].map(m=>[m.id,m]));
  function classicProfile(id){return CLASSIC_BY_ID.get(id)||null;}
  function classicModelForRoad(r,serial,kind){
