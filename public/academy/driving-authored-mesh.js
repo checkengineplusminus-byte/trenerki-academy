@@ -32,7 +32,7 @@ function build126p(detail="high"){
  const xs=new Set(shape.map(p=>p[0])),n=detail==="high"?16:8;
  for(const a of [front,rear]){for(let j=0;j<=n;j++)xs.add(a+arch*Math.cos(Math.PI*j/n)*.9999);xs.add(a-arch-.002);xs.add(a+arch+.002);}
  const sorted=[...xs].filter(x=>x>=shape[0][0]&&x<=shape.at(-1)[0]).sort((a,b)=>a-b);
- const section=(x,side)=>{const w=sample(x,1),z=sample(x,2),b=bottom(x);return [[x,side*w*.92,b],[x,side*w*.991,Math.min(z-.055,b+.044)],[x,side*w,Math.max(b+.046,z-.19)],[x,side*w*.989,z-.072],[x,side*w*.961,z-.020],[x,side*w*.875,z],[x,side*w*.54,z+.012],[x,0,z+.014]];};
+ const section=(x,side)=>{const w=sample(x,1),z=sample(x,2),b=bottom(x);return [[x,side*w*.92,b],[x,side*w*.991,Math.max(b+.012,Math.min(z-.055,b+.044))],[x,side*w,Math.min(z-.078,Math.max(b+.026,z-.19))],[x,side*w*.989,z-.072],[x,side*w*.961,z-.020],[x,side*w*.875,z],[x,side*w*.54,z+.012],[x,0,z+.014]];};
  for(let i=0;i<sorted.length-1;i++)for(const side of [-1,1]){const a=section(sorted[i],side),b=section(sorted[i+1],side);for(let j=0;j<a.length-1;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,[0,side*(j<5?1:.15),j<3?0:.7]);}
  for(const [x,normal] of [[shape[0][0],[-1,0,0]],[shape.at(-1)[0],[1,0,0]]]){const a=section(x,-1),b=section(x,1);for(let j=0;j<a.length-1;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,normal);}
  B.box(-1.26,1.26,-.42,.42,.144,.183,M.underbody);
@@ -66,7 +66,15 @@ function build126p(detail="high"){
   B.box(sign<0?-1.517:1.495,sign<0?-1.495:1.517,-.585,.585,.347,.358,M.seal);
   for(const side of [-1,1]){
    const y=side*(sign===1?.435:.543);
-   if(sign===1){vertical(x+.003,y-.106,y+.106,.510,.645,M.seal,1);vertical(x+.006,y-.094,y+.094,.521,.634,M.lamp,1);for(let i=0;i<5;i++)vertical(x+.008,y-.078+i*.033,y-.075+i*.033,.529,.627,M.steel,1);vertical(x+.007,y-.073,y+.073,.427,.477,M.amber,1);}
+   if(sign===1){
+    // Period rectangular headlamp, separate bevel and fluted clear lens.
+    B.box(x-.009,x+.006,y-.113,y+.113,.494,.648,M.seal);
+    vertical(x+.008,y-.105,y+.105,.503,.640,M.chrome,1);
+    vertical(x+.011,y-.096,y+.096,.511,.633,M.lamp,1);
+    for(let i=0;i<9;i++)vertical(x+.012,y-.087+i*.021,y-.085+i*.021,.516,.629,M.lamp,1);
+    B.box(x-.005,x+.006,y-.077,y+.077,.417,.474,M.seal);
+    vertical(x+.009,y-.069,y+.069,.424,.467,M.amber,1);
+   }
    else{vertical(x-.003,y-.055,y+.055,.416,.635,M.seal,-1);vertical(x-.007,y-.047,y+.047,.429,.529,M.red,-1);vertical(x-.007,y-.047,y+.047,.535,.624,M.amber,-1);}
   }
   const z=sign===1?.276:.452;vertical(x+sign*.009,-.20,.20,z,z+.087,M.seal,sign);
@@ -101,15 +109,23 @@ function build126p(detail="high"){
  // Two groups of vertical vents on sloped engine lid.
  for(const side of [-1,1])for(let j=0;j<13;j++){const y=side*.295+(j-6)*.015;B.quad([-1.340,y-.004,.735],[-1.340,y+.004,.735],[-1.190,y+.004,.805],[-1.190,y-.004,.805],M.vent,[-.45,0,1]);}
  for(const side of [-1,1]){
-  const surface=(x,z)=>{const pts=section(x,side);for(let k=0;k<pts.length-1;k++){const a=pts[k],b=pts[k+1];if(z>=a[2]&&z<=b[2]&&b[2]>a[2])return [x,mix(a[1],b[1],(z-a[2])/(b[2]-a[2]))+side*.003,z];}return [x,side*sample(x,1),z];};
-  const y=side*.6875,path=[[-.38,.752],[-.39,.235],[-.33,.209],[.55,.209],[.605,.250],[.623,.750]].map(([x,z])=>surface(x,z));
-  for(let i=1;i<path.length;i++)B.strip(path[i-1],path[i],.009,M.seal,[0,side,0]);
-  const y0=side>0?.680:-.6885,y1=side>0?.6885:-.680;
-  B.box(-.32,-.207,y0,y1,.686,.711,M.seal);B.box(-.30,-.222,y0,y1,.693,.707,M.chrome);
+  const surface=(x,z)=>{const pts=section(x,side);for(let k=0;k<pts.length-1;k++){const a=pts[k],b=pts[k+1];if(z>=a[2]&&z<=b[2]&&b[2]>a[2])return [x,side*Math.min(S.width/2-.002,Math.abs(mix(a[1],b[1],(z-a[2])/(b[2]-a[2])))+.003),z];}return [x,side*Math.min(S.width/2-.002,sample(x,1)),z];};
+  const path=[[-.38,.752],[-.39,.235],[-.33,.209],[.55,.209],[.605,.250],[.623,.750]];
+  const traced=(a,b,width,mat)=>{const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.025));for(let i=0;i<n;i++){const p=lerp(a,b,i/n),q=lerp(a,b,(i+1)/n);B.strip(surface(...p),surface(...q),width,mat,[0,side,0]);}};
+  for(let i=1;i<path.length;i++)traced(path[i-1],path[i],.010,M.seal);
+  const patch=(points,mat,eps=.001)=>B.plate(points.map(([x,z])=>{const p=surface(x,z);p[1]+=side*eps;return p;}),mat,[0,side,0]);
+  patch([[-.322,.687],[-.207,.687],[-.207,.724],[-.322,.724]],M.seal);
+  patch([[-.308,.699],[-.220,.699],[-.220,.716],[-.308,.716]],M.chrome,.003);
+  // Side intake housing and horizontal slats; separate round fuel cap.
+  patch([[-1.075,.650],[-.845,.650],[-.858,.718],[-1.035,.718]],M.seal);
+  for(let i=0;i<5;i++)traced([-1.045+i*.006,.662+i*.010],[-.864,.662+i*.010],.004,M.steel);
+  const cap=[-.68,.602];patch(Array.from({length:24},(_,i)=>[cap[0]+.036*Math.cos(i*Math.PI/12),cap[1]+.036*Math.sin(i*Math.PI/12)]),M.seal);
+  patch(Array.from({length:24},(_,i)=>[cap[0]+.024*Math.cos(i*Math.PI/12),cap[1]+.024*Math.sin(i*Math.PI/12)]),M.chrome,.002);
   for(let j=0;j<32;j++){const x=-1.28+2.62*j/32,q=-1.28+2.62*(j+1)/32;B.strip(surface(x,.595),surface(q,.595),.009,M.chrome,[0,side,0]);}
   // Raised rain gutter follows the actual side of the roof.
   for(let j=0;j<cabin.length-1;j++){const a=roof(cabin[j],side),b=roof(cabin[j+1],side);B.strip(a.map((v,k)=>v+(k===1?side*.003:0)),b.map((v,k)=>v+(k===1?side*.003:0)),.009,M.chrome,[0,side,0]);}
-  for(let j=0;j<7;j++){const x=-.97+j*.026;B.quad([x,y,.681],[x+.012,y,.681],[x+.029,y,.719],[x+.017,y,.719],M.vent,[0,side,0]);}
+  // Front luggage-compartment shut line follows the shoulder instead of floating.
+  for(let j=0;j<16;j++){const x=.64+.81*j/16,q=.64+.81*(j+1)/16;traced([x,sample(x,2)-.028],[q,sample(q,2)-.028],.007,M.seal);}
   // Stalk and compact period exterior mirror; dimensions are artistic estimates.
   const mount=surface(.58,.751),stem=[.58,side*.666,.835];
   B.strip(mount,stem,.022,M.chrome,[0,0,1]);
