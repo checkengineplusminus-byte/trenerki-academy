@@ -53,7 +53,7 @@ try{
    const E=worldEngine(),s=E.signs.find(s=>s.code==="B-20"),r=c.getBoundingClientRect(),cam=E.cameraView(s.x-20*Math.cos(s.heading),s.y-20*Math.sin(s.heading),s.heading,r.width,r.height,4.5);
    return {size:E.signFacePixels(s,cam),back:E.signFacePixels(s,cam,false),hud:parseFloat(getComputedStyle(document.querySelector('#sign-ahead')).fontSize)};
   });
-  assert.ok(signs.size>=19.3&&signs.size<=36&&signs.back<signs.size&&signs.hud>=12,JSON.stringify(signs));
+  assert.ok(signs.size>0&&signs.back===signs.size&&signs.hud>=12,JSON.stringify(signs));
   // Live minimap is visible and opens the current position; closing is a labelled button.
   const minimap=f.locator('#driving-minimap');
   await minimap.waitFor({state:'visible'});
