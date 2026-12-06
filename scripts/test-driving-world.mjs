@@ -1129,8 +1129,8 @@ assert.ok(doc.getElementById("overview-position").textContent.includes("X "));
 // Click a real fuel-station marker on the overview. No teleport or reset.
 const mapStation=E.stations[0],fullMap=win.testMapProjection,mark=fullMap.project(mapStation.x,mapStation.y);
 assert.ok(Math.hypot(...fullMap.unproject(...mark).map((v,i)=>v-[mapStation.x,mapStation.y][i]))<1e-6,"rotated station position must round-trip");
-const heading=fullMap.heading,forward=fullMap.project(fullMap.cx+100*Math.cos(heading),fullMap.cy+100*Math.sin(heading));
-assert.ok(Math.abs(forward[0]-195)<1e-6&&forward[1]<255,"forward must project toward the top");
+{const mapHeading=fullMap.heading,forward=fullMap.project(fullMap.cx+100*Math.cos(mapHeading),fullMap.cy+100*Math.sin(mapHeading));
+assert.ok(Math.abs(forward[0]-195)<1e-6&&forward[1]<255,"forward must project toward the top");}
 doc.getElementById("overview-canvas").onclick({clientX:mark[0],clientY:mark[1]});
 assert.ok(doc.getElementById("gps-feedback").textContent.includes("Stacja paliw "+mapStation.n));assert.equal(doc.getElementById("map-go").disabled,false);
 assert.equal(doc.getElementById("gps-hud").hidden,false);assert.ok(doc.getElementById("gps-arrow").innerHTML.includes("<svg")&&doc.getElementById("gps-arrow").innerHTML.includes("<path"));assert.ok(doc.getElementById("gps-distance").textContent.includes("Do celu"));
