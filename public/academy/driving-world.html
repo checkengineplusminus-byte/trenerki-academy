@@ -258,8 +258,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  .stage:has(#driving-minimap:not([hidden]))>.left-panel .notice{top:2px;left:96px;width:25%;max-width:144px}
 }
 </style></head><body><div id="game">
-<div class="bar"><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie jazdy, poziom 2 z 5" data-level="2/5">Zoom 2/5</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="repair" hidden>Serwis kół</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button><select id="category" aria-label="Kategoria prawa jazdy" title="Zmień kategorię prawa jazdy"></select><button id="garage-toggle" title="Otwórz swój garaż">Garaż</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div>
-<div class="stage"><div class="map-surface"><canvas id="map" tabindex="0" aria-label="Autorska mapa 2.5D z dwukierunkowym ruchem"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
+<div class="bar"><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie jazdy, poziom 2 z 5" title="Zoom jazdy: rozsuń lub zsuń dwa palce na drodze" data-level="2/5">Zoom 2/5</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="repair" hidden>Serwis kół</button><button id="tank" disabled title="Tankowanie na stacji: 10 punktów treningowych">⛽ Tankuj</button><select id="category" aria-label="Kategoria prawa jazdy" title="Zmień kategorię prawa jazdy"></select><button id="garage-toggle" title="Otwórz swój garaż">Garaż</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div>
+<div class="stage"><div class="map-surface"><canvas id="map" tabindex="0" aria-label="Autorska mapa 2.5D z dwukierunkowym ruchem; przybliżaj i oddalaj dwoma palcami"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
 <button id="driving-minimap" type="button" aria-label="Minimapa na żywo. Otwórz mapę w swojej aktualnej pozycji" title="Otwórz mapę w swojej aktualnej pozycji" hidden><span id="minimap-caption">MAPA · ⤢</span><canvas id="minimap-canvas" aria-hidden="true" width="148" height="100"></canvas><span id="minimap-road">Twoja pozycja</span></button>
 <div id="gps-hud" class="gps-hud" aria-label="Nawigacja GPS" hidden><span id="gps-arrow" class="gps-arrow" aria-hidden="true"></span><div class="gps-text"><strong id="gps-instruction"></strong><small id="gps-distance"></small><span id="mission-step-hint" hidden></span><button id="mission-interact" hidden></button></div></div>
 <div id="mirrors" hidden><canvas id="mirror-left" aria-label="Lewe lusterko: lewy bok, lewy tył i sąsiedni pas"></canvas><canvas id="mirror-right" aria-label="Prawe lusterko: prawy bok, prawy tył i pobocze"></canvas></div>
@@ -282,6 +282,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
  let steerTap=null,driveTap=null,gasReleased=null;const brakeTaps=new Map(),contacts=new Map(),fingerSources=new Map(),fingers=new Set();
+ const driveZoomContacts=new Map(),driveZoomPointers=new Set();let drivePinchDistance=0,drivePinchChanged=false;
  let g=E.fresh(),running=false,ready=!embedded,restored=false,shared=false,sharing=false,zoom=1,last=0,carry=0,w=1,h=1,dpr=1,mode=matchMedia("(pointer:fine)").matches?"keyboard":"touch",saveAt=0,lastMessage="";
  let sunlight=E.daylight(),weather=E.weatherAt(),lightAt=0,oblique=true,cameraState=null,passedUntil=0,lastSignLoc=null,signAt=-Infinity,signAhead=[];
  let soundOn=preference("driving-sound",true),voiceOn=preference("driving-voice",true),speedTone=null,nextSpeedTone=-Infinity,audio=null,siren=null,sirenGain=null,renderFailed=false;
@@ -764,7 +765,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  syncCategory(E.defaultVehicle);
  function status(t){if(t!==lastMessage){$("status").textContent=t;lastMessage=t;}}
- function clearHeld(){g.turnHeld=0;gasReleased=null;g.gasTapOverride=false;carry=0;held.clear();contacts.clear();fingerSources.clear();fingers.clear();steerTap=null;driveTap=null;brakeTaps.clear();g.handbrake=false;g.braking=false;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;g.gasRepress=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
+ function clearHeld(){driveZoomContacts.clear();driveZoomPointers.clear();drivePinchDistance=0;drivePinchChanged=false;g.turnHeld=0;gasReleased=null;g.gasTapOverride=false;carry=0;held.clear();contacts.clear();fingerSources.clear();fingers.clear();steerTap=null;driveTap=null;brakeTaps.clear();g.handbrake=false;g.braking=false;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;g.gasRepress=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
  function setControls(disabled){for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.disabled=disabled;}
  function pause(){running=false;g.v=0;clearInterpolation();clearHeld();silence();if(!g.done)status("Naciśnij gaz, aby wznowić.");save();}
  let missionNavRetry=-Infinity,lastMissionResult="",roadQuizResult=null,startQuizDue=false;
@@ -1084,6 +1085,31 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    else if(code==="D-23"){rect(-13,-17,26,34,"#1c5da4");rect(-10,-14,20,24,"#fff");rect(-6,-9,10,18,"#222");rect(-4,-7,6,5,"#fff");stroke([[4,-4],[8,-4],[8,5],[5,5]],"#222",1.5);rect(-8,10,14,2,"#222");}
    else if(code==="D-9"||code==="D-10"){blue();motorway();if(code==="D-10")stroke([[-14,14],[14,-14]],"#d7333d",3);}
    else{blue();label(code,0,8,"#fff");}
+ }
+ // Camera zoom has five existing view levels. Gesture input never touches vehicle controls.
+ function setDriveZoom(level){
+  const next=Math.max(0,Math.min(driveScales.length-1,Math.round(level)));
+  if(next===zoom)return false;zoom=next;updateZoomLabel();return true;
+ }
+ function driveZoomSample(){
+  if(drivingInputBlocked()||driveZoomContacts.size!==2){drivePinchDistance=0;return;}
+  const [a,b]=driveZoomContacts.values(),d=Math.hypot(a.x-b.x,a.y-b.y);
+  if(d<12){drivePinchDistance=0;return;}
+  if(!drivePinchDistance){drivePinchDistance=d;return;}
+  const raw=Math.log(d/drivePinchDistance)/Math.log(1.38),steps=raw<0?Math.ceil(raw):Math.floor(raw);
+  if(!steps)return;
+  if(setDriveZoom(zoom+steps))drivePinchChanged=true;
+  drivePinchDistance=d;
+ }
+ function driveZoomStart(id,p){if(drivingInputBlocked()||driveZoomContacts.has(id))return;driveZoomContacts.set(id,{x:p.clientX,y:p.clientY});drivePinchDistance=0;driveZoomSample();}
+ function driveZoomMove(updates){
+  let own=false;for(const [id,p] of updates)if(driveZoomContacts.has(id)){driveZoomContacts.set(id,{x:p.clientX,y:p.clientY});own=true;}
+  if(own)driveZoomSample();return own;
+ }
+ function driveZoomEnd(id){
+  if(!driveZoomContacts.delete(id))return false;
+  drivePinchDistance=0;if(driveZoomContacts.size<2&&drivePinchChanged){drivePinchChanged=false;save();}
+  driveZoomSample();return true;
  }
  function updateZoomLabel(){
   const button=$("zoom"),level=zoom+1;
@@ -2675,20 +2701,24 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // A changedTouches batch can refer to different buttons. The individual
   // Touch.target is authoritative, not the event's first/outer target.
   for(const t of e.changedTouches||[]){
+   if(t.target===canvas||driveZoomContacts.has("t"+t.identifier))continue;
    const b=contactButton(t,controlFor(e.target)||fallback);
    if(b&&fingerDown(b,"t",t.identifier,t))owned=true;
   }
   for(const t of e.touches||[]){
-   if(fingerSources.has("t"+t.identifier))continue;
+   if(fingerSources.has("t"+t.identifier)||t.target===canvas||driveZoomContacts.has("t"+t.identifier))continue;
    const b=contactButton(t,controlFor(t.target));
    if(b&&fingerDown(b,"t",t.identifier,t))owned=true;
   }
   if(owned){e.preventDefault();clearSelection();}
  }
- function pointerEnd(e,cancel=false){if(!fingerUp("p",e.pointerId,cancel))releaseContact("p"+e.pointerId,cancel);}
- function touchEnd(e,cancel=false){for(const t of e.changedTouches||[])fingerUp("t",t.identifier,cancel);reconcileTouches(e);}
+ function pointerEnd(e,cancel=false){if(driveZoomPointers.delete(e.pointerId)){driveZoomEnd("p"+e.pointerId);return;}if(!fingerUp("p",e.pointerId,cancel))releaseContact("p"+e.pointerId,cancel);}
+ function touchEnd(e,cancel=false){for(const t of e.changedTouches||[])if(!driveZoomEnd("t"+t.identifier))fingerUp("t",t.identifier,cancel);reconcileTouches(e);}
  function pointerDown(e,fallback=null){
   if(e.pointerType==="mouse"&&e.button!==0)return;
+  if(e.pointerType==="touch"&&e.target===canvas&&!drivingInputBlocked()){
+   driveZoomPointers.add(e.pointerId);if(!nativeMapTouch&&typeof window.TouchEvent!=="function")driveZoomStart("p"+e.pointerId,e);return;
+  }
   const b=contactButton(e,fallback);if(!b)return;
   e.preventDefault();
   const accepted=nativeTouch&&e.pointerType==="touch"?fingerDown(b,"p",e.pointerId,e):pressControl(b,"p"+e.pointerId);
@@ -2699,6 +2729,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // Recover a still-pressed touch that started outside the button.
  document.addEventListener("pointermove",e=>{
   if(e.pointerType!=="touch"||!e.buttons&&!e.pressure)return;
+  if(driveZoomPointers.has(e.pointerId)){if(driveZoomMove([["p"+e.pointerId,e]]))e.preventDefault();return;}
   const f=fingerSources.get("p"+e.pointerId);
   if(f){if(moveFinger(f,e)){e.preventDefault();clearSelection();}return;}
   if(contacts.has("p"+e.pointerId))return;
@@ -2710,13 +2741,18 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  document.addEventListener("touchend",e=>touchEnd(e),true);
  document.addEventListener("touchcancel",e=>touchEnd(e,true),true);
  if(nativeTouch){
-  document.addEventListener("touchstart",e=>touchDown(e),{capture:true,passive:false});
+  document.addEventListener("touchstart",e=>{
+   for(const t of e.changedTouches||[])if(t.target===canvas)driveZoomStart("t"+t.identifier,t);
+   if(driveZoomContacts.size)e.preventDefault();
+   touchDown(e);
+  },{capture:true,passive:false});
   document.addEventListener("touchmove",e=>{
+   if(driveZoomMove(Array.from(e.touches||[],t=>["t"+t.identifier,t])))e.preventDefault();
    touchDown({touches:e.touches,changedTouches:[],target:e.target,preventDefault:()=>e.preventDefault()});
    for(const t of e.changedTouches||e.touches||[])moveFinger(fingerSources.get("t"+t.identifier),t);
    if(fingers.size)e.preventDefault();
   },{capture:true,passive:false});
-  for(const type of ["gesturestart","gesturechange"])document.addEventListener(type,e=>{if(fingers.size||controlFor(e.target))e.preventDefault();},{capture:true,passive:false});
+  for(const type of ["gesturestart","gesturechange"])document.addEventListener(type,e=>{if(fingers.size||driveZoomContacts.size||e.target===canvas||controlFor(e.target))e.preventDefault();},{capture:true,passive:false});
  }
  for(const b of controlButtons){
   if(nativeTouch){
@@ -2732,7 +2768,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    window.addEventListener("mouseup",()=>releaseContact("mouse"));
   }
  }
- $("restart").onclick=()=>reset(true);$("endnew").onclick=()=>reset(true);$("vehicle").onchange=()=>{$("vehicle").blur();changeVehicle();focusDriving();};$("category").onchange=()=>{$("category").blur();const i=E.R.vehicles.findIndex(v=>v.cat===$("category").value);if(i<0||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}syncCategory(i);changeVehicle();focusDriving();};$("zoom").onclick=()=>{zoom=(zoom+1)%driveScales.length;updateZoomLabel();save();focusDriving();};
+ $("restart").onclick=()=>reset(true);$("endnew").onclick=()=>reset(true);$("vehicle").onchange=()=>{$("vehicle").blur();changeVehicle();focusDriving();};$("category").onchange=()=>{$("category").blur();const i=E.R.vehicles.findIndex(v=>v.cat===$("category").value);if(i<0||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}syncCategory(i);changeVehicle();focusDriving();};$("zoom").onclick=()=>{setDriveZoom((zoom+1)%driveScales.length);save();focusDriving();};
  $("map-fuel").onclick=gpsFuel;$("map-practice").onclick=()=>{const target=E.gpsSiteTarget(E.practiceSite.id,g.index);if(target){gpsSet(target);$("map-place").value=String(E.practiceSite.id);mapCenter={x:E.practiceSite.x+E.practiceSite.w/2,y:E.practiceSite.y+E.practiceSite.h/2};mapZoom=3.5;drawOverview();}};$("map-cancel").onclick=()=>{gpsClear();drawOverview();};$("map-go").onclick=()=>{if(gpsRoute)setOverview(false);};
  miniMap.onclick=()=>{if(!ready||miniMap.disabled||overviewOpen)return;mapCenter=null;mapZoom=Math.min(maxMapZoom,3.5);setOverview(true);};
  $("map-toggle").onclick=()=>setOverview(!overviewOpen);$("map-close").onclick=()=>setOverview(false);$("map-minus").onclick=()=>{mapZoom=Math.max(0,mapZoom-.5);mapAt=-Infinity;drawOverview();};$("map-plus").onclick=()=>{mapZoom=Math.min(maxMapZoom,mapZoom+.5);mapAt=-Infinity;drawOverview();};$("map-local").onclick=()=>{mapCenter=null;mapZoom=maxMapZoom;mapAt=-Infinity;drawOverview();};
