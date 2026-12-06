@@ -52,7 +52,13 @@ function build126p(detail="high"){
  }
  for(const [r,sign] of [[cabin[0],-1],[cabin.at(-1),1]]){
   const normal=unit([sign,0,.65]),p=panel(base(r,-1),base(r,1),roof(r,1),roof(r,-1),normal);
-  p.glass(.065,.935,.09,.91,M.seal,.004);p.glass(.085,.915,.13,.87,M.glass,.009);
+  // Rounded screen corners with independent rubber and bright trim.
+  const screen=(u0,u1,v0,v1,r,m,offset)=>{
+   const pts=[];for(const [u,v,start] of [[u1-r,v1-r,0],[u0+r,v1-r,90],[u0+r,v0+r,180],[u1-r,v0+r,270]])for(let j=0;j<=5;j++){const t=(start+j*18)*Math.PI/180;pts.push(p.p(u+r*Math.cos(t),v+r*Math.sin(t)).map((x,i)=>x+normal[i]*offset));}B.plate(pts,m,normal);
+  };
+  screen(.045,.955,.06,.94,.055,M.seal,.004);
+  screen(.056,.944,.077,.923,.048,M.chrome,.006);
+  screen(.065,.935,.092,.908,.041,M.glass,.009);
   if(sign===1)for(const y of [.25,.66]){
    const above=(u,v)=>p.p(u,v).map((x,i)=>x+normal[i]*.014);
    B.strip(above(y,.12),above(y+.18,.23),.013,M.seal,normal);
@@ -65,17 +71,36 @@ function build126p(detail="high"){
   for(let j=0;j<5;j++){const t=j/5,u=(j+1)/5;B.quad(crown(a,u),crown(b,u),crown(b,t),crown(a,t),M.paint,[0,side*t*.20,1]);}
  }
  const vertical=(x,y0,y1,z0,z1,m,sign)=>B.quad([x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1],m,[sign,0,0]);
+ // Pressed chrome bumpers: rounded section and return around each corner.
+ // No continuous black rubber strip on the selected ST chrome variant.
+ const bumper=(sign)=>{
+  const stations=[[0,1.527],[.39,1.527],[.49,1.524],[.55,1.513],[.59,1.491],[.618,1.460],[.632,1.421],[.638,1.388]];
+  const profile=[[0,.344],[.004,.329],[.017,.323],[.032,.331],[.035,.383],[.022,.397],[.006,.389],[0,.374]];
+  const point=(r,k,side)=>[sign*(r[1]-k[0]),side*(r[0]-k[0]*Math.max(0,(r[0]-.49)/.148)),k[1]];
+  for(const side of [-1,1])for(let i=0;i<stations.length-1;i++)for(let j=0;j<profile.length;j++){
+   const a=stations[i],b=stations[i+1],u=profile[j],v=profile[(j+1)%profile.length];
+   B.quad(point(a,u,side),point(b,u,side),point(b,v,side),point(a,v,side),M.chrome,[sign,.25*side,j<4?-.4:.4]);
+  }
+  for(const side of [-1,1]){
+   B.plate(profile.map(q=>point(stations.at(-1),q,side)),M.chrome,[0,side,0]);
+   B.box(sign<0?-1.49:1.44,sign<0?-1.44:1.49,side*.43-.022,side*.43+.022,.339,.382,M.underbody);
+  }
+ };
  for(const sign of [-1,1]){
-  const x=sign*1.496;B.box(sign<0?-1.527:1.492,sign<0?-1.492:1.527,-.596,.596,.327,.395,M.chrome);
-  B.box(sign<0?-1.517:1.495,sign<0?-1.495:1.517,-.585,.585,.347,.358,M.seal);
+  const x=sign*1.496;bumper(sign);
   for(const side of [-1,1]){
    const y=side*(sign===1?.435:.543);
    if(sign===1){
     // Period rectangular headlamp, separate bevel and fluted clear lens.
-    B.box(x-.009,x+.006,y-.113,y+.113,.494,.648,M.seal);
-    vertical(x+.008,y-.105,y+.105,.503,.640,M.chrome,1);
-    vertical(x+.011,y-.096,y+.096,.511,.633,M.lamp,1);
-    for(let i=0;i<9;i++)vertical(x+.012,y-.087+i*.021,y-.085+i*.021,.516,.629,M.lamp,1);
+    // Rounded rectangular bezel and lens, not square flat blocks.
+    const rounded=(xx,half,z0,z1,r,m)=>{
+     const points=[];for(const [cy,cz,start] of [[y+half-r,z1-r,0],[y-half+r,z1-r,90],[y-half+r,z0+r,180],[y+half-r,z0+r,270]])for(let j=0;j<=4;j++){const t=(start+j*22.5)*Math.PI/180;points.push([xx,cy+r*Math.cos(t),cz+r*Math.sin(t)]);}
+     B.plate(points,m,[1,0,0]);
+    };
+    rounded(x+.006,.116,.475,.650,.021,M.seal);
+    rounded(x+.009,.108,.484,.643,.019,M.chrome);
+    rounded(x+.012,.100,.491,.636,.017,M.lamp);
+    for(let i=0;i<9;i++)vertical(x+.013,y-.087+i*.021,y-.085+i*.021,.506,.623,M.steel,1);
     B.box(x-.005,x+.006,y-.077,y+.077,.417,.474,M.seal);
     vertical(x+.009,y-.069,y+.069,.424,.467,M.amber,1);
    }
@@ -91,7 +116,11 @@ function build126p(detail="high"){
    vertical(plane,y-cell*.48,y+cell*.48,lo,lo+cell*.94,M.plate,sign);
   }
  }
- vertical(1.501,-.038,.038,.574,.603,M.badge,1);
+ // July 1977 ST II-series diamond-shaped Polski Fiat badge.
+ B.plate([[1.504,0,.615],[1.504,-.043,.580],[1.504,0,.545],[1.504,.043,.580]],M.chrome,[1,0,0]);
+ B.plate([[1.506,0,.608],[1.506,-.035,.580],[1.506,0,.552],[1.506,.035,.580]],M.badge,[1,0,0]);
+ for(const z of [.573,.584])vertical(1.508,-.015,.015,z,z+.005,M.chrome,1);
+ B.strip([1.496,-.568,.647],[1.496,.568,.647],.009,M.seal,[1,0,0]);
  // Recessed engine lid, rear fascia, number-plate lamp and exhaust.
  const xr=-1.503;
  for(const side of [-1,1]){
@@ -136,7 +165,12 @@ function build126p(detail="high"){
   for(let i=0;i<5;i++)traced([-1.045+i*.006,.662+i*.010],[-.864,.662+i*.010],.004,M.steel);
   if(side===-1){const cap=[-.68,.602];patch(Array.from({length:24},(_,i)=>[cap[0]+.036*Math.cos(i*Math.PI/12),cap[1]+.036*Math.sin(i*Math.PI/12)]),M.seal);
   patch(Array.from({length:24},(_,i)=>[cap[0]+.024*Math.cos(i*Math.PI/12),cap[1]+.024*Math.sin(i*Math.PI/12)]),M.chrome,.002);}
-  for(let j=0;j<32;j++){const x=-1.28+2.62*j/32,q=-1.28+2.62*(j+1)/32;B.strip(surface(x,.595),surface(q,.595),.009,M.chrome,[0,side,0]);}
+  // The ST has pressed body creases rather than a continuous chrome side moulding.
+  // Use a shallow painted relief constrained by the existing body envelope.
+  for(let j=0;j<32;j++){const x=-1.28+2.62*j/32,q=-1.28+2.62*(j+1)/32;
+   const a=surface(x,.595),b=surface(q,.595),c=surface(q,.605),d=surface(x,.605);
+   B.quad(a,b,c,d,M.paint,[0,side,-.4]);
+  }
   // Raised rain gutter follows the actual side of the roof.
   for(let j=0;j<cabin.length-1;j++){const a=roof(cabin[j],side),b=roof(cabin[j+1],side);B.strip(a.map((v,k)=>v+(k===1?side*.003:0)),b.map((v,k)=>v+(k===1?side*.003:0)),.009,M.chrome,[0,side,0]);}
   // Front luggage-compartment shut line follows the shoulder instead of floating.
