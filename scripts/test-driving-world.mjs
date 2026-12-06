@@ -1068,7 +1068,10 @@ const doc={getElementById(id){if(!elements.has(id))elements.set(id,element(id));
 for(const k of ["gas","left","right","brake","reverse","handbrake"]){const b=element(k);b.dataset.key=k;controls.push(b);}for(const d of [-1,1]){const b=element("sig"+d);b.dataset.signal=String(d);controls.push(b);}
 const parent={postMessage(m,origin){posted.push(m)}},win={parent,PointerEvent:function(){},addEventListener(type,fn){messageHandlers[type]=fn}};
 let nextFrame;const loc={origin:"https://trenerki.com"},nav={share:async()=>{}};
-const startGame=new Function("worldEngine","document","window","location","navigator","localStorage","matchMedia","ResizeObserver","devicePixelRatio","requestAnimationFrame","setInterval","clearInterval",script);
+// Expose projection only inside this test's synthetic browser, not in production.
+const testedScript=script.replace('mapProjection=m;', 'mapProjection=m;window.testMapProjection=m;');
+assert.notEqual(testedScript,script);
+const startGame=new Function("worldEngine","document","window","location","navigator","localStorage","matchMedia","ResizeObserver","devicePixelRatio","requestAnimationFrame","setInterval","clearInterval",testedScript);
 const realWeatherAt=E.weatherAt;E.weatherAt=()=>realWeatherAt(new Date(2026,11,7,12));
 startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
 assert.ok(posted.some(m=>m.type==="trenerki-driving-ready"));
@@ -1124,7 +1127,10 @@ assert.ok(!html.includes('id="view"')&&!html.includes('$("view")'));assert.ok(do
 doc.getElementById("map-toggle").onclick();assert.equal(doc.getElementById("overview").hidden,false);
 assert.ok(doc.getElementById("overview-position").textContent.includes("X "));
 // Click a real fuel-station marker on the overview. No teleport or reset.
-const mapStation=E.stations[0],fullMap=E.drivingOverview(second.x,second.y,390,510,1,E.SIZE),mark=fullMap.project(mapStation.x,mapStation.y);
+const mapStation=E.stations[0],fullMap=win.testMapProjection,mark=fullMap.project(mapStation.x,mapStation.y);
+assert.ok(Math.hypot(...fullMap.unproject(...mark).map((v,i)=>v-[mapStation.x,mapStation.y][i]))<1e-6,"rotated station position must round-trip");
+const heading=fullMap.heading,forward=fullMap.project(fullMap.cx+100*Math.cos(heading),fullMap.cy+100*Math.sin(heading));
+assert.ok(Math.abs(forward[0]-195)<1e-6&&forward[1]<255,"forward must project toward the top");
 doc.getElementById("overview-canvas").onclick({clientX:mark[0],clientY:mark[1]});
 assert.ok(doc.getElementById("gps-feedback").textContent.includes("Stacja paliw "+mapStation.n));assert.equal(doc.getElementById("map-go").disabled,false);
 assert.equal(doc.getElementById("gps-hud").hidden,false);assert.ok(doc.getElementById("gps-arrow").innerHTML.includes("<svg")&&doc.getElementById("gps-arrow").innerHTML.includes("<path"));assert.ok(doc.getElementById("gps-distance").textContent.includes("Do celu"));
@@ -2604,7 +2610,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  const drag=E.overviewGesture(next,w,h,q,{x:q.x+40,y:q.y-20},1,E.SIZE);assert.ok(drag.cx<v.cx&&drag.cy>v.cy);
  assert.equal(E.overviewGesture(next,w,h,p,p,1e8,E.SIZE).zoom,4096);
  assert.equal(E.overviewGesture(next,w,h,p,p,.00001,E.SIZE).zoom,1);
- assert.ok(html.includes('touch-action:none;overscroll-behavior:none;-webkit-user-select:none')&&html.includes('overviewCanvas.addEventListener("touchmove"')&&html.includes('E.overviewGesture('));
+ assert.ok(html.includes('touch-action:none;overscroll-behavior:none;-webkit-user-select:none')&&html.includes('overviewCanvas.addEventListener("touchmove"')&&html.includes('headingMapGesture('));
  assert.ok(html.includes("for(const pad of E.practicePads)")&&html.includes("mapCenter={x:E.practiceSite.x+E.practiceSite.w/2"));
  console.log("PASS: anchored continuous pinch zoom, map dragging, bounded world and visible maneuver pads.");
 }
@@ -2641,14 +2647,13 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
 // branches. A completed pinch/drag must never select a GPS destination.
 {
  const map=doc.getElementById("overview-canvas"),mapButton=doc.getElementById("map-toggle"),feedback=doc.getElementById("gps-feedback"),position=doc.getElementById("overview-position");
- const original=E.overviewGesture;
  for(const native of [false,true]){
   if(native)win.ontouchstart=null;else delete win.ontouchstart;
-  const gestures=[];E.overviewGesture=(...args)=>{const v=original(...args);gestures.push(v);return v;};
+
   startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
   messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-restore",mode:"journey",snapshot:null}});
   doc.getElementById("road-quiz-0").onclick();
-  mapButton.onclick();const initial=position.textContent;
+  mapButton.onclick();const initial=position.textContent,initialProjection=win.testMapProjection;
   const p=(id,x,y)=>({pointerId:id,identifier:id,pointerType:"touch",clientX:x,clientY:y,button:0,preventDefault(){}});
   const send=(type,changed,touches)=>map.handlers[type]({changedTouches:changed,touches,preventDefault(){}});
   if(native){
@@ -2660,18 +2665,18 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
    map.handlers.pointermove(p(1,80,230));map.handlers.pointermove(p(2,300,230));
    map.handlers.pointerup(p(1,80,230));map.handlers.pointerup(p(2,300,230));
   }
-  assert.ok(gestures.at(-1).zoom>2,"pinch zooms through actual event handlers");
+  assert.ok(win.testMapProjection.scale/initialProjection.scale>2,"pinch zooms through actual event handlers");
   assert.ok(position.textContent!==initial);map.onclick(p(1,190,230));
   assert.equal(feedback.textContent,"Wybierz cel na mapie.","no synthetic destination after pinch");
-  const before=gestures.at(-1);
+  const before=win.testMapProjection;
   if(native){send("touchstart",[p(3,190,230)],[p(3,190,230)]);send("touchmove",[p(3,220,250)],[p(3,220,250)]);send("touchend",[p(3,220,250)],[]);}
   else{map.handlers.pointerdown(p(3,190,230));map.handlers.pointermove(p(3,220,250));map.handlers.pointerup(p(3,220,250));}
-  assert.ok(gestures.at(-1).cx<before.cx||gestures.at(-1).cy<before.cy,"pan changes map center");
+  assert.ok(Math.hypot(win.testMapProjection.cx-before.cx,win.testMapProjection.cy-before.cy)>1,"pan changes map center");
   assert.equal(feedback.textContent,"Wybierz cel na mapie.");
   doc.getElementById("map-practice").onclick();
   assert.ok(feedback.textContent.includes("Plac manewrowy · kat. B"));
   assert.equal(doc.getElementById("map-go").disabled,false);
-  const site=E.practiceSite,view=E.drivingOverview(site.x+site.w/2,site.y+site.h/2,390,510,4**3.5,E.SIZE);
+  const site=E.practiceSite,view=win.testMapProjection;
   const pad=E.practicePadFor(B),point=view.project(pad.cx,pad.y+pad.h/2);
   doc.getElementById("map-cancel").onclick();
   if(native){send("touchstart",[p(4,...point)],[p(4,...point)]);send("touchend",[p(4,...point)],[]);}
@@ -2680,7 +2685,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   assert.equal(doc.getElementById("map-go").disabled,false);
   doc.getElementById("map-cancel").onclick();doc.getElementById("map-close").onclick();
  }
- delete win.ontouchstart;E.overviewGesture=original;
+ delete win.ontouchstart;
  console.log("PASS: actual pointer/native TouchEvent map pinch and drag handlers, no accidental waypoint, reachable category B practice pad.");
 }
 // Polish automotive fleet: separate silhouettes and stable persisted old indices.
