@@ -2586,7 +2586,10 @@ function worldEngine(options={}){
    const hotel=site.buildings.find(b=>b.label==="HOTEL");
    if(hotel){hotel.label="HOTEL · RESTAURACJA";hotel.services=["D-28","D-29"];facilities.push(...hotel.services.map(code=>({code,building:hotel})));}
    const post={x:site.x+44,y:site.y+71,w:30,h:15,height:4.8,wall:"#e1c4a2",roof:"#a76b4e",label:"POCZTA",shape:"store",flip:false,services:["D-25"]};
-   site.buildings.push(post);facilities.push({code:"D-25",building:post});
+   post.addressId=addressBuildings.length+1;post.houseNumber=addressNumber(addressBuildings.length);addressBuildings.push(post);
+   site.buildings.push(post);indexItem(homeBuildingCells,post,boundsKeys(post.x-5,post.y-5,post.x+post.w+5,post.y+post.h+5,CELL));
+   const bounds=siteBounds.get(site);if(bounds){bounds.x=Math.min(bounds.x,post.x);bounds.y=Math.min(bounds.y,post.y);bounds.right=Math.max(bounds.right,post.x+post.w);bounds.bottom=Math.max(bounds.bottom,post.y+post.h);indexItem(urbanSiteCells,site,boundsKeys(bounds.x,bounds.y,bounds.right,bounds.bottom,CELL));}
+   facilities.push({code:"D-25",building:post});
   }
   if(site.kind==="mall"||site.kind==="retail"){
    const cafe=site.buildings.find(b=>b.label==="KAWIARNIA");
