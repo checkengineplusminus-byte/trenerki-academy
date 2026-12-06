@@ -67,10 +67,28 @@ function build126p(detail="high"){
    if(sign===1){vertical(x+.003,y-.106,y+.106,.510,.645,M.seal,1);vertical(x+.006,y-.094,y+.094,.521,.634,M.lamp,1);for(let i=0;i<5;i++)vertical(x+.008,y-.078+i*.033,y-.075+i*.033,.529,.627,M.steel,1);vertical(x+.007,y-.073,y+.073,.427,.477,M.amber,1);}
    else{vertical(x-.003,y-.055,y+.055,.416,.635,M.seal,-1);vertical(x-.007,y-.047,y+.047,.429,.529,M.red,-1);vertical(x-.007,y-.047,y+.047,.535,.624,M.amber,-1);}
   }
-  const z=sign===1?.276:.452;vertical(x+sign*.009,-.20,.20,z,z+.087,M.plate,sign);
-  for(let i=0;i<7;i++)vertical(x+sign*.011,-.145+i*.041,-.131+i*.041,z+.019,z+.068,M.badge,sign);
+  const z=sign===1?.276:.452;vertical(x+sign*.009,-.20,.20,z,z+.087,M.seal,sign);
+  for(let i=0;i<7;i++)vertical(x+sign*.011,-.145+i*.041,-.131+i*.041,z+.019,z+.068,M.plate,sign);
  }
  vertical(1.501,-.038,.038,.574,.603,M.badge,1);
+ // Recessed engine lid, rear fascia, number-plate lamp and exhaust.
+ const xr=-1.503;
+ for(const side of [-1,1]){
+  const y=side*.543;
+  for(let k=0;k<5;k++)vertical(xr-.003,y-.044,y+.044,.438+k*.017,.441+k*.017,M.red,-1);
+  for(let k=0;k<4;k++)vertical(xr-.004,y-.044,y+.044,.542+k*.018,.545+k*.018,M.amber,-1);
+  B.box(-1.520,-1.490,side*.49-.022,side*.49+.022,.305,.410,M.chrome);
+ }
+ for(const side of [-1,1])B.strip([-1.452,side*.466,.410],[-1.452,side*.466,.662],.008,M.seal,[-1,0,0]);
+ B.strip([-1.453,-.466,.410],[-1.453,.466,.410],.008,M.seal,[-1,0,0]);
+ B.box(-1.520,-1.495,-.104,.104,.544,.564,M.chrome);
+ B.box(-1.522,-1.495,-.083,.083,.548,.556,M.lamp);
+ B.box(-1.518,-1.495,-.053,.053,.622,.641,M.chrome);
+ // Exhaust tube: open dark centre within the metal rim.
+ for(let i=0;i<24;i++){const a=i*Math.PI/12,b=(i+1)*Math.PI/12,p=(x,r,t)=>[x,-.413+r*Math.cos(t),.237+r*Math.sin(t)];
+ B.quad(p(-1.32,.023,a),p(-1.51,.023,a),p(-1.51,.023,b),p(-1.32,.023,b),M.steel);
+ B.quad(p(-1.511,.023,a),p(-1.511,.015,a),p(-1.511,.015,b),p(-1.511,.023,b),M.chrome,[-1,0,0]);
+ B.tri([-1.509,-.413,.237],p(-1.509,.015,a),p(-1.509,.015,b),M.vent,[-1,0,0]);}
  // Two groups of vertical vents on sloped engine lid.
  for(const side of [-1,1])for(let j=0;j<13;j++){const y=side*.295+(j-6)*.015;B.quad([-1.340,y-.004,.735],[-1.340,y+.004,.735],[-1.190,y+.004,.805],[-1.190,y-.004,.805],M.vent,[-.45,0,1]);}
  for(const side of [-1,1]){
@@ -87,6 +105,7 @@ function build126p(detail="high"){
   const center=[axle,side*track/2,R],W=builder(frontWheel?"front-wheel":"rear-wheel",center,{side,front:frontWheel}),half=S.tireWidth/2,segments=detail==="high"?40:20;
   const profile=[[-half*.72,.161],[-half*.94,.200],[-half,.232],[-half*.82,.253],[-half*.55,R],[half*.55,R],[half*.82,.253],[half,.232],[half*.94,.200],[half*.72,.161]],p=(r,y,t)=>[r*Math.cos(t),y,r*Math.sin(t)];
   for(let j=0;j<profile.length-1;j++)for(let i=0;i<segments;i++){const t=i*Math.PI*2/segments,u=(i+1)*Math.PI*2/segments,a=profile[j],b=profile[j+1],normal=unit([Math.cos((t+u)/2),j<4?-.5:j>5?.5:0,Math.sin((t+u)/2)]);W.quad(p(a[1],a[0],t),p(a[1],a[0],u),p(b[1],b[0],u),p(b[1],b[0],t),M.tire,normal);}
+  if(detail==="high")for(let i=0;i<80;i++){const a=i*Math.PI/40,b=a+.013,p=(t,y)=>[R*Math.cos(t),y,R*Math.sin(t)];for(const k of [-.35,0,.35])W.quad(p(a,k*half-.004),p(b,k*half-.004),p(b+.014,k*half+.004),p(a+.014,k*half+.004),M.seal);}
   for(const s of [-1,1]){
    const y=s*half*.76;
    for(let i=0;i<segments;i++){const t=i*Math.PI*2/segments,u=(i+1)*Math.PI*2/segments;W.tri([0,y,0],p(.162,y,t),p(.162,y,u),M.steel,[0,s,0]);W.quad(p(.128,y+s*.001,t),p(.162,y+s*.001,t),p(.162,y+s*.001,u),p(.128,y+s*.001,u),M.chrome,[0,s,0]);W.tri([0,y+s*.012,0],p(.057,y+s*.009,t),p(.057,y+s*.009,u),M.chrome,[0,s,0]);}
