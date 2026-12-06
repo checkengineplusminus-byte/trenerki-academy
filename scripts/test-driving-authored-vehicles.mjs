@@ -4,7 +4,13 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 const require=createRequire(import.meta.url);
 const Mesh=require('../public/academy/driving-authored-mesh.js');
 const models=Object.values(Mesh.models);
-assert.equal(models.length,3);
+assert.ok(models.length>=5);
+const registrations=new Set();
+for(let i=0;i<10000;i++){const id="test:traffic:"+i,p=Mesh.registration(id);assert.match(p,/^[A-Z]{3} [0-9]{4}$/);assert.ok(!registrations.has(p));assert.equal(Mesh.registration(id),p);registrations.add(p);}
+assert.equal(registrations.size,10000);
+assert.equal(Mesh.materials.find(v=>v[0]==='plate')[1],'#101214');
+assert.equal(Mesh.materials.find(v=>v[0]==='plateInk')[1],'#eeeae0');
+console.log('PASS 10000 unique stable black PRL plate numbers');
 for(const entry of models){const S=entry.spec;
 for(const detail of ['high','low']){
  const model=entry.build(detail);assert.equal(model.parts.length,5);
@@ -24,12 +30,24 @@ for(const detail of ['high','low']){
   assert.ok(Math.abs(f.center[0]-r.center[0]-S.wheelbase)<1e-8);
   assert.ok(Math.abs(Math.abs(f.center[1])*2-S.frontTrack)<1e-8);assert.ok(Math.abs(Math.abs(r.center[1])*2-S.rearTrack)<1e-8);
  }
- console.log('PASS mesh',S.id,detail,model.triangles,'triangles',max.map((x,i)=>x-min[i]));
+ const plate=Mesh.buildRegistration(S,Mesh.registration("model:"+S.id));
+ assert.ok(plate.vertices.every(Number.isFinite));assert.ok(plate.triangles>100);
+ const mats=new Set();let front=0,rear=0;
+ for(let i=0;i<plate.vertices.length;i+=7){const x=plate.vertices[i];mats.add(plate.vertices[i+6]);assert.ok(Math.abs(x)<=S.length/2+.004);if(x>0)front++;else rear++;}
+ assert.ok(front>0&&rear>0);assert.ok(mats.has(9)&&mats.has(14));
+ console.log('PASS mesh and plate',S.id,detail,model.triangles,'triangles',max.map((x,i)=>x-min[i]));
 }
 }
 const engine=readFileSync(new URL('../public/academy/driving-world-engine.js',import.meta.url),'utf8');
 const E=new Function(engine+';return worldEngine({population:false})')();
-for(const entry of models){const S=entry.spec,v=E.R.vehicles.find(v=>v.model===S.id);assert.ok(v);
+const laneRoad=E.roads.find(r=>!r.oneway&&!r.feature?.roundabout&&!r.feature?.parking&&r.width>=6&&r.width<=8&&r.len>40);assert.ok(laneRoad);
+const point=E.lane(laneRoad,1,laneRoad.len/2),opposite=E.lane(laneRoad,-1,laneRoad.len/2);
+assert.ok(Math.abs(Math.hypot(point.x-opposite.x,point.y-opposite.y)-laneRoad.width/2)<1e-8);
+for(const entry of models){const S=entry.spec,v=E.R.vehicles.find(v=>v.model===S.id);assert.ok(v);assert.ok(S.width<laneRoad.width/2);assert.ok(Math.abs(S.wheelbase+S.frontOverhang+S.rearOverhang-S.length)<.005);
+ const index0=E.R.vehicles.indexOf(v);
+ const identity=Mesh.registration(Mesh.registrationKey({g:{index:index0}},v,null,true));
+ assert.equal(identity,Mesh.registration(Mesh.registrationKey({},v,{registrationKey:"owned:"+index0,site:"garage"},false)));
+ assert.equal(identity,Mesh.registration(Mesh.registrationKey({mirror:true},v,{registrationKey:"owned:"+index0},false)));
 for(const k of ['length','width','height'])assert.equal(v[k],S[k]);
 for(const k of ['curbMassKg','payloadKg','wheelbase','frontTrack','rearTrack','turnCircleM','fuelCapacityL','consumptionL100km','powerKw','torqueNm','displacementCm3'])assert.equal(v.physical[k],S[k]);
 const from=engine.indexOf('function authoredAcceleration('),to=engine.indexOf('function steer(g,k',from);
@@ -50,7 +68,7 @@ const wheels=E.combinationWheels({x:0,y:0,a:0},v);assert.equal(wheels.length,4);
 assert.ok(Math.abs(wheels[2].x-wheels[0].x-S.wheelbase)<1e-8);
 assert.ok(Math.abs(wheels[3].y-wheels[2].y-S.frontTrack)<1e-8);
 assert.ok(Math.abs(wheels[1].y-wheels[0].y-S.rearTrack)<1e-8);
-console.log('PASS individual fuel, refuel cost, switching, migration and wheel contact points',S.id,S.fuelCapacityL,S.consumptionL100km);
+console.log('PASS scale vs actual map lane, registration identity, individual fuel, refuel cost, switching, migration and wheel contact points',S.id,S.fuelCapacityL,S.consumptionL100km,laneRoad.width/2);
 }
 if(process.argv.includes('--geometry-only'))process.exit(0);
 const {chromium}=await import('playwright');
@@ -73,7 +91,7 @@ try{
    function draw(kind,k,camera,P,x,y,a,w,h){
     const cv=document.createElement('canvas');cv.width=w;cv.height=h;const ctx=cv.getContext('2d');
     const env={ctx,camera,P,oblique:true,preview:kind==='garage',mirror:kind==='left'||kind==='right',yaw:camera.heading||0,ambient:k===4?.48:1,sunlight:{level:k===4?.48:1},weather:{rain:k===3?.3:0},visualT:0,g:{},quality:1};
-    const drawn=R.draw(env,x,y,a,profile,S.length,S.width,S.height,profile.color,false,{braking:k===3,steering:k===2?.7:0});
+    const drawn=R.draw(env,x,y,a,profile,S.length,S.width,S.height,profile.color,false,{registrationKey:"qa:"+S.id,braking:k===3,steering:k===2?.7:0});
     let visible=0;const data=ctx.getImageData(0,0,w,h).data;for(let i=3;i<data.length;i+=4)if(data[i]>20)visible++;
     if(!drawn||visible<(kind==='garage'||kind==='main'?100:8))failures.push({kind,k,drawn,visible,error:R.status.error});else counts[kind]++;
     if(kind==='garage')hashes.add(cv.toDataURL());return cv;

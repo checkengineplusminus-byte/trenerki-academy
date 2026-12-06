@@ -74,6 +74,8 @@ async function installFixture(page,catalog){
   await banner.waitFor({state:'detached'});
  });
  const progress=new Map(),finished=[],answers=[];
+ // Fixed synthetic revision/answer dates mirror the real attempt contract; never weaken the production freshness guard.
+ const lessonRevision='2026-01-01T00:00:00.000Z',answerDate='2026-01-02T00:00:00.000Z';
  const completed=(slug)=>{
   if(!progress.has(slug))progress.set(slug,catalog?[]:[0]);
   return progress.get(slug);
@@ -99,17 +101,17 @@ async function installFixture(page,catalog){
   if(table==='ta_enrollments')return json([{id:'demo'}]);
   if(table==='ta_lessons'&&catalog){
    const course=catalog.byId.get(slug);
-   return json(course.outline.map((title_pl,lesson_no)=>({lesson_no,title_pl,material:lesson_no===0?catalog.sample(slug):{learning:quiz}})));
+   return json(course.outline.map((title_pl,lesson_no)=>({lesson_no,title_pl,updated_at:lessonRevision,material:lesson_no===0?catalog.sample(slug):{learning:quiz}})));
   }
   if(table==='ta_lessons')return json([0,1,2].map(n=>({
-   lesson_no:n,title_pl:'Lekcja testowa '+(n+1),material:{sections:[{heading:'Praktyka',text:'Własny przykład w bezpiecznym środowisku testowym.'}],
+   lesson_no:n,title_pl:'Lekcja testowa '+(n+1),updated_at:lessonRevision,material:{sections:[{heading:'Praktyka',text:'Własny przykład w bezpiecznym środowisku testowym.'}],
     ...(n===1?{learning:quiz}:{}),...(slug==='autocad-skroty'&&n===0?{shortcuts}:{}),
    },
   })));
   if(table==='ta_drafts')return serveDraft(route,headers);
   if(table==='ta_learning_progress')return json(completed(slug).map(lesson_no=>({lesson_no})));
   if(table==='ta_courses')return json([{title_pl:'Kurs testowy '+slug,description_pl:'Dane demonstracyjne'}]);
-  if(table==='ta_learning_attempts')return json(catalog?answers.filter(x=>x.course_slug===slug):[{lesson_no:1,mode:'case',correct:true},...answers.filter(x=>x.course_slug===slug)]);
+  if(table==='ta_learning_attempts')return json(catalog?answers.filter(x=>x.course_slug===slug):[{lesson_no:1,mode:'case',correct:true,created_at:answerDate},...answers.filter(x=>x.course_slug===slug)]);
   if(table==='ta-lesson-guide'){
    const input=req.postDataJSON();
    if(input.action==='complete'){
@@ -123,7 +125,7 @@ async function installFixture(page,catalog){
     const material=catalog?.sample(input.course_slug);
     const q=input.mode==='construction'?material?.construction?.roleplay:material?.learning;
     const correct=input.mode==='carpentry'?input.course_slug==='ciesla-przygotowanie-czeladnicze'&&input.lesson_no===1&&Math.abs(Number(String(input.numeric_answer).replace(',','.'))-0.192)<0.00001:catalog?Number(q?.correct)===input.selected_index:input.active_combo===input.selected_combo;
-    if(catalog||input.mode==='carpentry')answers.push({...input,correct});
+    if(catalog||input.mode==='carpentry')answers.push({...input,correct,created_at:answerDate});
     return json({ok:true,correct});
    }
    return json({ok:true,can_reply:true});

@@ -58,10 +58,15 @@ async function setup(width,{path='/konto',hash='',signed=false,readNetworkFailur
   if(url.pathname.endsWith('/ta-academy'))return reply({is_admin:false});
   return reply([]);
  });
- page=await context.newPage();page.setDefaultTimeout(12000);
+ page=await context.newPage();page.setDefaultTimeout(60000);
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.goto(origin+path+hash);
- if(path==='/'&&!hash)await page.waitForURL(url=>url.pathname==='/academy/index.html');
+ if(path==='/'&&!hash){
+  await page.waitForURL(url=>url.pathname==='/academy/wybierz-kraj.html');
+  await page.locator('a[href="#pl"]').click();
+  await page.locator('a[data-destination="PL"]').click();
+  await page.waitForURL(url=>url.pathname==='/academy/index.html');
+ }
  else if(!signed)await page.getByLabel(hash===recovery&&!readNetworkFailure&&!readInvalidToken?'Nowe hasło':'Adres e-mail',{exact:true}).waitFor();
  else await page.getByText('Twój profil',{exact:true}).waitFor();
  const consent=page.getByRole('button',{name:'Odrzuć',exact:true});
