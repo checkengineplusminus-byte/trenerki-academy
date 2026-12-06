@@ -385,10 +385,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  const driveScales=[2.4,4.5,7.5,13.5,24];
  const maxMapZoom=Math.log2(E.OVERVIEW_MAX_ZOOM)/2,overviewCanvas=$("overview-canvas"),overviewCtx=overviewCanvas.getContext("2d");
  const miniMap=$("driving-minimap"),miniCanvas=$("minimap-canvas"),miniCtx=miniCanvas.getContext("2d");
- const signPanelForMap=document.querySelector(".left-panel .sign-panel");
+ const signPanelForMap=document.querySelector?.(".left-panel .sign-panel");
  const positionDesktopMinimap=()=>{if(!signPanelForMap)return;const stage=miniMap.closest(".stage");if(!stage)return;const top=signPanelForMap.getBoundingClientRect().bottom-stage.getBoundingClientRect().top+10;miniMap.style.setProperty("--desktop-minimap-top",Math.max(0,Math.ceil(top))+"px");};
  if(typeof ResizeObserver==="function"&&signPanelForMap)new ResizeObserver(positionDesktopMinimap).observe(signPanelForMap);
- window.addEventListener("resize",positionDesktopMinimap);positionDesktopMinimap();
+ if(signPanelForMap){window.addEventListener("resize",positionDesktopMinimap);positionDesktopMinimap();}
 
  let miniAt=-Infinity,miniRoadCache=null,miniError=false,overviewLocalScale=false;
  function drawNavigationMarker(C,x,y,dx,dy,size){
