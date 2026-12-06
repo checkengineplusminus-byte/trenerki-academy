@@ -2281,7 +2281,7 @@ console.log("PASS: three shuffled choices, start lock, +5/-1 training bank, pers
  }
 
  const g=E.fresh(B),cam=E.cameraView(g.x,g.y,g.a,390,510,4.5);
- for(const s of E.signsNear(g.x,g.y,80))assert.ok(E.signFacePixels(s,cam)<=38);
+ for(const s of E.signsNear(g.x,g.y,80))assert.ok(Math.abs(E.signFacePixels(s,cam)/cam.scaleAt(s.x,s.y)-32*E.signWorldUnit(s))<1e-9);
  const r=E.roads.find(r=>r.len>80&&E.rule(r,1)==="light"),node=E.direct(r,1).to,stop=E.approachStopDistance(r,1);
  Object.assign(g,E.lane(r,1,r.len-stop+1.4));g.a=r.a;g.v=0;
  let time=0;while(E.light(node,time,r)!=="red")time++;g.worldT=time;
@@ -2347,10 +2347,10 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   assert.ok(r);let tested=0;
   for(const dir of [1,-1])for(const at of [8,18,35,65])for(const [w,h,z] of [[390,510,5],[852,330,4],[1280,720,6]]){
    const p=E.lane(r,dir,Math.min(r.len-1,at)),a=E.direct(r,dir).a,cam=E.cameraView(p.x,p.y,a,w,h,z),near=E.signsNear(cam.x,cam.y,80).filter(s=>Math.hypot(s.x-cam.x,s.y-cam.y)<80),laid=E.signBoardLayout(near,cam,a,true,{r,dir});
-   for(const x of laid){assert.ok(x.size<=38&&Number.isFinite(x.x));for(const y of laid)if(x!==y)assert.ok(x.box.right<=y.box.left||x.box.left>=y.box.right||x.box.bottom<=y.box.top||x.box.top>=y.box.bottom);}
+   for(const x of laid){assert.ok(x.size>0&&[x.x,x.y,x.hx,x.hy,x.vx,x.vy].every(Number.isFinite));assert.ok(Math.abs(x.size/cam.scaleAt(x.s.x,x.s.y)-32*E.signWorldUnit(x.s))<1e-9);}
    assert.ok(laid.every(x=>x.box.right>=0&&x.box.left<=w&&x.box.bottom>=0&&x.box.top<=h));tested++;
   }
-  assert.ok(html.includes("E.signBoardLayout("));console.log("PASS: "+tested+" urban camera views with non-overlapping sign faces.");
+  assert.ok(html.includes("E.signBoardLayout("));console.log("PASS: "+tested+" urban camera views with metre-scale sign faces.");
  }
 
 // The 12 new roundabouts are reachable three-arm junctions; dead ends have
@@ -2482,21 +2482,38 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  }
  console.log("PASS: paired, pointer-only and native-only held-finger steering/pedal transfers; no stuck gas or accidental signals.");
 
- // Sign size is specified in CSS pixels, not backing-buffer pixels.
- // At default zoom the usual board is now roughly triple its old 6px size.
+ // Physical signs and address plates: screen dimensions follow perspective,
+ // front/rear have the same physical dimensions, no fixed-size billboard.
  {
   for(const [w,h] of [[390,155],[390,510],[852,190],[1280,720]])for(const z of [2.4,4.5,7.5]){
    for(const code of ["B-33","B-20","A-7","D-6","C-12","S-1","E-2a"]){
-    const s={code,x:30,y:5,value:code==="E-2a"?[{label:"Owidz",km:2,turn:"straight"}]:50,heading:0},cam=E.cameraView(0,0,0,w,h,z);
-    const sc=cam.scaleAt(s.x,s.y),old=Math.max(code==="E-2a"?5.2:code==="S-1"?8:6,Math.min(code==="E-2a"?12:code==="S-1"?19:18,sc*(code==="E-2a"?.72:code==="S-1"?1.6:1.15))),now=E.signFacePixels(s,cam),back=E.signFacePixels(s,cam,false);
-    assert.ok(now>=old*1.6,"readability boost "+code+" "+w+"x"+h+" "+z);
-    assert.ok(now<=(code==="S-1"?38:code==="E-2a"?23:36));
-    if(code!=="E-2a")assert.ok(now>=19.3,"visible ordinary face at every zoom");
-    assert.ok(back<now&&back<=21,"rear side does not dominate foreground");
+    const s={code,x:80,y:5,value:code==="E-2a"?[{label:"Owidz",km:2,turn:"straight"}]:50,heading:0};
+    const far=E.cameraView(0,0,0,w,h,z),near=E.cameraView(65,0,0,w,h,z);
+    const metres=32*E.signWorldUnit(s),f=E.signFacePixels(s,far),n=E.signFacePixels(s,near);
+    assert.ok(Math.abs(f/far.scaleAt(s.x,s.y)-metres)<1e-9);
+    assert.ok(Math.abs(n/near.scaleAt(s.x,s.y)-metres)<1e-9);
+    assert.ok(n>f,"sign becomes larger when approaching");
+    assert.equal(E.signFacePixels(s,near,false),n,"back has identical physical size");
+    const layout=E.signBoardLayout([s,s],near,0,true);
+    if(layout.length)assert.equal(layout.length,2,"overlap does not delete a physical sign");
    }
   }
+  const start=html.indexOf(" function paintHouseAddress("),end=html.indexOf(" function signBoardSize(",start);
+  assert.ok(start>=0&&end>start);
+  const paint=new Function("shade",html.slice(start,end)+";return paintHouseAddress;")((c)=>c);
+  function plate(scale){
+   const transforms=[],rects=[],labels=[];
+   const ctx={save(){},restore(){},transform(...v){transforms.push(v)},fillRect(...v){rects.push(v)},strokeRect(){},fillText(...v){labels.push(v)}};
+   paint(ctx,"28A",[0,0],[10,0],4,(x,y,z)=>[scale*x,-scale*z],1);
+   return {transforms,rects,labels};
+  }
+  const near=plate(100),far=plate(10);
+  assert.deepEqual(near.rects[0],[-16,-9,32,18]);
+  assert.equal(near.labels.length,1);assert.equal(far.labels.length,0);
+  assert.ok(Math.abs(near.transforms[0][0]-1)<1e-9&&Math.abs(near.transforms[0][3]-1)<1e-9);
+  assert.ok(Math.abs(far.transforms[0][0]-.1)<1e-9&&Math.abs(far.transforms[0][3]-.1)<1e-9);
   assert.ok(html.includes('label("STOP",0,13,"#fff")')&&html.includes('code==="B-33"?19:15'));
-  console.log("PASS: readable sign faces at all three zooms and four viewport sizes; smaller reverse faces and larger STOP/speed labels.");
+  console.log("PASS: fixed world sign dimensions and facade-mounted 32 x 18 cm address plates at multiple distances.");
  }
 
 // User screenshot regression: restored 3/3 with wreck and slow RAF.
