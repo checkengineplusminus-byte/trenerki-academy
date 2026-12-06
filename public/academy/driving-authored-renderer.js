@@ -45,14 +45,36 @@ void main(){
  vec3 n=normalize(vNormal),v=normalize(uView-vPosition);
  vec3 light=normalize(uLight),halfway=normalize(light+v);
  vec3 base=uColor[vMaterial];
+ // Soft sky and reflected ground give rounded sheet metal a readable form.
+ float ambient=clamp(uAmbient,0.1,1.);
  float diffuse=max(dot(n,light),0.);
- float soft=max(dot(n,normalize(vec3(-.4,-.7,.8))),0.);
- float gloss=uGloss[vMaterial],shine=pow(max(dot(n,halfway),0.),mix(7.,58.,gloss));
- float sky=.24+.30*max(n.z,0.)+.43*diffuse+.12*soft;
- vec3 color=base*sky*(.42+.58*uAmbient)+vec3(.92,.96,1.)*shine*gloss*.30*uAmbient;
- if(vMaterial==4){float fresnel=pow(1.-max(dot(v,n),0.),3.);color=mix(color,vec3(.56,.69,.77)*uAmbient,.23+fresnel*.32);}
+ float soft=max(dot(n,normalize(vec3(-.65,.45,.65))),0.);
+ float gloss=uGloss[vMaterial],shine=pow(max(dot(n,halfway),0.),mix(12.,76.,gloss));
+ vec3 reflected=reflect(-v,n);
+ float fresnel=pow(1.-clamp(abs(dot(v,n)),0.,1.),4.);
+ float sky=clamp(.5+.5*reflected.z,0.,1.);
+ float horizon=exp(-pow(reflected.z*6.,2.));
+ vec3 environment=mix(vec3(.15,.19,.20),vec3(.66,.78,.88),sky);
+ float ao=mix(.73,1.,smoothstep(.12,.62,vPosition.z));
+ float diffuseLight=(.38+.26*max(n.z,0.)+.34*diffuse+.14*soft)*(.55+.45*ambient);
+ vec3 color=base*diffuseLight*ao;
+ if(vMaterial==0){
+  color=mix(color,environment*(.42+.58*ambient),(.08+.18*fresnel)*gloss);
+  color+=vec3(.98,.97,.92)*(shine*.45+horizon*.095)*(.45+.55*ambient);
+ }
+ if(vMaterial==2||vMaterial==3){
+  color=mix(color,environment*(.48+.52*ambient),vMaterial==3?.58:.28);
+  color+=vec3(.94,.96,1.)*(shine*.42+horizon*.13);
+ }
+ if(vMaterial==4){
+  float upper=smoothstep(.78,1.42,vPosition.z);
+  color=mix(vec3(.085,.14,.17),environment,.30+.35*upper+.22*fresnel)*(.58+.42*ambient);
+  color+=vec3(.12,.18,.23)*horizon;
+ }
+ if(vMaterial==5||vMaterial==10)color*=.75;
+ if(vMaterial==7&&uLights>.5)color=max(color,vec3(.53,.055,.035));
  if(vMaterial==7&&uBrake>.5)color=max(color,vec3(.98,.10,.055));
- if(vMaterial==6&&uLights>.5)color=max(color,vec3(.95,.91,.77));
+ if(vMaterial==6&&uLights>.5&&vPosition.x>0.)color=max(color,vec3(.95,.91,.77));
  float alpha=vMaterial==4?uGlassAlpha:1.;outColor=vec4(clamp(color,0.,1.)*alpha,alpha);
 }`;
 function setup(){
@@ -123,7 +145,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   gl.uniform1f(uniform.uBrake,player?!!env.g?.braking:!!actor?.braking);gl.uniform1f(uniform.uLights,env.sunlight?.level<.65||env.weather?.rain>.05?1:0);
   const steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),limits=Mesh.steeringFor(S);
   const roll=player?(env.g?.dist||0)/S.tireRadius:(env.visualT||0)*(actor?.v||0)/S.tireRadius;
-  gl.uniform1f(uniform.uGlassAlpha,model.transparentGlass?.32:1);
+  gl.uniform1f(uniform.uGlassAlpha,model.transparentGlass?.53:1);
   for(const part of parts){
    if(part.glass){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);}
    const delta=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?limits.innerAngle:limits.outerAngle):0;
