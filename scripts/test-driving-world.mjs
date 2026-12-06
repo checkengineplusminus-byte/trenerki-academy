@@ -1187,7 +1187,9 @@ assert.equal(doc.getElementById("map-state").hidden,true);
 // Force the same physical STOP and signal to be viewed from front, side and rear.
 // Test the actual draw branch, not only the orientation helper.
 {
- const originals=E.signsNear,project=E.signBoardView;
+ const originals=E.signsNear,project=E.signBoardView,originalMirror=E.sideMirror;
+  // This fixture forces only the main camera bearing; mirror bearings stay independent.
+  E.sideMirror=(...args)=>({...originalMirror(...args),sees:()=>false});
  let mode="front",faces=0,lights=0;
  E.signsNear=(x,y,d)=>{
   const r=E.locate(x,y,0,100)?.r||E.roads[0],p=E.roadsNear(x,y,15)[0]||r;
@@ -1201,7 +1203,7 @@ assert.equal(doc.getElementById("map-state").hidden,true);
   nextFrame(view==="front"?2930:view==="edge"?2950:2970);
   assert.ok(faces>=before+2);assert.equal(canvasStats.labels.includes("STOP"),view==="front");assert.equal(lights,view==="front"?1:0);
  }
- E.signsNear=originals;E.signBoardView=project;E.light=light;
+ E.signsNear=originals;E.signBoardView=project;E.light=light;E.sideMirror=originalMirror;
 }
 console.log("PASS: actual Canvas draw uses STOP artwork and signal lenses only on front; reverse and side never draw front graphics.");
 console.log("PASS: soft light texture reuse, real time for visual actors, FPS display, frame camera and cached scenery, account handshake, save and one-time share bonus.");
@@ -3008,7 +3010,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.ok(!l.sees({x:18,y:-3})&&!r.sees({x:18,y:3}));
  for(const v of [l,r])for(const poly of [[[-20,-10,0],[20,-10,0],[20,10,0],[-20,10,0]],[[-1,-3,0],[-1,3,0],[-1,3,2],[-1,-3,2]]])assert.ok(v.polygon(poly).every(([x,y])=>Number.isFinite(x)&&Number.isFinite(y)&&x>=-.0001&&x<=160.0001&&y>=-.0001&&y<=90.0001));
  const mirror=html.slice(html.indexOf(" function drawMirrors("),html.indexOf(" function draw(elapsed"));
- for(const k of ["E.roadsideProfile","E.roadsideClearRanges","E.roadMarkingRange","E.signsNear","E.roadFace","paintSignBoard","E.vehicleSilhouette","E.busStopGeometry","E.homeAccessNear"])assert.ok(mirror.includes(k),"mirror must render actual world feature "+k);
+ for(const k of ["E.roadsideProfile","E.roadsideClearRanges","E.roadMarkingRange","E.signsNear","E.roadFace","paintSignBoard","renderVehicleMesh","E.busStopGeometry","E.homeAccessNear"])assert.ok(mirror.includes(k),"mirror must render actual world feature "+k);
  console.log("PASS: independent side optics, forward exclusion, bounded frustum and shared map geometry");
 }
 
