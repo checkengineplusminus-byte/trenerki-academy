@@ -67,8 +67,7 @@ function build126p(detail="high"){
    if(sign===1){vertical(x+.003,y-.106,y+.106,.510,.645,M.seal,1);vertical(x+.006,y-.094,y+.094,.521,.634,M.lamp,1);for(let i=0;i<5;i++)vertical(x+.008,y-.078+i*.033,y-.075+i*.033,.529,.627,M.steel,1);vertical(x+.007,y-.073,y+.073,.427,.477,M.amber,1);}
    else{vertical(x-.003,y-.055,y+.055,.416,.635,M.seal,-1);vertical(x-.007,y-.047,y+.047,.429,.529,M.red,-1);vertical(x-.007,y-.047,y+.047,.535,.624,M.amber,-1);}
   }
-  const z=sign===1?.276:.452;vertical(x+sign*.009,-.20,.20,z,z+.087,M.plate,sign);
-  for(let i=0;i<7;i++)vertical(x+sign*.011,-.145+i*.041,-.131+i*.041,z+.019,z+.068,M.badge,sign);
+  // Individual plate mesh supplied by renderer.
  }
  vertical(1.501,-.038,.038,.574,.603,M.badge,1);
  // Two groups of vertical vents on sloped engine lid.
@@ -198,9 +197,7 @@ function buildClassic(S,detail){
   const lo=polo?.30:.345,hi=polo?.455:.405;
   B.box(x0,x1,-W*.985,W*.985,lo,hi,polo?M.seal:M.chrome);
   B.box(x0+.004,x1-.004,-W*.965,W*.965,polo?.353:.364,polo?.373:.380,M.seal);
-  const x=end*(L-.008),z=end===1?(polo?.245:.266):(polo?.533:.568);
-  plate(x,-.228,.228,z,z+.092,M.plate,end);
-  for(let j=0;j<7;j++)plate(x+end*.002,-.185+j*.050,-.165+j*.050,z+.022,z+.069,M.badge,end);
+  // Individual plate mesh supplied by renderer.
  }
  plate(xf+.020,-.045,.045,polo?.535:.580,polo?.580:.628,M.badge,1);
  if(polo){B.box(-1.98,-1.90,-.73,.73,.850,.876,M.seal);B.box(.78,.91,-.28,.28,.822,.844,M.vent);}
@@ -292,8 +289,8 @@ function buildRounded(S,detail){
  B.box(-L*.77,L*.77,-W*.58,W*.58,S.clearance,S.clearance+.035,M.underbody);
  // Elliptical longitudinal upper-body sections. Windshield and rear glass
  // are independent rounded surfaces, with their own body pillars and seals.
- const rings=wa?[[-2.0,.52,.86,.73],[-1.72,.61,1.10,.90],[-1.39,.656,1.36,.92],[-1.0,.673,1.55,.925],[-.54,.675,1.631,.925],[-.05,.672,1.635,.925],[.44,.660,1.595,.920],[.76,.625,1.47,.922],[1.10,.586,1.00,.917]]:
- [[-1.47,.557,.883,.859],[-1.19,.607,1.15,.859],[-.88,.645,1.40,.859],[-.56,.660,1.494,.857],[-.08,.665,1.512,.856],[.30,.655,1.505,.865],[.61,.635,1.45,.874],[.97,.586,.93,.881]];
+ const rings=wa?[[-2.0,.52,.86,.73],[-1.72,.61,1.10,.90],[-1.39,.656,1.36,.92],[-1.0,.673,1.55,.925],[-.54,.675,1.631,.925],[-.05,.672,H,.925],[.44,.660,1.595,.920],[.76,.625,1.47,.922],[1.10,.586,1.00,.917]]:
+ [[-1.47,.557,.883,.859],[-1.19,.607,1.15,.859],[-.88,.645,1.40,.859],[-.56,.660,1.494,.857],[-.08,.665,H,.856],[.30,.655,1.505,.865],[.61,.635,1.45,.874],[.97,.586,.93,.881]];
  const sampleCab=(x,col)=>smoothSample(rings,x,col);
  const cabStart=rings[0][0],cabEnd=rings.at(-1)[0];
  const cabPoint=(x,t,side,offset=0)=>{const angle=t*Math.PI/2,ww=sampleCab(x,1),top=sampleCab(x,2),base=sampleCab(x,3);return [x,side*(ww*Math.cos(angle)+offset*Math.cos(angle)),Math.min(H,base+(top-base)*Math.sin(angle)+offset*Math.sin(angle))];};
@@ -398,8 +395,46 @@ function buildRounded(S,detail){
 function buildSyrena(detail="high"){return buildRounded(specSyrena,detail);}
 function buildWarszawa(detail="high"){return buildRounded(specWarszawa,detail);}
 
+
+const regions=["WA","KR","PO","GD","LU","WR","KA","BI","SZ","KI","OP","RA","OL","BY","KO","TO","RZ","CE","EL","SE"],letters="ABCDEFGHIJKLMNOPRSTUWXYZ",byIdentity=new Map(),byNumber=new Map();
+function registration(key){
+ key=String(key??"unassigned");if(byIdentity.has(key))return byIdentity.get(key);
+ let hash=2166136261;for(const ch of key){hash^=ch.charCodeAt(0);hash=Math.imul(hash,16777619);}
+ const total=regions.length*letters.length*9999;let code=(hash>>>0)%total;
+ for(let i=0;i<total;i++,code=(code+1)%total){
+  const number=regions[Math.floor(code/(letters.length*9999))]+letters[Math.floor(code/9999)%letters.length]+" "+String(code%9999+1).padStart(4,"0");
+  if(!byNumber.has(number)){byIdentity.set(key,number);byNumber.set(number,key);return number;}
+ }throw Error("Registration pool exhausted");
+}
+function registrationKey(env,m,actor,player){
+ if(actor?.registrationKey!=null)return String(actor.registrationKey);
+ if(player&&Number.isInteger(env.g?.index))return "owned:"+env.g.index;
+ if(actor?.site==="garage")return "garage:"+(m.id||m.style);
+ if(actor?.id!=null)return "traffic:"+actor.id;
+ return "model:"+(m.id||m.style);
+}
+const glyphs={A:[14,17,17,31,17,17,17],B:[30,17,17,30,17,17,30],C:[14,17,16,16,16,17,14],D:[30,17,17,17,17,17,30],E:[31,16,16,30,16,16,31],F:[31,16,16,30,16,16,16],G:[14,17,16,23,17,17,15],H:[17,17,17,31,17,17,17],I:[14,4,4,4,4,4,14],J:[7,2,2,2,18,18,12],K:[17,18,20,24,20,18,17],L:[16,16,16,16,16,16,31],M:[17,27,21,21,17,17,17],N:[17,25,21,19,17,17,17],O:[14,17,17,17,17,17,14],P:[30,17,17,30,16,16,16],R:[30,17,17,30,20,18,17],S:[15,16,16,14,1,1,30],T:[31,4,4,4,4,4,4],U:[17,17,17,17,17,17,14],W:[17,17,17,21,21,27,17],X:[17,17,10,4,10,17,17],Y:[17,17,10,4,4,4,4],Z:[31,1,2,4,8,16,31],
+"0":[14,17,19,21,25,17,14],"1":[4,12,4,4,4,4,14],"2":[14,17,1,2,4,8,31],"3":[30,1,1,14,1,1,30],"4":[2,6,10,18,31,2,2],"5":[31,16,16,30,1,1,30],"6":[14,16,16,30,17,17,14],"7":[31,1,2,4,8,8,8],"8":[14,17,17,14,17,17,14],"9":[14,17,17,15,1,1,14]};
+function plateCells(number,width,height,twoRows=false){
+ const rows=twoRows?number.split(" "):[number],rects=[];
+ for(let j=0;j<rows.length;j++){const row=rows[j],total=[...row].reduce((n,c)=>n+(c===" "?3:6),0)-1,cell=Math.min(width*.88/total,height*.72/(rows.length*7+(rows.length-1)*2));let x=-total*cell/2;const top=(rows.length*7+(rows.length-1)*2)*cell/2-j*9*cell;
+  for(const ch of row){if(ch===" "){x+=3*cell;continue;}const glyph=glyphs[ch];if(!glyph)throw Error("Unsupported glyph "+ch);
+   for(let y=0;y<7;y++){let a=0;while(a<5){while(a<5&&!(glyph[y]&(1<<(4-a))))a++;if(a>=5)break;let b=a+1;while(b<5&&(glyph[y]&(1<<(4-b))))b++;rects.push([x+a*cell,x+b*cell,top-(y+1)*cell,top-y*cell]);a=b;}}x+=6*cell;}
+ }return rects;
+}
+function plateMounts(S){const L=S.length/2,w=S.id==="126p"?.405:.455,z=({"126p":[.285,.451],"125p":[.266,.568],polonez:[.254,.533],syrena:[.288,.428],warszawa:[.306,.665]})[S.id]||[.29,.44];return [{end:1,x:L+.001,z:z[0],width:w,height:.112},{end:-1,x:-L+(S.id==="126p"?.017:.038),z:z[1],width:w,height:.112}];}
+function buildRegistration(S,number,detail=true){
+ const B=builder("registration");for(const p of plateMounts(S)){
+  const n=[p.end,0,0],z=p.z+p.height/2;
+  const rect=(x,y0,y1,z0,z1,m)=>{const sign=p.end>0?-1:1;B.quad([x,y0*sign,z+z0],[x,y1*sign,z+z0],[x,y1*sign,z+z1],[x,y0*sign,z+z1],m,n);};
+  rect(p.x,-p.width/2,p.width/2,-p.height/2,p.height/2,M.plate);
+  const edge=.0028;for(const side of [-1,1]){rect(p.x+p.end*.001,side*p.width/2-side*edge,side*p.width/2,-p.height/2,p.height/2,M.plateInk);rect(p.x+p.end*.001,-p.width/2,p.width/2,side*p.height/2-side*edge,side*p.height/2,M.plateInk);}
+  if(detail)for(const [a,b,c,d] of plateCells(number,p.width,p.height))rect(p.x+p.end*.002,a,b,c,d,M.plateInk);
+ }return B.finish();
+}
+
 // The measured turning diameter constrains an approximate Ackermann geometry.
 function steeringFor(s=spec){const outerCenter=s.turnCircleM/2-s.tireWidth/2,radius=Math.sqrt(Math.max(.1,outerCenter**2-s.wheelbase**2))-s.frontTrack/2;return {rearAxleRadius:radius,centerAngle:Math.atan(s.wheelbase/radius),innerAngle:Math.atan(s.wheelbase/(radius-s.frontTrack/2)),outerAngle:Math.atan(s.wheelbase/(radius+s.frontTrack/2))};}
-const api={spec,materials,build126p,steeringFor,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez},syrena:{spec:specSyrena,build:buildSyrena},warszawa:{spec:specWarszawa,build:buildWarszawa}}};
+const api={spec,materials,build126p,steeringFor,registration,registrationKey,plateCells,plateMounts,buildRegistration,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez},syrena:{spec:specSyrena,build:buildSyrena},warszawa:{spec:specWarszawa,build:buildWarszawa}}};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;root.DrivingAuthoredMesh=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
