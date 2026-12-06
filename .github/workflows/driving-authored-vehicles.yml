@@ -1,7 +1,7 @@
 name: TRENERKI authored vehicle laboratory
 on:
   push:
-    branches: [driving-authored-vehicles]
+    branches: ['driving-authored-*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,11 +25,14 @@ jobs:
         run: |
           python3 -m http.server 8787 --directory public >/tmp/authored-qa-server.log 2>&1 &
           node scripts/test-driving-authored-vehicles.mjs
+          node scripts/test-driving-close-view.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: authored-vehicle-visual-evidence
           path: |
             /tmp/driving-authored-qa/
+            /tmp/driving-close-*.png
+            /tmp/driving-vehicle-atlas-*.png
             /tmp/authored-qa-server.log
           if-no-files-found: warn
