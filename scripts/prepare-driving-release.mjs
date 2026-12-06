@@ -57,6 +57,8 @@ function addHelpLinks(dir){
   }
  }
 }
+// Source fingerprint is independent of minification and can be compared against GitHub.
+const sourceHash=createHash('sha256').update(fs.readFileSync(path.join(academy,'driving-world.html'))).update('\0').update(fs.readFileSync(path.join(academy,'driving-world-engine.js'))).digest('hex');
 addHelpLinks(academy);
 await prepareCode();
 // This external script defines worldEngine for the game page. Preserve its
@@ -84,7 +86,7 @@ const worldPage=path.join(academy,'driving-world.html'),worldHTML=fs.readFileSyn
 const engineRef=/src="\.\/driving-world-engine(?:\.[a-f0-9]{12})?\.js(?:\?[^"]*)?"/g;
 if([...worldHTML.matchAll(engineRef)].length!==1)throw Error('Expected exactly one driving engine script');
 fs.writeFileSync(worldPage,worldHTML.replace(engineRef,'src="./'+versioned+'"'));
-const release=publishDrivingPage(academy,path.resolve('src/drivingRelease.json'));
+const release=publishDrivingPage(academy,path.resolve('src/drivingRelease.json'),sourceHash);
 console.log('Driving world ready: authored map; no external maps requested; engine '+hash+'; page '+release.path);
 
 // Preserve old links, but never ship the obsolete network-dependent map game.
