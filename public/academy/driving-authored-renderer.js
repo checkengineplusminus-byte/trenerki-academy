@@ -3,7 +3,7 @@
 (function(root){"use strict";
 const Mesh=root.DrivingAuthoredMesh;if(!Mesh)return;
 const status={state:"idle",draws:{main:0,garage:0,mirror:0},fallbacks:0,error:null};
-let gl,canvas,program,uniform={},buffers=new Map(),lost=false;
+let gl,canvas,program,uniform={},buffers=new Map(),plateBuffers=new Map(),lost=false;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rgb=h=>{const n=parseInt(h.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];};
 const vert=`#version 300 es
 precision highp float;
@@ -32,8 +32,8 @@ precision highp float;
 in vec3 vNormal;
 in vec3 vPosition;
 flat in int vMaterial;
-uniform vec3 uColor[14];
-uniform float uGloss[14];
+uniform vec3 uColor[16];
+uniform float uGloss[16];
 uniform vec3 uView;
 uniform vec3 uLight;
 uniform float uAmbient;
@@ -50,6 +50,7 @@ void main(){
  float sky=.24+.30*max(n.z,0.)+.43*diffuse+.12*soft;
  vec3 color=base*sky*(.42+.58*uAmbient)+vec3(.92,.96,1.)*shine*gloss*.30*uAmbient;
  if(vMaterial==4){float fresnel=pow(1.-max(dot(v,n),0.),3.);color=mix(color,vec3(.56,.69,.77)*uAmbient,.23+fresnel*.32);}
+ if(vMaterial==14)color=max(color,base*.76*uAmbient);
  if(vMaterial==7&&uBrake>.5)color=max(color,vec3(.98,.10,.055));
  if(vMaterial==6&&uLights>.5)color=max(color,vec3(.95,.91,.77));
  outColor=vec4(clamp(color,0.,1.),1.);
@@ -61,7 +62,7 @@ function setup(){
   gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true,depth:true,preserveDrawingBuffer:true});
   if(!gl)throw Error("WebGL2 unavailable");
   canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;status.state="lost";});
-  canvas.addEventListener("webglcontextrestored",()=>{gl=null;lost=false;buffers.clear();status.state="idle";});
+  canvas.addEventListener("webglcontextrestored",()=>{gl=null;lost=false;buffers.clear();plateBuffers.clear();status.state="idle";});
   const shader=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
   program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
@@ -70,13 +71,19 @@ function setup(){
   status.state="ready";return true;
  }catch(e){status.error=String(e);status.state="failed";lost=true;return false;}
 }
+function uploadPart(part){
+ const buffer=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,part.vertices,gl.STATIC_DRAW);
+ for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,1,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,28,offset);}
+ gl.bindVertexArray(null);return {vao,buffer,count:part.vertices.length/7,center:part.center,wheel:part.wheel};
+}
 function get(id,lod){
  const key=id+":"+lod;if(buffers.has(key))return buffers.get(key);
- const model=Mesh.models[id].build(lod),parts=model.parts.map(part=>{
-  const buffer=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,part.vertices,gl.STATIC_DRAW);
-  for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,1,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,28,offset);}
-  return {vao,buffer,count:part.vertices.length/7,center:part.center,wheel:part.wheel};
- });gl.bindVertexArray(null);const entry={model,parts};buffers.set(key,entry);return entry;
+ const model=Mesh.models[id].build(lod),parts=model.parts.map(uploadPart),entry={model,parts};buffers.set(key,entry);return entry;
+}
+function registrationPart(S,number,detail){
+ const key=S.id+":"+(detail?number:"plain");if(plateBuffers.has(key))return plateBuffers.get(key);
+ if(plateBuffers.size>=192){const first=plateBuffers.keys().next().value,old=plateBuffers.get(first);gl.deleteVertexArray(old.vao);gl.deleteBuffer(old.buffer);plateBuffers.delete(first);}
+ const part=uploadPart(Mesh.buildRegistration(S,number,detail));plateBuffers.set(key,part);return part;
 }
 // Exact projective mapping sampled from the simulator camera in world units.
 // Orthographic garage and reflected mirror use the same model, with depth testing.
@@ -123,7 +130,8 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   gl.uniform1f(uniform.uBrake,player?!!env.g?.braking:!!actor?.braking);gl.uniform1f(uniform.uLights,env.sunlight?.level<.65||env.weather?.rain>.05?1:0);
   const steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),limits=Mesh.steeringFor(S);
   const roll=player?(env.g?.dist||0)/S.tireRadius:(env.visualT||0)*(actor?.v||0)/S.tireRadius;
-  for(const part of parts){
+  const number=env.registration||Mesh.registration(Mesh.registrationKey(env,m,actor,player)),plate=registrationPart(S,number,Math.max(q.w,q.h)>=35);
+  for(const part of [...parts,plate]){
    const delta=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?limits.innerAngle:limits.outerAngle):0;
    gl.uniform3fv(uniform.uCenter,part.center);gl.uniform2fv(uniform.uAngles,[delta,part.wheel?-roll:0]);gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.count);
   }
