@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
-import {chromium} from 'playwright';
 const require=createRequire(import.meta.url);
 const Mesh=require('../public/academy/driving-authored-mesh.js');
 const S=Mesh.spec;
@@ -29,7 +28,7 @@ const engine=readFileSync(new URL('../public/academy/driving-world-engine.js',im
 const E=new Function(engine+';return worldEngine({population:false})')();
 const v=E.R.vehicles.find(v=>v.model===S.id);
 for(const k of ['length','width','height'])assert.equal(v[k],S[k]);
-for(const k of ['curbMassKg','payloadKg','wheelbase','frontTrack','rearTrack','turnCircleM','fuelCapacityL','powerKw','torqueNm','displacementCm3'])assert.equal(v.physical[k],S[k]);
+for(const k of ['curbMassKg','payloadKg','wheelbase','frontTrack','rearTrack','turnCircleM','fuelCapacityL','consumptionL100km','powerKw','torqueNm','displacementCm3'])assert.equal(v.physical[k],S[k]);
 const from=engine.indexOf('function authoredAcceleration('),to=engine.indexOf('function steer(g,k',from);
 const dynamics=new Function(engine.slice(from,to)+';return {authoredAcceleration,authoredYaw};')();
 let speed=0,t=0;
@@ -37,7 +36,20 @@ while(speed<100/3.6&&t<100){speed+=dynamics.authoredAcceleration(v,speed)*.025;t
 assert.ok(Math.abs(t-51)<2);assert.ok(Math.abs(dynamics.authoredAcceleration(v,105/3.6))<1e-8);
 assert.ok(Mesh.steeringFor().innerAngle>Mesh.steeringFor().outerAngle);
 console.log('PASS dynamics calibration',t,'s to 100 km/h');
+const index=E.R.vehicles.findIndex(q=>q.model===S.id),state=E.fresh(index);
+assert.equal(state.fuel,S.fuelCapacityL);assert.equal(state.fuelCapacity,S.fuelCapacityL);assert.equal(state.consumption,S.consumptionL100km);
+E.F.advance(state,100000);assert.ok(Math.abs(state.fuel-13.9)<1e-8);
+assert.ok(E.F.refuel(state,true,true));assert.equal(state.fuel,21);assert.equal(state.gameLost,10);assert.equal(E.F.refuel(state,true,true),false);
+state.fuel=10.5;E.F.setVehicleFuel(state,E.vehicle(E.defaultVehicle));assert.equal(state.fuel,25);
+E.F.setVehicleFuel(state,v);assert.equal(state.fuel,10.5);
+const old={fuel:42};E.F.setVehicleFuel(old,v,50);assert.ok(Math.abs(old.fuel-17.64)<1e-8);
+const wheels=E.combinationWheels({x:0,y:0,a:0},v);assert.equal(wheels.length,4);
+assert.ok(Math.abs(wheels[2].x-wheels[0].x-S.wheelbase)<1e-8);
+assert.ok(Math.abs(wheels[3].y-wheels[2].y-S.frontTrack)<1e-8);
+assert.ok(Math.abs(wheels[1].y-wheels[0].y-S.rearTrack)<1e-8);
+console.log('PASS individual 21 l tank, 7.1 l/100 km, refuel cost, switching, migration and wheel contact points');
 if(process.argv.includes('--geometry-only'))process.exit(0);
+const {chromium}=await import('playwright');
 mkdirSync('/tmp/driving-authored-qa',{recursive:true});
 const html=readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8').replace('function save(){','window.__authoredQA={engine:E,game:()=>g,chase:chaseCamera,preview:previewVehicle,select(index){Object.assign(g,E.fresh(index),{roadQuiz:null});clearInterpolation();cameraState=null;roadQuizHud();}};function save(){');
 const browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -85,6 +97,9 @@ try{
   const before=await page.evaluate(()=>DrivingAuthoredRenderer.status.draws.main);
   await page.evaluate(()=>{const Q=__authoredQA,i=Q.engine.R.vehicles.findIndex(v=>v.model==='126p');Q.select(i);});
   await page.waitForFunction(n=>DrivingAuthoredRenderer.status.draws.main>n+2,before);
+  const fuel=await page.evaluate(()=>({fuel:__authoredQA.game().fuel,capacity:__authoredQA.game().fuelCapacity,rate:__authoredQA.game().consumption}));
+  assert.equal(fuel.fuel,21);assert.equal(fuel.capacity,21);assert.equal(fuel.rate,7.1);
+  await page.waitForFunction(()=>document.getElementById('fuel').textContent==='21,0 l');
   await page.screenshot({path:'/tmp/driving-authored-qa/driving-'+viewport.width+'.png'});
   await page.locator('#garage-toggle').click();await page.locator('#garage-panel').waitFor({state:'visible'});
   await page.screenshot({path:'/tmp/driving-authored-qa/garage-'+viewport.width+'.png'});
