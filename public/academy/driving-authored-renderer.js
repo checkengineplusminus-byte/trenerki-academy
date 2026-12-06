@@ -80,8 +80,8 @@ function get(id,lod){
 }
 // Exact projective mapping sampled from the simulator camera in world units.
 // Orthographic garage and reflected mirror use the same model, with depth testing.
-function projection(env,x,y,a,L,W,H){
- const ca=Math.cos(a),sa=Math.sin(a),world=q=>[x+q[0]*ca-q[1]*sa,y+q[0]*sa+q[1]*ca,q[2]],p=q=>env.P(...world(q));
+function projection(env,x,y,a,L,W,H,actor){
+ const ca=Math.cos(a),sa=Math.sin(a),world=q=>[x+q[0]*ca-q[1]*sa,y+q[0]*sa+q[1]*ca,q[2]+(actor?.towZ||0)+q[0]*Math.sin(actor?.towPitch||0)],p=q=>env.P(...world(q));
  const ortho=!!env.preview,depth=q=>ortho?1:env.camera.viewDepth?env.camera.viewDepth(...world(q)):1/Math.max(.0001,env.camera.scaleAt(...world(q)));
  const corners=[];for(const u of [-L/2,L/2])for(const v of [-W/2,W/2])for(const z of [0,H])corners.push([u,v,z]);
  const ps=corners.map(p),ds=corners.map(depth),viewWidth=env.camera.width||env.ctx.canvas.width,viewHeight=env.camera.height||env.ctx.canvas.height;
@@ -109,7 +109,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
  if(!m?.id||!Mesh.models[m.id]||!env.oblique||!env.ctx?.drawImage||actor?.damage?.severity>.35||(player&&env.g?.damage?.severity>.35))return false;
  if(!setup())return false;
  try{
-  const q=projection(env,x,y,a,L,W,H);if(!q){status.fallbacks++;return false;}
+  const q=projection(env,x,y,a,L,W,H,actor);if(!q){status.fallbacks++;return false;}
   const resolution=Math.min(env.mirror?128:384,Math.max(64,Math.ceil(Math.max(q.w,q.h)*1.5)));
   const width=Math.max(8,Math.round(resolution*q.w/Math.max(q.w,q.h))),height=Math.max(8,Math.round(resolution*q.h/Math.max(q.w,q.h)));
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
