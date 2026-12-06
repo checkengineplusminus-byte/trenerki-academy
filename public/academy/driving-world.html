@@ -395,7 +395,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // Heading-up navigation: forward projects upward, right projects to the right.
   // A 200 m scale bar spans 42% of the available shorter dimension.
   const C=miniCtx,scale=Math.min(W,H)*.42/200,cx=g.x,cy=g.y,forwardX=Math.cos(g.a),forwardY=Math.sin(g.a);
-  const P=(x,y)=>{const dx=x-cx,dy=y-cy;return [W/2+(-forwardY*dx+forwardX*dy)*scale,H/2-(forwardX*dx+forwardY*dy)*scale];};
+  const P=headingMapProjection(cx,cy,W,H,scale,g.a).project;
   const radius=Math.hypot(W,H)/(2*scale),cell=50,bx=Math.floor(cx/cell)*cell,by=Math.floor(cy/cell)*cell;
   const range=Math.ceil((radius+cell*2)/50)*50;
   if(!miniRoadCache||miniRoadCache.x!==bx||miniRoadCache.y!==by||miniRoadCache.range!==range){
@@ -450,8 +450,30 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(!mapContacts.size){mapMoved=false;mapMultiple=false;}
   mapContacts.set(id,p);if(mapContacts.size>1)mapMultiple=true;
  }
+ // Heading-up projection shared by both maps. The inverse keeps GPS hit-testing exact.
+ function headingMapBase(W,H,heading,size){
+  return Math.max(.000001,(Math.min(W,H)-24)/(size*(Math.abs(Math.cos(heading))+Math.abs(Math.sin(heading)))));
+ }
+ function headingMapProjection(cx,cy,W,H,scale,heading,size=Infinity){
+  const fx=Math.cos(heading),fy=Math.sin(heading),rx=-fy,ry=fx;
+  const halfX=(Math.abs(rx)*W+Math.abs(fx)*H)/(2*scale),halfY=(Math.abs(ry)*W+Math.abs(fy)*H)/(2*scale);
+  if(Number.isFinite(size)){
+   const clamp=(c,half)=>half>=size/2?size/2:Math.max(half,Math.min(size-half,c));
+   cx=clamp(cx,halfX);cy=clamp(cy,halfY);
+  }
+  return {cx,cy,scale,heading,left:cx-halfX,right:cx+halfX,top:cy-halfY,bottom:cy+halfY,radius:Math.hypot(W,H)/(2*scale),
+   project:(x,y)=>{const dx=x-cx,dy=y-cy;return [W/2+(dx*rx+dy*ry)*scale,H/2-(dx*fx+dy*fy)*scale];},
+   unproject:(x,y)=>{const a=(x-W/2)/scale,b=(H/2-y)/scale;return [cx+rx*a+fx*b,cy+ry*a+fy*b];}
+  };
+ }
+ function headingMapGesture(view,W,H,oldPoint,newPoint,ratio,size){
+  const base=headingMapBase(W,H,view.heading,size),zoom=Math.max(1,Math.min(E.OVERVIEW_MAX_ZOOM,view.scale/base*(Number.isFinite(ratio)&&ratio>0?ratio:1))),scale=base*zoom;
+  const anchor=view.unproject(oldPoint.x,oldPoint.y),shift=headingMapProjection(0,0,W,H,scale,view.heading).unproject(newPoint.x,newPoint.y);
+  const next=headingMapProjection(anchor[0]-shift[0],anchor[1]-shift[1],W,H,scale,view.heading,size);
+  return {zoom,cx:next.cx,cy:next.cy};
+ }
  function mapApply(oldPoint,newPoint,ratio){
-  if(!mapProjection)return;const r=overviewCanvas.getBoundingClientRect(),v=E.overviewGesture(mapProjection,r.width,r.height,oldPoint,newPoint,ratio,E.SIZE);
+  if(!mapProjection)return;const r=overviewCanvas.getBoundingClientRect(),v=headingMapGesture(mapProjection,r.width,r.height,oldPoint,newPoint,ratio,E.SIZE);
   const nextZoom=Math.log(v.zoom)/Math.log(4);
   if(Math.abs(nextZoom-mapZoom)<1e-7&&Math.abs(v.cx-mapProjection.cx)<.0001&&Math.abs(v.cy-mapProjection.cy)<.0001)return;
   mapZoom=nextZoom;mapCenter={x:v.cx,y:v.cy};mapAt=-Infinity;drawOverview();
@@ -518,51 +540,53 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(overviewCanvas.width!==cw)overviewCanvas.width=cw;if(overviewCanvas.height!==ch)overviewCanvas.height=ch;
   if(overviewLocalScale){
    // Default to a readable 200 m distance bar, not an extreme close-up.
-   const base=Math.max(.000001,(Math.min(W,H)-24)/E.SIZE);
+   const base=headingMapBase(W,H,g.a,E.SIZE);
    const desired=Math.min(85,W*.24)/200;
    mapZoom=Math.max(0,Math.min(maxMapZoom,Math.log(desired/base)/Math.log(4)));
    overviewLocalScale=false;
   }
-  let C=overviewCtx;const m=E.drivingOverview(mapCenter?.x??g.x,mapCenter?.y??g.y,W,H,4**mapZoom,E.SIZE),P=m.project;mapProjection=m;
+  let C=overviewCtx;
+  const heading=g.a,rotation=-heading-Math.PI/2,scale=headingMapBase(W,H,heading,E.SIZE)*4**mapZoom;
+  const m=headingMapProjection(mapCenter?.x??g.x,mapCenter?.y??g.y,W,H,scale,heading,E.SIZE),P=m.project;mapProjection=m;
+  const mapRect=(x,y,w,h,stroke=false)=>{const q=P(x,y);C.save();C.translate(...q);C.rotate(rotation);if(stroke)C.strokeRect(0,0,w*scale,h*scale);else C.fillRect(0,0,w*scale,h*scale);C.restore();};
   const inside=(x,y,pad=0)=>x>=m.left-pad&&x<=m.right+pad&&y>=m.top-pad&&y<=m.bottom+pad;
-  const cacheable=typeof HTMLCanvasElement==="function",cacheKey=[cw,ch,m.cx,m.cy,m.scale,g.index].join(":");
+  const cacheable=typeof HTMLCanvasElement==="function",cacheKey=[cw,ch,m.cx,m.cy,m.scale,heading,g.index].join(":");
   if(cacheable&&!atlasBacking)atlasBacking=document.createElement("canvas");
   if(!cacheable||cacheKey!==atlasKey){
   if(cacheable){atlasBacking.width=cw;atlasBacking.height=ch;C=atlasBacking.getContext("2d");}
   C.setTransform(pixel,0,0,pixel,0,0);C.fillStyle="#87b9c3";C.fillRect(0,0,W,H);
-  const a=P(0,0),b=P(E.SIZE,E.SIZE),tileSize=b[0]-a[0];
-  C.fillStyle="#c1cca9";C.fillRect(a[0],a[1],tileSize,tileSize);
-  if(terrainAtlas?.naturalWidth&&mapZoom<2.6){C.drawImage(terrainAtlas,a[0],a[1],tileSize,tileSize);}
+  C.fillStyle="#c1cca9";mapRect(0,0,E.SIZE,E.SIZE);
+  if(terrainAtlas?.naturalWidth&&mapZoom<2.6){const q=P(0,0);C.save();C.translate(...q);C.rotate(rotation);C.drawImage(terrainAtlas,0,0,E.SIZE*scale,E.SIZE*scale);C.restore();}
   else if(mapZoom>=1.6&&cacheable){
    // Sample the actual field, forest or water beneath every local map cell.
    const cell=4,nx=Math.ceil(W/cell),ny=Math.ceil(H/cell),palette={forest:"#85ac86",meadow:"#c4d3aa",village:"#cec7a9",town:"#d7ceba",water:"#87b9c3",beach:"#e4d8ae",airport:"#cccab7",boundary:"#87b9c3"};
    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const [x,y]=m.unproject((i+.5)*cell,(j+.5)*cell),land=E.landAt(x,y);C.fillStyle=land==="field"?E.cropAt(x,y).color:palette[land];C.fillRect(i*cell,j*cell,cell,cell);}
   }else{
-   for(const [areas,color] of [[E.forests,"#85ac86"],[E.lakes,"#87b9c3"]])for(const p of areas){if(!inside(p.x,p.y,Math.max(p.rx,p.ry)))continue;const q=P(p.x,p.y);C.fillStyle=color;C.beginPath();C.ellipse(...q,p.rx*m.scale,p.ry*m.scale,0,0,2*Math.PI);C.fill();}
+   for(const [areas,color] of [[E.forests,"#85ac86"],[E.lakes,"#87b9c3"]])for(const p of areas){if(!inside(p.x,p.y,Math.max(p.rx,p.ry)))continue;const q=P(p.x,p.y);C.fillStyle=color;C.beginPath();C.ellipse(...q,p.rx*m.scale,p.ry*m.scale,rotation,0,2*Math.PI);C.fill();}
   }
-  const shoreBands=E.coastBands(m.cx,m.cy,Math.max(m.right-m.left,m.bottom-m.top)/2+100,Math.max(25,Math.min(500,3/m.scale)));
+  const shoreBands=E.coastBands(m.cx,m.cy,m.radius+100,Math.max(25,Math.min(500,3/m.scale)));
   for(const kind of ["sand","water"])for(const band of shoreBands){C.fillStyle=kind==="sand"?"#e4d8ae":"#87b9c3";C.beginPath();band[kind].forEach((q,i)=>i?C.lineTo(...P(q.x,q.y)):C.moveTo(...P(q.x,q.y)));C.closePath();C.fill();}
   const coastalSand=E.coastalCircuitSand;if(inside(coastalSand.x,coastalSand.y,1900)){
-   const q=P(coastalSand.x,coastalSand.y);C.fillStyle="#e4d8ae";C.beginPath();C.ellipse(...q,1750*m.scale,850*m.scale,0,0,2*Math.PI);C.fill();
-   const a=P(coastalSand.x-650,coastalSand.y),b=P(coastalSand.x+650,E.SIZE-E.coastDepth("south",coastalSand.x).sand);C.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
+   const q=P(coastalSand.x,coastalSand.y);C.fillStyle="#e4d8ae";C.beginPath();C.ellipse(...q,1750*m.scale,850*m.scale,rotation,0,2*Math.PI);C.fill();
+   mapRect(coastalSand.x-650,coastalSand.y,1300,E.SIZE-E.coastDepth("south",coastalSand.x).sand-coastalSand.y);
   }
-  if(mapZoom>=3)for(const s of E.urbanSitesNear(m.cx,m.cy,Math.max(m.right-m.left,m.bottom-m.top)/2+100)){
-   const p=P(s.x,s.y),q=P(s.x+s.w,s.y+s.h);C.fillStyle=s.kind==="maneuver"?"#bfcdd1":s.kind==="estate-playground"?"#8fbc86":"#d7d7bd";C.fillRect(p[0],p[1],q[0]-p[0],q[1]-p[1]);
-   if(mapZoom>=4)for(const b of s.buildings){const v=P(b.x,b.y);C.fillStyle="#b6aa9d";C.fillRect(v[0],v[1],b.w*m.scale,b.h*m.scale);}
+  if(mapZoom>=3)for(const s of E.urbanSitesNear(m.cx,m.cy,m.radius+100)){
+   C.fillStyle=s.kind==="maneuver"?"#bfcdd1":s.kind==="estate-playground"?"#8fbc86":"#d7d7bd";mapRect(s.x,s.y,s.w,s.h);
+   if(mapZoom>=4)for(const b of s.buildings){C.fillStyle="#b6aa9d";mapRect(b.x,b.y,b.w,b.h);}
   }
   if(mapZoom>=3.4)for(const pad of E.practicePads){
    if(!inside(pad.cx,pad.y+pad.h/2,150))continue;
-   const p=P(pad.x,pad.y),active=pad.cat===E.vehicle(g.index).cat;
-   C.fillStyle=active?"#c2e7f3":"#c8cbd0";C.fillRect(p[0],p[1],pad.w*m.scale,pad.h*m.scale);
-   C.strokeStyle=active?"#176da1":"#536b79";C.lineWidth=active?1.6:.8;C.strokeRect(p[0],p[1],pad.w*m.scale,pad.h*m.scale);
-   if(pad.w*m.scale>12){C.fillStyle="#173a50";C.font="bold 10px system-ui";C.textAlign="center";C.textBaseline="middle";C.fillText(pad.cat,p[0]+pad.w*m.scale/2,p[1]+Math.min(10,pad.h*m.scale/2));}
+   const p=P(pad.x+pad.w/2,pad.y+pad.h/2),active=pad.cat===E.vehicle(g.index).cat;
+   C.fillStyle=active?"#c2e7f3":"#c8cbd0";mapRect(pad.x,pad.y,pad.w,pad.h);
+   C.strokeStyle=active?"#176da1":"#536b79";C.lineWidth=active?1.6:.8;mapRect(pad.x,pad.y,pad.w,pad.h,true);
+   if(pad.w*m.scale>12){C.fillStyle="#173a50";C.font="bold 10px system-ui";C.textAlign="center";C.textBaseline="middle";C.fillText(pad.cat,p[0],p[1]);}
    if(mapZoom>=4)for(const task of pad.exercises.filter(t=>!active||!t.types||t.types.includes(E.vehicle(g.index).type))){
     for(const path of task.lines||[]){C.strokeStyle="#f8f8ee";C.lineWidth=1;C.beginPath();path.forEach((v,i)=>i?C.lineTo(...P(v.x,v.y)):C.moveTo(...P(v.x,v.y)));C.stroke();}
     C.fillStyle="#e79639";for(const post of task.posts||[]){const q=P(post.x,post.y);C.beginPath();C.arc(...q,1.5,0,Math.PI*2);C.fill();}
    }
   }
   C.strokeStyle="#78afbc";for(const river of E.rivers){C.lineWidth=Math.max(1.6,river.width*m.scale);C.beginPath();river.points.forEach((p,i)=>i?C.lineTo(...P(...p)):C.moveTo(...P(...p)));C.stroke();}
-  const roads=mapZoom>=2?E.roadsNear(m.cx,m.cy,Math.max(m.right-m.left,m.bottom-m.top)/2+100):E.roads;
+  const roads=mapZoom>=2?E.roadsNear(m.cx,m.cy,m.radius+100):E.roads;
   const visibleRoads=[[],[],[],[],[],[]];
   for(const r of roads){
    if(r.feature.pedestrian||Math.max(r.A.x,r.B.x)<m.left-r.width/2||Math.min(r.A.x,r.B.x)>m.right+r.width/2||Math.max(r.A.y,r.B.y)<m.top-r.width/2||Math.min(r.A.y,r.B.y)>m.bottom+r.width/2)continue;
@@ -617,7 +641,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const fleet=E.serviceFleet(g.worldT,g);
   for(const n of fleet){
    const p=E.npcPoint(n);if(!inside(p.x,p.y))continue;
-   const pos=P(p.x,p.y),size=mapZoom<1?3:4;C.save();C.translate(...pos);C.rotate(E.npcHeading(n));
+   const pos=P(p.x,p.y),size=mapZoom<1?3:4;C.save();C.translate(...pos);C.rotate(E.npcHeading(n)+rotation);
    C.fillStyle=n.kind==="bus"?"#dfaa23":"#b46232";C.fillRect(-size,-size*.53,size*2,size*1.06);C.fillStyle="#fff5d8";C.fillRect(size*.4,-size*.53,.8,size*1.06);C.restore();
    if(mapZoom>=2.2)queueLabel(n.kind==="bus"?n.line+" · "+n.passengers+"/30":n.line,pos,40,9,"#643f29");
   }
@@ -646,11 +670,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(mapZoom<2.5)for(const s of atlasShields){if(!inside(s.x,s.y))continue;const q=P(s.x,s.y);labels.push({text:s.name,x:q[0],y:q[1],priority:34,width:s.name.length*6.2+7,height:13,font:9,color:"white",shield:s.color});}
   if(mapZoom>=2.1){
    const names=new Set();
-   for(const r of E.roadsNear(m.cx,m.cy,Math.max(m.right-m.left,m.bottom-m.top)/2)){if(r.feature.parking||r.feature.closed||r.ramp||names.has(r.name)||r.len*m.scale<35)continue;const q=E.lane(r,1,r.len/2,0);if(!inside(q.x,q.y))continue;names.add(r.name);queueLabel(r.name.split(" · ")[0],P(q.x,q.y),8,10,"#535a4c");}
+   for(const r of E.roadsNear(m.cx,m.cy,m.radius)){if(r.feature.parking||r.feature.closed||r.ramp||names.has(r.name)||r.len*m.scale<35)continue;const q=E.lane(r,1,r.len/2,0);if(!inside(q.x,q.y))continue;names.add(r.name);queueLabel(r.name.split(" · ")[0],P(q.x,q.y),8,10,"#535a4c");}
   }
   if(mapZoom>=2)for(const q of E.roundabouts){if(!inside(q.x,q.y))continue;const [x,y]=P(q.x,q.y);C.strokeStyle="#93e5fa";C.lineWidth=1.4;C.beginPath();C.arc(x,y,5,0,Math.PI*2);C.stroke();C.fillStyle="#d5f7ff";if(mapZoom>=3)queueLabel("Rondo",[x,y],25,9,"#28566e");}
    C.font="9px system-ui";for(const v of E.villages){if(!inside(v.x,v.y))continue;const p=P(v.x,v.y);C.fillStyle="#b9ce9b";C.fillRect(p[0]-1.5,p[1]-1.5,3,3);if(mapZoom>=1)queueLabel(v.name,p,15,10,"#37574c");}
-  if(mapZoom>=3)for(const stop of E.busStopsNear(m.cx,m.cy,Math.max(m.right-m.left,m.bottom-m.top)/2+30)){if(!inside(stop.x,stop.y))continue;const p=P(stop.x,stop.y);C.fillStyle="#9bbfee";C.fillRect(p[0]-2,p[1]-2,4,4);}
+  if(mapZoom>=3)for(const stop of E.busStopsNear(m.cx,m.cy,m.radius+30)){if(!inside(stop.x,stop.y))continue;const p=P(stop.x,stop.y);C.fillStyle="#9bbfee";C.fillRect(p[0]-2,p[1]-2,4,4);}
   for(const st of E.stations){if(!inside(st.x,st.y))continue;const p=P(st.x,st.y);C.fillStyle="#80e2b5";C.beginPath();C.arc(...p,mapZoom>=2?4:2.5,0,Math.PI*2);C.fill();}
   for(const s of E.urbanSites){if(mapZoom<2&&!["airport","beach","maneuver","warehouse","dealer","salvage","raceway","coastal-bathing"].includes(s.kind))continue;const target=overviewSitePoint(s);if(!inside(target.x,target.y))continue;const p=P(target.x,target.y);C.fillStyle=s.color;C.fillRect(p[0]-5,p[1]-5,10,10);C.strokeStyle="#e4ebeb";C.lineWidth=.8;C.strokeRect(p[0]-5,p[1]-5,10,10);C.font="bold 7px system-ui";C.fillStyle="#112a32";C.textBaseline="middle";C.fillText(s.icon,p[0],p[1]);if(mapZoom>=4||s.kind==="raceway"||s.kind==="coastal-bathing"||s.kind==="dealer"||s.kind==="salvage"||s.kind==="airport"||s.kind==="maneuver"||s.kind==="warehouse"){C.font="9px system-ui";C.fillStyle="#e2eef0";C.textBaseline="bottom";queueLabel(s.kind==="maneuver"?"Plac manewrowy":s.short,p,s.kind==="maneuver"?200:s.kind==="airport"?60:s.kind==="warehouse"?55:10,s.kind==="maneuver"?12:10,"#244050");}}
   const reserved=[{left:marker[0]-18,right:marker[0]+18,top:marker[1]-28,bottom:marker[1]+16}];
@@ -668,12 +692,16 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   C.textBaseline="bottom";
   if(gpsDestination&&inside(gpsDestination.x,gpsDestination.y)){const q=P(gpsDestination.x,gpsDestination.y);C.fillStyle="#f5d07b";C.beginPath();C.arc(...q,6,0,Math.PI*2);C.fill();C.fillStyle="#fff3d2";C.fillText("CEL",q[0],q[1]-8);}
-  const p=P(g.x,g.y),x=p[0],y=p[1],dx=Math.cos(g.a),dy=Math.sin(g.a);
+  const p=P(g.x,g.y),x=p[0],y=p[1],dx=0,dy=-1;
   C.fillStyle="rgba(85,226,245,.22)";C.beginPath();C.arc(x,y,15,0,Math.PI*2);C.fill();
   drawNavigationMarker(C,x,y,dx,dy,12);
   C.fillStyle="#183d42";C.font="bold 11px system-ui";C.fillText("TY",Math.max(14,Math.min(W-14,x)),Math.max(14,y-17));
-  C.fillStyle="#29473d";C.font="bold 10px system-ui";C.textAlign="center";C.fillText("N",W-18,18);C.beginPath();C.moveTo(W-18,21);C.lineTo(W-22,33);C.lineTo(W-18,30);C.lineTo(W-14,33);C.closePath();C.fill();
-  const scaleM=[10,20,50,100,200,500,1000,2000,5000,10000,20000,50000].filter(n=>n*m.scale<=85.0001).pop()||10,scalePx=scaleM*m.scale;C.fillStyle="#f9f6ed";C.fillRect(7,H-25,scalePx+12,20);C.strokeStyle="#324e5a";C.lineWidth=2;C.beginPath();C.moveTo(12,H-9);C.lineTo(12+scalePx,H-9);C.stroke();C.fillStyle="#324e5a";C.font="10px system-ui";C.textAlign="left";C.fillText(scaleM>=1000?scaleM/1000+" km":scaleM+" m",12,H-12);
+  const nx=-Math.cos(heading),ny=Math.sin(heading),ncx=W-23,ncy=26;
+  C.fillStyle="#f9f6ed";C.beginPath();C.arc(ncx,ncy,19,0,2*Math.PI);C.fill();
+  C.strokeStyle="#29473d";C.lineWidth=1;C.stroke();C.beginPath();C.moveTo(ncx-nx*10,ncy-ny*10);C.lineTo(ncx+nx*10,ncy+ny*10);C.stroke();
+  C.fillStyle="#cf3839";C.beginPath();C.moveTo(ncx+nx*13,ncy+ny*13);C.lineTo(ncx-ny*4,ncy+nx*4);C.lineTo(ncx+ny*4,ncy-nx*4);C.closePath();C.fill();
+  C.fillStyle="#29473d";C.font="bold 9px system-ui";C.textAlign="center";C.fillText("N",ncx,ncy+24);
+  const scaleM=[10,20,50,100,200,500,1000,2000,5000,10000,20000,50000].filter(n=>n*m.scale<=Math.min(85,W*.24)+.0001).pop()||10,scalePx=scaleM*m.scale;C.fillStyle="#f9f6ed";C.fillRect(7,H-25,scalePx+12,20);C.strokeStyle="#324e5a";C.lineWidth=2;C.beginPath();C.moveTo(12,H-9);C.lineTo(12+scalePx,H-9);C.stroke();C.fillStyle="#324e5a";C.font="10px system-ui";C.textAlign="left";C.fillText(scaleM>=1000?scaleM/1000+" km":scaleM+" m",12,H-12);
   const l=E.locate(g.x,g.y,g.a),km=Math.min(100,W/m.scale/1000);$("overview-position").textContent=(l?.r.name||"Poza jezdnią")+" · X "+(g.x/1000).toFixed(2)+" km / Y "+(g.y/1000).toFixed(2)+" km · widok "+(km<.1?Math.round(km*1000)+" m":km.toFixed(km<1?2:1)+" km")+" · 160 kursantów / 16 kategorii · niebieskie L: Twoja kategoria";
   $("map-minus").disabled=mapZoom<.0001;$("map-plus").disabled=mapZoom>=maxMapZoom-.0001;
  }
