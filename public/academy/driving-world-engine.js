@@ -104,6 +104,16 @@ function signBoardLayout(signs,camera,heading,oblique=true,loc=null,project=sign
  ["tanker","Cysterna paliwowa ADR · 33 / 1203","C","tanker",9.2,2.55,3.5,80,"#b6c6cc"],
  ["refuse","Śmieciarka","C","refuse",8.2,2.5,3.4,70,"#d9a348"]
  ].map(([id,label,cat,style,length,width,height,top,color])=>({id,label,cat,style,length,width,height,top,color}));
+ // Reference pack zhigi_pack.fbx: separate 2103, 2104, 2105, 2106 and 2107 shells.
+ // Approximate dimensions in metres based on the supplied reference geometry.
+ // Separate list preserves original classic and persisted dealer indices.
+ const REFERENCE_MODELS=[
+ ["lada2103","Łada 2103","B","sedan",4.12,1.60,1.40,145,"#e0bc6c"],
+ ["lada2104","Łada 2104 · kombi","B","sedan",4.04,1.60,1.40,135,"#526f92"],
+ ["lada2105","Łada 2105","B","sedan",4.04,1.60,1.40,145,"#a8b9a0"],
+ ["lada2106","Łada 2106","B","sedan",4.11,1.60,1.40,150,"#9b4d43"],
+ ["lada2107","Łada 2107","B","sedan",4.06,1.60,1.40,150,"#d8d3c2"]
+ ].map(([id,label,cat,style,length,width,height,top,color])=>({id,label,cat,style,length,width,height,top,color}));
  const upgradePrices=[1000,2000,4000,6000,8000],upgradeSpeeds=[195,220,245,270,300];
  const shopModels=[
   ["B","Rysa GT","liftback",4.18,1.80,1.48,"#408cab"],["B","Orkan S","sedan",4.55,1.86,1.43,"#a85142"],
@@ -114,11 +124,11 @@ function signBoardLayout(signs,camera,heading,oblique=true,loc=null,project=sign
  // Sourced values describe the actual early 650. The acceleration and drag
  // coefficients are simulation calibration, not additional manufacturer data.
  const AUTHORED_DRIVING_SPECS=Object.freeze({"126p":Object.freeze({curbMassKg:600,payloadKg:320,wheelbase:1.840,frontTrack:1.142,rearTrack:1.203,frontOverhang:.529,rearOverhang:.685,turnCircleM:8.6,tireWidth:.135,fuelCapacityL:21,consumptionL100km:7.1,powerKw:17.65,torqueNm:42.5,displacementCm3:652,drive:"RWD",gears:4,zeroTo100Seconds:51,calibration:Object.freeze({effectiveWheelPowerW:11300,launchAcceleration:1.35,rollingCoefficient:.015})}),"125p":Object.freeze({"curbMassKg":970,"payloadKg":400,"wheelbase":2.506,"frontTrack":1.298,"rearTrack":1.275,"frontOverhang":0.67,"rearOverhang":1.05,"turnCircleM":10.6,"tireWidth":0.165,"fuelCapacityL":45,"consumptionL100km":8.5,"powerKw":55.2,"torqueNm":115,"displacementCm3":1481,"drive":"RWD","gears":4,"zeroTo100Seconds":18,"estimated":["turnCircleM","payloadKg","consumptionL100km"],"calibration":{"effectiveWheelPowerW":40600,"launchAcceleration":1.65,"rollingCoefficient":0.015}}),"polonez":Object.freeze({"curbMassKg":1140,"payloadKg":400,"wheelbase":2.509,"frontTrack":1.314,"rearTrack":1.292,"frontOverhang":0.742,"rearOverhang":1.021,"turnCircleM":11,"tireWidth":0.165,"fuelCapacityL":45,"consumptionL100km":9.6,"powerKw":55,"torqueNm":115,"displacementCm3":1481,"drive":"RWD","gears":4,"zeroTo100Seconds":17.5,"estimated":[],"calibration":{"effectiveWheelPowerW":41400,"launchAcceleration":1.95,"rollingCoefficient":0.015}})});
- const CLASSIC_BY_ID=new Map([...CLASSIC_MODELS,...shopModels].map(m=>[m.id,m]));
+ const CLASSIC_BY_ID=new Map([...CLASSIC_MODELS,...shopModels,...REFERENCE_MODELS].map(m=>[m.id,m]));
  function classicProfile(id){return CLASSIC_BY_ID.get(id)||null;}
  function classicModelForRoad(r,serial,kind){
   if(kind==="cycle"||kind==="emergency"||kind==="tram")return null;
-  const pool=kind==="bus"?["jelcz043","autosan"]:r.motorway||r.expressway||r.ramp?["125p","polonez","lublin","star","jelcz","tanker","junak"]:r.width<6?["126p","syrena","wsk","komar"]:["126p","125p","polonez","syrena","warszawa","zuk","nysa","lublin","tarpan","star","jelcz","tanker","wsk","junak","komar","ogar","osa","shl"];
+  const pool=kind==="bus"?["jelcz043","autosan"]:r.motorway||r.expressway||r.ramp?["125p","polonez","lublin","star","jelcz","tanker","junak","lada2105","lada2107"]:r.width<6?["126p","syrena","wsk","komar","lada2104","lada2103"]:["126p","125p","polonez","syrena","warszawa","zuk","nysa","lublin","tarpan","star","jelcz","tanker","wsk","junak","komar","ogar","osa","shl","lada2103","lada2104","lada2105","lada2106","lada2107"];
   return classicProfile(pool[((serial%pool.length)+pool.length)%pool.length]);
  }
 function vehicleSilhouette(length,width,van=false){
@@ -292,6 +302,11 @@ function rules(){
  for(const m of shopModels){
   const base=vehicles.find(v=>v.cat===m.cat&&!v.trailer);
   vehicles.push({...base,...m,model:m.id});
+ }
+ // Appended only, so existing saved numeric selection IDs are unchanged.
+ for(const m of REFERENCE_MODELS){
+  const base=vehicles.find(v=>v.cat===m.cat&&!v.trailer);
+  vehicles.push({...base,label:m.label,model:m.id,length:m.length,width:m.width,height:m.height,top:Math.min(base.top,m.top)});
  }
  const num=v=>/^\d+(\.\d+)?(?:\s*(?:km\/h|t|m))?$/.test(String(v??"").trim())?parseFloat(v):null;
  function roadType(t){if(t.highway==="motorway"||t.highway==="motorway_link")return "motorway";if(/^S\d/.test(t.ref||"")&&["trunk","trunk_link","primary"].includes(t.highway)||t["zone:traffic"]==="PL:expressway")return "expressway";return "ordinary";}
@@ -5670,7 +5685,7 @@ function worldEngine(options={}){
      const d=clamp(base+o,9,r.len-9);
      if(workZones.some(z=>z.r===r&&z.kind!=="shoulder"&&Math.abs((dir===1?d:r.len-d)-z.d)<z.length/2+110))continue;
      const model=classicModelForRoad(r,serial,kind);
-     const n={id:"npc-"+serial,kind,road:r.id,dir,d,v:kind==="cycle"?3:5,wait:0,signal:0,color:model?.color||(kind==="pirate"?"#b46b70":["#e5b452","#8cb9d6","#d6dbdf","#738baf"][serial%4]),reckless:kind==="pirate"&&serial%10===0};
+     const n={id:"npc-"+serial,kind,road:r.id,dir,d,v:kind==="cycle"?3:5,wait:0,signal:0,color:model?.id?.startsWith("lada")?[model.color,"#d9d1b9","#ad5040","#647d9c","#78866b","#dab45f"][Math.abs(serial)%6]:model?.color||(kind==="pirate"?"#b46b70":["#e5b452","#8cb9d6","#d6dbdf","#738baf"][serial%4]),reckless:kind==="pirate"&&serial%10===0};
      if(model){n.model=model.id;if(!npcModelAllowed(n,r,dir))delete n.model;}
      const pos=npcPoint(n),distance=Math.hypot(pos.x-g.x,pos.y-g.y);
      if(distance>(capacity>12?52:36)&&distance<165&&!recoveryActors(g).some(a=>Math.hypot(a.x-pos.x,a.y-pos.y)<Math.max(13,(actorLength(n)+a.length)/2+6))&&!g.traffic.some(a=>Math.hypot(npcPoint(a).x-pos.x,npcPoint(a).y-pos.y)<Math.max(13,(actorLength(n)+actorLength(a))/2+6))){g.actorSeq=serial;g.traffic.push(n);count++;added++;break;}
