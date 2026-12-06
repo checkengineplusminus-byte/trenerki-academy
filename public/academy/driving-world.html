@@ -1018,11 +1018,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    // Dimensions remain inside the simulator's existing physical envelope.
    function sculptedPassenger(){
     const model=({
-     "126p":[-.78,.73,-.56,.47,.80,.52,.53,.86,.84,0],
-     "125p":[-.48,.50,-.32,.27,.76,.57,.54,.93,.94,1],
-     polonez:[-.82,.48,-.35,.20,.76,.56,.49,.88,.86,2],
-     syrena:[-.61,.48,-.36,.23,.70,.56,.50,.75,.75,0],
-     warszawa:[-.88,.45,-.37,.16,.69,.58,.51,.73,.72,0],
+     "126p":[-.83,.57,-.57,.26,.77,.52,.49,.91,.90,1],
+     "125p":[-.43,.33,-.30,.12,.78,.53,.53,.96,.96,0],
+     polonez:[-.94,.32,-.30,.04,.77,.48,.43,.95,.94,0],
+     syrena:[-.47,.26,-.35,.11,.67,.49,.52,.77,.77,0],
+     warszawa:[-.87,.22,-.46,.03,.64,.44,.54,.70,.72,0],
      "komis-b1":[-.78,.54,-.39,.23,.77,.55,.49,.81,.80,2],
      "komis-b2":[-.50,.47,-.30,.21,.76,.51,.47,.84,.86,2],
      "komis-b3":[-.84,.50,-.37,.17,.70,.53,.45,.78,.78,2],
@@ -1031,7 +1031,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     })[m.id]||({micro:[-.73,.74,-.51,.45,.80,.54,.53,.86,.86,0],rounded:[-.60,.48,-.34,.21,.72,.55,.50,.75,.76,0],fastback:[-.83,.50,-.35,.18,.69,.54,.46,.78,.79,2],liftback:[-.79,.50,-.35,.22,.77,.55,.49,.83,.84,2]})[m.style]||[-.53,.48,-.31,.22,.77,.54,.48,.85,.86,2];
     const [rear,front,rr,rf,rw,tail,hood,rearRound,frontRound,lamp]=model;
     const classic=!!m.id&&!m.price&&!m.modern,body=col||m.color||"#9da7ac",met=classic?"#aab5b7":"#303a40";
-    const radius=Math.max(.24,Math.min(.34,H*.216)),tireHalf=Math.min(.115,W*.083),archRadius=radius*1.10,axles=[-l*.65,l*.63],sill=Math.max(.12,radius*.57),endWidth=u=>{const t=Math.abs(u)/l,edge=u<0?rearRound:frontRound;return 1-(1-edge)*Math.pow(Math.max(0,(t-.76)/.24),1.55);};
+    // Visual wheelbase ratios follow the reference silhouettes; collision dimensions
+    // are intentionally unchanged. MR78 Polonez: 742/2509/1021 mm overhangs/base.
+    const historic=({"126p":[.265,-.59,.61],"125p":[.30,-.57,.61],polonez:[.30,-.522,.653],syrena:[.32,-.57,.57],warszawa:[.35,-.59,.57]})[m.id];
+    const radius=historic?historic[0]:Math.max(.24,Math.min(.34,H*.216)),tireHalf=Math.min(.115,W*.083),archRadius=radius*1.10,axles=historic?[l*historic[1],l*historic[2]]:[-l*.65,l*.63],sill=Math.max(.12,radius*.57),endWidth=u=>{const t=Math.abs(u)/l,edge=u<0?rearRound:frontRound;return 1-(1-edge)*Math.pow(Math.max(0,(t-.76)/.24),1.55);};
     const top=u=>{const t=u/l,belt=H*.58;return t<rear?belt+(H*tail-belt)*Math.min(1,(rear-t)/(rear+1||1)):t>front?belt+(H*hood-belt)*Math.min(1,(t-front)/(1-front)):belt;};
     const bottom=u=>{let z=sill;for(const a of axles){const d=Math.abs(u-a);if(d<archRadius)z=Math.max(z,radius+Math.sqrt(Math.max(0,archRadius*archRadius-d*d)));}return Math.min(top(u)-.055,z);};
     const sidePoint=(u,side,band)=>{const z0=bottom(u),z1=top(u),q=endWidth(u);const factors=[.91,1,.985,.92,.73,0],heights=[z0,z0+(z1-z0)*.30,z0+(z1-z0)*.64,z1-.025,z1,z1+H*.017];return [u,side*w*q*factors[band],heights[band]];};
@@ -1052,13 +1055,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     }
     for(const end of [-1,1]){const u=end*l;for(let k=0;k<4;k++)skin(sidePoint(u,-1,k),sidePoint(u,1,k),sidePoint(u,1,k+1),sidePoint(u,-1,k+1),[.72,.84,.96,1.04][k]);skin(sidePoint(u,-1,4),sidePoint(u,1,4),sidePoint(u,1,5),sidePoint(u,-1,5),1.05);}
     // Cabin has a rounded roof, separately modelled windscreens, side glass and pillars.
-    const bz=H*.58,roofAt=(t,side)=>[l*(rr+(rf-rr)*t),side*w*rw*(.96+.04*Math.sin(t*Math.PI)),H*(.975+.025*Math.sin(t*Math.PI))];
+    const bz=H*.58,roofAt=(t,side)=>[l*(rr+(rf-rr)*t),side*w*rw*(.94+.06*Math.sin(t*Math.PI)),H*((m.id==="syrena"||m.id==="warszawa")?(.92+.08*Math.sin(t*Math.PI)):(.975+.025*Math.sin(t*Math.PI)))];
     const baseAt=(t,side)=>[l*(rear+(front-rear)*t),side*w*.89,bz+.007];
     const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
     const pane=(a,b,c,d,side,divider=false)=>{
      const pt=(u,v)=>mix(mix(a,b,u),mix(d,c,u),v),out=p=>[p[0]+(side===0?Math.sign((a[0]+b[0])/2)*.011:0),p[1]+side*.011,p[2]+.005];
      face([a,b,c,d],tone(body,.92));
-     const intervals=divider?[[.07,.48],[.54,.93]]:[[.065,.935]];
+     const intervals=side!==0&&m.id==="126p"?[[.055,.43],[.49,.94]]:side!==0&&m.id==="syrena"?[[.07,.40],[.46,.93]]:divider?[[.07,.48],[.54,.93]]:[[.065,.935]];
      for(const [x0,x1] of intervals){
       face([pt(x0,.09),pt(x1,.09),pt(x1,.92),pt(x0,.92)].map(out),tone("#26353e",.91),.035);
       face([pt(x0+.025,.14),pt(x1-.025,.14),pt(x1-.02,.865),pt(x0+.02,.865)].map(out),tone("#456471",.94),.055);
@@ -1071,7 +1074,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     // Door seams, handles, rubber seals and shoulder trim follow the actual side.
     if(details)for(const side of [-1,1]){
      const surface=(u,z)=>[u,side*w*endWidth(u)*.997,z];
-     for(const u of m.id==="126p"?[l*.34]:[-l*.22,l*.34]){
+     for(const u of ["126p","syrena"].includes(m.id)?[l*.34]:[-l*.22,l*.34]){
       stroke([surface(u,sill+.08),surface(u,bz-.05)],tone("#374349",.95),.016);
       stroke([surface(u-.17,bz-.13),surface(u-.015,bz-.13)],tone(met,1.06),.042);
      }
@@ -1084,8 +1087,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     for(const end of [-1,1]){
      const u=end*(l+.013),z=top(end*l),edge=end<0?rearRound:frontRound,half=w*edge;
      const plate=(v0,v1,z0,z1,color,bias=.025)=>face([[u,v0,z0],[u,v1,z0],[u,v1,z1],[u,v0,z1]],tone(color,1),bias);
-     const bumperZ=sill+.10,bumper=classic?"#adb8b9":"#344148";
-     plate(-half*.96,half*.96,bumperZ-.038,bumperZ+.049,bumper);
+     const bumperZ=sill+.10,bumper=m.id==="polonez"?"#242b2e":classic?"#adb8b9":"#344148";
+     plate(-half*.96,half*.96,bumperZ-.038,bumperZ+(m.id==="polonez"?.105:.049),bumper);
      plate(-half*.60,half*.60,bumperZ+.065,bumperZ+.10,"#18232a");
      const pw=Math.min(.21,half*.36);plate(-pw,pw,bumperZ+.103,bumperZ+.192,"#e6e7dc",.055);
      plate(-pw,-pw+.035,bumperZ+.105,bumperZ+.190,"#3762a0",.07);
@@ -1093,20 +1096,36 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      const lampZ=Math.min(z-.065,H*.43),braking=player?g.braking:actor?.braking;
      const light=end>0?(lightState.front?lightState.colour:"#a6b4b6"):braking?"#ff453d":lightState.rear?"#d93635":"#922c30";
      for(const side of [-1,1]){
-      const center=side*half*.68,span=half*(lamp===2?.25:.20),height=Math.min(.085,H*.065);
-      if(end>0&&lamp===0){
-       const disc=(r,color,bias)=>face(Array.from({length:16},(_,k)=>{const a=k*Math.PI/8;return [u,center+r*Math.cos(a),lampZ+r*Math.sin(a)];}),tone(color,1),bias);
-       disc(Math.min(.135,span),"#353d40",.04);disc(Math.min(.108,span*.80),light,.06);
+      const vertical=end<0&&["126p","syrena"].includes(m.id),dual=end>0&&["125p","polonez"].includes(m.id),center=side*half*(vertical?.85:dual?.67:.68),span=half*(vertical?.105:dual?.30:lamp===2?.25:.20),height=Math.min(vertical?.14:.085,H*(vertical?.10:.065));
+      const sig=player?g.signal:(actor?.signal||actor?.junctionSignal),on=player?E.blink(g):visualT%.8<.4,flashing=on&&(sig===side||actor?.crashed||player&&E.hazardLights(g));
+      if(vertical){
+       plate(center-span,center+span,lampZ-height,lampZ+height,"#273236",.035);
+       plate(center-span*.78,center+span*.78,lampZ-height*.84,lampZ+height*.18,light,.06);
+       plate(center-span*.78,center+span*.78,lampZ+height*.22,lampZ+height*.84,flashing?"#ffb52b":"#bd7327",.075);
+      }else if(end>0&&lamp===0){
+       if(dual)plate(center-span,center+span,lampZ-height*1.24,lampZ+height*1.24,"#20282b",.035);
+       const centres=dual?[center-side*span*.47,center+side*span*.47]:[center];
+       for(const cx of centres){
+        const disc=(r,color,bias)=>face(Array.from({length:16},(_,k)=>{const a=k*Math.PI/8;return [u,cx+r*Math.cos(a),lampZ+r*Math.sin(a)];}),tone(color,1),bias);
+        const rad=Math.min(.12,span*(dual?.45:.93));
+        disc(rad,"#353d40",.04);disc(rad*.80,light,.06);
+       }
+       if(dual)plate(side*half*.89-half*.045,side*half*.89+half*.045,lampZ-height,lampZ+height,flashing?"#ffb52b":"#b67228",.08);
       }else{
        plate(center-span,center+span,lampZ-height,lampZ+height,"#293239",.035);
        plate(center-span*.89,center+span*.89,lampZ-height*.75,lampZ+height*.72,light,.06);
        if(details)plate(center-span*.78,center+span*.78,lampZ+.014,lampZ+.037,end>0?"#f1f2e0":"#ee8883",.075);
       }
-      const sig=player?g.signal:(actor?.signal||actor?.junctionSignal),on=player?E.blink(g):visualT%.8<.4;
-      if(on&&(sig===side||actor?.crashed||player&&E.hazardLights(g)))plate(center-span*.65,center+span*.65,lampZ-height*.95,lampZ-height*.45,"#ffb52b",.09);
+      if(flashing&&!vertical&&!dual)plate(center-span*.65,center+span*.65,lampZ-height*.95,lampZ-height*.45,"#ffb52b",.09);
      }
      if(end>0&&m.id!=="126p"){plate(-half*.36,half*.36,lampZ-.08,lampZ+.05,"#263039");for(let k=0;k<3;k++)plate(-half*.34,half*.34,lampZ-.063+k*.036,lampZ-.052+k*.036,classic?"#a7b1b3":"#52616a",.05);}
-     if(end<0&&m.id==="126p")for(let k=0;k<5;k++)plate(-half*.32,half*.32,z-.085-k*.021,z-.076-k*.021,"#4a4c44",.05);
+     if(end<0&&m.id==="126p"){
+      // Two groups of vertical cooling slots on the rear engine cover.
+      for(const side of [-1,1])for(let k=0;k<9;k++){
+       const v=side*half*.34+(k-4)*half*.045;
+       plate(v-half*.009,v+half*.009,z-.16,z-.055,"#414944",.05);
+      }
+     }
      if(end<0&&m.id!=="126p")plate(-half*.12,half*.12,z-.055,z-.025,"#a6afb1",.04);
     }
     if(details){
@@ -1395,8 +1414,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const ctx=c.getContext("2d");if(!ctx)return c;
   const styles={motorcar:"sedan",moped:"moped",motorcycle:"heavybike",quad:"quad",hgv:"heavy",bus:"bus",agricultural:"tractor"},colors={motorcar:"#e3e7e9",moped:"#bb7138",motorcycle:"#9c3842",quad:"#987233",hgv:"#46738c",bus:"#468e89",agricultural:"#54835b"};
   const profile=E.classicProfile(v.model)||{style:styles[v.type]||"sedan",color:colors[v.type]||"#ccd5d8",modern:true};
-  const yaw=.78,tilt=.52,cs=Math.cos(yaw),sn=Math.sin(yaw),scale=Math.min(240/(v.length*.90+v.width*.8+1),126/(v.height+(v.length+v.width)*.34+1));
-  const P=(x,y,z=0)=>[120+(-x*sn+y*cs)*scale,87+((x*cs+y*sn)*tilt-z)*scale];
+  // Front three-quarter preview uses the same camera convention as driving:
+  // farther world points project upward, and faces are painted far-to-near.
+  const yaw=-2.35,tilt=.36,cs=Math.cos(yaw),sn=Math.sin(yaw),scale=Math.min(216/(v.length*.74+v.width*.74),101/(v.height+(v.length+v.width)*.36));
+  const P=(x,y,z=0)=>[120+(-x*sn+y*cs)*scale,89-((x*cs+y*sn)*tilt+z)*scale];
   const shade=(color,k)=>{if(!/^#[0-9a-f]{6}$/i.test(color))return color;const n=parseInt(color.slice(1),16);return "#"+[n>>16&255,n>>8&255,n&255].map(x=>Math.max(0,Math.min(255,Math.round(x*k))).toString(16).padStart(2,"0")).join("");};
   const polygon=(points,color)=>{ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.fillStyle=color;ctx.fill();};
   const env={ctx,camera:{scaleAt:()=>scale,tilt,eye:{x:-20*cs,y:-20*sn},x:0,y:0},P,ambient:1,shade,polygon,oblique:true,yaw,quality:1,weather:{rain:0,mist:0,cloud:0},sunlight:{level:1},g,visualT:0,glow:()=>{}};
@@ -1404,7 +1425,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const geometry=E.trailerGeometry(v),[tow,tail]=E.combinationBodies({x:0,y:0,a:0},v,{key:geometry.key,angle:0}),offset=(tow.x+tail.x)/2;
    const main=()=>renderVehicleMesh(env,tow.x-offset,tow.y,tow.a,{...profile,style:v.cat==="C+E"?"tractor-head":profile.style},tow.length,tow.width,v.height,profile.color,false,{site:"garage"});
    const trailer=()=>renderVehicleMesh(env,tail.x-offset,tail.y,tail.a,{style:"trailer",color:"#a5bbc9",modern:true},tail.length,tail.width,v.type==="hgv"?3.5:v.type==="agricultural"?1.5:1.65,"#a5bbc9",false,{site:"garage",trailerHeavy:v.type==="hgv",trailerBed:v.cat==="C+E"?1.4:.45,axleU:geometry.bodyOffset-geometry.axleDistance});
-   if(P(tow.x,0)[1]<P(tail.x,0)[1]){main();trailer();}else{trailer();main();}
+   if((tow.x-tail.x)*cs+(tow.y-tail.y)*sn>0){main();trailer();}else{trailer();main();}
   }else renderVehicleMesh(env,0,0,0,profile,v.length,v.width,v.height,profile.color,false,{site:"garage"});
   return c;
  }
