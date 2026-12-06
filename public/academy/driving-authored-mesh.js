@@ -70,7 +70,14 @@ function build126p(detail="high"){
    else{vertical(x-.003,y-.055,y+.055,.416,.635,M.seal,-1);vertical(x-.007,y-.047,y+.047,.429,.529,M.red,-1);vertical(x-.007,y-.047,y+.047,.535,.624,M.amber,-1);}
   }
   const z=sign===1?.276:.452;vertical(x+sign*.009,-.20,.20,z,z+.087,M.seal,sign);
-  for(let i=0;i<7;i++)vertical(x+sign*.011,-.145+i*.041,-.131+i*.041,z+.019,z+.068,M.plate,sign);
+  // Temporary reference registration for the geometry review; fleet-specific
+  // text will be supplied by the renderer before production acceptance.
+  const glyphs={W:["10001","10001","10101","10101","11011","10001","10001"],A:["01110","10001","10001","11111","10001","10001","10001"],R:["11110","10001","10001","11110","10100","10010","10001"],1:["00100","01100","00100","00100","00100","00100","01110"],2:["01110","10001","00001","00010","00100","01000","11111"],6:["01110","10000","10000","11110","10001","10001","01110"],7:["11111","00001","00010","00100","01000","01000","01000"]};
+  const text="WAR1267",cell=.0065,advance=.043,plane=x+sign*.012;
+  for(const [i,ch] of [...text].entries())for(const [row,line] of glyphs[ch].entries())for(const [col,on] of [...line].entries())if(on==="1"){
+   const center=sign*(-.129+i*advance),y=center+sign*(col-2)*cell,lo=z+.020+(6-row)*cell;
+   vertical(plane,y-cell*.48,y+cell*.48,lo,lo+cell*.94,M.plate,sign);
+  }
  }
  vertical(1.501,-.038,.038,.574,.603,M.badge,1);
  // Recessed engine lid, rear fascia, number-plate lamp and exhaust.
