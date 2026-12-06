@@ -935,7 +935,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const damage=actor?.damage||(player?g.damage:null);
    const at=(u,v,z=0)=>{if(damage&&u>l*.55){const dent=(u-l*.55)/(l*.45)*damage.severity;u-=dent*.25;if(z>.4)z-=dent*.12;}return P(x+c*u-s*v,y+s*u+c*v,oblique?z+(actor?.towZ||0)+u*Math.sin(actor?.towPitch||0):0);};
    const mesh=[],details=sc>2.1,lightState=E.vehicleLighting({model:m.id,type:["bike","heavybike","moped","scooter"].includes(m.style)?"motorcycle":m.style==="tractor"?"agricultural":"motorcar"},{...weather,level:sunlight.level},actor?.site!==undefined);
-   const depth=points=>points.reduce((sum,[u,v,z=0])=>sum+((c*u-s*v)*Math.cos(yaw)+(s*u+c*v)*Math.sin(yaw))*.82-z*camera.tilt,0)/points.length;
+   const depth=points=>points.reduce((sum,[u,v,z=0])=>sum+((c*u-s*v)*Math.cos(yaw)+(s*u+c*v)*Math.sin(yaw))*(camera.depthCos??.82)-z*(camera.depthSin??camera.tilt),0)/points.length;
    const face=(points,colour)=>mesh.push({points,colour,depth:depth(points)});
    const stroke=(points,colour,size)=>mesh.push({points,colour,size,depth:depth(points)-.012});
    const ellipse=(u,v,z,rx,ry,colour)=>{const points=Array.from({length:12},(_,i)=>{const t=i*Math.PI/6;return [u+rx*Math.cos(t),v+ry*Math.sin(t),z];});face(points,colour);};
@@ -1389,7 +1389,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const button=$("zoom"),level=zoom+1;
   button.dataset.level=level+"/"+driveScales.length;
   button.textContent="Zoom "+button.dataset.level;
-  button.setAttribute("aria-label","Zmień przybliżenie jazdy, poziom "+level+" z "+driveScales.length);
+  button.setAttribute("aria-label","Zmień przybliżenie jazdy, poziom "+level+" z "+driveScales.length);button.title=zoom===0?"Widok z góry":"Kamera perspektywiczna 3D zza pojazdu";
  }
  function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=E.renderPixelRatio(w,h,devicePixelRatio||1,quality);const W=Math.round(w*dpr),H=Math.round(h*dpr);if(canvas.width!==W)canvas.width=W;if(canvas.height!==H)canvas.height=H;}
  if(typeof ResizeObserver==="function")new ResizeObserver(resize).observe(canvas);else window.addEventListener("resize",resize);resize();
@@ -1560,6 +1560,52 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    c.fillStyle="#f0f4ef";c.font="bold "+9*ratio+"px system-ui";c.textAlign=side<0?"left":"right";c.fillText(side<0?"LEWE":"PRAWE",side<0?4*ratio:width-4*ratio,11*ratio);
   }
  }
+ // Pinhole chase camera: world points have horizontal, vertical and depth
+ // coordinates in metres. A real near plane keeps road meshes continuous.
+ // The widest zoom retains the existing elevated overview.
+ function chaseCamera(x,y,a,w,h,level,vehicle,quality,mobile){
+  const f=Math.cos(a),s=Math.sin(a),focal=Math.max(w*.58,h*.86),horizon=h*.30;
+  const pitch=Math.atan((h*.5-horizon)/focal),cos=Math.cos(pitch),sin=Math.sin(pitch);
+  const targetY=h*.71,screenSlope=(h*.5-targetY)/focal;
+  const L=Math.max(1,vehicle.length||4.6),W=Math.max(.6,vehicle.width||1.9),H=Math.max(1.55,vehicle.height||1.55);
+  const near=1.6,zoomFactor=[.42,.57,.72,.86,1][level]||.57;
+  let safe=Math.min(h*.18,w*.34/W,h*.27/H,focal/(L*.84+3));
+  function eyeAt(scale){
+   const d=focal/scale;
+   return {back:d*(cos+screenSlope*sin),height:d*(sin-screenSlope*cos)};
+  }
+  // Keep even an articulated 40-tonne vehicle inside the view at all zooms.
+  // Fit the bounding box at the maximum requested zoom, then interpolate the other levels.
+  for(let i=0;i<20;i++){
+   const e=eyeAt(safe);let fits=true;
+   for(const u of [-L*.5,L*.5])for(const v of [-W*.5,W*.5])for(const z of [0,H+.2]){
+    const forward=e.back+u,vertical=z-e.height,depth=forward*cos-vertical*sin,up=forward*sin+vertical*cos;
+    const px=w*.5+focal*v/Math.max(near,depth),py=h*.5-focal*up/Math.max(near,depth);
+    if(depth<near+.5||px<w*.08||px>w*.92||py<h*.24||py>h*.94)fits=false;
+   }
+   if(fits)break;safe*=.92;
+  }
+  const scale=safe*zoomFactor,position=eyeAt(scale),eye={x:x-f*position.back,y:y-s*position.back,z:position.height};
+  const local=(px,py,z=0)=>{
+   const dx=px-eye.x,dy=py-eye.y,forward=dx*f+dy*s,vertical=z-eye.z;
+   return {right:-dx*s+dy*f,up:forward*sin+vertical*cos,depth:forward*cos-vertical*sin};
+  };
+  const projectLocal=p=>[w*.5+focal*p.right/Math.max(near,p.depth),h*.5-focal*p.up/Math.max(near,p.depth)];
+  const project=(px,py,z=0)=>projectLocal(local(px,py,z));
+  const viewDepth=(px,py,z=0)=>local(px,py,z).depth;
+  function groundPolygon(points){
+   if(points.length<3)return [];
+   const vertices=points.map(p=>local(p[0],p[1],p[2]||0)),out=[];
+   for(let i=0;i<vertices.length;i++){
+    const p=vertices[i],q=vertices[(i+1)%vertices.length],av=p.depth-near,bv=q.depth-near;
+    if(av>=0)out.push(p);
+    if((av>=0)!==(bv>=0)){const t=av/(av-bv);out.push({right:p.right+(q.right-p.right)*t,up:p.up+(q.up-p.up)*t,depth:near});}
+   }
+   return out.map(projectLocal);
+  }
+  const look=mobile?32:44,radius=mobile?(quality===0?135:155):(quality===0?155:195);
+  return {x:x+f*look,y:y+s*look,eye,width:w,height:h,project,viewDepth,near,scaleAt:(px,py)=>focal/Math.max(near,viewDepth(px,py)),radius,tilt:sin,depthCos:cos,depthSin:sin,horizon,groundPolygon};
+ }
  function draw(elapsed=1/60){
   const pose=mixPose(beforeStep,{x:g.x,y:g.y,a:g.a}),visualT=beforeStep?beforeStep.worldT+(g.worldT-beforeStep.worldT)*renderBlend:g.worldT;
   const responders=E.accidentVehicles(g);
@@ -1567,11 +1613,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const z=driveScales[zoom],look=Math.min(65,Math.abs(g.v)*1.5,(Math.abs(Math.cos(pose.a))*w+Math.abs(Math.sin(pose.a))*h)/z*.29);
   cameraState=E.cameraFollow(cameraState,pose.a,elapsed,mobileDisplay);
   const yaw=cameraState.angle;
-  const camera=oblique?E.cameraView(pose.x,pose.y,yaw,w,h,z,true,zoom===driveScales.length-1):E.cameraView(pose.x+Math.cos(yaw)*look,pose.y+Math.sin(yaw)*look,0,w,h,z,false),P=camera.project;
+  const oldCamera=oblique?E.cameraView(pose.x,pose.y,yaw,w,h,z,true,zoom===driveScales.length-1):E.cameraView(pose.x+Math.cos(yaw)*look,pose.y+Math.sin(yaw)*look,0,w,h,z,false);
+  const camera=oblique&&zoom>0&&w>100&&h>95?chaseCamera(pose.x,pose.y,yaw,w,h,zoom,E.vehicle(g.index),quality,mobileDisplay):oldCamera,P=camera.project;
   g.trafficRadius=Math.ceil(camera.radius+Math.hypot(camera.x-pose.x,camera.y-pose.y)+45);
-  const objects=[],add=(x,y,paint)=>objects.push({depth:P(x,y)[1],paint});
+  const objects=[],add=(x,y,paint)=>{if(camera.viewDepth&&camera.viewDepth(x,y)<camera.near)return;objects.push({depth:P(x,y)[1],paint});};
   const actorView={x:camera.x,y:camera.y,worldT:visualT,accident:g.accident,medicalRemoved:g.medicalRemoved};
-  function appendPolygon(points){for(let i=0;i<points.length;i++){const p=points[i];if(i)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1]);}ctx.closePath();}
+  function appendPolygon(points){if(points.length<3)return;for(let i=0;i<points.length;i++){const p=points[i];if(i)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1]);}ctx.closePath();}
   function polygon(points,color){ctx.beginPath();appendPolygon(points);ctx.fillStyle=color;ctx.fill();}
   function shade(c,k){if(!/^#[0-9a-f]{6}$/i.test(c))return c;k=Math.round(k*64)/64;const key=c+":"+k;if(shadeCache.has(key))return shadeCache.get(key);const n=parseInt(c.slice(1),16),value="#"+[n>>16&255,n>>8&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*k))).toString(16).padStart(2,"0")).join("");if(shadeCache.size>=512)shadeCache.clear();shadeCache.set(key,value);return value;}
   const ambient=(.48+.52*sunlight.level)*(1-weather.cloud*.12-weather.mist*.08);
@@ -1605,7 +1652,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    for(let i=0;i<3;i++){const dx=(i-1)*s*r*.52,dy=i===1?-s*r*.22:0;ctx.fillStyle=shade(color,ambient*(i===1?1.13:.87));ctx.beginPath();ctx.ellipse(p[0]+dx,p[1]+dy,s*r*.53,s*r*.52,0,0,Math.PI*2);ctx.fill();}
   }
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  const visible=(x,y,pad=20)=>{if(!oblique)return Math.abs(x-camera.x)<w/(2*z)+pad&&Math.abs(y-camera.y)<h/(2*z)+pad;if(Math.hypot(x-camera.x,y-camera.y)>camera.radius+pad)return false;const p=P(x,y),margin=pad*camera.scaleAt(x,y);return p[0]>-margin&&p[0]<w+margin&&p[1]>-margin&&p[1]<h+margin;};
+  const visible=(x,y,pad=20)=>{if(!oblique)return Math.abs(x-camera.x)<w/(2*z)+pad&&Math.abs(y-camera.y)<h/(2*z)+pad;if(Math.hypot(x-camera.x,y-camera.y)>camera.radius+pad||camera.viewDepth&&camera.viewDepth(x,y)<camera.near)return false;const p=P(x,y),margin=pad*camera.scaleAt(x,y);return p[0]>-margin&&p[0]<w+margin&&p[1]>-margin&&p[1]<h+margin;};
   const sight=oblique?camera.radius:Math.max(w,h)/(2*z)+35,ex=oblique?sight:w/(2*z),ey=oblique?sight:h/(2*z);
   const span=E.roadsNear(camera.x,camera.y,sight).filter(r=>Math.min(r.A.x,r.B.x)<camera.x+ex+20&&Math.max(r.A.x,r.B.x)>camera.x-ex-20&&Math.min(r.A.y,r.B.y)<camera.y+ey+20&&Math.max(r.A.y,r.B.y)>camera.y-ey-20);
   function line(x1,y1,x2,y2,color,width,dash=[],phase=0){
@@ -1636,7 +1683,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const cargo=shape==="container",south=y+hh;
     if(oblique){
      const face=(a,b,c,d,color)=>polygon([P(...a),P(...b),P(...c),P(...d)],shade(color,ambient));
-     const end=camera.x<cx?x:x+ww,front=camera.y<cy?y:south;
+     const end=(camera.eye?.x??camera.x)<cx?x:x+ww,front=(camera.eye?.y??camera.y)<cy?y:south;
      face([end,y,0],[end,south,0],[end,south,H],[end,y,H],wall);
      face([x,front,0],[x+ww,front,0],[x+ww,front,H],[x,front,H],wall);
      if(cargo){for(let i=1;i<ww;i+=1.2)face([x+i,front,.12],[x+i+.08,front,.12],[x+i+.08,front,H],[x+i,front,H],"#65706d");}
@@ -1703,7 +1750,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const eaves=[[x-.25,y-.25,H],[x+ww+.25,y-.25,H],[x+ww+.25,y+hh+.25,H],[x-.25,y+hh+.25,H]];
     const r1=alongY?[cx,y+(hip?hh*.22:0),H+raise]:[x+(hip?ww*.22:0),cy,H+raise],r2=alongY?[cx,y+hh-(hip?hh*.22:0),H+raise]:[x+ww-(hip?ww*.22:0),cy,H+raise];
     const facets=alongY?[[eaves[0],eaves[3],r2,r1],[eaves[1],eaves[2],r2,r1],[eaves[0],eaves[1],r1],[eaves[2],eaves[3],r2]]:[[eaves[0],eaves[1],r2,r1],[eaves[3],eaves[2],r2,r1],[eaves[0],eaves[3],r1],[eaves[1],eaves[2],r2]];
-    const order=facets.map((points,i)=>({points,i,depth:points.reduce((d,p)=>d+(p[0]*Math.cos(yaw)+p[1]*Math.sin(yaw))*.82-p[2]*camera.tilt,0)/points.length})).sort((a,b)=>b.depth-a.depth);
+    const order=facets.map((points,i)=>({points,i,depth:points.reduce((d,p)=>d+(p[0]*Math.cos(yaw)+p[1]*Math.sin(yaw))*(camera.depthCos??.82)-p[2]*(camera.depthSin??camera.tilt),0)/points.length})).sort((a,b)=>b.depth-a.depth);
     for(const {points,i} of order){polygon(points.map(p=>P(...p)),shade(i<2||hip?roof:wall,ambient*(i%2?.86:1.08)));
      if(detail&&(i<2||hip)&&points.length===4){const [a,b,c,d]=points,lerp=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t),draw=(a,b,c,w)=>{ctx.strokeStyle=shade(c,ambient);ctx.lineWidth=Math.max(.45,camera.scaleAt(cx,cy)*w);ctx.beginPath();ctx.moveTo(...P(...a));ctx.lineTo(...P(...b));ctx.stroke();};
       const rows=Math.min(14,Math.max(4,Math.ceil(Math.hypot(a[0]-d[0],a[1]-d[1])/ .42))),cols=Math.min(22,Math.max(5,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.45)));
@@ -1820,6 +1867,17 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // Deterministic landscape: real-size water, woodland, fields, and settlements.
   const palettes={forest:"#68825d",field:"#b0ad7c",meadow:"#899f70",town:"#9eaf8b",village:"#a4ad80",airport:"#a3a9a0",beach:"#ddc48c",water:"#6ea3bc",boundary:"#6ea3bc"};
   const base=E.landAt(camera.x,camera.y);ctx.fillStyle=palettes[base];ctx.fillRect(0,0,w,h);
+  // A horizon belongs to the optical camera, not the GPS map or physics.
+  if(Number.isFinite(camera.horizon)){
+   const overcast=weather.cloud>.48||weather.rain>.04;
+   const skyTop=shade(overcast?"#9aaab8":"#78add9",.30+.70*sunlight.level),skyLow=shade(overcast?"#d4dce1":"#dfeaf0",.35+.65*sunlight.level);
+   ctx.fillStyle=skyLow;
+   if(typeof ctx.createLinearGradient==="function"){
+    const sky=ctx.createLinearGradient(0,0,0,camera.horizon);
+    if(sky?.addColorStop){sky.addColorStop(0,skyTop);sky.addColorStop(1,skyLow);ctx.fillStyle=sky;}
+   }
+   ctx.fillRect(0,0,w,camera.horizon+.5);
+  }
   // Very cheap tonal ground variation; a continuous gradient, not square tiles.
   if(typeof ctx.createLinearGradient==="function"){
    const haze=ctx.createLinearGradient(0,0,0,h);
@@ -2051,7 +2109,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const paint=()=>{
     for(const v of [.16,h-.4])solid(center-.12,y+v,.24,.24,2.68,"#725439");
     solid(center-.14,y+.16,.28,h-.32,1.47,"#825d3d",.96);
-    const face=(v,z)=>P(camera.x<center?center-.15:center+.15,y+v,z);
+    const face=(v,z)=>P((camera.eye?.x??camera.x)<center?center-.15:center+.15,y+v,z);
     polygon([face(.30,1.13),face(h-.30,1.13),face(h-.30,2.28),face(.30,2.28)],shade("#e1d5a9",ambient));
     for(const [v,z] of [[.70,1.45],[1.05,1.57],[1.84,1.31],[2.13,1.67]]){
      polygon([face(v-.20,z),face(v,z+.39),face(v+.20,z)],shade("#4e7158",ambient));
@@ -2683,6 +2741,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(oblique)add(casualty.x,casualty.y,paint);else paint();
   }
   if(oblique){add(pose.x,pose.y,()=>{const body=g.suspension||{heave:0,roll:0},p=P(pose.x,pose.y),k=camera.scaleAt(pose.x,pose.y);ctx.save();ctx.translate(p[0]+body.roll*k*1.5,p[1]-body.heave*k);ctx.rotate(body.roll*.35);ctx.translate(-p[0],-p[1]);car(pose.x,pose.y,pose.a,"#f5f6f5",true);ctx.restore();});objects.sort((a,b)=>a.depth-b.depth);for(const o of objects)o.paint();}else car(pose.x,pose.y,pose.a,"#f5f6f5",true);
+  if(Number.isFinite(camera.horizon)&&typeof ctx.createLinearGradient==="function"&&sunlight.level>.20){
+   const top=camera.horizon-h*.045,bottom=camera.horizon+h*.115,haze=ctx.createLinearGradient(0,top,0,bottom);
+   if(haze?.addColorStop){haze.addColorStop(0,"rgba(202,218,221,0)");haze.addColorStop(.28,"rgba(202,218,221,.21)");haze.addColorStop(1,"rgba(202,218,221,0)");ctx.fillStyle=haze;ctx.fillRect(0,top,w,bottom-top);}
+  }
   drawMirrors(pose,visualTraffic);
   // Subtle overcast/mist overlay and one batched rain path. Avoid heavy particles,
   // screen-wide glare or a weather-dependent frame-rate cost.
