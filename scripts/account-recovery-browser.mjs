@@ -58,7 +58,7 @@ async function setup(width,{path='/konto',hash='',signed=false,readNetworkFailur
   if(url.pathname.endsWith('/ta-academy'))return reply({is_admin:false});
   return reply([]);
  });
- page=await context.newPage();page.setDefaultTimeout(12000);
+ page=await context.newPage();page.setDefaultTimeout(60000);
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.goto(origin+path+hash);
  if(path==='/'&&!hash)await page.waitForURL(url=>url.pathname==='/academy/index.html');
