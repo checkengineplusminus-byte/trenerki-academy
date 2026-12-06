@@ -1820,7 +1820,7 @@ function worldEngine(options={}){
   siteBounds.set(s,b);indexItem(urbanSiteCells,s,boundsKeys(b.x,b.y,b.right,b.bottom,CELL));
  }
  for(const p of parkedCars)indexItem(parkedCells,p,[Math.floor(p.x/CELL)+":"+Math.floor(p.y/CELL)]);
- const urbanSitesNear=(x,y,d=180)=>around(urbanSiteCells,x,y,d).filter(s=>{const b=siteBounds.get(s);return b.x<=x+d&&b.right>=x-d&&b.y<=y+d&&b.bottom>=y-d;});
+ const urbanSitesNear=(x,y,d=180)=>around(urbanSiteCells,x,y,d).filter(s=>{const b=siteBounds.get(s)??{x:s.x,y:s.y,right:s.x+s.w,bottom:s.y+s.h};return b.x<=x+d&&b.right>=x-d&&b.y<=y+d&&b.bottom>=y-d;});
  const urbanParcelAt=(x,y,pad=0)=>urbanSitesNear(x,y,pad).find(s=>s.x<=x+pad&&s.x+s.w>=x-pad&&s.y<=y+pad&&s.y+s.h>=y-pad)||null;
  const parkedById=new Map(parkedCars.map(p=>[p.id,p]));
  const parkedNear=(x,y,d=10,g=null)=>around(parkedCells,x,y,d).filter(p=>Math.abs(p.x-x)<=d&&Math.abs(p.y-y)<=d&&!g?.removedParked?.includes(p.id)).map(p=>g?.parkedOverrides?.[p.id]?{...p,...g.parkedOverrides[p.id]}:p);
