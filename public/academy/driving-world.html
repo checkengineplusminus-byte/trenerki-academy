@@ -1845,7 +1845,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const drawOne=(q,m,length,width,height,actor)=>{if([q.x,q.y,q.a,length,width,height].every(Number.isFinite))renderVehicleMesh(env,q.x,q.y,q.a,m,length,width,height,colour,false,actor);};
     if(training?.trailer&&!own){
      const geom=E.trailerGeometry(training),parts=E.combinationBodies(p,training,n.trailerState);
-     const draws=[{part:parts[0],model:{...profile,style:training.cat==="C+E"?"tractor-head":profile.style},height:training.height,actor:n},{part:parts[1],model:{style:"trailer",color:colour},height:training.type==="hgv"?3.5:training.type==="agricultural"?1.5:1.65,actor:{...n,trailerHeavy:training.type==="hgv",trailerBed:training.cat==="C+E"?1.4:.45,axleU:geom.bodyOffset-geom.axleDistance}}];
+     const draws=[{part:parts[0],model:{...profile,style:training.cat==="C+E"?"tractor-head":profile.style},height:training.height,actor:n},{part:parts[1],model:{style:"trailer",color:colour},height:training.type==="hgv"?3.5:training.type==="agricultural"?1.5:1.65,actor:{...n,registrationKey:n.id!=null?"traffic:"+n.id+":trailer":"model:trailer",trailerHeavy:training.type==="hgv",trailerBed:training.cat==="C+E"?1.4:.45,axleU:geom.bodyOffset-geom.axleDistance}}];
      draws.sort((a,b)=>view.depth(b.part.x,b.part.y)-view.depth(a.part.x,a.part.y));for(const d of draws)drawOne(d.part,d.model,d.part.length,d.part.width,d.height,d.actor);return;
     }
     const L=own?(training.trailer?E.trailerGeometry(training).towLength:training.length):E.actorLength(n),W=own?training.width:E.actorWidth(n);
