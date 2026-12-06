@@ -292,7 +292,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261206-126p"></script><script src="./driving-authored-renderer.js?v=20261206-126p"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261204-coastal-eight"></script>
+<script src="./driving-authored-mesh.js?v=20261206-126p"></script><script src="./driving-authored-renderer.js?v=20261206-126p"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261206-address-edges"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -1788,7 +1788,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     }
    }
    for(const path of E.footpathsNear(pose.x,pose.y,reach))if(path.kind!=="property")for(const seg of path.segments)strip(seg.A,seg.B,path.width,shade("#d0c5ac",ambient));
-   for(const home of homes)for(const seg of home.segments)polygon(E.homeAccessMesh(home,seg),shade("#b4b2a6",ambient));
+   for(const home of homes)for(const seg of home.segments){const surface=E.homeAccessMesh(home,seg);if(surface.length>=3)polygon(surface,shade("#b4b2a6",ambient));}
    for(const seg of tracks){const pts=[[0,-1.3],[seg.len,-1.3],[seg.len,1.3],[0,1.3]].map(([d,off])=>{const p=E.cyclePoint(seg,d,off);return [p.x,p.y];});polygon(pts,shade("#aa554c",ambient));}
    for(const p of crossings){const r=p.r;for(let j=-3;j<=3;j++){const off=j*r.width/7.7;strip({x:p.x-r.dy*off-r.dx*1.25,y:p.y+r.dx*off-r.dy*1.25},{x:p.x-r.dy*off+r.dx*1.25,y:p.y+r.dx*off+r.dy*1.25},.36,shade("#f4f4ed",ambient));}}
    // Physical bus bay, shelter and roof, and real road furniture.
@@ -2027,9 +2027,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      const len=Math.hypot(b[0]-a[0],b[1]-a[1]),half=.48/len,frame=.07/len;
      panel(a,b,.5-half-frame,.5-half,.05,2.18,shade("#e2d5be",ambient));panel(a,b,.5+half,.5+half+frame,.05,2.18,shade("#e2d5be",ambient));panel(a,b,.5-half-frame,.5+half+frame,2.08,2.18,shade("#e2d5be",ambient));
      panel(a,b,.5+.33/len,.5+.42/len,.95,1.03,"#c3b58e");
-     const t=.5+.85/len,n=P(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,1.65);ctx.fillStyle=shade("#3a4649",ambient);ctx.font=Math.max(5,Math.min(12,camera.scaleAt(cx,cy)*.22))+"px system-ui";ctx.fillText(String(houseNumber??(2+Math.abs(Math.round(cx+cy))%90)),...n);
-    }
-    paintPanels();
+     }
+     paintPanels();
+     if(houseNumber&&detail&&i===frontFace){
+      const len=Math.hypot(b[0]-a[0],b[1]-a[1]),t=Math.min(.86,.5+.95/len),n=P(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,Math.min(1.65,H*.7));
+      ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="bold "+Math.max(6,Math.min(13,camera.scaleAt(cx,cy)*.28))+"px system-ui";const width=ctx.measureText(houseNumber).width;ctx.fillStyle="#f4f0df";ctx.fillRect(n[0]-width/2-2,n[1]-6,width+4,12);ctx.fillStyle="#26343b";ctx.fillText(houseNumber,...n);ctx.restore();
+     }
    }
    polygon(top,shade(roof,ambient));
    if(shape==="gable"){
@@ -2297,10 +2300,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const b=home.building,nearHome=Math.hypot(home.target.x-pose.x,home.target.y-pose.y)<85;
    for(const seg of home.segments){
     if(!visible((seg.A.x+seg.B.x)/2,(seg.A.y+seg.B.y)/2,seg.len/2+4))continue;
-    polygon(camera.groundPolygon(E.homeAccessMesh(home,seg,.15)),"#c8c4b7");polygon(camera.groundPolygon(E.homeAccessMesh(home,seg)),home.number%3?"#b4b2a6":"#a6a79c");
+    const border=E.homeAccessMesh(home,seg,.15),surface=E.homeAccessMesh(home,seg);if(border.length>=3)polygon(camera.groundPolygon(border),"#c8c4b7");if(surface.length>=3)polygon(camera.groundPolygon(surface),home.number%3?"#b4b2a6":"#a6a79c");
     if(nearHome&&zoom>=driveScales.length-2){
      const lo=E.projection(seg,pose.x,pose.y).u;
-     for(let u=Math.ceil(Math.max(0,lo-30)/.7)*.7;u<Math.min(seg.len,lo+45);u+=.7){const half=E.homeAccessWidth(home,seg,u)/2,p=E.lane(seg,1,u,-half),q=E.lane(seg,1,u,half);polygon(E.groundRibbon(camera,p.x,p.y,q.x,q.y,.018),shade("#91988d",ambient));}
+     for(let u=Math.ceil(Math.max(0,lo-30)/.7)*.7;u<Math.min(seg.len,lo+45);u+=.7){const half=E.homeAccessWidth(home,seg,u)/2,p=E.lane(seg,1,u,-half),q=E.lane(seg,1,u,half),road=E.roads[home.road];if(seg===home.segments[0]&&[p,q].some(v=>E.projection(road,v.x,v.y).dist<road.width/2+.02))continue;polygon(E.groundRibbon(camera,p.x,p.y,q.x,q.y,.018),shade("#91988d",ambient));}
     }
    }
    const end=home.target,face=b.frontFace,door=face===0?{x:b.x+b.w/2,y:b.y}:face===1?{x:b.x+b.w,y:b.y+b.h/2}:face===2?{x:b.x+b.w/2,y:b.y+b.h}:{x:b.x,y:b.y+b.h/2};
@@ -2311,7 +2314,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     if(E.propertySegmentClear(a,b,null,.5)&&!E.locate(a.x,a.y,0,.5)&&!E.locate(b.x,b.y,0,.5)&&visible(a.x,a.y,4)){const paint=()=>{solid(a.x-.15,a.y-.15,.30,.30,1.1,"#b7ae98");solid(b.x-.12,b.y-.12,.24,.24,.95,"#a6a48f");for(const z of [.3,.75])polygon([P(a.x,a.y,z),P(b.x,b.y,z),P(b.x,b.y,z+.08),P(a.x,a.y,z+.08)],"#6e7766");};if(oblique)add(a.x,a.y,paint);else paint();}
    }
    if(!E.locate(post.x,post.y,0,.5)&&visible(post.x,post.y,3)){
-    const paint=()=>{solid(post.x-.10,post.y-.10,.20,.20,1.15,"#6f786c");solid(post.x-.23,post.y-.16,.46,.32,1.22,"#626b65",.92);const n=P(post.x,post.y,1.3);ctx.fillStyle="#f6edce";ctx.font=Math.max(6,Math.min(13,camera.scaleAt(post.x,post.y)*.28))+"px system-ui";ctx.textAlign="center";ctx.fillText(String(home.number),...n);};
+    const paint=()=>{solid(post.x-.10,post.y-.10,.20,.20,1.15,"#6f786c");solid(post.x-.23,post.y-.16,.46,.32,1.22,"#626b65",.92);const n=P(post.x,post.y,1.3);ctx.fillStyle="#f6edce";ctx.font=Math.max(6,Math.min(13,camera.scaleAt(post.x,post.y)*.28))+"px system-ui";ctx.textAlign="center";ctx.fillText(String(home.address),...n);};
     if(oblique)add(post.x,post.y,paint);else paint();
    }
    // Low beds flank the stopping area; no shrub, bin or parked car in its centre.
