@@ -1,0 +1,35 @@
+name: TRENERKI authored vehicle laboratory
+on:
+  push:
+    branches: [driving-authored-vehicles]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browser QA only
+        run: |
+          npm install --prefix /tmp/authored-qa --no-audit --no-fund playwright@1.56.1
+          ln -s /tmp/authored-qa/node_modules node_modules
+          node node_modules/playwright/cli.js install --with-deps chromium
+      - name: Verify own model geometry and driving calibration
+        run: node scripts/test-driving-authored-vehicles.mjs --geometry-only
+      - name: Inspect native WebGL model in garage, main camera and both mirrors
+        run: |
+          python3 -m http.server 8787 --directory public >/tmp/authored-qa-server.log 2>&1 &
+          node scripts/test-driving-authored-vehicles.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: authored-vehicle-visual-evidence
+          path: |
+            /tmp/driving-authored-qa/
+            /tmp/authored-qa-server.log
+          if-no-files-found: warn

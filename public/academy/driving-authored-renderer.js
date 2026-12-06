@@ -1,0 +1,135 @@
+/* TRENERKI native WebGL2 vehicle renderer. Shared projection for gameplay, garage and mirrors.
+   This prototype has no third-party runtime code or remote asset URLs. */
+(function(root){"use strict";
+const Mesh=root.DrivingAuthoredMesh;if(!Mesh)return;
+const status={state:"idle",draws:{main:0,garage:0,mirror:0},fallbacks:0,error:null};
+let gl,canvas,program,uniform={},buffers=new Map(),lost=false;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rgb=h=>{const n=parseInt(h.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];};
+const vert=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPosition;
+layout(location=1) in vec3 aNormal;
+layout(location=2) in float aMaterial;
+uniform mat4 uClip;
+uniform vec3 uCenter;
+uniform vec3 uScale;
+uniform vec2 uAngles;
+out vec3 vNormal;
+out vec3 vPosition;
+flat out int vMaterial;
+void main(){
+ float c=cos(uAngles.y),s=sin(uAngles.y);
+ mat3 roll=mat3(c,0.,-s,0.,1.,0.,s,0.,c);
+ c=cos(uAngles.x);s=sin(uAngles.x);
+ mat3 steer=mat3(c,s,0.,-s,c,0.,0.,0.,1.);
+ mat3 rot=steer*roll;
+ vec3 p=(rot*aPosition+uCenter)*uScale;
+ vPosition=p;vNormal=normalize((rot*aNormal)/uScale);vMaterial=int(aMaterial+.5);
+ gl_Position=uClip*vec4(p,1.);
+}`;
+const frag=`#version 300 es
+precision highp float;
+in vec3 vNormal;
+in vec3 vPosition;
+flat in int vMaterial;
+uniform vec3 uColor[14];
+uniform float uGloss[14];
+uniform vec3 uView;
+uniform vec3 uLight;
+uniform float uAmbient;
+uniform float uBrake;
+uniform float uLights;
+out vec4 outColor;
+void main(){
+ vec3 n=normalize(vNormal),v=normalize(uView-vPosition);
+ vec3 light=normalize(uLight),halfway=normalize(light+v);
+ vec3 base=uColor[vMaterial];
+ float diffuse=max(dot(n,light),0.);
+ float soft=max(dot(n,normalize(vec3(-.4,-.7,.8))),0.);
+ float gloss=uGloss[vMaterial],shine=pow(max(dot(n,halfway),0.),mix(7.,58.,gloss));
+ float sky=.24+.30*max(n.z,0.)+.43*diffuse+.12*soft;
+ vec3 color=base*sky*(.42+.58*uAmbient)+vec3(.92,.96,1.)*shine*gloss*.30*uAmbient;
+ if(vMaterial==4){float fresnel=pow(1.-max(dot(v,n),0.),3.);color=mix(color,vec3(.56,.69,.77)*uAmbient,.23+fresnel*.32);}
+ if(vMaterial==7&&uBrake>.5)color=max(color,vec3(.98,.10,.055));
+ if(vMaterial==6&&uLights>.5)color=max(color,vec3(.95,.91,.77));
+ outColor=vec4(clamp(color,0.,1.),1.);
+}`;
+function setup(){
+ if(gl||lost)return !!gl&&!lost;
+ try{
+  canvas=document.createElement("canvas");canvas.width=320;canvas.height=320;
+  gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true,depth:true,preserveDrawingBuffer:true});
+  if(!gl)throw Error("WebGL2 unavailable");
+  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;status.state="lost";});
+  canvas.addEventListener("webglcontextrestored",()=>{gl=null;lost=false;buffers.clear();status.state="idle";});
+  const shader=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
+  program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  for(const name of ["uClip","uCenter","uScale","uAngles","uColor[0]","uGloss[0]","uView","uLight","uAmbient","uBrake","uLights"])uniform[name]=gl.getUniformLocation(program,name);
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(0,0,0,0);
+  status.state="ready";return true;
+ }catch(e){status.error=String(e);status.state="failed";lost=true;return false;}
+}
+function get(id,lod){
+ const key=id+":"+lod;if(buffers.has(key))return buffers.get(key);
+ const model=Mesh.models[id].build(lod),parts=model.parts.map(part=>{
+  const buffer=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,part.vertices,gl.STATIC_DRAW);
+  for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,1,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,28,offset);}
+  return {vao,buffer,count:part.vertices.length/7,center:part.center,wheel:part.wheel};
+ });gl.bindVertexArray(null);const entry={model,parts};buffers.set(key,entry);return entry;
+}
+// Exact projective mapping sampled from the simulator camera in world units.
+// Orthographic garage and reflected mirror use the same model, with depth testing.
+function projection(env,x,y,a,L,W,H){
+ const ca=Math.cos(a),sa=Math.sin(a),world=q=>[x+q[0]*ca-q[1]*sa,y+q[0]*sa+q[1]*ca,q[2]],p=q=>env.P(...world(q));
+ const ortho=!!env.preview,depth=q=>ortho?1:env.camera.viewDepth?env.camera.viewDepth(...world(q)):1/Math.max(.0001,env.camera.scaleAt(...world(q)));
+ const corners=[];for(const u of [-L/2,L/2])for(const v of [-W/2,W/2])for(const z of [0,H])corners.push([u,v,z]);
+ const ps=corners.map(p),ds=corners.map(depth),viewWidth=env.camera.width||env.ctx.canvas.width,viewHeight=env.camera.height||env.ctx.canvas.height;
+ if(ds.some(d=>!Number.isFinite(d)))return null;
+ const near=ortho?0:env.camera.viewDepth?(env.camera.near||.35):.0001;
+ if(!ortho&&Math.max(...ds)<=near)return null;
+ const fullyVisible=ps.every(q=>q&&q.every(Number.isFinite))&&Math.min(...ds)>near*1.01;
+ let x0=0,y0=0,w=viewWidth,h=viewHeight;
+ if(fullyVisible){
+  x0=Math.floor(Math.min(...ps.map(q=>q[0])))-3;y0=Math.floor(Math.min(...ps.map(q=>q[1])))-3;
+  w=Math.ceil(Math.max(...ps.map(q=>q[0])))-x0+3;h=Math.ceil(Math.max(...ps.map(q=>q[1])))-y0+3;
+ }
+ if(w<8||h<5||x0>=viewWidth||y0>=viewHeight||x0+w<0||y0+h<0)return null;
+ // Limit offscreen work; clipping occurs in homogeneous coordinates.
+ if(w>viewWidth*2||h>viewHeight*2){x0=0;y0=0;w=viewWidth;h=viewHeight;}
+ const yaw=env.yaw||0,tilt=env.camera.tilt??.35,od=q=>q[0]*Math.cos(yaw-a)+q[1]*Math.sin(yaw-a)-q[2]*tilt;
+ const min=ortho?Math.min(...corners.map(od))-.2:near,max=ortho?Math.max(...corners.map(od))+.2:Math.max(near+.1,Math.max(...ds)*1.25);
+ const clip=q=>{const xy=p(q),d=depth(q);if(!xy||!xy.every(Number.isFinite)||!Number.isFinite(d))throw Error("Camera sample outside frustum");
+  return [(2*(xy[0]-x0)/w-1)*d,(1-2*(xy[1]-y0)/h)*d,ortho?2*(od(q)-min)/(max-min)-1:((max+min)*d-2*max*min)/(max-min),d];};
+ let o,axes;try{o=clip([0,0,0]);axes=[[.04,0,0],[0,.04,0],[0,0,.04]].map(clip);}catch{return null;}
+ const m=new Float32Array(16);for(let row=0;row<4;row++){for(let col=0;col<3;col++)m[col*4+row]=(axes[col][row]-o[row])/.04;m[12+row]=o[row];}
+ return {matrix:m,x:x0,y:y0,w,h};
+}
+function draw(env,x,y,a,m,L,W,H,color,player,actor){
+ if(!m?.id||!Mesh.models[m.id]||!env.oblique||!env.ctx?.drawImage||actor?.damage?.severity>.35||(player&&env.g?.damage?.severity>.35))return false;
+ if(!setup())return false;
+ try{
+  const q=projection(env,x,y,a,L,W,H);if(!q){status.fallbacks++;return false;}
+  const resolution=Math.min(env.mirror?128:384,Math.max(64,Math.ceil(Math.max(q.w,q.h)*1.5)));
+  const width=Math.max(8,Math.round(resolution*q.w/Math.max(q.w,q.h))),height=Math.max(8,Math.round(resolution*q.h/Math.max(q.w,q.h)));
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+  gl.viewport(0,0,width,height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
+  const {model,parts}=get(m.id,Math.max(q.w,q.h)>100&&!env.mirror?"high":"low"),S=model.spec;
+  const colors=Mesh.materials.flatMap(([key,hex])=>rgb(key==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex));
+  gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],colors);gl.uniform1fv(uniform["uGloss[0]"],Mesh.materials.map(v=>v[2]));
+  const eye=env.camera.eye||{},vx=(eye.x??(x-12*Math.cos(env.yaw||0)))-x,vy=(eye.y??(y-12*Math.sin(env.yaw||0)))-y,ca=Math.cos(a),sa=Math.sin(a);
+  gl.uniform3fv(uniform.uView,[vx*ca+vy*sa,-vx*sa+vy*ca,eye.z||6]);
+  gl.uniform3fv(uniform.uLight,[.7,-.5,.9]);gl.uniform1f(uniform.uAmbient,clamp(env.ambient??1,.1,1));
+  gl.uniform1f(uniform.uBrake,player?!!env.g?.braking:!!actor?.braking);gl.uniform1f(uniform.uLights,env.sunlight?.level<.65||env.weather?.rain>.05?1:0);
+  const steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),limits=Mesh.steeringFor(S);
+  const roll=player?(env.g?.dist||0)/S.tireRadius:(env.visualT||0)*(actor?.v||0)/S.tireRadius;
+  for(const part of parts){
+   const delta=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?limits.innerAngle:limits.outerAngle):0;
+   gl.uniform3fv(uniform.uCenter,part.center);gl.uniform2fv(uniform.uAngles,[delta,part.wheel?-roll:0]);gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.count);
+  }
+  gl.bindVertexArray(null);
+  env.ctx.drawImage(canvas,q.x,q.y,q.w,q.h);status.draws[env.preview?"garage":env.mirror?"mirror":"main"]++;return true;
+ }catch(e){status.error=String(e);status.fallbacks++;return false;}
+}
+root.DrivingAuthoredRenderer={status,draw,projection};
+})(globalThis);
