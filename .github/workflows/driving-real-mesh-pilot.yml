@@ -1,0 +1,41 @@
+name: Driving real mesh pilot
+on:
+  push:
+    branches: [driving-real-mesh-pilot]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download and validate licensed GLB
+        run: node scripts/prepare-driving-real-model-pilot.mjs
+      - name: Install isolated rendering tools
+        run: |
+          npm install --prefix /tmp/driving-real-deps --no-audit --no-fund three@0.180.0 playwright@1.56.1
+          mkdir -p public/academy/assets/driving-models/three node_modules
+          cp -R /tmp/driving-real-deps/node_modules/three/build public/academy/assets/driving-models/three/
+          mkdir -p public/academy/assets/driving-models/three/examples
+          cp -R /tmp/driving-real-deps/node_modules/three/examples/jsm public/academy/assets/driving-models/three/examples/
+          ln -s /tmp/driving-real-deps/node_modules/playwright node_modules/playwright
+          ln -s /tmp/driving-real-deps/node_modules/playwright-core node_modules/playwright-core
+          /tmp/driving-real-deps/node_modules/.bin/playwright install --with-deps chromium
+      - name: Test imported model in game
+        run: |
+          python3 -m http.server 8787 --directory public >/tmp/driving-real-http.log 2>&1 &
+          node scripts/test-driving-real-model-pilot.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-model-visual-evidence
+          path: |
+            /tmp/driving-real-pilot/
+            public/academy/assets/driving-models/manifest.json
+            /tmp/driving-real-http.log
+          if-no-files-found: warn
