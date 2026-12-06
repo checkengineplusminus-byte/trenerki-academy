@@ -54,8 +54,33 @@ try{
    return {size:E.signFacePixels(s,cam),back:E.signFacePixels(s,cam,false),hud:parseFloat(getComputedStyle(document.querySelector('#sign-ahead')).fontSize)};
   });
   assert.ok(signs.size>=19.3&&signs.size<=36&&signs.back<signs.size&&signs.hud>=12,JSON.stringify(signs));
+  // Live minimap is visible and opens the current position; closing is a labelled button.
+  const minimap=f.locator('#driving-minimap');
+  await minimap.waitFor({state:'visible'});
+  assert.equal(await minimap.getAttribute('data-scale-meters'),'200');
+  assert.ok(Number.isFinite(Number(await minimap.getAttribute('data-x'))));
+  // Keep the existing regional-map zoom test independent of local minimap zoom.
+  if(width===852){
+   await minimap.click();await f.locator('#overview').waitFor({state:'visible'});
+   assert.match(await f.locator('#map-close').textContent(),/WRÓĆ DO JAZDY/);
+   assert.ok((await f.locator('#map-close').boundingBox()).height>=40);
+   await f.locator('#map-close').click();await minimap.waitFor({state:'visible'});
+  }
   // Real mobile iframe pinch and drag (not a synthetic coordinate-only test).
   if(width===390&&height===700){
+   const drive=f.locator('#map'),db=await drive.boundingBox(),dc=await context.newCDPSession(page);
+   const dTouch=(type,touchPoints)=>dc.send('Input.dispatchTouchEvent',{type,touchPoints});
+   const px=db.x+db.width/2,py=db.y+db.height*.48;
+   const before=Number((await f.locator('#zoom').getAttribute('data-level')).split('/')[0]);
+   await dTouch('touchStart',[{x:px-30,y:py,id:71},{x:px+30,y:py,id:72}]);
+   await dTouch('touchMove',[{x:px-70,y:py,id:71},{x:px+70,y:py,id:72}]);
+   await dTouch('touchEnd',[]);
+   const enlarged=Number((await f.locator('#zoom').getAttribute('data-level')).split('/')[0]);
+   assert.ok(enlarged>before,'driving view spreads to zoom in');
+   await dTouch('touchStart',[{x:px-70,y:py,id:73},{x:px+70,y:py,id:74}]);
+   await dTouch('touchMove',[{x:px-30,y:py,id:73},{x:px+30,y:py,id:74}]);
+   await dTouch('touchEnd',[]);
+   assert.equal(Number((await f.locator('#zoom').getAttribute('data-level')).split('/')[0]),before,'driving view pinch restores zoom');
    await f.locator('#map-toggle').click();
    const map=f.locator('#overview-canvas'),box=await map.boundingBox(),cdp=await context.newCDPSession(page);
    const touches=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
