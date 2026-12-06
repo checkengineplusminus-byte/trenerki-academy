@@ -30,7 +30,7 @@ function build126p(detail="high"){
  // Use these as silhouette guidance, not measured ST factory coordinates.
  const shape=[[-1.491,.585,.715],[-1.45,.625,.741],[-1.37,.654,.792],[-1.31,.667,.834],[-1.13,.682,.891],[-.94,.6885,.912],[-.73,.686,.919],[-.32,.685,.920],[.10,.684,.918],[.55,.682,.911],[.68,.674,.890],[.93,.668,.857],[1.15,.662,.823],[1.38,.639,.780],[1.47,.613,.753],[1.493,.585,.735]];
  const sample=(x,col)=>{let i=1;while(i<shape.length-1&&x>shape[i][0])i++;const a=shape[i-1],b=shape[i];return mix(a[col],b[col],clamp((x-a[0])/(b[0]-a[0]),0,1));};
- const cabin=[[-1.13,.563,.891,-.825,.451,1.285],[-.82,.624,.916,-.69,.488,1.310],[-.32,.641,.920,-.32,.505,1.317],[.12,.639,.917,.12,.498,1.315],[.68,.604,.890,.35,.464,1.290]];
+ const cabin=[[-1.13,.563,.891,-.825,.451,1.270],[-.91,.610,.908,-.75,.477,1.298],[-.82,.624,.916,-.69,.488,1.310],[-.32,.641,.920,-.32,.505,1.317],[.12,.639,.917,.12,.498,1.315],[.68,.604,.890,.35,.464,1.282]];
  const belt=(x,side)=>{let i=1;while(i<cabin.length-1&&x>cabin[i][0])i++;const a=cabin[i-1],b=cabin[i],q=clamp((x-a[0])/(b[0]-a[0]),0,1);return [x,side*mix(a[1],b[1],q),mix(a[2],b[2],q)];};
  const sill=.230,bottom=x=>{let z=sill;for(const a of [front,rear]){const d=Math.abs(x-a);if(d<arch)z=Math.max(z,R+Math.sqrt(Math.max(0,arch*arch-d*d)));}return Math.min(sample(x,2)-.075,z);};
  const xs=new Set([...shape.map(p=>p[0]),...cabin.map(p=>p[0])]),n=detail==="high"?16:8;
@@ -49,7 +49,7 @@ function build126p(detail="high"){
  const base=(r,s)=>[r[0],s*r[1],r[2]],roof=(r,s)=>[r[3],s*r[4],r[5]];
  // Open window frames with rounded contours, no opaque surface behind glass.
  const aperture=(p,n,split=[])=>{
-  const outer=[.045,.955,.085,.93,.065],trim=[.060,.940,.112,.905,.058],inner=[.074,.926,.138,.878,.052];
+  const outer=[.045,.955,.085,.93,.093],trim=[.057,.943,.106,.909,.083],inner=[.072,.928,.127,.888,.071];
   const us=new Set([0,1,...split]);for(const q of [outer,trim,inner])for(let j=0;j<=16;j++)us.add(mix(q[0],q[1],j/16));
   const cuts=[...us].sort((a,b)=>a-b);
   const limits=(q,u)=>{const k=clamp(Math.min(u-q[0],q[1]-u)/q[4],0,1),d=q[4]*(1-Math.sqrt(Math.max(0,1-(1-k)**2)));return [q[2]+d,q[3]-d];};
@@ -66,10 +66,10 @@ function build126p(detail="high"){
  };
  for(const side of [-1,1]){
   const n=unit([0,side,.2]);
-  for(const first of [0,2])aperture((u,v,o)=>{const t=clamp(u*2,0,2),i=Math.min(1,Math.floor(t)),a=cabin[first+i],b=cabin[first+i+1],q=t-i;return lerp(lerp(base(a,side),base(b,side),q),lerp(roof(a,side),roof(b,side),q),v).map((x,j)=>x+n[j]*o);},n,[.5]);
+  const sideCabin=[cabin[0],cabin[2],cabin[3],cabin[4],cabin[5]];for(const first of [0,2])aperture((u,v,o)=>{const t=clamp(u*2,0,2),i=Math.min(1,Math.floor(t)),a=sideCabin[first+i],b=sideCabin[first+i+1],q=t-i;return lerp(lerp(base(a,side),base(b,side),q),lerp(roof(a,side),roof(b,side),q),v).map((x,j)=>x+n[j]*o);},n,[.5]);
  }
  for(const [r,sign] of [[cabin[0],-1],[cabin.at(-1),1]]){
-  const n=unit([sign,0,.85]),p=(u,v,o=0)=>lerp(lerp(base(r,-1),base(r,1),u),lerp(roof(r,-1),roof(r,1),u),v).map((x,j)=>x+n[j]*o);
+  const n=unit([sign,0,.85]),p=(u,v,o=0)=>{const q=lerp(lerp(base(r,-1),base(r,1),u),lerp(roof(r,-1),roof(r,1),u),v),bend=.026*Math.sin(Math.PI*u)*Math.sin(Math.PI*v);return q.map((x,j)=>x+n[j]*(o+bend));};
   aperture(p,n);
   if(sign===1)for(const y of [.25,.66]){B.strip(p(y,.12,.014),p(y+.18,.23,.014),.013,M.seal,n);B.strip(p(y+.08,.22,.014),p(y+.31,.26,.014),.014,M.seal,n);}
  }
@@ -94,7 +94,7 @@ function build126p(detail="high"){
  B.box(-.03,.015,-.019,.019,.31,.59,M.chrome);B.box(-.05,.04,-.04,.04,.57,.62,M.seal);
  for(let i=0;i<cabin.length-1;i++)for(const side of [-1,1]){
   const a=roof(cabin[i],side),b=roof(cabin[i+1],side);
-  const crown=(r,t)=>[r[0],r[1]*t,Math.min(S.height,r[2]+.018*(1-t*t))];
+  const crown=(r,t)=>[r[0],r[1]*t,Math.min(S.height,r[2]+.018*Math.cos(t*Math.PI/2))];
   for(let j=0;j<5;j++){const t=j/5,u=(j+1)/5;B.quad(crown(a,u),crown(b,u),crown(b,t),crown(a,t),M.paint,[0,side*t*.20,1]);}
  }
  const vertical=(x,y0,y1,z0,z1,m,sign)=>B.quad([x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1],m,[sign,0,0]);
@@ -131,7 +131,15 @@ function build126p(detail="high"){
     B.box(x-.005,x+.006,y-.077,y+.077,.417,.474,M.seal);
     vertical(x+.009,y-.069,y+.069,.424,.467,M.amber,1);
    }
-   else{vertical(x-.003,y-.055,y+.055,.416,.635,M.seal,-1);vertical(x-.007,y-.047,y+.047,.429,.529,M.red,-1);vertical(x-.007,y-.047,y+.047,.535,.624,M.amber,-1);}
+   else{
+    // Rounded moulded rear lamp cluster: separate housing, bevels, lens colours.
+    const lamp=(xx,half,lo,hi,r,m)=>{const pts=[];for(const [cy,cz,start] of [[y+half-r,hi-r,0],[y-half+r,hi-r,90],[y-half+r,lo+r,180],[y+half-r,lo+r,270]])for(let j=0;j<=4;j++){const t=(start+j*22.5)*Math.PI/180;pts.push([xx,cy+r*Math.cos(t),cz+r*Math.sin(t)]);}B.plate(pts,m,[-1,0,0]);return pts;};
+    const outer=lamp(x-.003,.060,.426,.668,.012,M.seal),inner=lamp(x-.016,.052,.433,.661,.010,M.red);
+    for(let k=0;k<outer.length;k++)B.quad(outer[k],outer[(k+1)%outer.length],inner[(k+1)%inner.length],inner[k],M.seal,[-1,0,0]);
+    lamp(x-.019,.047,.443,.538,.008,M.red);lamp(x-.019,.047,.544,.652,.008,M.amber);
+    for(let k=0;k<6;k++)vertical(x-.020,y-.040,y+.040,.448+k*.014,.450+k*.014,M.red,-1);
+    for(let k=0;k<6;k++)vertical(x-.020,y-.040,y+.040,.550+k*.016,.552+k*.016,M.amber,-1);
+   }
   }
   const z=sign===1?.276:.452;vertical(x+sign*.009,-.20,.20,z,z+.087,M.seal,sign);
   // Temporary reference registration for the geometry review; fleet-specific
@@ -152,8 +160,7 @@ function build126p(detail="high"){
  const xr=-1.503;
  for(const side of [-1,1]){
   const y=side*.543;
-  for(let k=0;k<5;k++)vertical(xr-.003,y-.044,y+.044,.438+k*.017,.441+k*.017,M.red,-1);
-  for(let k=0;k<4;k++)vertical(xr-.004,y-.044,y+.044,.542+k*.018,.545+k*.018,M.amber,-1);
+  // Lens fluting is built into the bevelled rear lamp clusters above.
   B.box(-1.520,-1.490,side*.49-.022,side*.49+.022,.305,.410,M.chrome);
  }
  for(const side of [-1,1])B.strip([-1.452,side*.466,.410],[-1.452,side*.466,.662],.008,M.seal,[-1,0,0]);
@@ -171,6 +178,17 @@ function build126p(detail="high"){
   const r=section(x,Math.sign(y)||1);for(let k=5;k<r.length-1;k++){const a=r[k],b=r[k+1],ay=Math.abs(a[1]),by=Math.abs(b[1]),v=Math.abs(y);if(v<=ay&&v>=by)return [x,y,mix(a[2],b[2],(ay-v)/(ay-by))+offset];}
   return [x,y,sample(x,2)+offset];
  };
+ // Rear engine cover shut line follows the real curved skin across its width.
+ for(const side of [-1,1]){
+  for(let k=0;k<15;k++){
+   const u=-1.475+k*.023,v=u+.023;
+   B.strip(deck(u,side*.47,.006),deck(v,side*.47,.006),.007,M.seal,[-.45,0,1]);
+  }
+  for(let k=0;k<14;k++){
+   const y=side*k*.47/14,v=side*(k+1)*.47/14;
+   B.strip(deck(-1.130,y,.006),deck(-1.130,v,.006),.008,M.seal,[-.45,0,1]);
+  }
+ }
  for(const side of [-1,1]){
   // Follow the sloped engine lid rather than floating or disappearing inside it.
   for(let j=0;j<13;j++){const y=side*.285+(j-6)*.015;
@@ -257,7 +275,7 @@ function buildClassic(S,detail){
  const B=builder("body"),polo=S.id==="polonez",L=S.length/2,W=S.width/2,H=S.height,R=S.tireRadius,front=L-S.frontOverhang,rear=front-S.wheelbase,arch=R+.045;
  // Distinct silhouettes: 125p has separate horizontal boot and more upright C pillar;
  // the MR78 has a lower wedge bonnet and a long slanted tailgate.
- const shape=polo?[[-L+.06,.728,.772],[-2.02,.790,.835],[-1.83,.815,.860],[-1.55,W,.867],[-1.23,W,.859],[-.86,.822,.846],[0,.821,.833],[.75,.821,.817],[1.34,.820,.780],[1.78,.805,.704],[L-.12,.765,.667],[L-.06,.725,.643]]:
+ const shape=polo?[[-L+.06,.700,.772],[-L+.095,.756,.806],[-2.02,.790,.835],[-1.83,.815,.860],[-1.55,W,.867],[-1.23,W,.859],[-.86,.822,.846],[0,.821,.833],[.75,.821,.817],[1.34,.820,.780],[1.78,.805,.704],[L-.12,.765,.667],[L-.06,.702,.643]]:
  [[-L+.055,.730,.910],[-2.00,.793,.937],[-1.80,.811,.950],[-1.18,W,.966],[-.90,W,.970],[0,.810,.968],[.82,.809,.960],[1.40,W,.944],[1.78,.804,.914],[L-.12,.780,.892],[L-.055,.733,.865]];
  const sample=(x,col)=>{let i=1;while(i<shape.length-1&&x>shape[i][0])i++;const a=shape[i-1],b=shape[i];return mix(a[col],b[col],clamp((x-a[0])/(b[0]-a[0]),0,1));};
  const sill=polo?.205:.309,bottom=x=>{let z=sill;for(const a of [front,rear]){let d=Math.abs(x-a);if(d<arch)z=Math.max(z,R+Math.sqrt(Math.max(0,arch*arch-d*d)));}return Math.min(sample(x,2)-.07,z);};
@@ -298,8 +316,8 @@ function buildClassic(S,detail){
   if(end===1||polo)for(const u of end===1?[.27,.63]:[.42])B.strip(P.p(u,.12).map((x,i)=>x+normal[i]*.016),P.p(u+.23,.22).map((x,i)=>x+normal[i]*.016),.014,M.seal,normal);
  }
  for(let i=0;i<cabin.length-1;i++)for(const side of [-1,1]){
-  const a=roof(cabin[i],side),b=roof(cabin[i+1],side);
-  B.quad(a,b,[b[0],0,Math.min(H,b[2]+.008)],[a[0],0,Math.min(H,a[2]+.008)],M.paint,[0,side*.20,1]);
+  const a=roof(cabin[i],side),b=roof(cabin[i+1],side),crown=(p,t)=>[p[0],p[1]*t,Math.min(H,p[2]+.008*Math.cos(t*Math.PI/2))];
+  for(let j=0;j<8;j++){const t=j/8,u=(j+1)/8;B.quad(crown(a,t),crown(b,t),crown(b,u),crown(a,u),M.paint,[0,side*.20*t,1]);}
  }
  const plate=(x,y0,y1,z0,z1,m,end)=>B.quad([x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1],m,[end,0,0]);
  const disc=(x,y,z,r,m,end)=>B.plate(Array.from({length:detail==="high"?32:16},(_,i)=>[x,y+r*Math.cos(i*2*Math.PI/(detail==="high"?32:16)),z+r*Math.sin(i*2*Math.PI/(detail==="high"?32:16))]),m,[end,0,0]);
@@ -319,6 +337,10 @@ function buildClassic(S,detail){
   plate(xr-.006,rearY-.156,rearY+.156,rz-h/2,rz-.006,M.red,-1);
   plate(xr-.007,rearY-.156,rearY+.156,rz+.002,rz+h/2,M.amber,-1);
   const inner=rearY-side*.109;plate(xr-.010,inner-.039,inner+.039,rz+.003,rz+h/2,M.lamp,-1);
+  // Thin horizontal lens fluting and distinct light chambers.
+  for(let k=0;k<6;k++)plate(xr-.010,rearY-.145,rearY+.145,rz-h/2+.010+k*(h*.43/6),rz-h/2+.012+k*(h*.43/6),M.red,-1);
+  for(let k=0;k<5;k++){const y=rearY-.142+k*.055;if(Math.abs(y-inner)>.042)plate(xr-.011,y,y+.003,rz+.01,rz+h/2-.005,M.seal,-1);}
+
  }
  for(const end of [-1,1]){
   const edge=end*L,inside=end*(L-(polo?.14:.105)),x0=Math.min(edge,inside),x1=Math.max(edge,inside);
