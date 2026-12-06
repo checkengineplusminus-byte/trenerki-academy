@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 
 // Publish an immutable HTML URL as well as the content-addressed engine.
 // A fixed iframe URL can otherwise retain an old HTML/engine pair in Safari.
-export function publishDrivingPage(academy,manifestPath){
+export function publishDrivingPage(academy,manifestPath,sourceHash){
  const world=join(academy,'driving-world.html');
  const html=readFileSync(world,'utf8');
  const refs=[...html.matchAll(/src="\.\/(driving-world-engine\.([a-f0-9]{12})\.js)"/g)];
@@ -18,7 +18,9 @@ export function publishDrivingPage(academy,manifestPath){
  const output=normalized.replace(marker,'<small id="release-version">Wersja: '+version+'</small>');
  writeFileSync(join(academy,filename),output);
  writeFileSync(world,output);
- const manifest={path:'/academy/'+filename,version};
- writeFileSync(manifestPath,JSON.stringify(manifest,null,2)+'\n');
+ const manifest={path:'/academy/'+filename,version,...(sourceHash?{sourceHash}:{})};
+ const manifestJSON=JSON.stringify(manifest,null,2)+'\n';
+ writeFileSync(manifestPath,manifestJSON);
+ writeFileSync(join(academy,'driving-release.json'),manifestJSON);
  return manifest;
 }
