@@ -3,9 +3,11 @@ import {createRequire} from 'node:module';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 const require=createRequire(import.meta.url);
 const Mesh=require('../public/academy/driving-authored-mesh.js');
-const S=Mesh.spec;
+const models=Object.values(Mesh.models);
+assert.equal(models.length,3);
+for(const entry of models){const S=entry.spec;
 for(const detail of ['high','low']){
- const model=Mesh.build126p(detail);assert.equal(model.parts.length,5);
+ const model=entry.build(detail);assert.equal(model.parts.length,5);
  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
  for(const part of model.parts){
   assert.equal(part.vertices.length,part.triangles*21);
@@ -22,32 +24,34 @@ for(const detail of ['high','low']){
   assert.ok(Math.abs(f.center[0]-r.center[0]-S.wheelbase)<1e-8);
   assert.ok(Math.abs(Math.abs(f.center[1])*2-S.frontTrack)<1e-8);assert.ok(Math.abs(Math.abs(r.center[1])*2-S.rearTrack)<1e-8);
  }
- console.log('PASS mesh',detail,model.triangles,'triangles',max.map((x,i)=>x-min[i]));
+ console.log('PASS mesh',S.id,detail,model.triangles,'triangles',max.map((x,i)=>x-min[i]));
+}
 }
 const engine=readFileSync(new URL('../public/academy/driving-world-engine.js',import.meta.url),'utf8');
 const E=new Function(engine+';return worldEngine({population:false})')();
-const v=E.R.vehicles.find(v=>v.model===S.id);
+for(const entry of models){const S=entry.spec,v=E.R.vehicles.find(v=>v.model===S.id);assert.ok(v);
 for(const k of ['length','width','height'])assert.equal(v[k],S[k]);
 for(const k of ['curbMassKg','payloadKg','wheelbase','frontTrack','rearTrack','turnCircleM','fuelCapacityL','consumptionL100km','powerKw','torqueNm','displacementCm3'])assert.equal(v.physical[k],S[k]);
 const from=engine.indexOf('function authoredAcceleration('),to=engine.indexOf('function steer(g,k',from);
 const dynamics=new Function(engine.slice(from,to)+';return {authoredAcceleration,authoredYaw};')();
 let speed=0,t=0;
 while(speed<100/3.6&&t<100){speed+=dynamics.authoredAcceleration(v,speed)*.025;t+=.025;}
-assert.ok(Math.abs(t-51)<2);assert.ok(Math.abs(dynamics.authoredAcceleration(v,105/3.6))<1e-8);
-assert.ok(Mesh.steeringFor().innerAngle>Mesh.steeringFor().outerAngle);
-console.log('PASS dynamics calibration',t,'s to 100 km/h');
+assert.ok(Math.abs(t-S.zeroTo100Seconds)<.15);assert.ok(Math.abs(dynamics.authoredAcceleration(v,S.topKmh/3.6))<1e-8);
+assert.ok(Mesh.steeringFor(S).innerAngle>Mesh.steeringFor(S).outerAngle);
+console.log('PASS dynamics calibration',S.id,t,'s to 100 km/h');
 const index=E.R.vehicles.findIndex(q=>q.model===S.id),state=E.fresh(index);
 assert.equal(state.fuel,S.fuelCapacityL);assert.equal(state.fuelCapacity,S.fuelCapacityL);assert.equal(state.consumption,S.consumptionL100km);
-E.F.advance(state,100000);assert.ok(Math.abs(state.fuel-13.9)<1e-8);
-assert.ok(E.F.refuel(state,true,true));assert.equal(state.fuel,21);assert.equal(state.gameLost,10);assert.equal(E.F.refuel(state,true,true),false);
-state.fuel=10.5;E.F.setVehicleFuel(state,E.vehicle(E.defaultVehicle));assert.equal(state.fuel,25);
-E.F.setVehicleFuel(state,v);assert.equal(state.fuel,10.5);
-const old={fuel:42};E.F.setVehicleFuel(old,v,50);assert.ok(Math.abs(old.fuel-17.64)<1e-8);
+E.F.advance(state,100000);assert.ok(Math.abs(state.fuel-(S.fuelCapacityL-S.consumptionL100km))<1e-8);
+assert.ok(E.F.refuel(state,true,true));assert.equal(state.fuel,S.fuelCapacityL);assert.equal(state.gameLost,10);assert.equal(E.F.refuel(state,true,true),false);
+state.fuel=S.fuelCapacityL/2;E.F.setVehicleFuel(state,E.vehicle(E.defaultVehicle));assert.equal(state.fuel,25);
+E.F.setVehicleFuel(state,v);assert.equal(state.fuel,S.fuelCapacityL/2);
+const old={fuel:42};E.F.setVehicleFuel(old,v,50);assert.ok(Math.abs(old.fuel-S.fuelCapacityL*.84)<1e-8);
 const wheels=E.combinationWheels({x:0,y:0,a:0},v);assert.equal(wheels.length,4);
 assert.ok(Math.abs(wheels[2].x-wheels[0].x-S.wheelbase)<1e-8);
 assert.ok(Math.abs(wheels[3].y-wheels[2].y-S.frontTrack)<1e-8);
 assert.ok(Math.abs(wheels[1].y-wheels[0].y-S.rearTrack)<1e-8);
-console.log('PASS individual 21 l tank, 7.1 l/100 km, refuel cost, switching, migration and wheel contact points');
+console.log('PASS individual fuel, refuel cost, switching, migration and wheel contact points',S.id,S.fuelCapacityL,S.consumptionL100km);
+}
 if(process.argv.includes('--geometry-only'))process.exit(0);
 const {chromium}=await import('playwright');
 mkdirSync('/tmp/driving-authored-qa',{recursive:true});
@@ -60,8 +64,9 @@ try{
   await page.route('**/academy/authored-qa',r=>r.fulfill({contentType:'text/html',body:html}));
   await page.goto('http://127.0.0.1:8787/academy/authored-qa');
   await page.waitForFunction(()=>!!window.DrivingAuthoredRenderer&&!!window.__authoredQA);
-  const result=await page.evaluate(()=>{
-   const R=DrivingAuthoredRenderer,Q=__authoredQA,E=Q.engine,S=DrivingAuthoredMesh.spec,profile=E.classicProfile(S.id);
+  for(const entry of models){const S=entry.spec;
+  const result=await page.evaluate(id=>{
+   const R=DrivingAuthoredRenderer,Q=__authoredQA,E=Q.engine,S=DrivingAuthoredMesh.models[id].spec,profile=E.classicProfile(S.id);
    const sheet=document.createElement('canvas');sheet.width=1500;sheet.height=540;
    const c=sheet.getContext('2d');c.fillStyle='#26343e';c.fillRect(0,0,1500,540);
    const failures=[],counts={garage:0,main:0,left:0,right:0},hashes=new Set();
@@ -75,7 +80,8 @@ try{
    }
    for(let k=0;k<5;k++){
     const a=[Math.PI,Math.PI*.75,Math.PI*.5,Math.PI*.25,0][k],x=k*300+5;
-    const garage=draw('garage',k,{tilt:.36,heading:a,width:290,height:180,eye:{x:-20*Math.cos(a),y:-20*Math.sin(a),z:8}},(x,y,z)=>[145+(-x*Math.sin(a)+y*Math.cos(a))*62,145-((x*Math.cos(a)+y*Math.sin(a))*.36+z)*62],0,0,0,290,180);
+    const scale=Math.min(62,240/(S.length+S.width*.5),125/(S.height+S.length*.2));
+    const garage=draw('garage',k,{tilt:.36,heading:a,width:290,height:180,eye:{x:-20*Math.cos(a),y:-20*Math.sin(a),z:8}},(x,y,z)=>[145+(-x*Math.sin(a)+y*Math.cos(a))*scale,145-((x*Math.cos(a)+y*Math.sin(a))*.36+z)*scale],0,0,0,290,180);
     const cam=Q.chase(0,0,0,290,180,4,{length:S.length,width:S.width,height:S.height},1,false);
     const main=draw('main',k,{...cam,heading:0},cam.project,0,0,a,290,180);
     c.fillStyle='#7d8d95';c.fillRect(x,22,290,180);c.drawImage(garage,x,22);
@@ -88,21 +94,23 @@ try{
     c.fillStyle='#ffffff';c.font='14px system-ui';c.fillText('View '+(k+1),x+2,16);
    }
    return {failures,counts,distinct:hashes.size,status:R.status,atlas:sheet.toDataURL('image/png').split(',')[1]};
-  });
-  writeFileSync('/tmp/driving-authored-qa/atlas-'+viewport.width+'.png',Buffer.from(result.atlas,'base64'));
-  console.log(JSON.stringify({viewport,failures:result.failures,counts:result.counts,distinct:result.distinct,status:result.status}));
+  },S.id);
+  writeFileSync('/tmp/driving-authored-qa/atlas-'+S.id+'-'+viewport.width+'.png',Buffer.from(result.atlas,'base64'));
+  console.log(JSON.stringify({id:S.id,viewport,failures:result.failures,counts:result.counts,distinct:result.distinct,status:result.status}));
   assert.deepEqual(result.failures,[]);assert.equal(result.distinct,5);
   for(const k of ['garage','main','left','right'])assert.equal(result.counts[k],5);
-  await page.locator('#road-quiz-0').click();
+  if(await page.locator('#road-quiz-0').isVisible())await page.locator('#road-quiz-0').click();
   const before=await page.evaluate(()=>DrivingAuthoredRenderer.status.draws.main);
-  await page.evaluate(()=>{const Q=__authoredQA,i=Q.engine.R.vehicles.findIndex(v=>v.model==='126p');Q.select(i);});
+  await page.evaluate(id=>{const Q=__authoredQA,i=Q.engine.R.vehicles.findIndex(v=>v.model===id);Q.select(i);},S.id);
   await page.waitForFunction(n=>DrivingAuthoredRenderer.status.draws.main>n+2,before);
   const fuel=await page.evaluate(()=>({fuel:__authoredQA.game().fuel,capacity:__authoredQA.game().fuelCapacity,rate:__authoredQA.game().consumption}));
-  assert.equal(fuel.fuel,21);assert.equal(fuel.capacity,21);assert.equal(fuel.rate,7.1);
-  await page.waitForFunction(()=>document.getElementById('fuel').textContent==='21,0 l');
-  await page.screenshot({path:'/tmp/driving-authored-qa/driving-'+viewport.width+'.png'});
+  assert.equal(fuel.fuel,S.fuelCapacityL);assert.equal(fuel.capacity,S.fuelCapacityL);assert.equal(fuel.rate,S.consumptionL100km);
+  await page.waitForFunction(cap=>document.getElementById('fuel').textContent===cap.toFixed(1).replace('.',',')+' l',S.fuelCapacityL);
+  await page.screenshot({path:'/tmp/driving-authored-qa/driving-'+S.id+'-'+viewport.width+'.png'});
   await page.locator('#garage-toggle').click();await page.locator('#garage-panel').waitFor({state:'visible'});
-  await page.screenshot({path:'/tmp/driving-authored-qa/garage-'+viewport.width+'.png'});
+  await page.screenshot({path:'/tmp/driving-authored-qa/garage-'+S.id+'-'+viewport.width+'.png'});
+  await page.locator('#garage-close').click();
+  }
   assert.deepEqual(errors,[]);await context.close();
  }
 }finally{await browser.close();}
