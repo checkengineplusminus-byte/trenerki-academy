@@ -292,7 +292,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261204-coastal-eight"></script>
+<script src="./driving-authored-mesh.js?v=20261206-126p"></script><script src="./driving-authored-renderer.js?v=20261206-126p"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261204-coastal-eight"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -962,6 +962,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     if(p.every(Boolean))polygon(p,"#2266a8");
     const q=at(0,0,z+.035);if(q){ctx.fillStyle="#fff";ctx.font="bold "+Math.max(5,Math.min(13,sc*.25))+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("L",q[0],q[1]);}
    };
+   if(globalThis.DrivingAuthoredRenderer?.draw(env,x,y,a,m,L,W,H,col,player,actor)){trainingBadge();return;}
    const slab=(outline,base,top,colour,sideColour)=>{if(oblique)for(let i=0;i<outline.length;i++){const j=(i+1)%outline.length,a=outline[i],b=outline[j],dx=b[0]-a[0],dy=b[1]-a[1],normal=(dy*c+dx*s)*-.45+(dy*s-dx*c)*-.7;face([[...a,base],[...b,base],[...b,top],[...a,top]],shade(sideColour,normal>0?1.09:.88));}face(outline.map(q=>[...q,top]),colour);};
    const wheelMesh=(u,v,r,tireHalf=.10)=>{const n=quality>0&&details?18:details?12:8;for(const side of [-1,1]){const rim=v+side*tireHalf,ring=Array.from({length:n},(_,i)=>{const t=i*Math.PI*2/n;return [u+r*Math.cos(t),rim,r+r*Math.sin(t)];});face(ring,"#202629");face(ring.map(([x,y,z])=>[u+(x-u)*.58,y+side*.003,r+(z-r)*.58]),"#a4aeb0");if(details){const spokes=m.price?7:5;for(let k=0;k<spokes;k++){const t=k*Math.PI*2/spokes;stroke([[u,rim+side*.006,r],[u+r*.49*Math.cos(t),rim+side*.006,r+r*.49*Math.sin(t)]],"#56636a",.035);}face(ring.map(([x,y,z])=>[u+(x-u)*.16,y+side*.009,r+(z-r)*.16]),"#c7d0d1");}}for(let i=0;i<n;i++){const t=i*Math.PI*2/n,q=(i+1)*Math.PI*2/n;face([[u+r*Math.cos(t),v-tireHalf,r+r*Math.sin(t)],[u+r*Math.cos(t),v+tireHalf,r+r*Math.sin(t)],[u+r*Math.cos(q),v+tireHalf,r+r*Math.sin(q)],[u+r*Math.cos(q),v-tireHalf,r+r*Math.sin(q)]],i%2?"#252c30":"#1b2226");}};
    const rectangle=(u0,u1,half)=>[[u0,-half],[u1,-half],[u1,half],[u0,half]];
@@ -1420,7 +1421,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const P=(x,y,z=0)=>[120+(-x*sn+y*cs)*scale,89-((x*cs+y*sn)*tilt+z)*scale];
   const shade=(color,k)=>{if(!/^#[0-9a-f]{6}$/i.test(color))return color;const n=parseInt(color.slice(1),16);return "#"+[n>>16&255,n>>8&255,n&255].map(x=>Math.max(0,Math.min(255,Math.round(x*k))).toString(16).padStart(2,"0")).join("");};
   const polygon=(points,color)=>{ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.fillStyle=color;ctx.fill();};
-  const env={ctx,camera:{scaleAt:()=>scale,tilt,eye:{x:-20*cs,y:-20*sn},x:0,y:0},P,ambient:1,shade,polygon,oblique:true,yaw,quality:1,weather:{rain:0,mist:0,cloud:0},sunlight:{level:1},g,visualT:0,glow:()=>{}};
+  const env={ctx,preview:true,camera:{scaleAt:()=>scale,tilt,eye:{x:-20*cs,y:-20*sn},x:0,y:0},P,ambient:1,shade,polygon,oblique:true,yaw,quality:1,weather:{rain:0,mist:0,cloud:0},sunlight:{level:1},g,visualT:0,glow:()=>{}};
   if(v.trailer){
    const geometry=E.trailerGeometry(v),[tow,tail]=E.combinationBodies({x:0,y:0,a:0},v,{key:geometry.key,angle:0}),offset=(tow.x+tail.x)/2;
    const main=()=>renderVehicleMesh(env,tow.x-offset,tow.y,tow.a,{...profile,style:v.cat==="C+E"?"tractor-head":profile.style},tow.length,tow.width,v.height,profile.color,false,{site:"garage"});
@@ -1440,7 +1441,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   function button(row,label,action,disabled=false,style="choose"){const b=document.createElement("button");b.textContent=label;b.disabled=disabled;b.className=style;b.onclick=action;row.append(b);}
   for(const [index,v] of E.R.vehicles.entries()){
    const owned=E.ownsVehicle(g,index);if(v.cat!==cat.value||(shop?!v.price:!owned))continue;
-   const row=document.createElement("div"),name=document.createElement("span"),spec=document.createElement("small");row.className="garage-row";name.textContent=v.label;spec.textContent=v.top+" km/h"+(g.index===index?" · aktualny pojazd":"");name.append(spec);row.append(previewVehicle(v),name);
+   const row=document.createElement("div"),name=document.createElement("span"),spec=document.createElement("small");row.className="garage-row";name.textContent=v.label;spec.textContent=v.top+" km/h"+(g.index===index?" · aktualny pojazd":"")+(v.physical?" · "+v.physical.curbMassKg+" kg · zawracanie "+String(v.physical.turnCircleM).replace(".",",")+" m":"");name.append(spec);row.append(previewVehicle(v),name);
    if(shop)button(row,owned?"W garażu":"Kup · "+v.price+" pkt",()=>{if(E.buyVehicle(g,index)){save();$("garage-feedback").textContent=v.label+" jest już w Twoim garażu.";drawGarage();}},owned||E.garageBalance(g)<v.price);
    else{
     button(row,g.index===index?"Wybrany":"Wybierz",()=>{
@@ -1828,7 +1829,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const colour=own?(model?.color||colours[training?.type]):n.color||model?.color||colours[training?.type]||"#c6d6df";
     const profile=model||{style:generic,color:colour,modern:true};
     const H=training?.height||model?.height||n.height||(n.kind==="emergency"?E.rescueInfo(n).height:n.kind==="bus"||n.kind==="tram"?3.1:n.kind==="trailer"?1.65:n.kind==="tow"?2.5:n.kind==="farm"?n.combine?3.5:2.9:1.5);
-    const env={ctx:c,camera:{scaleAt:view.scaleAt,tilt:0,depthCos:1,depthSin:0,eye:view.origin},P:view.project,ambient,shade,polygon:()=>{},clipPolygon:polygon,oblique:true,yaw:view.heading,quality:0,weather,sunlight,g,visualT:g.worldT,glow:()=>{},mirror:true};
+    const env={ctx:c,camera:{scaleAt:view.scaleAt,tilt:0,depthCos:1,depthSin:0,eye:view.origin,viewDepth:(x,y)=>view.depth(x,y),near:.35,width:c.canvas.width,height:c.canvas.height},P:view.project,ambient,shade,polygon:()=>{},clipPolygon:polygon,oblique:true,yaw:view.heading,quality:0,weather,sunlight,g,visualT:g.worldT,glow:()=>{},mirror:true};
     const drawOne=(q,m,length,width,height,actor)=>{if([q.x,q.y,q.a,length,width,height].every(Number.isFinite))renderVehicleMesh(env,q.x,q.y,q.a,m,length,width,height,colour,false,actor);};
     if(training?.trailer&&!own){
      const geom=E.trailerGeometry(training),parts=E.combinationBodies(p,training,n.trailerState);
