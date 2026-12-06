@@ -1,7 +1,7 @@
 name: TRENERKI authored vehicle laboratory
 on:
   push:
-    branches: ['driving-authored-*']
+    branches: ['driving-authored-*', 'driving-fiat-*']
   workflow_dispatch:
 permissions:
   contents: read
