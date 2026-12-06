@@ -936,6 +936,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  function reset(ask=false){if(!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}const previousAid=g.aidPrevious,legal={ownedModels:g.ownedModels||[],yardStock:g.yardStock||[],yardSales:g.yardSales||0,npcRecovery:g.npcRecovery||[],turnHelp:g.turnHelp!==false,practiceExamSeen:g.practiceExamSeen||[],roadQuizSeen:g.roadQuizSeen||[],missionCompleted:g.missionCompleted||{},legalPoints:g.legalPoints||0,finesPLN:g.finesPLN||0,tickets:g.tickets||[]};gpsClear();clearInterpolation();setOverview(false);cameraState=null;furnitureCache=null;running=false;clearHeld();const selected=Number($("vehicle").value),index=Number.isInteger(selected)&&E.R.vehicles[selected]?selected:g.index;g=E.fresh(index,false,"city",g.bank+(g.gameWon?0:F.points(g)));resetFeedback();silence();syncCategory(index);g.aidPrevious=previousAid;Object.assign(g,legal);g.weather=weather;g.worldT=Date.now()/1000;g.mode=mode;hidePassedSign();signAhead=[];signAt=-Infinity;lastSignLoc=E.locate(g.x,g.y,g.a);$("end").hidden=true;roadQuizResult=null;if(ask)startQuizDue=true;status("Naciśnij gaz, aby ruszyć.");hud();save();}
   function renderVehicleMesh(env,x,y,a,m,L,W,H,col,player,actor){
+   const regAPI=globalThis.DrivingAuthoredMesh,number=regAPI?.registration(regAPI.registrationKey(env,m,actor,player));
+   if(number)env={...env,registration:number};
    const {ctx,camera,P,ambient,shade,polygon,oblique,yaw,quality,weather,sunlight,g,visualT,glow}=env;
    const len=L,width=W,height=H;
    const c=Math.cos(a),s=Math.sin(a),sc=camera.scaleAt(x,y),l=L/2,w=W/2,paint=shade(col||m.color,ambient),lightPaint=shade(col||m.color,ambient*1.13),dark=shade(col||m.color,ambient*.69),glass=shade("#365565",ambient*.94);
@@ -945,6 +947,17 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const mesh=[],details=sc>(env.mirror?6:quality>0?3.5:5),lightState=E.vehicleLighting({model:m.id,type:["bike","heavybike","moped","scooter"].includes(m.style)?"motorcycle":m.style==="tractor"?"agricultural":"motorcar"},{...weather,level:sunlight.level},actor?.site!==undefined);
    const depth=points=>points.reduce((sum,[u,v,z=0])=>sum+((c*u-s*v)*Math.cos(yaw)+(s*u+c*v)*Math.sin(yaw))*(camera.depthCos??.82)-z*(camera.depthSin??camera.tilt),0)/points.length;
    const face=(points,colour,bias=0)=>mesh.push({points,colour,depth:depth(points)-bias});
+   function historicPlate(end,u,z,width,height,twoRows=false){
+    if(!oblique||actor?.kind==="cycle"||actor?.kind==="tram")return;
+    const eye=camera.eye,localEye=eye?(eye.x-x)*c+(eye.y-y)*s:-(Math.cos(yaw-a))*20;
+    if(end*localEye<0)return;
+    const sign=end>0?-1:1,rect=(x0,y0,y1,z0,z1,color,bias)=>face([[x0,y0*sign,z+z0],[x0,y1*sign,z+z0],[x0,y1*sign,z+z1],[x0,y0*sign,z+z1]],color,bias);
+    rect(u,-width/2,width/2,-height/2,height/2,"#101214",.055);
+    if(sc*width<12||!number)return;
+    const ink=shade("#eeeae0",Math.max(.60,ambient)),edge=.0028;
+    for(const q of [-1,1]){rect(u+end*.001,q*width/2-q*edge,q*width/2,-height/2,height/2,ink,.060);rect(u+end*.001,-width/2,width/2,q*height/2-q*edge,q*height/2,ink,.060);}
+    if(sc*width>=20)for(const [a,b,c,d] of regAPI.plateCells(number,width,height,twoRows))rect(u+end*.002,a,b,c,d,ink,.065);
+   }
    const stroke=(points,colour,size)=>mesh.push({points,colour,size,depth:depth(points)-.012});
    const ellipse=(u,v,z,rx,ry,colour)=>{const points=Array.from({length:12},(_,i)=>{const t=i*Math.PI/6;return [u+rx*Math.cos(t),v+ry*Math.sin(t),z];});face(points,colour);};
    const flush=()=>{
@@ -1011,6 +1024,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     for(const side of [-1,1])stroke([[-l*.31,0,.92],[-l*.08,w*.71*side,.55],[-l*.11,w*.56*side,.34]],"#293744",.12);
     ellipse(l*.04,0,1.45,.16,.19,"#eee9df");
     }
+    historicPlate(-1,-l*.88,.50,.19,.16,true);
     flush();
     if(player&&!env.mirror){const q=at(-l*.40,0,.78);if(q){ctx.fillStyle="#1d6dbc";ctx.fillRect(q[0]-3,q[1]-3,6,6);ctx.fillStyle="#fff";ctx.font="bold 7px system-ui";ctx.textAlign="center";ctx.fillText("L",q[0],q[1]+2);}}
     return;
@@ -1091,9 +1105,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      const bumperZ=sill+.10,bumper=m.id==="polonez"?"#242b2e":classic?"#adb8b9":"#344148";
      plate(-half*.96,half*.96,bumperZ-.038,bumperZ+(m.id==="polonez"?.105:.049),bumper);
      plate(-half*.60,half*.60,bumperZ+.065,bumperZ+.10,"#18232a");
-     const pw=Math.min(.21,half*.36);plate(-pw,pw,bumperZ+.103,bumperZ+.192,"#e6e7dc",.055);
-     plate(-pw,-pw+.035,bumperZ+.105,bumperZ+.190,"#3762a0",.07);
-     if(details)for(let q=0;q<6;q++)plate(-pw+.05+q*pw*.23,-pw+.066+q*pw*.23,bumperZ+.126,bumperZ+.172,"#343b40",.075);
+     historicPlate(end,u+end*.003,bumperZ+.151,Math.min(.455,half*.72),.112);
      const lampZ=Math.min(z-.065,H*.43),braking=player?g.braking:actor?.braking;
      const light=end>0?(lightState.front?lightState.colour:"#a6b4b6"):braking?"#ff453d":lightState.rear?"#d93635":"#922c30";
      for(const side of [-1,1]){
@@ -1155,7 +1167,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      const v=side*w*.73;face([[rear,v-.10,.50],[rear,v+.10,.50],[rear,v+.10,.62],[rear,v-.10,.62]],light,.03);
      if((actor?.signal===side||actor?.crashed)&&visualT%.8<.4)face([[rear,v-.08,.63],[rear,v+.08,.63],[rear,v+.08,.71],[rear,v-.08,.71]],"#ffab28",.04);
     }
-    face([[rear,-.19,.43],[rear,.19,.43],[rear,.19,.53],[rear,-.19,.53]],"#e6e7de",.025);flush();return;
+    historicPlate(-1,rear-.003,.48,.40,.112);flush();return;
    }
    // Model-specific rounded commercial shells with true wheel cut-outs,
    // sloped noses, glazing bands, body rails and separate doors.
@@ -1224,7 +1236,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      }
      const z=Math.min(H*.27,top-.15),light=end>0?(lightState.front?lightState.colour:"#aab7bc"):((player?g.braking:actor?.braking)?"#ff433f":lightState.rear?"#d34039":"#843638");
      pane(-half*.93,half*.93,sill+.03,sill+.16,"#4c595e");
-     pane(-.22,.22,sill+.18,sill+.29,"#e7e8df",.06);
+     historicPlate(end,u+end*.003,sill+.235,Math.min(.455,half*.8),.112);
      for(const side of [-1,1]){
       const v=side*half*.69,h=Math.min(.12,H*.048),r=Math.min(.18,half*.20);
       pane(v-r,v+r,z-h,z+h,"#25343a",.045);
@@ -1255,7 +1267,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     for(const side of [-1,1]){stroke([[l*.20,0,.76],[l*.28,side*w*.50,.94]],"#b4bec0",.045);stroke([[l*.28,side*w*.50,.94],[l*.22,side*w*.70,.94]],"#28343a",.075);stroke([[-l*.85,side*w*.41,.73],[-l*.52,side*w*.41,.73]],"#819296",.045);}
     if(actor?.site===undefined&&!actor?.crashed){stroke([[-l*.25,0,.85],[-l*.06,0,1.25]],"#3c5063",.24);for(const side of [-1,1]){stroke([[-l*.06,0,1.20],[l*.22,side*w*.61,.94]],"#a3846b",.075);stroke([[-l*.25,0,.88],[-l*.04,side*w*.48,.59],[-l*.19,side*w*.47,.40]],"#27363e",.115);}ellipse(-l*.05,0,1.43,.14,.15,"#dddcd2");}
     for(const side of [-1,1]){const front=l*.78,rear=-l*.77,v=side*w*.39;face([[front,v-.08,.55],[front,v+.08,.55],[front,v+.08,.66],[front,v-.08,.66]],lightState.front?lightState.colour:"#9ba5a8",.03);face([[rear,v-.08,.55],[rear,v+.08,.55],[rear,v+.08,.63],[rear,v-.08,.63]],actor?.braking?"#ff443d":"#b93e3c",.03);}
-    flush();trainingBadge();return;
+    historicPlate(-1,-l*.80,.50,.24,.15,true);flush();trainingBadge();return;
    }
    const heavy=["truck","heavy","tractor-head","tractor","tanker","combine","refuse","recovery"].includes(m.style),van=["utility","van","minivan","coach","bus"].includes(m.style),pickup=m.style==="pickup",tall=heavy||van||pickup;
    const passenger=!tall&&m.style!=="quad",heritage=!!m.id&&!m.modern&&!m.price;
@@ -1389,7 +1401,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    for(const end of [-1,1]){
     stroke([[end*l*.982,-w*.82,zBump],[end*l*.982,w*.82,zBump]],passenger?(heritage?"#b5bdbd":dark):"#b5bdbd",.08);
-    face([[end*l*1.008,-.24,zBump+.02],[end*l*1.008,.24,zBump+.02],[end*l*1.008,.24,zBump+.14],[end*l*1.008,-.24,zBump+.14]],"#eeeee5");
+    historicPlate(end,end*l*1.011,zBump+.08,.455,.112);
     for(const side of [-1,1]){
      const u=end*l*.985,v=side*w*.70,brake=player?g.braking:actor?.braking,color=end===1?(lightState.front?lightState.colour:"#809098"):brake?"#ff4545":lightState.rear?"#d3433c":"#78373c";
      if(passenger){
@@ -1424,10 +1436,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const env={ctx,preview:true,camera:{scaleAt:()=>scale,tilt,eye:{x:-20*cs,y:-20*sn},x:0,y:0},P,ambient:1,shade,polygon,oblique:true,yaw,quality:1,weather:{rain:0,mist:0,cloud:0},sunlight:{level:1},g,visualT:0,glow:()=>{}};
   if(v.trailer){
    const geometry=E.trailerGeometry(v),[tow,tail]=E.combinationBodies({x:0,y:0,a:0},v,{key:geometry.key,angle:0}),offset=(tow.x+tail.x)/2;
-   const main=()=>renderVehicleMesh(env,tow.x-offset,tow.y,tow.a,{...profile,style:v.cat==="C+E"?"tractor-head":profile.style},tow.length,tow.width,v.height,profile.color,false,{site:"garage"});
-   const trailer=()=>renderVehicleMesh(env,tail.x-offset,tail.y,tail.a,{style:"trailer",color:"#a5bbc9",modern:true},tail.length,tail.width,v.type==="hgv"?3.5:v.type==="agricultural"?1.5:1.65,"#a5bbc9",false,{site:"garage",trailerHeavy:v.type==="hgv",trailerBed:v.cat==="C+E"?1.4:.45,axleU:geometry.bodyOffset-geometry.axleDistance});
+   const main=()=>renderVehicleMesh(env,tow.x-offset,tow.y,tow.a,{...profile,style:v.cat==="C+E"?"tractor-head":profile.style},tow.length,tow.width,v.height,profile.color,false,{site:"garage",registrationKey:"owned:"+E.R.vehicles.indexOf(v)});
+   const trailer=()=>renderVehicleMesh(env,tail.x-offset,tail.y,tail.a,{style:"trailer",color:"#a5bbc9",modern:true},tail.length,tail.width,v.type==="hgv"?3.5:v.type==="agricultural"?1.5:1.65,"#a5bbc9",false,{site:"garage",registrationKey:"owned:"+E.R.vehicles.indexOf(v)+":trailer",trailerHeavy:v.type==="hgv",trailerBed:v.cat==="C+E"?1.4:.45,axleU:geometry.bodyOffset-geometry.axleDistance});
    if((tow.x-tail.x)*cs+(tow.y-tail.y)*sn>0){main();trailer();}else{trailer();main();}
-  }else renderVehicleMesh(env,0,0,0,profile,v.length,v.width,v.height,profile.color,false,{site:"garage"});
+  }else renderVehicleMesh(env,0,0,0,profile,v.length,v.width,v.height,profile.color,false,{site:"garage",registrationKey:"owned:"+E.R.vehicles.indexOf(v)});
   return c;
  }
  function drawGarage(selectCategory){
@@ -1687,7 +1699,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  leftMirrorGround.width=40;leftMirrorGround.height=20;
  function drawMirrors(pose,actors){
   const selected=E.vehicle(g.index);
-  if(selected.trailer){const bodies=E.combinationBodies(pose,selected,g.trailerState),tail=bodies[1];pose=bodies[0];actors=[...actors,{n:{kind:"trailer",length:tail.length,width:tail.width,color:"#a5bbc9",height:selected.type==="hgv"?3.5:selected.type==="agricultural"?1.5:1.65,trailerHeavy:selected.type==="hgv",trailerBed:selected.cat==="C+E"?1.4:.45,axleU:E.trailerGeometry(selected).bodyOffset-E.trailerGeometry(selected).axleDistance,braking:g.braking,signal:g.signal},p:tail}];}
+  if(selected.trailer){const bodies=E.combinationBodies(pose,selected,g.trailerState),tail=bodies[1];pose=bodies[0];actors=[...actors,{n:{kind:"trailer",registrationKey:"owned:"+g.index+":trailer",length:tail.length,width:tail.width,color:"#a5bbc9",height:selected.type==="hgv"?3.5:selected.type==="agricultural"?1.5:1.65,trailerHeavy:selected.type==="hgv",trailerBed:selected.cat==="C+E"?1.4:.45,axleU:E.trailerGeometry(selected).bodyOffset-E.trailerGeometry(selected).axleDistance,braking:g.braking,signal:g.signal},p:tail}];}
   const panel=$("mirrors");
   panel.hidden=!ready||overviewOpen||!!garageMode||g.done||!$("settings-panel").hidden||!$("theory-panel").hidden||!$("mission-panel").hidden||E.accidentActive(g)||E.policeHold(g);
   if(panel.hidden){mirrorFrameAt=-Infinity;mirrorFrameKey="";return;}
@@ -1837,7 +1849,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      draws.sort((a,b)=>view.depth(b.part.x,b.part.y)-view.depth(a.part.x,a.part.y));for(const d of draws)drawOne(d.part,d.model,d.part.length,d.part.width,d.height,d.actor);return;
     }
     const L=own?(training.trailer?E.trailerGeometry(training).towLength:training.length):E.actorLength(n),W=own?training.width:E.actorWidth(n);
-    drawOne(p,own&&training.cat==="C+E"?{...profile,style:"tractor-head"}:profile,L,W,H,own?{...n,braking:g.braking,signal:g.signal}:n);
+    drawOne(p,own&&training.cat==="C+E"?{...profile,style:"tractor-head"}:profile,L,W,H,own?{...n,registrationKey:"owned:"+g.index,braking:g.braking,signal:g.signal}:n);
    }
    for(const {n,p} of [...actors,...parked.map(n=>({n,p:n})),...riders.map(n=>({n,p:n}))])if(view.sees(p,E.actorLength(n),E.actorWidth(n)))objects.push({depth:view.depth(p.x,p.y),paint:()=>vehicle(n,p)});
    for(const p of people)queue(p.x,p.y,()=>{const at=(x,z)=>[p.x+Math.cos(view.heading+Math.PI/2)*x,p.y+Math.sin(view.heading+Math.PI/2)*x,(p.z||0)+z*(p.child?.78:1)];polygon([at(-.18,.55),at(.18,.55),at(.22,1.39),at(-.22,1.39)],p.color||"#7896ba");segment(at(-.10,.6),at(-.13,.03),"#3e4851",view.scaleAt(p.x,p.y)*.14);segment(at(.10,.6),at(.13,.03),"#3e4851",view.scaleAt(p.x,p.y)*.14);const q=view.project(p.x,p.y,(p.z||0)+(p.child?1.25:1.58));if(q){c.fillStyle="#bd9779";c.beginPath();c.arc(...q,Math.max(.5,view.scaleAt(p.x,p.y)*.12),0,Math.PI*2);c.fill();}},1);
@@ -2858,7 +2870,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const body=actor?.serviceType==="freight"&&actor.container?E.cargoColors[actor.container%7]:v.type==="agricultural"?"#a89a65":"#a5bbc9",height=v.type==="hgv"?3.5:v.type==="agricultural"?1.5:1.65;
    const bar=(p,q,color,width)=>{ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,scale*width);ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...q);ctx.stroke();};
    for(const side of [-1,1])bar(P(tail.hitch.x,tail.hitch.y,.48),vertex(tail.length/2,side*half*.55,.48),"#788991",.11);
-   const paintTail=()=>classicVehicle(tail.x,tail.y,tail.a,{style:"trailer",color:body,modern:true},tail.length,tail.width,height,body,false,{...actor,trailerHeavy:v.type==="hgv",trailerBed:v.cat==="C+E"?1.4:.45,axleU:geometry.bodyOffset-geometry.axleDistance,braking:actor?actor.braking:g.braking,signal:actor?(actor.signal||actor.junctionSignal):g.signal});
+   const paintTail=()=>classicVehicle(tail.x,tail.y,tail.a,{style:"trailer",color:body,modern:true},tail.length,tail.width,height,body,false,{...actor,registrationKey:actor?.id!=null?"traffic:"+actor.id+":trailer":"owned:"+g.index+":trailer",trailerHeavy:v.type==="hgv",trailerBed:v.cat==="C+E"?1.4:.45,axleU:geometry.bodyOffset-geometry.axleDistance,braking:actor?actor.braking:g.braking,signal:actor?(actor.signal||actor.junctionSignal):g.signal});
    const paintTow=()=>trainingVehicle(tow.x,tow.y,tow.a,{...v,trailer:false,articulatedTow:v.cat==="C+E",length:tow.length,width:tow.width},actor?{...actor,serviceType:undefined,towHead:true}:null);
    if(P(tow.x,tow.y)[1]<P(tail.x,tail.y)[1]){paintTow();paintTail();}else{paintTail();paintTow();}
   }
