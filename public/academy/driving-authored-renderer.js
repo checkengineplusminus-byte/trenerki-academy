@@ -183,28 +183,39 @@ function platePart(S,id){
 // Exact projective mapping sampled from the simulator camera in world units.
 // Orthographic garage and reflected mirror use the same model, with depth testing.
 function projection(env,x,y,a,L,W,H,actor){
+ if(![x,y,a,L,W,H].every(Number.isFinite)||Math.min(L,W,H)<=0)return null;
  const ca=Math.cos(a),sa=Math.sin(a),world=q=>[x+q[0]*ca-q[1]*sa,y+q[0]*sa+q[1]*ca,q[2]+(actor?.towZ||0)+q[0]*Math.sin(actor?.towPitch||0)],p=q=>env.P(...world(q));
  const ortho=!!env.preview,depth=q=>ortho?1:env.camera.viewDepth?env.camera.viewDepth(...world(q)):1/Math.max(.0001,env.camera.scaleAt(...world(q)));
- const corners=[];for(const u of [-L/2,L/2])for(const v of [-W/2,W/2])for(const z of [0,H])corners.push([u,v,z]);
- const ps=corners.map(p),ds=corners.map(depth),viewWidth=env.camera.width||env.ctx.canvas.width,viewHeight=env.camera.height||env.ctx.canvas.height;
- if(ds.some(d=>!Number.isFinite(d)))return null;
- const near=ortho?0:env.camera.viewDepth?(env.camera.near||.35):.0001;
- if(!ortho&&Math.max(...ds)<=near)return null;
- const fullyVisible=ps.every(q=>q&&q.every(Number.isFinite))&&Math.min(...ds)>near*1.01;
- let x0=0,y0=0,w=viewWidth,h=viewHeight;
- if(fullyVisible){
-  x0=Math.floor(Math.min(...ps.map(q=>q[0])))-3;y0=Math.floor(Math.min(...ps.map(q=>q[1])))-3;
-  w=Math.ceil(Math.max(...ps.map(q=>q[0])))-x0+3;h=Math.ceil(Math.max(...ps.map(q=>q[1])))-y0+3;
+ const viewWidth=env.camera.width||env.ctx.canvas.width,viewHeight=env.camera.height||env.ctx.canvas.height;
+ if(![viewWidth,viewHeight].every(v=>Number.isFinite(v)&&v>0))return null;
+ // Include tyres, mirror housings, lamps and roof accessories in one bound.
+ const corners=[];for(const u of [-L/2-.15,L/2+.15])for(const v of [-W/2-.15,W/2+.15])for(const z of [-.06,H+.18])corners.push([u,v,z]);
+ const ds=corners.map(depth),near=ortho?0:env.camera.viewDepth?(env.camera.near||.35):.0001;
+ if(ds.some(d=>!Number.isFinite(d))||!ortho&&Math.max(...ds)<=near+.00001)return null;
+ // Clip the complete bounding box at the physical near plane, rather than
+ // projecting a centre or a corner behind the camera with a clamped divisor.
+ const clipped=[],plane=near+.00001;
+ for(let i=0;i<corners.length;i++){
+  if(ortho||ds[i]>=plane)clipped.push(corners[i]);
+  if(ortho)continue;
+  for(const bit of [1,2,4]){const j=i^bit;if(j<=i||(ds[i]>=plane)===(ds[j]>=plane))continue;
+   const t=(plane-ds[i])/(ds[j]-ds[i]);clipped.push(corners[i].map((v,k)=>v+(corners[j][k]-v)*t));}
  }
- if(w<2||h<2||x0>=viewWidth||y0>=viewHeight||x0+w<0||y0+h<0)return null;
- // Limit offscreen work; clipping occurs in homogeneous coordinates.
- if(w>viewWidth*2||h>viewHeight*2){x0=0;y0=0;w=viewWidth;h=viewHeight;}
+ const ps=clipped.map(p).filter(q=>q&&q.every(Number.isFinite));if(!ps.length)return null;
+ const minX=Math.min(...ps.map(q=>q[0])),maxX=Math.max(...ps.map(q=>q[0])),minY=Math.min(...ps.map(q=>q[1])),maxY=Math.max(...ps.map(q=>q[1]));
+ const x0=Math.max(0,Math.floor(minX)-3),y0=Math.max(0,Math.floor(minY)-3),x1=Math.min(viewWidth,Math.ceil(maxX)+3),y1=Math.min(viewHeight,Math.ceil(maxY)+3),w=x1-x0,h=y1-y0;
+ if(w<2||h<2)return null;
  const yaw=env.yaw||0,tilt=env.camera.tilt??.35,od=q=>q[0]*Math.cos(yaw-a)+q[1]*Math.sin(yaw-a)-q[2]*tilt;
  const min=ortho?Math.min(...corners.map(od))-.2:near,max=ortho?Math.max(...corners.map(od))+.2:Math.max(near+.1,Math.max(...ds)*1.25);
- const clip=q=>{const xy=p(q),d=depth(q);if(!xy||!xy.every(Number.isFinite)||!Number.isFinite(d))throw Error("Camera sample outside frustum");
+ const clip=q=>{const xy=p(q),d=depth(q);if(!xy||!xy.every(Number.isFinite)||!Number.isFinite(d)||!ortho&&d<near)throw Error("Camera sample outside frustum");
   return [(2*(xy[0]-x0)/w-1)*d,(1-2*(xy[1]-y0)/h)*d,ortho?2*(od(q)-min)/(max-min)-1:((max+min)*d-2*max*min)/(max-min),d];};
- let o,axes;try{o=clip([0,0,0]);axes=[[.04,0,0],[0,.04,0],[0,0,.04]].map(clip);}catch{return null;}
- const m=new Float32Array(16);for(let row=0;row<4;row++){for(let col=0;col<3;col++)m[col*4+row]=(axes[col][row]-o[row])/.04;m[12+row]=o[row];}
+ // The homogeneous transform is affine before perspective division. Derive
+ // it from a point IN FRONT of the near plane, then recover its translation.
+ // Sampling the centre behind the camera used to warp or erase half a car.
+ const anchor=ortho?[0,0,0]:corners[ds.indexOf(Math.max(...ds))],step=Math.min(.04,Math.max(.000001,(depth(anchor)-near)*.2));
+ let o,axes;try{o=clip(anchor);axes=[0,1,2].map(i=>{const q=anchor.slice();q[i]+=step;return clip(q);});}catch{return null;}
+ const m=new Float32Array(16);for(let row=0;row<4;row++){let offset=o[row];for(let col=0;col<3;col++){const v=(axes[col][row]-o[row])/step;m[col*4+row]=v;offset-=v*anchor[col];}m[12+row]=offset;}
+ if(!m.every(Number.isFinite))return null;
  return {matrix:m,x:x0,y:y0,w,h};
 }
 
@@ -246,7 +257,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
    const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=plane(a),db=plane(b);if(da>=0)out.push(a);if((da>=0)!==(db>=0)){const k=da/(da-db);out.push(a.map((v,i)=>v+(b[i]-v)*k));}}return out;
   }
   function raster(a,b,c,co,alpha){
-   if(![a,b,c].every(p=>p[3]>near&&p.every(Number.isFinite)))return;
+   if(![a,b,c].every(p=>p[3]>=near*(1-1e-6)&&p.every(Number.isFinite)))return;
    const p=[a,b,c].map(v=>[(v[0]/v[3]+1)*w*.5,(1-v[1]/v[3])*h*.5,v[2]/v[3]]);
    const [u,v,t]=p,area=(v[0]-u[0])*(t[1]-u[1])-(v[1]-u[1])*(t[0]-u[0]);if(Math.abs(area)<.015)return;
    const minx=Math.max(0,Math.floor(Math.min(u[0],v[0],t[0]))),maxx=Math.min(w-1,Math.ceil(Math.max(u[0],v[0],t[0]))),miny=Math.max(0,Math.floor(Math.min(u[1],v[1],t[1]))),maxy=Math.min(h-1,Math.ceil(Math.max(u[1],v[1],t[1])));
@@ -293,7 +304,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   // Render into the upper-left region of a fixed-size surface. Resizing a
   // WebGL drawing buffer for every actor forces expensive reallocations.
   const bottom=canvas.height-height;
-  gl.viewport(0,bottom,width,height);gl.scissor(0,bottom,width,height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
+  gl.viewport(0,bottom,width,height);gl.scissor(0,bottom,width,height);gl.depthMask(true);gl.disable(gl.BLEND);gl.colorMask(true,true,true,true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
   const {model,parts}=get(m.id,!env.mirror&&(close||extent>150)?"high":"low"),S=model.spec;
   const id=actor?.id??(player?"player":m.id),person=occupantHash(id),skin=["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4],hair=["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4],coat=["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5];
   const colors=Mesh.materials.flatMap(([key,hex])=>rgb(key==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex)).concat(...[skin,hair,coat,"#ded9d1",["#494235","#324c59","#575d43","#292a29"][(person>>>10)%4],"#986359",["#a97c60","#94674e","#b18b71","#805c45"][person%4]].map(rgb));
@@ -317,7 +328,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   }
   gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);
   env.ctx.drawImage(canvas,0,0,width,height,q.x,q.y,q.w,q.h);status.draws[env.preview?"garage":env.mirror?"mirror":"main"]++;return true;
- }catch(e){status.error=String(e);status.fallbacks++;return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);}
+ }catch(e){status.error=String(e);status.fallbacks++;try{gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);}catch{}return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);}
 }
 root.DrivingAuthoredRenderer={status,draw,projection,wheelRoll};
 })(globalThis);
