@@ -1892,20 +1892,38 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  // Address plate lies on the entrance wall itself: 32 cm by 18 cm.
  // The local basis is projected from metre coordinates, not CSS pixels.
- function paintHouseAddress(ctx,number,a,b,H,project,ambient,shade){
-   if(!number)return;
-   const len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<1.2)return;
-   const t=Math.min(.86,.5+.95/len),z=Math.min(1.65,H*.7),pt=(u,v)=>project(a[0]+(b[0]-a[0])*(t+u/len),a[1]+(b[1]-a[1])*(t+u/len),z-v);
-   const p=pt(0,0),l=pt(-.16,0),r=pt(.16,0),top=pt(0,-.09),bottom=pt(0,.09);
-   if(![p,l,r,top,bottom].every(q=>q&&q.every(Number.isFinite)))return;
-   const dx=r[0]-l[0],dy=r[1]-l[1],vx=bottom[0]-top[0],vy=bottom[1]-top[1];
-   if(Math.hypot(dx,dy)<.4||Math.abs(dx*vy-dy*vx)<.08)return;
-   const dir=dx<0?-1:1;
-   ctx.save();ctx.transform(dx*dir/32,dy*dir/32,vx/18,vy/18,...p);
-   ctx.fillStyle=shade("#e4e1d4",ambient);ctx.fillRect(-16,-9,32,18);
-   ctx.strokeStyle=shade("#6c7472",ambient);ctx.lineWidth=.6;ctx.strokeRect(-15.5,-8.5,31,17);
-   if(Math.hypot(dx,dy)>=7&&Math.hypot(vx,vy)>=3){ctx.font="bold 12px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=shade("#26343b",ambient);ctx.fillText(String(number),0,0,29);}
-   ctx.restore();
+ const planarArtCache=new Map();
+ function paintPlanarArtwork(ctx,camera,point,ww,hh,paint,key){
+  const mesh=E.planarArtMesh(camera,point);if(!mesh)return false;
+  if(mesh.affine){const [a,b,d]=mesh.affine,xx=b.x-a.x,xy=b.y-a.y,yx=d.x-a.x,yy=d.y-a.y;
+   ctx.save();ctx.transform(xx/ww,xy/ww,yx/hh,yy/hh,a.x+(xx+yx)/2,a.y+(xy+yy)/2);paint(ctx);ctx.restore();return true;
+  }
+  let texture=key==null?null:planarArtCache.get(key);
+  if(!texture){texture=document.createElement("canvas");texture.width=Math.ceil(ww*3);texture.height=Math.ceil(hh*3);
+   const brush=texture.getContext("2d");if(!brush)return false;
+   brush.save();brush.translate(texture.width/2,texture.height/2);brush.scale(texture.width/ww,texture.height/hh);paint(brush);brush.restore();
+   if(key!=null){if(planarArtCache.size>=128)planarArtCache.delete(planarArtCache.keys().next().value);planarArtCache.set(key,texture);}
+  }
+  for(const [a,b,c] of mesh.triangles){
+   const du=b.u-a.u,dv=b.v-a.v,eu=c.u-a.u,ev=c.v-a.v,det=du*ev-dv*eu;if(Math.abs(det)<1e-10)continue;
+   const dx=b.x-a.x,dy=b.y-a.y,ex=c.x-a.x,ey=c.y-a.y;
+   const A=(dx*ev-ex*dv)/det,B=(dy*ev-ey*dv)/det,C=(ex*du-dx*eu)/det,D=(ey*du-dy*eu)/det;
+   if(![A,B,C,D].every(Number.isFinite))continue;
+   ctx.save();ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.closePath();ctx.clip();
+   ctx.transform(A,B,C,D,a.x-A*a.u-C*a.v,a.y-B*a.u-D*a.v);ctx.drawImage(texture,0,0,1,1);ctx.restore();
+  }return true;
+ }
+ function paintHouseAddress(ctx,number,a,b,H,camera,ambient,shade){
+  if(!number)return false;
+  const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len<1.2)return false;
+  const nx=dy/len,ny=-dx/len,eye=camera.eye||camera.origin;
+  if(eye&&(eye.x-a[0])*nx+(eye.y-a[1])*ny<=0)return false;
+  const t=Math.min(.86,.5+.95/len),z=Math.min(1.65,H*.7);
+  const point=(u,v)=>[a[0]+dx*(t+(.16-.32*u)/len)+nx*.012,a[1]+dy*(t+(.16-.32*u)/len)+ny*.012,z+.09-.18*v];
+  return paintPlanarArtwork(ctx,camera,point,32,18,brush=>{
+   brush.fillStyle=shade("#e4e1d4",ambient);brush.fillRect(-16,-9,32,18);brush.strokeStyle=shade("#6c7472",ambient);brush.lineWidth=.6;brush.strokeRect(-15.5,-8.5,31,17);
+   brush.font="bold 12px Arial";brush.textAlign="center";brush.textBaseline="middle";brush.fillStyle=shade("#26343b",ambient);brush.fillText(String(number),0,0,29);
+  },"address:"+number+":"+Math.round(ambient*32));
  }
  function signBoardSize(s){
     const code=s.code;let ww=32,hh=32;
@@ -2011,6 +2029,27 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    else if(code==="D-23"){rect(-13,-17,26,34,"#1c5da4");rect(-10,-14,20,24,"#fff");rect(-6,-9,10,18,"#222");rect(-4,-7,6,5,"#fff");stroke([[4,-4],[8,-4],[8,5],[5,5]],"#222",1.5);rect(-8,10,14,2,"#222");}
    else if(code==="D-9"||code==="D-10"){blue();motorway();if(code==="D-10")stroke([[-14,14],[14,-14]],"#d7333d",3);}
    else{blue();label(code,0,8,"#fff");}
+ }
+ // Upright metal sign, anchored in metres. Edge thickness follows the real outline.
+ function paintWorldSign(ctx,s,camera,board,shade,ambient){
+  const a=board.heading??s.heading??s.r.a+(s.dir===-1?Math.PI:0),elev=s.code==="S-1"?3.1:2.2,unit=E.signWorldUnit(s),[ww,hh]=signBoardSize(s);
+  const co=Math.cos(a),si=Math.sin(a),at=(f,r,z)=>[s.x+co*f-si*r,s.y+si*f+co*r,z];
+  const clip=camera.groundPolygon||camera.polygon,poly=(pts,col)=>{const pp=clip?clip(pts):pts.map(p=>camera.project(...p));if(pp.length<3||pp.some(p=>!p||!p.every(Number.isFinite)))return;ctx.fillStyle=col;ctx.beginPath();for(const [i,p] of pp.entries())if(i)ctx.lineTo(...p);else ctx.moveTo(...p);ctx.closePath();ctx.fill();};
+  const pole=[[-.027,-.027],[.027,-.027],[.027,.027],[-.027,.027]];
+  for(let i=0;i<4;i++){const p=pole[i],q=pole[(i+1)%4];poly([at(...p,0),at(...q,0),at(...q,elev),at(...p,elev)],shade(i%2?"#a7aead":"#909a9b",ambient));}
+  let outline;
+  if(s.code==="B-20")outline=Array.from({length:8},(_,i)=>[17*Math.cos(Math.PI/8+i*Math.PI/4),17*Math.sin(Math.PI/8+i*Math.PI/4)]);
+  else if(s.code.startsWith("A-"))outline=s.code==="A-7"?[[-17,-13],[17,-13],[0,17]]:[[0,-17],[17,14],[-17,14]];
+  else if(s.code==="D-1"||s.code==="D-2")outline=[[0,-17],[17,0],[0,17],[-17,0]];
+  else if(s.code.startsWith("B-")||s.code.startsWith("C-"))outline=Array.from({length:20},(_,i)=>[16*Math.cos(i*Math.PI/10),16*Math.sin(i*Math.PI/10)]);
+  else {const w=ww===32?15:ww/2,h=hh===32?15:hh/2;outline=[[-w,-h],[w,-h],[w,h],[-w,h]];}
+  const edge=s.code==="S-1"?.055:.012;
+  for(let i=0;i<outline.length;i++){const p=outline[i],q=outline[(i+1)%outline.length],k=(f,v)=>at(f,v[0]*unit,elev-v[1]*unit);poly([k(-edge,p),k(-edge,q),k(edge,q),k(edge,p)],shade("#788489",ambient));}
+  if(board.face==="edge")return;
+  const front=board.face==="front",face=front?-edge-.001:edge+.001,hand=front?1:-1,W=ww+6,H=hh+6;
+  const point=(u,v)=>at(face,hand*(u-.5)*W*unit,elev+(.5-v)*H*unit);
+  const key=s.code==="S-1"?null:"sign:"+s.code+":"+JSON.stringify(s.value??null)+":"+board.face+":"+Math.round(ambient*32);
+  paintPlanarArtwork(ctx,camera,point,W,H,brush=>paintSignBoard(brush,s,board.face,shade,ambient),key);
  }
  // Camera zoom has five existing view levels. Gesture input never touches vehicle controls.
  function setDriveZoom(level){
