@@ -509,6 +509,97 @@ function buildLada(S,detail="high"){
 }
 
 
+// Original FSC Żuk cargo-furgon body, inspired by the A05/A07 family.
+// Existing game dimensions and index remain unchanged; these are visual
+// proportions, not a measured factory scan.
+const specZuk=Object.freeze({id:"zuk",variant:"FSC Żuk — closed cargo van, period trim",length:4.35,width:1.76,height:2.20,wheelbase:2.70,frontOverhang:.82,rearOverhang:.83,frontTrack:1.43,rearTrack:1.43,tireWidth:.19,tireRadius:.355,turnCircleM:12.5,clearance:.20,estimated:["wheelbase","frontTrack","rearTrack","turnCircleM"],sourceUrls:["https://muzeumskarbnarodu.pl/jak-to-sie-zaczelo-czyli-jak-fsc-zuk-zostal-zukiem/"]});
+function buildZuk(detail="high"){
+ const S=specZuk,B=builder("body"),L=S.length/2,W=S.width/2,H=S.height,R=S.tireRadius,front=L-S.frontOverhang,rear=front-S.wheelbase,arch=R+.065,high=detail==="high";
+ const stations=[[-L+.045,.765,1.24],[-L+.13,.829,1.25],[-L+.28,.871,1.26],[-1.45,.878,1.26],[0,.879,1.26],[.72,.877,1.26],[1.28,.875,1.24],[1.73,.855,1.19],[1.96,.812,1.15],[L-.05,.733,1.10]];
+ const sample=(x,i)=>profileSample(stations,x,i),bottom=x=>{let z=.315;for(const a of [front,rear]){const d=Math.abs(x-a);if(d<arch)z=Math.max(z,R+Math.sqrt(Math.max(0,arch*arch-d*d)));}return z;};
+ const xs=new Set(stations.map(p=>p[0]));for(const a of [front,rear]){const n=high?28:16;for(let k=0;k<=n;k++)xs.add(a+arch*Math.cos(Math.PI*k/n)*.9999);xs.add(a-arch-.003);xs.add(a+arch+.003);}densify(xs,stations,detail);
+ const sorted=[...xs].filter(x=>x>=stations[0][0]&&x<=stations.at(-1)[0]).sort((a,b)=>a-b);
+ const section=(x,side)=>{const b=bottom(x),z=sample(x,2),w=sample(x,1);return [[x,side*w*.93,b],[x,side*w*.994,b+(z-b)*.18],[x,side*w,b+(z-b)*.66],[x,side*w*.994,z],[x,side*w*.84,z+.017],[x,0,z+.020]];};
+ for(let i=1;i<sorted.length;i++)for(const side of [-1,1]){const u=sorted[i-1],v=sorted[i],a=section(u,side),b=section(v,side);for(let j=0;j<3;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,[0,side,j===2?.16:0]);if(u>=1.64)for(let j=3;j<5;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,[0,0,1]);}
+ for(const [x,sign] of [[stations[0][0],-1],[stations.at(-1)[0],1]]){const a=section(x,-1),b=section(x,1);for(let j=0;j<5;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,[sign,0,0]);}
+ closeLowerHull(B,sorted,section,S,arch);
+ B.box(-L*.87,L*.87,-.55,.55,.20,.29,M.underbody);
+ // Cab and cargo are a continuous roof with distinct upright sides. The front
+ // windshield slopes from the raised body to the short engine compartment.
+ const cabin=[[-2.13,.761,1.24,-2.02,.68,2.055],[-1.91,.83,1.25,-1.89,.746,2.147],[-1.55,.869,1.26,-1.55,.752,2.181],[.38,.876,1.26,.38,.752,2.181],[.66,.875,1.26,.66,.748,2.181],[1.57,.860,1.23,1.05,.697,2.095],[1.66,.853,1.21,1.12,.676,2.055]];
+ const base=(r,s)=>[r[0],s*r[1],r[2]],roof=(r,s)=>[r[3],s*r[4],r[5]];
+ function panel(a,b,c,d,normal,glass=false,split=false){
+  const pt=(u,v,off=0)=>lerp(lerp(a,b,u),lerp(d,c,u),v).map((x,i)=>x+normal[i]*off);
+  const rect=(u0,u1,v0,v1,m,off=0)=>B.quad(pt(u0,v0,off),pt(u1,v0,off),pt(u1,v1,off),pt(u0,v1,off),m,normal);
+  if(!glass){rect(0,1,0,1,M.paint);return pt;}
+  rect(0,.06,0,1,M.paint);rect(.94,1,0,1,M.paint);rect(.06,.94,0,.08,M.paint);rect(.06,.94,.94,1,M.paint);
+  rect(.06,.085,.08,.94,M.seal,.004);rect(.915,.94,.08,.94,M.seal,.004);rect(.085,.915,.08,.115,M.seal,.004);rect(.085,.915,.905,.94,M.seal,.004);
+  rect(.085,.915,.115,.905,M.glass,.003);if(split)rect(.49,.51,.115,.905,M.seal,.010);
+  return pt;
+ }
+ for(const side of [-1,1])for(let i=0;i<cabin.length-1;i++){const a=cabin[i],b=cabin[i+1];panel(base(a,side),base(b,side),roof(b,side),roof(a,side),unit([0,side,.14]),i===4);}
+ for(const [r,sign] of [[cabin[0],-1],[cabin.at(-1),1]]){
+  const normal=unit([sign,0,sign>0?.65:.10]),p=panel(base(r,-1),base(r,1),roof(r,1),roof(r,-1),normal,true,sign<0);
+  if(sign===1){for(const u of [.25,.68]){B.strip(p(u,.13,.015),p(u+.17,.36,.015),.015,M.seal,normal);B.strip(p(u+.035,.28,.016),p(u+.23,.38,.016),.014,M.seal,normal);}}
+ }
+ for(let i=1;i<cabin.length;i++)for(const side of [-1,1]){const a=roof(cabin[i-1],side),b=roof(cabin[i],side),point=(p,t)=>[p[0],p[1]*t,Math.min(H,p[2]+.019*Math.cos(t*Math.PI/2))];for(let j=0;j<8;j++)B.quad(point(a,j/8),point(b,j/8),point(b,(j+1)/8),point(a,(j+1)/8),M.paint,[0,side*.2,1]);B.strip(a.map((v,k)=>v+(k===1?side*.004:0)),b.map((v,k)=>v+(k===1?side*.004:0)),.019,M.seal,[0,side,0]);}
+ // Pressed horizontal reinforcing ribs, cargo door with hinges, and cab doors.
+ for(const side of [-1,1]){
+  const at=(x,z,off=0)=>[x,side*Math.min(W,sample(x,1)+off),z],normal=[0,side,0];
+  for(const z of [.63,.78,.93,1.08,1.205])for(let j=0;j<(high?22:10);j++){
+   const n=high?22:10,a=-1.95+2.35*j/n,b=-1.95+2.35*(j+1)/n;
+   B.quad(at(a,z-.023,-.004),at(b,z-.023,-.004),at(b,z,.003),at(a,z,.003),M.paint,normal);
+   B.quad(at(a,z,.003),at(b,z,.003),at(b,z+.019,-.003),at(a,z+.019,-.003),M.paint,normal);
+  }
+  for(const u of [.59,1.58])B.strip(at(u,.37,.003),at(u,1.25,.003),.012,M.seal,normal);
+  B.strip(at(.60,1.17,.004),at(1.60,1.17,.004),.009,M.seal,normal);
+  B.strip(at(.72,1.115,.005),at(.90,1.115,.005),.032,M.chrome,normal);
+  if(side>0){for(const u of [-1.05,.34])B.strip(at(u,.39,.003),at(u,1.25,.003),.012,M.seal,normal);
+   B.strip(at(-1.0,1.09,.005),at(-.82,1.09,.005),.033,M.chrome,normal);
+   for(const z of [.65,1.12])B.strip(at(.32,z,.006),at(.40,z,.006),.055,M.steel,normal);}
+  for(const z of [.54,.68])B.strip(at(1.65,z,.004),at(1.88,z,.004),.025,M.paint,normal);
+  const mount=at(1.34,1.23,.005),arm=[1.28,side*.827,1.55];B.strip(mount,arm,.023,M.steel,[0,0,1]);
+  B.box(1.19,1.30,side>0?.81:-.879,side>0?.879:-.81,1.46,1.65,M.seal);
+  B.quad([1.187,side*.82,1.48],[1.187,side*.868,1.48],[1.187,side*.868,1.63],[1.187,side*.82,1.63],M.chrome,[-1,0,0]);
+  const lampX=1.70,lampZ=.93;B.quad(at(lampX-.055,lampZ-.033,.008),at(lampX+.055,lampZ-.033,.008),at(lampX+.055,lampZ+.033,.008),at(lampX-.055,lampZ+.033,.008),M.amber,normal);
+ }
+ const plate=(x,y0,y1,z0,z1,m,sign)=>B.quad([x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1],m,[sign,0,0]);
+ const disc=(x,y,z,r,m,sign)=>B.plate(Array.from({length:high?36:20},(_,i)=>{const a=i*Math.PI*2/(high?36:20);return [x,y+r*Math.cos(a),z+r*Math.sin(a)];}),m,[sign,0,0]);
+ const xf=L-.045,xr=-L+.036;
+ // Distinct grille, inset round lights with chrome rings, amber turn signals,
+ // heavy painted bumpers, black period plates and rear double-door latches.
+ plate(xf,-.62,.62,.65,1.02,M.seal,1);
+ for(let j=0;j<6;j++)plate(xf+.006,-.34,.34,.68+j*.050,.695+j*.050,M.steel,1);
+ for(const side of [-1,1]){
+  const y=side*.502;
+  plate(xf+.007,y-.147,y+.147,.70,1.025,M.seal,1);
+  disc(xf+.013,y,.86,.137,M.chrome,1);disc(xf+.017,y,.86,.119,M.lamp,1);
+  if(high)for(let j=-4;j<=4;j++){const q=y+j*.022,z=Math.sqrt(Math.max(0,.113**2-(j*.022)**2));plate(xf+.019,q-.002,q+.002,.86-z,.86+z,M.steel,1);}
+  plate(xf+.014,side*.70-.059,side*.70+.059,.53,.64,M.amber,1);
+  const yb=side*.665;plate(xr-.006,yb-.105,yb+.105,.49,.86,M.seal,-1);
+  plate(xr-.012,yb-.086,yb+.086,.51,.65,M.red,-1);plate(xr-.012,yb-.086,yb+.086,.67,.81,M.amber,-1);
+  for(const z of [.56,.60,.71,.75])plate(xr-.015,yb-.079,yb+.079,z,z+.008,z<.65?M.red:M.amber,-1);
+  plate(xr-.009,side*.55-.045,side*.55+.045,.39,.45,M.red,-1);
+  for(const z of [1.37,1.94])B.box(xr-.012,xr+.006,side*.64-.035,side*.64+.035,z-.045,z+.045,M.steel);
+  B.strip([xr-.016,side*.36,.99],[xr-.016,side*.36,1.25],.025,M.chrome,[-1,0,0]);
+ }
+ B.strip([xr-.013,0,.39],[xr-.013,0,1.25],.015,M.seal,[-1,0,0]);
+ for(const sign of [-1,1]){
+  const e=sign*L,i=sign*(L-.13),z=.37;B.box(Math.min(e,i),Math.max(e,i),-W*.97,W*.97,z,z+.145,M.paint);
+  const x=sign*(L-.014),pz=sign===1?.55:.91;plate(x,-.23,.23,pz,pz+.105,M.seal,sign);
+ }
+ plate(xf+.022,-.083,.083,.895,.928,M.chrome,1);plate(xf+.025,-.050,.050,.905,.919,M.badge,1);
+ // Closed floor, separate cargo bulkhead, cab seats, dashboard and steering wheel.
+ B.box(-2.03,1.66,-.69,.69,.38,.46,M.interior);B.box(.40,.47,-.72,.72,.46,1.36,M.interior);
+ for(const side of [-1,1]){const y=side*.38;B.box(.65,1.19,y-.205,y+.205,.88,1.12,M.interior);B.box(.62,.74,y-.20,y+.20,1.09,1.67,M.interior);}
+ B.box(1.38,1.60,-.69,.69,1.20,1.39,M.seal);B.box(1.32,1.39,-.52,-.24,1.38,1.48,M.interior);
+ const hub=[1.28,-.38,1.49],rad=.18,n=high?36:18,p=(a,d)=>[hub[0]-.30*(rad+d)*Math.sin(a),hub[1]+(rad+d)*Math.cos(a),hub[2]+.954*(rad+d)*Math.sin(a)];
+ for(let j=0;j<n;j++){const a=j*2*Math.PI/n,b=(j+1)*2*Math.PI/n;B.quad(p(a,-.013),p(a,.013),p(b,.013),p(b,-.013),M.seal,[-1,0,.30]);}
+ for(const a of [0,Math.PI,Math.PI*1.5])B.strip(hub,p(a,-.013),.027,M.seal,[-1,0,.30]);
+ B.box(1.28,1.50,-.415,-.345,1.45,1.52,M.underbody);
+ const parts=[B.finish(),...classicWheels(S,detail)];
+ return {id:S.id,spec:S,parts,triangles:parts.reduce((n,p)=>n+p.triangles,0),materials,transparentGlass:true};
+}
 const plateGlyphs={
  A:"0E11111F111111",B:"1E11111E11111E",C:"0F10101010100F",D:"1E11111111111E",
  E:"1F10101E10101F",G:"0F10101711110F",I:"0E04040404040E",K:"11121418141211",
@@ -525,7 +616,7 @@ function registrationFor(id){
 function registrationPart(S,id){
  const B=builder("registration"),text=registrationFor(id),small=S.id==="126p",polo=S.id==="polonez",lada=S.id.startsWith("lada");
  for(const sign of [-1,1]){
-  const z=small?(sign===1?.276:.452):lada?.455:sign===1?(polo?.245:.266):(polo?.533:.568);
+  const z=S.id==="zuk"?(sign===1?.55:.91):small?(sign===1?.276:.452):lada?.455:sign===1?(polo?.245:.266):(polo?.533:.568);
   const x=small?sign*1.510:sign*(S.length/2-(lada?.007:.004)),cell=lada?.0063:.0072,advance=cell*6.3;
   for(const [i,ch] of [...text].entries()){const rows=plateGlyphs[ch].match(/../g).map(x=>parseInt(x,16));
    for(const [row,bits] of rows.entries())for(let col=0;col<5;col++)if(bits&(1<<(4-col))){
@@ -539,6 +630,6 @@ function registrationPart(S,id){
 
 // The measured turning diameter constrains an approximate Ackermann geometry.
 function steeringFor(s=spec){const outerCenter=s.turnCircleM/2-s.tireWidth/2,radius=Math.sqrt(Math.max(.1,outerCenter**2-s.wheelbase**2))-s.frontTrack/2;return {rearAxleRadius:radius,centerAngle:Math.atan(s.wheelbase/radius),innerAngle:Math.atan(s.wheelbase/(radius-s.frontTrack/2)),outerAngle:Math.atan(s.wheelbase/(radius+s.frontTrack/2))};}
-const api={spec,materials,build126p,steeringFor,registrationFor,registrationPart,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez},...Object.fromEntries(Object.entries(ladaSpecs).map(([id,spec])=>[id,{spec,build:detail=>buildLada(spec,detail)}]))}};
+const api={spec,materials,build126p,steeringFor,registrationFor,registrationPart,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez},zuk:{spec:specZuk,build:buildZuk},...Object.fromEntries(Object.entries(ladaSpecs).map(([id,spec])=>[id,{spec,build:detail=>buildLada(spec,detail)}]))}};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;root.DrivingAuthoredMesh=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
