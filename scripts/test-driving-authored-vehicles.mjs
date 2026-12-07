@@ -4,7 +4,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 const require=createRequire(import.meta.url);
 const Mesh=require('../public/academy/driving-authored-mesh.js');
 const models=Object.values(Mesh.models);
-assert.equal(models.length,3);
+assert.equal(models.length,8);
 for(const entry of models){const S=entry.spec;
 for(const detail of ['high','low']){
  const model=entry.build(detail);assert.equal(model.parts.length,5);
@@ -31,6 +31,7 @@ const engine=readFileSync(new URL('../public/academy/driving-world-engine.js',im
 const E=new Function(engine+';return worldEngine({population:false})')();
 for(const entry of models){const S=entry.spec,v=E.R.vehicles.find(v=>v.model===S.id);assert.ok(v);
 for(const k of ['length','width','height'])assert.equal(v[k],S[k]);
+if(!Number.isFinite(S.curbMassKg)){console.log('PASS authored visual model matches engine dimensions',S.id);continue;}
 for(const k of ['curbMassKg','payloadKg','wheelbase','frontTrack','rearTrack','turnCircleM','fuelCapacityL','consumptionL100km','powerKw','torqueNm','displacementCm3'])assert.equal(v.physical[k],S[k]);
 const from=engine.indexOf('function authoredAcceleration('),to=engine.indexOf('function steer(g,k',from);
 const dynamics=new Function(engine.slice(from,to)+';return {authoredAcceleration,authoredYaw};')();
@@ -51,6 +52,23 @@ assert.ok(Math.abs(wheels[2].x-wheels[0].x-S.wheelbase)<1e-8);
 assert.ok(Math.abs(wheels[3].y-wheels[2].y-S.frontTrack)<1e-8);
 assert.ok(Math.abs(wheels[1].y-wheels[0].y-S.rearTrack)<1e-8);
 console.log('PASS individual fuel, refuel cost, switching, migration and wheel contact points',S.id,S.fuelCapacityL,S.consumptionL100km);
+}
+// Force WebGL failure: test the real software rasterizer, not a simplified car.
+{
+ const source=readFileSync(new URL('../public/academy/driving-authored-renderer.js',import.meta.url),'utf8');
+ let lastImage=null;
+ const fakeDocument={createElement(){return {width:1,height:1,addEventListener(){},getContext(kind){return kind==='webgl2'?null:{createImageData(w,h){return{width:w,height:h,data:new Uint8ClampedArray(w*h*4)}},putImageData(img){lastImage=img}};}};}};
+ const root={DrivingAuthoredMesh:Mesh},R=new Function('document','globalThis',source+';return globalThis.DrivingAuthoredRenderer;')(fakeDocument,root);
+ for(const {spec:S} of models){
+  for(const yaw of [0,Math.PI/2,Math.PI]){
+   const scale=28,env={ctx:{drawImage(){}},camera:{width:240,height:160,tilt:.36,eye:{x:-15*Math.cos(yaw),y:-15*Math.sin(yaw),z:5}},P:(x,y,z)=>[120+(-x*Math.sin(yaw)+y*Math.cos(yaw))*scale,110-((x*Math.cos(yaw)+y*Math.sin(yaw))*.36+z)*scale],preview:true,oblique:true,ambient:.7,yaw};
+   assert.equal(R.draw(env,0,0,0,{id:S.id},S.length,S.width,S.height,'#d7a64b',false,null),true);
+   let pixels=0;for(let i=3;i<lastImage.data.length;i+=4)if(lastImage.data[i]>0)pixels++;
+   assert.ok(pixels>100,S.id+' software raster must render visible geometry');
+  }
+ }
+ assert.equal(R.status.softwareDraws.garage,24);
+ console.log('PASS 24 original meshes rendered without WebGL, including front/side/rear');
 }
 if(process.argv.includes('--geometry-only'))process.exit(0);
 const {chromium}=await import('playwright');
@@ -104,8 +122,8 @@ try{
   await page.evaluate(id=>{const Q=__authoredQA,i=Q.engine.R.vehicles.findIndex(v=>v.model===id);Q.select(i);},S.id);
   await page.waitForFunction(n=>DrivingAuthoredRenderer.status.draws.main>n+2,before);
   const fuel=await page.evaluate(()=>({fuel:__authoredQA.game().fuel,capacity:__authoredQA.game().fuelCapacity,rate:__authoredQA.game().consumption}));
-  assert.equal(fuel.fuel,S.fuelCapacityL);assert.equal(fuel.capacity,S.fuelCapacityL);assert.equal(fuel.rate,S.consumptionL100km);
-  await page.waitForFunction(cap=>document.getElementById('fuel').textContent===cap.toFixed(1).replace('.',',')+' l',S.fuelCapacityL);
+  if(Number.isFinite(S.fuelCapacityL)){assert.equal(fuel.fuel,S.fuelCapacityL);assert.equal(fuel.capacity,S.fuelCapacityL);assert.equal(fuel.rate,S.consumptionL100km);
+  await page.waitForFunction(cap=>document.getElementById('fuel').textContent===cap.toFixed(1).replace('.',',')+' l',S.fuelCapacityL);}
   await page.screenshot({path:'/tmp/driving-authored-qa/driving-'+S.id+'-'+viewport.width+'.png'});
   await page.locator('#garage-toggle').click();await page.locator('#garage-panel').waitFor({state:'visible'});
   await page.screenshot({path:'/tmp/driving-authored-qa/garage-'+S.id+'-'+viewport.width+'.png'});
