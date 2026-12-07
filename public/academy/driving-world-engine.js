@@ -115,7 +115,7 @@ function signBoardLayout(signs,camera,heading,oblique=true,loc=null,project=sign
  ["syrena","FSO Syrena 105","B","rounded",4.04,1.56,1.51,115,"#83a8c8"],
  ["warszawa","FSO Warszawa M20","B","fastback",4.66,1.70,1.65,110,"#c8b595"],
  ["zuk","FSC Żuk","B","utility",4.35,1.76,2.20,95,"#72938c"],
- ["nysa","Nysa 522","B","minivan",4.40,1.78,2.05,100,"#d9cfb4"],
+ ["nysa","Nysa 522","B","minivan",4.55,1.76,2.235,100,"#d9cfb4"],
  ["lublin","Daewoo Lublin","B","van",5.10,1.98,2.30,120,"#c6d2d9"],
  ["tarpan","FSR Tarpan","B","pickup",4.35,1.70,1.90,100,"#8a9a55"],
  ["star","Star 200","C","truck",6.40,2.35,2.82,80,"#6c9d8a"],
@@ -153,7 +153,8 @@ function signBoardLayout(signs,camera,heading,oblique=true,loc=null,project=sign
  // coefficients are simulation calibration, not additional manufacturer data.
  const AUTHORED_DRIVING_SPECS=Object.freeze({"126p":Object.freeze({curbMassKg:600,payloadKg:320,wheelbase:1.840,frontTrack:1.142,rearTrack:1.203,frontOverhang:.529,rearOverhang:.685,turnCircleM:8.6,tireWidth:.135,fuelCapacityL:21,consumptionL100km:7.1,powerKw:17.65,torqueNm:42.5,displacementCm3:652,drive:"RWD",gears:4,zeroTo100Seconds:51,calibration:Object.freeze({effectiveWheelPowerW:11300,launchAcceleration:1.35,rollingCoefficient:.015})}),"125p":Object.freeze({"curbMassKg":970,"payloadKg":400,"wheelbase":2.506,"frontTrack":1.298,"rearTrack":1.275,"frontOverhang":0.67,"rearOverhang":1.05,"turnCircleM":10.6,"tireWidth":0.165,"fuelCapacityL":45,"consumptionL100km":8.5,"powerKw":55.2,"torqueNm":115,"displacementCm3":1481,"drive":"RWD","gears":4,"zeroTo100Seconds":18,"estimated":["turnCircleM","payloadKg","consumptionL100km"],"calibration":{"effectiveWheelPowerW":40600,"launchAcceleration":1.65,"rollingCoefficient":0.015}}),"polonez":Object.freeze({"curbMassKg":1140,"payloadKg":400,"wheelbase":2.509,"frontTrack":1.314,"rearTrack":1.292,"frontOverhang":0.742,"rearOverhang":1.021,"turnCircleM":11,"tireWidth":0.165,"fuelCapacityL":45,"consumptionL100km":9.6,"powerKw":55,"torqueNm":115,"displacementCm3":1481,"drive":"RWD","gears":4,"zeroTo100Seconds":17.5,"estimated":[],"calibration":{"effectiveWheelPowerW":41400,"launchAcceleration":1.95,"rollingCoefficient":0.015}})});
  const CLASSIC_BY_ID=new Map([...CLASSIC_MODELS,...shopModels,...REFERENCE_MODELS].map(m=>[m.id,m]));
- function classicProfile(id){return CLASSIC_BY_ID.get(id)||null;}
+ const TRAM_PROFILE=Object.freeze({id:"konstal105na",label:"Konstal 105Na",style:"tram",length:13.50,width:2.40,height:3.06,pantographHeight:4.80,trackOnly:true,color:"#a63835"});
+ function classicProfile(id){return id===TRAM_PROFILE.id?TRAM_PROFILE:CLASSIC_BY_ID.get(id)||null;}
  function classicModelForRoad(r,serial,kind){
   if(kind==="cycle"||kind==="emergency"||kind==="tram")return null;
   const pool=kind==="bus"?["jelcz043","autosan"]:r.motorway||r.expressway||r.ramp?["125p","polonez","lublin","star","jelcz","tanker","junak","lada2105","lada2107"]:r.width<6?["126p","syrena","wsk","komar","lada2104","lada2103"]:["126p","125p","polonez","syrena","warszawa","zuk","nysa","lublin","tarpan","star","jelcz","tanker","wsk","junak","komar","ogar","osa","shl","lada2103","lada2104","lada2105","lada2106","lada2107"];
@@ -2201,7 +2202,7 @@ function worldEngine(options={}){
   for(const leg of line.legs){
    if(p<leg.run+leg.dwell){let d=leg.dist,speed=0;
     if(p<leg.run){const q=leg.run-p;if(p<leg.ramp){d=.45*p*p;speed=.9*p;}else if(q<leg.ramp){d=leg.dist-.45*q*q;speed=.9*q;}else{d=.45*leg.ramp*leg.ramp+leg.v*(p-leg.ramp);speed=leg.v;}}
-    return {id:"tram-"+line.id+"-"+offset,kind:"tram",line:line.id,name:line.name,x:line.x-2.2*leg.dir,y:leg.from+leg.dir*d,a:leg.dir===1?Math.PI/2:-Math.PI/2,v:speed,stopped:p>=leg.run,dir:leg.dir};
+    return {id:"tram-"+line.id+"-"+offset,kind:"tram",model:TRAM_PROFILE.id,trackOnly:true,length:TRAM_PROFILE.length,width:TRAM_PROFILE.width,height:TRAM_PROFILE.height,color:TRAM_PROFILE.color,line:line.id,name:line.name,x:line.x-2.2*leg.dir,y:leg.from+leg.dir*d,a:leg.dir===1?Math.PI/2:-Math.PI/2,v:speed,stopped:p>=leg.run,dir:leg.dir};
    }p-=leg.run+leg.dwell;
   }
  }
@@ -4072,8 +4073,8 @@ function worldEngine(options={}){
  }
  const rescueServices=[{label:"POLICJA",color:"#3777b6",length:4.6,width:1.9,height:1.6},{label:"KARETKA",color:"#f4eee1",length:6,width:2.1,height:2.7},{label:"STRAŻ POŻARNA",color:"#c93239",length:8,width:2.45,height:3.2}];
  function rescueInfo(n){return rescueServices[n?.service]||rescueServices[0];}
- function actorWidth(n){if(n.recoveryBody&&Number.isFinite(n.width))return n.width;if(n.kind==="trailer")return n.width;if(n.serviceType==="freight")return vehicle(truckIndex).width;if(n.learner!==undefined)return vehicle(n.trainingIndex).width;if(n.kind==="farm")return n.combine?3:2.4;return n.kind==="tow"?2.4:n.kind==="emergency"?rescueInfo(n).width:n.kind==="cycle"?.65:n.kind==="bus"||n.kind==="tram"?2.55:classicProfile(n.model)?.width||1.85;}
- function actorLength(n){if(n.recoveryBody&&Number.isFinite(n.length))return n.length;if(n.kind==="trailer")return n.length;if(n.serviceType==="freight")return vehicle(truckIndex).length;if(n.learner!==undefined)return vehicle(n.trainingIndex).length;if(n.kind==="farm")return n.combine?8:4.6;return n.kind==="tow"?8:n.kind==="emergency"?rescueInfo(n).length:n.kind==="cycle"?1.8:n.kind==="bus"?11.5:n.kind==="tram"?24:classicProfile(n.model)?.length||4.5;}
+ function actorWidth(n){if(n.recoveryBody&&Number.isFinite(n.width))return n.width;if(n.kind==="trailer")return n.width;if(n.serviceType==="freight")return vehicle(truckIndex).width;if(n.learner!==undefined)return vehicle(n.trainingIndex).width;if(n.kind==="farm")return n.combine?3:2.4;return n.kind==="tow"?2.4:n.kind==="emergency"?rescueInfo(n).width:n.kind==="cycle"?.65:n.kind==="tram"?TRAM_PROFILE.width:n.kind==="bus"?(classicProfile(n.model)?.width||2.55):classicProfile(n.model)?.width||1.85;}
+ function actorLength(n){if(n.recoveryBody&&Number.isFinite(n.length))return n.length;if(n.kind==="trailer")return n.length;if(n.serviceType==="freight")return vehicle(truckIndex).length;if(n.learner!==undefined)return vehicle(n.trainingIndex).length;if(n.kind==="farm")return n.combine?8:4.6;return n.kind==="tow"?8:n.kind==="emergency"?rescueInfo(n).length:n.kind==="cycle"?1.8:n.kind==="bus"?(classicProfile(n.model)?.length||11.5):n.kind==="tram"?TRAM_PROFILE.length:classicProfile(n.model)?.length||4.5;}
  function npcTrainingVehicle(n){
   if(n.learner!==undefined)return vehicle(n.trainingIndex);
   const m=classicProfile(n.model);return m?R.vehicles.find(v=>v.model===m.id)||vehicle(def):vehicle(def);
@@ -6416,7 +6417,7 @@ function worldEngine(options={}){
   for(const n of recoveryActors(g))if(playerContact(g,n,n.a,n.length,n.width))contacts.push({id:n.id});
   if(parked&&!recoveryControls(g,parked.id))contacts.push({id:parked.id,hit:parked});
   for(const n of g.traffic)if(!recoveryControls(g,n.id)&&playerContact(g,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)))contacts.push({id:n.id,hit:n});
-  for(const n of trams)if(playerContact(g,n,n.a,24,2.55))contacts.push({id:n.id});
+  for(const n of trams)if(playerContact(g,n,n.a,actorLength(n),actorWidth(n)))contacts.push({id:n.id});
   for(const [people,radius,kind] of [[cyclePathRidersNear(g,playerLength(g)+12),1.4,"cyclist"],[crossingPeopleNear(g,playerLength(g)+15),1.4,"pedestrian"],[walkersNear(g,playerLength(g)+12),1.2,"pedestrian"],[recoveryDetails(g).workers,1.2,"pedestrian"]])
    for(const p of people)if(playerContact(g,p,Number.isFinite(p.a)?p.a:0,kind==="cyclist"?1.65:.55,kind==="cyclist"?.65:.55))contacts.push({id:p.id,victim:{...p,kind}});
   return contacts;
@@ -7412,7 +7413,7 @@ function worldEngine(options={}){
   // Scheduled vehicles are counted separately from routes. Their positions
   // are deterministic reference positions at world epoch zero, not live telemetry.
   for(const route of busRoutes){const n=busAt(route,0),p=npcPoint(n);append("vehicle:"+n.id,"bus_vehicle","Autobus "+route.name,p.x,p.y,n.road,null,towns[route.town]?.name??null,{route_id:route.id,model:n.model,reference_time:0,scheduled:true});}
-  for(const line of tramLines)for(const offset of [0,line.cycle/2]){const n=tramAt(line,0,offset);if(n)append("vehicle:"+n.id,"tram_vehicle","Tramwaj "+line.name,n.x,n.y,null,null,towns[line.town]?.name??null,{line_id:line.id,reference_time:0,scheduled:true});}
+  for(const line of tramLines)for(const offset of [0,line.cycle/2]){const n=tramAt(line,0,offset);if(n)append("vehicle:"+n.id,"tram_vehicle","Tramwaj "+line.name,n.x,n.y,null,null,towns[line.town]?.name??null,{line_id:line.id,model:n.model,track_only:true,length:n.length,width:n.width,height:n.height,reference_time:0,scheduled:true});}
   for(const line of schoolLines){const site=urbanSites[line.school];append("vehicle:school-bus-"+line.town,"school_bus","Autobus szkolny · "+towns[line.town].name,site.targetX,site.targetY,nearestRoad(site.targetX,site.targetY),null,towns[line.town].name,{school_id:line.school,reference_position:"school",scheduled:true});}
   for(const route of housingRoutes){const leg=route.legs[0],r=roads[leg.road],p=lane(r,leg.dir,r.len*.35,0);append("vehicle:garbage-"+route.id,"garbage_vehicle","Śmieciarka · "+towns[route.town].name,p.x,p.y,r.id,null,towns[route.town].name,{route_id:route.id,model:"refuse",reference_position:"route_start",scheduled:true});}
   for(let i=0;i<fleetSize;i++){const n=truckAt(i,0),p=npcPoint(n);append("vehicle:"+n.id,"freight_vehicle",n.line,p.x,p.y,n.road,null,locality(null,p.x,p.y),{fleet:i,reference_time:0,scheduled:true});}
