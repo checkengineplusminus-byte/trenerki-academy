@@ -517,10 +517,10 @@ function buildZuk(detail="high"){
  const S=specZuk,B=builder("body"),L=S.length/2,W=S.width/2,H=S.height,R=S.tireRadius,front=L-S.frontOverhang,rear=front-S.wheelbase,arch=R+.065,high=detail==="high";
  const stations=[[-L+.045,.765,1.24],[-L+.13,.829,1.25],[-L+.28,.871,1.26],[-1.45,.878,1.26],[0,.879,1.26],[.72,.877,1.26],[1.28,.875,1.24],[1.73,.855,1.19],[1.96,.812,1.15],[L-.05,.733,1.10]];
  const sample=(x,i)=>profileSample(stations,x,i),bottom=x=>{let z=.315;for(const a of [front,rear]){const d=Math.abs(x-a);if(d<arch)z=Math.max(z,R+Math.sqrt(Math.max(0,arch*arch-d*d)));}return z;};
- const xs=new Set(stations.map(p=>p[0]));for(const a of [front,rear]){const n=high?28:16;for(let k=0;k<=n;k++)xs.add(a+arch*Math.cos(Math.PI*k/n)*.9999);xs.add(a-arch-.003);xs.add(a+arch+.003);}densify(xs,stations,detail);
+ const xs=new Set([...stations.map(p=>p[0]),1.66]);for(const a of [front,rear]){const n=high?28:16;for(let k=0;k<=n;k++)xs.add(a+arch*Math.cos(Math.PI*k/n)*.9999);xs.add(a-arch-.003);xs.add(a+arch+.003);}densify(xs,stations,detail);
  const sorted=[...xs].filter(x=>x>=stations[0][0]&&x<=stations.at(-1)[0]).sort((a,b)=>a-b);
  const section=(x,side)=>{const b=bottom(x),z=sample(x,2),w=sample(x,1);return [[x,side*w*.93,b],[x,side*w*.994,b+(z-b)*.18],[x,side*w,b+(z-b)*.66],[x,side*w*.994,z],[x,side*w*.84,z+.017],[x,0,z+.020]];};
- for(let i=1;i<sorted.length;i++)for(const side of [-1,1]){const u=sorted[i-1],v=sorted[i],a=section(u,side),b=section(v,side);for(let j=0;j<3;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,[0,side,j===2?.16:0]);if(u>=1.64)for(let j=3;j<5;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,[0,0,1]);}
+ for(let i=1;i<sorted.length;i++)for(const side of [-1,1]){const u=sorted[i-1],v=sorted[i],a=section(u,side),b=section(v,side);for(let j=0;j<3;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,[0,side,j===2?.16:0]);if(u>=1.66)for(let j=3;j<5;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,[0,0,1]);}
  for(const [x,sign] of [[stations[0][0],-1],[stations.at(-1)[0],1]]){const a=section(x,-1),b=section(x,1);for(let j=0;j<5;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,[sign,0,0]);}
  closeLowerHull(B,sorted,section,S,arch);
  B.box(-L*.87,L*.87,-.55,.55,.20,.29,M.underbody);
