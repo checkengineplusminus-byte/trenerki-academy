@@ -591,7 +591,9 @@ function worldEngine(options={}){
  const tints=["#e2d7c5","#bfc9c9","#c9b6a1","#e1d5b4","#b5c3bc","#c2bbc9"];
  const names2=["Pod Lipami","Zielony Zakątek","Słoneczne Tarasy","Parkowe","Nowe Domy","Dębowe"];
  for(const town of towns){
-  for(const [k,[kind,name,dx,dy,oneway,short,icon,color,spaces]] of layouts.entries()){
+  for(const [k,[baseKind,baseName,dx,dy,oneway,baseShort,baseIcon,baseColor,spaces]] of layouts.entries()){
+   // Ten parishes, ten cemeteries. Preserve both remaining plots and their road IDs as cultural centres.
+   const community=baseKind==="church"&&[9,10].includes(town.id),kind=community?"community":baseKind,name=community?"Dom kultury":baseName,short=community?"DOM KULTURY":baseShort,icon=community?"DK":baseIcon,color=community?"#baad9a":baseColor;
    const x=town.x+dx,y=town.y+dy,id=town.id*layouts.length+k,flip=(town.id+k)%2===1;
    const coord=(u,v)=>[x+(flip?200-u:u),y+(flip?200-v:v)];
    const rect=(u,v,w,h)=>({x:x+(flip?200-u-w:u),y:y+(flip?200-v-h:v),w,h});
@@ -607,6 +609,7 @@ function worldEngine(options={}){
     if(town.name==="Nowe Łąki")Object.assign(site.buildings.at(-1),{roseWindow:true,wall:"#ac7560",roof:"#59716d"});
     if(town.name==="Kalinów")Object.assign(site.buildings.at(-1),{bellGallery:true,height:22,wall:"#8d684e",roof:"#54665f"});
     b(113,64,26,26,5.5,tint,"#9d6755","","gable");court(42,20,34,100,"garden");}
+   else if(kind==="community"){b(82,32,27,69,8.5,"#d2bca0","#985e4c","DOM KULTURY","gable");b(87,18,17,20,6.5,tint,"#526866","BIBLIOTEKA","flat");b(113,64,26,26,5.5,tint,"#9d6755","ŚWIETLICA","gable");court(42,20,34,100,"garden");}
    else if(kind==="estate"){for(let i=0;i<3;i++)b(46+i*47,19+(i%2)*8,33,88-(i%2)*16,12+3*((town.id+i)%4),tints[(town.id+i)%6],"#798d97",i===0?"OSIEDLE":"","apartments");court(83,111,51,24,"garden");}
    else if(kind==="playground"){court(41,19,131,85,"playground");b(143,107,25,17,3.6,"#d4c7a0","#9e7959","PARK","gable");}
    else if(kind==="school"){b(43,20,87,46,9.5,tint,"#8e6250","SZKOŁA","gable");b(138,25,37,37,8.4,"#c1c8bc","#6b8b83","SALA");court(45,74,129,53,"sport");}
@@ -7406,6 +7409,24 @@ function worldEngine(options={}){
   for(const f of farmSites)append("vehicle:farm-"+f.id,"farm_vehicle",f.combine?"Kombajn":"Ciągnik",f.x,f.y,f.road,null,locality(null,f.x,f.y),{farm_id:f.id,combine:!!f.combine});
   for(const route of busRoutes)append("bus-route:"+route.id,"bus_route",route.name,(route.left+route.right)/2,(route.top+route.bottom)/2,null,null,towns[route.town]?.name??null,{length:round(route.total)});
   for(const line of tramLines)append("tram-line:"+line.id,"tram_line",line.name,line.x,(line.y0+line.y1)/2,null,null,towns[line.town]?.name??null,{length:round(Math.abs(line.y1-line.y0))});
+  // Scheduled vehicles are counted separately from routes. Their positions
+  // are deterministic reference positions at world epoch zero, not live telemetry.
+  for(const route of busRoutes){const n=busAt(route,0),p=npcPoint(n);append("vehicle:"+n.id,"bus_vehicle","Autobus "+route.name,p.x,p.y,n.road,null,towns[route.town]?.name??null,{route_id:route.id,model:n.model,reference_time:0,scheduled:true});}
+  for(const line of tramLines)for(const offset of [0,line.cycle/2]){const n=tramAt(line,0,offset);if(n)append("vehicle:"+n.id,"tram_vehicle","Tramwaj "+line.name,n.x,n.y,null,null,towns[line.town]?.name??null,{line_id:line.id,reference_time:0,scheduled:true});}
+  for(const line of schoolLines){const site=urbanSites[line.school];append("vehicle:school-bus-"+line.town,"school_bus","Autobus szkolny · "+towns[line.town].name,site.targetX,site.targetY,nearestRoad(site.targetX,site.targetY),null,towns[line.town].name,{school_id:line.school,reference_position:"school",scheduled:true});}
+  for(const route of housingRoutes){const leg=route.legs[0],r=roads[leg.road],p=lane(r,leg.dir,r.len*.35,0);append("vehicle:garbage-"+route.id,"garbage_vehicle","Śmieciarka · "+towns[route.town].name,p.x,p.y,r.id,null,towns[route.town].name,{route_id:route.id,model:"refuse",reference_position:"route_start",scheduled:true});}
+  for(let i=0;i<fleetSize;i++){const n=truckAt(i,0),p=npcPoint(n);append("vehicle:"+n.id,"freight_vehicle",n.line,p.x,p.y,n.road,null,locality(null,p.x,p.y),{fleet:i,reference_time:0,scheduled:true});}
+  for(const t of towns)append("town:"+t.id,"town",t.name,t.x,t.y,null,null,t.name,{bounds:[t.left,t.top,t.right,t.bottom]});
+  for(const v of villages)append("village:"+v.id,"village",v.name,v.x,v.y,null,null,v.name,{bounds:[v.left,v.top,v.right,v.bottom]});
+  for(const [i,v] of hamlets.entries())append("hamlet:"+i,"hamlet",v.name,v.x,v.y,nearestRoad(v.x,v.y),null,v.name,{road_name:v.road});
+  for(const [i,v] of lakes.entries())append("lake:"+i,"lake","Jezioro "+(i+1),v.x,v.y,null,null,null,{rx:round(v.rx),ry:round(v.ry)});
+  for(const [i,v] of forests.entries())append("forest:"+i,"forest","Obszar lasu "+(i+1),v.x,v.y,null,null,null,{rx:round(v.rx),ry:round(v.ry),overlapping_area:true});
+  for(const v of bridgeSpans)append("bridge:"+v.id,"bridge",v.kind==="viaduct"?"Wiadukt":"Most",v.x,v.y,v.road,null,locality(null,v.x,v.y),{length:round(v.end-v.start),river:v.river});
+  for(const v of enforcementSites)append("enforcement:"+v.id,"enforcement",v.kind==="radar"?"Fotoradar":"Kontrola radarowa",v.x,v.y,v.road,null,locality(null,v.x,v.y),{direction:v.dir,type:v.kind});
+  for(const v of workZones)append("work-zone:"+v.id,"work_zone","Roboty drogowe",v.x,v.y,v.r.id,null,locality(null,v.x,v.y),{type:v.kind,length:round(v.length)});
+  for(const v of surfaceSites)append("surface:"+v.id,"surface_hazard",v.type,v.x,v.y,v.r.id,null,locality(null,v.x,v.y),{type:v.type,length:round(v.length)});
+  for(const v of practicePads)append("practice-pad:"+v.id,"practice_pad","Plac manewrowy "+v.cat,v.x+v.w/2,v.y+v.h/2,v.road,null,locality(null,v.x,v.y),{category:v.cat,w:v.w,h:v.h});
+  for(const v of raceTracks)append("race-track:"+v.key,"race_track",v.name,v.x,v.y,null,null,null,{length:round(v.length),wet_length:round(v.wetLength)});
   for(const stop of busStops)append("bus-stop:"+stop.id,"bus_stop",stop.name,stop.x,stop.y,stop.road,null,locality(null,stop.x,stop.y),{direction:stop.dir});
   for(const c of crossings)append("crossing:"+c.id,"crossing","Przejście dla pieszych",c.x,c.y,c.r.id,null,locality(null,c.x,c.y),{school:!!c.school});
   for(const r of roundabouts)append("roundabout:"+r.id,"roundabout",r.name,r.x,r.y,null,null,towns[r.town]?.name??null,{radius:round(r.r)});
