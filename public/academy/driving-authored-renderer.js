@@ -4,6 +4,7 @@
 const Mesh=root.DrivingAuthoredMesh;if(!Mesh)return;
 const status={state:"idle",draws:{main:0,garage:0,mirror:0},fallbacks:0,error:null};
 let gl,canvas,program,uniform={},buffers=new Map(),occupants=new Map(),lost=false;
+const cpuModels=new Map(),cpuPeople=new Map();let cpuCanvas=null,cpuCtx=null;status.softwareDraws={main:0,garage:0,mirror:0};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rgb=h=>{const n=parseInt(h.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];};
 const vert=`#version 300 es
 precision highp float;
@@ -104,8 +105,8 @@ function get(id,lod){
  // Cabin occupants are opaque depth-tested geometry, rendered before the
  // transparent glazing. A stable driver palette is shared across camera views.
  function occupantHash(id){let h=2166136261;for(const c of String(id))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;}
- function occupantPart(S,passenger){
-  const key=S.id+":"+Number(passenger);if(occupants.has(key))return occupants.get(key);
+ function occupantGeometry(S,passenger){
+  const key=S.id+":"+Number(passenger);if(cpuPeople.has(key))return cpuPeople.get(key);
   const vertices=[],sub=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>v*k),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
   function tri(a,b,c,m){const n=norm(cross(sub(b,a),sub(c,a)));for(const v of [a,b,c])vertices.push(...v,...n,m);}
   function quad(a,b,c,d,m){tri(a,b,c,m);tri(a,c,d,m);}
@@ -124,9 +125,13 @@ function get(id,lod){
    }
   }
   person(-1,true);if(passenger)person(1,false);
-  const buffer=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
+  const part={vertices:new Float32Array(vertices),center:[0,0,0],wheel:null};cpuPeople.set(key,part);return part;
+ }
+ function occupantPart(S,passenger){
+  const key=S.id+":"+Number(passenger);if(occupants.has(key))return occupants.get(key);
+  const geom=occupantGeometry(S,passenger),buffer=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,geom.vertices,gl.STATIC_DRAW);
   for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,1,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,28,offset);}
-  gl.bindVertexArray(null);const part={vao,buffer,count:vertices.length/7,center:[0,0,0],wheel:null,glass:false};occupants.set(key,part);return part;
+  gl.bindVertexArray(null);const part={vao,buffer,count:geom.vertices.length/7,center:geom.center,wheel:null,glass:false};occupants.set(key,part);return part;
  }
 
 // Exact projective mapping sampled from the simulator camera in world units.
@@ -145,7 +150,7 @@ function projection(env,x,y,a,L,W,H,actor){
   x0=Math.floor(Math.min(...ps.map(q=>q[0])))-3;y0=Math.floor(Math.min(...ps.map(q=>q[1])))-3;
   w=Math.ceil(Math.max(...ps.map(q=>q[0])))-x0+3;h=Math.ceil(Math.max(...ps.map(q=>q[1])))-y0+3;
  }
- if(w<8||h<5||x0>=viewWidth||y0>=viewHeight||x0+w<0||y0+h<0)return null;
+ if(w<2||h<2||x0>=viewWidth||y0>=viewHeight||x0+w<0||y0+h<0)return null;
  // Limit offscreen work; clipping occurs in homogeneous coordinates.
  if(w>viewWidth*2||h>viewHeight*2){x0=0;y0=0;w=viewWidth;h=viewHeight;}
  const yaw=env.yaw||0,tilt=env.camera.tilt??.35,od=q=>q[0]*Math.cos(yaw-a)+q[1]*Math.sin(yaw-a)-q[2]*tilt;
@@ -156,11 +161,70 @@ function projection(env,x,y,a,L,W,H,actor){
  const m=new Float32Array(16);for(let row=0;row<4;row++){for(let col=0;col<3;col++)m[col*4+row]=(axes[col][row]-o[row])/.04;m[12+row]=o[row];}
  return {matrix:m,x:x0,y:y0,w,h};
 }
-function draw(env,x,y,a,m,L,W,H,color,player,actor){
- if(!m?.id||!Mesh.models[m.id]||!env.oblique||!env.ctx?.drawImage||actor?.damage?.severity>.35||(player&&env.g?.damage?.severity>.35))return false;
- if(!setup())return false;
+
+// Software depth-buffer renderer: EXACT same authored triangles, independent of
+// WebGL or GPU support. The old generic box fallback is never used merely
+// because the browser lacks WebGL. Small raster size bounds mobile CPU work.
+function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
  try{
-  const q=projection(env,x,y,a,L,W,H,actor);if(!q){status.fallbacks++;return false;}
+  const key=m.id+":low";if(!cpuModels.has(key))cpuModels.set(key,Mesh.models[m.id].build("low"));
+  const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1,Math.min(env.mirror?112:300,Math.max(q.w,q.h))/Math.max(q.w,q.h));
+  const w=Math.max(2,Math.round(q.w*ratio)),h=Math.max(2,Math.round(q.h*ratio));
+  if(!cpuCanvas){cpuCanvas=document.createElement("canvas");cpuCtx=cpuCanvas.getContext("2d",{alpha:true});}
+  if(!cpuCtx||typeof cpuCtx.createImageData!=="function")return false;
+  if(cpuCanvas.width!==w)cpuCanvas.width=w;if(cpuCanvas.height!==h)cpuCanvas.height=h;
+  const img=cpuCtx.createImageData(w,h);if(!img?.data)return false;
+  const px=img.data,zbuf=new Float32Array(w*h);zbuf.fill(Infinity);
+  const person=occupantHash(actor?.id??(player?"player":m.id)),colors=Mesh.materials.map(([k,hex])=>rgb(k==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex));
+  colors.push(rgb(["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4]),rgb(["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4]),rgb(["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5]));
+  const lightOn=env.sunlight?.level<.65||env.weather?.rain>.05,brake=player?!!env.g?.braking:!!actor?.braking,amb=clamp(env.ambient??1,.1,1);
+  const scale=[L/S.length,W/S.width,H/S.height],M=q.matrix,near=1e-5,steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),lim=Mesh.steeringFor(S),roll=player?(env.g?.dist||0)/S.tireRadius:(env.visualT||0)*(actor?.v||0)/S.tireRadius;
+  const damage=actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
+  const parts=occupied&&model.transparentGlass?[...model.parts,occupantGeometry(S,person%3!==0)]:model.parts;
+  function clipCoord(x,y,z){return [M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14],M[3]*x+M[7]*y+M[11]*z+M[15]];}
+  function cut(poly,plane){
+   const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=plane(a),db=plane(b);if(da>=0)out.push(a);if((da>=0)!==(db>=0)){const k=da/(da-db);out.push(a.map((v,i)=>v+(b[i]-v)*k));}}return out;
+  }
+  function raster(a,b,c,co,alpha){
+   if(![a,b,c].every(p=>p[3]>near&&p.every(Number.isFinite)))return;
+   const p=[a,b,c].map(v=>[(v[0]/v[3]+1)*w*.5,(1-v[1]/v[3])*h*.5,v[2]/v[3]]);
+   const [u,v,t]=p,area=(v[0]-u[0])*(t[1]-u[1])-(v[1]-u[1])*(t[0]-u[0]);if(Math.abs(area)<.015)return;
+   const minx=Math.max(0,Math.floor(Math.min(u[0],v[0],t[0]))),maxx=Math.min(w-1,Math.ceil(Math.max(u[0],v[0],t[0]))),miny=Math.max(0,Math.floor(Math.min(u[1],v[1],t[1]))),maxy=Math.min(h-1,Math.ceil(Math.max(u[1],v[1],t[1])));
+   for(let y=miny;y<=maxy;y++)for(let x=minx;x<=maxx;x++){
+    const X=x+.5-u[0],Y=y+.5-u[1],bary1=(X*(t[1]-u[1])-Y*(t[0]-u[0]))/area,bary2=((v[0]-u[0])*Y-(v[1]-u[1])*X)/area;
+    if(bary1<-.0001||bary2<-.0001||bary1+bary2>1.0001)continue;
+    const z=u[2]+bary1*(v[2]-u[2])+bary2*(t[2]-u[2]),idx=y*w+x;if(z>zbuf[idx]+1e-5)continue;
+    const i=idx*4;if(alpha<1&&px[i+3]){for(let k=0;k<3;k++)px[i+k]=co[k]*alpha+px[i+k]*(1-alpha);px[i+3]=255;}else{px[i]=co[0];px[i+1]=co[1];px[i+2]=co[2];px[i+3]=255;}
+    if(alpha===1)zbuf[idx]=z;
+   }
+  }
+  function drawTriangle(v,co,alpha){let p=v;if(p.some(v=>v[3]<=near||v[2]<-v[3])){p=cut(p,v=>v[3]-near);p=cut(p,v=>v[2]+v[3]);}for(let i=1;i<p.length-1;i++)raster(p[0],p[i],p[i+1],co,alpha);}
+  for(const part of parts){
+   const V=part.vertices,angle=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?lim.innerAngle:lim.outerAngle):0,spin=part.wheel?-roll:0,C=Math.cos(angle),D=Math.sin(angle),cr=Math.cos(spin),sr=Math.sin(spin);
+   const transform=(x,y,z)=>{const X=x*cr+z*sr,Z=z*cr-x*sr;return [X*C-y*D,X*D+y*C,Z];};
+   for(let i=0;i<V.length;i+=21){
+    const mat=V[i+6],norm=transform(V[i+3],V[i+4],V[i+5]),light=.52+.32*Math.max(0,norm[2])+.25*Math.max(0,norm[0]*.57-norm[1]*.36+norm[2]*.73),c=colors[mat]||colors[0],factor=light*(.58+.42*amb);
+    let co=c.map(v=>Math.round(clamp(v*factor,0,1)*255));
+    if(mat===4)co=[58,84,96].map(v=>Math.round(v*(.6+.4*amb)));
+    if(mat===7&&lightOn)co=co.map((v,i)=>Math.max(v,[136,15,10][i]));
+    if(mat===7&&brake)co=co.map((v,i)=>Math.max(v,[245,25,15][i]));
+    if(mat===6&&lightOn&&V[i]>0)co=co.map((v,i)=>Math.max(v,[240,227,195][i]));
+    const pts=[];for(let j=0;j<3;j++){const k=i+j*7,p=transform(V[k],V[k+1],V[k+2]);for(let n=0;n<3;n++)p[n]=(p[n]+part.center[n])*scale[n];if(damage?.severity&&p[0]>L*.275){const dent=(p[0]-L*.275)/(L*.225)*damage.severity;p[0]-=dent*.25;if(p[2]>.4)p[2]-=dent*.12;}pts.push(clipCoord(...p));}
+    if(mat===4&&model.transparentGlass){glass.push({pts,co,d:pts.reduce((n,v)=>n+v[2]/Math.max(near,v[3]),0)/3});continue;}
+    drawTriangle(pts,co,1);
+   }
+  }
+  glass.sort((a,b)=>b.d-a.d);for(const f of glass)drawTriangle(f.pts,f.co,.54);
+  cpuCtx.putImageData(img,0,0);env.ctx.drawImage(cpuCanvas,q.x,q.y,q.w,q.h);
+  const site=env.preview?"garage":env.mirror?"mirror":"main";status.draws[site]++;status.softwareDraws[site]++;return true;
+ }catch(e){status.error="Software vehicle: "+String(e);return false;}
+}
+
+function draw(env,x,y,a,m,L,W,H,color,player,actor){
+ if(!m?.id||!Mesh.models[m.id]||!env.oblique||!env.ctx?.drawImage)return false;
+ const q=projection(env,x,y,a,L,W,H,actor);if(!q)return true; // known body outside the frustum, not a generic car
+ if(!setup()||actor?.damage?.severity>.35||(player&&env.g?.damage?.severity>.35))return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);
+ try{
   const resolution=Math.min(env.mirror?128:384,Math.max(64,Math.ceil(Math.max(q.w,q.h)*1.5)));
   const width=Math.max(8,Math.round(resolution*q.w/Math.max(q.w,q.h))),height=Math.max(8,Math.round(resolution*q.h/Math.max(q.w,q.h)));
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
@@ -185,7 +249,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   }
   gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);
   env.ctx.drawImage(canvas,q.x,q.y,q.w,q.h);status.draws[env.preview?"garage":env.mirror?"mirror":"main"]++;return true;
- }catch(e){status.error=String(e);status.fallbacks++;return false;}
+ }catch(e){status.error=String(e);status.fallbacks++;return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);}
 }
 root.DrivingAuthoredRenderer={status,draw,projection};
 })(globalThis);
