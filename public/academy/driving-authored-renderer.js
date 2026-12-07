@@ -4,7 +4,7 @@
 const Mesh=root.DrivingAuthoredMesh;if(!Mesh)return;
 const status={state:"idle",draws:{main:0,garage:0,mirror:0},fallbacks:0,error:null};
 let gl,canvas,program,uniform={},buffers=new Map(),occupants=new Map(),lost=false;
-const cpuModels=new Map(),cpuPeople=new Map();let cpuCanvas=null,cpuCtx=null;status.softwareDraws={main:0,garage:0,mirror:0};
+const cpuModels=new Map(),cpuPeople=new Map(),cpuPlates=new Map(),gpuPlates=new Map();let cpuCanvas=null,cpuCtx=null;status.softwareDraws={main:0,garage:0,mirror:0};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rgb=h=>{const n=parseInt(h.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];};
 const vert=`#version 300 es
 precision highp float;
@@ -85,7 +85,7 @@ function setup(){
   gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true,depth:true,preserveDrawingBuffer:true});
   if(!gl)throw Error("WebGL2 unavailable");
   canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;status.state="lost";});
-  canvas.addEventListener("webglcontextrestored",()=>{gl=null;lost=false;buffers.clear();occupants.clear();status.state="idle";});
+  canvas.addEventListener("webglcontextrestored",()=>{gl=null;lost=false;buffers.clear();occupants.clear();gpuPlates.clear();status.state="idle";});
   const shader=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
   program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
@@ -134,6 +134,21 @@ function get(id,lod){
   gl.bindVertexArray(null);const part={vao,buffer,count:geom.vertices.length/7,center:geom.center,wheel:null,glass:false};occupants.set(key,part);return part;
  }
 
+
+function plateKey(S,id){return S.id+":"+Mesh.registrationFor(id);}
+function plateGeometry(S,id){
+ const key=plateKey(S,id);if(cpuPlates.has(key))return cpuPlates.get(key);
+ if(cpuPlates.size>=120)cpuPlates.delete(cpuPlates.keys().next().value);
+ const p=Mesh.registrationPart(S,id);cpuPlates.set(key,p);return p;
+}
+function platePart(S,id){
+ const key=plateKey(S,id);if(gpuPlates.has(key))return gpuPlates.get(key);
+ if(gpuPlates.size>=120){const first=gpuPlates.keys().next().value,p=gpuPlates.get(first);gl.deleteBuffer(p.buffer);gl.deleteVertexArray(p.vao);gpuPlates.delete(first);}
+ const geom=plateGeometry(S,id),buffer=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,geom.vertices,gl.STATIC_DRAW);
+ for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,1,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,28,offset);}
+ gl.bindVertexArray(null);const part={vao,buffer,count:geom.vertices.length/7,center:geom.center,wheel:null,glass:false};gpuPlates.set(key,part);return part;
+}
+
 // Exact projective mapping sampled from the simulator camera in world units.
 // Orthographic garage and reflected mirror use the same model, with depth testing.
 function projection(env,x,y,a,L,W,H,actor){
@@ -168,7 +183,7 @@ function projection(env,x,y,a,L,W,H,actor){
 function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
  try{
   const key=m.id+":low";if(!cpuModels.has(key))cpuModels.set(key,Mesh.models[m.id].build("low"));
-  const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1,Math.min(env.mirror?112:300,Math.max(q.w,q.h))/Math.max(q.w,q.h));
+  const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1.35,(env.mirror?112:320)/Math.max(q.w,q.h));
   const w=Math.max(2,Math.round(q.w*ratio)),h=Math.max(2,Math.round(q.h*ratio));
   if(!cpuCanvas){cpuCanvas=document.createElement("canvas");cpuCtx=cpuCanvas.getContext("2d",{alpha:true});}
   if(!cpuCtx||typeof cpuCtx.createImageData!=="function")return false;
@@ -180,7 +195,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   const lightOn=env.sunlight?.level<.65||env.weather?.rain>.05,brake=player?!!env.g?.braking:!!actor?.braking,amb=clamp(env.ambient??1,.1,1);
   const scale=[L/S.length,W/S.width,H/S.height],M=q.matrix,near=1e-5,steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),lim=Mesh.steeringFor(S),roll=player?(env.g?.dist||0)/S.tireRadius:(env.visualT||0)*(actor?.v||0)/S.tireRadius;
   const damage=actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
-  const parts=occupied&&model.transparentGlass?[...model.parts,occupantGeometry(S,person%3!==0)]:model.parts;
+  const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,id));
   function clipCoord(x,y,z){return [M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14],M[3]*x+M[7]*y+M[11]*z+M[15]];}
   function cut(poly,plane){
    const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=plane(a),db=plane(b);if(da>=0)out.push(a);if((da>=0)!==(db>=0)){const k=da/(da-db);out.push(a.map((v,i)=>v+(b[i]-v)*k));}}return out;
@@ -241,7 +256,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   const roll=player?(env.g?.dist||0)/S.tireRadius:(env.visualT||0)*(actor?.v||0)/S.tireRadius;
   gl.uniform1f(uniform.uGlassAlpha,model.transparentGlass?.53:1);
   const occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
-  const drawParts=model.transparentGlass&&occupied?[...parts.filter(p=>!p.glass),occupantPart(S,person%3!==0),...parts.filter(p=>p.glass)]:parts;
+  const drawParts=[...parts.filter(p=>!p.glass)];if(model.transparentGlass&&occupied)drawParts.push(occupantPart(S,person%3!==0));if(Math.max(q.w,q.h)>45)drawParts.push(platePart(S,id));drawParts.push(...parts.filter(p=>p.glass));
   for(const part of drawParts){
    if(part.glass){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);}
    const delta=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?limits.innerAngle:limits.outerAngle):0;
