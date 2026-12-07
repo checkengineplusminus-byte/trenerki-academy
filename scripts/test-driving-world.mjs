@@ -3321,3 +3321,6 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   assert.equal(JSON.stringify(E.worldRegistry()),JSON.stringify(world));
   console.log("PASS: "+world.length+" versioned world objects, exact parish/cemetery counts, all building addresses and registered fleets.");
  }
+
+// Run the dedicated full-model recovery and rail regression in the release gate.
+await import("./test-driving-recovery-rail.mjs");
