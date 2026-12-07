@@ -2192,8 +2192,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const sp=b.species,p=animalProfiles[sp]||animalProfiles.deer,[L,W]=E.animalDimensions(sp),[H,bodyLength,bodyWidth,shoulder,headLength,base,dark,light,footKind]=p;
   const seed=(b.seed??0)>>>0,co=Math.cos(b.a||0),si=Math.sin(b.a||0),faces=[],near=scale*Math.max(L,H)>38,segments=near?12:scale*Math.max(L,H)>11?8:5;
   const bird=footKind==="bird",hoof=footKind==="hoof",hare=sp==="hare",cat=sp==="cat",fox=sp==="fox",boar=sp==="boar",moose=sp==="moose",cow=sp==="cow",sheep=sp==="sheep",horse=sp==="horse",goat=sp==="goat",badger=sp==="badger",deer=sp==="deer"||sp==="roe";
-  const grazing=b.behavior==="graze",speed=Math.max(0,b.v||0),run=b.behavior==="run"||speed>2.1,bodyZ=H*shoulder,bodyRx=L*bodyLength*.5,bodyRy=W*bodyWidth*.5,bodyRz=H*(sheep?.32:boar||badger?.29:.22),legZ=Math.max(.075,bodyZ-bodyRz*.63),time=Number.isFinite(t)?t:0;
-  const coat=(cow||sheep)?base:shade(base,.91+(seed%9)*.022),phase=(Number.isFinite(b.walkDistance)?b.walkDistance:time*speed)/Math.max(.08,L*(run?.63:.39))*Math.PI*2;
+  const grazing=Number.isFinite(b.grazeAmount)?b.grazeAmount:b.behavior==="graze"?1:0,speed=Math.max(0,b.v||0),run=b.behavior==="run"||speed>2.1,gaitStrength=Number.isFinite(b.gaitStrength)?Math.max(0,Math.min(1,b.gaitStrength)):speed>0?run?1:.46:0,bodyZ=H*shoulder,bodyRx=L*bodyLength*.5,bodyRy=W*bodyWidth*.5,bodyRz=H*(sheep?.32:boar||badger?.29:.22),legZ=Math.max(.075,bodyZ-bodyRz*.63),time=Number.isFinite(t)?t:0;
+  const coat=(cow||sheep)?base:shade(base,.91+(seed%9)*.022),phase=(Number.isFinite(b.walkDistance)?b.walkDistance:time*speed)/Math.max(.08,L*.46)*Math.PI*2;
   const local=p=>[b.x+co*p[0]-si*p[1],b.y+si*p[0]+co*p[1],p[2]+(b.z||0)];
   const emit=(ps,col,k=1)=>{if(ps.some(p=>!p.every(Number.isFinite)))return;const w=ps.map(local),d=w.reduce((n,p)=>n+depth(...p),0)/w.length;faces.push({p:w,d:Number.isFinite(d)?d:0,c:shade(col,Math.max(.18,ambient*k))});};
   const norm=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n);},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -2219,13 +2219,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     emit([at(j,i),at(j,i+1),at(j+1,i+1),at(j+1,i)],color,.93+.19*Math.sin(a)+.08*Math.cos(a));
    }
   }
-  const bob=speed>0?H*(run?.022:.009)*(1-Math.cos(phase*2))*.5:0,cz=bodyZ+bob;
+  const bob=H*.022*gaitStrength*(1-Math.cos(phase*2))*.5,cz=bodyZ+bob;
   body(-L*.045,0,cz,bodyRx,bodyRy,bodyRz,coat,"torso");
   if(!bird){
    // Four separately jointed legs, alternating support and swing phases.
    for(const f of [-1,1])for(const side of [-1,1]){
-    const gait=phase+(f*side<0?Math.PI:0)+(hare&&f<0?.5:0),amp=speed>0?Math.min(L*.18,L*(run?.19:.115)):0;
-    const stride=Math.sin(gait)*amp,lift=speed>0?Math.max(0,Math.cos(gait))*H*(run?.12:.065):0;
+    const gait=phase+(f*side<0?Math.PI:0)+(hare&&f<0?.5:0),amp=L*.18*gaitStrength;
+    const stride=Math.sin(gait)*amp,lift=Math.max(0,Math.cos(gait))*H*.12*gaitStrength;
     const x=f*bodyRx*.72-L*.045,y=side*bodyRy*.78,thick=Math.min(W*.125,H*(hoof?.045:.079))*(f<0&&hare?1.4:1);
     const hip=[x,y,legZ+bob],knee=[x+stride*.44+(f<0?-1:1)*L*(hoof?.045:.072),y,legZ*.50+lift*.38],ankle=[x+stride,y+side*W*.018,lift+Math.max(.025,H*.055)];
     tube(hip,knee,thick*1.45,thick*.80,f<0?coat:shade(coat,.92));
@@ -2234,7 +2234,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
   }else{
    for(const side of [-1,1]){
-    const q=phase+(side<0?0:Math.PI),step=speed>0?Math.sin(q)*L*.105:0,lift=speed>0?Math.max(0,Math.cos(q))*H*.11:0,y=side*W*.19;
+    const q=phase+(side<0?0:Math.PI),step=Math.sin(q)*L*.105*gaitStrength,lift=Math.max(0,Math.cos(q))*H*.11*gaitStrength,y=side*W*.19;
     const knee=[-L*.05,y,H*.28],ankle=[step,y,.035+lift];tube(knee,ankle,.010,.007,"#b58a45",5);
     for(const toe of [-1,0,1])tube(ankle,[ankle[0]+.048,ankle[1]+toe*.018,.018+lift],.006,.0025,"#b58a45",4);
    }
@@ -2242,7 +2242,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   // Species-specific neck and skull, with muzzle geometry and ear silhouettes.
   const neckX=bodyRx*.72,neckZ=cz+bodyRz*.42,headRx=L*headLength*.5,headRy=W*(moose?.28:cow?.32:horse?.24:boar?.30:hare?.28:.26),headRz=H*(bird?.19:cat?.18:hare?.17:moose?.145:horse?.135:.15);
-  const lowerHead=grazing?(hoof?H*.39:H*.22):0,headX=L*.5-headRx*.75,headZ=H*(moose?.98:horse?1.05:cow?.86:boar?.61:badger?.63:hare?.82:bird?1.10:1.0)-lowerHead+bob;
+  const lowerHead=grazing*(hoof?H*.39:H*.22),headX=L*.5-headRx*.75,headZ=H*(moose?.98:horse?1.05:cow?.86:boar?.61:badger?.63:hare?.82:bird?1.10:1.0)-lowerHead+bob;
   const neckEnd=[headX-headRx*.38,0,headZ-headRz*.20],neckRadius=Math.min(W*.22,H*.16);
   tube([neckX,0,neckZ],neckEnd,neckRadius*(horse||moose?1.4:1.12),neckRadius*.75,coat);
   body(headX-headRx*.26,0,headZ,headRx,headRy,headRz,coat,"head");
@@ -2255,7 +2255,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    body(muzzleX+muzzleRx*.83,0,muzzleZ+headRz*.07,Math.max(.012,muzzleRx*.30),headRy*.44,headRz*.34,"#353230");
    for(const side of [-1,1]){
     const ex=headX-headRx*.43,ey=side*headRy*.76,ez=headZ+headRz*.60,earL=H*(hare?.38:moose?.18:horse?.16:goat?.15:cat||fox?.23:boar?.18:.14);
-    const tip=[ex-L*(hare?.025:dogEar() ?.045:.025),ey+side*earL*.35,ez+earL*(sp==="dog"?.25:1)];
+    const tip=[ex-L*(sp==="dog"?.045:.025),ey+side*earL*.35,ez+earL*(sp==="dog"?.25:1)];
     const earBase=[ex+headRx*.20,ey,ez],back=[ex-headRx*.34,ey,ez+headRz*.13];
     emit([earBase,tip,back],shade(coat,.92),1.05);emit([back,tip,[ex,ey+side*headRy*.09,ez-headRz*.15]],light,.74);
     if(near||scale*L>16){
@@ -2263,9 +2263,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     }
    }
   }
-  function dogEar(){return sp==="dog";}
   // Antlers, horns and tusks distinguish otherwise similar ungulates.
-  if((moose||deer)&&(!grazing)&&(seed%5!==1)){
+  if((moose||deer)&&(seed%5!==1)){
    for(const side of [-1,1]){
     const root=[headX-headRx*.63,side*headRy*.60,headZ+headRz*.65],tip=[root[0]-L*.055,side*(moose?W*.84:W*.46),root[2]+H*(moose?.28:.31)],th=Math.max(.008,W*.033);
     tube(root,tip,th,th*.64,"#b5a186",6);
