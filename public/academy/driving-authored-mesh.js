@@ -701,7 +701,7 @@ function buildRetroRoad(S,detail="high"){
 }
 // Single high-floor 105Na rail car, four axles, 1435 mm gauge; roof
 // height excludes the raised pantograph. Not a road vehicle or licence category.
-const specKonstal=Object.freeze({id:"konstal105na",variant:"Konstal 105Na (1979–1992)",length:13.50,width:2.40,height:3.06,pantographHeight:4.80,wheelbase:6,frontOverhang:3.75,rearOverhang:3.75,frontTrack:1.435,rearTrack:1.435,railGauge:1.435,bogieWheelbase:1.90,tireWidth:.12,tireRadius:.327,turnCircleM:40,trackOnly:true,sourceUrls:["https://kstm.pl/pl/105na-opis.html","https://www.mkm.szczecin.pl/encyklopedia/105na"]});
+const specKonstal=Object.freeze({id:"konstal105na",variant:"Konstal 105Na (1979–1992)",length:13.50,width:2.40,height:3.06,pantographHeight:4.80,wheelbase:6,frontOverhang:3.75,rearOverhang:3.75,frontTrack:1.435,rearTrack:1.435,railGauge:1.435,bogieWheelbase:1.90,railWheelType:"flanged-steel",tireWidth:.12,tireRadius:.327,turnCircleM:40,trackOnly:true,sourceUrls:["https://kstm.pl/pl/105na-opis.html","https://www.mkm.szczecin.pl/encyklopedia/105na"]});
 function buildKonstal105Na(detail="high"){
  const S=specKonstal,L=S.length/2,W=S.width/2,H=S.height,B=builder("body"),high=detail==="high";
  const slices=[[-L+.09,.84],[-L+.34,.96],[-L+.64,1],[-3,1],[3,1],[L-.64,1],[L-.34,.96],[L-.09,.84]];
@@ -724,7 +724,14 @@ function buildKonstal105Na(detail="high"){
  for(const [a,b] of doors)for(const x of [a,(a+b)/2,b])B.strip([x,width(x)+.003,.86],[x,width(x)+.003,2.60],.035,M.seal,[0,1,0]);
  for(const s of [-1,1]){
   for(const x of [-L+.42,L-.42])B.box(x-.12,x+.12,s>0?W*.92:-W,s>0?W:-W*.92,.77,.88,M.red);
-  for(const x of [-3,3])B.box(x-1.17,x+1.17,s>0?.71:-.93,s>0?.93:-.71,.25,.67,M.underbody);
+  for(const x of [-3,3]){
+   // Bogie side frame, axleboxes and brake shoes sit behind the skirt, not
+   // outside the body like a bus axle. No tyre or bright automotive hubcap.
+   B.box(x-1.20,x+1.20,s>0?.72:-.90,s>0?.90:-.72,.31,.60,M.underbody);
+   B.box(x-1.27,x+1.27,s>0?.91:-1.04,s>0?1.04:-.91,.48,.72,M.paint);
+   for(const u of [-.95,.95]){B.box(x+u-.13,x+u+.13,s>0?.81:-.94,s>0?.94:-.81,.28,.46,M.underbody);
+    for(let i=0;i<3;i++)B.box(x+u-.16+i*.10,x+u-.095+i*.10,s>0?.78:-.89,s>0?.89:-.78,.49,.65,M.underbody);}
+  }
  }
  const front=(sign,y,z)=>[sign*(L-.08),y,z],panel=(sign,u,v,a,b,m)=>B.quad(front(sign,u,a),front(sign,v,a),front(sign,v,b),front(sign,u,b),m,[sign,0,0]);
  for(const sign of [-1,1]){
@@ -746,10 +753,20 @@ function buildKonstal105Na(detail="high"){
  bar([-1.0,-.67,4.76],[-1.0,.67,4.76],.04,M.underbody);
  B.box(1.00,2.45,-.42,.42,H,H+.16,M.steel);
  for(let i=0;i<5;i++)B.box(1.05+i*.26,1.16+i*.26,-.43,.43,H+.16,H+.19,M.vent);
+ // Solid steel axles join both wheels. The inner flange follows the rail
+ // head, and all wheels remain below and inside the body width.
+ for(const truck of [-3,3])for(const axle of [-.95,.95]){
+  B.box(truck+axle-.052,truck+axle+.052,-S.railGauge/2,S.railGauge/2,S.tireRadius-.052,S.tireRadius+.052,M.underbody);
+ }
  const parts=[B.finish()];
  for(const truck of [-3,3])for(const axle of [-.95,.95])for(const side of [-1,1]){
-  const R=S.tireRadius,wheel=builder("rail-wheel",[truck+axle,side*S.railGauge/2,R],{side,front:false}),N=high?28:16,p=(r,y,t)=>[r*Math.cos(t),y,r*Math.sin(t)];
-  for(let i=0;i<N;i++){const a=i*Math.PI*2/N,b=(i+1)*Math.PI*2/N;wheel.quad(p(R,-.06,a),p(R,.06,a),p(R,.06,b),p(R,-.06,b),M.steel,[Math.cos(a),0,Math.sin(a)]);for(const q of [-1,1]){wheel.tri([0,q*.061,0],p(R,q*.061,a),p(R,q*.061,b),M.underbody,[0,q,0]);wheel.tri([0,q*.065,0],p(R*.45,q*.065,a),p(R*.45,q*.065,b),M.steel,[0,q,0]);}}
+  const R=S.tireRadius,wheel=builder("rail-wheel",[truck+axle,side*S.railGauge/2,R],{side,front:false,rail:true}),N=high?32:20,p=(r,y,t)=>[r*Math.cos(t),y,r*Math.sin(t)];
+  const rings=[[-side*.074,R+.025],[-side*.052,R+.025],[-side*.037,R],[side*.060,R-.007]];
+  for(let i=0;i<N;i++){const a=i*Math.PI*2/N,b=(i+1)*Math.PI*2/N;
+   for(let j=1;j<rings.length;j++){const [y1,r1]=rings[j-1],[y2,r2]=rings[j];wheel.quad(p(r1,y1,a),p(r2,y2,a),p(r2,y2,b),p(r1,y1,b),j===3?M.steel:M.underbody,[Math.cos(a),0,Math.sin(a)]);}
+   for(const q of [-1,1]){const y=q===side?side*.061:-side*.075,r=q===side?R-.007:R+.025;
+    wheel.tri([0,y,0],p(r,y,a),p(r,y,b),M.underbody,[0,q,0]);}
+  }
   parts.push(wheel.finish());
  }
  return {id:S.id,spec:S,parts,triangles:parts.reduce((n,p)=>n+p.triangles,0),materials,transparentGlass:false};
