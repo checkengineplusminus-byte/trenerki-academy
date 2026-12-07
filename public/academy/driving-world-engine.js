@@ -2507,7 +2507,8 @@ function worldEngine(options={}){
  function roadsideStream(r,f,dir,t,kind,phase=0){
   if(kind==="pedestrian"){
    const speed=1.15+(r.id%3)*.1,start=f.start+.25,end=f.end-.25,length=end-start;if(length<.3)return null;
-   const age=mod((t+phase)*speed+r.id*13+(dir<0?length*.53:0),length+12*speed);
+   const gap=Math.min(12*speed,length*.8),period=length+gap;
+   const age=mod((t+phase)*speed+r.id*13+(dir<0?period*.5:0),period);
    if(age>length)return null;
    const along=dir===1?start+age:end-age,p=lane(r,1,along,-dir*roadsideProfile(r).walkOffset);
    return {...p,id:"pedestrian-"+r.id+"-"+dir,road:r.id,d:along,dir,kind:"pedestrian",a:direct(r,dir).a,v:speed,walkDistance:(t+phase)*speed,walking:true,crossing:false,entering:false,turning:false};
@@ -2591,7 +2592,7 @@ function worldEngine(options={}){
     if(f.village){
      // Left of the actual walking direction, even on a one-way motor road.
      for(const range of roadsideRanges(r)){
-      const speed=1.15+(r.id%3)*.1,period=(range.end-range.start)/speed+12;
+      const speed=1.15+(r.id%3)*.1,length=Math.max(0,range.end-range.start-.5),period=(length+Math.min(12*speed,length*.8))/speed;
       const count=f.villageApproach?Math.max(1,Math.ceil((range.end-range.start)/105)):1;
       for(let i=0;i<count;i++){
        const p=roadsideStream(r,range,dir,t,"pedestrian",i*period/count);
