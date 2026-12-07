@@ -2044,7 +2044,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   else if(s.code.startsWith("B-")||s.code.startsWith("C-"))outline=Array.from({length:20},(_,i)=>[16*Math.cos(i*Math.PI/10),16*Math.sin(i*Math.PI/10)]);
   else {const w=ww===32?15:ww/2,h=hh===32?15:hh/2;outline=[[-w,-h],[w,-h],[w,h],[-w,h]];}
   const edge=s.code==="S-1"?.055:.012;
-  for(let i=0;i<outline.length;i++){const p=outline[i],q=outline[(i+1)%outline.length],k=(f,v)=>at(f,v[0]*unit,elev-v[1]*unit);poly([k(-edge,p),k(-edge,q),k(edge,q),k(edge,p)],shade("#788489",ambient));}
+  // At long range a millimetre-thick edge is subpixel; keep the same front/back surface.
+  if(camera.scaleAt(s.x,s.y)*edge*2>.25||Math.abs(board.alignment??1)<.10)for(let i=0;i<outline.length;i++){const p=outline[i],q=outline[(i+1)%outline.length],k=(f,v)=>at(f,v[0]*unit,elev-v[1]*unit);poly([k(-edge,p),k(-edge,q),k(edge,q),k(edge,p)],shade("#788489",ambient));}
   if(board.face==="edge")return;
   const front=board.face==="front",face=front?-edge-.001:edge+.001,hand=front?1:-1,W=ww+6,H=hh+6;
   const point=(u,v)=>at(face,hand*(u-.5)*W*unit,elev+(.5-v)*H*unit);
@@ -3513,40 +3514,25 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     if(view.color)polygon([point(near*depth,-half,0),point(0,-half,0),point(0,half,0),point(near*depth,half,0)],reflector);
     return;
    }
-   if(k*half*2<1.1){
-    const stroke=(from,to,color,width)=>{ctx.beginPath();ctx.moveTo(...P(post.x,post.y,from));ctx.lineTo(...P(post.x,post.y,to));ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();};
-    stroke(floor,height,body,.8);
-    stroke(height-.25,height-.08,light>.2?reflector:belt,.8);
-    return;
-   }
-   const side=flank*half,front=near*depth;
+      const side=flank*half,front=near*depth;
    const sideStrip=(lo,hi,color)=>polygon([point(-front,side,lo),point(front,side,lo),point(front,side,hi),point(-front,side,hi)],color);
    sideStrip(floor,cap(side),shade("#c0c4bd",ambient));
    sideStrip(height-.27,height-.08,shade("#963136",ambient));
    polygon([point(-front,-half,cap(-half)),point(front,-half,cap(-half)),point(front,half,cap(half)),point(-front,half,cap(half))],body);
 
-   // Artwork is measured in centimetres on the road-facing surface, including its lettering.
-   const left=near*half,origin=point(front,left,0),right=point(front,-left,0),up=point(front,left,1);
-   const span=Math.abs(right[0]-origin[0]);
-   ctx.save();
-   ctx.transform((right[0]-origin[0])/16,(right[1]-origin[1])/16,(origin[0]-up[0])/100,(origin[1]-up[1])/100,...origin);
-   ctx.beginPath();ctx.moveTo(0,-floor*100);ctx.lineTo(16,-floor*100);ctx.lineTo(16,-cap(-left)*100);ctx.lineTo(0,-cap(left)*100);ctx.closePath();ctx.clip();
-   ctx.fillStyle=body;ctx.fillRect(0,-height*100,16,(height-floor)*100);
-   const top=-height*100;
-   ctx.fillStyle=belt;ctx.fillRect(0,top+8,16,19);
-   if(view.color){
-    ctx.fillStyle=reflector;ctx.fillRect(5.5,top+10,5,15);
-    if(!post.barrier&&post.km!==null&&span>=3.4){
-     ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=shade("#202321",ambient);
-     ctx.font="bold 13px Arial";ctx.fillText(String(post.km),8,top+58,14);
-     ctx.font="bold 17px Arial";ctx.fillText(String(post.hm),8,top+78,14);
-     if(post.ref){
-      ctx.fillStyle=shade(post.routeKind==="regional"?"#f5ca47":"#b32a32",ambient);ctx.fillRect(1,top+32,14,12);
-      ctx.fillStyle=post.routeKind==="regional"?"#232323":body;ctx.font="bold 10px Arial";ctx.fillText(post.ref,8,top+38,12);
+   // Same clipped planar artwork as a road sign. Numbers are painted onto
+   // the actual 16 cm wide marker, never sized by a screen-space font rule.
+   const left=near*half,world=(u,v)=>{const side=left*(1-2*u);return [post.x+road.dx*front-road.dy*side,post.y+road.dy*front+road.dx*side,height-(height-floor)*v];};
+   const hh=(height-floor)*100,top=-hh/2;
+   paintPlanarArtwork(ctx,camera,world,16,hh,brush=>{
+    brush.beginPath();brush.moveTo(-8,hh/2);brush.lineTo(8,hh/2);brush.lineTo(8,top+(height-cap(-left))*100);brush.lineTo(-8,top+(height-cap(left))*100);brush.closePath();brush.clip();
+    brush.fillStyle=body;brush.fillRect(-8,top,16,hh);brush.fillStyle=belt;brush.fillRect(-8,top+8,16,19);
+    if(view.color){brush.fillStyle=reflector;brush.fillRect(-2.5,top+10,5,15);
+     if(!post.barrier&&post.km!==null){brush.textAlign="center";brush.textBaseline="middle";brush.fillStyle=shade("#202321",ambient);brush.font="bold 13px Arial";brush.fillText(String(post.km),0,top+58,14);brush.font="bold 17px Arial";brush.fillText(String(post.hm),0,top+78,14);
+      if(post.ref){brush.fillStyle=shade(post.routeKind==="regional"?"#f5ca47":"#b32a32",ambient);brush.fillRect(-7,top+32,14,12);brush.fillStyle=post.routeKind==="regional"?"#232323":body;brush.font="bold 10px Arial";brush.fillText(post.ref,0,top+38,12);}
      }
     }
-   }
-   ctx.restore();
+   },null);
    if(light>.08){const p=point(front,0,height-.175);glow(view.color,p[0],p[1],k*.12*view.width,k*.13,Math.min(.60,light));}
   }
   for(const lamp of furniture.lamps){if(!visible(lamp.x,lamp.y,12))continue;if(oblique)add(lamp.x,lamp.y,()=>lampPaint(lamp));else lampPaint(lamp);}
