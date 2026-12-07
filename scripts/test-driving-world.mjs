@@ -2822,7 +2822,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   const p=E.ped(c,g.worldT);assert.ok(E.crossingPeopleNear(g,25).some(a=>a.id===p.id));
   assert.ok(E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>0,null,{...p,kind:"pedestrian"}));
   assert.ok(!E.crossingPeopleNear(g,25).some(a=>a.id===p.id));
-  assert.equal(E.medicalCasualty(g).x,p.x);assert.equal(E.medicalCasualty(g).y,p.y);
+  const casualty=E.medicalCasualty(g);assert.equal(casualty.fallFromX,p.x);assert.equal(casualty.fallFromY,p.y);assert.ok(E.playerBodies(g).every(b=>E.pedestrianClearance(casualty,b)>=.49));assert.ok(Number.isFinite(casualty.fallA));
   assert.ok(E.nearby(g,25).some(a=>a.id===p.id),"crosswalk geometry must remain present");
   for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(0));E.nextAccidentQuestion(g);}
   E.tickAccident(g,2);assert.equal(E.medicalCasualty(g),null);assert.ok(E.casualtyUnavailable(g,p.id));
@@ -2839,6 +2839,26 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   assert.equal(g.x,x);assert.equal(g.y,y);assert.equal(g.dist,d);assert.equal(g.fuel,f);assert.ok(g.worldT>t);
   console.log("PASS: automatic cyclist ambulance, procedural pedestrian removed from active stream, isolated saved medical state and mandatory yard quiz input lock.");
  }
+
+// A crossing walker takes a continuous route around a stopped vehicle; a
+// moving car makes the pedestrian wait and raise a hand without entering it.
+{
+ const car={x:0,y:0,a:0,length:4.4,width:1.8,v:0};
+ for(const axis of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+  let prior=null,protested=false;
+  for(let i=0;i<180;i++){
+   const u=-7+i*.08,raw={id:"avoid-"+axis,x:Math.cos(axis)*u,y:Math.sin(axis)*u,a:axis,v:1.1,walking:true,crossing:true,walkDistance:i*.08};
+   const p=E.pedestrianAvoidance(raw,prior,[car],.075);
+   assert.ok(E.pedestrianClearance(p,car)>=.398,"pedestrian entered parked car");
+   if(prior)assert.ok(Math.hypot(p.x-prior.x,p.y-prior.y)<.14,"pedestrian jumped");
+   protested||=p.gesture==="protest";prior=p;
+  }
+  assert.ok(protested);assert.ok(prior.x*Math.cos(axis)+prior.y*Math.sin(axis)>2.5,"pedestrian failed to go around");
+ }
+ const b={...car,v:4},raw={id:"crossing-wait",x:-3,y:0,a:0,v:1.1,walking:true,crossing:true};
+ const q=E.pedestrianAvoidance(raw,raw,[b],.075);assert.equal(q.walking,false);assert.equal(q.gesture,"protest");assert.ok(E.pedestrianClearance(q,b)>=.398);
+ console.log("PASS pedestrian detours, clearances, bounded steps and waiting/protest beside moving vehicles");
+}
 
 // NPC yields before the zebra crossing even when the pedestrian is on the opposite half.
 {
