@@ -2168,6 +2168,125 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  function roadSupportCrew(s){return (s?.workers||[]).map((p,i)=>({...p,work:s.open?(i===0?"sign":i%2?"rake":"shovel"):"cone"}));}
 
+ // Articulated animal meshes in metres, shared by chase camera and mirrors.
+ // Each species has its own proportions, muzzle, limbs, coat and silhouette.
+ const animalProfiles={
+  deer:[1.32,.56,.57,.72,.35,"#98633f","#694732","#ddd0b1","hoof"],
+  moose:[1.93,.63,.66,.79,.39,"#624a37","#453528","#98816b","hoof"],
+  roe:[.89,.58,.55,.75,.34,"#b58a55","#76553b","#e5d6b7","hoof"],
+  boar:[.78,.68,.67,.49,.31,"#54483b","#342d27","#958372","hoof"],
+  cow:[1.45,.73,.70,.65,.34,"#eee9d8","#59433a","#e4b7aa","hoof"],
+  horse:[1.62,.64,.60,.78,.40,"#94633d","#4d3429","#aa7650","hoof"],
+  sheep:[.81,.67,.75,.64,.30,"#e2d9c6","#8b8175","#c6baab","hoof"],
+  goat:[.79,.61,.56,.72,.34,"#b2a18d","#6d5c50","#e2d9c8","hoof"],
+  dog:[.62,.59,.54,.68,.30,"#b28a5f","#6b4a34","#e1cbac","paw"],
+  cat:[.33,.61,.60,.64,.29,"#827a70","#544b42","#d9c9aa","paw"],
+  fox:[.48,.60,.55,.65,.31,"#bf7037","#553c2e","#f0e2ce","paw"],
+  wolf:[.82,.59,.56,.69,.34,"#8b8580","#4f4a44","#c8c3b6","paw"],
+  hare:[.36,.56,.68,.66,.29,"#a58b6b","#755c45","#dfd0b8","paw"],
+  badger:[.32,.72,.68,.51,.28,"#92908a","#363634","#eee9da","paw"],
+  chicken:[.37,.57,.75,.70,.30,"#b7834e","#795338","#eee0c8","bird"]
+ };
+ function animalMesh(b,t,scale,depth,paint,shade,ambient){
+  if(!b.visible||!Number.isFinite(b.x)||!Number.isFinite(b.y)||!Number.isFinite(scale)||scale<=0)return 0;
+  const sp=b.species,p=animalProfiles[sp]||animalProfiles.deer,[L,W]=E.animalDimensions(sp),[H,bodyLength,bodyWidth,shoulder,headLength,base,dark,light,footKind]=p;
+  const seed=(b.seed??0)>>>0,co=Math.cos(b.a||0),si=Math.sin(b.a||0),faces=[],near=scale*Math.max(L,H)>38,segments=near?12:scale*Math.max(L,H)>11?8:5;
+  const bird=footKind==="bird",hoof=footKind==="hoof",hare=sp==="hare",cat=sp==="cat",fox=sp==="fox",boar=sp==="boar",moose=sp==="moose",cow=sp==="cow",sheep=sp==="sheep",horse=sp==="horse",goat=sp==="goat",badger=sp==="badger",deer=sp==="deer"||sp==="roe";
+  const grazing=b.behavior==="graze",speed=Math.max(0,b.v||0),run=b.behavior==="run"||speed>2.1,bodyZ=H*shoulder,bodyRx=L*bodyLength*.5,bodyRy=W*bodyWidth*.5,bodyRz=H*(sheep?.32:boar||badger?.29:.22),legZ=Math.max(.075,bodyZ-bodyRz*.63),time=Number.isFinite(t)?t:0;
+  const coat=(cow||sheep)?base:shade(base,.91+(seed%9)*.022),phase=(Number.isFinite(b.walkDistance)?b.walkDistance:time*speed)/Math.max(.08,L*(run?.63:.39))*Math.PI*2;
+  const local=p=>[b.x+co*p[0]-si*p[1],b.y+si*p[0]+co*p[1],p[2]+(b.z||0)];
+  const emit=(ps,col,k=1)=>{if(ps.some(p=>!p.every(Number.isFinite)))return;const w=ps.map(local),d=w.reduce((n,p)=>n+depth(...p),0)/w.length;faces.push({p:w,d:Number.isFinite(d)?d:0,c:shade(col,Math.max(.18,ambient*k))});};
+  const norm=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n);},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  function tube(a,b,ra,rb,col,n=segments){
+   const d=norm(b.map((v,i)=>v-a[i])),u=norm(cross(d,Math.abs(d[2])>.9?[0,1,0]:[0,0,1])),v=cross(d,u);
+   const ring=(o,r,i)=>{const f=i*2*Math.PI/n;return o.map((x,j)=>x+r*(u[j]*Math.cos(f)+v[j]*Math.sin(f)));};
+   for(let i=0;i<n;i++){const a0=ring(a,ra,i),a1=ring(a,ra,i+1),b0=ring(b,rb,i),b1=ring(b,rb,i+1);emit([a0,a1,b1,b0],col,.87+.19*Math.cos((i+.5)*Math.PI*2/n-.65));}
+   emit(Array.from({length:n},(_,i)=>ring(b,rb,i)),col,.80);
+  }
+  // Closed longitudinal body sections (not screen-space ellipses).
+  function body(cx,cy,cz,rx,ry,rz,col,part=""){
+   const rings=[[-1,0],[-.82,.57],[-.43,.92],[.05,1],[.57,.81],[.88,.43],[1,0]],N=segments;
+   const at=(r,i)=>{const [u,v]=rings[r],a=i*2*Math.PI/N;return [cx+rx*u,cy+ry*v*Math.cos(a),cz+rz*v*Math.sin(a)];};
+   for(let j=0;j<rings.length-1;j++)for(let i=0;i<N;i++){
+    const a=(i+.5)*Math.PI*2/N;let color=col;
+    if(part==="torso"){
+     if(cow&&((i+2*j+(seed%5))%7<3))color="#50463d";
+     else if(badger)color=Math.sin(a)>.1?coat:dark;
+     else if(fox||sp==="wolf"||cat||deer)color=Math.sin(a)<-.32?light:Math.sin(a)>.61?shade(col,.85):col;
+     else if(sheep&&near)color=shade(col,.93+((j*13+i*7)%7)*.023);
+    }
+    if(part==="head"&&badger)color=Math.cos(a)>.60||Math.cos(a)<-.60?"#34332f":"#e7e3d4";
+    emit([at(j,i),at(j,i+1),at(j+1,i+1),at(j+1,i)],color,.93+.19*Math.sin(a)+.08*Math.cos(a));
+   }
+  }
+  const bob=speed>0?H*(run?.022:.009)*(1-Math.cos(phase*2))*.5:0,cz=bodyZ+bob;
+  body(-L*.045,0,cz,bodyRx,bodyRy,bodyRz,coat,"torso");
+  if(!bird){
+   // Four separately jointed legs, alternating support and swing phases.
+   for(const f of [-1,1])for(const side of [-1,1]){
+    const gait=phase+(f*side<0?Math.PI:0)+(hare&&f<0?.5:0),amp=speed>0?Math.min(L*.18,L*(run?.19:.115)):0;
+    const stride=Math.sin(gait)*amp,lift=speed>0?Math.max(0,Math.cos(gait))*H*(run?.12:.065):0;
+    const x=f*bodyRx*.72-L*.045,y=side*bodyRy*.78,thick=Math.min(W*.125,H*(hoof?.045:.079))*(f<0&&hare?1.4:1);
+    const hip=[x,y,legZ+bob],knee=[x+stride*.44+(f<0?-1:1)*L*(hoof?.045:.072),y,legZ*.50+lift*.38],ankle=[x+stride,y+side*W*.018,lift+Math.max(.025,H*.055)];
+    tube(hip,knee,thick*1.45,thick*.80,f<0?coat:shade(coat,.92));
+    tube(knee,ankle,thick*.78,thick*.43,hoof?shade(dark,1.11):coat);
+    const z=ankle[2];body(ankle[0]+L*.024,ankle[1],z*.64+lift*.25,Math.max(.025,L*(hoof?.035:.048)),Math.max(.018,thick*.77),Math.max(.018,H*.034),hoof?"#393530":shade(dark,1.08));
+   }
+  }else{
+   for(const side of [-1,1]){
+    const q=phase+(side<0?0:Math.PI),step=speed>0?Math.sin(q)*L*.105:0,lift=speed>0?Math.max(0,Math.cos(q))*H*.11:0,y=side*W*.19;
+    const knee=[-L*.05,y,H*.28],ankle=[step,y,.035+lift];tube(knee,ankle,.010,.007,"#b58a45",5);
+    for(const toe of [-1,0,1])tube(ankle,[ankle[0]+.048,ankle[1]+toe*.018,.018+lift],.006,.0025,"#b58a45",4);
+   }
+   for(const side of [-1,1])body(-L*.08,side*bodyRy*.72,cz+H*.04,L*.22,W*.18,H*.16,shade(coat,.88));
+  }
+  // Species-specific neck and skull, with muzzle geometry and ear silhouettes.
+  const neckX=bodyRx*.72,neckZ=cz+bodyRz*.42,headRx=L*headLength*.5,headRy=W*(moose?.28:cow?.32:horse?.24:boar?.30:hare?.28:.26),headRz=H*(bird?.19:cat?.18:hare?.17:moose?.145:horse?.135:.15);
+  const lowerHead=grazing?(hoof?H*.39:H*.22):0,headX=L*.5-headRx*.75,headZ=H*(moose?.98:horse?1.05:cow?.86:boar?.61:badger?.63:hare?.82:bird?1.10:1.0)-lowerHead+bob;
+  const neckEnd=[headX-headRx*.38,0,headZ-headRz*.20],neckRadius=Math.min(W*.22,H*.16);
+  tube([neckX,0,neckZ],neckEnd,neckRadius*(horse||moose?1.4:1.12),neckRadius*.75,coat);
+  body(headX-headRx*.26,0,headZ,headRx,headRy,headRz,coat,"head");
+  const muzzleX=headX+headRx*.46,muzzleZ=headZ-headRz*(horse||moose?.32:.27),muzzleRx=headRx*(moose||horse?.70:boar?.68:cat?.34:.60);
+  body(muzzleX,0,muzzleZ,muzzleRx,headRy*(boar?.67:moose?.86:cat?.73:.65),headRz*.66,cow?light:boar?shade(dark,1.20):cat||fox?light:shade(coat,.90),"muzzle");
+  if(bird){
+   emit([[muzzleX,headRy*.48,headZ],[muzzleX,-headRy*.48,headZ],[L*.57,0,muzzleZ]],"#cda13f",1.08);
+   emit([[headX-headRx*.6,0,headZ+headRz*.80],[headX,0,headZ+headRz*1.95],[headX+headRx*.24,0,headZ+headRz*.8]],"#b53331",1.1);
+  }else{
+   body(muzzleX+muzzleRx*.83,0,muzzleZ+headRz*.07,Math.max(.012,muzzleRx*.30),headRy*.44,headRz*.34,"#353230");
+   for(const side of [-1,1]){
+    const ex=headX-headRx*.43,ey=side*headRy*.76,ez=headZ+headRz*.60,earL=H*(hare?.38:moose?.18:horse?.16:goat?.15:cat||fox?.23:boar?.18:.14);
+    const tip=[ex-L*(hare?.025:dogEar() ?.045:.025),ey+side*earL*.35,ez+earL*(sp==="dog"?.25:1)];
+    const earBase=[ex+headRx*.20,ey,ez],back=[ex-headRx*.34,ey,ez+headRz*.13];
+    emit([earBase,tip,back],shade(coat,.92),1.05);emit([back,tip,[ex,ey+side*headRy*.09,ez-headRz*.15]],light,.74);
+    if(near||scale*L>16){
+     body(headX+headRx*.10,side*headRy*.91,headZ+headRz*.19,Math.max(.008,headRx*.085),Math.max(.004,headRy*.12),Math.max(.006,headRz*.09),"#252523");
+    }
+   }
+  }
+  function dogEar(){return sp==="dog";}
+  // Antlers, horns and tusks distinguish otherwise similar ungulates.
+  if((moose||deer)&&(!grazing)&&(seed%5!==1)){
+   for(const side of [-1,1]){
+    const root=[headX-headRx*.63,side*headRy*.60,headZ+headRz*.65],tip=[root[0]-L*.055,side*(moose?W*.84:W*.46),root[2]+H*(moose?.28:.31)],th=Math.max(.008,W*.033);
+    tube(root,tip,th,th*.64,"#b5a186",6);
+    if(moose){
+     emit([tip,[tip[0]-L*.12,side*W*1.06,tip[2]+H*.06],[tip[0]-L*.10,side*W*.82,tip[2]+H*.17],[tip[0]+L*.02,side*W*.63,tip[2]+H*.14]],"#b8a68d",.96);
+    }
+    for(let n=0;n<(moose?3:sp==="roe"?2:3);n++){const frac=.43+n*.19,from=root.map((v,i)=>v+(tip[i]-v)*frac);tube(from,[from[0]+L*(.035+n*.018),from[1]+side*W*.13,from[2]+H*(.085+n*.035)],th*.62,th*.13,"#c2ae91",5);}
+   }
+  }
+  if(cow||goat){for(const side of [-1,1]){const root=[headX-headRx*.65,side*headRy*.67,headZ+headRz*.8],tip=[root[0]-L*(goat?.055:.012),side*headRy*1.8,root[2]+H*(goat?.25:.10)];tube(root,tip,W*.032,W*.009,"#c5bca4",6);}}
+  if(boar&&near)for(const side of [-1,1])tube([muzzleX,side*headRy*.55,muzzleZ-headRz*.50],[muzzleX+headRx*.22,side*headRy*.80,muzzleZ+headRz*.05],W*.025,W*.007,"#e4dbc8",5);
+  // Mane, fleece, udder and species-specific tails.
+  if(horse||moose||sp==="wolf"||boar){const col=horse?dark:shade(coat,.70);for(let i=0;i<4;i++){const f=i/4,from=[neckX+(neckEnd[0]-neckX)*f,0,neckZ+(neckEnd[2]-neckZ)*f+neckRadius*.62];tube(from,[from[0]-L*.035,0,from[2]+H*(horse?.08:.045)],neckRadius*.40,neckRadius*.12,col,5);}}
+  if(cow){body(-L*.15,0,cz-bodyRz*.78,L*.084,W*.22,H*.075,"#d5a798");for(const side of [-1,1])tube([-L*.15,side*W*.105,cz-bodyRz*.94],[-L*.15,side*W*.105,cz-bodyRz*.94-H*.065],W*.024,W*.018,"#ce9d8b",5);}
+  if(sheep&&near)for(let i=0;i<5;i++)body(-bodyRx*.62+i*bodyRx*.31,0,cz+bodyRz*.63,bodyRx*.23,bodyRy*.83,bodyRz*.39,shade(coat,.95+i%2*.05));
+  const root=[-bodyRx-L*.045,0,cz+bodyRz*.34],wag=(Math.sin(time*3+seed%29))*(speed>0?.65:.35),tailLength=L*(cat?.44:fox?.44:sp==="wolf"?.37:sp==="dog"?.30:horse?.32:cow?.29:hare?.07:bird?.23:.12);
+  const tailR=W*(fox?.17:sp==="wolf"?.105:cat?.052:horse?.08:bird?.14:.045),tailEnd=[root[0]-tailLength*.88,wag*tailLength*.38,root[2]+tailLength*(cat?.62:fox?-.11:horse||cow?-.72:bird?.55:sp==="dog"?.42:.10)],mid=root.map((v,i)=>(v+tailEnd[i])/2);
+  tube(root,mid,tailR*.78,tailR,horse||cow?dark:coat);tube(mid,tailEnd,tailR,tailR*.22,fox?light:horse||cow?dark:coat);
+  faces.sort((a,b)=>b.d-a.d);for(const f of faces)paint(f.p,f.c);
+  return faces.length;
+ }
  function citizenMesh(p,t,scale,depth,paint,shade,ambient,fallback){
   if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(scale)||scale<=0)return;
   const m=citizenProfile(p,fallback),H=m.height,B=m.build,a=citizenHeading(p,t),ca=Math.cos(a),sa=Math.sin(a),base=p.z||0,faces=[];
@@ -2537,6 +2656,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     drawOne(p,own&&training.cat==="C+E"?{...profile,style:"tractor-head"}:profile,L,W,H,own?{...n,braking:g.braking,signal:g.signal,playerSignals:true}:n);
    }
    for(const {n,p} of [...actors,...parked.map(n=>({n,p:n})),...riders.map(n=>({n,p:n}))])if(view.sees(p,E.actorLength(n),E.actorWidth(n)))objects.push({depth:view.depth(p.x,p.y),paint:()=>vehicle(n,p)});
+   for(const b of E.livingAnimalsNear(view.origin.x,view.origin.y,reach,g.worldT))if(view.sees(b,3,2)&&view.scaleAt(b.x,b.y)*Math.max(...E.animalDimensions(b.species))>.75)queue(b.x,b.y,()=>animalMesh(b,g.worldT,view.scaleAt(b.x,b.y),(x,y)=>view.depth(x,y),polygon,shade,ambient),3);
    for(const b of estate.benches)queue(b.x,b.y,()=>estateBenchMesh(b,polygon,shade,ambient),3);
    for(const raw of people){if(E.casualtyUnavailable(g,raw.id))continue;const p=E.pedestrianPose(g,raw);queue(p.x,p.y,()=>citizenMesh(p,g.worldT,view.scaleAt(p.x,p.y),(x,y)=>view.depth(x,y),polygon,shade,ambient,p.color),p.role==="mother"?3:1.5);}
    for(const v of E.fallenRiders(g)){const p={...v,a:v.fallA??v.a??g.a,falling:true,walking:false,v:0,role:"adult"};queue(p.x,p.y,()=>citizenMesh(p,g.worldT,view.scaleAt(p.x,p.y),(x,y)=>view.depth(x,y),polygon,shade,ambient,"#75818a"),3);}
@@ -3430,7 +3550,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<.001)continue;for(let m=2.7-carry;m<=len;m+=2.7){const x=a.x+dx*m/len,y=a.y+dy*m/len,k=Math.atan2(dy,dx),l=E.orientedPoint(x,y,k,-.52,-.35),f=E.orientedPoint(x,y,k,.55,0),r=E.orientedPoint(x,y,k,-.52,.35);routeStroke([l,f,r],"#36bdf0",.17);}carry=(carry+len)%2.7;}
    }
   }
-  for(const a of [...E.hazardsNear(camera.x,camera.y,sight),...E.faunaNear(camera.x,camera.y,sight,visualT).map(b=>({type:"resident",id:b.id,animal:b}))]){
+  for(const a of E.hazardsNear(camera.x,camera.y,sight)){
    if(a.type==="pothole"&&visible(a.x,a.y,5)){
     const p=E.lane(a.r,1,a.d,a.lateral),rim=(size)=>camera.groundPolygon(Array.from({length:12},(_,i)=>{const t=i*Math.PI/6,r=a.radius*size*(.85+(i*7%5)*.055);return [p.x+Math.cos(t)*r,p.y+Math.sin(t)*r*.8];}));
     polygon(rim(1.25),"#858078");polygon(rim(1),"#242c30");polygon(rim(.62),weather.wet>.1?"#617b83":"#3a3631");
@@ -3443,25 +3563,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     for(let i=0;i<7;i++){const u=a.d-a.length/2+2+i*(a.length-4)/6,o=((i%3)-1)*r.width*.17,p=E.lane(r,1,u,o),q=E.lane(r,1,u+.55,o+r.width*.19),k=E.lane(r,1,u-.25,o-r.width*.20);line(k.x,k.y,p.x,p.y,"#292e34",.18);line(p.x,p.y,q.x,q.y,"#31373b",.23);}
    }
    if(a.type==="bump"&&visible(a.x,a.y)){for(let j=-3;j<=3;j++){const o=j*a.r.width/7.5;line(a.x-a.r.dy*o-a.r.dx*.7,a.y+a.r.dx*o-a.r.dy*.7,a.x-a.r.dy*o+a.r.dx*.7,a.y+a.r.dx*o+a.r.dy*.7,j%2===0?"#d8bd56":"#292f33",.7);}}
-    if(a.type==="wildlife"||a.type==="pet"||a.type==="resident"){
-     const b=a.animal||E.wildlife(a,visualT);if(!b.visible||!visible(b.x,b.y,5))continue;
-     const cat=b.species==="cat",dog=b.species==="dog",pet=cat||dog,moose=b.species==="moose",cow=b.species==="cow",sheep=b.species==="sheep",boar=b.species==="boar",roe=b.species==="roe";
-     const len=cat?.65:dog?1.1:moose?2.8:cow?2.5:boar?1.45:sheep?1.25:roe?1.4:2.1,H=cat?.30:dog?.55:moose?1.5:cow?1.1:boar?.65:sheep?.55:roe?.85:1.05;
-     const col=cat?"#6b6860":dog?"#a87b52":moose?"#594333":cow?"#eee5d5":sheep?"#e5dfce":boar?"#463c34":roe?"#ad8251":"#895d3d";
-     const paint=()=>{
-      const point=(u,v,height=0)=>{const p=E.orientedPoint(b.x,b.y,b.a,u,v);return P(p.x,p.y,height);},scale=camera.scaleAt(b.x,b.y);
-      const leg=b.v?.28*Math.sin(visualT*10+String(a.id).length):0;
-      ctx.strokeStyle=shade(col,ambient*.73);ctx.lineWidth=Math.max(1,scale*(cow||moose?.19:.12));ctx.lineCap="round";
-      for(const side of [-1,1])for(const f of [-1,1]){const p=point(f*len*.33,side*.23,H*.63),q=point(f*len*.33+leg*side*f,side*.23,0);ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...q);ctx.stroke();}
-      const body=point(0,0,H*.75),head=point(len*.58,0,H*(boar?.65:1.16)),rear=point(-len*.48,0,H*.83),angle=Math.atan2(head[1]-rear[1],head[0]-rear[0]);
-      ctx.fillStyle=shade(col,ambient);ctx.beginPath();ctx.ellipse(body[0],body[1],Math.max(2,scale*len*.5),Math.max(1.2,scale*(cow||moose?.43:.31)),angle,0,Math.PI*2);ctx.fill();
-      ctx.beginPath();ctx.ellipse(head[0],head[1],Math.max(1.5,scale*(moose?.30:.22)),Math.max(1.2,scale*.19),angle,0,Math.PI*2);ctx.fill();
-      if(pet){ctx.strokeStyle=shade(col,ambient);ctx.lineWidth=Math.max(1,scale*.09);ctx.beginPath();ctx.moveTo(...rear);ctx.lineTo(...point(-len*.85,0,H*(cat?1.6:1.0)));ctx.stroke();for(const side of [-1,1])polygon([point(len*.50,side*.10,H*1.2),point(len*.55,side*.12,H*1.65),point(len*.7,side*.06,H*1.2)],shade(col,ambient));}
-      if(cow){ctx.fillStyle=shade("#42362f",ambient);ctx.beginPath();ctx.ellipse(body[0],body[1],Math.max(1.4,scale*.42),Math.max(1,scale*.25),angle,0,Math.PI*2);ctx.fill();}
-      if(moose||b.species==="deer"){ctx.strokeStyle=shade("#bba287",ambient);ctx.lineWidth=Math.max(1,scale*.08);for(const side of [-1,1]){const root=point(len*.55,side*.13,H*1.22),tip=point(len*.40,side*(moose?.65:.40),H*1.62);ctx.beginPath();ctx.moveTo(...root);ctx.lineTo(...tip);ctx.lineTo(...point(len*.66,side*(moose?.55:.29),H*1.47));ctx.stroke();}}
-     };
-     if(oblique)add(b.x,b.y,paint);else paint();
-    }
+  }
+  // One world population and one articulated mesh, at actual animal dimensions.
+  for(const b of E.livingAnimalsNear(camera.x,camera.y,sight,visualT))if(b.visible&&visible(b.x,b.y,3)){
+   const scale=camera.scaleAt(b.x,b.y);if(scale*Math.max(...E.animalDimensions(b.species))<.75)continue;
+   add(b.x,b.y,()=>animalMesh(b,visualT,scale,(x,y,z)=>camera.viewDepth(x,y,z),(points,color)=>polygon(camera.groundPolygon(points),color),shade,ambient));
   }
   // Local device time controls twilight and night, not elapsed game time.
   const night=1-sunlight.level,beamStrength=Math.max(night,weather.rain*.8,weather.mist*.7);
