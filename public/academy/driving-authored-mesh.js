@@ -34,6 +34,38 @@ function closeLowerHull(B,sorted,section,S,arch){
  }
  for(const x of [sorted[0],sorted.at(-1)]){const a=row(x,-1),b=row(x,1);B.quad(a[0],b[0],b[2],a[2],M.underbody,[Math.sign(x),0,0]);}
 }
+// Interior trim is inside the measured body envelope and common to both LODs.
+function cabinTrim(B,S,detail){
+ const small=S.id==="126p",W=S.width/2,H=S.height,y=W*.48,outer=W*.74,top=small?.75:.84,lo=small?-.63:-.75,hi=small?.48:.62;
+ // Full opaque carpeting and door liners with armrests. No open sight line to the road.
+ B.box(lo,hi,-outer,outer,.28,.32,M.interior);
+ for(const side of [-1,1]){
+  const a=side>0?outer-.025:-outer,b=side>0?outer:-outer+.025;
+  B.box(lo,hi,a,b,.36,top,M.interior);
+  B.box(-.15,.22,side>0?a-.045:a,side>0?b:b+.045,top-.12,top-.075,M.seal);
+  if(detail==="high"){
+   B.box(.18,.26,side>0?a-.012:a,side>0?b:b+.012,top-.06,top-.04,M.chrome);
+   for(const offset of [-.09,0,.09])B.strip([-.19,side*y+offset,.574],[.18,side*y+offset,.574],.006,M.seal,[0,0,1]);
+  }
+ }
+ B.box(lo,lo+.04,-outer,outer,.32,.61,M.interior);
+ B.box(hi-.035,hi,-outer,outer,.32,top-.045,M.interior);
+ B.box(-.27,.36,-.07,.07,.32,.43,M.seal);
+ if(!small){
+  const hub=[.38,-y,H-.47],r=.155,n=detail==="high"?28:16;
+  const p=(t,d)=>[hub[0]-.32*(r+d)*Math.sin(t),hub[1]+(r+d)*Math.cos(t),hub[2]+.947*(r+d)*Math.sin(t)];
+  for(let i=0;i<n;i++){const a=2*Math.PI*i/n,b=2*Math.PI*(i+1)/n;B.quad(p(a,-.012),p(a,.012),p(b,.012),p(b,-.012),M.seal,[-1,0,.32]);}
+  for(const a of [0,Math.PI,Math.PI*1.5])B.strip(hub,p(a,-.012),.025,M.seal,[-1,0,.32]);
+  B.box(.38,.55,-y-.03,-y+.03,H-.50,H-.44,M.underbody);
+  if(detail==="high")for(let i=0;i<3;i++)B.box(.62,.635,-y-.11+i*.10,-y-.05+i*.10,H-.57,H-.53,M.badge);
+ }
+ if(detail==="high"){
+  B.box(.06,.095,-.018,.018,.43,.58,M.chrome);
+  B.box(.04,.115,-.036,.036,.57,.61,M.seal);
+  B.box(-.25,-.08,.025,.057,.43,.46,M.seal);
+  for(let j=0;j<3;j++)B.box(hi-.10,hi-.065,-y-.10+j*.075,-y-.055+j*.075,.37,.44,M.underbody);
+ }
+}
 function sideRepeaters(B,S,sample){
  const x=S.length/2-S.frontOverhang-.19,z=sample(x,2)-.16;
  for(const side of [-1,1]){const y=side*Math.min(S.width/2-.001,sample(x,1)*.997),p=(u,v)=>[x+u,y,z+v];
@@ -257,6 +289,7 @@ function build126p(detail="high"){
   B.box(.610,.675,side>0?.635:-.6885,side>0?.6885:-.635,.942,.997,M.seal);
   B.quad([.608,side*.643,.951],[.608,side*.680,.951],[.608,side*.680,.987],[.608,side*.643,.987],M.chrome,[-1,0,0]);
  }
+ cabinTrim(B,S,detail);
  const parts=[B.finish()];
  function wheel(side,axle,track,frontWheel){
   const center=[axle,side*track/2,R],W=builder(frontWheel?"front-wheel":"rear-wheel",center,{side,front:frontWheel}),half=S.tireWidth/2,segments=detail==="high"?48:28;
@@ -407,6 +440,7 @@ function buildClassic(S,detail){
  B.box(cabinRear+.16,cabinFront-.08,-W*.80,W*.80,.28,.34,M.interior);
  for(const side of [-1,1]){const y=side*.37;B.box(-.28,.30,y-.19,y+.19,.42,.57,M.interior);B.box(-.38,-.25,y-.18,y+.18,.52,H-.32,M.interior);}
  B.box(-.98,-.46,-W*.68,W*.68,.42,.55,M.interior);B.box(cabinFront-.32,cabinFront-.09,-W*.77,W*.77,.72,Math.min(.90,H-.36),M.seal);
+ cabinTrim(B,S,detail);
  const parts=[B.finish(),...classicWheels(S,detail)];
  return {id:S.id,spec:S,parts,triangles:parts.reduce((n,p)=>n+p.triangles,0),materials,transparentGlass:true};
 }
@@ -469,6 +503,7 @@ function buildLada(S,detail="high"){
  for(const dir of [-1,1]){const xx=dir*L,inside=dir*(L-.105);B.box(Math.min(xx,inside),Math.max(xx,inside),-W*.96,W*.96,.335,.445,round?M.chrome:M.seal);p(dir*(L-.012),-.215,.215,.455,.53,M.seal,dir);}
  for(const side of [-1,1]){const y=side*.35;B.box(-.30,.30,y-.19,y+.19,.42,.55,M.interior);B.box(-.38,-.25,y-.19,y+.19,.52,H-.31,M.interior);}
  B.box(-.99,-.46,-.60,.60,.43,.54,M.interior);B.box(.55,.83,-.59,.59,.72,.88,M.seal);
+ cabinTrim(B,S,detail);
  const parts=[B.finish(),...classicWheels(S,detail)];
  return {id:S.id,spec:S,parts,triangles:parts.reduce((n,p)=>n+p.triangles,0),materials,transparentGlass:true};
 }
