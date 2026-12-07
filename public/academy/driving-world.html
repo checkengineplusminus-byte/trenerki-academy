@@ -1138,6 +1138,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     braking:own?!!g.braking:!!actor.braking,signal:own?g.signal:(actor.signal||actor.junctionSignal||0),
     playerSignals:own};
   }
+  const authoredFallbackModels=new Map();
   function renderVehicleMesh(env,x,y,a,m,L,W,H,col,player,actor){
     if(![x,y,a,L,W,H].every(Number.isFinite)||Math.min(L,W,H)<=0)return;
    if(!env.preview){const height=E.practiceElevation(x,y),pitch=Math.atan(E.practiceGradient(x,y,a));if(height||pitch)actor={...actor,towZ:(actor?.towZ||0)+height,towPitch:(actor?.towPitch||0)+pitch};}
@@ -1230,6 +1231,21 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
 
    if(globalThis.DrivingAuthoredRenderer?.draw(env,x,y,a,m,L,W,H,col,player,actor)){trainingBadge();return;}
+   // If WebGL and its depth-buffer software fallback are unavailable, use
+   // exactly the same authored triangle mesh, never a road-vehicle proxy.
+   const entry=globalThis.DrivingAuthoredMesh?.models?.[m.id];
+   if(entry&&(entry.spec.trackOnly||entry.spec.profileRevision)){
+    let model=authoredFallbackModels.get(m.id);if(!model){model=entry.build("low");authoredFallbackModels.set(m.id,model);}
+    const S=model.spec,scale=[L/S.length,W/S.width,H/S.height],parts=[...model.parts];
+    if(sc*L>45)parts.push(globalThis.DrivingAuthoredMesh.registrationPart(S,S.trackOnly?"line:"+(actor?.name||"1"):actor?.id||"player"));
+    for(const part of parts){const v=part.vertices,offset=part.center;for(let i=0;i<v.length;i+=21){const mat=v[i+6],rgb=model.materials[mat]?.[1]||"#777777",points=[];
+     for(let j=0;j<3;j++)points.push([0,1,2].map(k=>(v[i+j*7+k]+offset[k])*scale[k]));
+     const light=.72+.28*Math.max(0,v[i+5]),color=mat===0?shade(col||m.color,ambient*light):mat===8&&indicatorOn(points[0][1]<0?-1:1)?"#ffac23":mat===7&&actor?.braking?"#ff443d":mat===6&&lightState.front?lightState.colour:shade(rgb,ambient*light);
+     face(points,color);
+    }}flush();trainingBadge();return;
+   }
+   // Never draw a rubber-tyred bus when a rail asset has failed to load.
+   if(m.style==="tram"||actor?.kind==="tram")return;
    const slab=(outline,base,top,colour,sideColour)=>{if(oblique)for(let i=0;i<outline.length;i++){const j=(i+1)%outline.length,a=outline[i],b=outline[j],dx=b[0]-a[0],dy=b[1]-a[1],normal=(dy*c+dx*s)*-.45+(dy*s-dx*c)*-.7;face([[...a,base],[...b,base],[...b,top],[...a,top]],shade(sideColour,normal>0?1.09:.88));}face(outline.map(q=>[...q,top]),colour);};
    const wheelMesh=(u,v,r,tireHalf=.10)=>{const n=quality>0&&details?28:details?20:12;for(const side of [-1,1]){const rim=v+side*tireHalf,ring=Array.from({length:n},(_,i)=>{const t=i*Math.PI*2/n;return [u+r*Math.cos(t),rim,r+r*Math.sin(t)];});face(ring,"#202629");face(ring.map(([x,y,z])=>[u+(x-u)*.58,y+side*.003,r+(z-r)*.58]),"#a4aeb0");if(details){const spokes=m.price?7:5;for(let k=0;k<spokes;k++){const t=k*Math.PI*2/spokes;stroke([[u,rim+side*.006,r],[u+r*.49*Math.cos(t),rim+side*.006,r+r*.49*Math.sin(t)]],"#56636a",.035);}face(ring.map(([x,y,z])=>[u+(x-u)*.16,y+side*.009,r+(z-r)*.16]),"#c7d0d1");}}for(let i=0;i<n;i++){const t=i*Math.PI*2/n,q=(i+1)*Math.PI*2/n;face([[u+r*Math.cos(t),v-tireHalf,r+r*Math.sin(t)],[u+r*Math.cos(t),v+tireHalf,r+r*Math.sin(t)],[u+r*Math.cos(q),v+tireHalf,r+r*Math.sin(q)],[u+r*Math.cos(q),v-tireHalf,r+r*Math.sin(q)]],i%2?"#252c30":"#1b2226");}};
    const rectangle=(u0,u1,half)=>[[u0,-half],[u1,-half],[u1,half],[u0,half]];
@@ -2820,6 +2836,16 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    for(const {r,lo,hi} of clips)ribbon(r,lo,hi,0,r.width, r.feature.pedestrian?shade("#c1b49e",ambient):r.tag.surface==="gravel"?shade("#a59879",ambient):r.tag.surface==="cobblestone"?shade("#86857b",ambient):r.feature.raceWet?shade("#334e62",ambient):asphalt);
    for(const n of new Set(roads.flatMap(r=>[r.A,r.B])))if(n.edges.length>1&&!n.edges.every(r=>r.feature.roundabout)&&view.sees(n,20,20))disc(n.x,n.y,Math.max(...n.edges.map(r=>r.width/2)),asphalt);
    for(const q of E.roundabouts)if(view.sees(q,40,40)){const geo=E.roundaboutGeometry(q);disc(q.x,q.y,geo.outer,asphalt);disc(q.x,q.y,geo.inner,shade("#819766",ambient));}
+   for(const rail of E.railNear(world,reach+10)){
+    const lo=Math.max(rail.y0,pose.y-reach-12),hi=Math.min(rail.y1,pose.y+reach+12);
+    strip({x:rail.x,y:lo},{x:rail.x,y:hi},9.6,shade("#9a9d94",ambient));
+    for(const off of [-2.2,2.2]){const x=rail.x+off;
+     for(const s of [-.7175,.7175])strip({x:x+s,y:lo},{x:x+s,y:hi},.16,shade("#c5cbd1",ambient));
+     for(let y=Math.ceil(lo/1.8)*1.8;y<hi;y+=1.8)strip({x:x-1.04,y},{x:x+1.04,y},.20,shade("#655e56",ambient));
+     for(let y=lo;y<hi;y+=14)segment([x,y,4.8],[x,Math.min(hi,y+14),4.8],shade("#4b5050",ambient),.7);
+    }
+    for(let y=Math.ceil(lo/38)*38;y<hi;y+=38){const x=rail.x+5;queue(x,y,()=>{segment([x,y,0],[x,y,5.45],shade("#707978",ambient),view.scaleAt(x,y)*.14);segment([x,y,5.43],[rail.x-3.4,y,5.02],shade("#646d69",ambient),view.scaleAt(x,y)*.045);},5);}
+   }
    for(const {r,lo,hi} of clips){
     const f=E.roadsideProfile(r);
     if(f)for(const range of E.roadsideRanges(r))for(const sign of [-1,1]){
@@ -2888,10 +2914,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    // silhouette. Model the cabin, windscreens, wheels and lights in world space.
    function vehicle(n,p,own=false){
     const training=own?selected:n.learner!==undefined?E.vehicle(n.trainingIndex):n.serviceType==="freight"?E.vehicle(E.truckIndex):null;
-    const model=E.classicProfile(training?.model||n.model);
+    const model=E.classicProfile(n.kind==="tram"?"konstal105na":training?.model||n.model);
     const styles={motorcar:"sedan",moped:"moped",motorcycle:"heavybike",quad:"quad",hgv:"heavy",bus:"bus",agricultural:"tractor"};
     const colours={motorcar:"#e3e7e9",moped:"#bb7138",motorcycle:"#9c3842",quad:"#987233",hgv:"#46738c",bus:"#468e89",agricultural:"#54835b"};
-    const generic=n.kind==="trailer"?"trailer":n.kind==="cycle"?"bike":n.kind==="motorcycle"?"heavybike":n.kind==="farm"?(n.combine?"combine":"tractor"):n.kind==="tow"?"recovery":n.kind==="bus"||n.kind==="tram"?"bus":n.kind==="emergency"?(E.rescueInfo(n).height>2.1?"minivan":"sedan"):styles[training?.type]||"sedan";
+    const generic=n.kind==="trailer"?"trailer":n.kind==="cycle"?"bike":n.kind==="motorcycle"?"heavybike":n.kind==="farm"?(n.combine?"combine":"tractor"):n.kind==="tow"?"recovery":n.kind==="tram"?"tram":n.kind==="bus"?"bus":n.kind==="emergency"?(E.rescueInfo(n).height>2.1?"minivan":"sedan"):styles[training?.type]||"sedan";
     const colour=own?(model?.color||colours[training?.type]):n.color||model?.color||colours[training?.type]||"#c6d6df";
     const profile=model||{style:generic,color:colour,modern:true};
     const H=training?.height||model?.height||n.height||(n.kind==="emergency"?E.rescueInfo(n).height:n.kind==="bus"||n.kind==="tram"?3.1:n.kind==="trailer"?1.65:n.kind==="tow"?2.5:n.kind==="farm"?n.combine?3.5:2.9:1.5);
@@ -2905,7 +2931,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const L=own?(training.trailer?E.trailerGeometry(training).towLength:training.length):n.riderDetached?n.length:E.actorLength(n),W=own?training.width:n.riderDetached?n.width:E.actorWidth(n);
     drawOne(p,own&&training.cat==="C+E"?{...profile,style:"tractor-head"}:profile,L,W,H,own?{...n,braking:g.braking,signal:g.signal,playerSignals:true}:n);
    }
-   for(const {n,p} of uniqueVehicleVisuals([...parked.map(n=>({n,p:n})),...riders.map(n=>({n,p:n})),...actors]))if(view.sees(p,E.actorLength(n),E.actorWidth(n)))objects.push({depth:view.depth(p.x,p.y),paint:()=>vehicle(n,p)});
+   for(const {n,p} of uniqueVehicleVisuals([...parked.map(n=>({n,p:n})),...riders.map(n=>({n,p:n})),...E.tramsNear({...world,worldT:visualT},reach+15).map(n=>({n,p:n})),...actors]))if(view.sees(p,E.actorLength(n),E.actorWidth(n)))objects.push({depth:view.depth(p.x,p.y),paint:()=>vehicle(n,p)});
    for(const b of E.livingAnimalsNear(view.origin.x,view.origin.y,reach,g.worldT))if(view.sees(b,3,2)&&view.scaleAt(b.x,b.y)*Math.max(...E.animalDimensions(b.species))>.75)queue(b.x,b.y,()=>animalMesh(b,g.worldT,view.scaleAt(b.x,b.y),(x,y)=>view.depth(x,y),polygon,shade,ambient),3);
    for(const b of estate.benches)queue(b.x,b.y,()=>estateBenchMesh(b,polygon,shade,ambient),3);
    for(const raw of people){if(E.casualtyUnavailable(g,raw.id))continue;const p=visualCitizen(E.pedestrianVisualPose(g,raw,visualT),visualT);queue(p.x,p.y,()=>paintCitizen3D(c,p,visualT,view,shade,ambient,p.color),p.role==="mother"?3:2.5);}
@@ -3630,6 +3656,16 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     for(let y=Math.ceil(lo/1.8)*1.8;y<hi;y+=1.8)line(rail.x+off-1.04,y,rail.x+off+1.04,y,"#655e56",.24);
     for(const side of [-.72,.72])line(rail.x+off+side,lo,rail.x+off+side,hi,"#c5cbd1",.18);
    }
+   // Contact wires at the same height as the pantograph and fixed masts.
+   for(const off of [-2.2,2.2]){
+    const x=rail.x+off,zh=4.80;
+    for(let y=lo;y<hi;y+=14){const end=Math.min(hi,y+14),points=[[x-.014,y,zh],[x+.014,y,zh],[x+.014,end,zh],[x-.014,end,zh]];
+     polygon(camera.groundPolygon(points),shade("#4b5050",ambient));}
+   }
+   for(let y=Math.ceil(lo/38)*38;y<hi;y+=38){if(!visible(rail.x,y,14))continue;
+    const x=rail.x+5.0;add(x,y,()=>{const bar=(a,b,half,color)=>{const pts=[[a[0]-half,a[1],a[2]],[a[0]+half,a[1],a[2]],[b[0]+half,b[1],b[2]],[b[0]-half,b[1],b[2]]];polygon(camera.groundPolygon(pts),shade(color,ambient));};
+     bar([x,y,0],[x,y,5.45],.095,"#707978");bar([x,y,5.43],[rail.x-3.4,y,5.02],.027,"#646d69");bar([rail.x-2.2,y,5.02],[rail.x-2.2,y,4.80],.019,"#4f5552");bar([rail.x+2.2,y,5.16],[rail.x+2.2,y,4.80],.019,"#4f5552");
+    });}
    for(const y of rail.stops){if(!visible(rail.x,y,20))continue;box(rail.x+4.2,y-11,3.8,22,"#c3c7bb");box(rail.x-8,y-11,3.8,22,"#c3c7bb");line(rail.x+4.4,y-11,rail.x+4.4,y+11,"#f1da72",.17);line(rail.x-4.4,y-11,rail.x-4.4,y+11,"#f1da72",.17);}
   }
   if(zoom>=driveScales.length-2)for(const r of span){const near=E.projection(r,pose.x,pose.y).u;
@@ -3916,6 +3952,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    return renderVehicleMesh({ctx,camera,P,ambient,shade,polygon,oblique,yaw,quality,weather,sunlight,g,visualT,glow},x,y,a,m,L,W,H,col,player,actor);
   }
   function car(x,y,a,col,player=false,actor=null){
+   if(actor?.kind==="tram"){const profile=E.classicProfile("konstal105na");if(profile)classicVehicle(x,y,a,profile,profile.length,profile.width,profile.height,actor.color||profile.color,false,actor);return;}
    if(actor?.riderDetached){const profile=E.classicProfile(actor.model)||{style:actor.kind==="cycle"?"cycle":"heavybike",color:col||"#778f90"};classicVehicle(x,y,a,profile,actor.length,actor.width,actor.height,col||profile.color,false,actor);return;}
    if(actor?.kind==="tow"){
     classicVehicle(x,y,a,{style:"recovery",color:col},8,2.4,2.5,col,false,actor);
@@ -3980,7 +4017,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   for(const n of E.parkedNear(camera.x,camera.y,sight+15,g)){if(visibleVehicleIds.has(String(n.id))||E.accidentActive(g)&&g.accident.wreck?.id===n.id||E.recoveryControls(g,n.id)||!visible(n.x,n.y,7))continue;const paint=()=>car(n.x,n.y,n.a,n.color,false,n);if(oblique)add(n.x,n.y,paint);else paint();}
    for(const n of E.farmMachinesNear(g,camera.x,camera.y,sight+25)){if(visibleVehicleIds.has(String(n.id))||!visible(n.x,n.y,14))continue;const paint=()=>car(n.x,n.y,n.a,n.color,false,n);if(oblique)add(n.x,n.y,paint);else paint();}
   for(const {n,p} of visualTraffic){if(!n.onRecoveryBed&&(visible(p.x,p.y,14)||n.load&&visible(n.load.p.x,n.load.p.y,n.load.n.length+3))){const paint=()=>car(p.x,p.y,p.a,n.color,false,n);if(oblique)add(p.x,p.y,paint);else paint();}}
-  for(const n of E.tramsNear(actorView,sight+20))if(visible(n.x,n.y,16)){const paint=()=>car(n.x,n.y,n.a,"#e6a74e",false,{...n,line:E.tramLines[n.line].name});if(oblique)add(n.x,n.y,paint);else paint();}
+  for(const n of E.tramsNear(actorView,sight+20))if(visible(n.x,n.y,16)){const paint=()=>car(n.x,n.y,n.a,n.color,false,n);if(oblique)add(n.x,n.y,paint);else paint();}
   const paintedCitizens=new Set();
   function pedestrian(p,color){
    if(E.casualtyUnavailable(g,p.id))return;p=visualCitizen(E.pedestrianVisualPose(g,p,visualT),visualT);
