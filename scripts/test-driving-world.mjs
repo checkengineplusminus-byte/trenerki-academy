@@ -2822,7 +2822,8 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
    assert.ok(E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>0,kind==="cyclist"?cy:null,kind==="pedestrian"?{kind,x:g.x,y:g.y,id:"person"}:null));
    assert.equal(g.accident.victim.kind,kind);assert.ok(!g.accident.wreck);
    for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(0));E.nextAccidentQuestion(g);}
-   E.tickAccident(g,2);assert.ok(g.accident.victim.collected);
+   E.tickAccident(g,4);assert.ok(!g.accident.victim.collected);
+    for(let i=0;i<600&&!g.accident.victim.collected;i++)E.tickAccident(g,.25);assert.ok(g.accident.victim.collected);
    const visuals=E.accidentVehicles(g);assert.ok(visuals.length&&visuals.every(o=>o.n.kind==="emergency"&&o.n.service===1));
    assert.ok(!g.traffic.includes(cy));
    const saved=JSON.parse(JSON.stringify(g)),restored=E.fresh(B);Object.assign(restored,saved);E.restoreAccidentQuiz(restored);assert.equal(restored.accident.victim.kind,kind);
@@ -2851,7 +2852,8 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   const casualty=E.medicalCasualty(g);assert.equal(casualty.fallFromX,p.x);assert.equal(casualty.fallFromY,p.y);assert.ok(E.playerBodies(g).every(b=>E.pedestrianClearance(casualty,b)>=.49));assert.ok(Number.isFinite(casualty.fallA));
   assert.ok(E.nearby(g,25).some(a=>a.id===p.id),"crosswalk geometry must remain present");
   for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(0));E.nextAccidentQuestion(g);}
-  E.tickAccident(g,2);assert.equal(E.medicalCasualty(g),null);assert.ok(E.casualtyUnavailable(g,p.id));
+  E.tickAccident(g,4);assert.ok(E.medicalCasualty(g));
+   for(let i=0;i<600&&!g.accident.victim.collected;i++)E.tickAccident(g,.25);assert.equal(E.medicalCasualty(g),null);assert.ok(E.casualtyUnavailable(g,p.id));
   const saved=JSON.parse(JSON.stringify(g)),restored=E.fresh(B);Object.assign(restored,saved);E.restoreParkedDamage(restored,saved);
   restored.accident=null;assert.ok(E.casualtyUnavailable(restored,p.id));assert.ok(!E.crossingPeopleNear(restored,25).some(a=>a.id===p.id));
   restored.worldT+=121;assert.ok(!E.casualtyUnavailable(restored,p.id));
@@ -2886,8 +2888,9 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   E.tickAccident(g,2);assert.ok(E.accidentVehicles(g).length&&E.accidentVehicles(g).every(o=>o.n.service===1));
   assert.equal(E.fallenRiders(g).length,1);assert.equal(E.fallenTwoWheelers(g).length,1);
   for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(0));E.nextAccidentQuestion(g);}
-  E.tickAccident(g,2);assert.equal(E.fallenRiders(g).length,0);assert.equal(E.fallenTwoWheelers(g).length,1);
-  E.tickAccident(g,3);assert.equal(E.fallenTwoWheelers(g).length,0);
+  E.tickAccident(g,4);assert.equal(E.fallenRiders(g).length,1);
+  for(let i=0;i<600&&!g.accident.victim.collected;i++)E.tickAccident(g,.25);assert.equal(E.fallenRiders(g).length,0);assert.equal(E.fallenTwoWheelers(g).length,1);
+  E.tickAccident(g,5);assert.equal(E.fallenTwoWheelers(g).length,0);
  }
  console.log("PASS 100 two-wheel impact poses, separate rider and vehicle, ambulance-only dispatch and medical handover");
 }
@@ -3324,3 +3327,33 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
 
 // Run the dedicated full-model recovery and rail regression in the release gate.
 await import("./test-driving-recovery-rail.mjs");
+
+// Verify actual household visits and ambulance handover stages.
+
+{
+ assert.ok(E.homeTrips.length>100);assert.ok(E.homeTrips.some(t=>t.destination!==null));
+ for(const trip of E.homeTrips.slice(0,20)){
+  const door=trip.route.points[0],g={x:door.x,y:door.y,worldT:0};let seen=0,absent=0,previous=null;
+  for(let t=0;t<1200;t+=1){g.worldT=t;const p=E.householdWalkers(g,trip.route.length+10).find(p=>p.id===trip.id);
+   if(!p){absent++;previous=null;continue;}seen++;assert.ok(p.activity==="leaving-home"||p.activity==="returning-home");
+   if(previous)assert.ok(Math.hypot(p.x-previous.x,p.y-previous.y)<=Math.max(p.v,previous.v)+.01);previous=p;
+  }
+  assert.ok(seen&&absent,"a household actor must both travel and stay indoors");
+ }
+ console.log("PASS: physical household destinations, bounded walking speed, indoor absences");
+}
+{
+ for(const kind of ["pedestrian","cyclist","motorcyclist"]){
+  const g=E.fresh(B),p=E.orientedPoint(g.x,g.y,g.a,1,4),id="medical-stages-"+kind;
+  assert.ok(E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>0,null,{...p,id,kind,a:g.a}));
+  E.tickAccident(g,4);for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(0));E.nextAccidentQuestion(g);}
+  let stages=new Set(),sawStretcher=false,sawCrew=false,loaded=false;
+  for(let i=0;i<800&&g.accident;i++){
+   E.tickAccident(g,.25);if(!g.accident)break;const m=E.medicalTransfer(g);stages.add(m.stage);sawCrew||=E.medicalCrew(g).length===2;sawStretcher||=!!E.medicalCasualty(g)?.stretcher;
+   if(g.accident.victim.collected){loaded=true;assert.equal(m.stage,"departure");assert.ok(E.accidentVehicles(g).some(o=>o.n.patientOnboard));}
+  }
+  assert.ok(sawStretcher&&sawCrew&&loaded&&!g.accident&&E.casualtyUnavailable(g,id));
+  assert.ok(["assessment","approach","lift","carry","loading","departure"].every(s=>stages.has(s)));
+ }
+ console.log("PASS: pedestrian/cyclist/motorcyclist stretcher transport before ambulance departure");
+}

@@ -306,7 +306,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261207-closed-cabins-v5"></script><script src="./driving-authored-renderer.js?v=20261207-closed-cabins-v5"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-cpn-quiz-3d"></script>
+<script src="./driving-authored-mesh.js?v=20261207-closed-cabins-v5"></script><script src="./driving-authored-renderer.js?v=20261207-closed-cabins-v5"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-civilian-medical-v1"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -1907,7 +1907,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   $("restart").disabled=!ready||active;$("vehicle").disabled=$("category").disabled=!ready||active;$("map-toggle").disabled=active;
   if(active){if(overviewOpen)setOverview(false);setControls(true);$("aid-status").textContent=a.phase==="arrival"?(a.victim?"Zabezpieczono miejsce · karetka w drodze…":"Zabezpieczono miejsce · policja, straż i karetka w drodze…"):a.phase==="departure"?"Służby kończą działania.":(a.victim?"Awaryjne włączone · karetka w drodze · pytanie ":"Awaryjne włączone · służby w drodze · pytanie ")+q.number+" z 3";
    if(a.phase==="quiz")$("aid-status").textContent=(a.victim?(a.victim.kind==="cyclist"?"Kolizja z rowerzystą. ":a.victim.kind==="motorcyclist"?"Kolizja z motocyklistą. ":"Kolizja z pieszym. "):a.wreck?.parked?"Kolizja z zaparkowanym pojazdem. ":a.wreck?"Zderzenie z pojazdem. ":"Wypadek. ")+$("aid-status").textContent;
-   if(a.phase==="departure"){const remaining=Math.max(0,Math.ceil(E.rescueDepartureSeconds-a.elapsed));$("aid-status").textContent=remaining>0?"3/3 odpowiedzi · "+(a.victim?"karetka zabiera poszkodowanego":a.wreck?"pomoc drogowa zabezpiecza uszkodzony pojazd":"służby kończą działania")+" · "+remaining+" s":"3/3 odpowiedzi · wznawianie jazdy…";}
+   if(a.phase==="departure"){const m=E.medicalTransfer(g),remaining=Math.max(0,Math.ceil(m?m.finish-m.t+Math.max(0,4-(a.arrivalElapsed||0)):E.rescueDepartureSeconds-a.elapsed)),stage=m?({"assessment":"ratownicy zabezpieczają miejsce","approach":"ratownicy podchodzą do poszkodowanego","lift":"ratownicy przenoszą pacjenta na nosze","carry":"transport na noszach do karetki","loading":"umieszczanie pacjenta w karetce","departure":"karetka odjeżdża z pacjentem"}[m.stage]):a.wreck?"pomoc drogowa zabezpiecza uszkodzony pojazd":"służby kończą działania";$("aid-status").textContent=remaining>0?"3/3 odpowiedzi · "+stage+" · "+remaining+" s":"3/3 odpowiedzi · wznawianie jazdy…";}
    $("aid-question").hidden=!q;$("aid-question").textContent=q?.text||"";for(let i=0;i<3;i++){const b=$("aid-"+i);b.hidden=!q;b.disabled=!q||!!q.result;b.textContent=q?.options[i]||"";b.classList.toggle("aid-correct",!!q?.result&&q.result.correct===i);b.classList.toggle("aid-wrong",!!q?.result&&!q.result.ok&&q.result.choice===i);}
    const result=q?.result;$("aid-feedback").hidden=!result;$("aid-feedback").textContent=result?(result.ok?"Poprawna odpowiedź · +5 pkt. ":"Błędna odpowiedź · −1 pkt. Poprawna odpowiedź: "+q.options[result.correct]+". ")+result.explanation:"";$("aid-next").hidden=!result;$("aid-next").textContent=result?(q.number===3?"Zakończ pierwszą pomoc":"Następne pytanie"):"";
   }else if(ready)setControls(false);
@@ -2674,6 +2674,25 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   citizenMesh(p,t,scale,depth,(points,color)=>raw.push({points,color}),shade,ambient,fallback);
   paintDepthFaces(ctx,raw,camera,320);
  }
+ // Patient stretcher is a solid projected world object, not an overlay icon.
+ function paintMedicalStretcher3D(ctx,p,camera,shade,ambient){
+  const raw=[],z=p.z||0,a=p.a,ca=Math.cos(a),sa=Math.sin(a),at=(u,v,h)=>[p.x+ca*u-sa*v,p.y+sa*u+ca*v,h];
+  function box(u,v,l,w,bottom,top,color){
+   const corners=[[u-l/2,v-w/2],[u+l/2,v-w/2],[u+l/2,v+w/2],[u-l/2,v+w/2]],base=corners.map(q=>at(...q,bottom)),roof=corners.map(q=>at(...q,top));
+   for(let i=0;i<4;i++){const j=(i+1)%4;raw.push({points:[base[i],base[j],roof[j],roof[i]],color:shade(color,ambient*.75)});}
+   raw.push({points:roof,color:shade(color,ambient)});
+  }
+  box(0,0,1.98,.65,Math.max(.03,z-.09),Math.max(.09,z+.01),"#d5d7ce");
+  for(const side of [-1,1]){
+   box(0,side*.35,2.2,.055,Math.max(.02,z-.075),Math.max(.065,z+.005),"#d18a39");
+   for(const end of [-1,1])box(end*.70,side*.24,.06,.06,.035,Math.max(.06,z-.09),"#647478");
+  }
+  paintDepthFaces(ctx,raw,camera,256);
+ }
+ function paintMedicalPatient(ctx,p,t,camera,shade,ambient){
+  if(p.stretcher)paintMedicalStretcher3D(ctx,p,camera,shade,ambient);
+  paintCitizen3D(ctx,p,t,camera,shade,ambient,"#75818a");
+ }
  // Project and depth-test the complete combined geometry, not separate
  // transparent images of the truck and the wreck.
  function paintDepthFaces(ctx,raw,camera,limit=512){
@@ -2967,7 +2986,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    for(const b of E.livingAnimalsNear(view.origin.x,view.origin.y,reach,g.worldT))if(view.sees(b,3,2)&&view.scaleAt(b.x,b.y)*Math.max(...E.animalDimensions(b.species))>.75)queue(b.x,b.y,()=>animalMesh(b,g.worldT,view.scaleAt(b.x,b.y),(x,y)=>view.depth(x,y),polygon,shade,ambient),3);
    for(const b of estate.benches)queue(b.x,b.y,()=>estateBenchMesh(b,polygon,shade,ambient),3);
    for(const raw of people){if(E.casualtyUnavailable(g,raw.id))continue;const p=visualCitizen(E.pedestrianVisualPose(g,raw,visualT),visualT);queue(p.x,p.y,()=>paintCitizen3D(c,p,visualT,view,shade,ambient,p.color),p.role==="mother"?3:2.5);}
-   for(const v of E.fallenRiders(g)){const p={...v,a:v.fallA??v.a??g.a,falling:true,walking:false,v:0,role:"adult"};queue(p.x,p.y,()=>paintCitizen3D(c,p,g.worldT,view,shade,ambient,"#75818a"),3);}
+   for(const p of E.medicalCrew(g))queue(p.x,p.y,()=>paintCitizen3D(c,p,visualT,view,shade,ambient,p.color),3);
+   for(const v of E.fallenRiders(g)){const p={...v,a:v.fallA??v.a??g.a,falling:true,walking:false,v:0,role:"adult"};queue(p.x,p.y,()=>paintMedicalPatient(c,p,g.worldT,view,shade,ambient),3);}
    for(const st of E.stations)if(Math.hypot(st.x-pose.x,st.y-pose.y)<reach+25)queue(st.x,st.y,()=>paintCPN(st,polygon,shade,ambient,sunlight.night,view.origin,Math.hypot(g.x-st.x,g.y-st.y)<13),25);
    const adBoards=DriveAds.near(pose.x,pose.y,reach);DriveAds.poll(adBoards);for(const b of adBoards)queue(b.x,b.y,()=>DriveAds.draw(b,c,view.project,polygon,view.depth,view.origin,view.scaleAt(b.x,b.y),ambient,sunlight.night||sunlight.level<.62),12);
    objects.sort((a,b)=>b.depth-a.depth);for(const o of objects)o.paint();
@@ -4127,8 +4147,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   for(const p of E.walkersNear(actorView,sight+15))pedestrian(p,p.reflective?"#d9e944":p.color||"#7896ba");
   for(const p of E.crossingPeopleNear(actorView,sight+15))pedestrian(p,"#e7a15c");
   const casualty=E.medicalCasualty(g);
+  for(const p of E.medicalCrew(g)){if(!visible(p.x,p.y,3))continue;const paint=()=>paintCitizen3D(ctx,p,visualT,camera,shade,ambient,p.color);if(oblique)add(p.x,p.y,paint);else paint();}
   for(const victim of E.fallenRiders(g)){if(!visible(victim.x,victim.y,4))continue;const casualty=victim;
-   const paint=()=>{const p={...casualty,a:Number.isFinite(casualty.fallA)?casualty.fallA:casualty.a??g.a,falling:true,walking:false,v:0,role:"adult"};paintCitizen3D(ctx,p,visualT,camera,shade,ambient,"#75818a");};
+   const paint=()=>{const p={...casualty,a:Number.isFinite(casualty.fallA)?casualty.fallA:casualty.a??g.a,falling:true,walking:false,v:0,role:"adult"};paintMedicalPatient(ctx,p,visualT,camera,shade,ambient);};
    if(oblique)add(casualty.x,casualty.y,paint);else paint();
   }
   if(oblique){add(pose.x,pose.y,()=>{const body=g.suspension||{heave:0,roll:0},p=P(pose.x,pose.y),k=camera.scaleAt(pose.x,pose.y);ctx.save();ctx.translate(p[0]+body.roll*k*1.5,p[1]-body.heave*k);ctx.rotate(body.roll*.35);ctx.translate(-p[0],-p[1]);car(pose.x,pose.y,pose.a,"#f5f6f5",true);ctx.restore();});objects.sort((a,b)=>a.depth-b.depth);for(const o of objects)o.paint();}else car(pose.x,pose.y,pose.a,"#f5f6f5",true);
