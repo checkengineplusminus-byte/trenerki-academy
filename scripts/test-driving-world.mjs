@@ -2487,6 +2487,30 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  }
  console.log("PASS: paired, pointer-only and native-only held-finger steering/pedal transfers; no stuck gas or accidental signals.");
 
+ // Actual 3D camera: rigid sign geometry does not jump in size at an oblique
+ // bearing, and every projected vertex is clipped before perspective division.
+ {
+  const chase=new Function(html.slice(html.indexOf(" function chaseCamera("),html.indexOf(" function draw(elapsed"))+";return chaseCamera;")();
+  let checked=0;
+  for(const [w,h] of [[390,760],[852,330],[1280,760]])for(const level of [0,2,4])for(const a of [0,.6,1.3,Math.PI/2,Math.PI]){
+   let last=Infinity;
+   for(const x of [10,15,25,40,70,120]){
+    const s={x,y:0,heading:a,code:"B-20"},cam=chase(0,0,0,w,h,level,{length:4.4,width:1.8,height:1.5},1,w<500),m=E.signWorldUnit(s);
+    const mesh=E.planarArtMesh(cam,(u,v)=>[x-Math.sin(a)*(u-.5)*38*m,Math.cos(a)*(u-.5)*38*m,2.2+(.5-v)*38*m]);
+    if(!mesh)continue;const pts=mesh.affine||mesh.triangles.flat(),span=Math.max(...pts.map(p=>p.y))-Math.min(...pts.map(p=>p.y));
+    assert.ok(pts.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.d>=cam.near-1e-6));
+    assert.ok(span<=last+1,"fixed sign must shrink when moving farther away");last=span;checked++;
+   }
+  }
+  assert.ok(checked>=200);
+  const cam=chase(0,0,0,1280,760,4,{length:4.4,width:1.8,height:1.5},1,false);
+  for(let x=cam.eye.x-4;x<cam.eye.x+10;x+=.25){
+   const mesh=E.planarArtMesh(cam,(u,v)=>[x+(u-.5)*4,(u-.5)*2,2+(.5-v)*2]);
+   if(mesh)assert.ok((mesh.affine||mesh.triangles.flat()).every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.d>=cam.near-1e-6));
+  }
+  console.log("PASS "+checked+" rigid sign perspective views and near-plane clipping");
+ }
+
  // Physical signs and address plates: screen dimensions follow perspective,
  // front/rear have the same physical dimensions, no fixed-size billboard.
  {
@@ -2503,18 +2527,19 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
     if(layout.length)assert.equal(layout.length,2,"overlap does not delete a physical sign");
    }
   }
-  const start=html.indexOf(" function paintHouseAddress("),end=html.indexOf(" function signBoardSize(",start);
+  // Physical plaque face is shared by the main and mirror cameras.
+  const start=html.indexOf(" const planarArtCache="),end=html.indexOf(" function signBoardSize(",start);
   assert.ok(start>=0&&end>start);
-  const paint=new Function("shade",html.slice(start,end)+";return paintHouseAddress;")((c)=>c);
-  function plate(scale){
+  const paint=new Function("E",html.slice(start,end)+";return paintHouseAddress;")(E);
+  function plate(scale,inside=false){
    const transforms=[],rects=[],labels=[];
    const ctx={save(){},restore(){},transform(...v){transforms.push(v)},fillRect(...v){rects.push(v)},strokeRect(){},fillText(...v){labels.push(v)}};
-   paint(ctx,"28A",[0,0],[10,0],4,(x,y,z)=>[scale*x,-scale*z],1,(color)=>color);
+   paint(ctx,"28A",[0,0],[10,0],4,{eye:{x:5,y:inside?3:-3},project:(x,y,z)=>[-scale*x,-scale*z]},1,color=>color);
    return {transforms,rects,labels};
   }
   const near=plate(100),far=plate(10);
-  assert.deepEqual(near.rects[0],[-16,-9,32,18]);
-  assert.equal(near.labels.length,1);assert.equal(far.labels.length,0);
+  assert.deepEqual(near.rects[0],[-16,-9,32,18]);assert.deepEqual(far.rects[0],near.rects[0]);
+  assert.equal(near.labels.length,1);assert.equal(far.labels.length,1);assert.equal(plate(100,true).rects.length,0);
   assert.ok(Math.abs(near.transforms[0][0]-1)<1e-9&&Math.abs(near.transforms[0][3]-1)<1e-9);
   assert.ok(Math.abs(far.transforms[0][0]-.1)<1e-9&&Math.abs(far.transforms[0][3]-.1)<1e-9);
   assert.ok(html.includes('label("STOP",0,13,"#fff")')&&html.includes('code==="B-33"?19:15'));
@@ -3079,7 +3104,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.ok(!l.sees({x:18,y:-3})&&!r.sees({x:18,y:3}));
  for(const v of [l,r])for(const poly of [[[-20,-10,0],[20,-10,0],[20,10,0],[-20,10,0]],[[-1,-3,0],[-1,3,0],[-1,3,2],[-1,-3,2]]])assert.ok(v.polygon(poly).every(([x,y])=>Number.isFinite(x)&&Number.isFinite(y)&&x>=-.0001&&x<=160.0001&&y>=-.0001&&y<=90.0001));
  const mirror=html.slice(html.indexOf(" function drawMirrors("),html.indexOf(" function draw(elapsed"));
- for(const k of ["E.roadsideProfile","E.roadsideClearRanges","E.roadMarkingRange","E.signsNear","E.roadFace","paintSignBoard","renderVehicleMesh","E.busStopGeometry","E.homeAccessNear"])assert.ok(mirror.includes(k),"mirror must render actual world feature "+k);
+ for(const k of ["E.roadsideProfile","E.roadsideClearRanges","E.roadMarkingRange","E.signsNear","E.signBoardView","paintWorldSign","renderVehicleMesh","E.busStopGeometry","E.homeAccessNear"])assert.ok(mirror.includes(k),"mirror must render actual world feature "+k);
  console.log("PASS: independent side optics, forward exclusion, bounded frustum and shared map geometry");
 }
 
