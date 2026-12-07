@@ -28,3 +28,18 @@ assert.ok(html.includes('mapTouchSource==="native"'),'actual active input source
 assert.ok(html.includes('g.worldT*1000:Date.now()'),'one world clock');
 assert.ok(html.includes('visibleBuilding(b)'),'bounds-based building visibility');
 console.log(JSON.stringify({models,lowTriangles:low,trafficTriangles:traffic,reduction:1-traffic/low,ruralCases}));
+
+const mirrorKeySource=html.slice(html.indexOf(' function mirrorActorsKey('),html.indexOf(' function drawMirrors('));
+const mirrorKey=new Function('E',mirrorKeySource+'\nreturn mirrorActorsKey;')(E);
+let mirrorCases=0;
+for(const a of [0,Math.PI/2,Math.PI,-Math.PI/2])for(const width of [1.65,1.95,2.55]){
+ const pose={x:100,y:100,a},at=(u,v)=>({x:pose.x+u*Math.cos(a)-v*Math.sin(a),y:pose.y+u*Math.sin(a)+v*Math.cos(a),a});
+ const left={n:{id:'left',kind:'car',model:'polonez',color:'#ff00ff'},p:at(-1,-4.5)},right={n:{id:'right',kind:'car',model:'polonez',color:'#00ffff'},p:at(-1,4.5)};
+ const first=mirrorKey(pose,[left,right],width);assert.ok(first.includes('left')&&first.includes('right'));
+ assert.equal(first,mirrorKey(pose,[right,left],width),'actor order does not force redraw');
+ assert.equal(first,mirrorKey(pose,[{...left,p:at(-1.05,-4.5)},right],width),'small motion remains throttled');
+ assert.notEqual(first,mirrorKey(pose,[{...left,n:{...left.n,color:'#e9d347'}},right],width),'visible color invalidates immediately');
+ assert.equal(mirrorKey(pose,[{...left,p:at(18,-4.5)},{...right,p:at(18,4.5)}],width),'','front-only actors cannot retain stale mirror frame');
+ mirrorCases+=5;
+}
+console.log('PASS mirror redraw invalidation: '+mirrorCases+' cases');

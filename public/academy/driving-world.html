@@ -2823,13 +2823,24 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   const geo={ground,solids};cemeteryGeometryCache.set(c.id,geo);return geo;
  }
+ function mirrorActorsKey(pose,actors,vehicleWidth){
+  // Throttle ordinary movement, but never retain a vehicle that has left
+  // the reflected field of view or retain an obsolete visible paint colour.
+  const left=E.sideMirror(pose,-1,vehicleWidth,1,1),right=E.sideMirror(pose,1,vehicleWidth,1,1),visible=[];
+  for(const {n,p} of actors){
+   if(!n||!p||Math.hypot(p.x-pose.x,p.y-pose.y)>116)continue;
+   const L=E.actorLength(n),W=E.actorWidth(n),mask=(left.sees(p,L,W)?1:0)|(right.sees(p,L,W)?2:0);
+   if(mask)visible.push(JSON.stringify([n.id??n.kind,mask,n.model??"",n.color??""]));
+  }
+  return visible.sort().join("|");
+ }
  function drawMirrors(pose,actors,visualT=g.worldT,sharedCitizenBodies=null){
   const selected=E.vehicle(g.index);
   if(selected.trailer){const bodies=E.combinationBodies(pose,selected,g.trailerState),tail=bodies[1];pose=bodies[0];actors=[...actors,{n:{...trailerLampActor(g,null,selected,E.trailerGeometry(selected)),color:"#a5bbc9"},p:tail}];}
   const panel=$("mirrors");
   panel.hidden=fuelOpen||!ready||overviewOpen||!!garageMode||g.done||!$("settings-panel").hidden||!$("theory-panel").hidden||!$("mission-panel").hidden||E.accidentActive(g)||E.policeHold(g);
   if(panel.hidden){mirrorFrameAt=-Infinity;mirrorFrameKey="";return;}
-  const stamp=nowMs(),key=[zoom,g.index,w,h,g.signal,E.blink(g),E.hazardLights(g),Math.floor(g.worldT/.4)%2].join(":"),interval=Math.min(250,Math.max(mobileDisplay?105:80,workMs*4));if(key===mirrorFrameKey&&stamp-mirrorFrameAt<interval)return;mirrorFrameAt=stamp;mirrorFrameKey=key;
+  const stamp=nowMs(),key=[zoom,g.index,w,h,g.signal,E.blink(g),E.hazardLights(g),Math.floor(g.worldT/.4)%2,mirrorActorsKey(pose,actors,selected.width)].join(":"),interval=Math.min(250,Math.max(mobileDisplay?105:80,workMs*4));if(key===mirrorFrameKey&&stamp-mirrorFrameAt<interval)return;mirrorFrameAt=stamp;mirrorFrameKey=key;
   // Both mirrors query the SAME authored world as the main view. Only the
   // optical projection and level of detail differ; nothing is a screen proxy.
   const reach=85,world={x:pose.x,y:pose.y,worldT:g.worldT,accident:g.accident,medicalRemoved:g.medicalRemoved},
