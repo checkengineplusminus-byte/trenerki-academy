@@ -645,7 +645,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(!Number.isFinite(px)||!Number.isFinite(py))return;
   let station=null,site=null,nearest=14;
   for(const st of E.stations){const p=mapProjection.project(st.x,st.y),d=Math.hypot(px-p[0],py-p[1]);if(d<nearest){nearest=d;station=st;}}
-  for(const s of [...E.urbanSites,...E.frontages.filter(s=>s.kind==="panel-estate"||s.kind.startsWith("expansion-"))]){if(mapZoom<2&&!["airport","beach","maneuver","warehouse","dealer","salvage","raceway","coastal-bathing","cemetery","church"].includes(s.kind))continue;const a=overviewSitePoint(s),q=mapProjection.project(a.x,a.y),d=Math.hypot(px-q[0],py-q[1]);if(d<nearest){nearest=d;site=s;station=null;}}
+  for(const s of [...E.urbanSites,...E.frontages.filter(s=>s.kind==="panel-estate"||s.kind==="village-detail"||s.kind.startsWith("expansion-"))]){if(mapZoom<2&&!["airport","beach","maneuver","warehouse","dealer","salvage","raceway","coastal-bathing","cemetery","church"].includes(s.kind))continue;const a=overviewSitePoint(s),q=mapProjection.project(a.x,a.y),d=Math.hypot(px-q[0],py-q[1]);if(d<nearest){nearest=d;site=s;station=null;}}
   const [x,y]=mapProjection.unproject(px,py);
   if(!station&&!site&&mapZoom>=3.4){const p=E.practiceSite;if(x>=p.x&&x<=p.x+p.w&&y>=p.y&&y<=p.y+p.h)site=p;}
   const target=station?E.gpsTarget(station.x,station.y,g.index,station.n):site?E.gpsSiteTarget(site.id,g.index):E.gpsTarget(x,y,g.index);
@@ -655,7 +655,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  function mapPlaces(){
   const select=$("map-place"),current=gpsDestination?.site;select.replaceChildren();
   const first=document.createElement("option");first.value="";first.textContent="Miejsca w okolicy…";select.append(first);
-  for(const s of [...E.urbanSites,...E.frontages.filter(s=>s.kind==="panel-estate"||s.kind.startsWith("expansion-"))].sort((a,b)=>Number(b.kind==="maneuver")-Number(a.kind==="maneuver")||Number(b.kind==="warehouse")-Number(a.kind==="warehouse")||Math.hypot(a.targetX-g.x,a.targetY-g.y)-Math.hypot(b.targetX-g.x,b.targetY-g.y))){const o=document.createElement("option");o.value=String(s.id);o.textContent=s.kind==="maneuver"?"Plac manewrowy · kat. "+E.vehicle(g.index).cat:s.label;select.append(o);}
+  for(const s of [...E.urbanSites,...E.frontages.filter(s=>s.kind==="panel-estate"||s.kind==="village-detail"||s.kind.startsWith("expansion-"))].sort((a,b)=>Number(b.kind==="maneuver")-Number(a.kind==="maneuver")||Number(b.kind==="warehouse")-Number(a.kind==="warehouse")||Math.hypot(a.targetX-g.x,a.targetY-g.y)-Math.hypot(b.targetX-g.x,b.targetY-g.y))){const o=document.createElement("option");o.value=String(s.id);o.textContent=s.kind==="maneuver"?"Plac manewrowy · kat. "+E.vehicle(g.index).cat:s.label;select.append(o);}
   const group=document.createElement("optgroup");group.label="Obwodnice i szybkie drogi";
   const names=["A1 · autostrada treningowa","A2 · autostrada centralna","S7 · droga ekspresowa","S8 · droga ekspresowa zachodnia",...E.bypasses.slice().sort((a,b)=>Math.hypot(a.x-g.x,a.y-g.y)-Math.hypot(b.x-g.x,b.y-g.y)).map(b=>b.name)];
   for(const name of names){const o=document.createElement("option");o.value="road:"+name;o.textContent=name;group.append(o);}select.append(group);
@@ -708,8 +708,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   for(const hill of E.hillsNear(m.cx,m.cy,m.radius+250)){if(!inside(hill.x,hill.y,hill.rx+30))continue;const q=P(hill.x,hill.y);for(const k of [1,.69,.37]){C.fillStyle=hill.wooded?(k===1?"#91ad80":k===.69?"#7e9c70":"#6f895d"):(k===1?"#bbc69c":k===.69?"#aeb991":"#9da783");C.beginPath();C.ellipse(...q,Math.max(.7,hill.rx*m.scale*k),Math.max(.5,hill.ry*m.scale*k),rotation+hill.angle,0,Math.PI*2);C.fill();}}
   if(mapZoom>=2)for(const s of E.urbanSitesNear(m.cx,m.cy,m.radius+100)){
    C.fillStyle=s.kind==="maneuver"?"#bfcdd1":s.kind==="estate-playground"?"#8fbc86":"#d7d7bd";mapRect(s.x,s.y,s.w,s.h);
-   if(mapZoom>=3||s.kind==="panel-estate"||s.kind.startsWith("expansion-"))for(const b of s.buildings){C.fillStyle="#b6aa9d";mapRect(b.x,b.y,b.w,b.h);}
+   if(mapZoom>=3||s.kind==="panel-estate"||s.kind==="village-detail"||s.kind.startsWith("expansion-"))for(const b of s.buildings){C.fillStyle="#b6aa9d";mapRect(b.x,b.y,b.w,b.h);}
   }
+  if(mapZoom>=3.5)for(const p of E.villageDetailsNear(m.cx,m.cy,m.radius+10)){const q=p.footprint;C.fillStyle="#928b75";mapRect(q.x,q.y,q.w,q.h);}
   if(mapZoom>=3.4)for(const pad of E.practicePads){
    if(!inside(pad.cx,pad.y+pad.h/2,150))continue;
    const p=P(pad.x+pad.w/2,pad.y+pad.h/2),active=pad.cat===E.vehicle(g.index).cat;
@@ -2736,6 +2737,72 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const faces=citizenProjectedFaces(raw,view);faces.sort((a,b)=>a.points.reduce((n,p)=>n+p[2],0)/a.points.length-b.points.reduce((n,p)=>n+p[2],0)/b.points.length);
   for(const f of faces){ctx.beginPath();for(const [i,p] of f.points.entries())if(i)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1]);ctx.closePath();ctx.fillStyle=f.color;ctx.fill();}
  }
+ // Original village architecture and small objects, drawn from closed
+ // metric meshes in both the driving camera and the mirror camera.
+ function ruralMesh(ctx,view,ambient,shade,at,build){
+  const raw=[],face=(p,col,k=1)=>raw.push({points:p.map(q=>at(...q)),color:shade(col,ambient*k)});
+  function box(x,y,z,w,d,h,col){if(Math.min(w,d,h)<=0)return;const b=[[x,y,z],[x+w,y,z],[x+w,y+d,z],[x,y+d,z]],t=b.map(p=>[p[0],p[1],z+h]);for(let i=0;i<4;i++)face([b[i],b[(i+1)%4],t[(i+1)%4],t[i]],col,i%2?.82:.96);face(t,col);face(b,col,.72);}
+  function tube(x,y,z,r,h,col,n=14){const b=Array.from({length:n},(_,i)=>[x+r*Math.cos(i*2*Math.PI/n),y+r*Math.sin(i*2*Math.PI/n),z]),t=b.map(p=>[p[0],p[1],p[2]+h]);for(let i=0;i<n;i++)face([b[i],b[(i+1)%n],t[(i+1)%n],t[i]],col,.84+.14*Math.cos(i*2*Math.PI/n));face(t,col);}
+  function roof(x,y,z,w,d,rise,col){const a=[x,y,z],b=[x+w,y,z],c=[x+w,y+d,z],e=[x,y+d,z],f=[x,y+d/2,z+rise],g=[x+w,y+d/2,z+rise];face([a,b,g,f],col);face([e,f,g,c],col,.8);face([a,f,e],"#a49b88");face([b,c,g],"#a49b88",.85);}
+  build({box,tube,roof,face});paintDepthFaces(ctx,raw,view,384);
+ }
+ function paintVillageBuilding(ctx,b,view,ambient,shade){
+  const front=b.frontFace??2,L=front%2?b.h:b.w,D=front%2?b.w:b.h,H=b.height,kind=b.villageKind,cx=b.x+b.w/2,cy=b.y+b.h/2;
+  const theta=[0,Math.PI/2,Math.PI,-Math.PI/2][front],co=Math.cos(theta),si=Math.sin(theta);
+  const at=(u,v,z)=>[cx+(u-L/2)*co-(v-D/2)*si,cy+(u-L/2)*si+(v-D/2)*co,z];
+  ruralMesh(ctx,view,ambient,shade,at,({box,tube,roof,face})=>{
+   const roofH=kind==="chapel"?1.2:kind==="barn"?1.8:kind==="greenhouse"?.85:kind==="kiosk"?.15:.8,e=H-roofH;
+   box(0,0,0,L,D,e,kind==="greenhouse"?"#9ebfb7":b.wall);
+   box(.05,.05,0,L-.1,D-.1,.28,"#88877c");
+   if(kind==="kiosk"){box(-.14,-.35,e,L+.28,D+.49,.15,b.roof);box(L*.13,-.075,.95,L*.74,.08,1.3,"#55777d");box(L*.13,-.39,.91,L*.74,.41,.1,"#a8a18e");}
+   else if(kind==="greenhouse"){
+    roof(-.03,-.03,e,L+.06,D+.06,roofH,"#a5c5c0");
+    for(let x=.1;x<L;x+=1.3)for(const y of [-.04,D-.01])box(x,y,.35,.075,.07,e-.32,"#677f77");
+    for(let y=.1;y<D;y+=1.25)for(const x of [-.035,L-.02])box(x,y,.35,.07,.075,e-.32,"#677f77");
+    for(const y of [-.05,D])box(0,y,e*.52,L,.07,.075,"#e1e8d7");
+    box(L*.46,-.07,0,1.05,.09,2.05,"#688980");
+   }else{
+    roof(-.14,-.22,e,L+.28,D+.44,roofH,b.roof);
+    if(kind==="firehouse"||kind==="workshop"){
+     const n=kind==="firehouse"?3:2,pitch=L/(n+.5),w=Math.min(3.2,pitch-.45);
+     for(let i=0;i<n;i++){const x=pitch*(i+.7)-w/2;box(x,-.05,.1,w,.08,Math.min(3.35,e-.5),kind==="firehouse"?"#a94e42":"#5c6e71");for(let j=.55;j<3.1;j+=.54)box(x,-.075,j,w,.04,.035,"#92918a");}
+     box(L*.85,-.07,.12,1.05,.09,2.08,"#524b42");
+     if(kind==="firehouse"){box(L*.44,D*.68,H-.3,1.05,1.05,1.4,"#bcaa98");box(L*.38,D*.62,H+1,1.6,1.6,.16,"#853f38");}
+    }else if(kind==="chapel"){
+     box(L*.36,-.05,.12,L*.28,.09,2.25,"#655147");
+     const x=L*.37,y=D*.18;box(x,y,H-.6,L*.26,D*.23,1.3,b.wall);roof(x-.14,y-.14,H+.7,L*.26+.28,D*.23+.28,.85,b.roof);
+     box(L/2-.035,D*.295-.035,H+1.55,.07,.07,.65,"#55584f");box(L/2-.23,D*.295-.035,H+1.9,.46,.07,.07,"#55584f");
+     for(const u of [L*.17,L*.73])box(u,-.045,1.8,.6,.06,.85,"#465c64");
+    }else{
+     box(L*.39,-.06,.13,L*.22,.1,3.3,"#695849");for(let u=.5;u<L;u+=.65)box(u,-.035,.35,.045,.06,e-.42,"#746855");
+     box(L*.40,-.08,2.1,.045,.045,1.1,"#a69a7c");
+    }
+   }
+   if(kind!=="greenhouse")for(let u=1.2;u<L-1;u+=2.6){box(u,D-.01,Math.min(1.5,e*.42),.9,.055,.9,"#485e65");box(u+.43,D+.035,Math.min(1.5,e*.42),.045,.035,.9,"#e3ded0");}
+  });
+  const corners=[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]];
+  paintHouseAddress(ctx,b.houseNumber,corners[front],corners[(front+1)%4],H,view,ambient,shade);
+ }
+ function paintVillageProp(ctx,p,view,ambient,shade,t){
+  const co=Math.cos(p.a),si=Math.sin(p.a),at=(x,y,z)=>[p.x+x*co-y*si,p.y+x*si+y*co,z],wood=["#8b6946","#917851","#a4875c","#77644f"][p.variant],metal="#647578";
+  ruralMesh(ctx,view,ambient,shade,at,({box,tube,roof,face})=>{
+   const w=p.w,d=p.h;
+   switch(p.kind){
+    case "well":tube(0,0,0,.96,.78,"#9c9c8e");tube(0,0,.78,.78,.05,"#3f504e");for(const x of [-.8,.8])box(x-.065,-.065,.72,.13,.13,1.48,wood);roof(-1.02,-.91,2.0,2.04,1.82,.4,"#88674d");box(-.6,-.07,1.24,1.2,.14,.14,wood);break;
+    case "woodpile":for(let j=0;j<4;j++)for(let k=0;k<7;k++){const x=-1.41+k*.46,y=-.49,z=.18+j*.27;box(x,y,z,.33,.95,.24,wood);box(x,y-.025,z+.025,.33,.05,.19,"#c3a575");}roof(-1.6,-.7,1.24,3.2,1.4,.16,"#7e7160");break;
+    case "beehives":for(let i=0;i<4;i++){const x=-1.75+i*.91,col=["#d9bb6a","#a6c4c1","#c9c5a4","#aeb38a"][i];box(x,-.38,0,.68,.76,.25,wood);box(x,-.41,.25,.73,.82,.66,col);box(x-.04,-.45,.91,.81,.9,.1,"#707d73");box(x+.15,-.46,.32,.39,.08,.07,"#585949");}break;
+    case "haystack":for(let i=0;i<3;i++)tube(0,0,i*.63,1.37-i*.30,.65,["#bba05b","#d0b96c","#d7c27f"][i],18);break;
+    case "fence":for(let i=0;i<=6;i++){box(-2.96+i*.97,-.10,0,.13,.2,1.05,wood);}for(const z of [.27,.73])box(-3,-.045,z,6,.09,.12,"#a6906c");break;
+    case "bench":for(const x of [-.88,.73])box(x,-.35,0,.12,.68,.43,metal);for(const y of [-.36,-.14,.08])box(-1.12,y,.43,2.24,.19,.08,wood);for(const z of [.62,.83])box(-1.12,.32,z,2.24,.09,.13,wood);for(const x of [-.88,.73])box(x,.32,.42,.10,.12,.6,metal);break;
+    case "wayside-cross":box(-.39,-.39,0,.78,.78,.28,"#9a988a");box(-.075,-.075,.28,.15,.15,3.2,wood);box(-.63,-.075,2.55,1.26,.15,.16,wood);break;
+    case "notice":for(const x of [-.73,.64])box(x,-.08,0,.1,.16,1.9,wood);box(-.88,-.13,.94,1.76,.26,.83,wood);box(-.79,-.155,1.02,1.58,.03,.66,"#d2caba");for(let i=0;i<4;i++)box(-.66+i*.37,-.177,1.13+(i%2)*.12,.27,.02,.36,"#efede2");roof(-.94,-.30,1.84,1.88,.60,.23,"#747b6b");break;
+    case "water-trough":box(-1.2,-.49,0,2.4,.98,.25,"#81867c");box(-1.2,-.49,.25,.16,.98,.58,"#969a90");box(1.04,-.49,.25,.16,.98,.58,"#969a90");for(const y of [-.49,.33])box(-1.04,y,.25,2.08,.16,.58,"#969a90");box(-1.04,-.33,.48,2.08,.66,.045,"#547e83");break;
+    case "mailboxes":for(const x of [-.84,.74])box(x,-.05,0,.09,.1,1.34,metal);box(-1.02,-.2,1.07,2.04,.4,.34,"#4d715f");for(let i=0;i<5;i++){box(-.92+i*.37,-.22,1.14,.30,.045,.17,"#aeb6a8");box(-.87+i*.37,-.248,1.23,.20,.02,.028,"#53665d");}break;
+    case "windpump":for(const x of [-.5,.5])for(const y of [-.5,.5])face([[x-.045,y,0],[x+.045,y,0],[.06*Math.sign(x),.05*Math.sign(y),4.45],[-.06*Math.sign(x),.05*Math.sign(y),4.45]],metal);tube(0,0,0,.12,4.6,metal);const a=(t*.5+p.variant)%6.283;for(let i=0;i<8;i++){const q=a+i*Math.PI/4,co=Math.cos(q),si=Math.sin(q);face([[.12*co,-.16,4.25+.12*si],[.69*co,-.16,4.25+.69*si],[.95*co-.17*si,-.16,4.25+.95*si+.17*co],[.15*co-.10*si,-.16,4.25+.15*si+.10*co]],"#abb4b0");}break;
+    case "handcart":box(-1.0,-.64,.4,2,1.28,.16,wood);for(const y of [-.64,.52])box(-1.0,y,.56,2,.12,.43,wood);for(const x of [-.95,.9])box(x,-.52,.56,.1,1.04,.43,wood);for(const y of [-.73,.73]){const z=.38;for(let i=0;i<14;i++){const a=i*2*Math.PI/14,b=(i+1)*2*Math.PI/14;face([[.38*Math.cos(a),y,z+.38*Math.sin(a)],[.38*Math.cos(b),y,z+.38*Math.sin(b)],[.29*Math.cos(b),y,z+.29*Math.sin(b)],[.29*Math.cos(a),y,z+.29*Math.sin(a)]],metal);}}box(.8,-.055,.47,.6,.11,.1,wood);break;
+   }
+  });
+ }
  function estateBenchMesh(b,paint,shade,ambient){
   const l=b.length/2,at=(u,v,z)=>[b.x+u,b.y+v,z];
   const face=(q,c,k)=>paint(q.map(v=>at(...v)),shade(c,ambient*k));
@@ -2965,7 +3032,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    // reverse faces and their mounting brackets, never a HUD sign icon.
    for(const sign of signs)queue(sign.x,sign.y,()=>paintWorldSign(c,sign,view,E.signBoardView(sign,view,view.heading,true),shade,ambient),3);
     // Real map parcels; visible walls, window bays and roof geometry instead of blocks.
+   for(const p of E.villageDetailsNear(pose.x,pose.y,reach))queue(p.x,p.y,()=>paintVillageProp(c,p,view,ambient,shade,g.worldT),Math.max(p.w,p.h)+1);
    for(const b of buildings){if(!b)continue;queue(b.x+b.w/2,b.y+b.h/2,()=>{
+    if(b.sourceModel==="trenerki-village-original"){paintVillageBuilding(c,b,view,ambient,shade);return;}
     if(b.sourceModel==="trenerki-panel-original"){paintOriginalPanel(c,b,view,ambient,shade);return;}
     const at=(u,v,z)=>[b.x+u*b.w,b.y+v*b.h,z],corners=[[0,0],[1,0],[1,1],[0,1]],H=b.height||4,wall=b.wall||"#d2c7b5",roof=b.roof||"#865f4e";
     const faces=corners.map((p,i)=>({i,d:(view.depth(...at(...p,0))+view.depth(...at(...corners[(i+1)%4],0)))/2})).sort((a,b)=>b.d-a.d);
@@ -3143,6 +3212,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   function pathRoad(r,color,width){line(r.A.x,r.A.y,r.B.x,r.B.y,color,width);}
   function box(x,y,ww,hh,c){if(oblique){polygon(camera.groundPolygon([[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]]),c);return;}const a=P(x,y);ctx.fillStyle=c;ctx.fillRect(a[0],a[1],ww*z,hh*z);}
   function urbanBuilding(b){
+   if(oblique&&b.sourceModel==="trenerki-village-original"){paintVillageBuilding(ctx,b,camera,ambient,shade);return;}
    if(oblique&&b.sourceModel==="trenerki-panel-original"){paintOriginalPanel(ctx,b,camera,ambient,shade);return;}
    const {x,y,w:ww,h:hh,height:H,wall:baseWall,roof:baseRoof,shape,label,flip}=b,cx=x+ww/2,cy=y+hh/2,frontFace=b.frontFace??2,houseNumber=b.houseNumber;
    const materialSeed=(Math.imul(Math.round(x),73856093)^Math.imul(Math.round(y),19349663))>>>0;
@@ -3402,6 +3472,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(visible(p.x,p.y,5)){const paint=()=>{const at=(u,v,z)=>{const q=E.orientedPoint(p.x,p.y,a,u,v);return P(q.x,q.y,z);};polygon([at(-.9,-.22,.46),at(.9,-.22,.46),at(.9,.22,.46),at(-.9,.22,.46)],"#9e805a");polygon([at(-.9,.22,.46),at(.9,.22,.46),at(.9,.28,.88),at(-.9,.28,.88)],"#806948");for(const u of [-.62,.62]){ctx.strokeStyle="#46524d";ctx.lineWidth=Math.max(.6,camera.scaleAt(p.x,p.y)*.06);ctx.beginPath();ctx.moveTo(...at(u,0,0));ctx.lineTo(...at(u,0,.46));ctx.stroke();}};if(oblique)add(p.x,p.y,paint);else paint();}
   }
   const siteView=E.urbanSitesNear(camera.x,camera.y,sight+35);
+  for(const p of E.villageDetailsNear(camera.x,camera.y,sight+10))if(visible(p.x,p.y,Math.max(p.w,p.h)+3))add(p.x,p.y,()=>paintVillageProp(ctx,p,camera,ambient,shade,visualT));
   for(const s of siteView){
    if(s.kind!=="airport"&&s.kind!=="beach"&&s.kind!=="maneuver")box(s.x+6,s.y+6,s.w-12,s.h-12,s.kind==="warehouse"?"#aeb3ad":s.kind==="centre"?"#c4b9a3":"#a8b79a");
    if(s.kind==="dealer"||s.kind==="salvage"){
