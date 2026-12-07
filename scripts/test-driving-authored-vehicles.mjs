@@ -192,6 +192,26 @@ try{
   await page.route('**/academy/authored-qa',r=>r.fulfill({contentType:'text/html',body:html}));
   await page.goto('http://127.0.0.1:8787/academy/authored-qa');
   await page.waitForFunction(()=>!!window.DrivingAuthoredRenderer&&!!window.__authoredQA);
+  // An isolated window has no opaque object behind it. It must still hide
+  // asphalt outside the vehicle compositor, while normal windows reveal occupants.
+  const glazing=await page.evaluate(()=>{
+   const R=DrivingAuthoredRenderer,M=DrivingAuthoredMesh,id="__qa-glazing",S={...M.models["126p"].spec,id},vertices=[];
+   for(const p of [[0,-.45,.40],[0,.45,.40],[0,.45,1.0],[0,-.45,.40],[0,.45,1.0],[0,-.45,1.0]])vertices.push(...p,-1,0,0,4);
+   M.models[id]={spec:S,build:()=>({spec:S,transparentGlass:true,parts:[{center:[0,0,0],wheel:null,vertices:new Float32Array(vertices)}]})};
+   const results=[];
+   try{
+    for(const scale of [10,14,18,12,16]){
+     const cv=document.createElement("canvas");cv.width=200;cv.height=140;const ctx=cv.getContext("2d");
+     const env={ctx,camera:{width:200,height:140,tilt:.36,eye:{x:-15,y:0,z:4}},P:(x,y,z)=>[100+y*scale,100-(x*.36+z)*scale],preview:true,oblique:true,yaw:0,ambient:1};
+     const drawn=R.draw(env,0,0,0,{id},S.length,S.width,S.height,"#b0b0b0",false,null);
+     const alpha=ctx.getImageData(100,Math.round(100-.7*scale),1,1).data[3];
+     results.push({scale,drawn,alpha});
+    }
+   }finally{delete M.models[id];}
+   return {results,state:R.status.state,error:R.status.error};
+  });
+  for(const sample of glazing.results)assert.ok(sample.drawn&&sample.alpha===255,"Window exposes map: "+JSON.stringify(glazing));
+  console.log("PASS isolated glazing alpha across five changing raster sizes",JSON.stringify(glazing));
   for(const entry of models){const S=entry.spec;
   const result=await page.evaluate(id=>{
    const R=DrivingAuthoredRenderer,Q=__authoredQA,E=Q.engine,S=DrivingAuthoredMesh.models[id].spec,profile=E.classicProfile(S.id);
