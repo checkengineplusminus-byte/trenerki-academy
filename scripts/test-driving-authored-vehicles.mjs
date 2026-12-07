@@ -3,8 +3,8 @@ import {createRequire} from 'node:module';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 const require=createRequire(import.meta.url);
 const Mesh=require('../public/academy/driving-authored-mesh.js');
-const models=Object.values(Mesh.models);
-assert.equal(models.length,9);assert.ok(Mesh.models.zuk);
+const models=Object.values(Mesh.models).filter(({spec})=>!spec.trackOnly);
+assert.equal(models.length,15);assert.ok(Mesh.models.zuk);
 for(const entry of models){const S=entry.spec;
 for(const detail of ['high','low']){
  const model=entry.build(detail);assert.equal(model.parts.length,5);
@@ -68,7 +68,7 @@ console.log('PASS individual fuel, refuel cost, switching, migration and wheel c
   }
  }
  assert.equal(R.status.softwareDraws.garage,models.length*3);
- console.log('PASS 27 original meshes rendered without WebGL, including front/side/rear');
+ console.log('PASS 45 authored road meshes rendered without WebGL, including front/side/rear');
 }
 // Verify visible tyres on both axles, not merely a nonempty body silhouette.
 {
@@ -126,7 +126,7 @@ console.log('PASS individual fuel, refuel cost, switching, migration and wheel c
   assert.equal(left.filter(p=>right.includes(p)).length,0);
   assert.equal(both.length,left.length+right.length);
  }
- console.log('PASS 9 original vehicles, front/rear, both directions, hazards and off phase');
+ console.log('PASS 15 authored road vehicles, front/rear, both directions, hazards and off phase');
 }
 {
  const html=readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8');
@@ -179,7 +179,7 @@ console.log('PASS individual fuel, refuel cost, switching, migration and wheel c
   const mask=indicators=>{assert.equal(R.draw({...env,indicators},0,0,0,{id:S.id},S.length,S.width,S.height,'#b4bfc7',false,null),true);let n=0;for(let i=0;i<img.data.length;i+=4)if(img.data[i]===255&&img.data[i+1]===172&&img.data[i+2]===35)n++;return n;};
   assert.equal(mask([0,0]),0);assert.ok(mask(side<0?[1,0]:[0,1])>5,S.id+" side repeater "+side);
  }
- console.log("PASS visible side indicator pixels on both sides of nine original vehicles");
+ console.log("PASS visible side indicator pixels on both sides of 15 authored road vehicles");
 }
 
 // An occupied cabin must visibly differ from a parked, empty model, and
@@ -213,7 +213,42 @@ console.log('PASS individual fuel, refuel cost, switching, migration and wheel c
    }
   }
  }
- console.log('PASS closed floors, visible cabin occupants and real perspective indicator pixels on 9 models / mobile and desktop');
+ console.log('PASS closed floors, visible cabin occupants and real perspective indicator pixels on 15 road models / mobile and desktop');
+}
+
+// Rail assets never enter the road licence catalog. Verify the complete
+// 105Na body, eight steel wheels, raised pantograph, track gauge, line IDs,
+// scheduled paths, exact collision size and the actual software rasterizer.
+{
+ const entry=Mesh.models.konstal105na,S=entry.spec;assert.ok(S.trackOnly);assert.equal(S.length,13.5);assert.equal(S.width,2.4);assert.equal(S.height,3.06);assert.equal(S.railGauge,1.435);
+ assert.ok(!E.R.vehicles.some(v=>v.model===S.id));assert.equal(E.classicProfile(S.id).trackOnly,true);
+ for(const detail of ["high","low"]){
+  const m=entry.build(detail),wheels=m.parts.filter(p=>p.wheel),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+  assert.equal(wheels.length,8);assert.equal(new Set(wheels.map(w=>w.center[0])).size,4);
+  for(const w of wheels)assert.ok(Math.abs(Math.abs(w.center[1])*2-S.railGauge)<1e-8);
+  for(const part of m.parts){assert.equal(part.vertices.length,part.triangles*21);for(let i=0;i<part.vertices.length;i+=7){assert.ok(Math.abs(Math.hypot(...part.vertices.slice(i+3,i+6))-1)<1e-5);for(let k=0;k<3;k++){const v=part.vertices[i+k]+part.center[k];assert.ok(Number.isFinite(v));min[k]=Math.min(min[k],v);max[k]=Math.max(max[k],v);}}}
+  assert.ok(Math.abs(max[0]-min[0]-S.length)<.005&&Math.abs(max[1]-min[1]-S.width)<.005&&Math.abs(max[2]-S.pantographHeight)<.005);
+  const body=m.parts[0].vertices;assert.ok(body.some((v,i)=>i%7===2&&v>4.7));assert.ok(body.some((v,i)=>i%7===6&&v===4));
+ }
+ const source=readFileSync(new URL("../public/academy/driving-authored-renderer.js",import.meta.url),"utf8");let lastImage=null;
+ const doc={createElement(){return {width:1,height:1,addEventListener(){},getContext(k){return k==="webgl2"?null:{createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)}},putImageData(img){lastImage=img;}};}};}};
+ const root={DrivingAuthoredMesh:Mesh},R=new Function("document","globalThis",source+";return globalThis.DrivingAuthoredRenderer;")(doc,root);
+ let draws=0;
+ for(const size of [[390,260],[800,420],[140,100]])for(const yaw of [0,Math.PI/4,Math.PI/2,Math.PI,Math.PI*1.5]){
+  const [w,h]=size,scale=Math.min(65,w*.74/(S.length+S.width*.5),h*.74/(S.pantographHeight+S.length*.15));
+  const env={ctx:{drawImage(){}},camera:{width:w,height:h,tilt:.30,eye:{x:-20*Math.cos(yaw),y:-20*Math.sin(yaw),z:6}},P:(x,y,z)=>[w*.5+(-x*Math.sin(yaw)+y*Math.cos(yaw))*scale,h*.77-((x*Math.cos(yaw)+y*Math.sin(yaw))*.30+z)*scale],preview:true,oblique:true,ambient:.7,yaw};
+  lastImage=null;assert.equal(R.draw(env,0,0,0,{id:S.id},S.length,S.width,S.height,"#a63835",false,{name:"12",v:4}),true);
+  assert.ok(lastImage);let pixels=0;for(let i=3;i<lastImage.data.length;i+=4)if(lastImage.data[i])pixels++;assert.ok(pixels>100);draws++;
+ }
+ for(let i=1;i<=12;i++)assert.ok(Mesh.registrationPart(S,"line:"+i).triangles>0);
+ const ids=new Set();let cases=0;
+ for(const line of E.tramLines)for(const offset of [0,line.cycle/2]){
+  const initial=E.tramAt(line,0,offset);ids.add(initial.id);
+  for(let i=0;i<100;i++){const n=E.tramAt(line,line.cycle*i/100,offset);assert.ok(n&&n.id===initial.id&&n.model===S.id&&n.trackOnly);assert.equal(E.actorLength(n),S.length);assert.equal(E.actorWidth(n),S.width);assert.ok(Math.abs(Math.abs(n.x-line.x)-2.2)<1e-7&&n.y>=line.y0-1e-7&&n.y<=line.y1+1e-7);cases++;}
+ }
+ assert.equal(ids.size,24);assert.equal(cases,2400);assert.equal(draws,15);
+ assert.ok(E.parkedCars.every(p=>!!E.classicProfile(p.model)));
+ console.log("PASS Konstal 105Na: eight rail wheels, pantograph and two LODs; "+draws+" render cases and "+cases+" fixed-ID rail positions; all parked models assigned.");
 }
 
 if(process.argv.includes('--geometry-only'))process.exit(0);
