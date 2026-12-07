@@ -3570,7 +3570,7 @@ function worldEngine(options={}){
   if(!state||!state.previous||!Number.isFinite(t)||Math.abs(t-state.at)>.25)return pose;
   const q=state.people.get(p.id),old=state.previous.people.get(p.id);
   if(!q||!old||!q.adjusted&&!old.adjusted||Math.hypot(q.x-old.x,q.y-old.y)>.40)return pose;
-  const span=Math.max(.025,state.at-state.previous.at),f=clamp((t-state.at)/span+1-1,0,1);
+  const span=Math.max(.025,state.at-state.previous.at),f=clamp((t-state.at)/span,0,1);
   const v={...pose,x:old.x+(q.x-old.x)*f,y:old.y+(q.y-old.y)*f,a:old.a+ang(q.a-old.a)*f};
   if(state.bodies.some(b=>pedestrianClearance(v,b)<.32)||playerBodies(g).some(b=>pedestrianClearance(v,b)<.32))return pose;
   return v;
@@ -3634,7 +3634,7 @@ function worldEngine(options={}){
  }
  function fallenMachinePose(v,elapsed){
   if(!v?.machine)return null;const m=v.machine,t=clamp(elapsed/.85,0,1),ease=t*t*(3-2*t);
-  return {n:{...m,crashed:true,riderDetached:true,fallRoll:m.side*ease*1.43,v:0},p:{x:m.x,y:m.y,a:ang(m.fromA+ang(m.a-m.fromA)*ease)}};
+  return {n:{...m,crashed:true,riderDetached:true,fallRoll:ease===0?0:m.side*ease*1.43,v:0},p:{x:m.x,y:m.y,a:ang(m.fromA+ang(m.a-m.fromA)*ease)}};
  }
  function medicalCasualty(g){
   const v=g.accident?.victim;
