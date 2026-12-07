@@ -3056,3 +3056,27 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.equal(E.legacyPreparationLessons.length,25);
  console.log("PASS upgraded road, practice, preparation, aid and category-specific mission banks with feedback");
 }
+
+
+// Keep the real human geometry in the release gate, including distant/mobile
+// silhouettes and riders. Do not allow a flat icon fallback or animated NaN.
+{
+ const profileStart=html.indexOf(" function citizenHash("),profileEnd=html.indexOf(" function uniqueCitizens(",profileStart);
+ const meshStart=html.indexOf(" function citizenMesh("),meshEnd=html.indexOf(" function estateBenchMesh(",meshStart);
+ assert.ok(profileStart>=0&&profileEnd>profileStart&&meshStart>profileEnd&&meshEnd>meshStart);
+ const {citizenProfile,citizenMesh}=new Function("E",html.slice(profileStart,profileEnd)+html.slice(meshStart,meshEnd)+";return {citizenProfile,citizenMesh};")(E);
+ const roles=[{role:"adult"},{role:"teen"},{role:"elder"},{role:"child",child:true},{role:"mother"},{role:"drunk",seated:true},{role:"service",work:"shovel",reflective:true},{role:"service",work:"sign"},{riding:"cycle",seat:[0,0,.9],bar:[.5,0,1.1],v:4,pedal:1},{riding:"motorbike",seat:[0,0,.75],bar:[.5,0,1.0],v:6}];
+ let cases=0;
+ for(const [id,role] of roles.entries())for(const scale of [2,5,10,24])for(const time of [0,.21,1.2]){
+  const p={id:"mesh-regression-"+id,x:2,y:5,a:.3,walking:true,v:1.1,walkDistance:time*1.1,...role},faces=[];
+  citizenMesh(p,time,scale,(x,y,z)=>x+y+z,(points,color)=>faces.push({points,color}),(color)=>color,.65);
+  assert.ok(faces.length>70,"human must retain a volumetric silhouette");
+  assert.ok(faces.every(f=>f.points.length>=3&&f.points.every(q=>q.every(Number.isFinite))&&typeof f.color==="string"));
+  if(!role.riding&&!role.seated&&!role.work){const height=Math.max(...faces.flatMap(f=>f.points.map(q=>q[2]))),expected=citizenProfile(p).height;
+   assert.ok(height>expected*.90&&height<expected*1.13,"physical person height "+id);
+  }
+  cases++;
+ }
+ assert.equal(cases,120);
+ console.log("PASS: 120 shared civilian/rider mesh poses at four camera distances; physical heights and finite articulated geometry.");
+}
