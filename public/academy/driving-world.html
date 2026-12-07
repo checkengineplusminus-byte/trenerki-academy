@@ -1526,13 +1526,14 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      for(let q=0;q<count;q++){const lo=u0+(u1-u0)*q/count,hi=u0+(u1-u0)*(q+1)/count;
       face([a(lo,0),a(hi,0),a(hi,1),a(lo,1)],tone("#293941",1),.035);
       face([a(lo,.08),a(hi,.08),a(hi,.91),a(lo,.91)],tone("#42606d",.96),.055);
-      if(hi>l*.45)windowPeople((u,v)=>a(lo+(hi-lo)*u,.12+.76*v),side,0,1,true,.065);
-      if(details)face([a(lo,.74),a(hi,.74),a(hi,.90),a(lo,.90)],tone("#8fa7af",.83),.075);
+      const seat=l*(bus?.72:Math.min(.53,slopeStart-.02));if(lo<=seat&&hi>=seat)windowPeople((u,v)=>a(lo+(hi-lo)*u,.12+.76*v),side,0,1,true,.065);
+      if(details)face([a(lo,.83),a(hi,.85),a(hi,.90),a(lo,.90)],tone("#8fa7af",.83),.060);
      }
     };
     for(const side of [-1,1]){
      if(windows){const count=bus?Math.max(4,Math.round(L/1.35)):3,start=-l*.87,end=l*(bus?.87:slopeStart+.06),step=(end-start)/count;for(let k=0;k<count;k++)pane(start+k*step+.04,start+(k+1)*step-.07,side,bus?.49:.50,bus?.81:.79);}
      else pane(l*.20,l*(slopeStart+.06),side,.50,.79);
+     const su=l*.82,sz=H*.31;face([sideAt(su-.075,sz-.03,side),sideAt(su+.075,sz-.03,side),sideAt(su+.075,sz+.03,side),sideAt(su-.075,sz+.03,side)],indicatorColour(side),.09);
      if(details){
       const seam=(u,z)=>sideAt(u,z,side);
       const doors=bus?[l*.66,-l*.08]:m.style==="minivan"?[-l*.15,l*.36]:[-l*.28,l*.35];
@@ -1550,6 +1551,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      const a=l*(slopeStart+.018),b=l*(slopeEnd-.02),panel=(u,v)=>[u,v*w*widthAt(u)*.78,roofZ(u)+.022];
      face([panel(a,-1),panel(b,-1),panel(b,1),panel(a,1)],tone("#28383e",1),.045);
      face([panel(a+.018,-.94),panel(b-.012,-.94),panel(b-.012,.94),panel(a+.018,.94)],tone("#496775",1),.065);
+     windowPeople((u,v)=>panel(b-(b-a)*(.12+.76*v),-.85+1.70*u),0,0,1,true,.073);
      stroke([panel(a+.025,-.90),panel(a+.025,.90)],tone("#9eafb4",.9),.028);
     }
     for(const end of [-1,1]){
@@ -1725,6 +1727,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    if(details&&!heavy){for(const side of [-1,1]){const z=H*(van?.45:.48),vv=side*w*.985;for(const u of van?[-l*.5,l*.35]:[-l*.18,l*.36]){stroke([[u,vv,.25],[u,vv,z]],dark,.022);stroke([[u-.16,vv,z-.09],[u+.02,vv,z-.09]],"#b6bec1",.045);}stroke([[-l*.76,vv,z],[l*.74,vv,z]],shade(col||m.color,ambient*.8),.022);}}
    const zLight=H*(heavy?.29:van?.37:.42),zBump=H*.20,round=heritage&&["micro","rounded","fastback","sedan","coach","truck","utility"].includes(m.style);
+   if(heavy||pickup)for(const side of [-1,1]){const su=l*.78,sy=side*(w+.017),sz=H*.30;face([[su-.08,sy,sz-.035],[su+.08,sy,sz-.035],[su+.08,sy,sz+.035],[su-.08,sy,sz+.035]],indicatorColour(side),.085);}
    const frontPanel=(end,v0,v1,z0,z1,color)=>face([[end*l*1.009,v0,z0],[end*l*1.009,v1,z0],[end*l*1.009,v1,z1],[end*l*1.009,v0,z1]],color);
    if(passenger){
     const bumper=heritage?"#a8b0b1":shade(col||m.color,ambient*.77);
