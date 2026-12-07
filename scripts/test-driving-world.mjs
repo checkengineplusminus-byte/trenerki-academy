@@ -1062,14 +1062,14 @@ console.log("PASS: authored road graph, opposite lanes, free steering, category 
 
 const posted=[],messageHandlers={},documentHandlers={},elements=new Map(),controls=[];
 const canvasStats={fills:0,images:0,textures:[],labels:[]};
-const canvasContext=new Proxy({createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)};},putImageData(img){canvasStats.textures.push(img);},drawImage(){canvasStats.images++;},fill(){canvasStats.fills++;},fillText(t){canvasStats.labels.push(String(t));}},{get(o,k){return o[k]??(()=>{})},set(o,k,v){o[k]=v;return true}});
+const canvasContext=new Proxy({measureText(text){return {width:String(text).length*8};},createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)};},putImageData(img){canvasStats.textures.push(img);},drawImage(){canvasStats.images++;},fill(){canvasStats.fills++;},fillText(t){canvasStats.labels.push(String(t));}},{get(o,k){return o[k]??(()=>{})},set(o,k,v){o[k]=v;return true}});
 function element(id){return {id,value:"",textContent:"",innerHTML:"",hidden:false,disabled:false,style:{},dataset:{},classList:{toggle(){},add(){},remove(){}},children:[],append(...c){this.children.push(...c);},replaceChildren(...c){this.children=c;},setAttribute(){},handlers:{},addEventListener(type,fn){this.handlers[type]=fn;},setPointerCapture(){},blur(){},getContext(){return canvasContext},getBoundingClientRect(){return {width:390,height:510}}};}
 const doc={getElementById(id){if(!elements.has(id))elements.set(id,element(id));return elements.get(id)},createElement(){return element("")},addEventListener(type,fn){documentHandlers[type]=fn;},querySelectorAll(){return controls}};
 for(const k of ["gas","left","right","brake","reverse","handbrake"]){const b=element(k);b.dataset.key=k;controls.push(b);}for(const d of [-1,1]){const b=element("sig"+d);b.dataset.signal=String(d);controls.push(b);}
 const parent={postMessage(m,origin){posted.push(m)}},win={parent,PointerEvent:function(){},addEventListener(type,fn){messageHandlers[type]=fn}};
 let nextFrame;const loc={origin:"https://trenerki.com"},nav={share:async()=>{}};
 // Expose projection only inside this test's synthetic browser, not in production.
-const testedScript=script.replace('mapProjection=m;', 'mapProjection=m;window.testMapProjection=m;');
+const testedScript=script.replace('mapProjection=m;', 'mapProjection=m;window.testMapProjection=m;').replace('canvas.dataset.camera="3d";', 'window.testChaseCamera=camera;window.testChasePose=pose;canvas.dataset.camera="3d";');
 assert.notEqual(testedScript,script);
 const startGame=new Function("worldEngine","document","window","location","navigator","localStorage","matchMedia","ResizeObserver","devicePixelRatio","requestAnimationFrame","setInterval","clearInterval",testedScript);
 const realWeatherAt=E.weatherAt;E.weatherAt=()=>realWeatherAt(new Date(2026,11,7,12));
@@ -1112,16 +1112,21 @@ pointer(gas,"pointerup",71);E.step=originalStep;
 assert.ok(!html.includes('id="view"')&&!html.includes('$("view")'));assert.ok(doc.getElementById("gas-mode").textContent.length>0);
 // The toolbar, camera projection and saved preference must agree at each new level.
 {
- const original=E.cameraView,scales=[];
- E.cameraView=(...args)=>{if(args[5]!==3)scales.push(args[5]);return original(...args);};
- const button=doc.getElementById("zoom");
- for(const [level,scale] of [[3,7.5],[4,13.5],[5,24],[1,2.4],[2,4.5]]){
+ const button=doc.getElementById("zoom"),map=doc.getElementById("map"),scales=[];
+ for(const level of [3,4,5,1,2]){
   button.onclick();nextFrame(1200);
-  assert.equal(scales.at(-1),scale);
+  const camera=win.testChaseCamera,pose=win.testChasePose;
+  assert.ok(camera&&pose&&camera.eye.z>0&&camera.viewDepth(pose.x,pose.y)>camera.near,"actual chase camera stays in perspective");
+  assert.equal(map.dataset.camera,"3d");assert.equal(map.dataset.zoom,String(level-1));
+  const base=camera.project(pose.x,pose.y,0),head=camera.project(pose.x,pose.y,1.7);
+  assert.ok(head[1]<base[1],"vertical body projects above road");
+  const ahead=camera.project(pose.x+30*Math.cos(pose.a),pose.y+30*Math.sin(pose.a),0);
+  assert.ok(ahead[1]<base[1],"road recedes toward horizon");
+  scales.push(camera.scaleAt(pose.x,pose.y));
   assert.equal(button.textContent,"Zoom "+level+"/5");
   assert.equal(posted.filter(m=>m.type==="trenerki-driving-save").at(-1).snapshot.zoom,level-1);
  }
- E.cameraView=original;
+ assert.ok(scales[0]<scales[1]&&scales[1]<scales[2]&&scales[3]<scales[4]&&scales[4]<scales[0],"all five actual perspective zooms are ordered");
 }
 // Overview can open/zoom/close without resetting the journey. Physical controls remain usable.
 doc.getElementById("map-toggle").onclick();assert.equal(doc.getElementById("overview").hidden,false);
