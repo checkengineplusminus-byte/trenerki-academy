@@ -237,7 +237,8 @@ function wheelRoll(env,S,player,actor){
 }
 function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
  try{
-  const key=m.id+":low";if(!cpuModels.has(key))cpuModels.set(key,Mesh.models[m.id].build("low"));
+  const extent=Math.max(q.w,q.h),detail=!env.mirror&&(player||env.preview)&&extent>=120?"high":"low",key=m.id+":"+detail;
+  if(!cpuModels.has(key))cpuModels.set(key,Mesh.models[m.id].build(detail));
   const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1.35,(env.mirror?112:320)/Math.max(q.w,q.h));
   const w=Math.max(2,Math.round(q.w*ratio)),h=Math.max(2,Math.round(q.h*ratio));
   if(!cpuCanvas){cpuCanvas=document.createElement("canvas");cpuCanvas.width=320;cpuCanvas.height=320;cpuCtx=cpuCanvas.getContext("2d",{alpha:true});}
@@ -256,7 +257,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   function cut(poly,plane){
    const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=plane(a),db=plane(b);if(da>=0)out.push(a);if((da>=0)!==(db>=0)){const k=da/(da-db);out.push(a.map((v,i)=>v+(b[i]-v)*k));}}return out;
   }
-  function raster(a,b,c,co,alpha){
+  function raster(a,b,c,co,alpha,paintColor){
    if(![a,b,c].every(p=>p[3]>=near*(1-1e-6)&&p.every(Number.isFinite)))return;
    const p=[a,b,c].map(v=>[(v[0]/v[3]+1)*w*.5,(1-v[1]/v[3])*h*.5,v[2]/v[3]]);
    const [u,v,t]=p,area=(v[0]-u[0])*(t[1]-u[1])-(v[1]-u[1])*(t[0]-u[0]);if(Math.abs(area)<.015)return;
@@ -265,11 +266,20 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
     const X=x+.5-u[0],Y=y+.5-u[1],bary1=(X*(t[1]-u[1])-Y*(t[0]-u[0]))/area,bary2=((v[0]-u[0])*Y-(v[1]-u[1])*X)/area;
     if(bary1<-.0001||bary2<-.0001||bary1+bary2>1.0001)continue;
     const z=u[2]+bary1*(v[2]-u[2])+bary2*(t[2]-u[2]),idx=y*w+x;if(z>zbuf[idx]+1e-5)continue;
-    const i=idx*4;if(alpha<1&&px[i+3]){for(let k=0;k<3;k++)px[i+k]=co[k]*alpha+px[i+k]*(1-alpha);px[i+3]=255;}else{px[i]=co[0];px[i+1]=co[1];px[i+2]=co[2];px[i+3]=255;}
+    const i=idx*4;if(paintColor){const b0=1-bary1-bary2,wa=b0/a[3],wb=bary1/b[3],wc=bary2/c[3],sum=wa+wb+wc,k=(wa*a[4]+wb*b[4]+wc*c[4])/sum,shine=(wa*a[5]+wb*b[5]+wc*c[5])/sum;px[i]=Math.round(clamp(paintColor[0]*k+shine,0,1)*255);px[i+1]=Math.round(clamp(paintColor[1]*k+shine*.985,0,1)*255);px[i+2]=Math.round(clamp(paintColor[2]*k+shine*.95,0,1)*255);px[i+3]=255;}else if(alpha<1&&px[i+3]){for(let k=0;k<3;k++)px[i+k]=co[k]*alpha+px[i+k]*(1-alpha);px[i+3]=255;}else{px[i]=co[0];px[i+1]=co[1];px[i+2]=co[2];px[i+3]=255;}
     if(alpha===1)zbuf[idx]=z;
    }
   }
-  function drawTriangle(v,co,alpha){let p=v;if(p.some(v=>v[3]<=near||v[2]<-v[3])){p=cut(p,v=>v[3]-near);p=cut(p,v=>v[2]+v[3]);}for(let i=1;i<p.length-1;i++)raster(p[0],p[i],p[i+1],co,alpha);}
+  function drawTriangle(v,co,alpha,paintColor){let p=v;if(p.some(v=>v[3]<=near||v[2]<-v[3])){p=cut(p,v=>v[3]-near);p=cut(p,v=>v[2]+v[3]);}for(let i=1;i<p.length-1;i++)raster(p[0],p[i],p[i+1],co,alpha,paintColor);}
+  // Interpolate the authored smooth normals in the software path. The
+  // previous flat triangle lighting made an otherwise curved car faceted.
+  const eye=env.camera.eye||{},ca=Math.cos(a),sa=Math.sin(a),vx=(eye.x??(x-12*Math.cos(env.yaw||0)))-x,vy=(eye.y??(y-12*Math.sin(env.yaw||0)))-y,eyeLocal=[vx*ca+vy*sa,-vx*sa+vy*ca,eye.z||6];
+  function paintLighting(n,p){
+   const len=Math.hypot(...n)||1,nx=n[0]/len,ny=n[1]/len,nz=n[2]/len,dx=eyeLocal[0]-p[0],dy=eyeLocal[1]-p[1],dz=eyeLocal[2]-p[2],vl=Math.hypot(dx,dy,dz)||1;
+   const lx=.563,ly=-.402,lz=.724,diff=Math.max(0,nx*lx+ny*ly+nz*lz),soft=Math.max(0,-.61*nx+.42*ny+.61*nz);
+   const hx=lx+dx/vl,hy=ly+dy/vl,hz=lz+dz/vl,hl=Math.hypot(hx,hy,hz)||1,spec=Math.pow(Math.max(0,(nx*hx+ny*hy+nz*hz)/hl),34),ao=.76+.24*clamp((p[2]-.12)/.50,0,1);
+   return [(.38+.26*Math.max(0,nz)+.34*diff+.14*soft)*(.55+.45*amb)*ao,spec*.22*(.45+.55*amb)];
+  }
   for(const part of parts){
    const V=part.vertices,angle=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?lim.innerAngle:lim.outerAngle):0,spin=part.wheel?roll:0,C=Math.cos(angle),D=Math.sin(angle),cr=Math.cos(spin),sr=Math.sin(spin);
    const transform=(x,y,z)=>{const X=x*cr+z*sr,Z=z*cr-x*sr;return [X*C-y*D,X*D+y*C,Z];};
@@ -282,9 +292,10 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
     if(mat===6&&lightOn&&V[i]>0)co=co.map((v,i)=>Math.max(v,[240,227,195][i]));
     if(mat===8&&env.indicators?.[(V[i+1]+V[i+8]+V[i+15])<0?0:1])co=[255,172,35];
     if(mat===14||mat>=17)co=c.map((v,k)=>Math.max(co[k],Math.round(v*(.68+.13*amb)*255)));
-    const pts=[];for(let j=0;j<3;j++){const k=i+j*7,p=transform(V[k],V[k+1],V[k+2]);for(let n=0;n<3;n++)p[n]=(p[n]+part.center[n])*scale[n];if(damage?.severity&&p[0]>L*.275){const dent=(p[0]-L*.275)/(L*.225)*damage.severity;p[0]-=dent*.25;if(p[2]>.4)p[2]-=dent*.12;}pts.push(clipCoord(...p));}
+    const pts=[];for(let j=0;j<3;j++){const k=i+j*7,p=transform(V[k],V[k+1],V[k+2]);for(let n=0;n<3;n++)p[n]=(p[n]+part.center[n])*scale[n];if(damage?.severity&&p[0]>L*.275){const dent=(p[0]-L*.275)/(L*.225)*damage.severity;p[0]-=dent*.25;if(p[2]>.4)p[2]-=dent*.12;}const q=clipCoord(...p);
+     if(mat===0){const n=transform(V[k+3],V[k+4],V[k+5]).map((v,j)=>v/scale[j]);q.push(...paintLighting(n,p));}pts.push(q);}
     if(mat===4&&model.transparentGlass){glass.push({pts,co,d:pts.reduce((n,v)=>n+v[2]/Math.max(near,v[3]),0)/3});continue;}
-    drawTriangle(pts,co,1);
+    drawTriangle(pts,co,1,mat===0?c:null);
    }
   }
   glass.sort((a,b)=>b.d-a.d);for(const f of glass)drawTriangle(f.pts,f.co,.32);
