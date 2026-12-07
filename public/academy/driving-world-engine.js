@@ -3483,9 +3483,13 @@ function worldEngine(options={}){
   let p=prior||raw;
   const clear=q=>near.every(b=>pedestrianClearance(q,b)>=margin-.001);
   for(let i=0;i<3;i++)for(const b of near)if(pedestrianClearance(p,b)<margin)p=pedestrianOutside(p,b,margin+.035);
-  const goalDist=Math.hypot(raw.x-p.x,raw.y-p.y),moving=raw.walking!==false,heading=Number.isFinite(raw.a)?raw.a:Math.atan2(raw.y-p.y,raw.x-p.x),speed=Math.max(.70,Math.min(2.15,raw.v||1.15)),step=Math.max(.001,dt)*speed;
+  if(!clear(p)){
+   if(prior&&clear(prior))p=prior;
+   else{let safe=null;for(let radius=.15;radius<=3&&!safe;radius+=.15)for(let i=0;i<24;i++){const a=i*Math.PI/12,q={...p,x:p.x+radius*Math.cos(a),y:p.y+radius*Math.sin(a)};if(clear(q)){safe=q;break;}}if(safe)p=safe;}
+  }
+  const goalDist=Math.hypot(raw.x-p.x,raw.y-p.y),moving=raw.walking!==false&&!raw.seated,heading=Number.isFinite(raw.a)?raw.a:Math.atan2(raw.y-p.y,raw.x-p.x),speed=Math.max(.70,Math.min(2.15,raw.v||1.15)),step=Math.max(.001,dt)*speed;
   const goal=goalDist>.035?Math.atan2(raw.y-p.y,raw.x-p.x):heading;
-  const crossing=!!(raw.crossing||raw.entering||prior?.crossing||prior?.entering);
+  const crossing=!!(raw.crossing||raw.entering||prior?.crossing||prior?.entering);if(!near.length&&!prior?.adjusted)return {...raw,adjusted:false,gesture:null};
   const toward={x:p.x+Math.cos(heading)*1.35,y:p.y+Math.sin(heading)*1.35};
   const blocker=near.filter(b=>pedestrianClearance(p,b)<2.3&&pedestrianClearance(toward,b)<.65).sort((a,b)=>pedestrianClearance(p,a)-pedestrianClearance(p,b))[0];
   const gesture=crossing&&blocker&&pedestrianClearance(p,blocker)<1.7;
@@ -3509,7 +3513,9 @@ function worldEngine(options={}){
  }
  function pedestrianPose(g,p){
   const state=pedestrianTrafficState.get(g),q=state?.people.get(p.id);
-  return q?.adjusted?{...p,x:q.x,y:q.y,a:q.a,v:q.v,walking:q.walking,walkDistance:q.walkDistance,gesture:q.gesture,lookA:q.lookA}:p;
+  const pose=q?.adjusted?{...p,x:q.x,y:q.y,a:q.a,v:q.v,walking:q.walking,walkDistance:q.walkDistance,gesture:q.gesture,lookA:q.lookA}:p;
+  const protest=g.pedestrianProtest;if(protest?.id===p.id&&protest.until>(g.worldT??g.t??0))return {...pose,gesture:"protest",lookA:Math.atan2(protest.y-pose.y,protest.x-pose.x)};
+  return pose;
  }
  function pedestrianTrafficTick(g,dt){
   const now=g.worldT??g.t??0,old=pedestrianTrafficState.get(g);
@@ -3522,7 +3528,7 @@ function worldEngine(options={}){
    else bodies.push({...p,a,length:actorLength(n),width:actorWidth(n),v:n.v||0});
   }
   for(const n of parkedNear(g.x,g.y,radius+14,g))bodies.push({...n,v:0,length:actorLength(n),width:actorWidth(n)});
-  const people=new Map(),raw=[...walkersNear(g,radius,true),...crossingPeopleNear(g,radius,true),...schoolChildrenNear(g,g.x,g.y,radius),...neighborhoodPlayNear(g,radius).children];
+  const people=new Map(),raw=[...walkersNear(g,radius,true),...nearby(g,radius).filter(c=>!casualtyUnavailable(g,c.id)).map(c=>ped(c,now)),...schoolChildrenNear(g,g.x,g.y,radius),...neighborhoodPlayNear(g,radius).children];
   for(const p of raw){if(p.id==null||people.has(p.id)||casualtyUnavailable(g,p.id))continue;
    // A walking body must not advance through any solid vehicle. Unaffected
    // pedestrians keep their continuous authored route without extra work.
@@ -6707,7 +6713,7 @@ function worldEngine(options={}){
     // Priority is assessed against the actual committed left turn, not a transient projection.
     if(withTraffic&&maneuver.kind==="left"&&opposingTurnConflict(roads[maneuver.fromRoad],maneuver.fromDir,maneuver.fromD,Math.abs(g.v),localActors(g),"player",q,g.worldT))fault(g,25,"Nieustąpienie pojazdowi z przeciwka przy skręcie w lewo (art. 25 ust. 1 PoRD)","Przed skrętem w lewo przepuść nadjeżdżający pojazd.");
    }
-   for(const c of nearby(g,30)){if(c.r!==r||casualtyUnavailable(g,c.id))continue;const p=ped(c,g.worldT);if((p.crossing||p.entering)&&Math.hypot(g.x-c.x,g.y-c.y)<5&&Math.abs(g.v)>.3&&g.pedFlag!==c.id){fault(g,40,"Nieustąpienie pieszemu","Zwolnij przed przejściem i pozwól pieszemu przejść.");g.pedFlag=c.id;}if(Math.hypot(g.x-c.x,g.y-c.y)>12&&g.pedFlag===c.id)g.pedFlag=null;}
+   for(const c of nearby(g,30)){if(c.r!==r||casualtyUnavailable(g,c.id))continue;const p=ped(c,g.worldT);if((p.crossing||p.entering)&&Math.hypot(g.x-c.x,g.y-c.y)<5&&Math.abs(g.v)>.3&&g.pedFlag!==c.id){fault(g,40,"Nieustąpienie pieszemu","Zwolnij przed przejściem i pozwól pieszemu przejść.");g.pedFlag=c.id;g.pedestrianProtest={id:p.id,x:g.x,y:g.y,until:g.worldT+2.4};}if(Math.hypot(g.x-c.x,g.y-c.y)>12&&g.pedFlag===c.id)g.pedFlag=null;}
   }
   if(withTraffic&&(g.exitQueueState||old&&old.r.len-(old.dir===1?old.u:old.r.len-old.u)<33))playerQueueAssess(g,old,cur,localActors(g),dt);
   surfaceTick(g,{x:ox,y:oy,a:oa,trailerState:oldTrailer},dt,cur);
