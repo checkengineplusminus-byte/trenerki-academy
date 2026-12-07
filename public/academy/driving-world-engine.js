@@ -2474,6 +2474,13 @@ function worldEngine(options={}){
  function pedestrianIdentity(id){let h=2166136261;for(const ch of String(id)){h=Math.imul(h^ch.charCodeAt(0),16777619);}return h>>>0;}
  function civilianWalkSpeed(id,base){const h=pedestrianIdentity(id)%100;return h<18?.76+(h%4)*.055:h<25?1.12+(h%3)*.1:base;}
  function roadsideStream(r,f,dir,t,kind,phase=0){
+  if(kind==="pedestrian"){
+   const speed=1.15+(r.id%3)*.1,start=f.start+.25,end=f.end-.25,length=end-start;if(length<.3)return null;
+   const age=mod((t+phase)*speed+r.id*13+(dir<0?length*.53:0),length+12*speed);
+   if(age>length)return null;
+   const along=dir===1?start+age:end-age,p=lane(r,1,along,-dir*roadsideProfile(r).walkOffset);
+   return {...p,id:"pedestrian-"+r.id+"-"+dir,road:r.id,d:along,dir,kind:"pedestrian",a:direct(r,dir).a,v:speed,walkDistance:(t+phase)*speed,walking:true,crossing:false,entering:false,turning:false};
+  }
   const group=urbanStreamParents.get(r.id),pieces=group?group.pieces.map(p=>p.r):[r],root=group?.old.id??r.id;
   const cityWalk=kind==="sidewalk",key=[root,group?"street":f.start,group?"":f.end,kind,cityWalk?dir:0].join(":");
   const speed=cityWalk?civilianWalkSpeed(kind+"-"+root+"-"+dir,1.15+(root%3)*.1):1.15+(root%3)*.1;
@@ -3592,6 +3599,7 @@ function worldEngine(options={}){
 
  // World-space, ground-level pedestrian occupancy shared by the physics and both cameras.
  // No actor, recovery platform or solid building is treated as walkable ground.
+ const pedestrianStaticBodies=new WeakMap();
  function pedestrianSceneBodies(g,x=g.x,y=g.y,radius=100,visualActors=null,playerPose=g){
   const out=[],ids=new Set();
   const add=(b,id=null)=>{
@@ -3618,7 +3626,7 @@ function worldEngine(options={}){
   for(const b of around(homeBuildingCells,x,y,radius+12)){
    if(![b.x,b.y,b.w,b.h,b.height].every(Number.isFinite)||b.height<.45)continue;
    if(b.settlementDetail&&["bench","picnic","sandbox","clothes"].includes(b.type))continue;
-   add({x:b.x+b.w/2,y:b.y+b.h/2,a:0,length:b.w,width:b.h,height:b.height,v:0,occluderKind:b.settlementDetail?"fixture":"building"});
+   let body=pedestrianStaticBodies.get(b);if(!body){body={x:b.x+b.w/2,y:b.y+b.h/2,a:0,length:b.w,width:b.h,height:b.height,v:0,occluderKind:b.settlementDetail?"fixture":"building"};pedestrianStaticBodies.set(b,body);}add(body);
   }
   return out;
  }
@@ -3633,8 +3641,11 @@ function worldEngine(options={}){
   const originallyOnRoad=onRoad(p);
   const safe=q=>clear(q)&&!["water","boundary"].includes(landAt(q.x,q.y))&&(originallyOnRoad||!onRoad(q));
   const base=Number.isFinite(p.a)?p.a:0;
-  for(let d=.15;d<=3.151;d+=.15)for(let i=0;i<32;i++){
-   const a=base+i*Math.PI/16,q={...p,x:p.x+d*Math.cos(a),y:p.y+d*Math.sin(a)};
+  let candidate=p;
+  for(let j=0;j<3;j++)for(const b of near)if(pedestrianClearance(candidate,b)<margin)candidate=pedestrianOutside(candidate,b,margin+.04);
+  if(Math.hypot(candidate.x-p.x,candidate.y-p.y)<=3.15&&safe(candidate))return {...candidate,walking:false,v:0,groundAdjusted:true};
+  for(const d of [.20,.40,.65,.95,1.35,1.8,2.4,3.15])for(let i=0;i<16;i++){
+   const a=base+i*Math.PI/8,q={...p,x:p.x+d*Math.cos(a),y:p.y+d*Math.sin(a)};
    if(safe(q))return {...q,walking:false,v:0,groundAdjusted:true};
   }
   return null;

@@ -1,0 +1,30 @@
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const read=name=>fs.readFileSync(new URL('../public/academy/'+name,import.meta.url),'utf8');
+const html=read('driving-world.html'),E=new Function(read('driving-world-engine.js')+'\nreturn worldEngine({population:false});')(),root={};
+new Function('globalThis',read('driving-authored-mesh.js'))(root);
+let low=0,traffic=0,models=0,ruralCases=0;
+for(const [id,entry] of Object.entries(root.DrivingAuthoredMesh.models)){
+ const old=entry.build('low'),light=entry.build('traffic'),tri=m=>m.parts.reduce((n,p)=>n+p.vertices.length/21,0);
+ assert.ok(light.parts.every(p=>p.vertices.every(Number.isFinite)),id);
+ assert.ok(tri(light)<=tri(old)&&tri(light)>0,id);
+ assert.equal(light.parts.filter(p=>p.wheel).length,old.parts.filter(p=>p.wheel).length,id+' wheel count');
+ low+=tri(old);traffic+=tri(light);models++;
+}
+assert.ok(traffic<low*.75);
+for(const r of E.roads.filter(r=>E.roadsideProfile(r)?.village)){
+ const f=E.roadsideProfile(r);
+ for(const t of [0,9,18,27,36,45,54,63,72,81]){
+  const g={...E.lane(r,1,(f.start+f.end)/2,0),worldT:t};
+  for(const p of E.walkersNear(g,150,true).filter(p=>p.road===r.id&&p.onShoulder)){
+   const q=E.projection(r,p.x,p.y);assert.ok(q.side*p.dir<0&&Math.abs(q.side)>r.width/2&&!p.crossing,'walker on road '+r.id);ruralCases++;
+  }
+ }
+}
+assert.ok(ruralCases>100);
+assert.ok(html.includes('displayCtx.drawImage(frameCanvas,0,0,canvas.width,canvas.height)'),'atomic completed frame');
+assert.ok(html.includes('mapTouchSource==="native"'),'actual active input source');
+assert.ok(html.includes('g.worldT*1000:Date.now()'),'one world clock');
+assert.ok(html.includes('visibleBuilding(b)'),'bounds-based building visibility');
+console.log(JSON.stringify({models,lowTriangles:low,trafficTriangles:traffic,reduction:1-traffic/low,ruralCases}));

@@ -237,9 +237,9 @@ function wheelRoll(env,S,player,actor){
 }
 function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
  try{
-  const extent=Math.max(q.w,q.h),detail=!env.mirror&&(player||env.preview)&&extent>=120?"high":"low",key=m.id+":"+detail;
+  const extent=Math.max(q.w,q.h),detail=env.preview&&extent>=120?"high":!env.mirror&&(player||extent>125)?"low":"traffic",key=m.id+":"+detail;
   if(!cpuModels.has(key))cpuModels.set(key,Mesh.models[m.id].build(detail));
-  const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1.35,(env.mirror?112:320)/Math.max(q.w,q.h));
+  const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1.35,(env.mirror?96:env.preview||player?320:extent>120?224:144)/Math.max(q.w,q.h));
   const w=Math.max(2,Math.round(q.w*ratio)),h=Math.max(2,Math.round(q.h*ratio));
   if(!cpuCanvas){cpuCanvas=document.createElement("canvas");cpuCanvas.width=320;cpuCanvas.height=320;cpuCtx=cpuCanvas.getContext("2d",{alpha:true});}
   if(!cpuCtx||typeof cpuCtx.createImageData!=="function")return false;
@@ -317,7 +317,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   // WebGL drawing buffer for every actor forces expensive reallocations.
   const bottom=canvas.height-height;
   gl.viewport(0,bottom,width,height);gl.scissor(0,bottom,width,height);gl.depthMask(true);gl.disable(gl.BLEND);gl.colorMask(true,true,true,true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
-  const {model,parts}=get(m.id,!env.mirror&&(close||extent>150)?"high":"low"),S=model.spec;
+  const {model,parts}=get(m.id,!env.mirror&&(close||extent>150)?"high":extent>95&&!env.mirror?"low":"traffic"),S=model.spec;
   const id=actor?.id??(player?"player":m.id),person=occupantHash(id),skin=["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4],hair=["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4],coat=["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5];
   const colors=Mesh.materials.flatMap(([key,hex])=>rgb(key==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex)).concat(...[skin,hair,coat,"#ded9d1",["#494235","#324c59","#575d43","#292a29"][(person>>>10)%4],"#986359",["#a97c60","#94674e","#b18b71","#805c45"][person%4]].map(rgb));
   gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],colors);gl.uniform1fv(uniform["uGloss[0]"],Mesh.materials.map(v=>v[2]).concat([.12,.06,.08,.15,.20,.08,.08]));

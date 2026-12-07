@@ -14,7 +14,7 @@ function profileSample(points,x,k){
  const y=(2*t*t*t-3*t*t+1)*a[k]+(t*t*t-2*t*t+t)*h*slope(i-1)+(-2*t*t*t+3*t*t)*b[k]+(t*t*t-t*t)*h*slope(i);
  return clamp(y,Math.min(a[k],b[k]),Math.max(a[k],b[k]));
 }
-function densify(xs,points,detail){const step=detail==="high"?.050:.110;for(let i=1;i<points.length;i++){const a=points[i-1][0],b=points[i][0],n=Math.ceil((b-a)/step);for(let j=1;j<n;j++)xs.add(mix(a,b,j/n));}}
+function densify(xs,points,detail){const step=detail==="high"?.050:detail==="traffic"?.24:.110;for(let i=1;i<points.length;i++){const a=points[i-1][0],b=points[i][0],n=Math.ceil((b-a)/step);for(let j=1;j<n;j++)xs.add(mix(a,b,j/n));}}
 // Continuous crowned glass and painted metal, with matching panel edges.
 function curvedPanel(a,b,c,d,normal,u,v,bow=.026,crown=0,maxH=Infinity){
  const p=lerp(lerp(a,b,u),lerp(d,c,u),v),span=Math.min(Math.hypot(...sub(b,a)),Math.hypot(...sub(c,d))),rise=Math.min(Math.hypot(...sub(d,a)),Math.hypot(...sub(c,b)));
@@ -22,13 +22,13 @@ function curvedPanel(a,b,c,d,normal,u,v,bow=.026,crown=0,maxH=Infinity){
 }
 function surfaceBand(B,p,u0,u1,v0,v1,m,normal,detail){
  if(u1-u0<1e-8||v1-v0<1e-8)return;
- const nu=Math.max(1,Math.ceil((u1-u0)*(detail==="high"?12:7))),nv=Math.max(1,Math.ceil((v1-v0)*(detail==="high"?8:5)));
+ const nu=Math.max(1,Math.ceil((u1-u0)*(detail==="high"?12:detail==="traffic"?3:7))),nv=Math.max(1,Math.ceil((v1-v0)*(detail==="high"?8:detail==="traffic"?2:5)));
  for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const a=mix(u0,u1,i/nu),b=mix(u0,u1,(i+1)/nu),c=mix(v0,v1,j/nv),d=mix(v0,v1,(j+1)/nv);B.quad(p(a,c),p(b,c),p(b,d),p(a,d),m,normal);}
 }
 function roofEdge(r,s,drop){return [r[3],s*r[4],r[5]-drop];}
 function roofCrown(r,t,H,rise){return [r[0],r[1]*t,Math.min(H,r[2]+rise*Math.sqrt(Math.max(0,1-t*t)))];}
 function crossBand(B,p,a,b,u,v,m,normal,detail){
- const N=Math.max(1,Math.ceil((v-u)*(detail==="high"?8:4)));
+ const N=Math.max(1,Math.ceil((v-u)*(detail==="high"?8:detail==="traffic"?2:4)));
  for(let i=0;i<N;i++){const q=mix(u,v,i/N),r=mix(u,v,(i+1)/N);B.quad(p(a,q),p(b,q),p(b,r),p(a,r),m,normal);}
 }
 function smoothPaint(data){
@@ -68,7 +68,7 @@ function cabinTrim(B,S,detail){
  B.box(hi-.035,hi,-outer,outer,.32,top-.045,M.interior);
  B.box(-.27,.36,-.07,.07,.32,.43,M.seal);
  if(!small){
-  const hub=[.38,-y,H-.47],r=.155,n=detail==="high"?28:16;
+  const hub=[.38,-y,H-.47],r=.155,n=detail==="high"?28:detail==="traffic"?12:16;
   const p=(t,d)=>[hub[0]-.32*(r+d)*Math.sin(t),hub[1]+(r+d)*Math.cos(t),hub[2]+.947*(r+d)*Math.sin(t)];
   for(let i=0;i<n;i++){const a=2*Math.PI*i/n,b=2*Math.PI*(i+1)/n;B.quad(p(a,-.012),p(a,.012),p(b,.012),p(b,-.012),M.seal,[-1,0,.32]);}
   for(const a of [0,Math.PI,Math.PI*1.5])B.strip(hub,p(a,-.012),.025,M.seal,[-1,0,.32]);
@@ -115,7 +115,7 @@ function build126p(detail="high"){
  const cabin=[[-1.13,.568,.904,-.865,.463,1.245],[-.96,.613,.925,-.81,.489,1.288],[-.75,.626,.929,-.70,.504,1.309],[-.32,.642,.925,-.32,.510,1.317],[.12,.639,.917,.12,.511,1.314],[.68,.605,.877,.365,.469,1.274]];
  const belt=(x,side)=>{let i=1;while(i<cabin.length-1&&x>cabin[i][0])i++;const a=cabin[i-1],b=cabin[i],q=clamp((x-a[0])/(b[0]-a[0]),0,1);return [x,side*mix(a[1],b[1],q),mix(a[2],b[2],q)];};
  const sill=.202,bottom=x=>{let z=sill;for(const a of [front,rear]){const d=Math.abs(x-a);if(d<arch)z=Math.max(z,R+Math.sqrt(Math.max(0,arch*arch-d*d)));}return Math.min(sample(x,2)-.075,z);};
- const xs=new Set([...shape.map(p=>p[0]),...cabin.map(p=>p[0])]),n=detail==="high"?28:16;
+ const xs=new Set([...shape.map(p=>p[0]),...cabin.map(p=>p[0])]),n=detail==="high"?28:detail==="traffic"?12:16;
  for(const a of [front,rear]){for(let j=0;j<=n;j++)xs.add(a+arch*Math.cos(Math.PI*j/n)*.9999);xs.add(a-arch-.002);xs.add(a+arch+.002);}
  densify(xs,shape,detail);
  const sorted=[...xs].filter(x=>x>=shape[0][0]&&x<=shape.at(-1)[0]).sort((a,b)=>a-b);
@@ -180,7 +180,7 @@ function build126p(detail="high"){
  B.box(-.03,.015,-.019,.019,.31,.59,M.chrome);B.box(-.05,.04,-.04,.04,.57,.62,M.seal);
  for(let i=0;i<cabin.length-1;i++)for(const side of [-1,1]){
   const a=roof(cabin[i],side),b=roof(cabin[i+1],side);
-  const crown=(r,t)=>roofCrown(r,t,S.height,roofRise),N=detail==="high"?12:7;
+  const crown=(r,t)=>roofCrown(r,t,S.height,roofRise),N=detail==="high"?12:detail==="traffic"?4:7;
   for(let j=0;j<N;j++){const t=j/N,u=(j+1)/N;B.quad(crown(a,u),crown(b,u),crown(b,t),crown(a,t),M.paint,[0,side*t*.20,1]);}
  }
  const vertical=(x,y0,y1,z0,z1,m,sign)=>B.quad([x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1],m,[sign,0,0]);
@@ -308,7 +308,7 @@ function build126p(detail="high"){
  cabinTrim(B,S,detail);
  const parts=[B.finish()];
  function wheel(side,axle,track,frontWheel){
-  const center=[axle,side*track/2,R],W=builder(frontWheel?"front-wheel":"rear-wheel",center,{side,front:frontWheel}),half=S.tireWidth/2,segments=detail==="high"?48:28;
+  const center=[axle,side*track/2,R],W=builder(frontWheel?"front-wheel":"rear-wheel",center,{side,front:frontWheel}),half=S.tireWidth/2,segments=detail==="high"?48:detail==="traffic"?16:28;
   const profile=[[-half*.72,.161],[-half*.94,.200],[-half,.232],[-half*.82,.253],[-half*.55,R],[half*.55,R],[half*.82,.253],[half,.232],[half*.94,.200],[half*.72,.161]],p=(r,y,t)=>[r*Math.cos(t),y,r*Math.sin(t)];
   for(let j=0;j<profile.length-1;j++)for(let i=0;i<segments;i++){const t=i*Math.PI*2/segments,u=(i+1)*Math.PI*2/segments,a=profile[j],b=profile[j+1],normal=unit([Math.cos((t+u)/2),j<4?-.5:j>5?.5:0,Math.sin((t+u)/2)]);W.quad(p(a[1],a[0],t),p(a[1],a[0],u),p(b[1],b[0],u),p(b[1],b[0],t),M.tire,normal);}
   if(detail==="high")for(let i=0;i<80;i++){const a=i*Math.PI/40,b=a+.013,p=(t,y)=>[R*Math.cos(t),y,R*Math.sin(t)];for(const k of [-.35,0,.35])W.quad(p(a,k*half-.004),p(b,k*half-.004),p(b+.014,k*half+.004),p(a+.014,k*half+.004),M.seal);}
@@ -327,7 +327,7 @@ function build126p(detail="high"){
 const spec125p=Object.freeze({"id":"125p","variant":"Polski Fiat 125p MR75 1500","length":4.226,"width":1.63,"height":1.44,"wheelbase":2.506,"frontOverhang":0.67,"rearOverhang":1.05,"frontTrack":1.298,"rearTrack":1.275,"curbMassKg":970,"payloadKg":400,"powerKw":55.2,"torqueNm":115,"displacementCm3":1481,"drive":"RWD","enginePosition":"front","gears":4,"topKmh":155,"zeroTo100Seconds":18,"turnCircleM":10.6,"fuelCapacityL":45,"consumptionL100km":8.5,"tireWidth":0.165,"tireRadius":0.2971,"doors":4,"seats":5,"estimated":["turnCircleM","payloadKg","consumptionL100km"],"sourceUrls":["https://classicautomag.pl/ca.classic/zagraniczne-marzenia-471611","https://www.autocentrum.pl/dane-techniczne/fiat/125p/sedan/silnik-benzynowy-1.5-70km-1967-1983/","https://polska-motoryzacja.5v.pl/fso.htm","https://www.auto-swiat.pl/klasyki/polski-fiat-125p-mr-75-marzenie-polakow/k45fctx"]});
 const specPolonez=Object.freeze({"id":"polonez","variant":"FSO Polonez MR78 1500 5d","length":4.272,"width":1.651,"height":1.379,"wheelbase":2.509,"frontOverhang":0.742,"rearOverhang":1.021,"frontTrack":1.314,"rearTrack":1.292,"curbMassKg":1140,"payloadKg":400,"powerKw":55,"torqueNm":115,"displacementCm3":1481,"drive":"RWD","enginePosition":"front","gears":4,"topKmh":150,"zeroTo100Seconds":17.5,"turnCircleM":11,"fuelCapacityL":45,"consumptionL100km":9.6,"tireWidth":0.165,"tireRadius":0.2971,"doors":5,"seats":5,"estimated":[],"sourceUrls":["https://www.forumsamochodowe.pl/dane-techniczne/15125-fso-polonez-i-1-5-mt-75-km-hatchback","https://www.autocentrum.pl/dane-techniczne/fso/polonez/hatchback/silnik-benzynowy-1.3-65km-1978-1980/","https://www.autocentrum.pl/spalanie/fso/polonez/hatchback/silnik-benzynowy-1.5-75km-1978-1988/","https://commons.wikimedia.org/wiki/Category:FSO_Polonez_MR%2778","https://opcwaw.blogspot.com/2013/09/1982-fso-polonez-1500.html"]});
 function classicWheels(S,detail){
- const parts=[],R=S.tireRadius,half=S.tireWidth/2,n=detail==="high"?48:28,front=S.length/2-S.frontOverhang,rear=front-S.wheelbase;
+ const parts=[],R=S.tireRadius,half=S.tireWidth/2,n=detail==="high"?48:detail==="traffic"?16:28,front=S.length/2-S.frontOverhang,rear=front-S.wheelbase;
  const rim=.1651,p=(r,y,t)=>[r*Math.cos(t),y,r*Math.sin(t)];
  for(const [axle,track,isFront] of [[rear,S.rearTrack,false],[front,S.frontTrack,true]])for(const side of [-1,1]){
   const W=builder(isFront?"front-wheel":"rear-wheel",[axle,side*track/2,R],{side,front:isFront});
@@ -360,7 +360,7 @@ function buildClassic(S,detail){
  const sample=(x,col)=>profileSample(shape,x,col);
  const sill=polo?.205:.245,bottom=x=>{let z=sill;for(const a of [front,rear]){let d=Math.abs(x-a);if(d<arch)z=Math.max(z,R+Math.sqrt(Math.max(0,arch*arch-d*d)));}return Math.min(sample(x,2)-.07,z);};
  const cabinRear=polo?-1.94:-1.18,cabinFront=polo?1.04:.93;
- const xs=new Set([...shape.map(r=>r[0]),cabinRear,cabinFront]),n=detail==="high"?28:16;
+ const xs=new Set([...shape.map(r=>r[0]),cabinRear,cabinFront]),n=detail==="high"?28:detail==="traffic"?12:16;
  for(const a of [front,rear]){for(let j=0;j<=n;j++)xs.add(a+arch*Math.cos(Math.PI*j/n)*.9999);xs.add(a-arch-.003);xs.add(a+arch+.003);}
  densify(xs,shape,detail);
  const sorted=[...xs].filter(x=>x>=shape[0][0]&&x<=shape.at(-1)[0]).sort((a,b)=>a-b);
@@ -402,7 +402,7 @@ function buildClassic(S,detail){
   if(end===1||polo)for(const u of end===1?[.27,.63]:[.42])B.strip(P.p(u,.12).map((x,i)=>x+normal[i]*.016),P.p(u+.23,.22).map((x,i)=>x+normal[i]*.016),.014,M.seal,normal);
  }
  for(let i=0;i<cabin.length-1;i++)for(const side of [-1,1]){
-  const a=roof(cabin[i],side),b=roof(cabin[i+1],side),crown=(p,t)=>roofCrown(p,t,H,roofRise),N=detail==="high"?12:7;
+  const a=roof(cabin[i],side),b=roof(cabin[i+1],side),crown=(p,t)=>roofCrown(p,t,H,roofRise),N=detail==="high"?12:detail==="traffic"?4:7;
   for(let j=0;j<N;j++){const t=j/N,u=(j+1)/N;B.quad(crown(a,t),crown(b,t),crown(b,u),crown(a,u),M.paint,[0,side*.20*t,1]);}
  }
  const plate=(x,y0,y1,z0,z1,m,end)=>B.quad([x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1],m,[end,0,0]);
@@ -493,7 +493,7 @@ function buildLada(S,detail="high"){
  }
  for(const side of [-1,1])for(let i=0;i<cabin.length-1;i++){const a=cabin[i],b=cabin[i+1];panel(base(a,side),base(b,side),roof(b,side),roof(a,side),unit([0,side,.22]),estate||i===1||i===3);}
  for(const [p,dir] of [[cabin[0],-1],[cabin.at(-1),1]])panel(base(p,-1),base(p,1),roof(p,1),roof(p,-1),unit([dir,0,.6]));
- for(let i=1;i<cabin.length;i++)for(const side of [-1,1]){const N=detail==="high"?12:7,a=roof(cabin[i-1],side),b=roof(cabin[i],side),at=(p,t)=>roofCrown(p,t,H,roofRise);for(let j=0;j<N;j++)B.quad(at(a,j/N),at(b,j/N),at(b,(j+1)/N),at(a,(j+1)/N),M.paint,[0,side*.2,1]);}
+ for(let i=1;i<cabin.length;i++)for(const side of [-1,1]){const N=detail==="high"?12:detail==="traffic"?4:7,a=roof(cabin[i-1],side),b=roof(cabin[i],side),at=(p,t)=>roofCrown(p,t,H,roofRise);for(let j=0;j<N;j++)B.quad(at(a,j/N),at(b,j/N),at(b,(j+1)/N),at(a,(j+1)/N),M.paint,[0,side*.2,1]);}
  const p=(x,y0,y1,z0,z1,m,dir)=>B.quad([x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1],m,[dir,0,0]);
  const disc=(x,y,z,r,m)=>B.plate(Array.from({length:20},(_,i)=>[x,y+r*Math.cos(i*Math.PI/10),z+r*Math.sin(i*Math.PI/10)]),m,[1,0,0]);
  const xf=L-.047,xr=-L+.047;
@@ -558,7 +558,7 @@ function buildZuk(detail="high"){
   const normal=unit([sign,0,sign>0?.65:.10]),p=panel(base(r,-1),base(r,1),roof(r,1),roof(r,-1),normal,true,sign<0);
   if(sign===1){for(const u of [.25,.68]){B.strip(p(u,.13,.015),p(u+.17,.36,.015),.015,M.seal,normal);B.strip(p(u+.035,.28,.016),p(u+.23,.38,.016),.014,M.seal,normal);}}
  }
- for(let i=1;i<cabin.length;i++)for(const side of [-1,1]){const a=roof(cabin[i-1],side),b=roof(cabin[i],side),point=(p,t)=>roofCrown(p,t,H,roofRise),N=detail==="high"?12:7;for(let j=0;j<N;j++)B.quad(point(a,j/N),point(b,j/N),point(b,(j+1)/N),point(a,(j+1)/N),M.paint,[0,side*.2,1]);B.strip(a.map((v,k)=>v+(k===1?side*.004:0)),b.map((v,k)=>v+(k===1?side*.004:0)),.019,M.seal,[0,side,0]);}
+ for(let i=1;i<cabin.length;i++)for(const side of [-1,1]){const a=roof(cabin[i-1],side),b=roof(cabin[i],side),point=(p,t)=>roofCrown(p,t,H,roofRise),N=detail==="high"?12:detail==="traffic"?4:7;for(let j=0;j<N;j++)B.quad(point(a,j/N),point(b,j/N),point(b,(j+1)/N),point(a,(j+1)/N),M.paint,[0,side*.2,1]);B.strip(a.map((v,k)=>v+(k===1?side*.004:0)),b.map((v,k)=>v+(k===1?side*.004:0)),.019,M.seal,[0,side,0]);}
  // Pressed horizontal reinforcing ribs, cargo door with hinges, and cab doors.
  for(const side of [-1,1]){
   const at=(x,z,off=0)=>[x,side*Math.min(W,sample(x,1)+off),z],normal=[0,side,0];
@@ -629,7 +629,7 @@ const retroProfiles=[
 ].map(p=>Object.freeze({...p,profileRevision:"retro-20261207",rearOverhang:p.length-p.frontOverhang-p.wheelbase,clearance:p.shape==="bus"?.34:.20,registrationMount:true}));
 const retroSpecs=Object.fromEntries(retroProfiles.map(p=>[p.id,p]));
 function retroWheels(S,detail){
- const R=S.tireRadius,half=S.tireWidth/2,rim=R*(S.shape==="bus"?.57:.55),N=detail==="high"?36:20,out=[],front=S.length/2-S.frontOverhang,rear=front-S.wheelbase,p=(r,y,t)=>[r*Math.cos(t),y,r*Math.sin(t)];
+ const R=S.tireRadius,half=S.tireWidth/2,rim=R*(S.shape==="bus"?.57:.55),N=detail==="high"?36:detail==="traffic"?14:20,out=[],front=S.length/2-S.frontOverhang,rear=front-S.wheelbase,p=(r,y,t)=>[r*Math.cos(t),y,r*Math.sin(t)];
  for(const [axle,track,isFront] of [[rear,S.rearTrack,false],[front,S.frontTrack,true]])for(const side of [-1,1]){
   const W=builder(isFront?"front-wheel":"rear-wheel",[axle,side*track/2,R],{side,front:isFront});
   const rings=[[-half*.68,rim],[-half,R*.84],[-half*.83,R*.97],[-half*.54,R],[half*.54,R],[half*.83,R*.97],[half,R*.84],[half*.68,rim]];
