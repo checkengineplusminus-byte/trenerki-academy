@@ -1688,7 +1688,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      slab(rectangle(-l*.98,l*.33,w*.99),.58,.86,"#9da8a8","#596b70");
      for(const side of [-1,1]){stroke([[-l*.98,side*w*.95,.91],[l*.32,side*w*.95,.91]],"#d7ddce",.065);for(let u=-l*.8;u<l*.25;u+=.4)stroke([[u,side*w*.96,.69],[u+.16,side*w*.96,.69]],"#e1bc59",.045);}
      if(actor?.heavyRecovery){slab(rectangle(-l-1,-l*.8,w*.32),.15,.43,"#7d8d8b","#445d62");for(const side of [-1,1])stroke([[-l-.7,0,.25],[-l-.7,side*.85,.25]],"#aab5b1",.13);}
-     const ramp=actor?.heavyRecovery?0:actor?.ramp||0;if(ramp>0)for(const side of [-1,1]){const v=side*w*.63;face([[-l*.98,v-.23,.60],[-l*.98,v+.23,.60],[-l*.98-ramp*3.4,v+.23,.05],[-l*.98-ramp*3.4,v-.23,.05]],"#a3ada6");for(let u=.25;u<3.3*ramp;u+=.3)stroke([[-l*.98-u,v-.20,.60-u/3.4*.55],[-l*.98-u,v+.20,.60-u/3.4*.55]],"#5e6f6e",.025);}
+     const ramp=actor?.heavyRecovery?0:actor?.ramp||0;if(ramp>0)for(const side of [-1,1]){const v=side*w*.63;face([[-l*.98,v-.23,.86],[-l*.98,v+.23,.86],[-l*.98-ramp*3.4,v+.23,.86-ramp*.86],[-l*.98-ramp*3.4,v-.23,.86-ramp*.86]],"#a3ada6");for(let u=.25;u<3.3*ramp;u+=.3)stroke([[-l*.98-u,v-.20,.86-u/3.4*.86],[-l*.98-u,v+.20,.86-u/3.4*.86]],"#5e6f6e",.025);}
      slab(rectangle(l*.18,l*.34,w*.45),.86,1.12,"#4f5f63","#34474c");
      if(actor?.winch){const dx=actor.winch.x-x,dy=actor.winch.y-y;stroke([[l*.20,0,1.03],[dx*c+dy*s,-dx*s+dy*c,(actor.winch.z||0)+.45]],"#bcc9c5",.022);}
      if(actor?.loaded)for(const u of [-2.5,.1])for(const side of [-1,1])stroke([[u,side*.8,1.10],[u+.25,side*w*.96,.9]],"#e5a344",.045);
