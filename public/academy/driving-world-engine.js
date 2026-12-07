@@ -1890,7 +1890,7 @@ function worldEngine(options={}){
   }
  }
  function homeAccessWidth(access,seg,u){
-  if(seg!==access.segments[0])return access.width;
+  if(seg!==access.segments[0])return access.parkingWidth??access.width;
   const start=Math.min(seg.len*.5,roads[access.road].width/2),end=Math.min(seg.len,start+6),t=clamp((u-start)/Math.max(.1,end-start),0,1);
   const road=roads[access.road],mouth=road.width<6&&road.feature.settlement?8.8:7.6;
   return mouth+(access.width-mouth)*t;
@@ -7442,15 +7442,16 @@ function worldEngine(options={}){
     const a=-37+k*6.35,d=j?15.5:3,space=rect(a,d,3.1,5.5);space.occupied=(row.number*7+k*3+j)%7<3;site.spaces.push(space);
     if(space.occupied){const p=pt(a+1.55,d+2.75),car={id:"park-panel-"+row.number+"-"+j+"-"+k,site:id,x:p.x,y:p.y,a:r.a+(j?side:-side)*Math.PI/2,kind:"car",color:["#bcc6ca","#879eaa","#d7d1bb","#a65443","#566d89"][(row.number+k+j)%5]};parkedCars.push(car);parkedById.set(car.id,car);indexItem(parkedCells,car,[Math.floor(car.x/CELL)+":"+Math.floor(car.y/CELL)]);}
    }
-   site.courts.push({...rect(-47,21.2,94,3.5),kind:"square"},{...rect(-49,44,98,1.8),kind:"garden"});
+   site.courts.push({...rect(-49,3,98,18),kind:"panel-parking"},{...rect(-52,21.2,104,3.5),kind:"panel-paving"},{...rect(-52,44,104,1.8),kind:"panel-paving"});
    const A=lane(r,1,row.u-49,0),B=pt(-49,12),C=pt(49,12),points=[A,B,C],length=Math.hypot(B.x-A.x,B.y-A.y)+98;
-   const access={id:homeAccesses.length,site:id,building:b,road:r.id,entryU:row.u-49,points,width:7,length,gateD:Math.min(length-3,r.width/2+1.8),number:row.number,address:b.houseNumber,segments:[],target:C};
+   const access={id:homeAccesses.length,site:id,building:b,road:r.id,entryU:row.u-49,points,width:7,parkingWidth:18,length,gateD:Math.min(length-3,r.width/2+1.8),number:row.number,address:b.houseNumber,segments:[],target:C};
    for(let i=1;i<points.length;i++){const A=points[i-1],B=points[i],len=Math.hypot(B.x-A.x,B.y-A.y);access.segments.push({A,B,len,dx:(B.x-A.x)/len,dy:(B.y-A.y)/len,width:access.width,access});}
    homeAccesses.push(access);site.homeAccesses=[access.id];
    for(const seg of access.segments)indexItem(homeAccessCells,access,boundsKeys(Math.min(seg.A.x,seg.B.x)-5,Math.min(seg.A.y,seg.B.y)-5,Math.max(seg.A.x,seg.B.x)+5,Math.max(seg.A.y,seg.B.y)+5,CELL));
    indexItem(homeBuildingCells,b,boundsKeys(b.x-5,b.y-5,b.x+b.w+5,b.y+b.h+5,CELL));
    frontages.push(site);siteBounds.set(site,{x:site.x,y:site.y,right:site.x+site.w,bottom:site.y+site.h});indexItem(urbanSiteCells,site,boundsKeys(site.x,site.y,site.x+site.w,site.y+site.h,CELL));
    addFootpath("panel-walk-"+row.number,"property",[pt(48,-2.5),pt(48,23),pt(-44,23)],1.4);
+   addFootpath("panel-back-walk-"+row.number,"property",[pt(52,23),pt(52,45.2),pt(-48,45.2)],1.1);
   }
  }
  // Enable only when the original model is loaded; never add invisible collision bodies.
@@ -7491,7 +7492,7 @@ function worldEngine(options={}){
    for(const [i,b] of (site.buildings||[]).entries()){
     const x=b.x+b.w/2,y=b.y+b.h/2,street=homeRoads.get(b)??nearestRoad(x,y);
     const kind=b.shape==="container"?"container":"building";
-    append("building:"+site.id+":"+i,kind,b.label||site.label||site.kind,x,y,street,b.houseNumber??null,town,{site_id:"site:"+site.id,legacy_address_id:b.addressId??null,w:round(b.w),h:round(b.h),height:round(b.height),shape:b.shape??null});
+    append("building:"+site.id+":"+i,kind,b.label||site.label||site.kind,x,y,street,b.houseNumber??null,town,{site_id:"site:"+site.id,legacy_address_id:b.addressId??null,w:round(b.w),h:round(b.h),height:round(b.height),shape:b.shape??null,...(b.sourceModel?{source_model:b.sourceModel,source_asset:b.sourceAsset,rotation:b.rotation,estate_group:site.group}: {})});
    }
   }
   append("building:kiosk-wierzbica","building","Kiosk RUCH",wierzbicaKiosk.x+wierzbicaKiosk.w/2,wierzbicaKiosk.y+wierzbicaKiosk.h/2,nearestRoad(wierzbicaKiosk.x,wierzbicaKiosk.y),wierzbicaKiosk.houseNumber,"Wierzbica",{w:round(wierzbicaKiosk.w),h:round(wierzbicaKiosk.h),height:round(wierzbicaKiosk.height)});
