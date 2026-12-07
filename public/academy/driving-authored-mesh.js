@@ -68,8 +68,8 @@ function cabinTrim(B,S,detail){
 }
 function sideRepeaters(B,S,sample){
  const x=S.length/2-S.frontOverhang-.19,z=sample(x,2)-.16;
- for(const side of [-1,1]){const y=side*Math.min(S.width/2-.001,sample(x,1)*.997),p=(u,v)=>[x+u,y,z+v];
-  B.quad(p(-.043,-.022),p(.043,-.022),p(.043,.022),p(-.043,.022),M.amber,[0,side,0]);}
+ for(const side of [-1,1]){const y=side*Math.min(S.width/2-.0005,sample(x,1)+.009),p=(u,v)=>[x+u,y,z+v];
+  B.quad(p(-.052,-.027),p(.052,-.027),p(.052,.027),p(-.052,.027),M.amber,[0,side,0]);}
 }
 function builder(name,center=[0,0,0],wheel=null){
  const data=[];let triangles=0;
