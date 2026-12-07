@@ -12,7 +12,16 @@ try{
   const seen=new Set();
   for(let i=0;i<32;i++){
    await page.evaluate(i=>{const E=window.__qaEngine,g=window.__qaGame();g.roadQuiz=null;g.roadQuiz={kind:'start',id:E.roadQuizBank.length-E.preparationLessons.length+i,order:[0,1,2]};window.__qaQuizHud();},i);
-   await page.locator('#preparation-image').evaluate(img=>img.decode());
+   // Require the selected question's actual photograph, not a stale
+   // image from the preceding question. Do not swallow decoding failures.
+   const photo=await page.evaluate(()=>{const E=window.__qaEngine,g=window.__qaGame(),q=E.roadQuizQuestion(g);return {id:q.lesson.art,src:new URL(window.__qaPreparationImage(q.lesson),location.href).href};});
+   try{
+    await page.waitForFunction(src=>{const img=document.getElementById('preparation-image');return img.src===src&&img.complete&&img.naturalWidth>0;},photo.src,{timeout:15000});
+    await page.locator('#preparation-image').evaluate(img=>img.decode());
+   }catch(error){
+    const actual=await page.locator('#preparation-image').evaluate(img=>({src:img.src,complete:img.complete,w:img.naturalWidth,h:img.naturalHeight})).catch(()=>null);
+    throw Error('Photograph decoding failed at question '+i+' '+photo.id+' expected '+photo.src+' actual '+JSON.stringify(actual),{cause:error});
+   }
    const data=await page.locator('#preparation-image').evaluate(img=>({src:img.src,w:img.naturalWidth,h:img.naturalHeight,alt:img.alt}));
    assert.ok(data.w>0&&data.h>0&&data.alt.length>20);assert.ok(data.src.endsWith(".webp"),"real photograph instead of SVG illustration");seen.add(data.src);
    await page.locator('#preparation-tutorial summary').click();assert.equal(await page.locator('#preparation-steps li').count(),3);
