@@ -2097,7 +2097,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const trousers=["#474d51","#494e67","#6c5744","#6b6e65","#3a4451","#7b6a59"];
   const denimColors=["#426385","#344d72","#6688a0","#526c8a","#29445f","#849aa6"];
   const femaleStyles=old?["coat","skirt","dress","sweater","skirt","shirt"]:["dress","miniskirt","shirt","denim","skirt","dress","jacket","tracksuit","sweater","miniskirt","shirt","coat"];
-  const style=!civilian?"uniform":woman&&!young&&!riding?femaleStyles[look%femaleStyles.length]:old||n%5===0?"coat":n%6===0?"jacket":n%6===1?"tracksuit":n%6===2?"denim":n%6===3?"shirt":"sweater";
+  const style=!civilian?"uniform":woman&&!young&&!riding?femaleStyles[look%femaleStyles.length]:old||look%5===0?"coat":look%6===0?"jacket":look%6===1?"tracksuit":look%6===2?"denim":look%6===3?"shirt":"sweater";
   const skirted=["skirt","dress","miniskirt"].includes(style),denim=civilian&&!skirted&&(style==="denim"||(!old&&style!=="tracksuit"&&(look>>>8)%3===0));
   const skirtColor=["#6e4763","#854a41","#565d80","#877b51","#3f6460","#996d77","#353d50","#826b52"][(look>>>5)%8];
   const cloth=role==="service"?(p.work?p.color||"#c88942":p.color||fallback||"#646d66"):young?(p.color||coats[n%coats.length]):style==="denim"?denimColors[(look>>>10)%6]:style==="dress"?skirtColor:style==="shirt"?["#e1d9bd","#b6c7cd","#b67e78","#8bafad","#cfb0c5","#d3c4a4","#788a9b"][(look>>>5)%7]:coats[n%coats.length];
