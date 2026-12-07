@@ -2090,20 +2090,36 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // Shared metre-scale animated 1980s citizens: same geometry in the chase camera and mirrors.
  function citizenHash(id){let h=2166136261;for(const c of String(id??"person"))h=Math.imul(h^c.charCodeAt(0),16777619);return (h^(h>>>16))>>>0;}
  function citizenProfile(p,fallback){
-  const n=citizenHash(p.id),role=p.role||(p.child?"child":p.directing||/worker|marshal|rescue|medic|police|garbage/i.test(String(p.id))?"service":!p.riding&&p.walking&&p.v>=.70&&p.v<.96?"elder":n%13===0?"teen":n%17===0?"elder":"adult");
+  const n=citizenHash(p.id),role=p.role||(p.child?"child":p.directing||/worker|marshal|rescue|medic|police|garbage/i.test(String(p.id))?"service":n%13===0?"teen":n%17===0?"elder":"adult");
   const young=role==="child",old=role==="elder",woman=role==="mother"||role==="woman"||((role==="adult"||old)&&n%3===0);
   const coats=["#8b6948","#344c65","#78603e","#784345","#79776a","#48564d","#9b875e","#626b79","#a28b76","#4d5f79"];
   const trousers=["#474d51","#494e67","#6c5744","#6b6e65","#3a4451","#7b6a59"];
   const cloth=role==="service"?(p.work?p.color||"#c88942":p.color||fallback||"#646d66"):young?(p.color||coats[n%coats.length]):coats[n%coats.length];
   return {n,role,young,old,woman,cloth,pants:trousers[(n>>>4)%trousers.length],skin:["#d1a17f","#c48e6d","#e2b58f","#b88464"][(n>>>7)%4],hair:old?"#a5a39a":["#59412f","#42372e","#92734d","#342d29","#79523a"][(n>>>10)%5],
    height:young?.99+(n%40)/100:role==="teen"?1.52+(n%22)/100:old?1.54+(n%18)/100:1.59+(n%28)/100,
-   build:.86+((n>>>15)%30)/100,style:role==="service"?"uniform":woman&&!young&&n%3===1?"skirt":old||n%5===0?"coat":n%4===0?"tracksuit":n%4===1?"denim":"sweater",shoes:["#413b33","#403a37","#554839","#333b3d"][(n>>>19)%4]};
+   build:.86+((n>>>15)%30)/100,style:role==="service"?"uniform":woman&&!young&&n%3===1?"skirt":old||n%5===0?"coat":n%6===0?"jacket":n%6===1?"tracksuit":n%6===2?"denim":n%6===3?"shirt":"sweater",loose:.85+((n>>>6)%31)/100,shoes:["#413b33","#403a37","#554839","#333b3d"][(n>>>19)%4]};
  }
  function citizenHeading(p,t){
   if(Number.isFinite(p.a))return p.a;
   const road=Number.isInteger(p.road)?E.roads[p.road]:null,c=Number.isInteger(p.id)?E.crossings[p.id]:null;
   if(road){const reverse=c&&c.id===p.id?((t+c.phase)%56+56)%56>=28:false;return road.a+(reverse?-1:1)*Math.PI/2;}
   return citizenHash(p.id)%628/100;
+ }
+ // Rendering-only blend: stable appearance, gait speed and yaw even when
+ // the navigation solver changes direction or the pedestrian stops.
+ const citizenMotionCache=new Map();
+ function visualCitizen(p,t){
+  if(p.id==null||p.falling||p.riding||!Number.isFinite(t))return p;
+  const id=String(p.id),old=citizenMotionCache.get(id),heading=citizenHeading(p,t),target=p.walking&&!p.seated?Math.max(0,Math.min(3.5,p.v||1.15)):0;
+  if(old&&Math.abs(t-old.t)<1e-7)return {...p,a:old.a,gaitSpeed:old.speed,gaitDistance:old.distance,gestureBlend:old.gesture};
+  const dt=old?t-old.t:0,jump=old?Math.hypot(p.x-old.x,p.y-old.y):0,reset=!old||dt<0||dt>.35||jump>2;
+  const strength=reset?1:1-Math.exp(-dt*9),turn=reset?heading:old.a+E.ang(heading-old.a)*(1-Math.exp(-dt*11));
+  const speed=reset?target:old.speed+(target-old.speed)*strength;
+  const distance=reset?Number.isFinite(p.walkDistance)?p.walkDistance:0:old.distance+Math.min(jump,Math.max(.025,dt*4.2));
+  const gesture=reset?Number(p.gesture==="protest"):old.gesture+(Number(p.gesture==="protest")-old.gesture)*(1-Math.exp(-dt*7));
+  if(citizenMotionCache.size>=700&&!old)citizenMotionCache.delete(citizenMotionCache.keys().next().value);
+  citizenMotionCache.set(id,{t,x:p.x,y:p.y,a:turn,speed,distance,gesture});
+  return {...p,a:turn,gaitSpeed:speed,gaitDistance:distance,gestureBlend:gesture};
  }
  function uniqueCitizens(people){const ids=new Set();return people.filter(p=>p.id==null||!ids.has(p.id)&&ids.add(p.id));}
  // Residential courtyard residents are off the carriageway; the existing
@@ -2193,7 +2209,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const seed=(b.seed??0)>>>0,co=Math.cos(b.a||0),si=Math.sin(b.a||0),faces=[],near=scale*Math.max(L,H)>38,segments=near?12:scale*Math.max(L,H)>11?8:5;
   const bird=footKind==="bird",hoof=footKind==="hoof",hare=sp==="hare",cat=sp==="cat",fox=sp==="fox",boar=sp==="boar",moose=sp==="moose",cow=sp==="cow",sheep=sp==="sheep",horse=sp==="horse",goat=sp==="goat",badger=sp==="badger",deer=sp==="deer"||sp==="roe";
   const grazing=Number.isFinite(b.grazeAmount)?b.grazeAmount:b.behavior==="graze"?1:0,speed=Math.max(0,b.v||0),run=b.behavior==="run"||speed>2.1,gaitStrength=Number.isFinite(b.gaitStrength)?Math.max(0,Math.min(1,b.gaitStrength)):speed>0?run?1:.46:0,bodyZ=H*shoulder,bodyRx=L*bodyLength*.5,bodyRy=W*bodyWidth*.5,bodyRz=H*(sheep?.32:boar||badger?.29:.22),legZ=Math.max(.075,bodyZ-bodyRz*.63),time=Number.isFinite(t)?t:0;
-  const coat=(cow||sheep)?base:shade(base,.91+(seed%9)*.022),phase=(Number.isFinite(b.walkDistance)?b.walkDistance:time*speed)/Math.max(.08,L*.46)*Math.PI*2;
+  const coat=(cow||sheep)?base:shade(base,.91+(seed%9)*.022),stride=Math.max(.08,L*.57),phase=(Number.isFinite(b.walkDistance)?b.walkDistance:time*speed)/stride*2*Math.PI,runBlend=Number.isFinite(b.runBlend)?b.runBlend:run?1:0;
   const local=p=>[b.x+co*p[0]-si*p[1],b.y+si*p[0]+co*p[1],p[2]+(b.z||0)];
   const emit=(ps,col,k=1)=>{if(ps.some(p=>!p.every(Number.isFinite)))return;const w=ps.map(local),d=w.reduce((n,p)=>n+depth(...p),0)/w.length;faces.push({p:w,d:Number.isFinite(d)?d:0,c:shade(col,Math.max(.18,ambient*k))});};
   const norm=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n);},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -2219,30 +2235,31 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     emit([at(j,i),at(j,i+1),at(j+1,i+1),at(j+1,i)],color,.93+.19*Math.sin(a)+.08*Math.cos(a));
    }
   }
-  const bob=H*.022*gaitStrength*(1-Math.cos(phase*2))*.5,cz=bodyZ+bob;
+  const bob=H*(.009+.022*runBlend)*gaitStrength*(1-Math.cos(phase*2))*.5,cz=bodyZ+bob;
   body(-L*.045,0,cz,bodyRx,bodyRy,bodyRz,coat,"torso");
   if(!bird){
    // Four separately jointed legs, alternating support and swing phases.
    for(const f of [-1,1])for(const side of [-1,1]){
-    const gait=phase+(f*side<0?Math.PI:0)+(hare&&f<0?.5:0),amp=L*.18*gaitStrength;
-    const stride=Math.sin(gait)*amp,lift=Math.max(0,Math.cos(gait))*H*.12*gaitStrength;
+    const walkOffset=(f>0?.25:0)+(side>0?.5:0),runOffset=f*side<0?.5:0,offset=walkOffset+(runOffset-walkOffset)*runBlend;
+    const gait=phase/(Math.PI*2)+offset,step=E.gaitFoot(gait,stride,.66-.14*runBlend,H*(.075+.07*runBlend),gaitStrength);
     const x=f*bodyRx*.72-L*.045,y=side*bodyRy*.78,thick=Math.min(W*.125,H*(hoof?.045:.079))*(f<0&&hare?1.4:1);
-    const hip=[x,y,legZ+bob],knee=[x+stride*.44+(f<0?-1:1)*L*(hoof?.045:.072),y,legZ*.50+lift*.38],ankle=[x+stride,y+side*W*.018,lift+Math.max(.025,H*.055)];
+    const hip=[x,y,legZ+bob],ankle=[x+step.x,y+side*W*.018,step.z+Math.max(.025,H*.055)],rest=legZ-Math.max(.025,H*.055),limb=Math.hypot(rest,L*.19);
+    const knee=E.gaitJoint(hip,ankle,limb*.53,limb*.49,f<0?1:-1);
     tube(hip,knee,thick*1.45,thick*.80,f<0?coat:shade(coat,.92));
     tube(knee,ankle,thick*.78,thick*.43,hoof?shade(dark,1.11):coat);
-    const z=ankle[2];body(ankle[0]+L*.024,ankle[1],z*.64+lift*.25,Math.max(.025,L*(hoof?.035:.048)),Math.max(.018,thick*.77),Math.max(.018,H*.034),hoof?"#393530":shade(dark,1.08));
+    const z=ankle[2];body(ankle[0]+L*.024,ankle[1],z*.64+step.z*.36,Math.max(.025,L*(hoof?.035:.048)),Math.max(.018,thick*.77),Math.max(.018,H*.034),hoof?"#393530":shade(dark,1.08));
    }
   }else{
    for(const side of [-1,1]){
-    const q=phase+(side<0?0:Math.PI),step=Math.sin(q)*L*.105*gaitStrength,lift=Math.max(0,Math.cos(q))*H*.11*gaitStrength,y=side*W*.19;
-    const knee=[-L*.05,y,H*.28],ankle=[step,y,.035+lift];tube(knee,ankle,.010,.007,"#b58a45",5);
+    const step=E.gaitFoot(phase/(Math.PI*2)+(side<0?0:.5),L*.36,.63,H*.10,gaitStrength),lift=step.z,y=side*W*.19;
+    const knee=[-L*.05,y,H*.28],ankle=[step.x,y,.035+lift];tube(knee,ankle,.010,.007,"#b58a45",5);
     for(const toe of [-1,0,1])tube(ankle,[ankle[0]+.048,ankle[1]+toe*.018,.018+lift],.006,.0025,"#b58a45",4);
    }
    for(const side of [-1,1])body(-L*.08,side*bodyRy*.72,cz+H*.04,L*.22,W*.18,H*.16,shade(coat,.88));
   }
   // Species-specific neck and skull, with muzzle geometry and ear silhouettes.
   const neckX=bodyRx*.72,neckZ=cz+bodyRz*.42,headRx=L*headLength*.5,headRy=W*(moose?.28:cow?.32:horse?.24:boar?.30:hare?.28:.26),headRz=H*(bird?.19:cat?.18:hare?.17:moose?.145:horse?.135:.15);
-  const lowerHead=grazing*(hoof?H*.39:H*.22),headX=L*.5-headRx*.75,headZ=H*(moose?.98:horse?1.05:cow?.86:boar?.61:badger?.63:hare?.82:bird?1.10:1.0)-lowerHead+bob;
+  const lowerHead=grazing*(hoof?H*.39:H*.22),headX=L*.5-headRx*.75+L*.016*gaitStrength*Math.sin(phase),headZ=H*(moose?.98:horse?1.05:cow?.86:boar?.61:badger?.63:hare?.82:bird?1.10:1.0)-lowerHead+bob;
   const neckEnd=[headX-headRx*.38,0,headZ-headRz*.20],neckRadius=Math.min(W*.22,H*.16);
   tube([neckX,0,neckZ],neckEnd,neckRadius*(horse||moose?1.4:1.12),neckRadius*.75,coat);
   body(headX-headRx*.26,0,headZ,headRx,headRy,headRz,coat,"head");
@@ -2255,7 +2272,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    body(muzzleX+muzzleRx*.83,0,muzzleZ+headRz*.07,Math.max(.012,muzzleRx*.30),headRy*.44,headRz*.34,"#353230");
    for(const side of [-1,1]){
     const ex=headX-headRx*.43,ey=side*headRy*.76,ez=headZ+headRz*.60,earL=H*(hare?.38:moose?.18:horse?.16:goat?.15:cat||fox?.23:boar?.18:.14);
-    const tip=[ex-L*(sp==="dog"?.045:.025),ey+side*earL*.35,ez+earL*(sp==="dog"?.25:1)];
+    const flick=.12*Math.sin(time*2.3+seed%17+side)*(.4+.6*gaitStrength),tip=[ex-L*(sp==="dog"?.045:.025)+earL*flick,ey+side*earL*(.35+flick*.3),ez+earL*(sp==="dog"?.25:1)];
     const earBase=[ex+headRx*.20,ey,ez],back=[ex-headRx*.34,ey,ez+headRz*.13];
     emit([earBase,tip,back],shade(coat,.92),1.05);emit([back,tip,[ex,ey+side*headRy*.09,ez-headRz*.15]],light,.74);
     if(near||scale*L>16){
@@ -2497,7 +2514,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  let mirrorFrameAt=-Infinity,mirrorFrameKey="";
  const leftMirrorGround=document.createElement("canvas"),leftMirrorGroundCache=new Map();
  leftMirrorGround.width=40;leftMirrorGround.height=20;
- function drawMirrors(pose,actors){
+ function drawMirrors(pose,actors,visualT=g.worldT){
   const selected=E.vehicle(g.index);
   if(selected.trailer){const bodies=E.combinationBodies(pose,selected,g.trailerState),tail=bodies[1];pose=bodies[0];actors=[...actors,{n:{...trailerLampActor(g,null,selected,E.trailerGeometry(selected)),color:"#a5bbc9"},p:tail}];}
   const panel=$("mirrors");
@@ -2657,7 +2674,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    for(const {n,p} of [...actors,...parked.map(n=>({n,p:n})),...riders.map(n=>({n,p:n}))])if(view.sees(p,E.actorLength(n),E.actorWidth(n)))objects.push({depth:view.depth(p.x,p.y),paint:()=>vehicle(n,p)});
    for(const b of E.livingAnimalsNear(view.origin.x,view.origin.y,reach,g.worldT))if(view.sees(b,3,2)&&view.scaleAt(b.x,b.y)*Math.max(...E.animalDimensions(b.species))>.75)queue(b.x,b.y,()=>animalMesh(b,g.worldT,view.scaleAt(b.x,b.y),(x,y)=>view.depth(x,y),polygon,shade,ambient),3);
    for(const b of estate.benches)queue(b.x,b.y,()=>estateBenchMesh(b,polygon,shade,ambient),3);
-   for(const raw of people){if(E.casualtyUnavailable(g,raw.id))continue;const p=E.pedestrianPose(g,raw);queue(p.x,p.y,()=>citizenMesh(p,g.worldT,view.scaleAt(p.x,p.y),(x,y)=>view.depth(x,y),polygon,shade,ambient,p.color),p.role==="mother"?3:1.5);}
+   for(const raw of people){if(E.casualtyUnavailable(g,raw.id))continue;const p=visualCitizen(E.pedestrianVisualPose(g,raw,visualT),visualT);queue(p.x,p.y,()=>citizenMesh(p,visualT,view.scaleAt(p.x,p.y),(x,y)=>view.depth(x,y),polygon,shade,ambient,p.color),p.role==="mother"?3:1.5);}
    for(const v of E.fallenRiders(g)){const p={...v,a:v.fallA??v.a??g.a,falling:true,walking:false,v:0,role:"adult"};queue(p.x,p.y,()=>citizenMesh(p,g.worldT,view.scaleAt(p.x,p.y),(x,y)=>view.depth(x,y),polygon,shade,ambient,"#75818a"),3);}
    for(const st of E.stations)if(Math.hypot(st.x-pose.x,st.y-pose.y)<reach+25)queue(st.x,st.y,()=>paintCPN(st,polygon,shade,ambient,sunlight.night,view.origin,Math.hypot(g.x-st.x,g.y-st.y)<13),25);
    const adBoards=DriveAds.near(pose.x,pose.y,reach);DriveAds.poll(adBoards);for(const b of adBoards)queue(b.x,b.y,()=>DriveAds.draw(b,c,view.project,polygon,view.depth,view.origin,view.scaleAt(b.x,b.y),ambient,sunlight.night||sunlight.level<.62),12);
@@ -3754,7 +3771,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   for(const n of E.tramsNear(actorView,sight+20))if(visible(n.x,n.y,16)){const paint=()=>car(n.x,n.y,n.a,"#e6a74e",false,{...n,line:E.tramLines[n.line].name});if(oblique)add(n.x,n.y,paint);else paint();}
   const paintedCitizens=new Set();
   function pedestrian(p,color){
-   if(E.casualtyUnavailable(g,p.id))return;p=E.pedestrianPose(g,p);
+   if(E.casualtyUnavailable(g,p.id))return;p=visualCitizen(E.pedestrianVisualPose(g,p,visualT),visualT);
    if(!visible(p.x,p.y,p.role==="mother"?3:2)||p.id!=null&&paintedCitizens.has(p.id))return;if(p.id!=null)paintedCitizens.add(p.id);
    if(oblique){add(p.x,p.y,()=>citizenMesh(p,visualT,camera.scaleAt(p.x,p.y),(x,y,z)=>camera.viewDepth?camera.viewDepth(x,y,z):(x-camera.eye.x)*Math.cos(yaw)+(y-camera.eye.y)*Math.sin(yaw),(points,color)=>polygon(camera.groundPolygon(points),color),shade,ambient,color));return;}
    const m=citizenProfile(p,color),q=P(p.x,p.y);ctx.fillStyle=shade(m.cloth,ambient);ctx.beginPath();ctx.ellipse(q[0],q[1],Math.max(.65,z*m.height*.15),Math.max(.65,z*m.height*.11),citizenHeading(p,visualT),0,Math.PI*2);ctx.fill();
@@ -3830,7 +3847,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const top=camera.horizon-h*.045,bottom=camera.horizon+h*.115,haze=ctx.createLinearGradient(0,top,0,bottom);
    if(haze?.addColorStop){haze.addColorStop(0,"rgba(202,218,221,0)");haze.addColorStop(.28,"rgba(202,218,221,.21)");haze.addColorStop(1,"rgba(202,218,221,0)");ctx.fillStyle=haze;ctx.fillRect(0,top,w,bottom-top);}
   }
-  drawMirrors(pose,visualTraffic);
+  drawMirrors(pose,visualTraffic,visualT);
   // Subtle overcast/mist overlay and one batched rain path. Avoid heavy particles,
   // screen-wide glare or a weather-dependent frame-rate cost.
   if(weather.cloud>.01||weather.mist>.01){ctx.fillStyle="rgba(143,158,169,"+((weather.cloud*.075+weather.mist*.24)*(.55+.45*sunlight.level))+")";ctx.fillRect(0,0,w,h);}
