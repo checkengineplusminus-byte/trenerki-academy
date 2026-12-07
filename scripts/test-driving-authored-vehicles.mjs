@@ -146,6 +146,42 @@ console.log('PASS individual fuel, refuel cost, switching, migration and wheel c
  console.log('PASS shared player/NPC/trailer/mirror indicator state and off phase');
 }
 
+// Turn signals must be visible on the trailer itself, not only the towing
+// vehicle. Exercise both render paths, all directions, blink-off and hazards.
+{
+ const html=readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8');
+ const E={practiceElevation:()=>0,practiceGradient:()=>0,vehicleLighting:()=>({rear:false,front:false,colour:"#ffffff"}),hazardLights:g=>!!g.accident,blink:g=>!!g.on};
+ const source=html.slice(html.indexOf("function vehicleIndicatorState("),html.indexOf(" function previewVehicle("));
+ const {vehicleIndicatorState,trailerLampActor,renderVehicleMesh}=new Function("E","globalThis",source+";return {vehicleIndicatorState,trailerLampActor,renderVehicleMesh};")(E,{DrivingAuthoredRenderer:null});
+ const combinations=[{cat:"B+E",type:"motorcar",width:1.9},{cat:"C+E",type:"hgv",width:2.5},{cat:"D+E",type:"bus",width:2.5},{cat:"T",type:"agricultural",width:2.4}];
+ for(const v of combinations)for(const scenario of ["player","npc","hazard"])for(const dir of [-1,1])for(const active of [false,true]){
+  const g={signal:dir,on:active,accident:scenario==="hazard",worldT:active?.1:.5},actor=scenario==="npc"?{id:"npc",junctionSignal:dir}:null,geo={bodyLength:4,bodyOffset:2.7,axleDistance:3};
+  const tail=trailerLampActor(g,actor,v,geo),expected=active?(scenario==="hazard"?[1,1]:dir===-1?[1,0]:[0,1]):[0,0];
+  assert.deepEqual(vehicleIndicatorState({g,visualT:.73},scenario!=="npc",actor),expected);
+  assert.deepEqual(vehicleIndicatorState({g,visualT:.12},false,tail),expected);
+  for(const mirror of [false,true]){
+   const polygons=[],ctx={beginPath(){},moveTo(){},lineTo(){},stroke(){}},project=(x,y,z)=>[150+y*30,120-z*30-x*5];
+   const env={ctx,camera:{scaleAt:()=>30,tilt:.36,eye:{x:-12,y:0,z:4},depthCos:.94,depthSin:.36},P:project,ambient:.85,shade:x=>x,polygon:(pts,col)=>polygons.push({pts,col}),clipPolygon:mirror?(pts,col)=>polygons.push({pts:pts.map(p=>project(...p)),col}):undefined,mirror,oblique:true,yaw:0,quality:1,weather:{},sunlight:{level:1},g,visualT:.7,glow(){}};
+   renderVehicleMesh(env,0,0,0,{style:"trailer",color:"#a5bbc9"},geo.bodyLength,v.width,tail.height,"#a5bbc9",false,tail);
+   assert.equal(polygons.filter(p=>p.col==="#ffac23").length,expected.reduce((x,y)=>x+y,0)*(v.type==="hgv"?4:3),v.cat+" "+scenario+" "+dir+" "+active+" "+mirror);
+  }
+ }
+ assert.match(html,/if\(player&&selected\.trailer\)\{trainingVehicle\(x,y,a,selected\);return;\}/);
+ console.log("PASS 96 trailer lamp cases (four combinations, player/NPC/hazards, both blink phases and mirror/main paths)");
+}
+{
+ const rendererSource=readFileSync(new URL('../public/academy/driving-authored-renderer.js',import.meta.url),'utf8');
+ let img;
+ const doc={createElement(){return {width:1,height:1,addEventListener(){},getContext(k){return k==='webgl2'?null:{createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)}},putImageData(a){img=a;}};}};}};
+ const root={DrivingAuthoredMesh:Mesh},R=new Function('document','globalThis',rendererSource+';return globalThis.DrivingAuthoredRenderer;')(doc,root);
+ for(const {spec:S} of models)for(const side of [-1,1]){
+  const yaw=-side*Math.PI/2,scale=70,env={ctx:{drawImage(){}},camera:{width:480,height:280,tilt:.2,eye:{x:-15*Math.cos(yaw),y:-15*Math.sin(yaw),z:3}},P:(x,y,z)=>[240+(-x*Math.sin(yaw)+y*Math.cos(yaw))*scale,200-((x*Math.cos(yaw)+y*Math.sin(yaw))*.2+z)*scale],preview:true,oblique:true,ambient:.9,yaw};
+  const mask=indicators=>{assert.equal(R.draw({...env,indicators},0,0,0,{id:S.id},S.length,S.width,S.height,'#b4bfc7',false,null),true);let n=0;for(let i=0;i<img.data.length;i+=4)if(img.data[i]===255&&img.data[i+1]===172&&img.data[i+2]===35)n++;return n;};
+  assert.equal(mask([0,0]),0);assert.ok(mask(side<0?[1,0]:[0,1])>5,S.id+" side repeater "+side);
+ }
+ console.log("PASS visible side indicator pixels on both sides of eight original cars");
+}
+
 // An occupied cabin must visibly differ from a parked, empty model, and
 // actual perspective driving renders must light the correct side independently.
 {
