@@ -4,7 +4,7 @@
 const Mesh=root.DrivingAuthoredMesh;if(!Mesh)return;
 const status={state:"idle",draws:{main:0,garage:0,mirror:0},fallbacks:0,error:null};
 let gl,canvas,program,uniform={},buffers=new Map(),occupants=new Map(),lost=false;
-const cpuModels=new Map(),cpuPeople=new Map(),cpuPlates=new Map(),gpuPlates=new Map();let cpuCanvas=null,cpuCtx=null;status.softwareDraws={main:0,garage:0,mirror:0};
+const cpuModels=new Map(),cpuPeople=new Map(),cpuPlates=new Map(),gpuPlates=new Map();let cpuCanvas=null,cpuCtx=null;const cpuSurfaces=new Map();status.softwareDraws={main:0,garage:0,mirror:0};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rgb=h=>{const n=parseInt(h.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];};
 const vert=`#version 300 es
 precision highp float;
@@ -85,7 +85,7 @@ void main(){
 function setup(){
  if(gl||lost)return !!gl&&!lost;
  try{
-  canvas=document.createElement("canvas");canvas.width=320;canvas.height=320;
+  canvas=document.createElement("canvas");canvas.width=512;canvas.height=512;
   gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true,depth:true,preserveDrawingBuffer:true});
   if(!gl)throw Error("WebGL2 unavailable");
   canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;status.state="lost";});
@@ -94,7 +94,7 @@ function setup(){
   program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   for(const name of ["uClip","uCenter","uScale","uAngles","uColor[0]","uGloss[0]","uView","uLight","uAmbient","uBrake","uLights","uGlassAlpha","uIndicators"])uniform[name]=gl.getUniformLocation(program,name);
-  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(0,0,0,0);
+  gl.enable(gl.DEPTH_TEST);gl.enable(gl.SCISSOR_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(0,0,0,0);
   status.state="ready";return true;
  }catch(e){status.error=String(e);status.state="failed";lost=true;return false;}
 }
@@ -202,11 +202,12 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   const key=m.id+":low";if(!cpuModels.has(key))cpuModels.set(key,Mesh.models[m.id].build("low"));
   const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1.35,(env.mirror?112:320)/Math.max(q.w,q.h));
   const w=Math.max(2,Math.round(q.w*ratio)),h=Math.max(2,Math.round(q.h*ratio));
-  if(!cpuCanvas){cpuCanvas=document.createElement("canvas");cpuCtx=cpuCanvas.getContext("2d",{alpha:true});}
+  if(!cpuCanvas){cpuCanvas=document.createElement("canvas");cpuCanvas.width=320;cpuCanvas.height=320;cpuCtx=cpuCanvas.getContext("2d",{alpha:true});}
   if(!cpuCtx||typeof cpuCtx.createImageData!=="function")return false;
-  if(cpuCanvas.width!==w)cpuCanvas.width=w;if(cpuCanvas.height!==h)cpuCanvas.height=h;
-  const img=cpuCtx.createImageData(w,h);if(!img?.data)return false;
-  const px=img.data,zbuf=new Float32Array(w*h);zbuf.fill(Infinity);
+  // Reuse a small pool of CPU raster buffers. Never resize a canvas per car.
+  const surfaceKey=w+":"+h;let surface=cpuSurfaces.get(surfaceKey);
+  if(!surface){if(cpuSurfaces.size>=12)cpuSurfaces.delete(cpuSurfaces.keys().next().value);surface={img:cpuCtx.createImageData(w,h),zbuf:new Float32Array(w*h)};cpuSurfaces.set(surfaceKey,surface);}
+  const {img,zbuf}=surface;if(!img?.data)return false;const px=img.data;px.fill(0);zbuf.fill(Infinity);
   const person=occupantHash(actor?.id??(player?"player":m.id)),colors=Mesh.materials.map(([k,hex])=>rgb(k==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex));
   colors.push(rgb(["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4]),rgb(["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4]),rgb(["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5]));
   const lightOn=env.sunlight?.level<.65||env.weather?.rain>.05,brake=player?!!env.g?.braking:!!actor?.braking,amb=clamp(env.ambient??1,.1,1);
@@ -248,8 +249,8 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
     drawTriangle(pts,co,1);
    }
   }
-  glass.sort((a,b)=>b.d-a.d);for(const f of glass)drawTriangle(f.pts,f.co,.24);
-  cpuCtx.putImageData(img,0,0);env.ctx.drawImage(cpuCanvas,q.x,q.y,q.w,q.h);
+  glass.sort((a,b)=>b.d-a.d);for(const f of glass)drawTriangle(f.pts,f.co,.32);
+  cpuCtx.putImageData(img,0,0);env.ctx.drawImage(cpuCanvas,0,0,w,h,q.x,q.y,q.w,q.h);
   const site=env.preview?"garage":env.mirror?"mirror":"main";status.draws[site]++;status.softwareDraws[site]++;return true;
  }catch(e){status.error="Software vehicle: "+String(e);return false;}
 }
@@ -259,11 +260,14 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
  const q=projection(env,x,y,a,L,W,H,actor);if(!q)return true; // known body outside the frustum, not a generic car
  if(!setup()||actor?.damage?.severity>.35||(player&&env.g?.damage?.severity>.35))return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);
  try{
-  const resolution=Math.min(env.mirror?128:384,Math.max(64,Math.ceil(Math.max(q.w,q.h)*1.5)));
+  const extent=Math.max(q.w,q.h),close=player||env.preview,cap=env.mirror?128:close?512:env.quality===0?224:320;
+  const resolution=Math.min(cap,Math.max(24,Math.ceil(extent*(close?1.75:1.15))));
   const width=Math.max(8,Math.round(resolution*q.w/Math.max(q.w,q.h))),height=Math.max(8,Math.round(resolution*q.h/Math.max(q.w,q.h)));
-  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-  gl.viewport(0,0,width,height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
-  const {model,parts}=get(m.id,Math.max(q.w,q.h)>100&&!env.mirror?"high":"low"),S=model.spec;
+  // Render into the upper-left region of a fixed-size surface. Resizing a
+  // WebGL drawing buffer for every actor forces expensive reallocations.
+  const bottom=canvas.height-height;
+  gl.viewport(0,bottom,width,height);gl.scissor(0,bottom,width,height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
+  const {model,parts}=get(m.id,!env.mirror&&(close||extent>150)?"high":"low"),S=model.spec;
   const id=actor?.id??(player?"player":m.id),person=occupantHash(id),skin=["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4],hair=["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4],coat=["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5];
   const colors=Mesh.materials.flatMap(([key,hex])=>rgb(key==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex)).concat(...[skin,hair,coat].map(rgb));
   gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],colors);gl.uniform1fv(uniform["uGloss[0]"],Mesh.materials.map(v=>v[2]).concat([.12,.06,.08]));
@@ -273,17 +277,19 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   gl.uniform1f(uniform.uBrake,player?!!env.g?.braking:!!actor?.braking);gl.uniform1f(uniform.uLights,env.sunlight?.level<.65||env.weather?.rain>.05?1:0);
   const steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),limits=Mesh.steeringFor(S);
   const roll=wheelRoll(env,S,player,actor);
-  gl.uniform1f(uniform.uGlassAlpha,model.transparentGlass?.24:1);
+  // Glass mixes its tint with the already drawn cabin, not the map underneath.
+  // Final glazing alpha is always one: an empty cabin ray cannot expose asphalt.
+  gl.uniform1f(uniform.uGlassAlpha,1);
   gl.uniform2fv(uniform.uIndicators,env.indicators||[0,0]);
   const occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
   const drawParts=[...parts.filter(p=>!p.glass)];if(model.transparentGlass&&occupied)drawParts.push(occupantPart(S,person%3!==0));if(Math.max(q.w,q.h)>45)drawParts.push(platePart(S,id));drawParts.push(...parts.filter(p=>p.glass));
   for(const part of drawParts){
-   if(part.glass){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);}
+   if(part.glass){gl.enable(gl.BLEND);gl.blendColor(0,0,0,.32);gl.blendFuncSeparate(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ONE,gl.ZERO);gl.depthMask(false);}
    const delta=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?limits.innerAngle:limits.outerAngle):0;
    gl.uniform3fv(uniform.uCenter,part.center);gl.uniform2fv(uniform.uAngles,[delta,part.wheel?roll:0]);gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.count);
   }
   gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);
-  env.ctx.drawImage(canvas,q.x,q.y,q.w,q.h);status.draws[env.preview?"garage":env.mirror?"mirror":"main"]++;return true;
+  env.ctx.drawImage(canvas,0,0,width,height,q.x,q.y,q.w,q.h);status.draws[env.preview?"garage":env.mirror?"mirror":"main"]++;return true;
  }catch(e){status.error=String(e);status.fallbacks++;return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);}
 }
 root.DrivingAuthoredRenderer={status,draw,projection,wheelRoll};
