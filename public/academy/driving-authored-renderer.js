@@ -33,8 +33,8 @@ precision highp float;
 in vec3 vNormal;
 in vec3 vPosition;
 flat in int vMaterial;
-uniform vec3 uColor[17];
-uniform float uGloss[17];
+uniform vec3 uColor[21];
+uniform float uGloss[21];
 uniform vec3 uView;
 uniform vec3 uLight;
 uniform float uAmbient;
@@ -79,7 +79,7 @@ void main(){
  if(vMaterial==7&&uBrake>.5)color=max(color,vec3(.98,.10,.055));
  if(vMaterial==6&&uLights>.5&&vPosition.x>0.)color=max(color,vec3(.95,.91,.77));
  if(vMaterial==8&&(vPosition.y<0.?uIndicators.x:uIndicators.y)>.5)color=vec3(1.,.675,.137);
- if(vMaterial==14)color=max(color,base*(.68+.13*ambient));
+ if(vMaterial==14||vMaterial>=17)color=max(color,base*(.61+.15*ambient));
  float alpha=vMaterial==4?uGlassAlpha:1.;outColor=vec4(clamp(color,0.,1.)*alpha,alpha);
 }`;
 function setup(){
@@ -109,31 +109,58 @@ function get(id,lod){
  // Cabin occupants are opaque depth-tested geometry, rendered before the
  // transparent glazing. A stable driver palette is shared across camera views.
  function occupantHash(id){let h=2166136261;for(const c of String(id))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;}
- function occupantGeometry(S,passenger){
-  const key=S.id+":"+Number(passenger);if(cpuPeople.has(key))return cpuPeople.get(key);
+ // Anatomical seated profiles, with bounded mesh variants and distance-based
+ // detail. The high version adds facial landmarks, clothing and individual hands.
+ function occupantGeometry(S,passenger,variant=0,detail="low"){
+  const key=S.id+":"+Number(passenger)+":"+variant+":"+detail;if(cpuPeople.has(key))return cpuPeople.get(key);
   const vertices=[],sub=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>v*k),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
-  function tri(a,b,c,m){const n=norm(cross(sub(b,a),sub(c,a)));for(const v of [a,b,c])vertices.push(...v,...n,m);}
+  const high=detail==="high",N=high?20:10,K=high?12:6;
+  function tri(a,b,c,m){const raw=cross(sub(b,a),sub(c,a));if(Math.hypot(...raw)<1e-10)return;const n=norm(raw);for(const v of [a,b,c])vertices.push(...v,...n,m);}
   function quad(a,b,c,d,m){tri(a,b,c,m);tri(a,c,d,m);}
-  function oval(o,r,m){const N=12,K=8,pt=(i,j)=>{const a=i*Math.PI*2/N,b=-Math.PI/2+j*Math.PI/K;return [o[0]+r[0]*Math.cos(a)*Math.cos(b),o[1]+r[1]*Math.sin(a)*Math.cos(b),o[2]+r[2]*Math.sin(b)];};for(let j=0;j<K;j++)for(let i=0;i<N;i++)quad(pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),m);}
-  function tube(a,b,r1,r2,m){const d=norm(sub(b,a)),u=norm(cross(d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0])),v=cross(d,u),N=8,pt=(p,r,i)=>add(p,add(mul(u,r*Math.cos(i*Math.PI*2/N)),mul(v,r*Math.sin(i*Math.PI*2/N))));for(let i=0;i<N;i++)quad(pt(a,r1,i),pt(a,r1,i+1),pt(b,r2,i+1),pt(b,r2,i),m);}
-  const small=S.id==="126p",x=small?-.09:-.05,y=small?.30:.37,headZ=S.height-.158,shoulderZ=headZ-.20,hipZ=small?.57:.61;
+  function oval(o,r,m,detailN=N,detailK=K){const pt=(i,j)=>{const a=i*Math.PI*2/detailN,b=-Math.PI/2+j*Math.PI/detailK;return [o[0]+r[0]*Math.cos(a)*Math.cos(b),o[1]+r[1]*Math.sin(a)*Math.cos(b),o[2]+r[2]*Math.sin(b)];};
+   function smooth(a,b,c){if(Math.hypot(...cross(sub(b,a),sub(c,a)))<1e-10)return;for(const p of [a,b,c])vertices.push(...p,...norm(p.map((v,i)=>(v-o[i])/(r[i]*r[i]))),m);}
+   for(let j=0;j<detailK;j++)for(let i=0;i<detailN;i++){const a=pt(i,j),b=pt(i+1,j),c=pt(i+1,j+1),d=pt(i,j+1);smooth(a,b,c);smooth(a,c,d);}}
+  function tube(a,b,r1,r2,m,flat=1){const d=norm(sub(b,a)),u=norm(cross(d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0])),v=cross(d,u),n=high?12:7,pt=(p,r,i)=>add(p,add(mul(u,r*Math.cos(i*Math.PI*2/n)*flat),mul(v,r*Math.sin(i*Math.PI*2/n))));for(let i=0;i<n;i++)quad(pt(a,r1,i),pt(a,r1,i+1),pt(b,r2,i+1),pt(b,r2,i),m);}
+  function contour(rows,mat){const rings=rows.map(([x,y,z,rx,ry])=>Array.from({length:N},(_,i)=>{const t=i*Math.PI*2/N;return [x+rx*Math.cos(t),y+ry*Math.sin(t),z];}));for(let j=0;j<rings.length-1;j++)for(let i=0;i<N;i++){const k=(i+1)%N;quad(rings[j][i],rings[j][k],rings[j+1][k],rings[j+1][i],typeof mat==="function"?mat(j,Math.cos((i+.5)*Math.PI*2/N)):mat);}for(let i=1;i<N-1;i++){tri(rings[0][0],rings[0][i+1],rings[0][i],typeof mat==="function"?14:mat);tri(rings.at(-1)[0],rings.at(-1)[i],rings.at(-1)[i+1],typeof mat==="function"?15:mat);}}
+  const small=S.id==="126p",x=small?-.09:-.05,y=small?.30:.37,headZ=S.height-.164,shoulderZ=headZ-.20,hipZ=small?.57:.61;
   function person(side,drive){
-   const c=side*y,hip=[x,c,hipZ],shoulder=[x+.01,c,shoulderZ],head=[x+.025,c,headZ];
-   oval(hip,[.105,.16,.105],13);oval([(hip[0]+shoulder[0])/2,c,(hipZ+shoulderZ)/2],[.12,.18,(shoulderZ-hipZ)*.62],16);
-   tube(shoulder,head,.051,.05,14);oval(head,[.095,.089,.112],14);oval([head[0]-.02,c,head[2]+.060],[.090,.088,.060],15);
-   oval([head[0]+.086,c,head[2]-.004],[.019,.018,.022],14);
+   const form=(variant+(drive?0:2))%4,c=side*y,hip=[x,c,hipZ],shoulder=[x+.018,c,shoulderZ],head=[x+.027,c,headZ-(form%2)*.012],hx=head[0],hz=head[2],size=[1,.96,1.035,.99][form],wide=[1,.90,1.06,.97][form];
+   oval(hip,[.105,.151,.095],13,high?14:8,6);
+   contour([[x,c,hipZ,.095,.13],[x+.008,c,hipZ+.07,.115,.145],[x+.012,c,shoulderZ-.05,.121,.174*wide],[x+.012,c,shoulderZ,.102,.168*wide],[x+.022,c,shoulderZ+.039,.063,.096]],16);
+   tube([x+.025,c,shoulderZ+.015],[hx,c,hz-.065],.047,.037,14);
+   const rows=[[-.002,-.092,.045,.038],[.013,-.072,.068,.051],[.009,-.036,.083,.071],[.001,.005,.090,.078],[-.006,.046,.088,.075],[-.013,.081,.065,.059],[-.015,.104,.024,.028],[-.015,.109,.004,.005]].map(([dx,dz,rx,ry])=>[hx+dx*size,c,hz+dz*size,rx*size,ry*size*wide]);
+   contour(rows,(j,front)=>j>=5||j>=2&&front<-.35||j>=4&&front<.48?15:14);
    for(const sign of [-1,1]){
-    const sh=[shoulder[0],c+sign*.14,shoulderZ],el=[x+.18,c+sign*.15,shoulderZ-.14],hand=drive?[small?.30:.38,c+sign*.12,small?.96:shoulderZ-.05]:[x+.20,c+sign*.10,hipZ+.08];
-    tube(sh,el,.055,.043,16);tube(el,hand,.043,.031,16);oval(hand,[.04,.035,.037],14);
-    const knee=[x+.28,c+sign*.095,hipZ-.02],foot=[x+.35,c+sign*.095,.28];tube([x,c+sign*.08,hipZ],knee,.077,.055,13);tube(knee,foot,.055,.037,13);
+    oval([hx-.008,c+sign*.077*wide,hz-.018],[.019,.013,.030],14,high?12:8,6);
+    if(high)oval([hx-.003,c+sign*.083*wide,hz-.018],[.009,.004,.016],20,8,4);
+    const ey=c+sign*.031*wide,ex=hx+.077*size,ez=hz+.021*size;
+    oval([ex,ey,ez],[.009,.016,.006],17,high?12:8,4);
+    oval([ex+.007,ey,ez],[.004,.006,.005],18,8,4);
+    if(high){tube([ex-.002,ey-.017,ez+.012],[ex+.001,ey+.014,ez+.014],.0027,.0024,15);oval([hx+.064*size,c+sign*.043,hz-.012],[.016,.018,.020],14,10,5);}
+   }
+   oval([hx+.091*size,c,hz-.009],[.019,.015,.022],14,high?12:8,6);
+   oval([hx+.096*size,c,hz-.023],[.012,.017,.009],14,8,4);
+   if(high){oval([hx+.101*size,c-.008,hz-.025],[.003,.004,.003],20,6,4);oval([hx+.101*size,c+.008,hz-.025],[.003,.004,.003],20,6,4);}
+   oval([hx+.071*size,c,hz-.049],[.007,.024,.004],19,high?12:8,4);
+   if(form===1||form===3){oval([hx-.052,c,hz+.043],[.041,.078,.062],15,high?14:8,6);if(form===3)oval([hx-.066,c,hz-.058],[.034,.061,.077],15,high?12:8,6);}
+   // Open collar, seat belt and bent arms; hands lie on the steering wheel.
+   if(high){quad([x+.10,c-.065,shoulderZ+.018],[x+.116,c-.022,shoulderZ-.063],[x+.116,c+.022,shoulderZ-.063],[x+.10,c+.065,shoulderZ+.018],20);
+    quad([x+.104,c-.113,shoulderZ+.014],[x+.118,c-.082,shoulderZ+.014],[x+.13,c+.123,hipZ+.055],[x+.13,c+.091,hipZ+.055],5);}
+   for(const sign of [-1,1]){
+    const sh=[shoulder[0],c+sign*.143*wide,shoulderZ-.012],el=[x+.18,c+sign*.15,shoulderZ-.14],hand=drive?[small?.30:.38,c+sign*.12,small?.96:shoulderZ-.05]:[x+.20,c+sign*.10,hipZ+.08];
+    oval(sh,[.060,.057,.072],16,high?12:8,6);tube(sh,el,.051,.041,16);tube(el,hand,.039,.027,16);
+    oval(hand,[.039,.027,.021],14,high?12:8,5);
+    if(high)for(let k=0;k<4;k++){const dy=(k-1.5)*.010;tube([hand[0]+.018,hand[1]+dy,hand[2]],[hand[0]+.033,hand[1]+dy,hand[2]-.012],.0054,.0045,14);}
+    const knee=[x+.28,c+sign*.095,hipZ-.02],foot=[x+.35,c+sign*.095,.28];tube([x,c+sign*.08,hipZ],knee,.073,.053,13);tube(knee,foot,.053,.037,13);
+    if(high)oval([foot[0]+.044,foot[1],foot[2]-.006],[.081,.044,.028],5,10,5);
    }
   }
   person(-1,true);if(passenger)person(1,false);
   const part={vertices:new Float32Array(vertices),center:[0,0,0],wheel:null};cpuPeople.set(key,part);return part;
  }
- function occupantPart(S,passenger){
-  const key=S.id+":"+Number(passenger);if(occupants.has(key))return occupants.get(key);
-  const geom=occupantGeometry(S,passenger),buffer=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,geom.vertices,gl.STATIC_DRAW);
+ function occupantPart(S,passenger,variant,detail){
+  const key=S.id+":"+Number(passenger)+":"+variant+":"+detail;if(occupants.has(key))return occupants.get(key);
+  const geom=occupantGeometry(S,passenger,variant,detail),buffer=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,geom.vertices,gl.STATIC_DRAW);
   for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,1,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,28,offset);}
   gl.bindVertexArray(null);const part={vao,buffer,count:geom.vertices.length/7,center:geom.center,wheel:null,glass:false};occupants.set(key,part);return part;
  }
@@ -209,11 +236,11 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   if(!surface){if(cpuSurfaces.size>=12)cpuSurfaces.delete(cpuSurfaces.keys().next().value);surface={img:cpuCtx.createImageData(w,h),zbuf:new Float32Array(w*h)};cpuSurfaces.set(surfaceKey,surface);}
   const {img,zbuf}=surface;if(!img?.data)return false;const px=img.data;px.fill(0);zbuf.fill(Infinity);
   const person=occupantHash(actor?.id??(player?"player":m.id)),colors=Mesh.materials.map(([k,hex])=>rgb(k==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex));
-  colors.push(rgb(["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4]),rgb(["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4]),rgb(["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5]));
+  colors.push(rgb(["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4]),rgb(["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4]),rgb(["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5]),rgb("#ded9d1"),rgb(["#494235","#324c59","#575d43","#292a29"][(person>>>10)%4]),rgb("#986359"),rgb(["#a97c60","#94674e","#b18b71","#805c45"][person%4]));
   const lightOn=env.sunlight?.level<.65||env.weather?.rain>.05,brake=player?!!env.g?.braking:!!actor?.braking,amb=clamp(env.ambient??1,.1,1);
   const scale=[L/S.length,W/S.width,H/S.height],M=q.matrix,near=1e-5,steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),lim=Mesh.steeringFor(S),roll=wheelRoll(env,S,player,actor);
   const damage=actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
-  const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,id));
+  const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0,(person>>>12)%4,(!env.mirror&&(player||Math.max(q.w,q.h)>115))?"high":"low"));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,id));
   function clipCoord(x,y,z){return [M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14],M[3]*x+M[7]*y+M[11]*z+M[15]];}
   function cut(poly,plane){
    const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=plane(a),db=plane(b);if(da>=0)out.push(a);if((da>=0)!==(db>=0)){const k=da/(da-db);out.push(a.map((v,i)=>v+(b[i]-v)*k));}}return out;
@@ -243,7 +270,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
     if(mat===7&&brake)co=co.map((v,i)=>Math.max(v,[245,25,15][i]));
     if(mat===6&&lightOn&&V[i]>0)co=co.map((v,i)=>Math.max(v,[240,227,195][i]));
     if(mat===8&&env.indicators?.[(V[i+1]+V[i+8]+V[i+15])<0?0:1])co=[255,172,35];
-    if(mat===14)co=c.map((v,k)=>Math.max(co[k],Math.round(v*(.68+.13*amb)*255)));
+    if(mat===14||mat>=17)co=c.map((v,k)=>Math.max(co[k],Math.round(v*(.68+.13*amb)*255)));
     const pts=[];for(let j=0;j<3;j++){const k=i+j*7,p=transform(V[k],V[k+1],V[k+2]);for(let n=0;n<3;n++)p[n]=(p[n]+part.center[n])*scale[n];if(damage?.severity&&p[0]>L*.275){const dent=(p[0]-L*.275)/(L*.225)*damage.severity;p[0]-=dent*.25;if(p[2]>.4)p[2]-=dent*.12;}pts.push(clipCoord(...p));}
     if(mat===4&&model.transparentGlass){glass.push({pts,co,d:pts.reduce((n,v)=>n+v[2]/Math.max(near,v[3]),0)/3});continue;}
     drawTriangle(pts,co,1);
@@ -269,8 +296,8 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   gl.viewport(0,bottom,width,height);gl.scissor(0,bottom,width,height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
   const {model,parts}=get(m.id,!env.mirror&&(close||extent>150)?"high":"low"),S=model.spec;
   const id=actor?.id??(player?"player":m.id),person=occupantHash(id),skin=["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4],hair=["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4],coat=["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5];
-  const colors=Mesh.materials.flatMap(([key,hex])=>rgb(key==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex)).concat(...[skin,hair,coat].map(rgb));
-  gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],colors);gl.uniform1fv(uniform["uGloss[0]"],Mesh.materials.map(v=>v[2]).concat([.12,.06,.08]));
+  const colors=Mesh.materials.flatMap(([key,hex])=>rgb(key==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex)).concat(...[skin,hair,coat,"#ded9d1",["#494235","#324c59","#575d43","#292a29"][(person>>>10)%4],"#986359",["#a97c60","#94674e","#b18b71","#805c45"][person%4]].map(rgb));
+  gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],colors);gl.uniform1fv(uniform["uGloss[0]"],Mesh.materials.map(v=>v[2]).concat([.12,.06,.08,.15,.20,.08,.08]));
   const eye=env.camera.eye||{},vx=(eye.x??(x-12*Math.cos(env.yaw||0)))-x,vy=(eye.y??(y-12*Math.sin(env.yaw||0)))-y,ca=Math.cos(a),sa=Math.sin(a);
   gl.uniform3fv(uniform.uView,[vx*ca+vy*sa,-vx*sa+vy*ca,eye.z||6]);
   gl.uniform3fv(uniform.uLight,[.7,-.5,.9]);gl.uniform1f(uniform.uAmbient,clamp(env.ambient??1,.1,1));
@@ -282,7 +309,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   gl.uniform1f(uniform.uGlassAlpha,1);
   gl.uniform2fv(uniform.uIndicators,env.indicators||[0,0]);
   const occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
-  const drawParts=[...parts.filter(p=>!p.glass)];if(model.transparentGlass&&occupied)drawParts.push(occupantPart(S,person%3!==0));if(Math.max(q.w,q.h)>45)drawParts.push(platePart(S,id));drawParts.push(...parts.filter(p=>p.glass));
+  const drawParts=[...parts.filter(p=>!p.glass)];if(model.transparentGlass&&occupied)drawParts.push(occupantPart(S,person%3!==0,(person>>>12)%4,(!env.mirror&&(player||extent>115))?"high":"low"));if(Math.max(q.w,q.h)>45)drawParts.push(platePart(S,id));drawParts.push(...parts.filter(p=>p.glass));
   for(const part of drawParts){
    if(part.glass){gl.enable(gl.BLEND);gl.blendColor(0,0,0,.32);gl.blendFuncSeparate(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ONE,gl.ZERO);gl.depthMask(false);}
    const delta=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?limits.innerAngle:limits.outerAngle):0;
