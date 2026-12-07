@@ -4,7 +4,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 const require=createRequire(import.meta.url);
 const Mesh=require('../public/academy/driving-authored-mesh.js');
 const models=Object.values(Mesh.models);
-assert.equal(models.length,8);
+assert.equal(models.length,9);assert.ok(Mesh.models.zuk);
 for(const entry of models){const S=entry.spec;
 for(const detail of ['high','low']){
  const model=entry.build(detail);assert.equal(model.parts.length,5);
@@ -67,8 +67,8 @@ console.log('PASS individual fuel, refuel cost, switching, migration and wheel c
    assert.ok(pixels>100,S.id+' software raster must render visible geometry');
   }
  }
- assert.equal(R.status.softwareDraws.garage,24);
- console.log('PASS 24 original meshes rendered without WebGL, including front/side/rear');
+ assert.equal(R.status.softwareDraws.garage,models.length*3);
+ console.log('PASS 27 original meshes rendered without WebGL, including front/side/rear');
 }
 // Verify visible tyres on both axles, not merely a nonempty body silhouette.
 {
@@ -126,7 +126,7 @@ console.log('PASS individual fuel, refuel cost, switching, migration and wheel c
   assert.equal(left.filter(p=>right.includes(p)).length,0);
   assert.equal(both.length,left.length+right.length);
  }
- console.log('PASS 8 original vehicles, front/rear, both directions, hazards and off phase');
+ console.log('PASS 9 original vehicles, front/rear, both directions, hazards and off phase');
 }
 {
  const html=readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8');
@@ -179,7 +179,7 @@ console.log('PASS individual fuel, refuel cost, switching, migration and wheel c
   const mask=indicators=>{assert.equal(R.draw({...env,indicators},0,0,0,{id:S.id},S.length,S.width,S.height,'#b4bfc7',false,null),true);let n=0;for(let i=0;i<img.data.length;i+=4)if(img.data[i]===255&&img.data[i+1]===172&&img.data[i+2]===35)n++;return n;};
   assert.equal(mask([0,0]),0);assert.ok(mask(side<0?[1,0]:[0,1])>5,S.id+" side repeater "+side);
  }
- console.log("PASS visible side indicator pixels on both sides of eight original cars");
+ console.log("PASS visible side indicator pixels on both sides of nine original vehicles");
 }
 
 // An occupied cabin must visibly differ from a parked, empty model, and
@@ -213,7 +213,7 @@ console.log('PASS individual fuel, refuel cost, switching, migration and wheel c
    }
   }
  }
- console.log('PASS closed floors, visible cabin occupants and real perspective indicator pixels on 8 models / mobile and desktop');
+ console.log('PASS closed floors, visible cabin occupants and real perspective indicator pixels on 9 models / mobile and desktop');
 }
 
 if(process.argv.includes('--geometry-only'))process.exit(0);
