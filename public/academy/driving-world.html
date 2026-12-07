@@ -296,7 +296,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261207-occupied-cabins"></script><script src="./driving-authored-renderer.js?v=20261207-occupied-cabins"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-civilian-gait"></script>
+<script src="./driving-authored-mesh.js?v=20261207-occupied-cabins"></script><script src="./driving-authored-renderer.js?v=20261207-occupied-cabins"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-practice-hills"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -341,7 +341,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  let overviewOpen=false,mapZoom=0,mapAt=-Infinity,mapCenter=null;
  let gpsDestination=null,gpsRoute=null,gpsCursor=0,gpsGuide=null,gpsLostAt=null,gpsArrived=false,gpsRetryAt=-Infinity,mapProjection=null;
  const gpsArrows={straight:"M32 53V12M16 28L32 12 48 28",left:"M46 52V31Q46 19 34 19H12M24 7L12 19 24 31",right:"M18 52V31Q18 19 30 19H52M40 7L52 19 40 31",roundabout:"M32 54V45M32 45A17 17 0 1 1 48 25M48 10V25H33",exit:"M22 52V34A13 13 0 0 1 35 21H53M41 9L53 21 41 33",uturn:"M18 54V25A14 14 0 0 1 46 25V45M34 33L46 45 58 33",arrival:"M16 55V9H51L43 21 51 33H16",pending:"M32 51V34M32 21V13"};
- let lastGpsArrow;
+ let lastGpsArrow,practiceNav=null,practiceMuted=false;
  function drawGpsArrow(kind){
   const path=gpsArrows[kind==="bend-left"?"left":kind==="bend-right"?"right":kind]||gpsArrows.pending;
   if(lastGpsArrow===path)return;lastGpsArrow=path;
@@ -349,7 +349,33 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  const gpsInstructions={straight:"Jedź prosto",left:"Skręć w lewo",right:"Skręć w prawo",roundabout:"Wjedź na rondo",exit:"Zjedź z ronda","bend-left":"Łuk w lewo","bend-right":"Łuk w prawo",arrival:"Cel osiągnięty"};
  function gpsDistance(m){return m>=1000?(m/1000).toFixed(1).replace(".",",")+" km":Math.max(0,Math.round(m))+" m";}
+ function practiceArrow(nav){
+  const el=$("gps-arrow"),target=nav.target;
+  let angle=target?E.ang(Math.atan2(target.y-g.y,target.x-g.x)-g.a):0;
+  if(nav.phase==="hill-start")angle=E.ang(Math.PI/2-g.a);
+  const stop=nav.waiting&&nav.phase!=="hill-start"&&target&&Math.hypot(target.x-g.x,target.y-g.y)<2.1;
+  const key=nav.all?"practice-done":stop?"practice-stop":"practice-"+Math.round(angle*180/Math.PI);
+  if(lastGpsArrow===key)return;lastGpsArrow=key;
+  const path=nav.all?"M12 32L26 46 52 18":stop?"M18 18H46V46H18Z":gpsArrows.straight;
+  const rotation=nav.all||stop?0:Math.round(angle*180/Math.PI);
+  el.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path transform="rotate('+rotation+' 32 32)" d="'+path+'" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ }
+ function drawPracticeMap(C,P,nav){
+  if(!nav?.target||nav.all)return;
+  const pts=[{x:g.x,y:g.y},...(nav.remainingPoints?.length?nav.remainingPoints:[nav.target])];
+  C.strokeStyle="#36bdf0";C.lineWidth=2.8;C.beginPath();pts.forEach((p,i)=>i?C.lineTo(...P(p.x,p.y)):C.moveTo(...P(p.x,p.y)));C.stroke();
+  const q=P(nav.target.x,nav.target.y);C.fillStyle=nav.waiting?"#f1ca72":"#7de9ff";C.beginPath();C.arc(...q,4,0,Math.PI*2);C.fill();C.strokeStyle="#16394a";C.lineWidth=1;C.stroke();
+ }
  function gpsUpdateUI(){
+  if(practiceNav){
+   const n=practiceNav,d=n.target?Math.hypot(n.target.x-g.x,n.target.y-g.y):0;
+   $("gps-hud").hidden=false;$("map-cancel").disabled=false;$("map-go").disabled=false;
+   $("gps-hud").dataset.kind=n.all?"arrival":"practice";$("gps-hud").setAttribute("aria-label",n.label);practiceArrow(n);
+   $("gps-instruction").textContent=n.wrong?"Właściwa kategoria":n.all?"Plac ukończony":"Plac "+Math.min(n.total,n.completed+1)+"/"+n.total+(n.target?" · "+gpsDistance(d):"");
+   $("gps-distance").textContent=n.label;
+   $("gps-feedback").textContent=n.label+(n.wrong?"":" · "+n.completed+"/"+n.total+" ukończonych");
+   return;
+  }
   const active=!!gpsDestination;$("gps-hud").hidden=!active;$("map-cancel").disabled=!active;$("map-go").disabled=!gpsRoute;
   if(!active){$("gps-feedback").textContent="Wybierz cel na mapie.";return;}
   const guide=gpsGuide;$("gps-hud").dataset.kind=guide?.kind||"pending";$("gps-hud").setAttribute("aria-label",guide?(gpsInstructions[guide.kind]+" "+gpsDistance(guide.distance)):"Przeliczanie trasy");
@@ -358,16 +384,31 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   $("gps-distance").textContent=guide?(guide.kind==="arrival"?(gpsDestination.station?"Zatrzymaj się przy dystrybutorze.":"Jesteś na miejscu."):gpsInstructions[guide.kind]+" · Do celu "+gpsDistance(guide.remaining)):gpsRoute?"Wróć na wyznaczoną trasę":"Jedź zgodnie ze znakami — brak bezpiecznej trasy";
   $("gps-feedback").textContent=gpsDestination.label+" · "+(guide?gpsDistance(guide.remaining):gpsRoute?gpsDistance(gpsRoute.meters):"brak dostępnej trasy");
  }
- function gpsClear(){gpsDestination=null;gpsRoute=null;gpsCursor=0;gpsGuide=null;gpsLostAt=null;gpsArrived=false;gpsRetryAt=-Infinity;gpsUpdateUI();mapAt=-Infinity;}
+ function gpsClear(){practiceMuted=!!E.practicePadAt(g.x,g.y);practiceNav=null;gpsDestination=null;gpsRoute=null;gpsCursor=0;gpsGuide=null;gpsLostAt=null;gpsArrived=false;gpsRetryAt=-Infinity;gpsUpdateUI();mapAt=-Infinity;}
  function gpsReplan(loc){
   gpsRoute=E.gpsPlan(loc,gpsDestination,g.index);gpsCursor=0;gpsLostAt=null;gpsRetryAt=g.worldT;
   gpsGuide=E.gpsProgress(gpsRoute,loc,0);gpsArrived=gpsGuide?.kind==="arrival";gpsUpdateUI();
  }
  function gpsSet(target){
   if(!target||!ready||g.done)return false;
-  gpsDestination=target;gpsArrived=false;gpsReplan(E.locate(g.x,g.y,g.a));mapAt=-Infinity;return !!gpsRoute;
+  practiceMuted=false;practiceNav=null;gpsDestination=target;gpsArrived=false;
+  if(target.site===E.practiceSite.id&&E.practicePadAt(g.x,g.y)){gpsRoute=null;gpsGuide=null;gpsTick(E.locate(g.x,g.y,g.a));mapAt=-Infinity;return !!practiceNav;}
+  gpsReplan(E.locate(g.x,g.y,g.a));mapAt=-Infinity;return !!gpsRoute;
  }
  function gpsTick(loc){
+  const pad=E.practicePadAt(g.x,g.y),wasLocal=practiceNav;
+  if(!pad)practiceMuted=false;
+  if(pad&&!practiceMuted&&(!gpsDestination||gpsDestination.site===E.practiceSite.id)){
+   practiceNav=E.practiceGuide(g);
+   if(practiceNav?.wrong){const exit={x:pad.cx,y:pad.y-7};practiceNav={...practiceNav,target:exit,remainingPoints:[exit],label:practiceNav.label+" · wyjedź przez bramę"};}
+   gpsArrived=true;gpsUpdateUI();return;
+  }
+  practiceNav=null;
+  if(wasLocal&&gpsDestination?.site===E.practiceSite.id){
+   if(wasLocal.wrong){gpsArrived=false;gpsReplan(loc);return;}
+   gpsDestination=null;gpsRoute=null;gpsGuide=null;gpsArrived=false;gpsUpdateUI();return;
+  }
+  if(wasLocal)gpsUpdateUI();
   if(!gpsDestination||gpsArrived)return;
   const next=E.gpsProgress(gpsRoute,loc,gpsCursor);
   if(next){gpsCursor=next.cursor;gpsGuide=next;gpsLostAt=null;gpsArrived=next.kind==="arrival";gpsUpdateUI();return;}
@@ -437,7 +478,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const p=E.lane(r,leg.dir,i===gpsCursor&&gpsGuide?gpsGuide.at:leg.start,0),q=E.lane(r,leg.dir,leg.end,0);C.moveTo(...P(p.x,p.y));C.lineTo(...P(q.x,q.y));
    }C.stroke();
   }
-  if(gpsDestination&&Math.hypot(gpsDestination.x-cx,gpsDestination.y-cy)<radius){
+  if(practiceNav)drawPracticeMap(C,P,practiceNav);
+  if(!practiceNav&&gpsDestination&&Math.hypot(gpsDestination.x-cx,gpsDestination.y-cy)<radius){
    const q=P(gpsDestination.x,gpsDestination.y);C.fillStyle="#fbd278";C.beginPath();C.arc(...q,4,0,Math.PI*2);C.fill();
   }
   const x=W/2,y=H/2;
@@ -597,6 +639,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    C.fillStyle=active?"#c2e7f3":"#c8cbd0";mapRect(pad.x,pad.y,pad.w,pad.h);
    C.strokeStyle=active?"#176da1":"#536b79";C.lineWidth=active?1.6:.8;mapRect(pad.x,pad.y,pad.w,pad.h,true);
    if(pad.w*m.scale>12){C.fillStyle="#173a50";C.font="bold 10px system-ui";C.textAlign="center";C.textBaseline="middle";C.fillText(pad.cat,p[0],p[1]);}
+   if(pad.hill){const h=pad.hill;C.fillStyle="#817b72";mapRect(h.x-h.half,h.up0,h.half*2,h.down1-h.up0);}
    if(mapZoom>=4)for(const task of pad.exercises.filter(t=>!active||!t.types||t.types.includes(E.vehicle(g.index).type))){
     for(const path of task.lines||[]){C.strokeStyle="#f8f8ee";C.lineWidth=1;C.beginPath();path.forEach((v,i)=>i?C.lineTo(...P(v.x,v.y)):C.moveTo(...P(v.x,v.y)));C.stroke();}
     C.fillStyle="#e79639";for(const post of task.posts||[]){const q=P(post.x,post.y);C.beginPath();C.arc(...q,1.5,0,Math.PI*2);C.fill();}
@@ -647,6 +690,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    C.strokeStyle="#1678d4";C.lineWidth=3;C.beginPath();
    for(let i=gpsCursor;i<gpsRoute.legs.length;i++){const leg=gpsRoute.legs[i],r=E.roads[leg.road],p=E.lane(r,leg.dir,i===gpsCursor&&gpsGuide?gpsGuide.at:leg.start,0),q=E.lane(r,leg.dir,leg.end,0);C.moveTo(...P(p.x,p.y));C.lineTo(...P(q.x,q.y));}C.stroke();
   }
+  if(practiceNav)drawPracticeMap(C,P,practiceNav);
   const labels=[],marker=P(g.x,g.y);
   for(const n of E.initLearners(g)){
    const p=E.npcPoint(n);if(!inside(p.x,p.y))continue;const q=P(p.x,p.y),same=E.vehicle(n.trainingIndex).cat===E.vehicle(g.index).cat;
@@ -945,6 +989,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  function reset(ask=false){if(!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}const previousAid=g.aidPrevious,legal={ownedModels:g.ownedModels||[],yardStock:g.yardStock||[],yardSales:g.yardSales||0,npcRecovery:g.npcRecovery||[],turnHelp:g.turnHelp!==false,practiceExamSeen:g.practiceExamSeen||[],roadQuizSeen:g.roadQuizSeen||[],missionCompleted:g.missionCompleted||{},legalPoints:g.legalPoints||0,finesPLN:g.finesPLN||0,tickets:g.tickets||[]};gpsClear();clearInterpolation();setOverview(false);cameraState=null;furnitureCache=null;running=false;clearHeld();const selected=Number($("vehicle").value),index=Number.isInteger(selected)&&E.R.vehicles[selected]?selected:g.index;g=E.fresh(index,false,"city",g.bank+(g.gameWon?0:F.points(g)));resetFeedback();silence();syncCategory(index);g.aidPrevious=previousAid;Object.assign(g,legal);g.weather=weather;g.worldT=Date.now()/1000;g.mode=mode;hidePassedSign();signAhead=[];signAt=-Infinity;lastSignLoc=E.locate(g.x,g.y,g.a);$("end").hidden=true;roadQuizResult=null;if(ask)startQuizDue=true;status("Naciśnij gaz, aby ruszyć.");hud();save();}
   function renderVehicleMesh(env,x,y,a,m,L,W,H,col,player,actor){
+   if(!env.preview){const height=E.practiceElevation(x,y),pitch=Math.atan(E.practiceGradient(x,y,a));if(height||pitch)actor={...actor,towZ:(actor?.towZ||0)+height,towPitch:(actor?.towPitch||0)+pitch};}
    const {ctx,camera,P,ambient,shade,polygon,oblique,yaw,quality,weather,sunlight,g,visualT,glow}=env;
    const len=L,width=W,height=H;
    const c=Math.cos(a),s=Math.sin(a),sc=camera.scaleAt(x,y),l=L/2,w=W/2,paint=shade(col||m.color,ambient),lightPaint=shade(col||m.color,ambient*1.13),dark=shade(col||m.color,ambient*.69),glass=shade("#365565",ambient*.94);
@@ -2653,7 +2698,24 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(mark.depth>1)line(mark.x,mark.y,mark.tx,mark.ty,shade("#493f30",ambient),mark.width*.45);
   }
   // Actual asphalt surfaces, independent of the narrow routing centre lines.
-  for(const p of E.practicePads)if(visible(p.cx,p.y+p.h/2,90))box(p.x,p.y,p.w,p.h,asphalt);
+  function practiceHill(pad){
+   const h=pad.hill;if(!h)return;
+   const sections=[[h.up0,0],[h.up1,h.rise],[h.top1,h.rise],[h.down1,0]],x0=h.x-h.half,x1=h.x+h.half;
+   const surface=(pts,col)=>polygon(camera.groundPolygon(pts),shade(col,ambient));
+   for(let i=1;i<sections.length;i++){
+    const [a,za]=sections[i-1],[b,zb]=sections[i];
+    for(const x of [x0,x1])surface([[x,a,0],[x,b,0],[x,b,zb],[x,a,za]],"#827d71");
+    surface([[x0,a,za],[x1,a,za],[x1,b,zb],[x0,b,zb]],i===2?"#596167":"#65686a");
+    for(const x of [x0+.17,x1-.17])surface([[x-.075,a,za+.018],[x+.075,a,za+.018],[x+.075,b,zb+.018],[x-.075,b,zb+.018]],"#e5e0cf");
+   }
+   const y=pad.exercises.find(t=>t.hill)?.forward[2]?.y||h.up0+8,z=E.practiceElevation(h.x,y)+.023;
+   surface([[x0+.2,y-.14,z],[x1-.2,y-.14,z],[x1-.2,y+.14,z],[x0+.2,y+.14,z]],"#efe7d1");
+   for(const x of [x0-.18,x1+.18])for(let y=h.up0+3;y<h.down1;y+=6){if(!visible(x,y,3))continue;
+    const base=E.practiceElevation(h.x,y),q=P(x,y,base),top=P(x,y,base+.68);
+    ctx.strokeStyle="#d6d4c8";ctx.lineWidth=Math.max(.55,camera.scaleAt(x,y)*.075);ctx.beginPath();ctx.moveTo(...q);ctx.lineTo(...top);ctx.stroke();
+   }
+  }
+  for(const p of E.practicePads)if(visible(p.cx,p.y+p.h/2,90)){box(p.x,p.y,p.w,p.h,asphalt);practiceHill(p);}
   // Highlight only the legal route lane in the visible area; markings are drawn over it.
   if(gpsRoute&&gpsGuide&&!gpsArrived){
    const visibleRoads=new Set(span.map(r=>r.id));
@@ -3016,7 +3078,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   // Planar lettering follows perspective, rather than floating above the pad.
   const groundFont={A:["01110","10001","10001","11111","10001","10001","10001"],B:["11110","10001","10001","11110","10001","10001","11110"],C:["01111","10000","10000","10000","10000","10000","01111"],D:["11110","10001","10001","10001","10001","10001","11110"],E:["11111","10000","10000","11110","10000","10000","11111"],T:["11111","00100","00100","00100","00100","00100","00100"],"1":["00100","01100","00100","00100","00100","00100","01110"],"2":["01110","10001","00001","00110","01000","10000","11111"],"+":["00000","00100","00100","11111","00100","00100","00000"]};
-  const practice=E.practiceGuide(g);
+  const practice=practiceNav;
   for(const pad of E.practicePads){
    if(!visible(pad.cx,pad.y+pad.h/2,95))continue;
    const edge=[{x:pad.x,y:pad.y},{x:pad.x+pad.w,y:pad.y},{x:pad.x+pad.w,y:pad.y+pad.h},{x:pad.x,y:pad.y+pad.h},{x:pad.x,y:pad.y}];
@@ -3032,8 +3094,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    const chosen=practice?.pad.id===pad.id&&!practice.wrong?practice:null;
    if(chosen){
-    const pts=chosen.phase==="start"?[{x:g.x,y:g.y},chosen.task.start]:chosen.points;stroke(pts,"#36bdf0",.15);let carry=0;
-    for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<.001)continue;for(let m=2.7-carry;m<=len;m+=2.7){const x=a.x+dx*m/len,y=a.y+dy*m/len,k=Math.atan2(dy,dx),l=E.orientedPoint(x,y,k,-.52,-.35),f=E.orientedPoint(x,y,k,.55,0),r=E.orientedPoint(x,y,k,-.52,.35);stroke([l,f,r],"#36bdf0",.17);}carry=(carry+len)%2.7;}
+    const pts=chosen.target?[{x:g.x,y:g.y},...(chosen.remainingPoints?.length?chosen.remainingPoints:[chosen.target])]:[];
+    const routeStroke=(pts,col,width)=>{ctx.strokeStyle=col;ctx.lineWidth=Math.max(.8,camera.scaleAt(g.x,g.y)*width);ctx.beginPath();for(let i=0;i<pts.length;i++){const p=pts[i],q=P(p.x,p.y,E.practiceElevation(p.x,p.y)+.025);if(i)ctx.lineTo(...q);else ctx.moveTo(...q);}ctx.stroke();};
+    routeStroke(pts,"#36bdf0",.15);let carry=0;
+    if(chosen.target){const t=chosen.target,ring=Array.from({length:25},(_,i)=>{const a=i*Math.PI/12;return {x:t.x+1.25*Math.cos(a),y:t.y+1.25*Math.sin(a)};});routeStroke(ring,chosen.waiting?"#f1d16e":"#72eaff",.13);}
+    for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<.001)continue;for(let m=2.7-carry;m<=len;m+=2.7){const x=a.x+dx*m/len,y=a.y+dy*m/len,k=Math.atan2(dy,dx),l=E.orientedPoint(x,y,k,-.52,-.35),f=E.orientedPoint(x,y,k,.55,0),r=E.orientedPoint(x,y,k,-.52,.35);routeStroke([l,f,r],"#36bdf0",.17);}carry=(carry+len)%2.7;}
    }
   }
   for(const a of [...E.hazardsNear(camera.x,camera.y,sight),...E.faunaNear(camera.x,camera.y,sight,visualT).map(b=>({type:"resident",id:b.id,animal:b}))]){
@@ -3565,7 +3630,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  $("drive-zoom-minus").onclick=()=>zoomDrivingBy(-1);$("drive-zoom-plus").onclick=()=>zoomDrivingBy(1);
  let wheelAt=-Infinity;
  canvas.addEventListener("wheel",e=>{if(e.ctrlKey||e.metaKey||drivingInputBlocked()||!e.deltaY)return;e.preventDefault();const t=nowMs();if(t-wheelAt<110)return;wheelAt=t;zoomDrivingBy(e.deltaY<0?1:-1);},{passive:false});
- $("map-fuel").onclick=gpsFuel;$("map-practice").onclick=()=>{const target=E.gpsSiteTarget(E.practiceSite.id,g.index);if(target){gpsSet(target);$("map-place").value=String(E.practiceSite.id);mapCenter={x:E.practiceSite.x+E.practiceSite.w/2,y:E.practiceSite.y+E.practiceSite.h/2};mapZoom=3.5;drawOverview();}};$("map-cancel").onclick=()=>{gpsClear();drawOverview();};$("map-go").onclick=()=>{if(gpsRoute)setOverview(false);};
+ $("map-fuel").onclick=gpsFuel;$("map-practice").onclick=()=>{const target=E.gpsSiteTarget(E.practiceSite.id,g.index);if(target){gpsSet(target);$("map-place").value=String(E.practiceSite.id);mapCenter={x:E.practiceSite.x+E.practiceSite.w/2,y:E.practiceSite.y+E.practiceSite.h/2};mapZoom=3.5;drawOverview();}};$("map-cancel").onclick=()=>{gpsClear();drawOverview();};$("map-go").onclick=()=>{if(gpsRoute||practiceNav)setOverview(false);};
  miniMap.onclick=()=>{if(!ready||miniMap.disabled||overviewOpen)return;mapCenter=null;overviewLocalScale=true;setOverview(true);};
  $("map-toggle").onclick=()=>setOverview(!overviewOpen);$("map-close").onclick=()=>{setOverview(false);focusDriving();};$("map-minus").onclick=()=>{mapZoom=Math.max(0,mapZoom-.5);mapAt=-Infinity;drawOverview();};$("map-plus").onclick=()=>{mapZoom=Math.min(maxMapZoom,mapZoom+.5);mapAt=-Infinity;drawOverview();};$("map-local").onclick=()=>{mapCenter=null;mapZoom=maxMapZoom;mapAt=-Infinity;drawOverview();};
 
