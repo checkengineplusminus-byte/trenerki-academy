@@ -296,7 +296,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261206-reference-profile"></script><script src="./driving-authored-renderer.js?v=20261206-126p"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-civilian-gait"></script>
+<script src="./driving-authored-mesh.js?v=20261207-occupied-cabins"></script><script src="./driving-authored-renderer.js?v=20261207-occupied-cabins"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-civilian-gait"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -1022,7 +1022,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    };
    // One physical bicycle and articulated cyclist, including the mirror camera.
    if(actor?.kind==="cycle"){
-    const speed=Math.max(0,actor.v||0),phase=(visualT*speed/.34)+(citizenHash(actor.id)%628)/100;
+    const speed=Math.max(0,actor.v||0),travel=Number.isFinite(actor.progress)?actor.progress:Number.isFinite(actor.d)?actor.d:null,phase=(travel!==null?travel/.34:visualT*1.8)+(citizenHash(actor.id)%628)/100;
     const frame=shade(col||"#879b9a",ambient),wheelR=.34;
     for(const u of [-.57,.57]){
      wheelMesh(u,0,wheelR,.018);
@@ -1033,7 +1033,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     stroke([[.47,-.26,1.05],[.47,.26,1.05]],"#343b3d",.033);
     slab([[-.36,-.07],[-.13,-.07],[-.13,.07],[-.36,.07]],.84,.88,"#323634","#292c2b");
     addRider(true,seat,bar,phase);
-    if(lightState.front||E.vehicleLighting({type:"cycle"},{...weather,level:sunlight.level}).front){ellipse(.66,0,.63,.04,.035,"#fff1c4");ellipse(-.66,0,.62,.04,.035,"#cc4035");}
+    if(E.vehicleLighting({type:"cycle"},{...weather,level:sunlight.level}).front){ellipse(.66,0,.63,.04,.035,"#fff1c4");ellipse(-.66,0,.62,.04,.035,"#cc4035");}
     flush();return;
    }
    const bike=["bike","heavybike","moped","scooter"].includes(m.style);
