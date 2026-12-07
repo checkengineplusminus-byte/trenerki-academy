@@ -306,10 +306,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261207-closed-cabins-v5"></script><script src="./driving-authored-renderer.js?v=20261207-closed-cabins-v5"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-cpn-quiz-3d"></script>
+<script src="./driving-authored-mesh.js?v=20261207-closed-cabins-v5"></script><script src="./driving-authored-renderer.js?v=20261207-closed-cabins-v5"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-panel-estates-v1"></script><script src="./driving-panel-house-renderer.js?v=20261207-panel-estates-v1"></script>
 <script>
 (function browser(){
- const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
+ const panel=globalThis.DrivingPanelHouse;
+ if(panel&&!panel.status.attempted){panel.status.attempted=true;panel.load().then(()=>browser(),()=>browser());return;}
+ const E=worldEngine({panelEstates:panel?.status.ready===true}),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
 
  // Immutable world slots. Public ads are fetched only near the player; no
  // third-party advertising scripts, click tracking or remote image URLs.
@@ -2919,6 +2921,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    for(const sign of signs)queue(sign.x,sign.y,()=>paintWorldSign(c,sign,view,E.signBoardView(sign,view,view.heading,true),shade,ambient),3);
     // Real map parcels; visible walls, window bays and roof geometry instead of blocks.
    for(const b of buildings){if(!b)continue;queue(b.x+b.w/2,b.y+b.h/2,()=>{
+    if(b.sourceModel==="panel-house"){globalThis.DrivingPanelHouse.draw(c,b,view,ambient);const corners=[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]],i=b.frontFace??2;paintHouseAddress(c,b.houseNumber,corners[i],corners[(i+1)%4],b.height,view,ambient,shade);return;}
     const at=(u,v,z)=>[b.x+u*b.w,b.y+v*b.h,z],corners=[[0,0],[1,0],[1,1],[0,1]],H=b.height||4,wall=b.wall||"#d2c7b5",roof=b.roof||"#865f4e";
     const faces=corners.map((p,i)=>({i,d:(view.depth(...at(...p,0))+view.depth(...at(...corners[(i+1)%4],0)))/2})).sort((a,b)=>b.d-a.d);
     for(const {i} of faces){const a=corners[i],d=corners[(i+1)%4],pt=(t,z)=>at(a[0]+(d[0]-a[0])*t,a[1]+(d[1]-a[1])*t,z);polygon([pt(0,0),pt(1,0),pt(1,H),pt(0,H)],shade(wall,ambient*(i%2?.8:.95)));
@@ -3095,6 +3098,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   function pathRoad(r,color,width){line(r.A.x,r.A.y,r.B.x,r.B.y,color,width);}
   function box(x,y,ww,hh,c){if(oblique){polygon(camera.groundPolygon([[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]]),c);return;}const a=P(x,y);ctx.fillStyle=c;ctx.fillRect(a[0],a[1],ww*z,hh*z);}
   function urbanBuilding(b){
+   if(b.sourceModel==="panel-house"&&oblique){globalThis.DrivingPanelHouse.draw(ctx,b,camera,ambient);const corners=[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]],i=b.frontFace??2;paintHouseAddress(ctx,b.houseNumber,corners[i],corners[(i+1)%4],b.height,camera,ambient,shade);return;}
    const {x,y,w:ww,h:hh,height:H,wall:baseWall,roof:baseRoof,shape,label,flip}=b,cx=x+ww/2,cy=y+hh/2,frontFace=b.frontFace??2,houseNumber=b.houseNumber;
    const materialSeed=(Math.imul(Math.round(x),73856093)^Math.imul(Math.round(y),19349663))>>>0;
    const wall=shape==="gable"?["#d2c7b5","#bfc6ba","#c9b69f","#afb6ad","#d7cdbb"][materialSeed%5]:baseWall,roof=shape==="gable"?["#865f4e","#626c69","#896d59","#72584c"][materialSeed%4]:baseRoof;
@@ -3343,7 +3347,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    else if(land==="field"&&!farDetail){const crop=E.cropAt(x+12,y+12);for(const o of [3,8,13,18,23]){if(crop.vertical)line(x+o,y,x+o,y+25,crop.row,crop.id==="ploughed"?.65:.38);else line(x,y+o,x+25,y+o,crop.row,crop.id==="ploughed"?.65:.38);}if(crop.id==="maize"&&oblique)for(const o of [5,15]){const px=x+o,py=y+12;if(visible(px,py,3))add(px,py,()=>{const b=P(px,py),t=P(px,py,crop.height);ctx.strokeStyle=crop.row;ctx.lineWidth=Math.max(.7,camera.scaleAt(px,py)*.13);ctx.beginPath();ctx.moveTo(...b);ctx.lineTo(...t);ctx.stroke();});}}
   }
   for(const path of E.footpathsNear(camera.x,camera.y,sight+20)){
-   if(path.kind==="property")continue;
+   if(path.kind==="property"&&!path.id.startsWith("panel-walk-"))continue;
    for(const seg of path.segments){line(seg.A.x,seg.A.y,seg.B.x,seg.B.y,path.kind==="trail"?"#9b8d6d":"#c6bba3",path.width+.20);line(seg.A.x,seg.A.y,seg.B.x,seg.B.y,path.kind==="trail"?"#b3a180":"#d0c5ac",path.width);
     if(zoom>=driveScales.length-2){const near=E.projection(seg,pose.x,pose.y).u;for(let u=Math.max(0,Math.ceil((near-45)/1.4)*1.4);u<Math.min(seg.len,near+65);u+=1.4){const p=E.lane(seg,1,u,Math.sin(u*5)*path.width*.28);box(p.x-.035,p.y-.025,.07,.05,"#82765f");}}
    }
