@@ -2509,7 +2509,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   function plate(scale){
    const transforms=[],rects=[],labels=[];
    const ctx={save(){},restore(){},transform(...v){transforms.push(v)},fillRect(...v){rects.push(v)},strokeRect(){},fillText(...v){labels.push(v)}};
-   paint(ctx,"28A",[0,0],[10,0],4,(x,y,z)=>[scale*x,-scale*z],1);
+   paint(ctx,"28A",[0,0],[10,0],4,(x,y,z)=>[scale*x,-scale*z],1,(color)=>color);
    return {transforms,rects,labels};
   }
   const near=plate(100),far=plate(10);
