@@ -521,7 +521,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(miniMap.hidden!==hidden){miniMap.hidden=hidden;miniAt=-Infinity;}
   if(hidden)return;
   miniMap.disabled=$("map-toggle").disabled;
-  if(t-miniAt<100)return;miniAt=t;
+  if(t-miniAt<Math.min(180,Math.max(100,workMs*4)))return;miniAt=t;
   const rect=miniCanvas.getBoundingClientRect(),W=rect.width,H=rect.height;
   if(W<2||H<2||!miniCtx)return;
   const pixel=Math.min(1.5,devicePixelRatio||1),cw=Math.round(W*pixel),ch=Math.round(H*pixel);
@@ -848,8 +848,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const tileFree=free&&!E.urbanParcelAt(x+12,y+12,12),plant=(px,py)=>!E.footpathAt(px,py,1)&&!E.railCorridor(px,py)&&!E.urbanParcelAt(px,py,3)&&!E.locate(px,py,0,5);
   const trees=land==="forest"?E.forestPlants(x,y,(px,py,r)=>Math.hypot(px-E.wierzbicaKiosk.x-3,py-E.wierzbicaKiosk.y-2)>8+r&&!E.footpathAt(px,py,r+1)&&!E.railCorridor(px,py)&&!E.urbanParcelAt(px,py,r)&&!E.locate(px,py,0,r+2)):[];
   const shrubs=tileFree&&["town","village","meadow","forest"].includes(land)?[[x+19,y+18,1.25],[x+4,y+20,.85]].filter(p=>plant(p[0],p[1])):[];
-  const tufts=tileFree||land==="forest"?Array.from({length:18},(_,n)=>{const seed=((Math.imul(x+n*37,73856093)^Math.imul(y+n*53,19349663))>>>0);return {x:x+.5+(seed%2400)/100,y:y+.5+((seed>>>12)%2400)/100,height:.15+(seed%17)/60};}).filter(p=>!E.locate(p.x,p.y,0,1)&&!E.urbanParcelAt(p.x,p.y,1)):[];
-  const tile={land,free:tileFree,shrubs,trees,tufts};if(terrainCache.size>=2048)terrainCache.delete(terrainCache.keys().next().value);terrainCache.set(key,tile);return tile;
+  const tile={land,free:tileFree,shrubs,trees,tufts:null};if(terrainCache.size>=2048)terrainCache.delete(terrainCache.keys().next().value);terrainCache.set(key,tile);return tile;
+ }
+ // Grass detail is only generated when a visible nearby tile actually needs it.
+ // Mirrors and the low graphics tier do not pay for these location queries.
+ function terrainTufts(x,y,tile){
+  if(tile.tufts===null)tile.tufts=tile.free||tile.land==="forest"?Array.from({length:18},(_,n)=>{const seed=((Math.imul(x+n*37,73856093)^Math.imul(y+n*53,19349663))>>>0);return {x:x+.5+(seed%2400)/100,y:y+.5+((seed>>>12)%2400)/100,height:.15+(seed%17)/60};}).filter(p=>!E.locate(p.x,p.y,0,1)&&!E.urbanParcelAt(p.x,p.y,1)):[];
+  return tile.tufts;
  }
  function sampleBeforeStep(){
   const actors=new Map();for(const n of g.traffic){const p=E.npcPoint(n);actors.set(n.id,{...p,a:E.npcHeading(n)});}
@@ -1138,7 +1143,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     for(const f of mesh){
      if(f.size){ctx.beginPath();ctx.strokeStyle=f.colour;ctx.lineWidth=Math.max(.45,Math.min(env.mirror?3:30,sc*f.size));ctx.lineCap="round";ctx.lineJoin="round";let connected=false;for(const p of f.points){const q=at(...p);if(!q||!q.every(Number.isFinite)){connected=false;continue;}if(connected)ctx.lineTo(...q);else ctx.moveTo(...q);connected=true;}ctx.stroke();}
      else if(env.clipPolygon){if(!String(f.colour).startsWith("rgba("))env.clipPolygon(f.points.map(q=>world(...q)),f.colour);}
-     else {const projected=f.points.map(q=>at(...q));if(projected.every(q=>q&&q.every(Number.isFinite)))polygon(projected,f.colour);}
+     else {
+       const points=f.points.map(q=>world(...q));
+       const clipped=oblique&&camera.viewDepth&&camera.groundPolygon&&points.some(q=>camera.viewDepth(...q)<camera.near);
+       const projected=clipped?camera.groundPolygon(points):points.map(q=>P(...q));
+       if(projected.length>=3&&projected.every(q=>q&&q.every(Number.isFinite)))polygon(projected,f.colour);
+      }
     }
    };
    const trainingBadge=()=>{
@@ -1553,6 +1563,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const shape=E.vehicleSilhouette(len,width,tall).map(([u,v])=>[u,v*(passenger&&Math.abs(u)>l*.89?1-(u>0?styling[0]:styling[1]):1)]);
    const base=.18,bz=H*(heavy?.25:van?.91:pickup?.48:passenger?.56:.60),wheelRadius=u=>m.style==="tractor"&&u<0?.67:m.style==="combine"&&u>0?.72:heavy?.40:van?.34:Math.max(.24,Math.min(.34,H*.205));
    if(!env.mirror)face(shape.map(([u,v])=>[u,v,0]),"rgba(20,29,30,.24)");
+   if(m.style!=="quad")slab(rectangle(-l*.90,l*.90,w*.57),base,base+.07,"#414345","#252b2e");
    for(const side of [-1,1])for(const u of m.style==="tanker"?[-l*.68,-l*.37,l*.65]:heavy?[-l*.63,l*.65]:[-l*.65,l*.63]){
     wheelMesh(u,side*w*.91,wheelRadius(u));
    }
@@ -2282,7 +2293,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const panel=$("mirrors");
   panel.hidden=fuelOpen||!ready||overviewOpen||!!garageMode||g.done||!$("settings-panel").hidden||!$("theory-panel").hidden||!$("mission-panel").hidden||E.accidentActive(g)||E.policeHold(g);
   if(panel.hidden){mirrorFrameAt=-Infinity;mirrorFrameKey="";return;}
-  const stamp=nowMs(),key=[zoom,g.index,w,h,g.signal,E.blink(g),E.hazardLights(g)].join(":"),interval=Math.min(180,Math.max(mobileDisplay?85:60,workMs*1.8));if(key===mirrorFrameKey&&stamp-mirrorFrameAt<interval)return;mirrorFrameAt=stamp;mirrorFrameKey=key;
+  const stamp=nowMs(),key=[zoom,g.index,w,h,g.signal,E.blink(g),E.hazardLights(g)].join(":"),interval=Math.min(150,Math.max(mobileDisplay?85:60,workMs*3));if(key===mirrorFrameKey&&stamp-mirrorFrameAt<interval)return;mirrorFrameAt=stamp;mirrorFrameKey=key;
   // Both mirrors query the SAME authored world as the main view. Only the
   // optical projection and level of detail differ; nothing is a screen proxy.
   const reach=85,world={x:pose.x,y:pose.y,worldT:g.worldT,accident:g.accident,medicalRemoved:g.medicalRemoved},
@@ -2778,8 +2789,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const bx=Math.floor((camera.x-ex-30)/25)*25,by=Math.floor((camera.y-ey-30)/25)*25,tiles=[],ground=new Map();
   for(let x=bx;x<camera.x+ex+30;x+=25)for(let y=by;y<camera.y+ey+30;y+=25){
    if(!visible(x+12,y+12,22))continue;
-   const {land,free}=terrainTile(x,y),color=land==="field"?E.cropAt(x+12,y+12).color:palettes[land];if(land!==base||land==="field"){if(!ground.has(color))ground.set(color,[]);ground.get(color).push([x,y]);}
-   if(free||terrainTile(x,y).trees.length)tiles.push({x,y,land,shrubs:terrainTile(x,y).shrubs,trees:terrainTile(x,y).trees,tufts:terrainTile(x,y).tufts});
+   const tile=terrainTile(x,y),{land,free}=tile,color=land==="field"?E.cropAt(x+12,y+12).color:palettes[land];if(land!==base||land==="field"){if(!ground.has(color))ground.set(color,[]);ground.get(color).push([x,y]);}
+   if(free||tile.trees.length)tiles.push({x,y,tile});
   }
   for(const [color,items] of ground){ctx.fillStyle=color;if(oblique){ctx.beginPath();for(const [x,y] of items)appendPolygon(camera.groundPolygon([[x,y],[x+25.25,y],[x+25.25,y+25.25],[x,y+25.25]]));ctx.fill();}else for(const [x,y] of items){const p=P(x,y);ctx.fillRect(p[0],p[1],25.25*z,25.25*z);}}
   // Actual curved shore surface is painted over the coarse terrain tiles.
@@ -2787,12 +2798,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   for(const kind of ["sand","water"])for(const band of shoreBands)polygon(camera.groundPolygon(band[kind].map(q=>[q.x,q.y])),kind==="sand"?shade("#ddc48c",ambient):shade("#6ea3bc",ambient));
   for(const wave of E.coastWaves(camera.x,camera.y,sight+15,visualT))line(wave.a.x,wave.a.y,wave.b.x,wave.b.y,wave.foam?"rgba(224,244,239,.76)":"rgba(195,229,232,.48)",wave.width);
   // Draw details after the batched terrain; no repeated paint of same-colour tiles.
-  for(const {x,y,land,shrubs,trees,tufts} of tiles){
+  for(const {x,y,tile} of tiles){
+   const {land,shrubs,trees}=tile;
    const farDetail=oblique&&Math.hypot(x+12-camera.x,y+12-camera.y)>sight*(quality===0?.48:.78);
    if(oblique&&!farDetail&&quality>0&&["meadow","forest","village","field"].includes(land)&&Math.hypot(x+12-pose.x,y+12-pose.y)<75){
     const crop=land==="field"?E.cropAt(x+12,y+12):null;
     ctx.beginPath();let count=0;
-    for(const tuft of tufts){
+    for(const tuft of terrainTufts(x,y,tile)){
      const px=tuft.x,py=tuft.y,q=P(px,py),height=crop?Math.min(1.2,crop.height||.28):tuft.height;
      const tip=P(px+.08,py,height);ctx.moveTo(...q);ctx.lineTo(...tip);count++;
     }
@@ -3925,8 +3937,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(!overviewOpen&&elapsed>0){
    frameMs=frameMs*.88+Math.min(250,elapsed*1000)*.12;
    if(frameMs>27||workMs>16){slowFrames++;fastFrames=0;}else if(frameMs<19&&workMs<9){fastFrames++;slowFrames=Math.max(0,slowFrames-1);}else{slowFrames=Math.max(0,slowFrames-1);fastFrames=0;}
-   if(quality>0&&slowFrames>=8){quality--;slowFrames=fastFrames=0;resize();}
-   else if(quality<(mobileDisplay?1:2)&&fastFrames>=240&&Math.abs(cameraState?.velocity||0)<.12&&!Array.from(held.values()).some(k=>k==='left'||k==='right')){quality++;fastFrames=slowFrames=0;resize();}
+   if(quality>0&&slowFrames>=4){quality--;slowFrames=fastFrames=0;resize();}
+   else if(quality<(mobileDisplay?1:2)&&fastFrames>=360&&Math.abs(cameraState?.velocity||0)<.12&&!Array.from(held.values()).some(k=>k==='left'||k==='right')){quality++;fastFrames=slowFrames=0;resize();}
   }
   if(last&&running&&!fuelOpen&&!g.done&&g.roadQuiz?.kind!=="start"&&!g.practiceExam&&!E.accidentActive(g)&&!E.policeHold(g)){
    // Simulate at most eight fixed steps per frame. Never accumulate unplayable
