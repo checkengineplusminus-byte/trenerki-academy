@@ -122,7 +122,7 @@ function get(id,lod){
    for(let j=0;j<detailK;j++)for(let i=0;i<detailN;i++){const a=pt(i,j),b=pt(i+1,j),c=pt(i+1,j+1),d=pt(i,j+1);smooth(a,b,c);smooth(a,c,d);}}
   function tube(a,b,r1,r2,m,flat=1){const d=norm(sub(b,a)),u=norm(cross(d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0])),v=cross(d,u),n=high?12:7,pt=(p,r,i)=>add(p,add(mul(u,r*Math.cos(i*Math.PI*2/n)*flat),mul(v,r*Math.sin(i*Math.PI*2/n))));for(let i=0;i<n;i++)quad(pt(a,r1,i),pt(a,r1,i+1),pt(b,r2,i+1),pt(b,r2,i),m);}
   function contour(rows,mat){const rings=rows.map(([x,y,z,rx,ry])=>Array.from({length:N},(_,i)=>{const t=i*Math.PI*2/N;return [x+rx*Math.cos(t),y+ry*Math.sin(t),z];}));for(let j=0;j<rings.length-1;j++)for(let i=0;i<N;i++){const k=(i+1)%N;quad(rings[j][i],rings[j][k],rings[j+1][k],rings[j+1][i],typeof mat==="function"?mat(j,Math.cos((i+.5)*Math.PI*2/N)):mat);}for(let i=1;i<N-1;i++){tri(rings[0][0],rings[0][i+1],rings[0][i],typeof mat==="function"?14:mat);tri(rings.at(-1)[0],rings.at(-1)[i],rings.at(-1)[i+1],typeof mat==="function"?15:mat);}}
-  const small=S.id==="126p",x=small?-.09:-.05,y=small?.30:.37,headZ=S.height-.164,shoulderZ=headZ-.20,hipZ=small?.57:.61;
+  const small=S.id==="126p",van=S.id==="zuk",x=van?.94:small?-.09:-.05,y=van?.38:small?.30:.37,headZ=van?1.91:S.height-.164,shoulderZ=headZ-.20,hipZ=van?1.15:small?.57:.61;
   function person(side,drive){
    const form=(variant+(drive?0:2))%4,c=side*y,hip=[x,c,hipZ],shoulder=[x+.018,c,shoulderZ],head=[x+.027,c,headZ-(form%2)*.012],hx=head[0],hz=head[2],size=[1,.96,1.035,.99][form],wide=[1,.90,1.06,.97][form];
    oval(hip,[.105,.151,.095],13,high?14:8,6);
@@ -147,11 +147,11 @@ function get(id,lod){
    if(high){quad([x+.10,c-.065,shoulderZ+.018],[x+.116,c-.022,shoulderZ-.063],[x+.116,c+.022,shoulderZ-.063],[x+.10,c+.065,shoulderZ+.018],20);
     quad([x+.104,c-.113,shoulderZ+.014],[x+.118,c-.082,shoulderZ+.014],[x+.13,c+.123,hipZ+.055],[x+.13,c+.091,hipZ+.055],5);}
    for(const sign of [-1,1]){
-    const sh=[shoulder[0],c+sign*.143*wide,shoulderZ-.012],el=[x+.18,c+sign*.15,shoulderZ-.14],hand=drive?[small?.30:.38,c+sign*.12,small?.96:shoulderZ-.05]:[x+.20,c+sign*.10,hipZ+.08];
+    const sh=[shoulder[0],c+sign*.143*wide,shoulderZ-.012],el=[x+.18,c+sign*.15,shoulderZ-.14],hand=drive?[van?1.28:small?.30:.38,c+sign*.12,van?1.49:small?.96:shoulderZ-.05]:[x+.20,c+sign*.10,hipZ+.08];
     oval(sh,[.060,.057,.072],16,high?12:8,6);tube(sh,el,.051,.041,16);tube(el,hand,.039,.027,16);
     oval(hand,[.039,.027,.021],14,high?12:8,5);
     if(high)for(let k=0;k<4;k++){const dy=(k-1.5)*.010;tube([hand[0]+.018,hand[1]+dy,hand[2]],[hand[0]+.033,hand[1]+dy,hand[2]-.012],.0054,.0045,14);}
-    const knee=[x+.28,c+sign*.095,hipZ-.02],foot=[x+.35,c+sign*.095,.28];tube([x,c+sign*.08,hipZ],knee,.073,.053,13);tube(knee,foot,.053,.037,13);
+    const knee=[x+.28,c+sign*.095,hipZ-.02],foot=[x+.35,c+sign*.095,van?.53:.28];tube([x,c+sign*.08,hipZ],knee,.073,.053,13);tube(knee,foot,.053,.037,13);
     if(high)oval([foot[0]+.044,foot[1],foot[2]-.006],[.081,.044,.028],5,10,5);
    }
   }
