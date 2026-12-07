@@ -3214,3 +3214,27 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  console.log("PASS: continuous foot contacts, stable identities, smooth turns and "+count+" loose-clothing mesh poses.");
 }
 
+
+
+// 1980s / early 1990s wardrobes: distinct shoes, independent garment
+// selection, denim, facial hair and hairstyles. Keep appearances stable.
+{
+ const p0=html.indexOf(" function citizenHash("),p1=html.indexOf(" function uniqueCitizens(",p0),m0=html.indexOf(" function citizenMesh("),m1=html.indexOf(" function estateBenchMesh(",m0);
+ const {citizenProfile,citizenMesh}=new Function("E",html.slice(p0,p1)+html.slice(m0,m1)+";return {citizenProfile,citizenMesh};")(E);
+ const styles=new Set(),shoes=new Set(),facial=new Set(),hair=new Set(),patterns=new Set();let cases=0,denim=0;
+ for(let i=0;i<200;i++){
+  const p={id:"retro-qa-"+i,x:0,y:0,a:.6,walking:true,v:1.1,gaitSpeed:1.1},m=citizenProfile(p);
+  styles.add(m.style);shoes.add(m.shoeKind);facial.add(m.facial);hair.add(m.hairStyle);patterns.add(m.pattern);if(m.denim)denim++;
+  assert.equal(JSON.stringify(m),JSON.stringify(citizenProfile({...p,v:0,walking:false})));
+  for(const scale of [4,10,26])for(const phase of [.15,.65]){
+   let points=0,max=-Infinity;
+   citizenMesh({...p,gaitDistance:phase*1.2},phase,scale,(x,y,z)=>x+y+z,ps=>{for(const q of ps){assert.ok(q.every(Number.isFinite)&&q[2]>=-.12);max=Math.max(max,q[2]);points++;}},c=>c,1);
+   assert.ok(points>150&&Math.abs(max-m.height)<.22);cases++;
+  }
+ }
+ for(const kind of ["dress","miniskirt","skirt","shirt","denim","coat","tracksuit","jacket"])assert.ok(styles.has(kind),"missing retro garment "+kind);
+ for(const kind of ["sandal","trainer","canvas","flat","leather","boot","loafer","heel"])assert.ok(shoes.has(kind),"missing footwear "+kind);
+ for(const kind of ["moustache","full","sideburns","stubble","goatee"])assert.ok(facial.has(kind),"missing facial hair "+kind);
+ assert.ok(hair.size>=7&&patterns.size===4&&denim>=20);assert.equal(cases,1200);
+ console.log("PASS: "+cases+" retro civilian mesh poses, stable appearance, eight shoe types, independent dress and facial-hair selection.");
+}
