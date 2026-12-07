@@ -3238,3 +3238,33 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.ok(hair.size>=7&&patterns.size===4&&denim>=20);assert.equal(cases,1200);
  console.log("PASS: "+cases+" retro civilian mesh poses, stable appearance, eight shoe types, independent dress and facial-hair selection.");
 }
+
+
+// Vehicle projection regression: a single bounded crop and an affine clip
+// transform derived on the visible side of the near plane.
+{
+ const code=fs.readFileSync(new URL("../public/academy/driving-authored-renderer.js",import.meta.url),"utf8"),root={DrivingAuthoredMesh:{}};
+ new Function("globalThis",code)(root);const project=root.DrivingAuthoredRenderer.projection;
+ let points=0;
+ for(const [w,h] of [[390,844],[1280,720],[130,75]])for(const near of [.35,.6])for(const x of [-1.7,-.2,.3,1,3,10,30,120])for(const heading of [0,.4,1.57,2.7]){
+  const focal=w*.7,eye=1.25,horizon=h*.37,viewDepth=(x,y,z)=>x,proj=(x,y,z)=>x>=near?[w*.5+y*focal/x,horizon+(eye-z)*focal/x]:null;
+  const env={camera:{width:w,height:h,near,viewDepth,tilt:0},P:proj,ctx:{canvas:{width:w,height:h}}},q=project(env,x,0,heading,4.2,1.8,1.6,{});
+  if(!q)continue;
+  assert.ok(q.x>=0&&q.y>=0&&q.x+q.w<=w&&q.y+q.h<=h);
+  for(const u of [-2,0,2])for(const v of [-.7,0,.7])for(const z of [0,.8,1.6]){
+   const X=x+u*Math.cos(heading)-v*Math.sin(heading),Y=u*Math.sin(heading)+v*Math.cos(heading),expected=proj(X,Y,z);if(!expected)continue;
+   const M=q.matrix,c=[0,1,2,3].map(j=>M[j]*u+M[4+j]*v+M[8+j]*z+M[12+j]),actual=[q.x+(c[0]/c[3]+1)*q.w/2,q.y+(1-c[1]/c[3])*q.h/2];
+   assert.ok(Math.hypot(actual[0]-expected[0],actual[1]-expected[1])<.03);points++;
+  }
+ }
+ assert.equal(points,3465);
+ const a=html.indexOf(" function uniqueVehicleVisuals("),b=html.indexOf(" function clearInterpolation(",a);
+ const unique=new Function(html.slice(a,b)+";return uniqueVehicleVisuals")();
+ const p={x:0,y:0,a:0},items=unique([{n:{id:"a"},p},{n:{id:"a"},p:{...p,x:1}},{n:{id:"b"},p},{n:{},p},{n:{},p},{n:{id:"bad"},p:{...p,x:NaN}}]);
+ assert.equal(items.length,4);assert.equal(items[0].p.x,1);
+ assert.ok(!html.includes('const label=actor.line+(actor.container?'));
+ const q=E.fresh(B);q.worldT=1796194800;const seen=new Set();let count=0;
+ for(let i=0;i<100;i++){E.advanceWorld(q,.05);for(const n of q.traffic){if(!/^npc-\d+$/.test(n.id)||seen.has(n.id))continue;seen.add(n.id);const p=E.npcPoint(n),d=Math.hypot(p.x-q.x,p.y-q.y);assert.ok(d>=214&&d<=241);count++;}}
+ assert.ok(count>0);
+ console.log("PASS: "+points+" near-plane vehicle projections, unique visual IDs, hidden inventory labels and "+count+" background traffic entries outside the camera.");
+}
