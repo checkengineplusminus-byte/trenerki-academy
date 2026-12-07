@@ -3518,7 +3518,8 @@ function worldEngine(options={}){
   return pose;
  }
  function pedestrianTrafficTick(g,dt){
-  const now=g.worldT??g.t??0,old=pedestrianTrafficState.get(g);
+  const now=g.worldT??g.t??0;let old=pedestrianTrafficState.get(g);
+  if(old&&(now<old.at||old.index!==g.index||Math.hypot(g.x-old.x,g.y-old.y)>25))old=null;
   if(old&&now-old.at<.075)return;
   const delta=old?clamp(now-old.at,.025,.20):Math.max(.025,dt),radius=72,bodies=playerBodies(g).map(b=>({...b,v:g.v||0}));
   for(const n of g.traffic||[]){
@@ -3534,7 +3535,7 @@ function worldEngine(options={}){
    // pedestrians keep their continuous authored route without extra work.
    const prior=old?.people.get(p.id),adjusted=pedestrianAvoidance(p,prior,bodies,delta);people.set(p.id,adjusted);
   }
-  pedestrianTrafficState.set(g,{at:now,people});
+  pedestrianTrafficState.set(g,{at:now,x:g.x,y:g.y,index:g.index,people});
  }
  // Yield across the entire marked crossing, not just the vehicle's current
  // lateral lane. The stop target is measured from the FRONT bumper.
@@ -6628,7 +6629,7 @@ function worldEngine(options={}){
   g.a=ang(g.a+clamp(error*2.1,-cap,cap)*dt);g.laneAssist=true;
  }
  function step(g,k,dt,withTraffic=true){
-  if(g.done)return;if(g.fuelQuiz||accidentActive(g)||policeHold(g)||g.practiceExam||g.roadQuiz?.kind==="start"||g.mission?.phase==="quiz"){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=turnLocation(g,drivableLocation(g)),ox=g.x,oy=g.y,oa=g.a,oldTrailer=g.trailerState?{...g.trailerState}:null,v=vehicle(g.index);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);
+  if(g.done)return;if(g.fuelQuiz||accidentActive(g)||policeHold(g)||g.practiceExam||g.roadQuiz?.kind==="start"||g.mission?.phase==="quiz"){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=turnLocation(g,drivableLocation(g)),ox=g.x,oy=g.y,oa=g.a,oldTrailer=g.trailerState?{...g.trailerState}:null,v=vehicle(g.index);if(withTraffic&&!pedestrianTrafficState.has(g))pedestrianTrafficTick(g,dt);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);
   // A held button finishes one turn. Its release or an opposite press restores free steering.
   if(g.turnHeld){
    const same=g.turnHeld===1?"right":"left",other=g.turnHeld===1?"left":"right";
