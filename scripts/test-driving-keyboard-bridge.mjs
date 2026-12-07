@@ -15,6 +15,7 @@ for(const tagName of ['INPUT','TEXTAREA','SELECT'])for(const code of ['ArrowUp',
 for(const target of [{tagName:'DIV',isContentEditable:true},{tagName:'SPAN',closest:()=>({})}]){const n=sent.length;handlers.get('keydown')(key('KeyW',target));assert.equal(sent.length,n);}
 for(const extras of [{ctrlKey:true},{metaKey:true},{altKey:true},{isComposing:true}]){const n=sent.length;handlers.get('keydown')(key('KeyW',undefined,extras));assert.equal(sent.length,n);}
 for(const tagName of ['BUTTON','A']){const n=sent.length;handlers.get('keydown')(key('Space',{tagName}));assert.equal(sent.length,n,'Space keeps native toolbar activation');}
+handlers.get('keydown')(key('KeyW'));document.activeElement={tagName:'INPUT'};docHandlers.get('focusin')({target:document.activeElement});assert.equal(sent.at(-1).data.action,'clear','focus into an editor releases driving keys');const before=sent.length;handlers.get('keydown')(key('KeyB'));assert.equal(sent.length,before,'focused editor blocks even if event target is body');delete document.activeElement;
 handlers.get('keydown')(key('KeyW'));handlers.get('blur')();assert.equal(sent.at(-1).data.action,'clear');
 handlers.get('keydown')(key('ArrowLeft'));document.hidden=true;docHandlers.get('visibilitychange')();assert.equal(sent.at(-1).data.action,'clear');
 cleanup();assert.equal(handlers.size,0);assert.equal(docHandlers.size,0);

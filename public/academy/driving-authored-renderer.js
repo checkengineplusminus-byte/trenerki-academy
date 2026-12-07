@@ -235,11 +235,21 @@ function wheelRoll(env,S,player,actor){
  }
  return (distance/R)%tau;
 }
+const softwareSprites=new Map();
+function softwareSpriteKey(env,q,m,L,W,H,color,player,actor){
+ if(player||env.preview||actor?.damage||actor?.recoveryBody||actor?.towZ||actor?.towPitch||actor?.fallRoll)return null;
+ const parked=actor?.site!==undefined,extent=Math.max(q.w,q.h),vw=env.camera.width||env.ctx.canvas?.width,vh=env.camera.height||env.ctx.canvas?.height;
+ if(extent>(parked?150:64)||!Number.isFinite(vw)||!Number.isFinite(vh)||q.x<4||q.y<4||q.x+q.w>vw-4||q.y+q.h>vh-4)return null;
+ const d=q.matrix[15];if(!Number.isFinite(d)||d<=0)return null;
+ return JSON.stringify([m.id,actor?.id??"",color,L,W,H,Math.round(q.w/4),Math.round(q.h/4),Array.from(q.matrix,v=>Math.round(v/d*45)),Math.round((env.ambient??1)*20),env.sunlight?.level<.65,env.weather?.rain>.05,!!actor?.braking,env.indicators||[0,0],parked,!!env.mirror]);
+}
 function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
  try{
-  const extent=Math.max(q.w,q.h),detail=!env.mirror&&(player||env.preview)&&extent>=120?"high":"low",key=m.id+":"+detail;
+  const extent=Math.max(q.w,q.h),detail=env.preview&&extent>=120?"high":!env.mirror&&(player||extent>125)?"low":"traffic",key=m.id+":"+detail;
+  const spriteKey=softwareSpriteKey(env,q,m,L,W,H,color,player,actor),cached=spriteKey&&softwareSprites.get(spriteKey);
+  if(cached){softwareSprites.delete(spriteKey);softwareSprites.set(spriteKey,cached);env.ctx.drawImage(cached,0,0,cached.width,cached.height,q.x,q.y,q.w,q.h);const site=env.mirror?"mirror":"main";status.draws[site]++;status.softwareDraws[site]++;return true;}
   if(!cpuModels.has(key))cpuModels.set(key,Mesh.models[m.id].build(detail));
-  const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1.35,(env.mirror?112:320)/Math.max(q.w,q.h));
+  const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1.35,(env.mirror?96:env.preview||player?320:extent>120?224:144)/Math.max(q.w,q.h));
   const w=Math.max(2,Math.round(q.w*ratio)),h=Math.max(2,Math.round(q.h*ratio));
   if(!cpuCanvas){cpuCanvas=document.createElement("canvas");cpuCanvas.width=320;cpuCanvas.height=320;cpuCtx=cpuCanvas.getContext("2d",{alpha:true});}
   if(!cpuCtx||typeof cpuCtx.createImageData!=="function")return false;
@@ -249,7 +259,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   const {img,zbuf}=surface;if(!img?.data)return false;const px=img.data;px.fill(0);zbuf.fill(Infinity);
   const person=occupantHash(actor?.id??(player?"player":m.id)),colors=Mesh.materials.map(([k,hex])=>rgb(k==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex));
   colors.push(rgb(["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4]),rgb(["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4]),rgb(["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5]),rgb("#ded9d1"),rgb(["#494235","#324c59","#575d43","#292a29"][(person>>>10)%4]),rgb("#986359"),rgb(["#a97c60","#94674e","#b18b71","#805c45"][person%4]));
-  const lightOn=env.sunlight?.level<.65||env.weather?.rain>.05,brake=player?!!env.g?.braking:!!actor?.braking,amb=clamp(env.ambient??1,.1,1);
+  const parked=!player&&actor?.site!==undefined,lightOn=!parked&&!env.preview&&(env.sunlight?.level<.65||env.weather?.rain>.05),brake=!parked&&(player?!!env.g?.braking:!!actor?.braking),amb=clamp(env.ambient??1,.1,1);
   const scale=[L/S.length,W/S.width,H/S.height],M=q.matrix,near=1e-5,steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),lim=Mesh.steeringFor(S),roll=wheelRoll(env,S,player,actor);
   const damage=actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
   const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0,(person>>>12)%4,(!env.mirror&&(player||Math.max(q.w,q.h)>115))?"high":"low"));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,S.trackOnly?"line:"+(actor?.name||"1"):id));
@@ -300,6 +310,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   }
   glass.sort((a,b)=>b.d-a.d);for(const f of glass)drawTriangle(f.pts,f.co,.32);
   cpuCtx.putImageData(img,0,0);env.ctx.drawImage(cpuCanvas,0,0,w,h,q.x,q.y,q.w,q.h);
+  if(spriteKey){try{const copy=document.createElement("canvas");copy.width=w;copy.height=h;const brush=copy.getContext("2d",{alpha:true});if(brush){brush.drawImage(cpuCanvas,0,0,w,h,0,0,w,h);if(softwareSprites.size>=96)softwareSprites.delete(softwareSprites.keys().next().value);softwareSprites.set(spriteKey,copy);}}catch{/* raster already rendered */}}
   const site=env.preview?"garage":env.mirror?"mirror":"main";status.draws[site]++;status.softwareDraws[site]++;return true;
  }catch(e){status.error="Software vehicle: "+String(e);return false;}
 }
@@ -317,14 +328,14 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   // WebGL drawing buffer for every actor forces expensive reallocations.
   const bottom=canvas.height-height;
   gl.viewport(0,bottom,width,height);gl.scissor(0,bottom,width,height);gl.depthMask(true);gl.disable(gl.BLEND);gl.colorMask(true,true,true,true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
-  const {model,parts}=get(m.id,!env.mirror&&(close||extent>150)?"high":"low"),S=model.spec;
+  const {model,parts}=get(m.id,!env.mirror&&(env.preview||(env.quality>0&&(close||extent>150)))?"high":!env.mirror&&(close||extent>95)?"low":"traffic"),S=model.spec;
   const id=actor?.id??(player?"player":m.id),person=occupantHash(id),skin=["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4],hair=["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4],coat=["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5];
   const colors=Mesh.materials.flatMap(([key,hex])=>rgb(key==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex)).concat(...[skin,hair,coat,"#ded9d1",["#494235","#324c59","#575d43","#292a29"][(person>>>10)%4],"#986359",["#a97c60","#94674e","#b18b71","#805c45"][person%4]].map(rgb));
   gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],colors);gl.uniform1fv(uniform["uGloss[0]"],Mesh.materials.map(v=>v[2]).concat([.12,.06,.08,.15,.20,.08,.08]));
   const eye=env.camera.eye||{},vx=(eye.x??(x-12*Math.cos(env.yaw||0)))-x,vy=(eye.y??(y-12*Math.sin(env.yaw||0)))-y,ca=Math.cos(a),sa=Math.sin(a);
   gl.uniform3fv(uniform.uView,[vx*ca+vy*sa,-vx*sa+vy*ca,eye.z||6]);
   gl.uniform3fv(uniform.uLight,[.7,-.5,.9]);gl.uniform1f(uniform.uAmbient,clamp(env.ambient??1,.1,1));
-  gl.uniform1f(uniform.uBrake,player?!!env.g?.braking:!!actor?.braking);gl.uniform1f(uniform.uLights,env.sunlight?.level<.65||env.weather?.rain>.05?1:0);
+  const parked=!player&&actor?.site!==undefined;gl.uniform1f(uniform.uBrake,!parked&&(player?!!env.g?.braking:!!actor?.braking)?1:0);gl.uniform1f(uniform.uLights,!parked&&!env.preview&&(env.sunlight?.level<.65||env.weather?.rain>.05)?1:0);
   const steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),limits=Mesh.steeringFor(S);
   const roll=wheelRoll(env,S,player,actor);
   // Glass mixes its tint with the already drawn cabin, not the map underneath.
