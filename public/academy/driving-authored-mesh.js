@@ -279,13 +279,15 @@ function buildClassic(S,detail){
  [[-L+.055,.730,.910],[-2.00,.793,.937],[-1.80,.811,.950],[-1.18,W,.966],[-.90,W,.970],[0,.810,.968],[.82,.809,.960],[1.40,W,.944],[1.78,.804,.914],[L-.12,.780,.892],[L-.055,.733,.865]];
  const sample=(x,col)=>{let i=1;while(i<shape.length-1&&x>shape[i][0])i++;const a=shape[i-1],b=shape[i];return mix(a[col],b[col],clamp((x-a[0])/(b[0]-a[0]),0,1));};
  const sill=polo?.205:.309,bottom=x=>{let z=sill;for(const a of [front,rear]){let d=Math.abs(x-a);if(d<arch)z=Math.max(z,R+Math.sqrt(Math.max(0,arch*arch-d*d)));}return Math.min(sample(x,2)-.07,z);};
- const xs=new Set(shape.map(r=>r[0])),n=detail==="high"?16:8;
+ const cabinRear=polo?-1.94:-1.18,cabinFront=polo?1.04:.93;
+ const xs=new Set([...shape.map(r=>r[0]),cabinRear,cabinFront]),n=detail==="high"?16:8;
  for(const a of [front,rear]){for(let j=0;j<=n;j++)xs.add(a+arch*Math.cos(Math.PI*j/n)*.9999);xs.add(a-arch-.003);xs.add(a+arch+.003);}
  const sorted=[...xs].filter(x=>x>=shape[0][0]&&x<=shape.at(-1)[0]).sort((a,b)=>a-b);
  const section=(x,side)=>{const w=sample(x,1),z=sample(x,2),b=bottom(x);return [[x,side*w*.92,b],[x,side*w*.995,Math.min(z-.055,b+.05)],[x,side*w,Math.max(b+.055,z-.23)],[x,side*w*.995,z-.092],[x,side*w*.971,z-.025],[x,side*w*.86,z],[x,side*w*.50,z+.017],[x,0,z+.020]];};
  for(let i=0;i<sorted.length-1;i++)for(const side of [-1,1]){
   const a=section(sorted[i],side),b=section(sorted[i+1],side);
-  for(let j=0;j<a.length-1;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,[0,side*(j<5?1:.15),j<3?0:.7]);
+  const open=sorted[i]>=cabinRear-1e-8&&sorted[i+1]<=cabinFront+1e-8;
+  for(let j=0;j<(open?5:a.length-1);j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,[0,side*(j<5?1:.15),j<3?0:.7]);
  }
  for(const [x,normal] of [[shape[0][0],[-1,0,0]],[shape.at(-1)[0],[1,0,0]]]){
   const a=section(x,-1),b=section(x,1);for(let j=0;j<a.length-1;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,normal);
@@ -298,21 +300,22 @@ function buildClassic(S,detail){
  if(polo){cabin[4][3]=.42;cabin[5][3]=.64;}else{cabin[4][3]=.52;cabin[5][3]=.62;}
  const base=(r,s)=>[r[0],s*r[1],r[2]],roof=(r,s)=>[r[3],s*r[4],r[5]];
  function panel(a,b,c,d,normal){
-  B.quad(a,b,c,d,M.paint,normal);
   const p=(u,v)=>lerp(lerp(a,b,u),lerp(d,c,u),v);
   function pane(u0,u1,v0,v1,m,eps){const pts=[p(u0,v0),p(u1,v0),p(u1,v1),p(u0,v1)].map(q=>q.map((x,i)=>x+normal[i]*eps));B.quad(...pts,m,normal);}
-  return {p,pane};
+  function frame(u0,u1,v0,v1,m,eps){if(u0>0)pane(0,u0,0,1,m,eps);if(u1<1)pane(u1,1,0,1,m,eps);if(v0>0)pane(u0,u1,0,v0,m,eps);if(v1<1)pane(u0,u1,v1,1,m,eps);}
+  function glazed(u0,u1,v0,v1,trim,iu0,iu1,iv0,iv1){frame(u0,u1,v0,v1,M.paint,0);pane(u0,iu0,v0,v1,trim,.006);pane(iu1,u1,v0,v1,trim,.006);pane(iu0,iu1,v0,iv0,trim,.006);pane(iu0,iu1,iv1,v1,trim,.006);pane(iu0,iu1,iv0,iv1,M.glass,.010);}
+  return {p,pane,glazed};
  }
  for(const side of [-1,1])for(let i=0;i<cabin.length-1;i++){
   const a=cabin[i],b=cabin[i+1],normal=unit([0,side,.23]),P=panel(base(a,side),base(b,side),roof(b,side),roof(a,side),normal);
-  if(i===0&&polo){P.pane(.30,.92,.08,.87,M.vent,.010);for(let j=1;j<=7;j++){const v=j*.105;B.strip(P.p(.36,v).map((x,a)=>x+normal[a]*.013),P.p(.86,v).map((x,a)=>x+normal[a]*.013),.007,M.steel,normal);}continue;}
-  if(!polo&&![1,3].includes(i))continue;
+  if(i===0&&polo){P.pane(0,1,0,1,M.paint,0);P.pane(.30,.92,.08,.87,M.vent,.010);for(let j=1;j<=7;j++){const v=j*.105;B.strip(P.p(.36,v).map((x,a)=>x+normal[a]*.013),P.p(.86,v).map((x,a)=>x+normal[a]*.013),.007,M.steel,normal);}continue;}
+  if(!polo&&![1,3].includes(i)){P.pane(0,1,0,1,M.paint,0);continue;}
   const trim=polo?M.seal:M.chrome,u0=i===1||i===3?.08:.012,u1=i===2||i===4?.92:.988;
-  P.pane(u0,u1,.07,.94,trim,.006);P.pane(u0+.013,u1-.013,.11,.90,M.glass,.010);
+  P.glazed(u0,u1,.07,.94,trim,u0+.013,u1-.013,.11,.90);
  }
  for(const [r,end] of [[cabin[0],-1],[cabin.at(-1),1]]){
   const normal=unit([end,0,polo?.95:.67]),P=panel(base(r,-1),base(r,1),roof(r,1),roof(r,-1),normal);
-  P.pane(.055,.945,.07,.94,polo?M.seal:M.chrome,.006);P.pane(.077,.923,.105,.905,M.glass,.011);
+  P.glazed(.055,.945,.07,.94,polo?M.seal:M.chrome,.077,.923,.105,.905);
   if(end===1||polo)for(const u of end===1?[.27,.63]:[.42])B.strip(P.p(u,.12).map((x,i)=>x+normal[i]*.016),P.p(u+.23,.22).map((x,i)=>x+normal[i]*.016),.014,M.seal,normal);
  }
  for(let i=0;i<cabin.length-1;i++)for(const side of [-1,1]){
@@ -366,8 +369,12 @@ function buildClassic(S,detail){
   B.box(.76,.85,a,b,.903,.955,M.seal);
   B.box(-1.64,-1.48,a,b,.701,.827,M.badge);
  }
+ // Dark floor, seat cushions and backrests are visible through the actual apertures.
+ B.box(cabinRear+.16,cabinFront-.08,-W*.80,W*.80,.28,.34,M.interior);
+ for(const side of [-1,1]){const y=side*.37;B.box(-.28,.30,y-.19,y+.19,.42,.57,M.interior);B.box(-.38,-.25,y-.18,y+.18,.52,H-.32,M.interior);}
+ B.box(-.98,-.46,-W*.68,W*.68,.42,.55,M.interior);B.box(cabinFront-.32,cabinFront-.09,-W*.77,W*.77,.72,Math.min(.90,H-.36),M.seal);
  const parts=[B.finish(),...classicWheels(S,detail)];
- return {id:S.id,spec:S,parts,triangles:parts.reduce((n,p)=>n+p.triangles,0),materials};
+ return {id:S.id,spec:S,parts,triangles:parts.reduce((n,p)=>n+p.triangles,0),materials,transparentGlass:true};
 }
 function build125p(detail="high"){return buildClassic(spec125p,detail);}
 function buildPolonez(detail="high"){return buildClassic(specPolonez,detail);}
