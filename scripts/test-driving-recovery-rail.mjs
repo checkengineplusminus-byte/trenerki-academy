@@ -39,3 +39,6 @@ for(const detail of ["high","low"]){
 }
 assert.equal(poses,1920);assert.equal(frames,180);
 console.log("PASS: "+poses+" axle-contact loading poses, "+frames+" combined recovery frames, flanged steel tram wheels at both detail levels.");
+
+await import("./test-driving-ground-recovery.mjs");
+await import("./test-driving-settlement-details.mjs");
