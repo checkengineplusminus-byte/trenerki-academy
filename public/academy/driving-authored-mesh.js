@@ -142,14 +142,7 @@ function build126p(detail="high"){
    }
   }
   const z=sign===1?.276:.452;vertical(x+sign*.009,-.20,.20,z,z+.087,M.seal,sign);
-  // Temporary reference registration for the geometry review; fleet-specific
-  // text will be supplied by the renderer before production acceptance.
-  const glyphs={W:["10001","10001","10101","10101","11011","10001","10001"],A:["01110","10001","10001","11111","10001","10001","10001"],R:["11110","10001","10001","11110","10100","10010","10001"],1:["00100","01100","00100","00100","00100","00100","01110"],2:["01110","10001","00001","00010","00100","01000","11111"],6:["01110","10000","10000","11110","10001","10001","01110"],7:["11111","00001","00010","00100","01000","01000","01000"]};
-  const text="WAR1267",cell=.0065,advance=.043,plane=x+sign*.012;
-  for(const [i,ch] of [...text].entries())for(const [row,line] of glyphs[ch].entries())for(const [col,on] of [...line].entries())if(on==="1"){
-   const center=sign*(-.129+i*advance),y=center+sign*(col-2)*cell,lo=z+.020+(6-row)*cell;
-   vertical(plane,y-cell*.48,y+cell*.48,lo,lo+cell*.94,M.plate,sign);
-  }
+
  }
  // July 1977 ST II-series diamond-shaped Polski Fiat badge.
  B.plate([[1.504,0,.615],[1.504,-.043,.580],[1.504,0,.545],[1.504,.043,.580]],M.chrome,[1,0,0]);
@@ -352,7 +345,7 @@ function buildClassic(S,detail){
   B.box(x0+.004,x1-.004,-W*.965,W*.965,polo?.353:.364,polo?.373:.380,M.seal);
   const x=end*(L-.008),z=end===1?(polo?.245:.266):(polo?.533:.568);
   plate(x,-.228,.228,z,z+.092,M.seal,end);
-  for(let j=0;j<7;j++)plate(x+end*.002,-.185+j*.050,-.165+j*.050,z+.022,z+.069,M.plate,end);
+
  }
  plate(xf+.020,-.045,.045,polo?.535:.580,polo?.580:.628,M.badge,1);
  if(polo){B.box(-1.98,-1.90,-.73,.73,.850,.876,M.seal);B.box(.78,.91,-.28,.28,.822,.844,M.vent);}
@@ -382,7 +375,7 @@ function buildPolonez(detail="high"){return buildClassic(specPolonez,detail);}
 
 const ladaSpecs=Object.fromEntries([["lada2103",4.12],["lada2104",4.04],["lada2105",4.04],["lada2106",4.11],["lada2107",4.06]].map(([id,length])=>[id,Object.freeze({id,variant:id.replace("lada","VAZ "),length,width:1.60,height:1.40,wheelbase:2.424,frontOverhang:.64,rearOverhang:length-2.424-.64,frontTrack:1.365,rearTrack:1.321,tireWidth:.165,tireRadius:.276,turnCircleM:10.6,reference:"Owner supplied zhigi_pack.fbx; approximate independent body profiles; visual specs only"})]));
 function buildLada(S,detail="high"){
- const B=builder("body"),L=S.length/2,W=S.width/2,H=S.height,estate=S.id==="lada2104",round=S.id==="lada2103"||S.id==="lada2106",lux=S.id==="lada2107",R=S.tireRadius,front=L-S.frontOverhang,rear=front-S.wheelbase,arch=R+.055;
+ const B=builder("body"),L=S.length/2,W=S.width/2,H=S.height,estate=S.id==="lada2104",early=S.id==="lada2103",six=S.id==="lada2106",round=early||six,lux=S.id==="lada2107",R=S.tireRadius,front=L-S.frontOverhang,rear=front-S.wheelbase,arch=R+.055;
  const stations=[[-L+.055,.70,.75],[-L+.13,.743,.805],[-1.60,.779,.851],[-1.18,.793,.896],[-.82,.8,.921],[0,.8,.924],[.85,.793,.913],[1.43,.781,.87],[L-.12,.746,.808],[L-.055,.713,.782]];
  const sample=(x,i)=>{let j=1;while(j<stations.length-1&&x>stations[j][0])j++;const a=stations[j-1],b=stations[j];return mix(a[i],b[i],clamp((x-a[0])/(b[0]-a[0]),0,1));};
  const cabin=estate?[[-1.85,.70,.86,-1.52,.55,H-.10],[-1.43,.745,.90,-1.30,.60,H-.043],[-.82,.754,.92,-.81,.617,H-.006],[-.08,.766,.923,-.08,.623,H-.006],[.44,.750,.916,.44,.619,H-.018],[.96,.718,.908,.67,.58,H-.075]]:
@@ -411,15 +404,16 @@ function buildLada(S,detail="high"){
  const xf=L-.047,xr=-L+.047;
  p(xf,-.69,.69,.49,lux?.755:.725,M.seal,1);
  if(lux){p(xf+.008,-.36,.36,.49,.775,M.chrome,1);p(xf+.01,-.335,.335,.516,.749,M.seal,1);for(let y=-.30;y<.32;y+=.055)p(xf+.014,y,y+.01,.52,.744,M.chrome,1);}
- else for(let z=.51;z<.71;z+=.038)p(xf+.006,-.34,.34,z,z+.007,round?M.chrome:M.steel,1);
+ else for(let z=.51;z<.71;z+=early?.024:.038)p(xf+.006,-.34,.34,z,z+.007,early?M.chrome:M.steel,1);
  for(const side of [-1,1]){
-  if(round){for(const v of [.41,.57]){disc(xf+.009,side*v,.624,.085,M.chrome);disc(xf+.011,side*v,.624,.073,M.lamp);}}
+  if(round){if(six)p(xf+.006,side*.49-.19,side*.49+.19,.526,.725,M.seal,1);for(const v of [.41,.57]){disc(xf+.009,side*v,.624,.085,early?M.chrome:M.seal);disc(xf+.011,side*v,.624,.073,M.lamp);}}
   else{p(xf+.009,side*.40-.115,side*.40+.115,.557,.703,M.chrome,1);p(xf+.012,side*.40-.106,side*.40+.106,.568,.691,M.lamp,1);}
   const turn=side*.657;p(xf+.012,turn-.062,turn+.062,.55,.687,M.amber,1);
-  const y=side*.575,base=estate?.53:.555;const half=estate?.15:round?.138:.17;
+  const y=side*.575,base=estate?.53:.555;const half=estate?.15:early?.126:six?.164:.17;
   p(xr-.006,y-half-.012,y+half+.012,base-.01,base+.132,M.seal,-1);
   p(xr-.009,y-half,y+half,base,base+.069,M.red,-1);
   p(xr-.012,y-half,y+half,base+.074,base+.123,M.amber,-1);
+  if(six)p(xr-.014,y-.008,y+.008,base+.005,base+.125,M.seal,-1);
   p(xr-.014,y-side*.10-.023,y-side*.10+.023,base+.076,base+.121,M.lamp,-1);
   const sy=side*(W-.002);
   for(const x of [-.80,.02,.85])B.strip([x,sy,.90],[x+.018,sy,.30],.007,M.seal,[0,side,0]);
@@ -434,8 +428,37 @@ function buildLada(S,detail="high"){
  return {id:S.id,spec:S,parts,triangles:parts.reduce((n,p)=>n+p.triangles,0),materials,transparentGlass:true};
 }
 
+
+const plateGlyphs={
+ A:"0E11111F111111",B:"1E11111E11111E",C:"0F10101010100F",D:"1E11111111111E",
+ E:"1F10101E10101F",G:"0F10101711110F",I:"0E04040404040E",K:"11121418141211",
+ L:"1010101010101F",M:"111B1515111111",N:"11191513111111",O:"0E11111111110E",
+ P:"1E11111E101010",R:"1E11111E141211",S:"0F10100E01011E",T:"1F040404040404",
+ U:"1111111111110E",W:"11111115151B11",Y:"11110A04040404",Z:"1F01020408101F",
+ 0:"0E11131519110E",1:"040C040404040E",2:"0E11010204081F",3:"1E01010601011E",4:"02060A121F0202",
+ 5:"1F10101E01011E",6:"0610181E11110E",7:"1F010204080808",8:"0E11110E11110E",9:"0E11110F01020C"};
+function registrationFor(id){
+ let n=2166136261;for(const ch of String(id))n=Math.imul(n^ch.charCodeAt(0),16777619);n>>>=0;
+ const prefixes=["WAR","WAE","KRA","KAT","POZ","LUB","GDA","WRO","SZA","BIA","RZE","LOD","OLS","TAR","RAD","BYD","KIE","ELB"];
+ return prefixes[(n>>>16)%prefixes.length]+String(n%10000).padStart(4,"0");
+}
+function registrationPart(S,id){
+ const B=builder("registration"),text=registrationFor(id),small=S.id==="126p",polo=S.id==="polonez",lada=S.id.startsWith("lada");
+ for(const sign of [-1,1]){
+  const z=small?(sign===1?.276:.452):lada?.455:sign===1?(polo?.245:.266):(polo?.533:.568);
+  const x=small?sign*1.510:sign*(S.length/2-(lada?.007:.004)),cell=lada?.0063:.0072,advance=cell*6.3;
+  for(const [i,ch] of [...text].entries()){const rows=plateGlyphs[ch].match(/../g).map(x=>parseInt(x,16));
+   for(const [row,bits] of rows.entries())for(let col=0;col<5;col++)if(bits&(1<<(4-col))){
+    const y=-sign*((i-3)*advance+(col-2)*cell),lo=z+.014+(6-row)*cell,d=cell*.46;
+    B.quad([x,y-d,lo],[x,y+d,lo],[x,y+d,lo+cell*.92],[x,y-d,lo+cell*.92],M.plate,[sign,0,0]);
+   }
+  }
+ }
+ return B.finish();
+}
+
 // The measured turning diameter constrains an approximate Ackermann geometry.
 function steeringFor(s=spec){const outerCenter=s.turnCircleM/2-s.tireWidth/2,radius=Math.sqrt(Math.max(.1,outerCenter**2-s.wheelbase**2))-s.frontTrack/2;return {rearAxleRadius:radius,centerAngle:Math.atan(s.wheelbase/radius),innerAngle:Math.atan(s.wheelbase/(radius-s.frontTrack/2)),outerAngle:Math.atan(s.wheelbase/(radius+s.frontTrack/2))};}
-const api={spec,materials,build126p,steeringFor,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez},...Object.fromEntries(Object.entries(ladaSpecs).map(([id,spec])=>[id,{spec,build:detail=>buildLada(spec,detail)}]))}};
+const api={spec,materials,build126p,steeringFor,registrationFor,registrationPart,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez},...Object.fromEntries(Object.entries(ladaSpecs).map(([id,spec])=>[id,{spec,build:detail=>buildLada(spec,detail)}]))}};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;root.DrivingAuthoredMesh=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
