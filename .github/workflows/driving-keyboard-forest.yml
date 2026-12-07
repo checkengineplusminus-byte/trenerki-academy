@@ -29,6 +29,15 @@ on:
       - 'scripts/test-driving-visual-preparation*.mjs'
       - 'scripts/test-driving-traffic-survey.mjs'
       - '.github/workflows/driving-keyboard-forest.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/driving.tsx'
+      - 'src/drivingKeyboardBridge.mjs'
+      - 'public/academy/driving-world*'
+      - 'public/academy/driving-authored-*'
+      - 'scripts/test-driving-*.mjs'
+      - '.github/workflows/driving-keyboard-forest.yml'
   workflow_dispatch:
 permissions:
   contents: read
