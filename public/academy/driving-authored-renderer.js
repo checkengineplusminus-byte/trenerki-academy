@@ -122,7 +122,7 @@ function get(id,lod){
    for(let j=0;j<detailK;j++)for(let i=0;i<detailN;i++){const a=pt(i,j),b=pt(i+1,j),c=pt(i+1,j+1),d=pt(i,j+1);smooth(a,b,c);smooth(a,c,d);}}
   function tube(a,b,r1,r2,m,flat=1){const d=norm(sub(b,a)),u=norm(cross(d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0])),v=cross(d,u),n=high?12:7,pt=(p,r,i)=>add(p,add(mul(u,r*Math.cos(i*Math.PI*2/n)*flat),mul(v,r*Math.sin(i*Math.PI*2/n))));for(let i=0;i<n;i++)quad(pt(a,r1,i),pt(a,r1,i+1),pt(b,r2,i+1),pt(b,r2,i),m);}
   function contour(rows,mat){const rings=rows.map(([x,y,z,rx,ry])=>Array.from({length:N},(_,i)=>{const t=i*Math.PI*2/N;return [x+rx*Math.cos(t),y+ry*Math.sin(t),z];}));for(let j=0;j<rings.length-1;j++)for(let i=0;i<N;i++){const k=(i+1)%N;quad(rings[j][i],rings[j][k],rings[j+1][k],rings[j+1][i],typeof mat==="function"?mat(j,Math.cos((i+.5)*Math.PI*2/N)):mat);}for(let i=1;i<N-1;i++){tri(rings[0][0],rings[0][i+1],rings[0][i],typeof mat==="function"?14:mat);tri(rings.at(-1)[0],rings.at(-1)[i],rings.at(-1)[i+1],typeof mat==="function"?15:mat);}}
-  const small=S.id==="126p",van=S.id==="zuk",x=van?.94:small?-.09:-.05,y=van?.38:small?.30:.37,headZ=van?1.91:S.height-.164,shoulderZ=headZ-.20,hipZ=van?1.15:small?.57:.61;
+  const small=S.id==="126p",van=S.id==="zuk"||S.shape==="van",seat=S.seat,x=seat?seat[0]:van?.94:small?-.09:-.05,y=seat?seat[1]:van?.38:small?.30:.37,headZ=seat?seat[3]:van?1.91:S.height-.164,shoulderZ=headZ-.20,hipZ=seat?seat[2]:van?1.15:small?.57:.61;
   function person(side,drive){
    const form=(variant+(drive?0:2))%4,c=side*y,hip=[x,c,hipZ],shoulder=[x+.018,c,shoulderZ],head=[x+.027,c,headZ-(form%2)*.012],hx=head[0],hz=head[2],size=[1,.96,1.035,.99][form],wide=[1,.90,1.06,.97][form];
    oval(hip,[.105,.151,.095],13,high?14:8,6);
@@ -147,15 +147,15 @@ function get(id,lod){
    if(high){quad([x+.10,c-.065,shoulderZ+.018],[x+.116,c-.022,shoulderZ-.063],[x+.116,c+.022,shoulderZ-.063],[x+.10,c+.065,shoulderZ+.018],20);
     quad([x+.104,c-.113,shoulderZ+.014],[x+.118,c-.082,shoulderZ+.014],[x+.13,c+.123,hipZ+.055],[x+.13,c+.091,hipZ+.055],5);}
    for(const sign of [-1,1]){
-    const sh=[shoulder[0],c+sign*.143*wide,shoulderZ-.012],el=[x+.18,c+sign*.15,shoulderZ-.14],hand=drive?[van?1.28:small?.30:.38,c+sign*.12,van?1.49:small?.96:shoulderZ-.05]:[x+.20,c+sign*.10,hipZ+.08];
+    const sh=[shoulder[0],c+sign*.143*wide,shoulderZ-.012],el=[x+.18,c+sign*.15,shoulderZ-.14],hand=drive?[seat?x+.32:van?1.28:small?.30:.38,c+sign*.12,seat?headZ-.39:van?1.49:small?.96:shoulderZ-.05]:[x+.20,c+sign*.10,hipZ+.08];
     oval(sh,[.060,.057,.072],16,high?12:8,6);tube(sh,el,.051,.041,16);tube(el,hand,.039,.027,16);
     oval(hand,[.039,.027,.021],14,high?12:8,5);
     if(high)for(let k=0;k<4;k++){const dy=(k-1.5)*.010;tube([hand[0]+.018,hand[1]+dy,hand[2]],[hand[0]+.033,hand[1]+dy,hand[2]-.012],.0054,.0045,14);}
-    const knee=[x+.28,c+sign*.095,hipZ-.02],foot=[x+.35,c+sign*.095,van?.53:.28];tube([x,c+sign*.08,hipZ],knee,.073,.053,13);tube(knee,foot,.053,.037,13);
+    const knee=[x+.28,c+sign*.095,hipZ-.02],foot=[x+.35,c+sign*.095,seat?(S.shape==="bus"?.86:van?.49:.29):van?.53:.28];tube([x,c+sign*.08,hipZ],knee,.073,.053,13);tube(knee,foot,.053,.037,13);
     if(high)oval([foot[0]+.044,foot[1],foot[2]-.006],[.081,.044,.028],5,10,5);
    }
   }
-  person(-1,true);if(passenger)person(1,false);
+  person(-1,true);if(passenger&&S.shape!=="bus")person(1,false);
   const part={vertices:new Float32Array(vertices),center:[0,0,0],wheel:null};cpuPeople.set(key,part);return part;
  }
  function occupantPart(S,passenger,variant,detail){
@@ -251,7 +251,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   const lightOn=env.sunlight?.level<.65||env.weather?.rain>.05,brake=player?!!env.g?.braking:!!actor?.braking,amb=clamp(env.ambient??1,.1,1);
   const scale=[L/S.length,W/S.width,H/S.height],M=q.matrix,near=1e-5,steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),lim=Mesh.steeringFor(S),roll=wheelRoll(env,S,player,actor);
   const damage=actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
-  const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0,(person>>>12)%4,(!env.mirror&&(player||Math.max(q.w,q.h)>115))?"high":"low"));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,id));
+  const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0,(person>>>12)%4,(!env.mirror&&(player||Math.max(q.w,q.h)>115))?"high":"low"));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,S.trackOnly?"line:"+(actor?.name||"1"):id));
   function clipCoord(x,y,z){return [M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14],M[3]*x+M[7]*y+M[11]*z+M[15]];}
   function cut(poly,plane){
    const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=plane(a),db=plane(b);if(da>=0)out.push(a);if((da>=0)!==(db>=0)){const k=da/(da-db);out.push(a.map((v,i)=>v+(b[i]-v)*k));}}return out;
@@ -295,7 +295,8 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
 
 function draw(env,x,y,a,m,L,W,H,color,player,actor){
  if(!m?.id||!Mesh.models[m.id]||!env.oblique||!env.ctx?.drawImage)return false;
- const q=projection(env,x,y,a,L,W,H,actor);if(!q)return true; // known body outside the frustum, not a generic car
+ const spec=Mesh.models[m.id].spec,boundH=spec.trackOnly?H*spec.pantographHeight/spec.height:H;
+ const q=projection(env,x,y,a,L,W,boundH,actor);if(!q)return true; // known body outside the frustum, not a generic car
  if(!setup()||actor?.damage?.severity>.35||(player&&env.g?.damage?.severity>.35))return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);
  try{
   const extent=Math.max(q.w,q.h),close=player||env.preview,cap=env.mirror?128:close?512:env.quality===0?224:320;
@@ -320,7 +321,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   gl.uniform1f(uniform.uGlassAlpha,1);
   gl.uniform2fv(uniform.uIndicators,env.indicators||[0,0]);
   const occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
-  const drawParts=[...parts.filter(p=>!p.glass)];if(model.transparentGlass&&occupied)drawParts.push(occupantPart(S,person%3!==0,(person>>>12)%4,(!env.mirror&&(player||extent>115))?"high":"low"));if(Math.max(q.w,q.h)>45)drawParts.push(platePart(S,id));drawParts.push(...parts.filter(p=>p.glass));
+  const drawParts=[...parts.filter(p=>!p.glass)];if(model.transparentGlass&&occupied)drawParts.push(occupantPart(S,person%3!==0,(person>>>12)%4,(!env.mirror&&(player||extent>115))?"high":"low"));if(Math.max(q.w,q.h)>45)drawParts.push(platePart(S,S.trackOnly?"line:"+(actor?.name||"1"):id));drawParts.push(...parts.filter(p=>p.glass));
   for(const part of drawParts){
    if(part.glass){gl.enable(gl.BLEND);gl.blendColor(0,0,0,.32);gl.blendFuncSeparate(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ONE,gl.ZERO);gl.depthMask(false);}
    const delta=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?limits.innerAngle:limits.outerAngle):0;
