@@ -1932,7 +1932,7 @@ function worldEngine(options={}){
  const urbanSitesNear=(x,y,d=180)=>around(urbanSiteCells,x,y,d).filter(s=>{const b=siteBounds.get(s)??{x:s.x,y:s.y,right:s.x+s.w,bottom:s.y+s.h};return b.x<=x+d&&b.right>=x-d&&b.y<=y+d&&b.bottom>=y-d;});
  const urbanParcelAt=(x,y,pad=0)=>urbanSitesNear(x,y,pad).find(s=>s.x<=x+pad&&s.x+s.w>=x-pad&&s.y<=y+pad&&s.y+s.h>=y-pad)||null;
  const parkedById=new Map(parkedCars.map(p=>[p.id,p]));
- const parkedNear=(x,y,d=10,g=null)=>around(parkedCells,x,y,d).filter(p=>Math.abs(p.x-x)<=d&&Math.abs(p.y-y)<=d&&!g?.removedParked?.includes(p.id)).map(p=>g?.parkedOverrides?.[p.id]?{...p,...g.parkedOverrides[p.id]}:p);
+ const parkedNear=(x,y,d=10,g=null)=>around(parkedCells,x,y,d).filter(p=>Math.abs(p.x-x)<=d&&Math.abs(p.y-y)<=d&&!g?.removedParked?.includes(p.id)).map(p=>g?.parkedOverrides?.[p.id]?{...p,...g.parkedOverrides[p.id],model:classicProfile(g.parkedOverrides[p.id].model)?.cat==="B"?g.parkedOverrides[p.id].model:p.model}:p);
  // Only known parked-car identifiers can be carried into a saved training session.
  function restoreParkedDamage(g,saved){
   g.medicalRemoved=Array.isArray(saved.medicalRemoved)?saved.medicalRemoved.filter(s=>s&&(typeof s.id==="string"&&s.id.length<=150||Number.isInteger(s.id))&&Number.isFinite(s.until)).slice(-64):[];
@@ -1950,7 +1950,7 @@ function worldEngine(options={}){
    if(w.loaded&&!g.removedParked.includes(p.id))g.removedParked.push(p.id);
   }else if(typeof w.id!=="string"||!["car","pirate","bus","cycle","emergency","tow","freight","garbage","learner","farm"].includes(w.kind)||![w.x,w.y,w.a].every(Number.isFinite)||w.x<0||w.x>SIZE||w.y<0||w.y>SIZE){delete g.accident.wreck;}
  }
- function parkedCollision(g){return parkedNear(g.x,g.y,vehicle(g.index).trailer?playerLength(g)+4:7,g).find(p=>playerContact(g,p,p.a,4.5,1.85))||null;}
+ function parkedCollision(g){return parkedNear(g.x,g.y,vehicle(g.index).trailer?playerLength(g)+4:7,g).find(p=>playerContact(g,p,p.a,actorLength(p),actorWidth(p)))||null;}
  function direct(r,dir){return {r,dir,from:dir===1?r.A:r.B,to:dir===1?r.B:r.A,a:ang(r.a+(dir===1?0:Math.PI))};}
  function lane(r,dir,d,offset){const u=dir===1?d:r.len-d,o=offset===undefined?(r.ramp||r.feature.roundabout||r.feature.homeDrive?0:r.feature.siteAisle?1.8:r.width*.25):offset;return {x:r.A.x+r.dx*u-r.dy*o*dir,y:r.A.y+r.dy*u+r.dx*o*dir};}
  function rule(r,dir){const n=direct(r,dir).to;if(rampControl(r,n)==="rampYield")return "yield";if(!n.type||r.station||r.motorway||r.expressway||r.ramp||r.feature.roundabout)return null;if(n.type==="roundabout")return "yield";if(n.type==="light"||n.type==="equal")return n.type;if(n.priorityRoute)return (r.chain?.key||r.name)===n.priorityRoute?null:n.type;if(Math.abs(r.dy)>.7)return n.type;return null;}
@@ -5026,7 +5026,7 @@ function worldEngine(options={}){
    })];
  }
  function recoveryClear(g,body,w,others,origin=null,onRoad=false){
-  const near=parkedNear(body.x,body.y,body.length+6,g).filter(n=>n.id!==w.id).map(n=>({...n,length:4.5,width:1.85}));
+  const near=parkedNear(body.x,body.y,body.length+6,g).filter(n=>n.id!==w.id).map(n=>({...n,length:actorLength(n),width:actorWidth(n)}));
   for(const o of [...others,...near]){
    if(!npcContact(body,o))continue;
    // A stopped crash pair can already touch. Only allow motion that separates
@@ -5338,7 +5338,7 @@ function worldEngine(options={}){
   // Check the entire bypass against vehicle widths, long wrecks, workers
   // and oncoming traffic before committing to the lateral movement.
   const pass={road:r.id,start,entry,exit,end,side};
-  const obstacles=[...actors.filter(o=>o.id!==n.id),...parkedNear(npcPoint(n).x,npcPoint(n).y,135,g).map(o=>({...o,length:4.5,width:1.85})),...recoveryDetails(g).workers.map(o=>({...o,width:.8,length:.8}))];
+  const obstacles=[...actors.filter(o=>o.id!==n.id),...parkedNear(npcPoint(n).x,npcPoint(n).y,135,g).map(o=>({...o,length:actorLength(o),width:actorWidth(o)})),...recoveryDetails(g).workers.map(o=>({...o,width:.8,length:.8}))];
   const oncoming=actors.some(o=>{
    if(o.id===n.id||o.road!==r.id||o.dir===n.dir)return false;
    const p=projection(r,o.x,o.y),d=n.dir===1?p.t:r.len-p.t;
@@ -5921,7 +5921,7 @@ function worldEngine(options={}){
   points.push(...parkingPath(plan.legs));
   const path=travelPath(points);
   if(path.points.some(p=>!locate(p.x,p.y,0,1.5)))return null;
-  const n={id:"customer-"+car.id+"-"+Math.floor(g.worldT||0),kind:"car",road:aisle.id,dir:1,d:along,v:0,color:car.color,wait:0,parkingTrip:{path,s:0,action:"departure",slot:car.id}};
+  const n={id:"customer-"+car.id+"-"+Math.floor(g.worldT||0),kind:"car",road:aisle.id,dir:1,d:along,v:0,color:g.parkedOverrides?.[car.id]?.color||car.color,model:classicProfile(g.parkedOverrides?.[car.id]?.model)?.cat==="B"?g.parkedOverrides[car.id].model:car.model,wait:0,parkingTrip:{path,s:0,action:"departure",slot:car.id}};
   (g.removedParked??=[]).push(car.id);g.traffic.push(n);return n;
  }
  function beginParkingArrival(g,car){
@@ -5964,7 +5964,7 @@ function worldEngine(options={}){
   if(mustStop&&!red&&left<stopAt+.5&&n.v<.2)trip.waited=(trip.waited||0)+dt;
   const lead=followingLeader(currentRoad,dir,previous,traffic,n.id,actorLength(n));target=Math.min(target,followingCap(n.v,lead));
   const speed=target<n.v?Math.max(target,n.v-3*dt):Math.min(target,n.v+1.2*dt),next=travelPose(trip.path,Math.min(trip.path.length,trip.s+speed*dt));
-  const actors=[...localActors(g),...parkedNear(next.x,next.y,9,g).map(p=>({...p,length:4.5,width:1.85}))];
+  const actors=[...localActors(g),...parkedNear(next.x,next.y,9,g).map(p=>({...p,length:actorLength(p),width:actorWidth(p)}))];
   const blocked=actors.some(o=>o.id!==n.id&&npcContact({...next,length:4.7,width:2.0},o));
   n.braking=blocked;n.v=blocked?0:speed;n.reversing=reverse;if(blocked)return;
   trip.s=Math.min(trip.path.length,trip.s+n.v*dt);const at=travelPose(trip.path,trip.s);n.road=at.road;n.dir=at.dir;n.d=at.d;
@@ -7369,6 +7369,11 @@ function worldEngine(options={}){
   if(g.terrainMarks.length>2400)g.terrainMarks.splice(0,g.terrainMarks.length-2400);
  }
  function terrainTracksNear(g,x,y,radius=180){return (g.terrainMarks||[]).filter(m=>Math.hypot((m.x+m.tx)/2-x,(m.y+m.ty)/2-y)<radius+4);}
+ // Every permanent parked vehicle has a stable, authored period model.
+ // The same ID is used by the map register and the physical parked car.
+ const parkedModels=["126p","125p","polonez","syrena","warszawa","lada2103","lada2104","lada2105","lada2106","lada2107"];
+ function parkedModel(id){let n=2166136261;for(const c of String(id))n=Math.imul(n^c.charCodeAt(0),16777619);return parkedModels[(n>>>0)%parkedModels.length];}
+ for(const p of parkedCars)if(!classicProfile(p.model))p.model=parkedModel(p.id);
  // A versioned inventory, not the per-client traffic window. Never expose
  // account or live real-player data here. The authored IDs remain unchanged.
  function worldRegistry(){
