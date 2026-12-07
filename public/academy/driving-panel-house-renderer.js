@@ -79,7 +79,7 @@
  }
  async function upload(decoded){
   const {json,bin}=decoded,textures=new Map();
-  function solid(rgba){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(rgba));return t;}
+  function solid(rgba){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(rgba));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);return t;}
   const white=solid([255,255,255,255]),normal=solid([128,128,255,255]);
   async function texture(index,fallback){
    if(index==null)return fallback;if(textures.has(index))return textures.get(index);
@@ -103,7 +103,7 @@
   if(pending)return pending;
   pending=(async()=>{try{
    if(typeof fetch!=="function"||typeof createImageBitmap!=="function")return false;
-   const signal=typeof AbortSignal?.timeout==="function"?AbortSignal.timeout(20000):undefined;
+   const signal=typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function"?AbortSignal.timeout(20000):undefined;
    const response=await fetch(url,{signal});if(!response.ok)throw Error("Original panel-house asset is not installed");
    const decoded=decode(await response.arrayBuffer());if(decoded.triangles!==34490)throw Error("Unexpected source geometry");
    setup();await upload(decoded);status.triangles=decoded.triangles;status.ready=true;return true;
