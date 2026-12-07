@@ -3064,7 +3064,9 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  const profileStart=html.indexOf(" function citizenHash("),profileEnd=html.indexOf(" function uniqueCitizens(",profileStart);
  const meshStart=html.indexOf(" function citizenMesh("),meshEnd=html.indexOf(" function estateBenchMesh(",meshStart);
  assert.ok(profileStart>=0&&profileEnd>profileStart&&meshStart>profileEnd&&meshEnd>meshStart);
- const {citizenProfile,citizenMesh}=new Function("E",html.slice(profileStart,profileEnd)+html.slice(meshStart,meshEnd)+";return {citizenProfile,citizenMesh};")(E);
+ const motionStart=html.indexOf("  function bicycleMotion("),motionEnd=html.indexOf("  function vehicleIndicatorState(",motionStart);
+ assert.ok(motionStart>=0&&motionEnd>motionStart);
+ const {citizenProfile,citizenMesh}=new Function("E",html.slice(profileStart,profileEnd)+html.slice(motionStart,motionEnd)+html.slice(meshStart,meshEnd)+";return {citizenProfile,citizenMesh};")(E);
  const roles=[{role:"adult"},{role:"teen"},{role:"elder"},{role:"child",child:true},{role:"mother"},{role:"drunk",seated:true},{role:"service",work:"shovel",reflective:true},{role:"service",work:"sign"},{riding:"cycle",seat:[0,0,.9],bar:[.5,0,1.1],v:4,pedal:1},{riding:"motorbike",seat:[0,0,.75],bar:[.5,0,1.0],v:6}];
  let cases=0;
  for(const [id,role] of roles.entries())for(const scale of [2,5,10,24])for(const time of [0,.21,1.2]){

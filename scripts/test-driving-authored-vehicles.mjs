@@ -146,6 +146,40 @@ console.log('PASS individual fuel, refuel cost, switching, migration and wheel c
  console.log('PASS shared player/NPC/trailer/mirror indicator state and off phase');
 }
 
+// An occupied cabin must visibly differ from a parked, empty model, and
+// actual perspective driving renders must light the correct side independently.
+{
+ const h=readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8');
+ const rendererSource=readFileSync(new URL('../public/academy/driving-authored-renderer.js',import.meta.url),'utf8');
+ const chase=new Function(h.slice(h.indexOf(' function chaseCamera('),h.indexOf(' function draw(elapsed'))+';return chaseCamera;')();
+ let img;
+ const doc={createElement(){return {width:1,height:1,addEventListener(){},getContext(k){return k==='webgl2'?null:{createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)}},putImageData(a){img=a;}};}};}};
+ const root={DrivingAuthoredMesh:Mesh},R=new Function('document','globalThis',rendererSource+';return globalThis.DrivingAuthoredRenderer;')(doc,root);
+ for(const {spec:S,build} of models){
+  const body=build('low').parts[0].vertices;
+  // Horizontal interior floor spans the central passenger cell.
+  let floorArea=0;
+  for(let i=0;i<body.length;i+=21)if(body[i+6]===13&&Math.abs(body[i+2]-body[i+9])<1e-5&&Math.abs(body[i+2]-body[i+16])<1e-5&&body[i+2]<.35){
+   floorArea+=Math.abs((body[i+7]-body[i])*(body[i+15]-body[i+1])-(body[i+8]-body[i+1])*(body[i+14]-body[i]))/2;
+  }
+  assert.ok(floorArea>S.length*S.width*.25,S.id+' opaque lower cabin coverage '+floorArea);
+  for(const width of [390,1280]){
+   const camera=chase(0,0,0,width,760,4,S,1,width<500);
+   const env={ctx:{drawImage(){}},camera,P:camera.project,oblique:true,yaw:0,ambient:.9,visualT:1796620000,g:{}};
+   for(const a of [Math.PI*.75,Math.PI]){
+    const draw=(actor,indicators)=>{assert.equal(R.draw({...env,indicators},0,0,a,{id:S.id},S.length,S.width,S.height,'#b5c2cc',false,actor),true);return img.data.slice();};
+    const parked=draw({id:'driver-check',site:'garage',v:3},[0,0]),driver=draw({id:'driver-check',v:3},[0,0]);
+    let difference=0;for(let i=0;i<driver.length;i+=4)if(Math.abs(parked[i]-driver[i])+Math.abs(parked[i+1]-driver[i+1])+Math.abs(parked[i+2]-driver[i+2])>16)difference++;
+    assert.ok(difference>8,S.id+' driver must be visible '+width+' '+a+' '+difference);
+    const mask=data=>{let n=0;for(let i=0;i<data.length;i+=4)if(data[i]===255&&data[i+1]===172&&data[i+2]===35)n++;return n;};
+    assert.equal(mask(driver),0);
+    if(a===Math.PI){assert.ok(mask(draw({id:'driver-check',v:3},[1,0]))>1);assert.ok(mask(draw({id:'driver-check',v:3},[0,1]))>1);}
+   }
+  }
+ }
+ console.log('PASS closed floors, visible cabin occupants and real perspective indicator pixels on 8 models / mobile and desktop');
+}
+
 if(process.argv.includes('--geometry-only'))process.exit(0);
 const {chromium}=await import('playwright');
 mkdirSync('/tmp/driving-authored-qa',{recursive:true});

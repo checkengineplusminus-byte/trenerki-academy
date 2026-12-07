@@ -79,6 +79,7 @@ void main(){
  if(vMaterial==7&&uBrake>.5)color=max(color,vec3(.98,.10,.055));
  if(vMaterial==6&&uLights>.5&&vPosition.x>0.)color=max(color,vec3(.95,.91,.77));
  if(vMaterial==8&&(vPosition.y<0.?uIndicators.x:uIndicators.y)>.5)color=vec3(1.,.675,.137);
+ if(vMaterial==14)color=max(color,base*(.68+.13*ambient));
  float alpha=vMaterial==4?uGlassAlpha:1.;outColor=vec4(clamp(color,0.,1.)*alpha,alpha);
 }`;
 function setup(){
@@ -113,13 +114,13 @@ function get(id,lod){
   const vertices=[],sub=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>v*k),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
   function tri(a,b,c,m){const n=norm(cross(sub(b,a),sub(c,a)));for(const v of [a,b,c])vertices.push(...v,...n,m);}
   function quad(a,b,c,d,m){tri(a,b,c,m);tri(a,c,d,m);}
-  function oval(o,r,m){const N=8,K=6,pt=(i,j)=>{const a=i*Math.PI*2/N,b=-Math.PI/2+j*Math.PI/K;return [o[0]+r[0]*Math.cos(a)*Math.cos(b),o[1]+r[1]*Math.sin(a)*Math.cos(b),o[2]+r[2]*Math.sin(b)];};for(let j=0;j<K;j++)for(let i=0;i<N;i++)quad(pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),m);}
+  function oval(o,r,m){const N=12,K=8,pt=(i,j)=>{const a=i*Math.PI*2/N,b=-Math.PI/2+j*Math.PI/K;return [o[0]+r[0]*Math.cos(a)*Math.cos(b),o[1]+r[1]*Math.sin(a)*Math.cos(b),o[2]+r[2]*Math.sin(b)];};for(let j=0;j<K;j++)for(let i=0;i<N;i++)quad(pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),m);}
   function tube(a,b,r1,r2,m){const d=norm(sub(b,a)),u=norm(cross(d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0])),v=cross(d,u),N=8,pt=(p,r,i)=>add(p,add(mul(u,r*Math.cos(i*Math.PI*2/N)),mul(v,r*Math.sin(i*Math.PI*2/N))));for(let i=0;i<N;i++)quad(pt(a,r1,i),pt(a,r1,i+1),pt(b,r2,i+1),pt(b,r2,i),m);}
-  const small=S.id==="126p",x=small?-.09:-.05,y=small?.30:.37,headZ=S.height-.18,shoulderZ=headZ-.20,hipZ=small?.57:.61;
+  const small=S.id==="126p",x=small?-.09:-.05,y=small?.30:.37,headZ=S.height-.158,shoulderZ=headZ-.20,hipZ=small?.57:.61;
   function person(side,drive){
    const c=side*y,hip=[x,c,hipZ],shoulder=[x+.01,c,shoulderZ],head=[x+.025,c,headZ];
    oval(hip,[.105,.16,.105],13);oval([(hip[0]+shoulder[0])/2,c,(hipZ+shoulderZ)/2],[.12,.18,(shoulderZ-hipZ)*.62],16);
-   tube(shoulder,head,.051,.05,14);oval(head,[.092,.086,.115],14);oval([head[0]-.02,c,head[2]+.060],[.090,.088,.060],15);
+   tube(shoulder,head,.051,.05,14);oval(head,[.095,.089,.112],14);oval([head[0]-.02,c,head[2]+.060],[.090,.088,.060],15);
    oval([head[0]+.086,c,head[2]-.004],[.019,.018,.022],14);
    for(const sign of [-1,1]){
     const sh=[shoulder[0],c+sign*.14,shoulderZ],el=[x+.18,c+sign*.15,shoulderZ-.14],hand=drive?[small?.30:.38,c+sign*.12,small?.96:shoulderZ-.05]:[x+.20,c+sign*.10,hipZ+.08];
@@ -234,19 +235,20 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
    const V=part.vertices,angle=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?lim.innerAngle:lim.outerAngle):0,spin=part.wheel?roll:0,C=Math.cos(angle),D=Math.sin(angle),cr=Math.cos(spin),sr=Math.sin(spin);
    const transform=(x,y,z)=>{const X=x*cr+z*sr,Z=z*cr-x*sr;return [X*C-y*D,X*D+y*C,Z];};
    for(let i=0;i<V.length;i+=21){
-    const mat=V[i+6],norm=transform(V[i+3],V[i+4],V[i+5]),light=.52+.32*Math.max(0,norm[2])+.25*Math.max(0,norm[0]*.57-norm[1]*.36+norm[2]*.73),c=colors[mat]||colors[0],factor=light*(.58+.42*amb);
+    const mat=V[i+6],norm=transform((V[i+3]+V[i+10]+V[i+17])/3,(V[i+4]+V[i+11]+V[i+18])/3,(V[i+5]+V[i+12]+V[i+19])/3),light=.52+.32*Math.max(0,norm[2])+.25*Math.max(0,norm[0]*.57-norm[1]*.36+norm[2]*.73),c=colors[mat]||colors[0],factor=light*(.58+.42*amb);
     let co=c.map(v=>Math.round(clamp(v*(mat===1?Math.max(factor,.55+.12*amb):factor),0,1)*255));
     if(mat===4)co=[58,84,96].map(v=>Math.round(v*(.6+.4*amb)));
     if(mat===7&&lightOn)co=co.map((v,i)=>Math.max(v,[136,15,10][i]));
     if(mat===7&&brake)co=co.map((v,i)=>Math.max(v,[245,25,15][i]));
     if(mat===6&&lightOn&&V[i]>0)co=co.map((v,i)=>Math.max(v,[240,227,195][i]));
     if(mat===8&&env.indicators?.[(V[i+1]+V[i+8]+V[i+15])<0?0:1])co=[255,172,35];
+    if(mat===14)co=c.map((v,k)=>Math.max(co[k],Math.round(v*(.68+.13*amb)*255)));
     const pts=[];for(let j=0;j<3;j++){const k=i+j*7,p=transform(V[k],V[k+1],V[k+2]);for(let n=0;n<3;n++)p[n]=(p[n]+part.center[n])*scale[n];if(damage?.severity&&p[0]>L*.275){const dent=(p[0]-L*.275)/(L*.225)*damage.severity;p[0]-=dent*.25;if(p[2]>.4)p[2]-=dent*.12;}pts.push(clipCoord(...p));}
     if(mat===4&&model.transparentGlass){glass.push({pts,co,d:pts.reduce((n,v)=>n+v[2]/Math.max(near,v[3]),0)/3});continue;}
     drawTriangle(pts,co,1);
    }
   }
-  glass.sort((a,b)=>b.d-a.d);for(const f of glass)drawTriangle(f.pts,f.co,.54);
+  glass.sort((a,b)=>b.d-a.d);for(const f of glass)drawTriangle(f.pts,f.co,.24);
   cpuCtx.putImageData(img,0,0);env.ctx.drawImage(cpuCanvas,q.x,q.y,q.w,q.h);
   const site=env.preview?"garage":env.mirror?"mirror":"main";status.draws[site]++;status.softwareDraws[site]++;return true;
  }catch(e){status.error="Software vehicle: "+String(e);return false;}
@@ -271,7 +273,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   gl.uniform1f(uniform.uBrake,player?!!env.g?.braking:!!actor?.braking);gl.uniform1f(uniform.uLights,env.sunlight?.level<.65||env.weather?.rain>.05?1:0);
   const steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),limits=Mesh.steeringFor(S);
   const roll=wheelRoll(env,S,player,actor);
-  gl.uniform1f(uniform.uGlassAlpha,model.transparentGlass?.53:1);
+  gl.uniform1f(uniform.uGlassAlpha,model.transparentGlass?.24:1);
   gl.uniform2fv(uniform.uIndicators,env.indicators||[0,0]);
   const occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
   const drawParts=[...parts.filter(p=>!p.glass)];if(model.transparentGlass&&occupied)drawParts.push(occupantPart(S,person%3!==0));if(Math.max(q.w,q.h)>45)drawParts.push(platePart(S,id));drawParts.push(...parts.filter(p=>p.glass));

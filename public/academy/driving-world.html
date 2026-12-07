@@ -306,7 +306,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261207-indicators-v4"></script><script src="./driving-authored-renderer.js?v=20261207-indicators-v4"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-cpn-quiz-3d"></script>
+<script src="./driving-authored-mesh.js?v=20261207-closed-cabins-v5"></script><script src="./driving-authored-renderer.js?v=20261207-closed-cabins-v5"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-cpn-quiz-3d"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -1160,16 +1160,16 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const fit=(u,v)=>pt(lo+span*u,v),tint=(col,k)=>shade(col,ambient*k);
     function silhouette(u,m,driving){
      const turn=driving?Math.max(-1,Math.min(1,(player?g.steering:actor?.steering)||0))*.018:0;
-     const headX=u+turn,headY=.60+(m.n%5)*.012,rx=.095,ry=.18;
+     const headX=u+turn,headY=.62+(m.n%5)*.012,rx=.105,ry=.20;
      const oval=(cx,cy,rx,ry,col,k,b)=>face(Array.from({length:10},(_,i)=>fit(cx+rx*Math.cos(i*Math.PI/5),cy+ry*Math.sin(i*Math.PI/5))),tint(col,k),b);
      face([[u-.15,.14],[u+.15,.14],[u+.115,.39],[u+.06,.46],[u-.06,.46],[u-.12,.39]].map(q=>fit(...q)),tint(m.cloth,.64),bias);
      if(driving)face([[u-.11,.30],[u+.13,.22],[u+.16,.28],[u-.04,.39]].map(q=>fit(...q)),tint(m.cloth,.78),bias+.004);
-     oval(headX,headY,rx,ry,m.skin,.77,bias+.010);
-     oval(headX-.012,headY+.10,rx*.98,ry*.46,m.hair,.78,bias+.012);
+     oval(headX,headY,rx,ry,m.skin,.95,bias+.023);
+     oval(headX-.012,headY+.10,rx*.98,ry*.46,m.hair,.85,bias+.026);
      if(m.woman)oval(headX-.048,headY-.015,rx*.55,ry*.72,m.hair,.78,bias+.013);
     }
-    if(side===0){if(front){silhouette(.28,driver,true);if(n%3!==0) silho(.72,passenger,false);}else if(n%4===0)silho(.68,passenger,false);}
-    else if(side<0)silhouette(.57,driver,true);else if(n%3!==0)silhouette(.57,passenger,false);
+    if(side===0){if(front){silhouette(.28,driver,true);if(n%3!==0) silho(.72,passenger,false);}else{silhouette(.28,driver,true);if(n%3!==0)silho(.68,passenger,false);}}
+    else if(side<0)silhouette(.57,driver,true);else if(n%3!==0)silhouette(.57,passenger,false);else silhouette(.53,driver,true);
     function silho(u,m,d){silhouette(u,m,d);}
    }
    function addRider(cycle,seat,bar,pedal){
@@ -1180,7 +1180,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 
    if(globalThis.DrivingAuthoredRenderer?.draw(env,x,y,a,m,L,W,H,col,player,actor)){trainingBadge();return;}
    const slab=(outline,base,top,colour,sideColour)=>{if(oblique)for(let i=0;i<outline.length;i++){const j=(i+1)%outline.length,a=outline[i],b=outline[j],dx=b[0]-a[0],dy=b[1]-a[1],normal=(dy*c+dx*s)*-.45+(dy*s-dx*c)*-.7;face([[...a,base],[...b,base],[...b,top],[...a,top]],shade(sideColour,normal>0?1.09:.88));}face(outline.map(q=>[...q,top]),colour);};
-   const wheelMesh=(u,v,r,tireHalf=.10)=>{const n=quality>0&&details?18:details?12:8;for(const side of [-1,1]){const rim=v+side*tireHalf,ring=Array.from({length:n},(_,i)=>{const t=i*Math.PI*2/n;return [u+r*Math.cos(t),rim,r+r*Math.sin(t)];});face(ring,"#202629");face(ring.map(([x,y,z])=>[u+(x-u)*.58,y+side*.003,r+(z-r)*.58]),"#a4aeb0");if(details){const spokes=m.price?7:5;for(let k=0;k<spokes;k++){const t=k*Math.PI*2/spokes;stroke([[u,rim+side*.006,r],[u+r*.49*Math.cos(t),rim+side*.006,r+r*.49*Math.sin(t)]],"#56636a",.035);}face(ring.map(([x,y,z])=>[u+(x-u)*.16,y+side*.009,r+(z-r)*.16]),"#c7d0d1");}}for(let i=0;i<n;i++){const t=i*Math.PI*2/n,q=(i+1)*Math.PI*2/n;face([[u+r*Math.cos(t),v-tireHalf,r+r*Math.sin(t)],[u+r*Math.cos(t),v+tireHalf,r+r*Math.sin(t)],[u+r*Math.cos(q),v+tireHalf,r+r*Math.sin(q)],[u+r*Math.cos(q),v-tireHalf,r+r*Math.sin(q)]],i%2?"#252c30":"#1b2226");}};
+   const wheelMesh=(u,v,r,tireHalf=.10)=>{const n=quality>0&&details?28:details?20:12;for(const side of [-1,1]){const rim=v+side*tireHalf,ring=Array.from({length:n},(_,i)=>{const t=i*Math.PI*2/n;return [u+r*Math.cos(t),rim,r+r*Math.sin(t)];});face(ring,"#202629");face(ring.map(([x,y,z])=>[u+(x-u)*.58,y+side*.003,r+(z-r)*.58]),"#a4aeb0");if(details){const spokes=m.price?7:5;for(let k=0;k<spokes;k++){const t=k*Math.PI*2/spokes;stroke([[u,rim+side*.006,r],[u+r*.49*Math.cos(t),rim+side*.006,r+r*.49*Math.sin(t)]],"#56636a",.035);}face(ring.map(([x,y,z])=>[u+(x-u)*.16,y+side*.009,r+(z-r)*.16]),"#c7d0d1");}}for(let i=0;i<n;i++){const t=i*Math.PI*2/n,q=(i+1)*Math.PI*2/n;face([[u+r*Math.cos(t),v-tireHalf,r+r*Math.sin(t)],[u+r*Math.cos(t),v+tireHalf,r+r*Math.sin(t)],[u+r*Math.cos(q),v+tireHalf,r+r*Math.sin(q)],[u+r*Math.cos(q),v-tireHalf,r+r*Math.sin(q)]],i%2?"#252c30":"#1b2226");}};
    const rectangle=(u0,u1,half)=>[[u0,-half],[u1,-half],[u1,half],[u0,half]];
    const cab=(base,roof,bz,tz)=>{
     for(let i=0;i<base.length;i++){
@@ -1285,10 +1285,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const tone=(colour,k)=>colour==="#ffac23"?colour:shade(colour,ambient*k);
     const skin=(p,q,r,t,k)=>face([p,q,r,t],tone(body,k));
     const sections=new Set([-l,-l*.94,-l*.86,-l*.76,l*rear,l*front,0,l*.76,l*.86,l*.94,l]);
-    const steps=details?7:3;
+    const steps=details?18:10;
     for(const a of axles)for(let k=0;k<=steps;k++){const u=a-archRadius+2*archRadius*k/steps;if(Math.abs(u)<l)sections.add(u);}
+    for(let i=1;i<=(details?24:12);i++)sections.add(-l+L*i/(details?24:12));
     const stations=[...sections].sort((a,b)=>a-b);
     if(!env.mirror)face([[-l,-w,0],[l,-w,0],[l,w,0],[-l,w,0]],"rgba(22,29,32,.19)");
+    // Opaque underfloor inboard of the wheels; the arch remains open.
+    slab(rectangle(-l*.94,l*.94,w*.62),sill*.82,sill+.065,"#424344","#2b2e30");
     for(const a of axles)for(const side of [-1,1])wheelMesh(a,side*(w-tireHalf*.82),radius,tireHalf);
     for(let n=0;n<stations.length-1;n++){
      const u=stations[n],v=stations[n+1];
@@ -1457,9 +1460,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const ring=(u,side,k)=>{const top=roofZ(u),b=lower(u),width=w*widthAt(u),zs=[b,Math.max(b+.025,top*.36),Math.max(b+.04,top*.64),top*.91,top*.975,top],ys=[.91,1,.994,.96,.76,0];return [u,side*width*ys[k],zs[k]];};
     const skin=(pts,k)=>face(pts,tone(body,k));
     const station=new Set([-l,-l*.93,-l*.82,-l*.60,-l*.3,0,l*.3,l*slopeStart,l*slopeEnd,l*.90,l]);
-    const arcSteps=details?6:3;for(const a of axles)for(let k=0;k<=arcSteps;k++){const u=a-r*1.13+2*r*1.13*k/arcSteps;if(Math.abs(u)<l)station.add(u);}
+    const arcSteps=details?16:8;for(const a of axles)for(let k=0;k<=arcSteps;k++){const u=a-r*1.13+2*r*1.13*k/arcSteps;if(Math.abs(u)<l)station.add(u);}
+    for(let i=1;i<=(details?24:12);i++)station.add(-l+L*i/(details?24:12));
     const xs=[...station].sort((a,b)=>a-b);
     if(!env.mirror)face(rectangle(-l,l,w).map(q=>[...q,0]),"rgba(20,28,32,.20)");
+    slab(rectangle(-l*.94,l*.94,w*.62),sill*.82,sill+.075,"#414347","#292d2e");
     for(const side of [-1,1])for(const a of axles)wheelMesh(a,side*(w-tire*.86),r,tire);
     for(let n=0;n<xs.length-1;n++){const a=xs[n],b=xs[n+1];for(const side of [-1,1])for(let k=0;k<5;k++)skin([ring(a,side,k),ring(b,side,k),ring(b,side,k+1),ring(a,side,k+1)],[.68,.85,.99,1.09,1.14][k]*(side===1?.94:1));}
     for(const end of [-1,1])for(let k=0;k<5;k++){const u=end*l;skin([ring(u,-1,k),ring(u,1,k),ring(u,1,k+1),ring(u,-1,k+1)],[.67,.82,.94,1.04,1.12][k]);}
