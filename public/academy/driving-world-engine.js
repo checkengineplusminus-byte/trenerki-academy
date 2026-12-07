@@ -3183,12 +3183,14 @@ function worldEngine(options={}){
  function signSiteClear(p){
   return roadSurfaceClear(p,.55)&&!cycleSegmentsNear(p.x,p.y,3).some(seg=>projection(seg,p.x,p.y).dist<1.65);
  }
- function signPlacement(){
+ function signPlacement(preserve=false){
   const fixed=new Set(["D-6","D-15"]),priority=new Set(["S-1","A-7","B-20","C-12"]),used=new Map(),BIN=8;
   const nearbyPosts=(x,y)=>{const out=[];for(let i=Math.floor(x/BIN)-1;i<=Math.floor(x/BIN)+1;i++)for(let j=Math.floor(y/BIN)-1;j<=Math.floor(y/BIN)+1;j++)out.push(...(used.get(i+":"+j)||[]));return out;};
   const add=p=>{const k=Math.floor(p.x/BIN)+":"+Math.floor(p.y/BIN);if(!used.has(k))used.set(k,[]);used.get(k).push(p);};
 
-  const ordered=[...signs].sort((a,b)=>Number(fixed.has(b.code)||b.visualOnly)-Number(fixed.has(a.code)||a.visualOnly)||Number(priority.has(b.code))-Number(priority.has(a.code)));
+  const keep=preserve?new Set(signs.filter(s=>(s.visualOnly||Number.isFinite(s.shoulderOffset))&&signSiteClear(s))):new Set();
+  for(const s of keep)add(s);
+  const ordered=signs.filter(s=>!keep.has(s)).sort((a,b)=>Number(fixed.has(b.code)||b.visualOnly)-Number(fixed.has(a.code)||a.visualOnly)||Number(priority.has(b.code))-Number(priority.has(a.code)));
   for(const s of ordered){
    if(s.visualOnly){
     if(!signSiteClear(s)){
@@ -7653,7 +7655,14 @@ function worldEngine(options={}){
    }
   }
  }
- if(options.originalScenery!==false)installVillageDetails();
+ if(options.originalScenery!==false){
+  installVillageDetails();
+  // New property entrances and roads may invalidate a previously safe sign.
+  // Preserve all unaffected locations and rebuild both indexes for new signs.
+  signPlacement(true);signCells.clear();nearCaches.delete(signCells);signRoutes.clear();
+  for(const s of signs){indexItem(signCells,s,[Math.floor(s.x/CELL)+":"+Math.floor(s.y/CELL)]);if(s.visualOnly)continue;const k=s.r.id+":"+s.dir,u=projection(s.r,s.x,s.y).u,d=s.dir===1?u:s.r.len-u;if(!signRoutes.has(k))signRoutes.set(k,[]);signRoutes.get(k).push({...s,along:d});}
+  for(const list of signRoutes.values())list.sort((a,b)=>a.along-b.along);
+ }
  // Every permanent parked vehicle has a stable, authored period model.
  // The same ID is used by the map register and the physical parked car.
  const parkedModels=["126p","125p","polonez","syrena","warszawa","lada2103","lada2104","lada2105","lada2106","lada2107"];
