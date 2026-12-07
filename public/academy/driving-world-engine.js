@@ -6431,7 +6431,15 @@ function worldEngine(options={}){
    if(!k[same]||k[other]||g.turnHelp===false||k.reverse||k.brake||k.handbrake||nearNext)g.turnHeld=0;
    else k={...k,[same]:false};
   }
-  steer(g,k,dt,old?drivingLimit(old,g.index):null);const practiceSlope=practiceGradient(g.x,g.y,g.a);if(practiceSlope&&!k.brake&&!k.handbrake){g.v=clamp(g.v-9.81*practiceSlope*dt,-3.8,v.top/3.6);}if(old?.r.feature.raceTrack||Number.isInteger(old?.r.feature.practicePad)){g.turnAssist=null;g.turnHeld=0;g.bendAssist=null;g.laneAssist=false;}else if(!assistJunctionTurn(g,k,old,dt,oa)){assistRoadBend(g,k,old,dt);assistStraightLane(g,k,old,dt);}
+  const beforeSlopeSpeed=g.v;steer(g,k,dt,old?drivingLimit(old,g.index):null);const practiceSlope=practiceGradient(g.x,g.y,g.a);
+  if(practiceSlope&&!k.brake&&!k.handbrake){
+   // The normal drivetrain first brakes an opposite rolling direction. On an
+   // incline, once that braking reaches zero the selected drive must engage in
+   // the same tick, or gravity would trap the car at a tiny reverse velocity.
+   if(Math.abs(g.v)<1e-8&&k.gas&&!k.reverse&&beforeSlopeSpeed<0)g.v=(authoredAcceleration(v,0)??v.acceleration??(["hgv","bus","agricultural"].includes(v.type)?1.25:2.1))*dt;
+   if(Math.abs(g.v)<1e-8&&k.reverse&&!k.gas&&beforeSlopeSpeed>0)g.v=-1.1*dt;
+   g.v=clamp(g.v-9.81*practiceSlope*dt,-3.8,v.top/3.6);
+  }if(old?.r.feature.raceTrack||Number.isInteger(old?.r.feature.practicePad)){g.turnAssist=null;g.turnHeld=0;g.bendAssist=null;g.laneAssist=false;}else if(!assistJunctionTurn(g,k,old,dt,oa)){assistRoadBend(g,k,old,dt);assistStraightLane(g,k,old,dt);}
   const travel=Math.min(Math.abs(g.v)*dt,F.available(g))*Math.sign(g.v),travelA=raceTravelHeading(g,old,k,dt,oa);g.x+=Math.cos(travelA)*travel;g.y+=Math.sin(travelA)*travel;
   let trailer=trailerStep({x:ox,y:oy,a:oa},g,v,g.trailerState);
   if(trailer?.blocked&&g.v>0&&g.turnAssist){
