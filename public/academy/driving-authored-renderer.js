@@ -41,6 +41,7 @@ uniform float uAmbient;
 uniform float uBrake;
 uniform float uLights;
 uniform float uGlassAlpha;
+uniform vec2 uIndicators; // left, right in vehicle-local coordinates
 out vec4 outColor;
 void main(){
  vec3 n=normalize(vNormal),v=normalize(uView-vPosition);
@@ -77,6 +78,7 @@ void main(){
  if(vMaterial==7&&uLights>.5)color=max(color,vec3(.53,.055,.035));
  if(vMaterial==7&&uBrake>.5)color=max(color,vec3(.98,.10,.055));
  if(vMaterial==6&&uLights>.5&&vPosition.x>0.)color=max(color,vec3(.95,.91,.77));
+ if(vMaterial==8&&(vPosition.y<0.?uIndicators.x:uIndicators.y)>.5)color=vec3(1.,.675,.137);
  float alpha=vMaterial==4?uGlassAlpha:1.;outColor=vec4(clamp(color,0.,1.)*alpha,alpha);
 }`;
 function setup(){
@@ -90,7 +92,7 @@ function setup(){
   const shader=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
   program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  for(const name of ["uClip","uCenter","uScale","uAngles","uColor[0]","uGloss[0]","uView","uLight","uAmbient","uBrake","uLights","uGlassAlpha"])uniform[name]=gl.getUniformLocation(program,name);
+  for(const name of ["uClip","uCenter","uScale","uAngles","uColor[0]","uGloss[0]","uView","uLight","uAmbient","uBrake","uLights","uGlassAlpha","uIndicators"])uniform[name]=gl.getUniformLocation(program,name);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(0,0,0,0);
   status.state="ready";return true;
  }catch(e){status.error=String(e);status.state="failed";lost=true;return false;}
@@ -238,6 +240,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
     if(mat===7&&lightOn)co=co.map((v,i)=>Math.max(v,[136,15,10][i]));
     if(mat===7&&brake)co=co.map((v,i)=>Math.max(v,[245,25,15][i]));
     if(mat===6&&lightOn&&V[i]>0)co=co.map((v,i)=>Math.max(v,[240,227,195][i]));
+    if(mat===8&&env.indicators?.[(V[i+1]+V[i+8]+V[i+15])<0?0:1])co=[255,172,35];
     const pts=[];for(let j=0;j<3;j++){const k=i+j*7,p=transform(V[k],V[k+1],V[k+2]);for(let n=0;n<3;n++)p[n]=(p[n]+part.center[n])*scale[n];if(damage?.severity&&p[0]>L*.275){const dent=(p[0]-L*.275)/(L*.225)*damage.severity;p[0]-=dent*.25;if(p[2]>.4)p[2]-=dent*.12;}pts.push(clipCoord(...p));}
     if(mat===4&&model.transparentGlass){glass.push({pts,co,d:pts.reduce((n,v)=>n+v[2]/Math.max(near,v[3]),0)/3});continue;}
     drawTriangle(pts,co,1);
@@ -269,6 +272,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   const steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),limits=Mesh.steeringFor(S);
   const roll=wheelRoll(env,S,player,actor);
   gl.uniform1f(uniform.uGlassAlpha,model.transparentGlass?.53:1);
+  gl.uniform2fv(uniform.uIndicators,env.indicators||[0,0]);
   const occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
   const drawParts=[...parts.filter(p=>!p.glass)];if(model.transparentGlass&&occupied)drawParts.push(occupantPart(S,person%3!==0));if(Math.max(q.w,q.h)>45)drawParts.push(platePart(S,id));drawParts.push(...parts.filter(p=>p.glass));
   for(const part of drawParts){

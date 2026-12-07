@@ -112,6 +112,40 @@ console.log('PASS individual fuel, refuel cost, switching, migration and wheel c
  console.log('PASS forward bicycle wheel/crank motion, opposed pedals and shoe contact');
 }
 
+// Verify real light pixels on the same original meshes used by both renderers.
+{
+ const source=readFileSync(new URL('../public/academy/driving-authored-renderer.js',import.meta.url),'utf8');
+ let image;
+ const doc={createElement(){return {width:1,height:1,addEventListener(){},getContext(k){return k==='webgl2'?null:{createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)}},putImageData(a){image=a;}};}};}};
+ const root={DrivingAuthoredMesh:Mesh},R=new Function('document','globalThis',source+';return globalThis.DrivingAuthoredRenderer;')(doc,root);
+ for(const {spec:S} of models)for(const yaw of [0,Math.PI]){
+  const env={ctx:{drawImage(){}},camera:{width:420,height:260,tilt:.16,eye:{x:-15*Math.cos(yaw),y:-15*Math.sin(yaw),z:3}},P:(x,y,z)=>[210+(-x*Math.sin(yaw)+y*Math.cos(yaw))*75,185-((x*Math.cos(yaw)+y*Math.sin(yaw))*.16+z)*75],preview:true,oblique:true,ambient:.4,yaw};
+  const mask=lamps=>{assert.equal(R.draw({...env,indicators:lamps},0,0,0,{id:S.id},S.length,S.width,S.height,'#b4bfc7',false,null),true);const pixels=[];for(let i=0;i<image.data.length;i+=4)if(image.data[i]===255&&image.data[i+1]===172&&image.data[i+2]===35)pixels.push(i);return pixels;};
+  const off=mask([0,0]),left=mask([1,0]),right=mask([0,1]),both=mask([1,1]);
+  assert.equal(off.length,0);assert.ok(left.length>1&&right.length>1,S.id+' missing indicator '+yaw+' '+left.length+'/'+right.length);
+  assert.equal(left.filter(p=>right.includes(p)).length,0);
+  assert.equal(both.length,left.length+right.length);
+ }
+ console.log('PASS 8 original vehicles, front/rear, both directions, hazards and off phase');
+}
+{
+ const html=readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8');
+ const src=html.slice(html.indexOf('function vehicleIndicatorState('),html.indexOf('  function renderVehicleMesh('));
+ const E={hazardLights:g=>g.accident,blink:g=>g.on},state=new Function('E',src+';return vehicleIndicatorState;')(E);
+ const env={visualT:.1,g:{signal:-1,on:true}};
+ assert.deepEqual(state(env,true,null),[1,0]);
+ assert.deepEqual(state({...env,g:{signal:1,on:true}},true,null),[0,1]);
+ assert.deepEqual(state({...env,g:{signal:-1,on:false}},true,null),[0,0]);
+ assert.deepEqual(state({...env,g:{signal:0,accident:true,on:true}},true,null),[1,1]);
+ assert.deepEqual(state(env,false,{playerSignals:true}),[1,0]);
+ assert.deepEqual(state(env,false,{junctionSignal:1}),[0,1]);
+ assert.deepEqual(state({...env,visualT:.5},false,{signal:-1}),[0,0]);
+ assert.deepEqual(state(env,false,{crashed:true}),[1,1]);
+ assert.deepEqual(state({...env,preview:true},true,null),[0,0]);
+ assert.deepEqual(state(env,false,{kind:'cycle',signal:1}),[0,0]);
+ console.log('PASS shared player/NPC/trailer/mirror indicator state and off phase');
+}
+
 if(process.argv.includes('--geometry-only'))process.exit(0);
 const {chromium}=await import('playwright');
 mkdirSync('/tmp/driving-authored-qa',{recursive:true});
