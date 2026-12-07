@@ -14,7 +14,23 @@ function profileSample(points,x,k){
  const y=(2*t*t*t-3*t*t+1)*a[k]+(t*t*t-2*t*t+t)*h*slope(i-1)+(-2*t*t*t+3*t*t)*b[k]+(t*t*t-t*t)*h*slope(i);
  return clamp(y,Math.min(a[k],b[k]),Math.max(a[k],b[k]));
 }
-function densify(xs,points,detail){const step=detail==="high"?.065:.125;for(let i=1;i<points.length;i++){const a=points[i-1][0],b=points[i][0],n=Math.ceil((b-a)/step);for(let j=1;j<n;j++)xs.add(mix(a,b,j/n));}}
+function densify(xs,points,detail){const step=detail==="high"?.050:.110;for(let i=1;i<points.length;i++){const a=points[i-1][0],b=points[i][0],n=Math.ceil((b-a)/step);for(let j=1;j<n;j++)xs.add(mix(a,b,j/n));}}
+// Continuous crowned glass and painted metal, with matching panel edges.
+function curvedPanel(a,b,c,d,normal,u,v,bow=.026,crown=0,maxH=Infinity){
+ const p=lerp(lerp(a,b,u),lerp(d,c,u),v),span=Math.min(Math.hypot(...sub(b,a)),Math.hypot(...sub(c,d))),rise=Math.min(Math.hypot(...sub(d,a)),Math.hypot(...sub(c,b)));
+ const offset=Math.min(bow,span*.055,rise*.085)*Math.sin(Math.PI*u)*Math.sin(Math.PI*v),q=p.map((x,i)=>x+normal[i]*offset);q[2]=Math.min(maxH,q[2]+crown*v*Math.sqrt(Math.max(0,1-(2*u-1)**2)));return q;
+}
+function surfaceBand(B,p,u0,u1,v0,v1,m,normal,detail){
+ if(u1-u0<1e-8||v1-v0<1e-8)return;
+ const nu=Math.max(1,Math.ceil((u1-u0)*(detail==="high"?12:7))),nv=Math.max(1,Math.ceil((v1-v0)*(detail==="high"?8:5)));
+ for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const a=mix(u0,u1,i/nu),b=mix(u0,u1,(i+1)/nu),c=mix(v0,v1,j/nv),d=mix(v0,v1,(j+1)/nv);B.quad(p(a,c),p(b,c),p(b,d),p(a,d),m,normal);}
+}
+function roofEdge(r,s,drop){return [r[3],s*r[4],r[5]-drop];}
+function roofCrown(r,t,H,rise){return [r[0],r[1]*t,Math.min(H,r[2]+rise*Math.sqrt(Math.max(0,1-t*t)))];}
+function crossBand(B,p,a,b,u,v,m,normal,detail){
+ const N=Math.max(1,Math.ceil((v-u)*(detail==="high"?8:4)));
+ for(let i=0;i<N;i++){const q=mix(u,v,i/N),r=mix(u,v,(i+1)/N);B.quad(p(a,q),p(b,q),p(b,r),p(a,r),m,normal);}
+}
 function smoothPaint(data){
  const groups=new Map(),keys=new Array(data.length/7);
  for(let i=0;i<data.length;i+=7)if(data[i+6]===M.paint){const key=[data[i],data[i+1],data[i+2]].map(x=>Math.round(x*1e5)).join(":");keys[i/7]=key;const g=groups.get(key)||[];g.push([data[i+3],data[i+4],data[i+5]]);groups.set(key,g);}
@@ -116,14 +132,14 @@ function build126p(detail="high"){
  // measured overall roof crown, axle centres and ground contact.
  // Each station: belt x, half-width, z, roof x, half-width, z (metres).
 
- const base=(r,s)=>[r[0],s*r[1],r[2]],roof=(r,s)=>[r[3],s*r[4],r[5]];
+ const roofRise=.038,base=(r,s)=>[r[0],s*r[1],r[2]],roof=(r,s)=>roofEdge(r,s,.020);
  // Open window frames with rounded contours, no opaque surface behind glass.
  const aperture=(p,n,split=[])=>{
   const outer=[.045,.955,.085,.93,.093],trim=[.057,.943,.106,.909,.083],inner=[.072,.928,.127,.888,.071];
   const us=new Set([0,1,...split]);for(const q of [outer,trim,inner])for(let j=0;j<=16;j++)us.add(mix(q[0],q[1],j/16));
   const cuts=[...us].sort((a,b)=>a-b);
   const limits=(q,u)=>{const k=clamp(Math.min(u-q[0],q[1]-u)/q[4],0,1),d=q[4]*(1-Math.sqrt(Math.max(0,1-(1-k)**2)));return [q[2]+d,q[3]-d];};
-  const band=(u,w,a,b,c,d,m,o)=>{if(Math.max(b-a,d-c)>1e-8)B.quad(p(u,a,o),p(w,c,o),p(w,d,o),p(u,b,o),m,n);};
+  const band=(u,w,a,b,c,d,m,o)=>{if(Math.max(b-a,d-c)>1e-8){const N=detail==="high"?4:2;for(let j=0;j<N;j++){const t=j/N,v=(j+1)/N;B.quad(p(u,mix(a,b,t),o),p(w,mix(c,d,t),o),p(w,mix(c,d,v),o),p(u,mix(a,b,v),o),m,n);}}};
   for(let i=0;i<cuts.length-1;i++){
    const u=cuts[i],w=cuts[i+1],mid=(u+w)/2;
    let a=[0,1],b=[0,1],open=true;
@@ -136,10 +152,10 @@ function build126p(detail="high"){
  };
  for(const side of [-1,1]){
   const n=unit([0,side,.2]);
-  const sideCabin=[cabin[0],cabin[2],cabin[3],cabin[4],cabin[5]];for(const first of [0,2])aperture((u,v,o)=>{const t=clamp(u*2,0,2),i=Math.min(1,Math.floor(t)),a=sideCabin[first+i],b=sideCabin[first+i+1],q=t-i;return lerp(lerp(base(a,side),base(b,side),q),lerp(roof(a,side),roof(b,side),q),v).map((x,j)=>x+n[j]*o);},n,[.5]);
+  const sideCabin=[cabin[0],cabin[2],cabin[3],cabin[4],cabin[5]];for(const first of [0,2])aperture((u,v,o)=>{const t=clamp(u*2,0,2),i=Math.min(1,Math.floor(t)),a=sideCabin[first+i],b=sideCabin[first+i+1],q=t-i;return curvedPanel(base(a,side),base(b,side),roof(b,side),roof(a,side),n,q,v,.022).map((x,j)=>x+n[j]*o);},n,[.5]);
  }
  for(const [r,sign] of [[cabin[0],-1],[cabin.at(-1),1]]){
-  const n=unit([sign,0,.85]),p=(u,v,o=0)=>{const q=lerp(lerp(base(r,-1),base(r,1),u),lerp(roof(r,-1),roof(r,1),u),v),bend=.026*Math.sin(Math.PI*u)*Math.sin(Math.PI*v);return q.map((x,j)=>x+n[j]*(o+bend));};
+  const n=unit([sign,0,.85]),p=(u,v,o=0)=>{const q=curvedPanel(base(r,-1),base(r,1),roof(r,1),roof(r,-1),n,u,v,.036,roofRise,S.height);return q.map((x,j)=>x+n[j]*o);};
   aperture(p,n);
   if(sign===1)for(const y of [.25,.66]){B.strip(p(y,.12,.014),p(y+.18,.23,.014),.013,M.seal,n);B.strip(p(y+.08,.22,.014),p(y+.31,.26,.014),.014,M.seal,n);}
  }
@@ -164,8 +180,8 @@ function build126p(detail="high"){
  B.box(-.03,.015,-.019,.019,.31,.59,M.chrome);B.box(-.05,.04,-.04,.04,.57,.62,M.seal);
  for(let i=0;i<cabin.length-1;i++)for(const side of [-1,1]){
   const a=roof(cabin[i],side),b=roof(cabin[i+1],side);
-  const crown=(r,t)=>[r[0],r[1]*t,Math.min(S.height,r[2]+.018*Math.cos(t*Math.PI/2))];
-  for(let j=0;j<5;j++){const t=j/5,u=(j+1)/5;B.quad(crown(a,u),crown(b,u),crown(b,t),crown(a,t),M.paint,[0,side*t*.20,1]);}
+  const crown=(r,t)=>roofCrown(r,t,S.height,roofRise),N=detail==="high"?12:7;
+  for(let j=0;j<N;j++){const t=j/N,u=(j+1)/N;B.quad(crown(a,u),crown(b,u),crown(b,t),crown(a,t),M.paint,[0,side*t*.20,1]);}
  }
  const vertical=(x,y0,y1,z0,z1,m,sign)=>B.quad([x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1],m,[sign,0,0]);
  // Pressed chrome bumpers: rounded section and return around each corner.
@@ -365,10 +381,10 @@ function buildClassic(S,detail){
  [[-1.18,.700,.962,-.98,.581,H-.071],[-.88,.742,.970,-.82,.625,H-.014],[-.035,.760,.966,-.035,.646,H-.006],[.035,.762,.966,.035,.646,H-.006],[.77,.744,.961,.52,.637,H-.017],[.93,.707,.957,.62,.596,H-.064]];
  // Keep roof stations monotonically ordered to avoid folded front pillar.
  if(polo){cabin[4][3]=.42;cabin[5][3]=.64;}else{cabin[4][3]=.52;cabin[5][3]=.62;}
- const base=(r,s)=>[r[0],s*r[1],r[2]],roof=(r,s)=>[r[3],s*r[4],r[5]];
+ const roofRise=.038,base=(r,s)=>[r[0],s*r[1],r[2]],roof=(r,s)=>roofEdge(r,s,.032);
  function panel(a,b,c,d,normal){
-  const p=(u,v)=>lerp(lerp(a,b,u),lerp(d,c,u),v);
-  function pane(u0,u1,v0,v1,m,eps){const pts=[p(u0,v0),p(u1,v0),p(u1,v1),p(u0,v1)].map(q=>q.map((x,i)=>x+normal[i]*eps));B.quad(...pts,m,normal);}
+  const p=(u,v)=>curvedPanel(a,b,c,d,normal,u,v,Math.abs(normal[0])>.5?.040:.026,Math.abs(normal[0])>.5?roofRise:0,H);
+  function pane(u0,u1,v0,v1,m,eps){surfaceBand(B,(u,v)=>p(u,v).map((x,i)=>x+normal[i]*eps),u0,u1,v0,v1,m,normal,detail);}
   function frame(u0,u1,v0,v1,m,eps){if(u0>0)pane(0,u0,0,1,m,eps);if(u1<1)pane(u1,1,0,1,m,eps);if(v0>0)pane(u0,u1,0,v0,m,eps);if(v1<1)pane(u0,u1,v1,1,m,eps);}
   function glazed(u0,u1,v0,v1,trim,iu0,iu1,iv0,iv1){frame(u0,u1,v0,v1,M.paint,0);pane(u0,iu0,v0,v1,trim,.006);pane(iu1,u1,v0,v1,trim,.006);pane(iu0,iu1,v0,iv0,trim,.006);pane(iu0,iu1,iv1,v1,trim,.006);pane(iu0,iu1,iv0,iv1,M.glass,.010);}
   return {p,pane,glazed};
@@ -386,8 +402,8 @@ function buildClassic(S,detail){
   if(end===1||polo)for(const u of end===1?[.27,.63]:[.42])B.strip(P.p(u,.12).map((x,i)=>x+normal[i]*.016),P.p(u+.23,.22).map((x,i)=>x+normal[i]*.016),.014,M.seal,normal);
  }
  for(let i=0;i<cabin.length-1;i++)for(const side of [-1,1]){
-  const a=roof(cabin[i],side),b=roof(cabin[i+1],side),crown=(p,t)=>[p[0],p[1]*t,Math.min(H,p[2]+.008*Math.cos(t*Math.PI/2))];
-  for(let j=0;j<8;j++){const t=j/8,u=(j+1)/8;B.quad(crown(a,t),crown(b,t),crown(b,u),crown(a,u),M.paint,[0,side*.20*t,1]);}
+  const a=roof(cabin[i],side),b=roof(cabin[i+1],side),crown=(p,t)=>roofCrown(p,t,H,roofRise),N=detail==="high"?12:7;
+  for(let j=0;j<N;j++){const t=j/N,u=(j+1)/N;B.quad(crown(a,t),crown(b,t),crown(b,u),crown(a,u),M.paint,[0,side*.20*t,1]);}
  }
  const plate=(x,y0,y1,z0,z1,m,end)=>B.quad([x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1],m,[end,0,0]);
  const disc=(x,y,z,r,m,end)=>B.plate(Array.from({length:detail==="high"?32:16},(_,i)=>[x,y+r*Math.cos(i*2*Math.PI/(detail==="high"?32:16)),z+r*Math.sin(i*2*Math.PI/(detail==="high"?32:16))]),m,[end,0,0]);
@@ -468,16 +484,16 @@ function buildLada(S,detail="high"){
  B.box(-L*.80,L*.80,-.53,.53,.15,.205,M.underbody);
  B.box(-.95,.79,-.65,.65,.24,.31,M.interior);
  sideRepeaters(B,S,sample);
- const base=(p,s)=>[p[0],s*p[1],p[2]],roof=(p,s)=>[p[3],s*p[4],p[5]];
+ const roofRise=.038,base=(p,s)=>[p[0],s*p[1],p[2]],roof=(p,s)=>roofEdge(p,s,.032);
  function panel(a,b,c,d,normal,open=true){
-  const at=(u,v,eps=0)=>lerp(lerp(a,b,u),lerp(d,c,u),v).map((n,i)=>n+normal[i]*eps);
-  const tile=(x,y,z,w,m,eps=0)=>{if(y>x&&w>z)B.quad(at(x,z,eps),at(y,z,eps),at(y,w,eps),at(x,w,eps),m,normal);};
+  const at=(u,v,eps=0)=>curvedPanel(a,b,c,d,normal,u,v,Math.abs(normal[0])>.5?.035:.023,Math.abs(normal[0])>.5?roofRise:0,H).map((n,i)=>n+normal[i]*eps);
+  const tile=(x,y,z,w,m,eps=0)=>surfaceBand(B,(u,v)=>at(u,v,eps),x,y,z,w,m,normal,detail);
   if(!open){tile(0,1,0,1,M.paint);return;}
   for(const [u,v,lo,hi,mat,off] of [[0,.06,0,1,M.paint,0],[.94,1,0,1,M.paint,0],[.06,.94,0,.11,M.paint,0],[.06,.94,.90,1,M.paint,0],[.06,.085,.11,.90,M.seal,.003],[.915,.94,.11,.90,M.seal,.003],[.085,.915,.11,.143,round?M.chrome:M.seal,.004],[.085,.915,.867,.90,round?M.chrome:M.seal,.004],[.085,.915,.143,.867,M.glass,.002]])tile(u,v,lo,hi,mat,off);
  }
  for(const side of [-1,1])for(let i=0;i<cabin.length-1;i++){const a=cabin[i],b=cabin[i+1];panel(base(a,side),base(b,side),roof(b,side),roof(a,side),unit([0,side,.22]),estate||i===1||i===3);}
  for(const [p,dir] of [[cabin[0],-1],[cabin.at(-1),1]])panel(base(p,-1),base(p,1),roof(p,1),roof(p,-1),unit([dir,0,.6]));
- for(let i=1;i<cabin.length;i++)for(const side of [-1,1])for(let j=0;j<5;j++){const a=roof(cabin[i-1],side),b=roof(cabin[i],side),at=(p,t)=>[p[0],p[1]*t,Math.min(H,p[2]+.006*Math.cos(t*Math.PI/2))];B.quad(at(a,j/5),at(b,j/5),at(b,(j+1)/5),at(a,(j+1)/5),M.paint,[0,side*.2,1]);}
+ for(let i=1;i<cabin.length;i++)for(const side of [-1,1]){const N=detail==="high"?12:7,a=roof(cabin[i-1],side),b=roof(cabin[i],side),at=(p,t)=>roofCrown(p,t,H,roofRise);for(let j=0;j<N;j++)B.quad(at(a,j/N),at(b,j/N),at(b,(j+1)/N),at(a,(j+1)/N),M.paint,[0,side*.2,1]);}
  const p=(x,y0,y1,z0,z1,m,dir)=>B.quad([x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1],m,[dir,0,0]);
  const disc=(x,y,z,r,m)=>B.plate(Array.from({length:20},(_,i)=>[x,y+r*Math.cos(i*Math.PI/10),z+r*Math.sin(i*Math.PI/10)]),m,[1,0,0]);
  const xf=L-.047,xr=-L+.047;
@@ -527,10 +543,10 @@ function buildZuk(detail="high"){
  // Cab and cargo are a continuous roof with distinct upright sides. The front
  // windshield slopes from the raised body to the short engine compartment.
  const cabin=[[-2.13,.761,1.24,-2.02,.68,2.055],[-1.91,.83,1.25,-1.89,.746,2.147],[-1.55,.869,1.26,-1.55,.752,2.181],[.38,.876,1.26,.38,.752,2.181],[.66,.875,1.26,.66,.748,2.181],[1.57,.860,1.23,1.05,.697,2.095],[1.66,.853,1.21,1.12,.676,2.055]];
- const base=(r,s)=>[r[0],s*r[1],r[2]],roof=(r,s)=>[r[3],s*r[4],r[5]];
+ const roofRise=.064,base=(r,s)=>[r[0],s*r[1],r[2]],roof=(r,s)=>roofEdge(r,s,.045);
  function panel(a,b,c,d,normal,glass=false,split=false){
-  const pt=(u,v,off=0)=>lerp(lerp(a,b,u),lerp(d,c,u),v).map((x,i)=>x+normal[i]*off);
-  const rect=(u0,u1,v0,v1,m,off=0)=>B.quad(pt(u0,v0,off),pt(u1,v0,off),pt(u1,v1,off),pt(u0,v1,off),m,normal);
+  const pt=(u,v,off=0)=>curvedPanel(a,b,c,d,normal,u,v,Math.abs(normal[0])>.5?.042:.016,Math.abs(normal[0])>.5?roofRise:0,H).map((x,i)=>x+normal[i]*off);
+  const rect=(u0,u1,v0,v1,m,off=0)=>surfaceBand(B,(u,v)=>pt(u,v,off),u0,u1,v0,v1,m,normal,detail);
   if(!glass){rect(0,1,0,1,M.paint);return pt;}
   rect(0,.06,0,1,M.paint);rect(.94,1,0,1,M.paint);rect(.06,.94,0,.08,M.paint);rect(.06,.94,.94,1,M.paint);
   rect(.06,.085,.08,.94,M.seal,.004);rect(.915,.94,.08,.94,M.seal,.004);rect(.085,.915,.08,.115,M.seal,.004);rect(.085,.915,.905,.94,M.seal,.004);
@@ -542,7 +558,7 @@ function buildZuk(detail="high"){
   const normal=unit([sign,0,sign>0?.65:.10]),p=panel(base(r,-1),base(r,1),roof(r,1),roof(r,-1),normal,true,sign<0);
   if(sign===1){for(const u of [.25,.68]){B.strip(p(u,.13,.015),p(u+.17,.36,.015),.015,M.seal,normal);B.strip(p(u+.035,.28,.016),p(u+.23,.38,.016),.014,M.seal,normal);}}
  }
- for(let i=1;i<cabin.length;i++)for(const side of [-1,1]){const a=roof(cabin[i-1],side),b=roof(cabin[i],side),point=(p,t)=>[p[0],p[1]*t,Math.min(H,p[2]+.019*Math.cos(t*Math.PI/2))];for(let j=0;j<8;j++)B.quad(point(a,j/8),point(b,j/8),point(b,(j+1)/8),point(a,(j+1)/8),M.paint,[0,side*.2,1]);B.strip(a.map((v,k)=>v+(k===1?side*.004:0)),b.map((v,k)=>v+(k===1?side*.004:0)),.019,M.seal,[0,side,0]);}
+ for(let i=1;i<cabin.length;i++)for(const side of [-1,1]){const a=roof(cabin[i-1],side),b=roof(cabin[i],side),point=(p,t)=>roofCrown(p,t,H,roofRise),N=detail==="high"?12:7;for(let j=0;j<N;j++)B.quad(point(a,j/N),point(b,j/N),point(b,(j+1)/N),point(a,(j+1)/N),M.paint,[0,side*.2,1]);B.strip(a.map((v,k)=>v+(k===1?side*.004:0)),b.map((v,k)=>v+(k===1?side*.004:0)),.019,M.seal,[0,side,0]);}
  // Pressed horizontal reinforcing ribs, cargo door with hinges, and cab doors.
  for(const side of [-1,1]){
   const at=(x,z,off=0)=>[x,side*Math.min(W,sample(x,1)+off),z],normal=[0,side,0];
@@ -632,30 +648,31 @@ function buildRetroRoad(S,detail="high"){
  for(const axle of [front,rear]){const N=high?24:14;for(let j=0;j<=N;j++)xs.add(axle+arch*Math.cos(Math.PI*j/N)*.99999);xs.add(axle-arch-.003);xs.add(axle+arch+.003);}
  densify(xs,stations,detail);
  const sorted=[...xs].filter(x=>x>=stations[0][0]&&x<=stations.at(-1)[0]).sort((a,b)=>a-b).filter((x,i,a)=>!i||x-a[i-1]>1e-6);
- const section=(x,side)=>{const z=sample(x,2),w=sample(x,1),b=Math.min(z-.04,bottom(x));return [[x,side*w*.88,b],[x,side*w*.98,b+(z-b)*.28],[x,side*w,z-(z-b)*.13],[x,side*w*.992,z]];};
- const upper=(x,side,t)=>{const w=sample(x,1)*.992,top=sample(x,4),z=sample(x,2),h=sample(x,3);return [x,side*mix(w,top,t),mix(z,h-.022,t)];};
- const roof=(x,side,t)=>[x,side*sample(x,4)*t,sample(x,3)-.022*t*t];
+ const section=(x,side)=>{const z=sample(x,2),w=sample(x,1),b=Math.min(z-.04,bottom(x)),h=z-b;return [[x,side*w*.88,b],[x,side*w*.95,b+h*.12],[x,side*w*.988,b+h*.31],[x,side*w,b+h*.62],[x,side*w*.998,b+h*.83],[x,side*w*.992,z]];};
+ const roofDrop=bus?.063:van?.055:.045;
+ const upper=(x,side,t)=>{const w=sample(x,1)*.992,top=sample(x,4),z=sample(x,2),h=sample(x,3),bow=(bus?.009:van?.015:.033)*Math.sin(Math.PI*t);return [x,side*Math.min(W,mix(w,top,t)+bow),mix(z,h-roofDrop,t)];};
+ const roof=(x,side,t)=>[x,side*sample(x,4)*t,sample(x,3)-roofDrop*(1-Math.sqrt(Math.max(0,1-t*t)))];
  const inRange=(x,r)=>r&&x>=r[0]-1e-8&&x<=r[1]+1e-8;
  for(let j=1;j<sorted.length;j++){
   const a=sorted[j-1],b=sorted[j],f=(a+b)/(2*L),wind=inRange(f,S.windFront)||inRange(f,S.windRear),win=S.windows.some(r=>inRange(f,r));
   for(const side of [-1,1]){
    const A=section(a,side),D=section(b,side),normal=[0,side,0];
-   for(let i=0;i<3;i++)B.quad(A[i],D[i],D[i+1],A[i+1],M.paint,normal);
+   for(let i=0;i<A.length-1;i++)B.quad(A[i],D[i],D[i+1],A[i+1],M.paint,normal);
    // Separate pillars, seals and actual window apertures (no overlapping wall).
    const bands=win?[[0,.09,M.paint],[.09,.13,M.seal],[.13,.83,M.glass],[.83,.88,M.seal],[.88,1,M.paint]]:[[0,1,M.paint]];
-   for(const [u,v,m] of bands)B.quad(upper(a,side,u),upper(b,side,u),upper(b,side,v),upper(a,side,v),m,[0,side,.15]);
+   for(const [u,v,m] of bands)crossBand(B,(x,t)=>upper(x,side,t),a,b,u,v,m,[0,side,.15],detail);
    const rb=wind?[[0,.88,M.glass],[.88,.94,M.seal],[.94,1,M.paint]]:[[0,1,M.paint]];
-   for(const [u,v,m] of rb)B.quad(roof(a,side,u),roof(b,side,u),roof(b,side,v),roof(a,side,v),m,[0,0,1]);
+   for(const [u,v,m] of rb)crossBand(B,(x,t)=>roof(x,side,t),a,b,u,v,m,[0,0,1],detail);
    if(high&&(bus||van))B.strip(upper(a,side,.025),upper(b,side,.025),.015,M.chrome,[0,side,0]);
   }
  }
  closeLowerHull(B,sorted,section,S,arch);
  for(const [x,sign] of [[sorted[0],-1],[sorted.at(-1),1]]){
-  const A=section(x,-1),D=section(x,1);for(let i=0;i<3;i++)B.quad(A[i],D[i],D[i+1],A[i+1],M.paint,[sign,0,0]);
+  const A=section(x,-1),D=section(x,1);for(let i=0;i<A.length-1;i++)B.quad(A[i],D[i],D[i+1],A[i+1],M.paint,[sign,0,0]);
   const p=(u,v)=>lerp(lerp(upper(x,-1,v),upper(x,1,v),u),[x,0,sample(x,3)],0),rect=(u0,u1,v0,v1,m)=>B.quad(p(u0,v0),p(u1,v0),p(u1,v1),p(u0,v1),m,[sign,0,0]);
   if(sign>0?S.endFront:S.endRear){rect(0,1,0,.12,M.paint);rect(0,.10,.12,.88,M.paint);rect(.90,1,.12,.88,M.paint);rect(0,1,.88,1,M.paint);rect(.10,.90,.12,.88,M.glass);rect(.48,.52,.12,.88,M.seal);}
   else rect(0,1,0,1,M.paint);
-  B.plate([upper(x,-1,1),roof(x,-1,0),upper(x,1,1)],M.paint,[sign,0,0]);
+  for(const side of [-1,1])for(let j=0;j<8;j++){const a=roof(x,side,j/8),b=roof(x,side,(j+1)/8),z=upper(x,side,1)[2];B.quad([a[0],a[1],z],[b[0],b[1],z],b,a,M.paint,[sign,0,0]);}
  }
  // Opaque underfloor and enclosed inner cabin, seats and dashboard.
  B.box(-L*.78,L*.78,-W*.67,W*.67,.24,.29,M.interior);
