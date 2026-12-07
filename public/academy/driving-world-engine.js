@@ -3572,7 +3572,7 @@ function worldEngine(options={}){
   const landing=candidates.find(clear)||safe({x:bikeX-s*side*1.85+f*.25,y:bikeY+f*side*1.85+s*.25},.65);
   const dx=landing.x-bikeX,dy=landing.y-bikeY,fallA=Math.atan2(dy,dx),actualSide=Math.sign(-dx*s+dy*f)||side;
   return {id:victim.id,kind,x:landing.x,y:landing.y,a,fallA,fallFromX:bikeX-s*actualSide*.15,fallFromY:bikeY+f*actualSide*.15,fallDuration:1.05,riderSeparation:true,helmet:kind==="motorcyclist"||pedestrianIdentity(victim.id)%5===0,at,collected:false,
-   machine:{id:victim.id,kind:kind==="cyclist"?"cycle":"motorcycle",model:profile?.id||victim.model||null,color:victim.color||profile?.color||"#778f90",x:bikeX,y:bikeY,a:bikeA,fromA:a,side:-actualSide,length,width,height}};
+   machine:{id:victim.id,kind:kind==="cyclist"?"cycle":"motorcycle",model:profile?.id||victim.model||null,color:victim.color||profile?.color||"#778f90",x:bikeX,y:bikeY,a:bikeA,fromA:a,side:actualSide,length,width,height}};
  }
  function fallenMachinePose(v,elapsed){
   if(!v?.machine)return null;const m=v.machine,t=clamp(elapsed/.85,0,1),ease=t*t*(3-2*t);
@@ -3584,7 +3584,7 @@ function worldEngine(options={}){
  }
  function npcRiderFall(g,n){
   if(!n.crashed||!twoWheelKind(n)||g.accident?.victim?.id===n.id)return null;
-  if(!n.riderFall){const p=npcPoint(n);n.riderFall=makeTwoWheelFall({...n,...p,a:npcHeading(n),kind:twoWheelKind(n),length:actorLength(n),width:actorWidth(n)},[],Number.isFinite(n.crashAt)?n.crashAt:g.worldT);}
+  if(!n.riderFall){const p=npcPoint(n),training=n.learner!==undefined?vehicle(n.trainingIndex):null;n.riderFall=makeTwoWheelFall({...n,...p,a:npcHeading(n),kind:twoWheelKind(n),model:n.model||training?.model,height:training?.height,length:actorLength(n),width:actorWidth(n)},[],Number.isFinite(n.crashAt)?n.crashAt:g.worldT);}
   return {...n.riderFall,fallElapsed:Math.max(0,g.worldT-n.riderFall.at)};
  }
  function fallenTwoWheelers(g){
@@ -4864,7 +4864,7 @@ function worldEngine(options={}){
    const pa=previous.get(a.id),pb=previous.get(b.id);if(!pa||!pb)continue;
    if(Math.max(pa.v,pb.v,a.v,b.v)<.7||!npcContact(a,b)||npcContact(pa,pb))continue;
    // Keep the wrecks at the contact position; no impulses or invented legal penalties.
-   for(const o of [a,b]){const other=o===a?b:a,kind=twoWheelKind(o.n);if(kind&&!o.n.riderFall)o.n.riderFall=makeTwoWheelFall({...o.n,x:o.x,y:o.y,a:o.a,kind,length:o.length,width:o.width},[other],g.worldT);o.n.damage={severity:clamp(Math.hypot(pa.v*Math.cos(pa.a)-pb.v*Math.cos(pb.a),pa.v*Math.sin(pa.a)-pb.v*Math.sin(pb.a))/18+.18,.18,.9),side:Math.sin((o===a?b.a:a.a)-o.a)>=0?1:-1};o.n.crashed=true;o.n.crashAt??=g.worldT;o.n.v=0;o.n.braking=true;o.n.signal=0;o.n.junctionSignal=0;o.n.pass=null;}
+   for(const o of [a,b]){const other=o===a?b:a,kind=twoWheelKind(o.n),training=o.n.learner!==undefined?vehicle(o.n.trainingIndex):null;if(kind&&!o.n.riderFall)o.n.riderFall=makeTwoWheelFall({...o.n,x:o.x,y:o.y,a:o.a,kind,model:o.n.model||training?.model,height:training?.height,length:o.length,width:o.width},[other],g.worldT);o.n.damage={severity:clamp(Math.hypot(pa.v*Math.cos(pa.a)-pb.v*Math.cos(pb.a),pa.v*Math.sin(pa.a)-pb.v*Math.sin(pb.a))/18+.18,.18,.9),side:Math.sin((o===a?b.a:a.a)-o.a)>=0?1:-1};o.n.crashed=true;o.n.crashAt??=g.worldT;o.n.v=0;o.n.braking=true;o.n.signal=0;o.n.junctionSignal=0;o.n.pass=null;}
   }
  }
  function npcCrashAhead(g){
