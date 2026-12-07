@@ -1853,9 +1853,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   return "Zachowaj odstęp i obserwuj drogę.";
  }
  function accidentHud(){
-  const active=E.accidentActive(g),a=g.accident,q=E.accidentQuestion(g);$("accident").hidden=!active;$("accident").dataset.phase=active?a.phase:"";$("accident").dataset.answered=String(!!q?.result);$("accident").setAttribute("aria-modal",String(active&&a.phase!=="departure"));
+  const active=E.accidentActive(g),a=g.accident,q=E.accidentQuestion(g),showFall=active&&a.victim?.kind==="pedestrian"&&a.phase==="quiz"&&(a.arrivalElapsed||0)<.85;$("accident").hidden=!active||showFall;$("accident").dataset.phase=active?a.phase:"";$("accident").dataset.answered=String(!!q?.result);$("accident").setAttribute("aria-modal",String(active&&a.phase!=="departure"));
   $("restart").disabled=!ready||active;$("vehicle").disabled=$("category").disabled=!ready||active;$("map-toggle").disabled=active;
-  if(active){if(overviewOpen)setOverview(false);setControls(true);$("aid-status").textContent=a.phase==="arrival"?"Zabezpieczono miejsce · policja, straż i karetka w drodze…":a.phase==="departure"?"Służby kończą działania.":(a.victim?"Awaryjne włączone · karetka w drodze · pytanie ":"Awaryjne włączone · służby w drodze · pytanie ")+q.number+" z 3";
+  if(active){if(overviewOpen)setOverview(false);setControls(true);$("aid-status").textContent=a.phase==="arrival"?(a.victim?"Zabezpieczono miejsce · karetka w drodze…":"Zabezpieczono miejsce · policja, straż i karetka w drodze…"):a.phase==="departure"?"Służby kończą działania.":(a.victim?"Awaryjne włączone · karetka w drodze · pytanie ":"Awaryjne włączone · służby w drodze · pytanie ")+q.number+" z 3";
    if(a.phase==="quiz")$("aid-status").textContent=(a.victim?(a.victim.kind==="cyclist"?"Kolizja z rowerzystą. ":"Kolizja z pieszym. "):a.wreck?.parked?"Kolizja z zaparkowanym pojazdem. ":a.wreck?"Zderzenie z pojazdem. ":"Wypadek. ")+$("aid-status").textContent;
    if(a.phase==="departure"){const remaining=Math.max(0,Math.ceil(E.rescueDepartureSeconds-a.elapsed));$("aid-status").textContent=remaining>0?"3/3 odpowiedzi · "+(a.victim?"karetka zabiera poszkodowanego":a.wreck?"pomoc drogowa zabezpiecza uszkodzony pojazd":"służby kończą działania")+" · "+remaining+" s":"3/3 odpowiedzi · wznawianie jazdy…";}
    $("aid-question").hidden=!q;$("aid-question").textContent=q?.text||"";for(let i=0;i<3;i++){const b=$("aid-"+i);b.hidden=!q;b.disabled=!q||!!q.result;b.textContent=q?.options[i]||"";b.classList.toggle("aid-correct",!!q?.result&&q.result.correct===i);b.classList.toggle("aid-wrong",!!q?.result&&!q.result.ok&&q.result.choice===i);}
@@ -2129,7 +2129,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  function citizenMesh(p,t,scale,depth,paint,shade,ambient,fallback){
   if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(scale)||scale<=0)return;
   const m=citizenProfile(p,fallback),H=m.height,B=m.build,a=citizenHeading(p,t),ca=Math.cos(a),sa=Math.sin(a),base=p.z||0,faces=[];
-  const world=q=>[p.x+ca*q[0]-sa*q[1],p.y+sa*q[0]+ca*q[1],base+q[2]];
+  const fall=p.falling?Math.max(0,Math.min(1,(p.fallElapsed||0)/.72)):0,tilt=fall*fall*(3-2*fall)*Math.PI/2,ct=Math.cos(tilt),st=Math.sin(tilt);
+  const world=q=>{const x=q[0]*ct+q[2]*st,z=q[2]*ct-q[0]*st;return [p.x+ca*x-sa*q[1],p.y+sa*x+ca*q[1],base+(p.falling?Math.max(.025,z+.17*st):z)];};
   const emit=(q,color,k=1)=>{const points=q.map(world);if(points.some(v=>!v.every(Number.isFinite)))return;
    const ds=points.map(v=>depth(...v)),d=ds.reduce((s,v)=>s+(Number.isFinite(v)?v:0),0)/points.length;faces.push({points,color:shade(color,ambient*k),d});};
   const facets=scale>=20?12:scale>=8?8:scale>=3?6:4,add=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,k)=>a.map(x=>x*k),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
@@ -2236,6 +2237,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(m.role==="mother"){elbow=[H*.12,side*width*.66,shoulder-H*.12];hand=[H*.35,side*width*.56,H*.53];}
    if(p.work&&!moving){const swing=Math.sin(t*1.55+m.n%7);elbow=[.16,side*width*.58,hip+.24];hand=p.work==="sign"?[.25,side*width*.42,hip+.17]:p.work==="cone"?[.22,side*width*.38,hip+.06]:[.23+swing*.10,side*width*.35,hip+.12+side*.09+swing*.05];}
    if(p.directing&&side>0){elbow=[.18,side*width*.9,shoulder+.08];hand=[.28,side*width*1.5,shoulder+.16+.12*Math.sin(t*5)];}
+   if(p.gesture==="protest"&&side>0){const wave=.045*Math.sin(t*6+m.n%7);elbow=[H*.12,side*width*.74,shoulder+H*.04];hand=[H*.22,side*width*.76,shoulder+H*.22+wave];}
+   if(p.falling){elbow=[H*.07,side*width*.80,shoulder-H*.13];hand=[H*.15,side*width*.95,shoulder-H*.25];}
    if(m.role==="drunk"&&side>0){const sip=Math.max(0,Math.sin(t*.19+m.n))**8;elbow=[.20,side*width*.65,hip+.23];hand=[.24-sip*.10,side*width*.46,hip+.16+sip*.38];}
    tube(sh,elbow,H*.044*B,H*.032,m.cloth,.89);tube(elbow,hand,H*.032,H*.022,m.cloth,.93);
    if(scale>=8){volume(...sh,H*.045,H*.043,H*.052,m.cloth);volume(...elbow,H*.030,H*.031,H*.034,m.cloth);}
@@ -2497,7 +2500,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    for(const {n,p} of [...actors,...parked.map(n=>({n,p:n})),...riders.map(n=>({n,p:n}))])if(view.sees(p,E.actorLength(n),E.actorWidth(n)))objects.push({depth:view.depth(p.x,p.y),paint:()=>vehicle(n,p)});
    for(const b of estate.benches)queue(b.x,b.y,()=>estateBenchMesh(b,polygon,shade,ambient),3);
-   for(const p of people)queue(p.x,p.y,()=>citizenMesh(p,g.worldT,view.scaleAt(p.x,p.y),(x,y)=>view.depth(x,y),polygon,shade,ambient,p.color),p.role==="mother"?3:1.5);
+   for(const raw of people){if(E.casualtyUnavailable(g,raw.id))continue;const p=E.pedestrianPose(g,raw);queue(p.x,p.y,()=>citizenMesh(p,g.worldT,view.scaleAt(p.x,p.y),(x,y)=>view.depth(x,y),polygon,shade,ambient,p.color),p.role==="mother"?3:1.5);}
    for(const st of E.stations)if(Math.hypot(st.x-pose.x,st.y-pose.y)<reach+25)queue(st.x,st.y,()=>paintCPN(st,polygon,shade,ambient,sunlight.night,view.origin,Math.hypot(g.x-st.x,g.y-st.y)<13),25);
    const adBoards=DriveAds.near(pose.x,pose.y,reach);DriveAds.poll(adBoards);for(const b of adBoards)queue(b.x,b.y,()=>DriveAds.draw(b,c,view.project,polygon,view.depth,view.origin,view.scaleAt(b.x,b.y),ambient,sunlight.night||sunlight.level<.62),12);
    objects.sort((a,b)=>b.depth-a.depth);for(const o of objects)o.paint();
@@ -3629,6 +3632,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   for(const n of E.tramsNear(actorView,sight+20))if(visible(n.x,n.y,16)){const paint=()=>car(n.x,n.y,n.a,"#e6a74e",false,{...n,line:E.tramLines[n.line].name});if(oblique)add(n.x,n.y,paint);else paint();}
   const paintedCitizens=new Set();
   function pedestrian(p,color){
+   if(E.casualtyUnavailable(g,p.id))return;p=E.pedestrianPose(g,p);
    if(!visible(p.x,p.y,p.role==="mother"?3:2)||p.id!=null&&paintedCitizens.has(p.id))return;if(p.id!=null)paintedCitizens.add(p.id);
    if(oblique){add(p.x,p.y,()=>citizenMesh(p,visualT,camera.scaleAt(p.x,p.y),(x,y,z)=>camera.viewDepth?camera.viewDepth(x,y,z):(x-camera.eye.x)*Math.cos(yaw)+(y-camera.eye.y)*Math.sin(yaw),(points,color)=>polygon(camera.groundPolygon(points),color),shade,ambient,color));return;}
    const m=citizenProfile(p,color),q=P(p.x,p.y);ctx.fillStyle=shade(m.cloth,ambient);ctx.beginPath();ctx.ellipse(q[0],q[1],Math.max(.65,z*m.height*.15),Math.max(.65,z*m.height*.11),citizenHeading(p,visualT),0,Math.PI*2);ctx.fill();
@@ -3696,7 +3700,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   for(const p of E.crossingPeopleNear(actorView,sight+15))pedestrian(p,"#e7a15c");
   const casualty=E.medicalCasualty(g);
   if(casualty&&visible(casualty.x,casualty.y,4)){
-   const paint=()=>{const [x,y]=P(casualty.x,casualty.y,.3);ctx.save();ctx.fillStyle="#f4f3ec";ctx.strokeStyle="#a94443";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle="#bc3c43";ctx.fillRect(x-1.5,y-4,3,8);ctx.fillRect(x-4,y-1.5,8,3);ctx.restore();};
+   const paint=()=>{const p={...casualty,a:Number.isFinite(casualty.fallA)?casualty.fallA:casualty.a??g.a,falling:true,walking:false,v:0,role:"adult"};citizenMesh(p,visualT,camera.scaleAt(p.x,p.y),(x,y,z)=>camera.viewDepth(x,y,z),(points,color)=>polygon(camera.groundPolygon(points),color),shade,ambient,"#75818a");};
    if(oblique)add(casualty.x,casualty.y,paint);else paint();
   }
   if(oblique){add(pose.x,pose.y,()=>{const body=g.suspension||{heave:0,roll:0},p=P(pose.x,pose.y),k=camera.scaleAt(pose.x,pose.y);ctx.save();ctx.translate(p[0]+body.roll*k*1.5,p[1]-body.heave*k);ctx.rotate(body.roll*.35);ctx.translate(-p[0],-p[1]);car(pose.x,pose.y,pose.a,"#f5f6f5",true);ctx.restore();});objects.sort((a,b)=>a.depth-b.depth);for(const o of objects)o.paint();}else car(pose.x,pose.y,pose.a,"#f5f6f5",true);
