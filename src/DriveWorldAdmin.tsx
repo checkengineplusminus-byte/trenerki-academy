@@ -7,7 +7,7 @@ type Count={kind:string;count:number};
 type WorldObject={object_id:string;kind:string;label:string;x:number;y:number;road_id:number|null;street:string|null;house_number:string|null;town:string|null;data:Record<string,unknown>};
 const pageSize=40;
 const ink='#14263B',muted='#607287';
-const labels:Record<string,string>={road:'Odcinki dróg',parcel:'Parcele i obiekty',building:'Budynki',church:'Kościoły',cemetery:'Cmentarze',fuel_station:'Stacje paliw',parked_vehicle:'Pojazdy parkowane',learner_vehicle:'Pojazdy szkoleniowe',farm_vehicle:'Maszyny rolnicze',bus_route:'Trasy autobusowe',tram_line:'Linie tramwajowe',bus_stop:'Przystanki',crossing:'Przejścia dla pieszych',roundabout:'Ronda',sign:'Znaki drogowe',container:'Kontenery',traffic_vehicle:'Pojazdy ruchu',forest:'Lasy',lake:'Jeziora'};
+const labels:Record<string,string>={road:'Odcinki dróg',parcel:'Parcele i obiekty',building:'Budynki',church:'Kościoły',cemetery:'Cmentarze',fuel_station:'Stacje paliw',parked_vehicle:'Pojazdy parkowane',learner_vehicle:'Pojazdy szkoleniowe',farm_vehicle:'Maszyny rolnicze',bus_route:'Trasy autobusowe',tram_line:'Linie tramwajowe',bus_stop:'Przystanki',crossing:'Przejścia dla pieszych',roundabout:'Ronda',sign:'Znaki drogowe',container:'Kontenery',traffic_vehicle:'Pojazdy ruchu',forest:'Obszary lasów',lake:'Jeziora',town:'Miasta',village:'Wsie',hamlet:'Przysiółki',bus_vehicle:'Autobusy liniowe',tram_vehicle:'Tramwaje',school_bus:'Autobusy szkolne',garbage_vehicle:'Śmieciarki',freight_vehicle:'Ciężarówki transportowe',bridge:'Mosty i wiadukty',enforcement:'Punkty kontroli',work_zone:'Roboty drogowe',surface_hazard:'Uszkodzenia nawierzchni',practice_pad:'Place manewrowe',race_track:'Tory'};
 const label=(s:string)=>labels[s]||s;
 const num=(v:number)=>v.toLocaleString('pl-PL');
 const card={padding:16,borderRadius:12,borderWidth:1,borderColor:'#DDE4EB',backgroundColor:'#fff',gap:12} as const;
@@ -58,7 +58,7 @@ export default function DriveWorldAdmin(){
   })();
   return()=>{listGeneration.current++;};
  },[version,kind,query,town,page]);
- const selectedSnapshot=versions.find(s=>s.git_commit===version),sum=counts.reduce((a,b)=>a+Number(b.count),0),fleet=counts.filter(c=>['_vehicle','parked_vehicle','learner_vehicle','farm_vehicle','traffic_vehicle'].some(k=>c.kind===k)).reduce((a,b)=>a+Number(b.count),0);
+ const selectedSnapshot=versions.find(s=>s.git_commit===version),sum=counts.reduce((a,b)=>a+Number(b.count),0),fleet=counts.filter(c=>c.kind.endsWith('_vehicle')||c.kind==='school_bus').reduce((a,b)=>a+Number(b.count),0);
  return <View style={{gap:14}}>
   <View style={card}>
    <Text style={{fontSize:24,fontWeight:'900',color:ink}}>Drive Academy · Ewidencja świata</Text>
@@ -73,7 +73,7 @@ export default function DriveWorldAdmin(){
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
     {[{kind:'all',count:sum},...counts].map(c=><Pressable key={c.kind} accessibilityRole="button" accessibilityState={{selected:kind===c.kind}} onPress={()=>{setKind(c.kind);setPage(0);}} style={{minWidth:110,flexGrow:1,padding:12,borderRadius:8,backgroundColor:kind===c.kind?'#DCE9DE':'#EEF3F8'}}><Text style={{color:muted,fontSize:12}}>{c.kind==='all'?'Wszystkie rekordy':label(c.kind)}</Text><Text style={{fontSize:23,fontWeight:'900',color:ink}}>{num(c.count)}</Text></Pressable>)}
    </View>
-   <Text style={{color:muted}}>Zarejestrowane pojazdy i maszyny: {num(fleet)}. Trasy autobusowe i tramwajowe to trasy, nie liczba pojazdów. Dynamiczny ruch lokalny oraz prawdziwi gracze online nie są jeszcze liczeni jako stała flota.</Text>
+   <Text style={{color:muted}}>Zarejestrowane pojazdy i maszyny: {num(fleet)}. Trasy autobusowe i tramwajowe to trasy, nie liczba pojazdów. Pozycje pojazdów w tym rejestrze są pozycjami odniesienia. Dynamiczny ruch lokalny oraz prawdziwi gracze online nie są jeszcze liczeni jako stała flota.</Text>
   </View>
   <View style={card}>
    <Text style={{fontSize:20,color:ink,fontWeight:'800'}}>Wyszukiwarka · {kind==='all'?'wszystkie typy':label(kind)}</Text>
