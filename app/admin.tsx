@@ -11,6 +11,7 @@ import CaseReviews from '../src/norway/CaseReviews';
 import StudyReviewQueue from '../src/norway/StudyReviewQueue';
 import SjaReviewQueue from '../src/norway/SjaReviewQueue';
 import CourseFeedbackPanel from '../src/CourseFeedbackPanel';
+import DriveAdsAdmin from '../src/DriveAdsAdmin';
 import ContactEditor from '../src/support/ContactEditor';
 import {downloadGiftPdf,saveGiftPdf} from '../src/giftPdf';
 import {formatGiftCode} from '../src/giftCode';
@@ -83,7 +84,7 @@ export default function AdminPage(){
  const [analytics,setAnalytics]=useState<SalesAnalytics|null>(null),[analyticsError,setAnalyticsError]=useState(''),[salesInterval,setSalesInterval]=useState<'daily'|'monthly'|'yearly'>('daily');
  const [stats,setStats]=useState<any>(null),[courses,setCourses]=useState<Course[]>([]),[reviews,setReviews]=useState<{course_slug:string,review_status:string}[]>([]),[filter,setFilter]=useState('');
  const [selectedStudent,setSelectedStudent]=useState<Student|null>(null),[selectedCourse,setSelectedCourse]=useState<Course|null>(null);
- const [tab,setTab]=useState<'sales'|'accounting'|'users'|'orders'|'gifts'|'giveaway'|'credit-card'|'discount'|'drafts'|'quality'|'feedback'|'diplomas'|'support'>(section==='norwegia'?'quality':'accounting');
+ const [tab,setTab]=useState<'sales'|'accounting'|'users'|'orders'|'gifts'|'giveaway'|'credit-card'|'discount'|'drafts'|'quality'|'feedback'|'diplomas'|'support'|'drive-ads'>(section==='drive'?'drive-ads':section==='norwegia'?'quality':'accounting');
  const [giftSearch,setGiftSearch]=useState(''),[giftQty,setGiftQty]=useState<Record<string,number>>({});
  const [giftEmail,setGiftEmail]=useState(''),[giftCompany,setGiftCompany]=useState(false),[giftSent,setGiftSent]=useState(false),[giftCompanyName,setGiftCompanyName]=useState(''),[giftCompanyPanel,setGiftCompanyPanel]=useState('');
  const [giftTransferable,setGiftTransferable]=useState(true),[giftDedication,setGiftDedication]=useState('');
@@ -422,7 +423,7 @@ export default function AdminPage(){
   {accessState==='error'&&<Pressable accessibilityRole="button" onPress={()=>setAccessAttempt(v=>v+1)} style={{backgroundColor:ink,padding:14,borderRadius:11}}><Text style={{color:'white',fontWeight:'900'}}>Spróbuj ponownie</Text></Pressable>}
   {accessState!=='checking'&&<Pressable accessibilityRole="button" onPress={()=>router.replace('/konto')} style={{backgroundColor:'#D5DFEA',padding:14,borderRadius:11}}><Text style={{color:ink,fontWeight:'800'}}>Otwórz moje konto / zaloguj się</Text></Pressable>}
  </View>;
- const sections=[{title:'FINANSE',items:[['sales','Statystyki sprzedaży'],['accounting','Rozliczenia / Saldeo'],['orders','Zamówienia']]},{title:'KLIENCI I PROMOCJE',items:[['users','Użytkownicy'],['giveaway','Kursy gratis'],['credit-card','Karty podarunkowe'],['discount','Rabaty'],['gifts','Prezenty']]},{title:'AKADEMIA',items:[['quality','Jakość kursów'],['feedback','Zgłoszenia'],['diplomas','Dyplomy'],['support','Kontakty pomocowe']]}] as const;
+ const sections=[{title:'FINANSE',items:[['sales','Statystyki sprzedaży'],['accounting','Rozliczenia / Saldeo'],['orders','Zamówienia']]},{title:'KLIENCI I PROMOCJE',items:[['users','Użytkownicy'],['giveaway','Kursy gratis'],['credit-card','Karty podarunkowe'],['discount','Rabaty'],['gifts','Prezenty']]},{title:'AKADEMIA',items:[['quality','Jakość kursów'],['feedback','Zgłoszenia'],['diplomas','Dyplomy'],['support','Kontakty pomocowe']]},{title:'DRIVE ACADEMY',items:[['drive-ads','Reklamy na mapie']]}] as const;
  return <View style={{flex:1,backgroundColor:'#F4F6FA',flexDirection:desktop?'row':'column'}}>
   {!desktop&&<Pressable accessibilityRole="button" accessibilityState={{expanded:navOpen}} onPress={()=>setNavOpen(v=>!v)} style={{backgroundColor:ink,padding:16,flexDirection:'row',justifyContent:'space-between'}}><Text style={{color:'white',fontWeight:'800'}}>TRENERKI / Administracja</Text><Text style={{color:'#E2C17B'}}>{navOpen?'Zamknij menu':'Menu ☰'}</Text></Pressable>}
   {(desktop||navOpen)&&<ScrollView style={{backgroundColor:ink,flexGrow:0,flexShrink:0,width:desktop?252:'100%',maxHeight:desktop?undefined:340}} contentContainerStyle={{padding:18,gap:12}}>
@@ -443,7 +444,8 @@ export default function AdminPage(){
    <Text style={{color:muted}}>trenerki.com · Centrum zarządzania platformą</Text>
    {busy&&<ActivityIndicator/>}
    {!!error&&<Text style={{backgroundColor:'#ffefdf',padding:16,borderRadius:12,color:'#8c462c'}}>{error}</Text>}
-   {!!stats&&<>
+   {tab==='drive-ads'&&<DriveAdsAdmin/>}
+   {!!stats&&tab!=='drive-ads'&&<>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:10}}>
      {count('Użytkownicy',analytics?.totals.users??stats.counts?.users)}
      {count('Kursy',stats.counts?.courses)}
