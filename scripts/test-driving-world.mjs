@@ -2241,7 +2241,7 @@ console.log("PASS: three shuffled choices, start lock, +5/-1 training bank, pers
   assert.ok(moving>20&&crossing>10);
  }
  assert.ok(E.signCoverage()["A-18a"].sites>=10);
- assert.ok(html.includes('code==="A-18a"')&&html.includes('b.species==="moose"'));
+ assert.ok(html.includes('code==="A-18a"')&&html.includes('function animalMesh(')&&html.includes('moose:[1.93'));
  console.log("PASS: "+checked+" warning signs within statutory distances; "+wild.length+" wild and "+farm.length+" livestock crossing sites, continuous motion and real sign association.");
 }
 
@@ -2980,6 +2980,29 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   assert.ok(max>1.1&&rest,"run and rest");
   assert.ok(html.includes("g.animalWarning"));
   console.log("PASS: oriented animal contact, wet-road braking, actual cat collision, continuous wild running and rest.");
+  // Stable species, actual off-road habitats, and geometry at three detail levels.
+  const populations=new Set(),sites=[...E.hazards.filter(h=>h.type==="wildlife"||h.type==="pet").slice(0,130),...E.hazards.filter(h=>h.domestic).slice(-100)];
+  let residents=0;
+  for(const h of sites)for(const a of E.faunaNear(h.x,h.y,120,1700000000)){
+   populations.add(a.species);residents++;
+   assert.ok(!["water","boundary","airport","beach","town"].includes(E.landAt(a.x,a.y)),"invalid animal habitat");
+   assert.ok(!E.roadsNear(a.x,a.y,18).some(r=>E.projection(r,a.x,a.y).dist<r.width/2-.01),"resident on carriageway");
+   assert.ok(a.gaitStrength>=0&&a.gaitStrength<=1&&a.grazeAmount>=0&&a.grazeAmount<=1);
+  }
+  for(const species of ["deer","moose","roe","boar","fox","hare","wolf","badger","cow","sheep","horse","goat","dog","cat","chicken"])assert.ok(populations.has(species),"missing living species "+species);
+  const meshStart=html.indexOf(" const animalProfiles="),meshEnd=html.indexOf(" function citizenMesh(",meshStart);
+  assert.ok(meshStart>=0&&meshEnd>meshStart);
+  const {animalMesh,animalProfiles}=new Function("E",html.slice(meshStart,meshEnd)+";return {animalMesh,animalProfiles};")(E);
+  let meshTests=0;
+  for(const species of Object.keys(animalProfiles))for(const scale of [3,15,70])for(const behavior of ["graze","walk","run","watch"]){
+   const ob={species,x:0,y:0,a:.2,seed:42,visible:true,v:behavior==="run"?3:behavior==="walk"?.7:0,behavior,walkDistance:2.2};
+   let faces=0;
+   const count=animalMesh(ob,120,scale,(x,y,z)=>x,(p,col)=>{faces++;assert.ok(p.every(q=>q.every(Number.isFinite)&&q[2]>=-.1&&q[2]<=3.3));},c=>c,1);
+   assert.ok(faces>100&&count===faces);meshTests++;
+  }
+  assert.equal(meshTests,180);
+  assert.ok(html.slice(html.indexOf(" function drawMirrors("),html.indexOf(" function draw(elapsed")).includes("E.livingAnimalsNear(view.origin.x,view.origin.y"));
+  console.log("PASS: "+populations.size+" living animal species, "+residents+" habitat samples and "+meshTests+" articulated animal mesh cases.");
  }
 
 // Keys received by the account page must reach the actual iframe handlers.
