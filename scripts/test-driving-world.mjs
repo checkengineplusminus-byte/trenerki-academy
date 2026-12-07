@@ -2263,7 +2263,7 @@ console.log("PASS: three shuffled choices, start lock, +5/-1 training bank, pers
   }
  }
  const car=E.practicePadFor(B),arc=car.exercises[0];assert.equal(arc.dim.b,3);assert.equal(arc.dim.R,6);assert.equal(arc.dim.a,30.5);
- const bike=pads.find(p=>p.cat==="A");assert.equal(bike.exercises.length,4);assert.equal(bike.exercises[0].posts.length,10);
+ const bike=pads.find(p=>p.cat==="A");assert.equal(bike.exercises.length,6);assert.equal(bike.exercises[0].posts.length,10);assert.ok(bike.exercises.some(t=>t.id==="hill")&&bike.exercises.some(t=>t.id==="brake"));
  const ce=pads.find(p=>p.cat==="C+E");assert.equal(ce.exercises[0].dim.r,18);assert.equal(ce.exercises[0].dim.g,5);
  const q=E.fresh(B);Object.assign(q,{x:arc.start.x,y:arc.start.y,a:0,v:0});
  assert.equal(E.practiceGuide(q).phase,"forward");
