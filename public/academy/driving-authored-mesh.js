@@ -769,10 +769,21 @@ function registrationFor(id){
  return prefixes[(n>>>16)%prefixes.length]+String(n%10000).padStart(4,"0");
 }
 function registrationPart(S,id){
- const B=builder("registration"),text=registrationFor(id),small=S.id==="126p",polo=S.id==="polonez",lada=S.id.startsWith("lada");
+ const B=builder("registration");
+ if(S.trackOnly){
+  const text=String(id).replace(/^line:/,"").match(/^\d{1,2}$/)?.[0]||"1",cell=.024;
+  for(const sign of [-1,1])for(const [i,ch] of [...text].entries()){
+   const rows=plateGlyphs[ch].match(/../g).map(x=>parseInt(x,16));
+   for(const [row,bits] of rows.entries())for(let col=0;col<5;col++)if(bits&(1<<(4-col))){
+    const x=sign*(S.length/2-.075),y=-sign*((i-(text.length-1)/2)*6.4*cell+(col-2)*cell),z=2.70+(6-row)*cell,d=cell*.47;
+    B.quad([x,y-d,z],[x,y+d,z],[x,y+d,z+cell*.94],[x,y-d,z+cell*.94],M.plate,[sign,0,0]);
+   }
+  }return B.finish();
+ }
+ const text=registrationFor(id),small=S.id==="126p",polo=S.id==="polonez",lada=S.id.startsWith("lada");
  for(const sign of [-1,1]){
-  const z=S.id==="zuk"?(sign===1?.55:.91):small?(sign===1?.276:.452):lada?.455:sign===1?(polo?.245:.266):(polo?.533:.568);
-  const x=small?sign*1.510:sign*(S.length/2-(lada?.007:.004)),cell=lada?.0063:.0072,advance=cell*6.3;
+  const z=S.registrationMount?S.plateZ:S.id==="zuk"?(sign===1?.55:.91):small?(sign===1?.276:.452):lada?.455:sign===1?(polo?.245:.266):(polo?.533:.568);
+  const x=S.registrationMount?sign*(S.length/2+.002):small?sign*1.510:sign*(S.length/2-(lada?.007:.004)),cell=lada?.0063:.0072,advance=cell*6.3;
   for(const [i,ch] of [...text].entries()){const rows=plateGlyphs[ch].match(/../g).map(x=>parseInt(x,16));
    for(const [row,bits] of rows.entries())for(let col=0;col<5;col++)if(bits&(1<<(4-col))){
     const y=-sign*((i-3)*advance+(col-2)*cell),lo=z+.014+(6-row)*cell,d=cell*.46;
