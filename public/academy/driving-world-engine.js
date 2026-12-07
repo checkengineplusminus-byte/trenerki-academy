@@ -4320,6 +4320,12 @@ function worldEngine(options={}){
   if(!state.entered&&(before<=extent||confirmed)){
    state.entered=true;state.entry={key:exitKey,blocked:storage.blocked,moving:storage.moving};
   }
+  if(state.entered&&onExit){
+   const last=bodies[bodies.length-1],rear=orientedPoint(last.x,last.y,last.a,-last.length/2);
+   const outgoingClearance=(rear.x-node.x)*Math.cos(to.a)+(rear.y-node.y)*Math.sin(to.a);
+   const exitExtent=Math.max(2,...node.edges.filter(r=>r!==to.r&&Math.abs(Math.sin(r.a-to.a))>.35).map(r=>r.width/2));
+   if(outgoingClearance>exitExtent+.75){g.exitQueueState=null;return false;}
+  }
   if(!state.entered||state.charged)return false;
   // If the driver selected another branch, only evaluate that actual branch.
   if(state.entry.key!==exitKey){state.entry={key:exitKey,blocked:storage.blocked,moving:storage.moving};state.wait=0;}
