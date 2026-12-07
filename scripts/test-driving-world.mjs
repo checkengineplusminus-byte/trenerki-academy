@@ -2840,6 +2840,32 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   console.log("PASS: automatic cyclist ambulance, procedural pedestrian removed from active stream, isolated saved medical state and mandatory yard quiz input lock.");
  }
 
+// Bicycles, motorcycles and mopeds keep separate fallen riders and machines.
+{
+ const car={x:0,y:0,a:0,length:4.4,width:1.8};
+ const types=[{kind:"cycle"},{kind:"car",model:"wsk"},{kind:"pirate",model:"junak"},{kind:"car",model:"komar"},{kind:"car",model:"osa"}];
+ for(const type of types)for(const a of [0,Math.PI/4,Math.PI/2,Math.PI])for(const [x,y] of [[2.1,0],[-2.1,0],[0,.8],[0,-.8],[2.1,.85]]){
+  const kind=E.twoWheelKind(type),v=E.makeTwoWheelFall({...type,kind,id:"fall-qa",x,y,a},[car],10),g={worldT:10.2,accident:{victim:v,arrivalElapsed:0},traffic:[]};
+  assert.ok(v.riderSeparation&&v.machine&&Math.hypot(v.x-v.machine.x,v.y-v.machine.y)>1.1);
+  assert.ok(E.pedestrianClearance(v,car)>=.60);
+  assert.equal(E.fallenTwoWheelers(g)[0].n.fallRoll,0);
+  g.accident.arrivalElapsed=1.2;assert.ok(Math.abs(E.fallenTwoWheelers(g)[0].n.fallRoll)>1.4);
+  assert.ok(E.fallenTwoWheelers(g)[0].n.riderDetached);assert.equal(E.fallenRiders(g).length,1);
+ }
+ for(const type of types){
+  const g=E.fresh(B),r=E.locate(g.x,g.y,g.a).r,hit={...type,id:"rider-qa",road:r.id,dir:1,d:Math.min(r.len-1,20),v:4,wait:0},p=E.npcPoint(hit);
+  Object.assign(g,{x:p.x,y:p.y,a:E.npcHeading(hit)});g.traffic=[hit];
+  assert.ok(E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>0,hit));
+  assert.equal(g.accident.victim.kind,E.twoWheelKind(type));assert.ok(!g.accident.wreck);
+  E.tickAccident(g,2);assert.ok(E.accidentVehicles(g).length&&E.accidentVehicles(g).every(o=>o.n.service===1));
+  assert.equal(E.fallenRiders(g).length,1);assert.equal(E.fallenTwoWheelers(g).length,1);
+  for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(0));E.nextAccidentQuestion(g);}
+  E.tickAccident(g,2);assert.equal(E.fallenRiders(g).length,0);assert.equal(E.fallenTwoWheelers(g).length,1);
+  E.tickAccident(g,3);assert.equal(E.fallenTwoWheelers(g).length,0);
+ }
+ console.log("PASS 100 two-wheel impact poses, separate rider and vehicle, ambulance-only dispatch and medical handover");
+}
+
 // A crossing walker takes a continuous route around a stopped vehicle; a
 // moving car makes the pedestrian wait and raise a hand without entering it.
 {
