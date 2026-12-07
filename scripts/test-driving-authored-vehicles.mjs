@@ -251,6 +251,25 @@ console.log('PASS individual fuel, refuel cost, switching, migration and wheel c
  console.log("PASS Konstal 105Na: eight rail wheels, pantograph and two LODs; "+draws+" render cases and "+cases+" fixed-ID rail positions; all parked models assigned.");
 }
 
+// Curved body surfaces must remain visible at a realistic mobile size,
+ // including when Safari falls back to the software renderer. Require many
+ // smoothly varying paint shades rather than a handful of flat triangles.
+{
+ const source=readFileSync(new URL('../public/academy/driving-authored-renderer.js',import.meta.url),'utf8');let img=null;
+ const doc={createElement(){return {width:1,height:1,addEventListener(){},getContext(k){return k==='webgl2'?null:{createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)}},putImageData(a){img=a;}};}};}};
+ const root={DrivingAuthoredMesh:Mesh},R=new Function('document','globalThis',source+';return globalThis.DrivingAuthoredRenderer;')(doc,root);
+ let cases=0;
+ for(const entry of models){const S=entry.spec;
+  for(const yaw of [0,Math.PI/4,Math.PI/2,Math.PI,Math.PI*1.5]){
+   const w=390,h=260,k=Math.min(65,280/(S.length+S.width*.6),170/S.height),env={ctx:{drawImage(){}},camera:{width:w,height:h,tilt:.30,eye:{x:-12*Math.cos(yaw),y:-12*Math.sin(yaw),z:5}},P:(x,y,z)=>[w*.5+(-x*Math.sin(yaw)+y*Math.cos(yaw))*k,h*.77-((x*Math.cos(yaw)+y*Math.sin(yaw))*.30+z)*k],preview:true,oblique:true,ambient:.7,yaw};
+   img=null;assert.ok(R.draw(env,0,0,0,{id:S.id},S.length,S.width,S.height,'#d7a64b',false,null)&&img,S.id);
+   let pixels=0;const shades=new Set();for(let i=0;i<img.data.length;i+=4){const r=img.data[i],g=img.data[i+1],b=img.data[i+2],a=img.data[i+3];if(a)pixels++;if(a&&r>g*1.18&&g>b*1.6)shades.add(r+':'+g+':'+b);}
+   assert.ok(pixels>100&&shades.size>=100,S.id+' curved mobile body shading: '+shades.size);cases++;
+  }
+ }
+ assert.equal(cases,models.length*5);console.log('PASS '+cases+' rounded car body and smooth software shading views');
+}
+
 if(process.argv.includes('--geometry-only'))process.exit(0);
 const {chromium}=await import('playwright');
 mkdirSync('/tmp/driving-authored-qa',{recursive:true});
