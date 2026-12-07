@@ -340,7 +340,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   function draw(b,ctx,project,clip,depth,eye,scale,ambient,night){
    if(scale<.08)return;
-   const sign=Math.cos(b.a)*(eye.x-b.x)+Math.sin(b.a)*(eye.y-b.y)>=0?1:-1,normal=[Math.cos(b.a)*sign,Math.sin(b.a)*sign],axis=[-normal[1],normal[0]],at=(u,z,off=0)=>[b.x+axis[0]*u+normal[0]*off,b.y+axis[1]*u+normal[1]*off,z];
+   const sign=Math.cos(b.a)*(eye.x-b.x)+Math.sin(b.a)*(eye.y-b.y)>=0?1:-1,normal=[Math.cos(b.a)*sign,Math.sin(b.a)*sign],axis=[normal[1],-normal[0]],at=(u,z,off=0)=>[b.x+axis[0]*u+normal[0]*off,b.y+axis[1]*u+normal[1]*off,z];
    const poly=(p,col)=>clip(p,col),face=(x0,x1,z0,z1,off,col)=>poly([at(x0,z0,off),at(x1,z0,off),at(x1,z1,off),at(x0,z1,off)],col);
    for(const u of [-3.8,3.8]){face(u-.19,u+.19,0,3.05,-.05,"#666359");face(u-.11,u+.07,0,3.05,.08,"#a39a85");}
    // Fixed 11 x 4.4 m enamel panel on two steel posts.
