@@ -3176,3 +3176,41 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.equal(cases,120);
  console.log("PASS: 120 shared civilian/rider mesh poses at four camera distances; physical heights and finite articulated geometry.");
 }
+
+// Smooth locomotion and fabric regressions. Stance keeps the foot planted in
+// distance space; swing has no discontinuity at takeoff, landing or wrap.
+{
+ for(const duty of [.52,.56,.64,.66])for(const stride of [.38,.95,1.5]){
+  const eps=1e-6,foot=q=>E.gaitFoot(q,stride,duty,.10);
+  for(const edge of [0,duty,1]){
+   const a=foot(edge-eps),b=foot(edge+eps),m=foot(edge);
+   assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<1e-5);
+   assert.ok(Math.abs((m.x-a.x)/eps-(b.x-m.x)/eps)<.001);
+  }
+  for(const q of [.05,.15,.25]){
+   assert.equal(foot(q).z,0);
+   assert.ok(Math.abs((foot(q+eps).x-foot(q).x)/eps+stride)<1e-6);
+  }
+ }
+ const a=[0,0,.8],b=[.18,.03,.08],j=E.gaitJoint(a,b,.40,.40,1);
+ const dist=(p,q)=>Math.hypot(...p.map((x,i)=>x-q[i]));
+ assert.ok(Math.abs(dist(a,j)-.40)<1e-6&&Math.abs(dist(j,b)-.40)<1e-6);
+ const profileStart=html.indexOf(" function citizenHash("),profileEnd=html.indexOf(" function uniqueCitizens(",profileStart),meshStart=html.indexOf(" function citizenMesh("),meshEnd=html.indexOf(" function estateBenchMesh(",meshStart);
+ const {citizenProfile,citizenMesh,visualCitizen}=new Function("E",html.slice(profileStart,profileEnd)+html.slice(meshStart,meshEnd)+";return {citizenProfile,citizenMesh,visualCitizen};")(E);
+ let count=0;const styles=new Set();
+ for(let id=0;id<48;id++)for(const scale of [4,10,26])for(const phase of [0,.15,.32,.49,.65,.88,1]){
+  const p={id:"cloth-test-"+id,x:0,y:0,a:.6,walking:true,v:1.1,gaitSpeed:phase===1?0:1.1,gaitDistance:phase*1.2},profile=citizenProfile(p),points=[];
+  styles.add(profile.style);
+  assert.equal(citizenProfile({...p,v:.8,walking:false}).height,profile.height);
+  citizenMesh(p,phase,scale,(x,y,z)=>x+y+z,ps=>points.push(...ps),c=>c,1);
+  assert.ok(points.length>150&&points.every(q=>q.every(Number.isFinite)&&q[2]>=-.12));
+  assert.ok(Math.abs(Math.max(...points.map(q=>q[2]))-profile.height)<.22);count++;
+ }
+ assert.ok(styles.has("coat")&&styles.has("tracksuit")&&styles.has("jacket")&&styles.has("shirt"));
+ assert.equal(count,1008);
+ const first=visualCitizen({id:"visual-qa",x:0,y:0,a:0,walking:true,v:1.2,walkDistance:10},0);
+ const stopped=visualCitizen({id:"visual-qa",x:.04,y:0,a:Math.PI/2,walking:false,v:0,walkDistance:10.04},.04);
+ assert.ok(stopped.gaitSpeed>0&&stopped.gaitSpeed<first.gaitSpeed&&stopped.a>0&&stopped.a<Math.PI/2);
+ console.log("PASS: continuous foot contacts, stable identities, smooth turns and "+count+" loose-clothing mesh poses.");
+}
+
