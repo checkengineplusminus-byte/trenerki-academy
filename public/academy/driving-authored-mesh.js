@@ -674,7 +674,7 @@ function buildRetroRoad(S,detail="high"){
   for(const f of S.doors.slice(0,-1)){const x=(f+.09)*L,z=sample(x,2)-.075;B.strip(at(x,z),at(x+.13,z),.026,M.chrome,normal);}
   if(bus||van)for(const f of S.doors.slice(-2)){const x=f*L;if(x<sorted[0]||x>sorted.at(-1))continue;const z=sample(x,2);B.strip(at(x,.40),at(x,z),.025,M.seal,normal);B.strip(upper(x,side,.03),upper(x,side,.86),.020,M.seal,normal);}
   if(high)for(let i=1;i<sorted.length;i++){const x=sorted[i-1],y=sorted[i];B.strip(at(x,sample(x,2)-.045),at(y,sample(y,2)-.045),.015,M.chrome,normal);}
-  const x=front-.22,z=sample(x,2)-.15;B.quad(at(x-.052,z-.027),at(x+.052,z-.027),at(x+.052,z+.027),at(x-.052,z+.027),M.amber,normal);
+  const x=front-.22,z=sample(x,2)-.15,rx=bus?.11:.062,rz=bus?.055:.034,rep=(u,v)=>[u,side*Math.min(W+.0015,sample(u,1)+.014),v];B.quad(rep(x-rx,z-rz),rep(x+rx,z-rz),rep(x+rx,z+rz),rep(x-rx,z+rz),M.amber,normal);
   const mx=seatX+.22,mz=head-.31;B.strip([mx,side*W*.85,mz-.12],[mx,side*W*.98,mz+.02],.025,M.steel,[0,0,1]);B.box(mx-.08,mx+.08,side>0?W*.92:-W,side>0?W:-W*.92,mz-.07,mz+.07,M.seal);
  }
  const plate=(x,y0,y1,z0,z1,m,sign)=>B.quad([x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1],m,[sign,0,0]);
@@ -695,7 +695,7 @@ function buildRetroRoad(S,detail="high"){
   }
  }
  if(van&&S.endRear===false)B.strip([-L+.006,0,.45],[-L+.006,0,H*.87],.018,M.seal,[-1,0,0]);
- const body=B.finish();for(let i=0;i<body.vertices.length;i+=7){body.vertices[i]=clamp(body.vertices[i],-L,L);body.vertices[i+1]=clamp(body.vertices[i+1],-W,W);body.vertices[i+2]=clamp(body.vertices[i+2],0,H);}
+ const body=B.finish();for(let i=0;i<body.vertices.length;i+=7){body.vertices[i]=clamp(body.vertices[i],-L,L);const edge=body.vertices[i+6]===M.amber?W+.0015:W;body.vertices[i+1]=clamp(body.vertices[i+1],-edge,edge);body.vertices[i+2]=clamp(body.vertices[i+2],0,H);}
  const parts=[body,...retroWheels(S,detail)];
  return {id:S.id,spec:S,parts,triangles:parts.reduce((n,p)=>n+p.triangles,0),materials,transparentGlass:true};
 }
