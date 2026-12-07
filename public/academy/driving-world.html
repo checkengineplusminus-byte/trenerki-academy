@@ -296,7 +296,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261207-occupied-cabins"></script><script src="./driving-authored-renderer.js?v=20261207-occupied-cabins"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-practice-hills"></script>
+<script src="./driving-authored-mesh.js?v=20261207-occupied-cabins"></script><script src="./driving-authored-renderer.js?v=20261207-occupied-cabins"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-practice-hills-rollback"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -353,11 +353,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const el=$("gps-arrow"),target=nav.target;
   let angle=target?E.ang(Math.atan2(target.y-g.y,target.x-g.x)-g.a):0;
   if(nav.phase==="hill-start")angle=E.ang(Math.PI/2-g.a);
-  const stop=nav.waiting&&nav.phase!=="hill-start"&&target&&Math.hypot(target.x-g.x,target.y-g.y)<2.1;
-  const key=nav.all?"practice-done":stop?"practice-stop":"practice-"+Math.round(angle*180/Math.PI);
+  const done=nav.phase==="complete",stop=!done&&nav.phase!=="hill-start"&&target&&(nav.waiting||nav.cursor===nav.points?.length-1)&&Math.hypot(target.x-g.x,target.y-g.y)<2.1;
+  const key=done?"practice-done":stop?"practice-stop":"practice-"+Math.round(angle*180/Math.PI);
   if(lastGpsArrow===key)return;lastGpsArrow=key;
-  const path=nav.all?"M12 32L26 46 52 18":stop?"M18 18H46V46H18Z":gpsArrows.straight;
-  const rotation=nav.all||stop?0:Math.round(angle*180/Math.PI);
+  const path=done?"M12 32L26 46 52 18":stop?"M18 18H46V46H18Z":gpsArrows.straight;
+  const rotation=done||stop?0:Math.round(angle*180/Math.PI);
   el.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path transform="rotate('+rotation+' 32 32)" d="'+path+'" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
  }
  function drawPracticeMap(C,P,nav){
@@ -2158,6 +2158,15 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      const mark=(u,v,off,dash)=>{u=Math.max(a,u);v=Math.min(b,v);if(v<=u)return;if(dash){const [on,gap]=dash;for(const [l,h] of E.dashIntervals(0,v-u,on,gap,E.roadDashPhase(r,u,on)))ribbon(r,u+l,u+h,off,.15,shade("#f0eee5",ambient));}else ribbon(r,u,v,off,.15,shade("#f0eee5",ambient));};
      if(r.crest){mark(a,r.crest.start,0,[3,5]);mark(r.crest.end,b,0,[3,5]);mark(r.crest.start,r.crest.end,-.12,null);mark(r.crest.start,r.crest.end,.12,null);}
      else mark(a,b,0,r.motorway||r.expressway?[4,8]:[3,5]);
+    }
+   }
+   for(const pad of E.practicePads){const h=pad.hill;if(!h||Math.hypot(pad.cx-pose.x,pad.y+pad.h/2-pose.y)>reach+100)continue;
+    polygon([[pad.x,pad.y,0],[pad.x+pad.w,pad.y,0],[pad.x+pad.w,pad.y+pad.h,0],[pad.x,pad.y+pad.h,0]],asphalt);
+    const sections=[[h.up0,0],[h.up1,h.rise],[h.top1,h.rise],[h.down1,0]],x0=h.x-h.half,x1=h.x+h.half;
+    for(let i=1;i<sections.length;i++){const [a,za]=sections[i-1],[b,zb]=sections[i];
+     for(const x of [x0,x1])polygon([[x,a,0],[x,b,0],[x,b,zb],[x,a,za]],shade("#827d71",ambient));
+     polygon([[x0,a,za],[x1,a,za],[x1,b,zb],[x0,b,zb]],shade("#65686a",ambient));
+     for(const x of [x0+.17,x1-.17])polygon([[x-.075,a,za+.018],[x+.075,a,za+.018],[x+.075,b,zb+.018],[x-.075,b,zb+.018]],shade("#e5e0cf",ambient));
     }
    }
    for(const path of E.footpathsNear(pose.x,pose.y,reach))if(path.kind!=="property")for(const seg of path.segments)strip(seg.A,seg.B,path.width,shade("#d0c5ac",ambient));
