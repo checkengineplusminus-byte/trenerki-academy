@@ -637,7 +637,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  $("overview").hidden=true;gpsUpdateUI();
  overviewCanvas.onclick=e=>{if(nowMs()>=mapSkipClick)selectMapPoint(mapPoint(e));};
  function overviewSitePoint(s){
-  return s.kind==="maneuver"?E.gpsSiteTarget(s.id,g.index)||{x:s.targetX,y:s.targetY}:{x:s.targetX,y:s.targetY};
+  return s.kind==="cemetery"?{x:s.x+s.w/2,y:s.y+s.h/2}:s.kind==="maneuver"?E.gpsSiteTarget(s.id,g.index)||{x:s.targetX,y:s.targetY}:{x:s.targetX,y:s.targetY};
  }
  function selectMapPoint(point){
   if(!overviewOpen||!ready||!mapProjection)return;
@@ -645,7 +645,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(!Number.isFinite(px)||!Number.isFinite(py))return;
   let station=null,site=null,nearest=14;
   for(const st of E.stations){const p=mapProjection.project(st.x,st.y),d=Math.hypot(px-p[0],py-p[1]);if(d<nearest){nearest=d;station=st;}}
-  for(const s of E.urbanSites){if(mapZoom<2&&!["airport","beach","maneuver","warehouse","dealer","salvage","raceway","coastal-bathing"].includes(s.kind))continue;const a=overviewSitePoint(s),q=mapProjection.project(a.x,a.y),d=Math.hypot(px-q[0],py-q[1]);if(d<nearest){nearest=d;site=s;station=null;}}
+  for(const s of E.urbanSites){if(mapZoom<2&&!["airport","beach","maneuver","warehouse","dealer","salvage","raceway","coastal-bathing","cemetery","church"].includes(s.kind))continue;const a=overviewSitePoint(s),q=mapProjection.project(a.x,a.y),d=Math.hypot(px-q[0],py-q[1]);if(d<nearest){nearest=d;site=s;station=null;}}
   const [x,y]=mapProjection.unproject(px,py);
   if(!station&&!site&&mapZoom>=3.4){const p=E.practiceSite;if(x>=p.x&&x<=p.x+p.w&&y>=p.y&&y<=p.y+p.h)site=p;}
   const target=station?E.gpsTarget(station.x,station.y,g.index,station.n):site?E.gpsSiteTarget(site.id,g.index):E.gpsTarget(x,y,g.index);
@@ -813,7 +813,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    C.font="9px system-ui";for(const v of E.villages){if(!inside(v.x,v.y))continue;const p=P(v.x,v.y);C.fillStyle="#b9ce9b";C.fillRect(p[0]-1.5,p[1]-1.5,3,3);if(mapZoom>=1)queueLabel(v.name,p,15,10,"#37574c");}
   if(mapZoom>=3)for(const stop of E.busStopsNear(m.cx,m.cy,m.radius+30)){if(!inside(stop.x,stop.y))continue;const p=P(stop.x,stop.y);C.fillStyle="#9bbfee";C.fillRect(p[0]-2,p[1]-2,4,4);}
   for(const st of E.stations){if(!inside(st.x,st.y))continue;const p=P(st.x,st.y);C.fillStyle="#80e2b5";C.beginPath();C.arc(...p,mapZoom>=2?4:2.5,0,Math.PI*2);C.fill();}
-  for(const s of E.urbanSites){if(mapZoom<2&&!["airport","beach","maneuver","warehouse","dealer","salvage","raceway","coastal-bathing"].includes(s.kind))continue;const target=overviewSitePoint(s);if(!inside(target.x,target.y))continue;const p=P(target.x,target.y);C.fillStyle=s.color;C.fillRect(p[0]-5,p[1]-5,10,10);C.strokeStyle="#e4ebeb";C.lineWidth=.8;C.strokeRect(p[0]-5,p[1]-5,10,10);C.font="bold 7px system-ui";C.fillStyle="#112a32";C.textBaseline="middle";C.fillText(s.icon,p[0],p[1]);if(mapZoom>=4||s.kind==="raceway"||s.kind==="coastal-bathing"||s.kind==="dealer"||s.kind==="salvage"||s.kind==="airport"||s.kind==="maneuver"||s.kind==="warehouse"){C.font="9px system-ui";C.fillStyle="#e2eef0";C.textBaseline="bottom";queueLabel(s.kind==="maneuver"?"Plac manewrowy":s.short,p,s.kind==="maneuver"?200:s.kind==="airport"?60:s.kind==="warehouse"?55:10,s.kind==="maneuver"?12:10,"#244050");}}
+  for(const s of E.urbanSites){if(mapZoom<2&&!["airport","beach","maneuver","warehouse","dealer","salvage","raceway","coastal-bathing","cemetery","church"].includes(s.kind))continue;const target=overviewSitePoint(s);if(!inside(target.x,target.y))continue;const p=P(target.x,target.y);C.fillStyle=s.color;C.fillRect(p[0]-5,p[1]-5,10,10);C.strokeStyle="#e4ebeb";C.lineWidth=.8;C.strokeRect(p[0]-5,p[1]-5,10,10);C.font="bold 7px system-ui";C.fillStyle="#112a32";C.textBaseline="middle";C.fillText(s.icon,p[0],p[1]);if(mapZoom>=4||s.kind==="raceway"||s.kind==="coastal-bathing"||s.kind==="dealer"||s.kind==="salvage"||s.kind==="airport"||s.kind==="maneuver"||s.kind==="warehouse"){C.font="9px system-ui";C.fillStyle="#e2eef0";C.textBaseline="bottom";queueLabel(s.kind==="maneuver"?"Plac manewrowy":s.short,p,s.kind==="maneuver"?200:s.kind==="airport"?60:s.kind==="warehouse"?55:10,s.kind==="maneuver"?12:10,"#244050");}}
   const reserved=[{left:marker[0]-18,right:marker[0]+18,top:marker[1]-28,bottom:marker[1]+16}];
   if(gpsDestination){const p=P(gpsDestination.x,gpsDestination.y);reserved.push({left:p[0]-12,right:p[0]+12,top:p[1]-22,bottom:p[1]+8});}
   const laidLabels=E.overviewLabelLayout(labels,W,H,reserved);
@@ -2720,6 +2720,24 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  let mirrorFrameAt=-Infinity,mirrorFrameKey="";
  const leftMirrorGround=document.createElement("canvas"),leftMirrorGroundCache=new Map();
  leftMirrorGround.width=40;leftMirrorGround.height=20;
+ // Shared physical cemetery geometry for the forward view and both mirrors.
+ const cemeteryGeometryCache=new Map();
+ function cemeteryGeometry(c){
+  if(cemeteryGeometryCache.has(c.id))return cemeteryGeometryCache.get(c.id);
+  const {x,y,w,h}=c,gate=x+w/2,ground=[[x,y,w,h,"#708261"],[gate-.9,c.pathY,1.8,y+h-2-c.pathY,"#b9ad92"],[x+1.1,y+h/2-1,w-2.2,1.35,"#b9ad92"]],solids=[];
+  const stone=(sx,sy,sw,sh,height,color)=>solids.push([sx,sy,sw,sh,height,color]);
+  stone(x,y,w/2-1.3,.44,.85,"#827a6c");stone(gate+1.3,y,w/2-1.3,.44,.85,"#827a6c");
+  stone(x,y,.42,h,.8,"#827a6c");stone(x+w-.42,y,.42,h,.8,"#827a6c");stone(x,y+h-.42,w,.42,.85,"#827a6c");
+  for(const sx of [gate-1.7,gate+1.3])stone(sx,y-.12,.45,.64,1.5,"#956e52");
+  const rows=Math.max(2,Math.floor((h-7)/5.5)),cols=[x+2.2,x+w*.25,gate+2.2,x+w*.75];
+  for(let row=0;row<rows;row++)for(let col=0;col<cols.length;col++){
+   const sx=cols[col],sy=y+3+row*5.5;if(sy+2.5>y+h-1)continue;
+   const color=["#a2a29b","#706d67","#a98d7e","#888e88"][(row+col+c.town)%4];
+   stone(sx,sy,1.3,2.3,.22,color);stone(sx,sy,1.3,.30,.96+col*.07,color);stone(sx+.88,sy+1.5,.23,.23,.39,"#99483d");
+   if((row+col+c.town)%5===0){stone(sx+.60,sy+.08,.12,.12,1.45,color);stone(sx+.35,sy+.07,.62,.14,1.17,color);}
+  }
+  const geo={ground,solids};cemeteryGeometryCache.set(c.id,geo);return geo;
+ }
  function drawMirrors(pose,actors,visualT=g.worldT){
   const selected=E.vehicle(g.index);
   if(selected.trailer){const bodies=E.combinationBodies(pose,selected,g.trailerState),tail=bodies[1];pose=bodies[0];actors=[...actors,{n:{...trailerLampActor(g,null,selected,E.trailerGeometry(selected)),color:"#a5bbc9"},p:tail}];}
@@ -2856,6 +2874,16 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     }
     if(b.shape==="gable"){polygon([at(0,0,H),at(1,0,H),at(1,.5,H+1.5),at(0,.5,H+1.5)],shade(roof,ambient));polygon([at(0,.5,H+1.5),at(1,.5,H+1.5),at(1,1,H),at(0,1,H)],shade(roof,ambient*.8));}else polygon(corners.map(q=>at(...q,H)),shade(roof,ambient));
    },Math.max(b.w,b.h)/2+3);}
+   for(const cemetery of E.cemeteries){
+    if(Math.hypot(cemetery.x+cemetery.w/2-pose.x,cemetery.y+cemetery.h/2-pose.y)>reach+Math.max(cemetery.w,cemetery.h))continue;
+    const geo=cemeteryGeometry(cemetery);
+    for(const [x,y,w,h,col] of geo.ground)polygon([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],shade(col,ambient));
+    for(const [x,y,w,h,H,col] of geo.solids)queue(x+w/2,y+h/2,()=>{
+     const pts=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+     for(let i=0;i<4;i++){const a=pts[i],b=pts[(i+1)%4];polygon([[...a,0],[...b,0],[...b,H],[...a,H]],shade(col,ambient*(i%2?.8:.95)));}
+     polygon(pts.map(p=>[...p,H]),shade(col,ambient));
+    },Math.max(w,h)/2+2);
+   }
    // All live vehicles use their physical lengths, widths, heading and model
    // silhouette. Model the cabin, windscreens, wheels and lights in world space.
    function vehicle(n,p,own=false){
@@ -3494,26 +3522,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    };
    if(oblique)add(x+w/2,y+h/2,paint);else paint();
   }
-  const cemetery=E.hillsCemetery;
-  if(visible(cemetery.x+cemetery.w/2,cemetery.y+cemetery.h/2,28)){
-   const {x,y,w,h}=cemetery,gate=x+w/2;
-   box(x,y,w,h,"#708261");
-   box(gate-.9,cemetery.pathY,1.8,y+h-2-cemetery.pathY,"#b9ad92");
-   box(x+1.1,y+h/2-1,w-2.2,1.35,"#b9ad92");
-   const stone=(sx,sy,sw,sh,height,color)=>{
-    const paint=()=>solid(sx,sy,sw,sh,height,color);
-    if(oblique)add(sx+sw/2,sy+sh/2,paint);else paint();
-   };
-   stone(x,y,w/2-1.3,.44,.85,"#827a6c");
-   stone(gate+1.3,y,w/2-1.3,.44,.85,"#827a6c");
-   stone(x,y,.42,h,.8,"#827a6c");stone(x+w-.42,y,.42,h,.8,"#827a6c");stone(x,y+h-.42,w,.42,.85,"#827a6c");
-   for(const sx of [gate-1.7,gate+1.3])stone(sx,y-.12,.45,.64,1.5,"#956e52");
-   for(let row=0;row<2;row++)for(let col=0;col<4;col++){
-    const sx=x+2.4+col*4.8+(col>=2?2.1:0),sy=y+3.4+row*8;
-    const color=["#a2a29b","#706d67","#a98d7e","#888e88"][(row+col)%4];
-    stone(sx,sy,1.3,2.3,.22,color);stone(sx,sy,1.3,.30,.96+col*.07,color);
-    stone(sx+.88,sy+1.5,.23,.23,.39,"#99483d");
-   }
+  for(const cemetery of E.cemeteries){
+   if(!visible(cemetery.x+cemetery.w/2,cemetery.y+cemetery.h/2,Math.max(cemetery.w,cemetery.h)/2+8))continue;
+   const geo=cemeteryGeometry(cemetery);
+   for(const [x,y,w,h,color] of geo.ground)box(x,y,w,h,color);
+   for(const [x,y,w,h,height,color] of geo.solids){if(!visible(x+w/2,y+h/2,Math.max(w,h)/2+3))continue;const paint=()=>solid(x,y,w,h,height,color);if(oblique)add(x+w/2,y+h/2,paint);else paint();}
   }
   const kiosk=E.wierzbicaKiosk;
   if(visible(kiosk.x,kiosk.y,10)){
