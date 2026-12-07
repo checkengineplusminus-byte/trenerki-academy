@@ -385,13 +385,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  const terrainCache=new Map(),shadeCache=new Map();
  const mobileDisplay=matchMedia("(pointer:coarse)").matches;
  let beforeStep=null,renderBlend=1,hudAt=-Infinity,quality=mobileDisplay?0:1,slowFrames=0,fastFrames=0,frameMs=16.7,workMs=0,fpsAt=-Infinity;
- let furnitureCache=null;
+ const furnitureCache=new Map();
  function visibleFurniture(camera,sight){
   const wanted=Math.min(450,sight+30);
   if(wanted>390)return E.roadsideNear(camera.x,camera.y,wanted);
-  const cell=24,x=(Math.floor(camera.x/cell)+.5)*cell,y=(Math.floor(camera.y/cell)+.5)*cell,r=Math.ceil((wanted+cell)/24)*24;
-  if(!furnitureCache||furnitureCache.x!==x||furnitureCache.y!==y||furnitureCache.r!==r)furnitureCache={x,y,r,items:E.roadsideNear(x,y,r)};
-  return furnitureCache.items;
+  const cell=24,x=(Math.floor(camera.x/cell)+.5)*cell,y=(Math.floor(camera.y/cell)+.5)*cell,r=Math.ceil((wanted+cell)/24)*24,key=x+":"+y+":"+r;
+  if(!furnitureCache.has(key)){if(furnitureCache.size>=12)furnitureCache.delete(furnitureCache.keys().next().value);furnitureCache.set(key,E.roadsideNear(x,y,r));}
+  return furnitureCache.get(key);
  }
  const lightSprites=new Map();
  function lightTexture(kind){
@@ -2249,7 +2249,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    parked=E.parkedNear(pose.x,pose.y,reach,g).filter(n=>!E.recoveryControls(g,n.id)&&g.accident?.wreck?.id!==n.id),
    beachLife=E.beachPopulationNear(world,reach),play=E.neighborhoodPlayNear(world,reach),estate=estateLife(world,reach),people=uniqueCitizens(E.walkersNear(world,reach).concat(E.crossingPeopleNear(world,reach),E.schoolChildrenNear(g,pose.x,pose.y,reach),play.children,beachLife.people.filter(p=>!p.sunbathing),estate.people,roadCrewNear(world,reach),roadSupportCrew(E.roadSupportView(g)),E.recoveryDetails(g).workers||[])),
    riders=E.cyclePathRidersNear(world,reach),tracks=E.cycleSegmentsNear(pose.x,pose.y,reach),
-   furniture=E.roadsideNear(pose.x,pose.y,reach),crossings=E.nearby(world,reach),
+   furniture=visibleFurniture(pose,reach),crossings=E.nearby(world,reach),
    buildings=[...new Set([...sites.flatMap(s=>s.buildings),...homes.map(h=>h.building)])],
    palettes={forest:"#68825d",field:"#b0ad7c",meadow:"#899f70",town:"#9eaf8b",village:"#a4ad80",airport:"#a3a9a0",beach:"#ddc48c",water:"#6ea3bc",boundary:"#6ea3bc"};
   const landscape=[];
