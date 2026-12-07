@@ -3371,6 +3371,7 @@ function worldEngine(options={}){
   if(s.kind==="cemetery"){const target=s.parentSite!=null?gpsSiteTarget(s.parentSite,index):gpsTarget(s.targetX,s.targetY,index);return target?{...target,label:s.label,site:s.id,gap:0}:null;}
   if(s.scenery&&s.homeAccesses?.length){const h=homeAccesses[s.homeAccesses[0]],r=roads[h.road],p=lane(r,1,h.entryU,0);if(gpsAllowed(r,1,index)||gpsAllowed(r,-1,index))return {road:r.id,u:h.entryU,...p,label:s.label||"Dom "+h.number,station:null,site:s.id,gap:0,propertyTarget:h.target};}
   if(s.kind==="maneuver"){const p=practicePadFor(index),r=p&&roads[p.road];if(!r)return null;const u=9,q=lane(r,1,u,0);return {road:r.id,u,...q,label:"Plac manewrowy · kat. "+p.cat,station:null,site:s.id,gap:0};}
+  if(s.kind.startsWith("expansion-")){const target=gpsTarget(s.targetX,s.targetY,index);return target?{...target,label:s.label,site:s.id}:null;}
   let best=null;
   for(const r of roadsNear(s.targetX,s.targetY,50)){
    if(r.feature.siteId!==s.id||!(r.feature.siteAisle||r.feature.siteDestination)||!gpsAllowed(r,1,index)&&!gpsAllowed(r,-1,index))continue;
