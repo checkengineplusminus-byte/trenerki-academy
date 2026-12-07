@@ -2319,9 +2319,35 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const A=ring(a,r1),C=ring(b,r2);for(let i=0;i<facets;i++){const j=(i+1)%facets;emit([A[i],A[j],C[j],C[i]],color,.84+.16*Math.cos(i*2*Math.PI/facets-.7));}
    emit(C,color,1.06);if(scale>=14)emit(A,color,.84);
   }
+  // Cloth is a continuous shell over the articulated limb, with clearance,
+  // wider cuffs and soft folds. Do not draw separate rigid joint cylinders.
+  const clothDetail=scale*H>=24,loose=m.loose??1,clock=Number.isFinite(t)?t:0;
+  function fabricTube(nodes,radii,color,shape=1,phase=0,cuffs=true){
+   const N=facets,delta=(a,b)=>b.map((v,i)=>v-a[i]);
+   const rings=nodes.map((o,j)=>{
+    const a=nodes[Math.max(0,j-1)],b=nodes[Math.min(nodes.length-1,j+1)],d=norm(delta(a,b)),u=norm(cross(d,Math.abs(d[1])>.85?[1,0,0]:[0,1,0])),v=cross(d,u);
+    const r=radii[j],fold=clothDetail?(j===0||j===nodes.length-1?.018:.07):.014;
+    return Array.from({length:N},(_,i)=>{const th=i*2*Math.PI/N,w=1+fold*(Math.sin(th*3+phase+j*.81)+.40*Math.sin(th*5-phase*.65+j*1.27));return add(o,add(mul(u,r*w*Math.cos(th)*shape),mul(v,r*w*Math.sin(th))));});
+   });
+   for(let j=0;j<rings.length-1;j++)for(let i=0;i<N;i++){
+    const k=(i+1)%N,th=(i+.5)*Math.PI*2/N,hem=cuffs&&j===rings.length-2;
+    emit([rings[j][i],rings[j][k],rings[j+1][k],rings[j+1][i]],color,(hem?.83:1)*(.90+.13*Math.cos(th-.6)+.035*Math.sin(j*1.6+th*3+phase)));
+   }
+   emit(rings[0],color,.96);emit(rings.at(-1),color,.79);
+  }
+  const lerp=(a,b,f)=>a.map((x,i)=>x+(b[i]-x)*f);
+  function clothedLimb(a,j,b,r,col,kind,phase){
+   const sleeve=kind==="sleeve",wide=sleeve?(m.style==="coat"||m.style==="jacket"?1.33:1.16):(m.style==="tracksuit"?1.34:m.style==="denim"?1.23:1.18),k=loose*wide;
+   const nodes=[a,lerp(a,j,.42),lerp(a,j,.83),j,lerp(j,b,.32),lerp(j,b,.85),b];
+   const radii=sleeve?[r*1.24,r*1.18,r*.99,r*.94,r*.94,r*.74,r*.65]:[r*1.30,r*1.17,r*1.00,r*.97,r*.90,r*.83,r*.81];
+   fabricTube(nodes,radii.map(v=>v*k),col,sleeve?.94:1.04,phase,true);
+  }
   // Shared anatomical cross sections. Local +x is the front.
-  function contour(sections,material,light=.95){
-   const rings=sections.map(([x,y,z,rx,ry])=>Array.from({length:facets},(_,i)=>{const th=i*2*Math.PI/facets;return [x+rx*Math.cos(th),y+ry*Math.sin(th),z];}));
+  function contour(sections,material,light=.95,fabric=0){
+   const rings=sections.map(([x,y,z,rx,ry],j)=>Array.from({length:facets},(_,i)=>{
+    const th=i*2*Math.PI/facets,w=1+fabric*(.57*Math.cos(3*th+j*.76+clock*1.7)+.26*Math.sin(5*th-j*.93-clock*1.25));
+    return [x+rx*w*Math.cos(th),y+ry*w*Math.sin(th),z+(fabric&&j===0?H*.012*fabric*Math.sin(3*th+clock*2):0)];
+   }));
    for(let k=0;k<rings.length-1;k++)for(let i=0;i<facets;i++){const j=(i+1)%facets,th=(i+.5)*Math.PI*2/facets;
     const col=typeof material==="function"?material(k,th):material;
     emit([rings[k][i],rings[k][j],rings[k+1][j],rings[k+1][i]],col,light*(.92+.13*Math.cos(th+a-.6)));
@@ -2363,30 +2389,50 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    for(const side of [-1,1]){
     const leg=cycle?bicycleLeg(hip,p.pedal,side):null,foot=leg?leg.foot:[hip[0]+.14,side*.23,.35];
     const knee=leg?leg.knee:[hip[0]+.32,side*.17,.62],sh=[shoulder[0],side*W*.92,shoulder[2]],hand=[bar[0],side*(cycle?.23:.27),bar[2]],elbow=[(sh[0]+hand[0])/2,side*(W+.035),Math.min(sh[2]-.12,hand[2]+.15)];
-    tube([hip[0],side*.087,hip[2]],knee,.076,.054,m.pants);tube(knee,foot,.053,.036,m.pants);
+    clothedLimb([hip[0],side*.087,hip[2]],knee,foot,.056,m.pants,"trouser",0);
     box(foot[0]+.035,foot[1],foot[2]-.045,.17,.086,.065,"#3d3b36");
-    tube(sh,elbow,.060,.045,m.cloth);tube(elbow,hand,.044,.030,m.cloth);volume(...hand,.035,.032,.04,m.skin);
+    clothedLimb(sh,elbow,hand,.040,m.cloth,"sleeve",0);volume(...hand,.035,.032,.04,m.skin);
    }
    faces.sort((a,b)=>b.d-a.d);for(const f of faces)paint(f.points,f.color);return;
   }
-  const seated=!!p.seated||p.playing==="swing",moving=!!p.walking&&!seated,old=m.old;
-  const speed=moving?Math.max(.25,Math.min(3.5,p.v||(p.jogging?2.1:1.15))):0;
-  // Do not multiply the epoch clock by a changing velocity: that would cause
-  // legs to jump between poses. Use travelled arc length or a stable cadence.
-  const strideLength=Math.max(H*.36,Math.min(H*.90,speed*.98)),cycle=moving?strideLength/Math.max(.25,speed):1;
-  const gait=Number.isFinite(p.walkDistance)?p.walkDistance/strideLength:t/cycle;
-  const phase=((gait+(m.n%1000)/1000)%1+1)%1;
-  const amp=Math.min(H*.24,strideLength*.30),bob=moving?.012*H*(1-Math.cos(phase*4*Math.PI))*.5:.0025*Math.sin(t*2+m.n);
-  const hip=seated?(p.playing==="swing"?.14:.48):H*.50+bob,shoulder=hip+H*.31,neck=hip+H*.37,head=hip+H*.438,lean=p.work==="shovel"||p.work==="rake"?.10+.045*Math.sin(t*1.55+m.n%7):old?.075:0,sway=moving?.012*Math.sin(phase*Math.PI*2):0;
-  const coat=m.style==="coat",skirt=m.style==="skirt",width=H*.22*B;
+  const seated=!!p.seated||p.playing==="swing",old=m.old;
+  const speed=seated||p.falling?0:Number.isFinite(p.gaitSpeed)?p.gaitSpeed:p.walking?Math.max(0,Math.min(3.5,p.v||(p.jogging?2.1:1.15))):0;
+  const moving=speed>.025,run=!!p.jogging,stepStrength=Math.max(0,Math.min(1,speed/.85)),strideLength=H*(run?.70:old?.47:.56),cycle=strideLength/Math.max(.25,speed);
+  // Keep the stride period independent of momentary velocity. The distance
+  // accumulator eliminates foot-phase jumps on stopping and starting.
+  const gait=(Number.isFinite(p.gaitDistance)?p.gaitDistance:Number.isFinite(p.walkDistance)?p.walkDistance:clock*speed)/strideLength;
+  const phase=((gait+(m.n%1000)/1000)%1+1)%1,wave=phase*Math.PI*2;
+  const amp=strideLength*.31*stepStrength,bob=.015*H*stepStrength*(1-Math.cos(wave*2))*.5;
+  const hip=seated?(p.playing==="swing"?.14:.48):H*.487+bob,shoulder=hip+H*.31,neck=hip+H*.37,head=hip+H*.438,lean=p.work==="shovel"||p.work==="rake"?.10+.045*Math.sin(t*1.55+m.n%7):(old?.065:0)+stepStrength*(run?.065:.018),sway=.021*H*stepStrength*Math.sin(wave);
+  const coat=m.style==="coat",skirt=m.style==="skirt",jacket=m.style==="jacket",width=H*.22*B,breath=.0035*H*Math.sin(clock*2+m.n%17),hipTwist=.018*H*stepStrength*Math.cos(wave),shoulderTwist=-hipTwist*1.3;
+  const drift=H*.018*stepStrength*Math.sin(wave-.9),flutter=H*.007*Math.sin(clock*2.7+m.n%19),clothWeight=coat?1.18:jacket?1.1:1;
   function finish(){faces.sort((a,b)=>b.d-a.d);for(const f of faces)paint(f.points,f.color);}
   // Same body and articulated skeleton at every distance. Reduce facets,
   // not the silhouette, at lower rendering detail.
-  const lower=hip+(coat?-H*.08:-H*.025),chest=hip+H*.215,waist=hip+H*.045;
-  contour([[0,sway,hip-H*.047,H*.073*B,width*.38],[0,sway,hip+.04*H,H*.091*B,width*.44],[lean*.10,sway,waist+H*.03,H*.077*B,width*.39]],m.pants);
-  contour([[lean*.05,sway,lower,H*.085*B,width*(coat?.48:.40)],[lean*.16,sway,waist,H*.092*B,width*.43],[lean*.48,sway,chest,H*.108*B,width*.49],[lean*.84,sway,shoulder-H*.012,H*.081*B,width*.48],[lean,sway,shoulder+H*.041,H*.047,width*.20]],m.cloth);
+  const lower=hip+(coat?-H*.16:jacket?-H*.055:-H*.025),chest=hip+H*.215,waist=hip+H*.045;
+  contour([[0,sway,hip-H*.047,H*.083*B,width*.43],[0,sway,hip+.04*H,H*.099*B,width*.47],[lean*.10,sway,waist+H*.03,H*.085*B,width*.43]],m.pants,.96,.035);
+  const room=loose*clothWeight;
+  contour([[lean*.05-drift,sway+flutter,lower,H*.111*B*room,width*(coat?.62:.48)*room],
+   [lean*.08-drift*.68,sway+flutter*.65,lower+H*.023,H*.121*B*room,width*(coat?.63:.50)*room],
+   [lean*.16,sway,waist,H*.109*B*room,width*.48*room],
+   [lean*.30,sway,chest-H*.05,H*.118*B*room,width*.53*room],
+   [lean*.48,sway+breath,chest,H*.124*B*room,width*.56*room],
+   [lean*.84,sway,shoulder-H*.012,H*.093*B*room,width*.53*room],
+   [lean,sway,shoulder+H*.041,H*.050,width*.23]],m.cloth,.98,clothDetail?.067:.018);
   tube([lean,sway,shoulder+H*.027],[lean,sway,head-H*.052],H*.029,H*.031,m.skin);
-  if(skirt)contour([[0,sway,hip-H*.20,H*.113,width*.52],[0,sway,hip-H*.08,H*.105,width*.47],[0,sway,hip+H*.043,H*.083,width*.38]],m.cloth);
+  if(skirt)contour([[-drift,sway+flutter,hip-H*.235,H*.154,width*.68],[-drift*.65,sway+flutter*.5,hip-H*.175,H*.145,width*.64],[-drift*.25,sway,hip-H*.08,H*.121,width*.55],[0,sway,hip+H*.043,H*.088,width*.42]],m.cloth,.98,clothDetail?.10:.035);
+  if(clothDetail&&!p.falling){
+   // Folded collar, cuffs and inset pockets are part of the garment itself.
+   const x=lean*.62+H*.104*B*room;
+   for(const side of [-1,1]){
+    emit([[lean+H*.04,side*width*.14+sway,shoulder+H*.032],[x,side*width*.28+sway,shoulder-H*.075],[x+H*.015,side*width*.07+sway,shoulder-H*.045]],shade(m.cloth,.79),1);
+    if(coat||jacket||m.style==="denim"||m.style==="shirt"){
+     const z=hip+H*.075,y=sway+side*width*.30,px=lean*.2+H*.108*B*room;
+     emit([[px,y-width*.14,z],[px,y+width*.14,z],[px+H*.01,y+width*.13,z-H*.055],[px+H*.01,y-width*.13,z-H*.055]],shade(m.cloth,.86),1);
+     emit([[px+H*.012,y-width*.14,z],[px+H*.012,y+width*.14,z],[px+H*.012,y+width*.14,z+H*.012],[px+H*.012,y-width*.14,z+H*.012]],shade(m.cloth,1.12),1);
+    }
+   }
+  }
   if(scale>=7){
    const zipper=lean*.45+H*.103*B,hem=coat?lower:hip+H*.01;
    if(coat||m.style==="denim"||m.style==="uniform")emit([[zipper,-.006,hem],[zipper,.006,hem],[lean*.77+H*.086,.006,shoulder-.025],[lean*.77+H*.086,-.006,shoulder-.025]],"#494440",.88);
@@ -2400,30 +2446,28 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(p.backpack)box(-H*.145,0,hip+H*.085,H*.13,width*.75,H*.24,"#53624e");
   const hands=[];
   for(const side of [-1,1]){
-   const q=(phase+(side>0?.5:0))%1,swing=moving?Math.sin(q*2*Math.PI):0;
-   const footU=moving?(q<.6?amp*(1-2*q/.6):-amp+2*amp*((q-.6)/.4)**2*(3-2*((q-.6)/.4))):0;
-   const lift=moving&&q>=.6?H*.065*Math.sin(Math.PI*(q-.6)/.4):0;
+   const q=(phase+(side>0?.5:0))%1,swing=Math.sin(q*2*Math.PI)*stepStrength;
+   const step=E.gaitFoot(q,strideLength,run?.56:.64,H*(run?.12:.065),stepStrength),footU=step.x,lift=step.z;
    const release=p.riderSeparation&&p.falling?Math.max(0,1-ease*1.8):0;
    const lateral=side*H*(p.falling?.10+.035*release:.066),ankle=[p.falling?side*H*.025+H*.08*release:seated?H*.28:footU,lateral,seated&&p.playing==="swing"?-.18:.075+lift+H*.16*release];
-   const knee=[p.falling?H*(side>0?.12:.075)+H*.18*release:seated?H*.22:footU*.52+H*.02,lateral,p.falling?H*.25+H*.17*release:seated?hip-.02:H*.265+lift*.36];
-   tube([0,lateral*.75,hip],knee,H*.054*B,H*.039,m.pants,.91);tube(knee,ankle,H*.041,H*.029,skirt?m.skin:m.pants,.90);
-   if(scale>=8)volume(...knee,H*.037,H*.040,H*.040,skirt?m.skin:m.pants);
+   const root=[side*hipTwist,sway+lateral*.75,hip],knee=p.falling?[H*(side>0?.12:.075)+H*.18*release,lateral,H*.25+H*.17*release]:seated?[H*.22,lateral,hip-.02]:E.gaitJoint(root,ankle,H*.242,H*.242,1);
+   if(skirt){tube(root,knee,H*.053*B,H*.038,m.pants,.91);tube(knee,ankle,H*.040,H*.028,m.skin,.92);}
+   else clothedLimb(root,knee,ankle,H*.041*B,m.pants,"trouser",q*Math.PI*2-.6);
    const sole=ankle[2]-.075,shoe=m.style==="tracksuit"?"#aca393":m.shoes;
    contour([[ankle[0]+H*.037,ankle[1],sole,H*.073,H*.034],[ankle[0]+H*.038,ankle[1],sole+.023,H*.075,H*.035],[ankle[0]+H*.014,ankle[1],sole+.062,H*.046,H*.027]],shoe,.92);
-   const sh=[lean*.8,sway+side*width*.45,shoulder-H*.018],armSwing=-swing*amp*.79;
-   let elbow=[armSwing*.53,side*width*.67,shoulder-H*.145],hand=[armSwing,side*width*.65,shoulder-H*.27];
+   const sh=[lean*.8+side*shoulderTwist,sway+side*width*.47,shoulder-H*.018],armSwing=-swing*amp*.85;
+   let hand=[lean*.42+armSwing,side*width*.65+sway*.35,shoulder-H*(.265-.032*Math.max(0,-swing))],elbow=E.gaitJoint(sh,hand,H*.14,H*.142,-1);
    if(seated){elbow=[H*.09,side*width*.63,hip+H*.17];hand=[H*.20,side*width*.42,hip+H*.09];}
    if(m.role==="mother"){elbow=[H*.12,side*width*.66,shoulder-H*.12];hand=[H*.35,side*width*.56,H*.53];}
    if(p.work&&!moving){const swing=Math.sin(t*1.55+m.n%7);elbow=[.16,side*width*.58,hip+.24];hand=p.work==="sign"?[.25,side*width*.42,hip+.17]:p.work==="cone"?[.22,side*width*.38,hip+.06]:[.23+swing*.10,side*width*.35,hip+.12+side*.09+swing*.05];}
    if(p.directing&&side>0){elbow=[.18,side*width*.9,shoulder+.08];hand=[.28,side*width*1.5,shoulder+.16+.12*Math.sin(t*5)];}
-   if(p.gesture==="protest"&&side>0){const wave=.045*Math.sin(t*6+m.n%7);elbow=[H*.12,side*width*.74,shoulder+H*.04];hand=[H*.22,side*width*.76,shoulder+H*.22+wave];}
+   if(side>0&&!p.falling){const gesture=Number.isFinite(p.gestureBlend)?p.gestureBlend:Number(p.gesture==="protest");if(gesture>.001){const wave=.045*Math.sin(t*6+m.n%7);elbow=lerp(elbow,[H*.12,side*width*.74,shoulder+H*.04],gesture);hand=lerp(hand,[H*.22,side*width*.76,shoulder+H*.22+wave],gesture);}}
    if(p.falling){elbow=[H*(.07+.12*release),side*width*.80,shoulder-H*.13+H*.04*release];hand=[H*(.15+.23*release),side*width*.95,shoulder-H*.25+H*.10*release];}
    if(m.role==="drunk"&&side>0){const sip=Math.max(0,Math.sin(t*.19+m.n))**8;elbow=[.20,side*width*.65,hip+.23];hand=[.24-sip*.10,side*width*.46,hip+.16+sip*.38];}
-   tube(sh,elbow,H*.044*B,H*.032,m.cloth,.89);tube(elbow,hand,H*.032,H*.022,m.cloth,.93);
-   if(scale>=8){volume(...sh,H*.045,H*.043,H*.052,m.cloth);volume(...elbow,H*.030,H*.031,H*.034,m.cloth);}
+   clothedLimb(sh,elbow,hand,H*.033*B,m.cloth,"sleeve",q*Math.PI*2-.7);
    volume(...hand,H*.020,H*.019,H*.034,m.skin);hands.push(hand);
   }
-  const headX=lean+.008,headY=sway+(seated?.018*Math.sin(t*.48+m.n):0);
+  const headX=lean+.008+.008*H*stepStrength*Math.cos(wave-.5),headY=sway*.62+(seated?.018*Math.sin(t*.48+m.n):0);
   headMesh(headX,headY,head,H);
   if(p.helmet){volume(headX-.014,headY,head+H*.017,H*.076,H*.072,H*.072,"#b8b9b4","#d9d8d1");volume(headX+H*.045,headY,head+H*.013,H*.030,H*.064,H*.032,"#34434c");}else if(old||m.n%7===0){volume(headX,headY,head+H*.051,H*.067,H*.063,H*.028,old?"#6b6558":m.cloth);if(scale>=8)box(headX+H*.055,headY,head+H*.034,H*.07,H*.085,.014,old?"#6b6558":m.cloth);}
 
