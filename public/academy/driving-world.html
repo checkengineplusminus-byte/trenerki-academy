@@ -2228,8 +2228,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const q=(phase+(side>0?.5:0))%1,swing=moving?Math.sin(q*2*Math.PI):0;
    const footU=moving?(q<.6?amp*(1-2*q/.6):-amp+2*amp*((q-.6)/.4)**2*(3-2*((q-.6)/.4))):0;
    const lift=moving&&q>=.6?H*.065*Math.sin(Math.PI*(q-.6)/.4):0;
-   const lateral=side*H*(p.falling?.10:.066),ankle=[p.falling?side*H*.025:seated?H*.28:footU,lateral,seated&&p.playing==="swing"?-.18:.075+lift];
-   const knee=[p.falling?H*(side>0?.12:.075):seated?H*.22:footU*.52+H*.02,lateral,p.falling?H*.25:seated?hip-.02:H*.265+lift*.36];
+   const release=p.riderSeparation&&p.falling?Math.max(0,1-ease*1.8):0;
+   const lateral=side*H*(p.falling?.10+.035*release:.066),ankle=[p.falling?side*H*.025+H*.08*release:seated?H*.28:footU,lateral,seated&&p.playing==="swing"?-.18:.075+lift+H*.16*release];
+   const knee=[p.falling?H*(side>0?.12:.075)+H*.18*release:seated?H*.22:footU*.52+H*.02,lateral,p.falling?H*.25+H*.17*release:seated?hip-.02:H*.265+lift*.36];
    tube([0,lateral*.75,hip],knee,H*.054*B,H*.039,m.pants,.91);tube(knee,ankle,H*.041,H*.029,skirt?m.skin:m.pants,.90);
    if(scale>=8)volume(...knee,H*.037,H*.040,H*.040,skirt?m.skin:m.pants);
    const sole=ankle[2]-.075,shoe=m.style==="tracksuit"?"#aca393":m.shoes;
@@ -2241,7 +2242,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(p.work&&!moving){const swing=Math.sin(t*1.55+m.n%7);elbow=[.16,side*width*.58,hip+.24];hand=p.work==="sign"?[.25,side*width*.42,hip+.17]:p.work==="cone"?[.22,side*width*.38,hip+.06]:[.23+swing*.10,side*width*.35,hip+.12+side*.09+swing*.05];}
    if(p.directing&&side>0){elbow=[.18,side*width*.9,shoulder+.08];hand=[.28,side*width*1.5,shoulder+.16+.12*Math.sin(t*5)];}
    if(p.gesture==="protest"&&side>0){const wave=.045*Math.sin(t*6+m.n%7);elbow=[H*.12,side*width*.74,shoulder+H*.04];hand=[H*.22,side*width*.76,shoulder+H*.22+wave];}
-   if(p.falling){elbow=[H*.07,side*width*.80,shoulder-H*.13];hand=[H*.15,side*width*.95,shoulder-H*.25];}
+   if(p.falling){elbow=[H*(.07+.12*release),side*width*.80,shoulder-H*.13+H*.04*release];hand=[H*(.15+.23*release),side*width*.95,shoulder-H*.25+H*.10*release];}
    if(m.role==="drunk"&&side>0){const sip=Math.max(0,Math.sin(t*.19+m.n))**8;elbow=[.20,side*width*.65,hip+.23];hand=[.24-sip*.10,side*width*.46,hip+.16+sip*.38];}
    tube(sh,elbow,H*.044*B,H*.032,m.cloth,.89);tube(elbow,hand,H*.032,H*.022,m.cloth,.93);
    if(scale>=8){volume(...sh,H*.045,H*.043,H*.052,m.cloth);volume(...elbow,H*.030,H*.031,H*.034,m.cloth);}
