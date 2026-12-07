@@ -1950,12 +1950,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(face!=="front"){
     const metal=shade(code==="S-1"?"#30383d":"#a2adb1",ambient),edge=shade("#68777c",ambient);
     const [ww,hh]=signBoardSize(s);
-    if(face==="edge"){rect(-ww/2,-hh/2,ww,hh,edge);}
+    if(face==="edge"){return;}
     else if(code==="B-20")poly(Array.from({length:8},(_,i)=>[17*Math.cos(Math.PI/8+i*Math.PI/4),17*Math.sin(Math.PI/8+i*Math.PI/4)]),metal,edge,.8);
     else if(code.startsWith("A-"))poly(code==="A-7"?[[-17,-13],[17,-13],[0,17]]:[[0,-17],[17,14],[-17,14]],metal,edge,.8);
     else if(code==="D-1"||code==="D-2")poly([[0,-17],[17,0],[0,17],[-17,0]],metal,edge,.8);
     else if(code.startsWith("B-")||code.startsWith("C-")){circle(edge,16);circle(metal,15.2);}
-    else {rect(-ww/2,-hh/2,ww,hh,edge);rect(-ww/2+.7,-hh/2+.7,ww-1.4,hh-1.4,metal);}
+    else {const rw=ww===32?30:ww,rh=hh===32?30:hh;rect(-rw/2,-rh/2,rw,rh,edge);rect(-rw/2+.7,-rh/2+.7,rw-1.4,rh-1.4,metal);}
     if(face==="back"){rect(-1.7,-hh*.32,3.4,hh*.64,edge);rect(-Math.min(ww*.31,14),-2,Math.min(ww*.62,28),4,edge);}
     return;
    }
@@ -2503,20 +2503,14 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    for(const post of furniture.posts)queue(post.x,post.y,()=>segment([post.x,post.y,0],[post.x,post.y,1],shade("#e9e5db",ambient),view.scaleAt(post.x,post.y)*.15),1);
    // Use the shared sign artwork with its actual orientation, including blank
    // reverse faces and their mounting brackets, never a HUD sign icon.
-   for(const sign of signs)queue(sign.x,sign.y,()=>{
-    const heading=sign.heading??sign.r.a+(sign.dir===-1?Math.PI:0),elev=sign.code==="S-1"?3.1:2.2,face=E.roadFace(heading,Math.atan2(sign.y-view.origin.y,sign.x-view.origin.x)).face,center=view.project(sign.x,sign.y,elev);
-    if(!center||center[0]<-width*.15||center[0]>width*1.15||center[1]<-height*.25||center[1]>height*1.25)return;
-    const unit=E.signWorldUnit(sign),l=E.orientedPoint(sign.x,sign.y,heading,0,-.5),r=E.orientedPoint(sign.x,sign.y,heading,0,.5),p=view.project(l.x,l.y,elev),q=view.project(r.x,r.y,elev),top=view.project(sign.x,sign.y,elev+.5),bottom=view.project(sign.x,sign.y,elev-.5);
-    segment([sign.x,sign.y,0],[sign.x,sign.y,elev],shade("#a2adb1",ambient),view.scaleAt(sign.x,sign.y)*.06);
-    if(!p||!q||!top||!bottom)return;const sx=(q[0]-p[0])*unit,sy=(q[1]-p[1])*unit,vx=(bottom[0]-top[0])*unit,vy=(bottom[1]-top[1])*unit;
-    c.save();c.transform(sx,sy,vx,vy,...center);paintSignBoard(c,sign,face,shade,ambient);c.restore();
-   },2);
-   // Real map parcels; visible walls, window bays and roof geometry instead of blocks.
+   for(const sign of signs)queue(sign.x,sign.y,()=>paintWorldSign(c,sign,view,E.signBoardView(sign,view,view.heading,true),shade,ambient),3);
+    // Real map parcels; visible walls, window bays and roof geometry instead of blocks.
    for(const b of buildings){if(!b)continue;queue(b.x+b.w/2,b.y+b.h/2,()=>{
     const at=(u,v,z)=>[b.x+u*b.w,b.y+v*b.h,z],corners=[[0,0],[1,0],[1,1],[0,1]],H=b.height||4,wall=b.wall||"#d2c7b5",roof=b.roof||"#865f4e";
     const faces=corners.map((p,i)=>({i,d:(view.depth(...at(...p,0))+view.depth(...at(...corners[(i+1)%4],0)))/2})).sort((a,b)=>b.d-a.d);
     for(const {i} of faces){const a=corners[i],d=corners[(i+1)%4],pt=(t,z)=>at(a[0]+(d[0]-a[0])*t,a[1]+(d[1]-a[1])*t,z);polygon([pt(0,0),pt(1,0),pt(1,H),pt(0,H)],shade(wall,ambient*(i%2?.8:.95)));
      const count=Math.max(1,Math.min(8,Math.floor((i%2?b.h:b.w)/4)));for(let n=0;n<count;n++)for(let z=1.1;z+1.1<H;z+=3.1){const t=(n+.5)/count,hw=.24/count;polygon([pt(t-hw,z),pt(t+hw,z),pt(t+hw,z+1.1),pt(t-hw,z+1.1)],shade("#355368",ambient));}
+     if(b.houseNumber&&i===(b.frontFace??2))paintHouseAddress(c,b.houseNumber,[b.x+a[0]*b.w,b.y+a[1]*b.h],[b.x+d[0]*b.w,b.y+d[1]*b.h],H,view,ambient,shade);
     }
     if(b.shape==="gable"){polygon([at(0,0,H),at(1,0,H),at(1,.5,H+1.5),at(0,.5,H+1.5)],shade(roof,ambient));polygon([at(0,.5,H+1.5),at(1,.5,H+1.5),at(1,1,H),at(0,1,H)],shade(roof,ambient*.8));}else polygon(corners.map(q=>at(...q,H)),shade(roof,ambient));
    },Math.max(b.w,b.h)/2+3);}
@@ -2689,13 +2683,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    if(!oblique){box(x,y,ww,hh,roof);if(shape==="gable"||shape==="spire")line(cx,y,cx,y+hh,"#d5b9a1",.4);return;}
    const corners=[[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]],base=corners.map(p=>P(...p)),top=corners.map(p=>P(...p,H));
-   const faces=corners.map((p,i)=>({i,depth:(base[i][1]+base[(i+1)%4][1])/2})).sort((a,b)=>a.depth-b.depth);
+   const faces=corners.map((p,i)=>{const q=corners[(i+1)%4],dx=q[0]-p[0],dy=q[1]-p[1];return {i,depth:(base[i][1]+base[(i+1)%4][1])/2,visible:(camera.eye.x-p[0])*dy-(camera.eye.y-p[1])*dx>0};}).sort((a,b)=>a.depth-b.depth);
    const detail=camera.scaleAt(cx,cy)>1.6&&(quality>=1||Math.hypot(cx-camera.x,cy-camera.y)<sight*.58);
    const panels=new Map();
-   const panel=(a,b,t1,t2,h1,h2,col)=>{const pt=(t,z)=>P(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,z);if(!panels.has(col))panels.set(col,[]);panels.get(col).push([pt(t1,h1),pt(t2,h1),pt(t2,h2),pt(t1,h2)]);};
+   const panel=(a,b,t1,t2,h1,h2,col)=>{const pt=(t,z)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,z],path=camera.groundPolygon([pt(t1,h1),pt(t2,h1),pt(t2,h2),pt(t1,h2)]);if(path.length<3)return;if(!panels.has(col))panels.set(col,[]);panels.get(col).push(path);};
    function paintPanels(){for(const [col,paths] of panels){ctx.beginPath();for(const path of paths)appendPolygon(path);ctx.fillStyle=col;ctx.fill();}panels.clear();}
-   for(const {i} of faces.slice(-2)){
-    const j=(i+1)%4,a=corners[i],b=corners[j];polygon([base[i],base[j],top[j],top[i]],shade(wall,ambient*(i%2?.74:.92)));
+   for(const {i} of faces.filter(f=>f.visible)){
+    const j=(i+1)%4,a=corners[i],b=corners[j];const wallPlane=camera.groundPolygon([[...a,0],[...b,0],[...b,H],[...a,H]]);if(wallPlane.length<3)continue;polygon(wallPlane,shade(wall,ambient*(i%2?.74:.92)));
     if(detail){
      panel(a,b,0,1,0,.40,shade("#85877b",ambient));
      for(let z=.14;z<.39;z+=.12)panel(a,b,0,1,z,z+.018,shade("#b2b3a6",ambient));
@@ -2708,7 +2702,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
       if(i===frontFace){const half=.48/len;panel(a,b,.5-half,.5+half,0,2.1,shade("#665643",ambient));panel(a,b,.5-half+.07/len,.5+half-.07/len,1.15,1.85,shade("#749298",ambient));}
      }
     }
-    if(!detail&&i!==faces.at(-1).i)continue;
+    if(!detail&&i!==faces.at(-1).i){if(houseNumber&&i===frontFace)paintHouseAddress(ctx,houseNumber,a,b,H,camera,ambient,shade);continue;}
     const count=Math.max(2,Math.min(detail?10:4,Math.floor(Math.hypot(b[0]-a[0],b[1]-a[1])/(shape==="gable"?4:5))));
     const floors=shape==="apartments"?Math.max(2,Math.floor(H/3.2)):shape==="mall"?2:shape==="gable"&&H>5.8?2:1;
     for(let f=0;f<floors;f++)for(let n=0;n<count;n++){
@@ -2736,7 +2730,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      panel(a,b,.5+.33/len,.5+.42/len,.95,1.03,"#c3b58e");
      }
      paintPanels();
-     if(houseNumber&&i===frontFace)paintHouseAddress(ctx,houseNumber,a,b,H,P,ambient,shade);
+     if(houseNumber&&i===frontFace)paintHouseAddress(ctx,houseNumber,a,b,H,camera,ambient,shade);
    }
    polygon(top,shade(roof,ambient));
    if(shape==="gable"){
@@ -3019,7 +3013,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     if(E.propertySegmentClear(a,b,null,.5)&&!E.locate(a.x,a.y,0,.5)&&!E.locate(b.x,b.y,0,.5)&&visible(a.x,a.y,4)){const paint=()=>{solid(a.x-.15,a.y-.15,.30,.30,1.1,"#b7ae98");solid(b.x-.12,b.y-.12,.24,.24,.95,"#a6a48f");for(const z of [.3,.75])polygon([P(a.x,a.y,z),P(b.x,b.y,z),P(b.x,b.y,z+.08),P(a.x,a.y,z+.08)],"#6e7766");};if(oblique)add(a.x,a.y,paint);else paint();}
    }
    if(!E.locate(post.x,post.y,0,.5)&&visible(post.x,post.y,3)){
-    const paint=()=>{solid(post.x-.10,post.y-.10,.20,.20,1.15,"#6f786c");solid(post.x-.23,post.y-.16,.46,.32,1.22,"#626b65",.92);const n=P(post.x,post.y,1.3);ctx.fillStyle="#f6edce";ctx.font=Math.max(6,Math.min(13,camera.scaleAt(post.x,post.y)*.28))+"px system-ui";ctx.textAlign="center";ctx.fillText(String(home.address),...n);};
+    const paint=()=>{solid(post.x-.10,post.y-.10,.20,.20,1.15,"#6f786c");solid(post.x-.23,post.y-.16,.46,.32,1.22,"#626b65",.92);/* House number is fixed to the entrance wall. */};
     if(oblique)add(post.x,post.y,paint);else paint();
    }
    // Low beds flank the stopping area; no shrub, bin or parked car in its centre.
@@ -3557,17 +3551,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   for(const lamp of furniture.lamps){if(!visible(lamp.x,lamp.y,12))continue;if(oblique)add(lamp.x,lamp.y,()=>lampPaint(lamp));else lampPaint(lamp);}
   for(const post of furniture.posts){if(!visible(post.x,post.y,3))continue;if(oblique)add(post.x,post.y,()=>postPaint(post));else postPaint(post);}
-  function sign(s,layout){
-   const {ground,x,y,board,hx,hy,vx,vy}=layout;
-   if(oblique){ctx.strokeStyle=shade("#b0b6b4",ambient);ctx.lineWidth=camera.scaleAt(s.x,s.y)*.06;ctx.beginPath();ctx.moveTo(...ground);ctx.lineTo(x,y);ctx.stroke();}
-   ctx.save();
-   // Fixed horizontal and vertical world axes projected onto the screen.
-   ctx.transform(hx,hy,vx,vy,x,y);
-   paintSignBoard(ctx,s,board.face,shade,ambient,(kind,offset)=>glow(kind,0,offset,11,11,.38+.48*night));
-   ctx.restore();
-  }
-  const boardLayout=E.signBoardLayout(E.signsNear(camera.x,camera.y,sight).filter(s=>visible(s.x,s.y,9)),camera,oblique?yaw:pose.a,oblique,E.locate(g.x,g.y,g.a),E.signBoardView);
-  for(const p of boardLayout){const s=p.s;if(oblique)add(s.x,s.y,()=>sign(s,p));else sign(s,p);}
+  function sign(s,layout){paintWorldSign(ctx,s,camera,layout.board,shade,ambient);}
+  const boardLayout=E.signBoardLayout(E.signsNear(camera.x,camera.y,sight+8).filter(s=>visible(s.x,s.y,9)),camera,oblique?yaw:pose.a,oblique,E.locate(g.x,g.y,g.a),E.signBoardView);
+  for(const p of boardLayout){const s=p.s;add(s.x,s.y,()=>sign(s,p));}
   for(const st of E.stations)if(visible(st.x,st.y,32))add(st.x,st.y,()=>{const under=Math.hypot(g.x-st.x,g.y-st.y)<13;paintCPN(st,(pts,col)=>polygon(camera.groundPolygon(pts),col),shade,ambient,sunlight.night,camera.eye,under);});
   for(const r of span){if(oblique||r.len<50)continue;const p=E.projection(r,camera.x,camera.y),x=r.A.x+r.dx*Math.max(12,Math.min(r.len-12,p.u)),y=r.A.y+r.dy*Math.max(12,Math.min(r.len-12,p.u));if(!visible(x,y))continue;const [px,py]=P(x,y);ctx.fillStyle="#264236";ctx.font="11px system-ui";ctx.fillText(r.name,px+7,py-r.width*.8*z);}
   function roadWheel(vertex,u,lateral,radius){
