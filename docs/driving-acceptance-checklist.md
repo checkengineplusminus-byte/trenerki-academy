@@ -1,0 +1,29 @@
+# Drive Academy — 20 obszarów odbioru P0, 07.12.2026
+
+Nie zaliczać po samym commicie: wymagane testy przeglądarkowe, pomiar klatek i zgodny publiczny manifest oraz pliki wersji. Zachować zapisy, punkty, kursy i identyfikatory dróg.
+
+| ID | Obszar | Stan |
+|---|---|---|
+| 01 | Publikacja PC/telefon, manifest, hash i iframe | OTWARTE: wcześniejszy live check wykrył poprzednią wersję mimo sukcesu Expo. |
+| 02 | Płynność, sterowanie, FPS i czas klatki | KANDYDAT: adaptacyjny render, cache CPU, mniej kosztownych renderów, zachowane sterowanie przy długiej klatce; FPS niezmierzony. |
+| 03 | Realistyczna grafika i pełne bryły | CZĘŚCIOWO: lżejsza geometria 16 modeli, 31,6% mniej trójkątów w oddali; pełna migracja GPU otwarta. |
+| 04 | Nakładanie i wczytywanie budynków | KANDYDAT: 32 niezamierzone kolizje usunięte, 10 celowych połączeń kościelnych zachowane. |
+| 05 | Miasta, wsie, osiedla, osobne nowe miasto | CZĘŚCIOWO: 12 miast/12 wsi/12 osiedli, 36 bloków, 4211 dodatków; nowe osobne miasto otwarte. |
+| 06 | Nazwy ulic, połączone drogi i GPS | Testy izolowane: 23634 odcinki, 22053 węzły, kat. B; odbiór produkcyjny otwarty. |
+| 07 | Przesuwanie i przybliżanie mapy | KANDYDAT: gesty pointer/touch, klawiatura, grupowanie renderów i poprawiony przycisk maksymalnego zoomu. |
+| 08 | Piesi na chodnikach/poboczach | 4818 próbek wiejskich poprawnych; miejska nawigacja i unikanie pojazdów otwarte. |
+| 09 | Stała tożsamość, kolory, dzień/noc | CZĘŚCIOWO: jeden zegar, poprawka roli pieszych, klucz cache uwzględniający kolor; odbiór otwarty. |
+| 10 | Biegacze, psy na smyczy, cele pieszych | OTWARTE. |
+| 11 | Rowerzyści i legalny płynny ruch | OTWARTE. |
+| 12 | Płynne wjazdy/zjazdy z rond | OTWARTE: potwierdzona niepożądana krzywizna łączników. |
+| 13 | Zgaszone światła zaparkowanych aut | KANDYDAT: 6 testów oświetlenia, zabezpieczenia GPU i CPU. |
+| 14 | Pełne auto na lawecie, piesi poza dachami | 54 ujęcia i 660 pozycji sprawdzone izolowanie; odbiór produkcyjny otwarty. |
+| 15 | Koła, wnętrza, kierunki, tramwaje, lusterka | OTWARTE: przegląd wszystkich modeli i obu lusterek. |
+| 16 | Znaki, linie, górki, adresy, reklamy | OTWARTE: pełny audyt. |
+| 17 | Zwierzęta, szkoły, służby, pogoda, CPN | OTWARTE: pełny audyt realizmu i reguł. |
+| 18 | 100 misji, punkty, nagrody | OTWARTE: aktualnie 15 misji. |
+| 19 | Egzamin, 20 tras i place każdej kategorii | OTWARTE: odbiór. |
+| 20 | Rejestr obiektów w panelu admina i pełny odbiór | OTWARTE. |
+
+Priorytet P0: płynna jazda i publiczne wdrożenie. Nie dodawać ciężkich modeli do stabilizacji. Nie uznawać jakości GTA za osiągniętą.
+Izolowany test kandydata: {"layoutRepairs":32,"buildings":5358,"homeAccesses":5116,"roads":23634,"details":4211,"parkedLightCases":6,"softwareCacheCases":5}

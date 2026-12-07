@@ -1155,7 +1155,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // Every renderer uses the same left/right state, including the player's trailer
   // and reflected bodywork. A single phase keeps the two lamps in sync.
   function vehicleIndicatorState(env,player,actor){
-   if(env.preview||actor?.kind==="tram"||actor?.kind==="cycle")return [0,0];
+   if(env.preview||actor?.kind==="tram"||actor?.kind==="cycle"||(!player&&actor?.site!==undefined&&!actor?.crashed))return [0,0];
    const own=player||actor?.playerSignals===true,g=env.g;
    const direction=own?g?.signal:(actor?.signal||actor?.junctionSignal||0);
    const hazard=own?!!g&&E.hazardLights(g):!!(actor?.crashed||actor?.hazardLights);
@@ -2714,7 +2714,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const depth=camera.viewDepth||camera.depth,scale=camera.scaleAt(p.x,p.y),raw=[];
   if(!Number.isFinite(scale)||scale<=0||typeof depth!=="function")return;
   citizenMesh(p,t,scale,depth,(points,color)=>raw.push({points,color}),shade,ambient,fallback);
-  paintDepthFaces(ctx,raw,camera,320,bodies?citizenOccluderFaces(p,bodies,camera):[]);
+  paintDepthFaces(ctx,raw,camera,scale<9?112:320,bodies?citizenOccluderFaces(p,bodies,camera):[]);
  }
  // Project and depth-test the complete combined geometry, not separate
  // transparent images of the truck and the wreck.
@@ -3009,7 +3009,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    for(const b of E.livingAnimalsNear(view.origin.x,view.origin.y,reach,g.worldT))if(view.sees(b,3,2)&&view.scaleAt(b.x,b.y)*Math.max(...E.animalDimensions(b.species))>.75)queue(b.x,b.y,()=>animalMesh(b,g.worldT,view.scaleAt(b.x,b.y),(x,y)=>view.depth(x,y),polygon,shade,ambient),3);
    for(const b of estate.benches)queue(b.x,b.y,()=>estateBenchMesh(b,polygon,shade,ambient),3);
-   for(const raw of people){if(E.casualtyUnavailable(g,raw.id))continue;const grounded=E.pedestrianGroundPose(E.pedestrianVisualPose(g,raw,visualT),mirrorCitizenBodies);if(!grounded)continue;const p=visualCitizen(grounded,visualT);queue(p.x,p.y,()=>paintCitizen3D(c,p,visualT,view,shade,ambient,p.color,mirrorCitizenBodies),p.role==="mother"?3:2.5);}
+   for(const raw of people){if(E.casualtyUnavailable(g,raw.id)||!view.sees(raw,7,7))continue;const grounded=E.pedestrianGroundPose(E.pedestrianVisualPose(g,raw,visualT),mirrorCitizenBodies);if(!grounded)continue;const p=visualCitizen(grounded,visualT);queue(p.x,p.y,()=>paintCitizen3D(c,p,visualT,view,shade,ambient,p.color,mirrorCitizenBodies),p.role==="mother"?3:2.5);}
    for(const v of E.fallenRiders(g)){const p={...v,a:v.fallA??v.a??g.a,falling:true,walking:false,v:0,role:"adult"};queue(p.x,p.y,()=>paintCitizen3D(c,p,g.worldT,view,shade,ambient,"#75818a"),3);}
    for(const st of E.stations)if(Math.hypot(st.x-pose.x,st.y-pose.y)<reach+25)queue(st.x,st.y,()=>paintCPN(st,polygon,shade,ambient,sunlight.night,view.origin,Math.hypot(g.x-st.x,g.y-st.y)<13),25);
    const adBoards=DriveAds.near(pose.x,pose.y,reach);DriveAds.poll(adBoards);for(const b of adBoards)queue(b.x,b.y,()=>DriveAds.draw(b,c,view.project,polygon,view.depth,view.origin,view.scaleAt(b.x,b.y),ambient,sunlight.night||sunlight.level<.62),12);
@@ -3164,7 +3164,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(!oblique){box(x,y,ww,hh,roof);if(shape==="gable"||shape==="spire")line(cx,y,cx,y+hh,"#d5b9a1",.4);return;}
    const corners=[[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]],base=corners.map(p=>P(...p)),top=corners.map(p=>P(...p,H));
    const faces=corners.map((p,i)=>{const q=corners[(i+1)%4],dx=q[0]-p[0],dy=q[1]-p[1];return {i,depth:(base[i][1]+base[(i+1)%4][1])/2,visible:(camera.eye.x-p[0])*dy-(camera.eye.y-p[1])*dx>0};}).sort((a,b)=>a.depth-b.depth);
-   const detail=camera.scaleAt(cx,cy)>2.1&&corners.every(p=>camera.viewDepth(...p,H)>camera.near+1)&&(quality>=1||Math.hypot(cx-camera.x,cy-camera.y)<sight*.48);
+   const detail=camera.scaleAt(cx,cy)>(quality===0?4.2:2.1)&&corners.every(p=>camera.viewDepth(...p,H)>camera.near+1)&&(quality>=1||Math.hypot(cx-camera.x,cy-camera.y)<sight*.42);
    const panels=new Map();
    const panel=(a,b,t1,t2,h1,h2,col)=>{const pt=(t,z)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,z],path=camera.groundPolygon([pt(t1,h1),pt(t2,h1),pt(t2,h2),pt(t1,h2)]);if(path.length<3)return;if(!panels.has(col))panels.set(col,[]);panels.get(col).push(path);};
    function paintPanels(){for(const [col,paths] of panels){ctx.beginPath();for(const path of paths)appendPolygon(path);ctx.fillStyle=col;ctx.fill();}panels.clear();}
@@ -4152,7 +4152,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   for(const n of E.tramsNear(actorView,sight+20))if(visible(n.x,n.y,16)){const paint=()=>car(n.x,n.y,n.a,n.color,false,n);if(oblique)add(n.x,n.y,paint);else paint();}
   const paintedCitizens=new Set(),citizenBodies=E.pedestrianSceneBodies(g,pose.x,pose.y,Math.max(sight+Math.hypot(camera.x-pose.x,camera.y-pose.y)+22,110),visualTraffic,pose);
   function pedestrian(p,color){
-   if(E.casualtyUnavailable(g,p.id))return;p=E.pedestrianGroundPose(E.pedestrianVisualPose(g,p,visualT),citizenBodies);if(!p)return;p=visualCitizen(p,visualT);
+   if(E.casualtyUnavailable(g,p.id)||!visible(p.x,p.y,7)||p.id!=null&&paintedCitizens.has(p.id))return;p=E.pedestrianGroundPose(E.pedestrianVisualPose(g,p,visualT),citizenBodies);if(!p)return;p=visualCitizen(p,visualT);
    if(!visible(p.x,p.y,p.role==="mother"?4:3.5)||p.id!=null&&paintedCitizens.has(p.id))return;if(p.id!=null)paintedCitizens.add(p.id);
    if(oblique){add(p.x,p.y,()=>paintCitizen3D(ctx,p,visualT,camera,shade,ambient,color,citizenBodies));return;}
    const m=citizenProfile(p,color),q=P(p.x,p.y);ctx.fillStyle=shade(m.cloth,ambient);ctx.beginPath();ctx.ellipse(q[0],q[1],Math.max(.65,z*m.height*.15),Math.max(.65,z*m.height*.11),citizenHeading(p,visualT),0,Math.PI*2);ctx.fill();
@@ -4503,7 +4503,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(running&&!activeInput){pause();status("Jazda wstrzymana po przerwie.");}
    // Long frames previously skipped adaptation because elapsed was reset below.
    if(quality>0){quality=0;slowFrames=fastFrames=0;resize();}
-   carry=0;elapsed=0;clearInterpolation();
+   carry=0;elapsed=activeInput ? .10 : 0;clearInterpolation();
   }
   // Adapt only visual resolution/detail. Simulation keeps every fixed step.
   if(!overviewOpen&&elapsed>0){

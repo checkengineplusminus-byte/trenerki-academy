@@ -44,3 +44,5 @@ await import("./test-driving-ground-recovery.mjs");
 await import("./test-driving-settlement-details.mjs");
 
 await import("./test-driving-stability.mjs");
+
+await import("./test-driving-p0.mjs");
