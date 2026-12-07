@@ -1,0 +1,6 @@
+Russian panel house (asset), Yury Misiyuk (Tim0)
+Source: https://sketchfab.com/3d-models/russian-panel-house-asset-d537595db4bf4a60b955b31cde198432
+License: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Original GLB is unchanged. Runtime conversion to metres, rotation, positioning and game lighting are applied.
+Expected SHA-256: 46b8fc40ce424478aa7aeda80944b2a805df71fcc0b6fae1c0b49ee2c9d4121d
+Install the owner-provided file as russian_panel_house_asset.glb in this directory. Estate activation is intentionally gated on successful model loading.
