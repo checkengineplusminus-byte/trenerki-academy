@@ -2375,10 +2375,13 @@ function worldEngine(options={}){
  // Stable local identities follow continuous paths, including the end turns.
  // Village walkers cross only at the ends, where traffic can yield to them.
  const roadsideLoopCache=new Map();
+ // Stable gait classes use the same identity hash as the civilian renderer.
+ function pedestrianIdentity(id){let h=2166136261;for(const ch of String(id)){h=Math.imul(h^ch.charCodeAt(0),16777619);}return h>>>0;}
+ function civilianWalkSpeed(id,base){const h=pedestrianIdentity(id)%100;return h<18?.76+(h%4)*.055:h<25?1.12+(h%3)*.1:base;}
  function roadsideStream(r,f,dir,t,kind,phase=0){
   const group=urbanStreamParents.get(r.id),pieces=group?group.pieces.map(p=>p.r):[r],root=group?.old.id??r.id;
   const cityWalk=kind==="sidewalk",key=[root,group?"street":f.start,group?"":f.end,kind,cityWalk?dir:0].join(":");
-  const speed=1.15+(root%3)*.1;
+  const speed=cityWalk?civilianWalkSpeed(kind+"-"+root+"-"+dir,1.15+(root%3)*.1):1.15+(root%3)*.1;
   let path=roadsideLoopCache.get(key);
   if(!path){
    const first=pieces[0],last=pieces.at(-1),start=group?clamp(roadsideProfile(first)?.start??0,0,first.len-.2):f.start,end=group?clamp(roadsideProfile(last)?.end??last.len,.2,last.len):f.end;
@@ -2498,7 +2501,7 @@ function worldEngine(options={}){
  function footpathWalkers(g,d=130){
   const out=[],now=g.worldT??g.t;
   for(const path of footpathsNear(g.x,g.y,d))for(let i=0;i<(path.kind==="property"?1:2);i++){
-   const speed=path.kind==="trail"&&i?2.1:1.05+i*.18,period=path.length*2+8,at=((now*speed+path.id.length*7+i*path.length*.6)%period+period)%period,forward=at<path.length+4,travel=forward?Math.min(path.length,at):Math.max(0,path.length*2+4-at);let distance=travel,seg=path.segments.at(-1);
+   const speed=path.kind==="trail"&&i?2.1:civilianWalkSpeed(path.id+"-walker-"+i,1.05+i*.18),period=path.length*2+8,at=((now*speed+path.id.length*7+i*path.length*.6)%period+period)%period,forward=at<path.length+4,travel=forward?Math.min(path.length,at):Math.max(0,path.length*2+4-at);let distance=travel,seg=path.segments.at(-1);
    for(const s of path.segments){seg=s;if(distance<=s.len)break;distance-=s.len;}
    const p=lane(seg,1,clamp(distance,0,seg.len),i?.25:-.25);if(Math.hypot(p.x-g.x,p.y-g.y)>d)continue;
    out.push({...p,id:path.id+"-walker-"+i,a:Math.atan2(seg.dy,seg.dx)+(forward?0:Math.PI),walking:at<path.length||at>path.length+4&&at<period-4,v:speed,onFootpath:true,backpack:path.kind==="trail",jogging:speed>1.8,color:["#a66a4e","#6b8c9e","#8b7e99"][path.id.length%3]});
@@ -3403,7 +3406,7 @@ function worldEngine(options={}){
   return {world:WORLD_VERSION,index,spawn:"city",x,y,a,v:0,t:0,dist:0,score:100,events:[],over:0,clear:0,event:null,bank,done:false,braking:false,handbrake:false,signal:0,signalAt:0,mode:"touch",wrong:0,wrongFlag:false,off:false,blocked:null,approach:null,pedFlag:null,turnNode:null,hazardSeen:null,traffic:[],removedParked:[],worldT:0,weather:{kind:"clear",label:"Sucho",rain:0,cloud:0,mist:0,wet:0,grip:1},actorSeq:0,pass:null,passWarning:"",cycleGap:null,railFlag:null,mergeFlag:null,emergencyNext:600,emergencySeq:0,...F.fresh(v,reserve)};
  }
  function light(n,t,r){const p=(t+(n.id%4)*4)%44;return Math.abs(r.dy)>.7?(p<16?"green":p<19?"yellow":p<43?"red":"redyellow"):(p>=22&&p<38?"green":p>=38&&p<41?"yellow":p>=21&&p<22?"redyellow":"red");}
- function ped(c,t){const time=mod(t+c.phase,56),p=time%28,walking=p>=5&&p<15,raw=walking?(p-5)/10:p>=15?1:0,ratio=time<28?raw:1-raw,s=(ratio-.5)*(c.r.width+4);return {id:c.id,road:c.r.id,d:c.d,x:c.x-c.r.dy*s,y:c.y+c.r.dx*s,walking,crossing:walking&&Math.abs(s)<c.r.width/2+1,entering:walking&&Math.abs(s)<c.r.width/2+1.5};}
+ function ped(c,t){const time=mod(t+c.phase,56),p=time%28,walking=p>=5&&p<15,raw=walking?(p-5)/10:p>=15?1:0,ratio=time<28?raw:1-raw,s=(ratio-.5)*(c.r.width+4);return {id:c.id,road:c.r.id,d:c.d,x:c.x-c.r.dy*s,y:c.y+c.r.dx*s,a:c.r.a+(time<28?Math.PI/2:-Math.PI/2),v:walking?(c.r.width+4)/10:0,walking,crossing:walking&&Math.abs(s)<c.r.width/2+1,entering:walking&&Math.abs(s)<c.r.width/2+1.5};}
  const nearby=(g,d=170)=>around(crossCells,g.x,g.y,d).filter(c=>Math.abs(g.x-c.x)<d&&Math.abs(g.y-c.y)<d);
  function crossingPeopleNear(g,d=170){
   return [...nearby(g,d).filter(c=>!casualtyUnavailable(g,c.id)).map(c=>ped(c,g.worldT??g.t)),...walkersNear(g,d).filter(p=>p.crossing||p.entering)];
