@@ -5106,9 +5106,15 @@ function worldEngine(options={}){
   const unload=clamp((scene.unload||0)/8,0,1),bed=scene.heavy?-4.6-nose:-1.2;
   const u=bed-(8.1+nose+bed)*unload,end=orientedPoint(truck.x,truck.y,truck.a,u,0),t=clamp((time-6)/8,0,1);
   const x=w.x+(end.x-w.x)*t,y=w.y+(end.y-w.y)*t;
-  const height=scene.heavy?Math.sin(.035)*(w.length-nose):.86;
-  const rise=scene.heavy?t:clamp((Math.hypot(x-w.x,y-w.y)+nose-(Math.hypot(plan.x-w.x,plan.y-w.y)-7.3))/4.3,0,1);
-  return {x,y,a:t<1?w.a:ang(truck.a+(plan.flip?Math.PI:0)),z:t===1?height*(1-unload):height*rise,pitch:(plan.flip?-1:1)*(scene.heavy?.035*t:.12*Math.sin(Math.PI*rise))};
+  if(scene.heavy){const height=Math.sin(.035)*(w.length-nose);return {x,y,a:t<1?w.a:ang(truck.a+(plan.flip?Math.PI:0)),z:t===1?height*(1-unload):height*t,pitch:(plan.flip?-1:1)*.035*t*(1-unload)};}
+  // The two axle contact heights define a rigid body pose over the ramp.
+  // Deck height .86 m, rear lip -3.92 m, ramp runs down to -7.32 m.
+  const model=w.model|| (Number.isInteger(w.trainingIndex)?vehicle(w.trainingIndex).model:null);
+  const known=AUTHORED_DRIVING_SPECS[model],wheelbase=Math.min(w.length*.86,known?.wheelbase||w.length*.61),offset=known?.frontOverhang!=null?w.length/2-known.frontOverhang-wheelbase/2:0;
+  const heading=t<1?w.a:ang(truck.a+(plan.flip?Math.PI:0)),orientation=plan.flip?-1:1,local=(x-truck.x)*Math.cos(truck.a)+(y-truck.y)*Math.sin(truck.a);
+  const surface=v=>.86*clamp((v+7.32)/3.4,0,1);
+  const front=surface(local+orientation*(offset+wheelbase/2)),rear=surface(local+orientation*(offset-wheelbase/2)),pitch=Math.atan2(front-rear,wheelbase),z=(front+rear)/2-offset*Math.sin(pitch);
+  return {x,y,a:heading,z,pitch};
  }
  let exitRoute;
  function returnToRoad(){
