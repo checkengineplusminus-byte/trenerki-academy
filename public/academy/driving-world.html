@@ -2090,14 +2090,25 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // Shared metre-scale animated 1980s citizens: same geometry in the chase camera and mirrors.
  function citizenHash(id){let h=2166136261;for(const c of String(id??"person"))h=Math.imul(h^c.charCodeAt(0),16777619);return (h^(h>>>16))>>>0;}
  function citizenProfile(p,fallback){
-  const n=citizenHash(p.id),role=p.role||(p.child?"child":p.directing||/worker|marshal|rescue|medic|police|garbage/i.test(String(p.id))?"service":n%13===0?"teen":n%17===0?"elder":"adult");
-  const young=role==="child",old=role==="elder",woman=role==="mother"||role==="woman"||((role==="adult"||old)&&n%3===0);
-  const coats=["#8b6948","#344c65","#78603e","#784345","#79776a","#48564d","#9b875e","#626b79","#a28b76","#4d5f79"];
+  const n=citizenHash(p.id),look=citizenHash("retro-style:"+p.id),detail=citizenHash("retro-detail:"+p.id),role=p.role||(p.child?"child":p.directing||/worker|marshal|rescue|medic|police|garbage/i.test(String(p.id))?"service":n%13===0?"teen":n%17===0?"elder":"adult");
+  const young=role==="child",old=role==="elder",woman=role==="mother"||role==="woman"||((role==="adult"||old||role==="teen")&&n%3===0);
+  const civilian=role!=="service",adult=!young&&role!=="teen",riding=!!p.riding;
+  const coats=["#8b6948","#344c65","#78603e","#784345","#79776a","#48564d","#9b875e","#626b79","#a28b76","#4d5f79","#8b3f54","#387b78","#b7a27b","#80648d"];
   const trousers=["#474d51","#494e67","#6c5744","#6b6e65","#3a4451","#7b6a59"];
-  const cloth=role==="service"?(p.work?p.color||"#c88942":p.color||fallback||"#646d66"):young?(p.color||coats[n%coats.length]):coats[n%coats.length];
-  return {n,role,young,old,woman,cloth,pants:trousers[(n>>>4)%trousers.length],skin:["#d1a17f","#c48e6d","#e2b58f","#b88464"][(n>>>7)%4],hair:old?"#a5a39a":["#59412f","#42372e","#92734d","#342d29","#79523a"][(n>>>10)%5],
+  const denimColors=["#426385","#344d72","#6688a0","#526c8a","#29445f","#849aa6"];
+  const femaleStyles=old?["coat","skirt","dress","sweater","skirt","shirt"]:["dress","miniskirt","shirt","denim","skirt","dress","jacket","tracksuit","sweater","miniskirt","shirt","coat"];
+  const style=!civilian?"uniform":woman&&!young&&!riding?femaleStyles[look%femaleStyles.length]:old||n%5===0?"coat":n%6===0?"jacket":n%6===1?"tracksuit":n%6===2?"denim":n%6===3?"shirt":"sweater";
+  const skirted=["skirt","dress","miniskirt"].includes(style),denim=civilian&&!skirted&&(style==="denim"||(!old&&style!=="tracksuit"&&(look>>>8)%3===0));
+  const skirtColor=["#6e4763","#854a41","#565d80","#877b51","#3f6460","#996d77","#353d50","#826b52"][(look>>>5)%8];
+  const cloth=role==="service"?(p.work?p.color||"#c88942":p.color||fallback||"#646d66"):young?(p.color||coats[n%coats.length]):style==="denim"?denimColors[(look>>>10)%6]:style==="dress"?skirtColor:style==="shirt"?["#e1d9bd","#b6c7cd","#b67e78","#8bafad","#cfb0c5","#d3c4a4","#788a9b"][(look>>>5)%7]:coats[n%coats.length];
+  const shoeKinds=!civilian?["workboot"]:riding&&!p.riding.includes("cycle")?["boot","workboot"]:young||style==="tracksuit"?["trainer","canvas","trainer","sandal"]:woman&&skirted?["flat","heel","boot","sandal","loafer"]:["leather","loafer","trainer","canvas","boot","flat","sandal"];
+  const shoeKind=shoeKinds[(detail>>>3)%shoeKinds.length],shoeColor=shoeKind==="trainer"?["#ddd8c8","#8b3441","#355782","#cfb68f"][(detail>>>8)%4]:shoeKind==="canvas"?["#6b3b45","#435a75","#d5cbb5","#445745"][(detail>>>8)%4]:["#302d2b","#694632","#4b3830","#544a42","#764b42"][(detail>>>9)%5];
+  const facial=civilian&&adult&&!woman?["clean","moustache","clean","full","sideburns","stubble","moustache","goatee"][(detail>>>13)%8]:"clean";
+  const hairStyle=young?["short","parted","curly"][(look>>>12)%3]:woman?["bob","permed","long","parted","curly","bob"][(look>>>12)%6]:["short","parted","curly","mullet","short"][(look>>>12)%5];
+  return {n,role,young,old,woman,cloth,pants:denim?denimColors[(n>>>4)%6]:trousers[(n>>>4)%trousers.length],skin:["#d1a17f","#c48e6d","#e2b58f","#b88464"][(n>>>7)%4],hair:old?"#a5a39a":["#59412f","#42372e","#92734d","#342d29","#79523a"][(n>>>10)%5],
    height:young?.99+(n%40)/100:role==="teen"?1.52+(n%22)/100:old?1.54+(n%18)/100:1.59+(n%28)/100,
-   build:.86+((n>>>15)%30)/100,style:role==="service"?"uniform":woman&&!young&&n%3===1?"skirt":old||n%5===0?"coat":n%6===0?"jacket":n%6===1?"tracksuit":n%6===2?"denim":n%6===3?"shirt":"sweater",loose:.85+((n>>>6)%31)/100,shoes:["#413b33","#403a37","#554839","#333b3d"][(n>>>19)%4]};
+   build:.86+((n>>>15)%30)/100,style,loose:.85+((n>>>6)%31)/100,shoes:shoeColor,shoeKind,denim,skirtColor,facial,hairStyle,glasses:adult&&civilian&&(detail>>>20)%7===0,
+   tights:skirted&&(old||(detail>>>22)%3===0),pattern:style==="shirt"?["plain","plaid","stripe","plaid"][(look>>>17)%4]:style==="dress"||style==="skirt"||style==="miniskirt"?["plain","floral","plaid","stripe"][(look>>>17)%4]:"plain",shortSleeves:civilian&&(style==="shirt"||style==="dress")&&(detail>>>18)%3===0};
  }
  function citizenHeading(p,t){
   if(Number.isFinite(p.a))return p.a;
@@ -2321,7 +2332,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   // Cloth is a continuous shell over the articulated limb, with clearance,
   // wider cuffs and soft folds. Do not draw separate rigid joint cylinders.
-  const clothDetail=scale*H>=24,loose=m.loose??1,clock=Number.isFinite(t)?t:0;
+  const clothDetail=scale*H>=18,loose=m.loose??1,clock=Number.isFinite(t)?t:0;
   function fabricTube(nodes,radii,color,shape=1,phase=0,cuffs=true){
    const N=facets,delta=(a,b)=>b.map((v,i)=>v-a[i]);
    const rings=nodes.map((o,j)=>{
@@ -2337,10 +2348,14 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   const lerp=(a,b,f)=>a.map((x,i)=>x+(b[i]-x)*f);
   function clothedLimb(a,j,b,r,col,kind,phase){
-   const sleeve=kind==="sleeve",wide=sleeve?(m.style==="coat"||m.style==="jacket"?1.33:1.16):(m.style==="tracksuit"?1.34:m.style==="denim"?1.23:1.18),k=loose*wide;
+   const sleeve=kind==="sleeve",wide=sleeve?(m.style==="coat"||m.style==="jacket"?1.33:1.16):(m.style==="tracksuit"?1.34:m.denim?1.27:1.18),k=loose*wide;
    const nodes=[a,lerp(a,j,.42),lerp(a,j,.83),j,lerp(j,b,.32),lerp(j,b,.85),b];
    const radii=sleeve?[r*1.24,r*1.18,r*.99,r*.94,r*.94,r*.74,r*.65]:[r*1.30,r*1.17,r*1.00,r*.97,r*.90,r*.83,r*.81];
    fabricTube(nodes,radii.map(v=>v*k),col,sleeve?.94:1.04,phase,true);
+   if(!sleeve&&m.denim&&scale>=10){
+    const sign=Math.sign(b[1])||1,edge=nodes.map((p,i)=>[p[0],p[1]+sign*radii[i]*k*.88,p[2]]);
+    for(let i=0;i<edge.length-1;i++)tube(edge[i],edge[i+1],H*.003,H*.003,"#b7a28b");
+   }
   }
   // Shared anatomical cross sections. Local +x is the front.
   function contour(sections,material,light=.95,fabric=0){
@@ -2367,7 +2382,31 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     if(scale>=16){for(const side of [-1,1]){const yy=y+side*.022*h,xx=x+.048*h;emit([[xx,yy-.008*h,z+.009*h],[xx+.002*h,yy+.008*h,z+.009*h],[xx+.002*h,yy+.008*h,z+.014*h],[xx,yy-.008*h,z+.014*h]],"#51433c",.85);}
      emit([[x+.043*h,y-.016*h,z-.034*h],[x+.043*h,y+.016*h,z-.034*h],[x+.045*h,y+.013*h,z-.037*h],[x+.045*h,y-.013*h,z-.037*h]],"#9a6157",.9);}
    }
-   if(m.woman&&!m.young&&m.n%2===0)contour([[x-.025*h,y,z-.087*h,.028*h,.042*h],[x-.030*h,y,z-.039*h,.033*h,.058*h],[x-.025*h,y,z+.035*h,.036*h,.050*h]],hair,.92);
+   // Period haircuts have their own silhouettes: bob, perm, mullet, side part.
+   if(["long","bob","mullet"].includes(m.hairStyle)){
+    const bottom=m.hairStyle==="long"?-.14:m.hairStyle==="mullet"?-.10:-.072;
+    contour([[x-.031*h,y,z+bottom*h,.026*h,.040*h],[x-.034*h,y,z-.029*h,.035*h,.057*h],[x-.025*h,y,z+.043*h,.038*h,.051*h]],hair,.94);
+   }
+   if(m.hairStyle==="permed"||m.hairStyle==="curly"){
+    for(let i=0;i<5;i++){const theta=i*Math.PI*2/5;volume(x-.012*h+.030*h*Math.cos(theta),y+.044*h*Math.sin(theta),z+.055*h,.030*h,.029*h,.029*h,hair);}
+   }else if(m.hairStyle==="parted")volume(x+.014*h,y+.009*h,z+.052*h,.047*h,.043*h,.022*h,hair);
+   const facial=m.facial,beardColor=hair;
+   if(facial==="full"||facial==="goatee"||facial==="stubble"){
+    const full=facial==="full",goatee=facial==="goatee";
+    volume(x+.023*h,y,z-(goatee?.065:.056)*h,(full?.044:.030)*h,(full?.040:goatee?.018:.033)*h,(full?.034:goatee?.025:.013)*h,beardColor);
+    if(full)for(const side of [-1,1])volume(x+.004*h,y+side*.035*h,z-.037*h,.033*h,.014*h,.034*h,beardColor);
+   }
+   if(["moustache","full","goatee"].includes(facial)){
+    for(const side of [-1,1])volume(x+.055*h,y+side*.014*h,z-.024*h,.010*h,.019*h,.009*h,beardColor);
+   }
+   if(["sideburns","full"].includes(facial))for(const side of [-1,1])volume(x+.001*h,y+side*.049*h,z-.026*h,.018*h,.008*h,.026*h,hair);
+   if(scale>=12){
+    for(const side of [-1,1]){const yy=y+side*.022*h;
+     emit([[x+.052*h,yy-.011*h,z+.019*h],[x+.052*h,yy+.011*h,z+.019*h],[x+.051*h,yy+.009*h,z+.024*h],[x+.051*h,yy-.009*h,z+.023*h]],hair,1);
+     if(m.glasses){const xx=x+.058*h,w=.017*h,hg=.012*h,zz=z+.011*h;for(const [dy,dz,dy2,dz2] of [[-w,-hg,w,-hg],[w,-hg,w,hg],[w,hg,-w,hg],[-w,hg,-w,-hg]])tube([xx,yy+dy,zz+dz],[xx,yy+dy2,zz+dz2],.0025*h,.0025*h,"#514b42");}
+    }
+    if(m.glasses)tube([x+.058*h,y-.008*h,z+.012*h],[x+.058*h,y+.008*h,z+.012*h],.0025*h,.0025*h,"#514b42");
+   }
   }
   function volume(cx,cy,cz,rx,ry,rz,color,topColor=color){
    const ring=(z,r)=>Array.from({length:facets},(_,i)=>[cx+rx*r*Math.cos(i*2*Math.PI/facets),cy+ry*r*Math.sin(i*2*Math.PI/facets),cz+rz*z]);
@@ -2378,6 +2417,26 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   function box(u,v,z,l,w,h,color){
    const a=[u-l/2,v-w/2,z],b=[u+l/2,v-w/2,z],c=[u+l/2,v+w/2,z],d=[u-l/2,v+w/2,z],up=q=>[q[0],q[1],q[2]+h];
    emit([a,b,up(b),up(a)],color,.8);emit([b,c,up(c),up(b)],color,.94);emit([c,d,up(d),up(c)],color,.73);emit([d,a,up(a),up(d)],color,.89);emit([up(a),up(b),up(c),up(d)],color,1.07);
+  }
+  // Shoe geometry follows the ankle, with differentiated lasts, soles and shafts.
+  function shoeMesh(ankle,h,kind=m.shoeKind){
+   const [x,y,z]=ankle,sole=z-.075,boot=kind==="boot"||kind==="workboot",heel=kind==="heel",sand=kind==="sandal",sport=kind==="trainer"||kind==="canvas",flat=kind==="flat"||kind==="loafer",len=h*(boot?.089:heel?.075:flat?.072:.082),w=h*(boot?.041:heel?.030:.035),front=x+h*.036,thick=boot?.027:sport?.022:heel?.012:.016,soleColor=sport?"#d6cbb8":boot?"#393632":"#47392e",color=m.shoes;
+   contour([[front,y,sole,len*.93,w*.92],[front,y,sole+thick,len,w]],soleColor,.88);
+   if(sand){
+    contour([[front,y,sole+thick,len*.91,w*.86],[x+h*.012,y,sole+.053,len*.53,w*.67]],m.skin,.94);
+    for(const f of [.018,.060])box(x+h*f,y,sole+.036,h*.019,w*1.8,h*.014,color);
+   }else if(heel){
+    box(x-h*.032,y,sole,h*.027,h*.029,.052,soleColor);
+    contour([[front+h*.018,y,sole+.012,len*.72,w],[front,y,sole+.036,len*.90,w*.94],[x-h*.010,y,sole+.075,len*.49,w*.73]],color,.96);
+   }else{
+    contour([[front,y,sole+thick,len,w],[front+h*.002,y,sole+.040,len*.95,w*.96],[x+h*.006,y,sole+(boot?.084:sport?.071:.060),len*.52,w*.78]],color,.94);
+    if(boot)contour([[x,y,sole+.060,w*.94,w*.85],[x-h*.004,y,sole+(kind==="workboot"?.155:.145),w*1.06,w*.99]],color,.91);
+    if(scale>=9&&(sport||kind==="leather"||kind==="workboot")){
+     for(let i=0;i<3;i++){const u=x+h*(.012+i*.017),zz=sole+.065-i*.006;box(u,y,zz,h*.007,w*1.11,h*.003,sport?"#ded7c6":"#302923");}
+    }
+    if(scale>=8&&kind==="loafer")box(front+h*.013,y,sole+.048,h*.018,w*1.54,h*.009,"#947450");
+    if(scale>=8&&sport)for(const side of [-1,1])box(front,y+side*w*.88,sole+.031,h*.054,h*.005,h*.011,"#e5dfd1");
+   }
   }
   if(p.riding){
    const seat=p.seat,bar=p.bar,cycle=p.riding==="cycle",motion=p.v>0.05;
@@ -2390,7 +2449,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const leg=cycle?bicycleLeg(hip,p.pedal,side):null,foot=leg?leg.foot:[hip[0]+.14,side*.23,.35];
     const knee=leg?leg.knee:[hip[0]+.32,side*.17,.62],sh=[shoulder[0],side*W*.92,shoulder[2]],hand=[bar[0],side*(cycle?.23:.27),bar[2]],elbow=[(sh[0]+hand[0])/2,side*(W+.035),Math.min(sh[2]-.12,hand[2]+.15)];
     clothedLimb([hip[0],side*.087,hip[2]],knee,foot,.056,m.pants,"trouser",0);
-    box(foot[0]+.035,foot[1],foot[2]-.045,.17,.086,.065,"#3d3b36");
+    shoeMesh([foot[0],foot[1],foot[2]+.025],H);
     clothedLimb(sh,elbow,hand,.040,m.cloth,"sleeve",0);volume(...hand,.035,.032,.04,m.skin);
    }
    faces.sort((a,b)=>b.d-a.d);for(const f of faces)paint(f.points,f.color);return;
@@ -2404,23 +2463,42 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const phase=((gait+(m.n%1000)/1000)%1+1)%1,wave=phase*Math.PI*2;
   const amp=strideLength*.31*stepStrength,bob=.015*H*stepStrength*(1-Math.cos(wave*2))*.5;
   const hip=seated?(p.playing==="swing"?.14:.48):H*.487+bob,shoulder=hip+H*.31,neck=hip+H*.37,head=hip+H*.438,lean=p.work==="shovel"||p.work==="rake"?.10+.045*Math.sin(t*1.55+m.n%7):(old?.065:0)+stepStrength*(run?.065:.018),sway=.021*H*stepStrength*Math.sin(wave);
-  const coat=m.style==="coat",skirt=m.style==="skirt",jacket=m.style==="jacket",width=H*.22*B,breath=.0035*H*Math.sin(clock*2+m.n%17),hipTwist=.018*H*stepStrength*Math.cos(wave),shoulderTwist=-hipTwist*1.3;
+  const coat=m.style==="coat",skirt=["skirt","miniskirt","dress"].includes(m.style),dress=m.style==="dress",mini=m.style==="miniskirt",jacket=m.style==="jacket",width=H*.22*B,breath=.0035*H*Math.sin(clock*2+m.n%17),hipTwist=.018*H*stepStrength*Math.cos(wave),shoulderTwist=-hipTwist*1.3;
   const drift=H*.018*stepStrength*Math.sin(wave-.9),flutter=H*.007*Math.sin(clock*2.7+m.n%19),clothWeight=coat?1.18:jacket?1.1:1;
   function finish(){faces.sort((a,b)=>b.d-a.d);for(const f of faces)paint(f.points,f.color);}
   // Same body and articulated skeleton at every distance. Reduce facets,
   // not the silhouette, at lower rendering detail.
   const lower=hip+(coat?-H*.16:jacket?-H*.055:-H*.025),chest=hip+H*.215,waist=hip+H*.045;
-  contour([[0,sway,hip-H*.047,H*.083*B,width*.43],[0,sway,hip+.04*H,H*.099*B,width*.47],[lean*.10,sway,waist+H*.03,H*.085*B,width*.43]],m.pants,.96,.035);
+  contour([[0,sway,hip-H*.047,H*.083*B,width*.43],[0,sway,hip+.04*H,H*.099*B,width*.47],[lean*.10,sway,waist+H*.03,H*.085*B,width*.43]],skirt?(dress?m.cloth:m.skirtColor):m.pants,.96,.035);
   const room=loose*clothWeight;
+  function patterned(base,pattern){
+   if(pattern==="plain"||scale<6)return base;
+   return (k,th)=>{const sector=Math.floor((th+Math.PI*2)*8/(Math.PI*2)),check=(k+sector)%2;
+    if(pattern==="plaid")return shade(base,(k%3===0||sector%4===0)?.72:check?1.09:.96);
+    if(pattern==="stripe")return shade(base,sector%3===0?.76:1.04);
+    return shade(base,(k*7+sector*3)%5===0?1.28:(k+sector)%4===0?.79:1);
+   };
+  }
+  const topMaterial=patterned(m.cloth,m.style==="shirt"||dress?m.pattern:"plain");
   contour([[lean*.05-drift,sway+flutter,lower,H*.111*B*room,width*(coat?.62:.48)*room],
    [lean*.08-drift*.68,sway+flutter*.65,lower+H*.023,H*.121*B*room,width*(coat?.63:.50)*room],
    [lean*.16,sway,waist,H*.109*B*room,width*.48*room],
    [lean*.30,sway,chest-H*.05,H*.118*B*room,width*.53*room],
    [lean*.48,sway+breath,chest,H*.124*B*room,width*.56*room],
    [lean*.84,sway,shoulder-H*.012,H*.093*B*room,width*.53*room],
-   [lean,sway,shoulder+H*.041,H*.050,width*.23]],m.cloth,.98,clothDetail?.067:.018);
+   [lean,sway,shoulder+H*.041,H*.050,width*.23]],topMaterial,.98,clothDetail?.067:.018);
   tube([lean,sway,shoulder+H*.027],[lean,sway,head-H*.052],H*.029,H*.031,m.skin);
-  if(skirt)contour([[-drift,sway+flutter,hip-H*.235,H*.154,width*.68],[-drift*.65,sway+flutter*.5,hip-H*.175,H*.145,width*.64],[-drift*.25,sway,hip-H*.08,H*.121,width*.55],[0,sway,hip+H*.043,H*.088,width*.42]],m.cloth,.98,clothDetail?.10:.035);
+  if(skirt){
+   const hem=hip-H*(mini?.13:dress?.32:.235),flare=mini?1.02:dress?1.19:1.09,skirtMaterial=patterned(dress?m.cloth:m.skirtColor,m.pattern);
+   contour([[-drift,sway+flutter,hem,H*.148*flare,width*.65*flare],[-drift*.65,sway+flutter*.5,hem+H*.025,H*.143*flare,width*.63*flare],[-drift*.25,sway,hip-H*.065,H*.121,width*.54],[0,sway,waist+H*.02,H*.092,width*.43]],skirtMaterial,.98,clothDetail?.12:.04);
+   if(scale>=8&&!dress)contour([[0,sway,waist+H*.012,H*.096,width*.45],[0,sway,waist+H*.025,H*.096,width*.45]],"#514237",.94);
+  }
+  if(scale>=8&&(m.style==="shirt"||dress||m.style==="denim")){
+   const z0=waist+H*.025,z1=shoulder-H*.04;
+   for(let i=0;i<5;i++){const f=i/4,zz=z0+(z1-z0)*f,xx=lean*(.22+.56*f)+H*(.115-.020*f)*B*room;
+    volume(xx,sway,zz,H*.005,H*.006,H*.006,m.style==="denim"?"#bead8e":"#ded8c9");
+   }
+  }
   if(clothDetail&&!p.falling){
    // Folded collar, cuffs and inset pockets are part of the garment itself.
    const x=lean*.62+H*.104*B*room;
@@ -2451,10 +2529,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const release=p.riderSeparation&&p.falling?Math.max(0,1-ease*1.8):0;
    const lateral=side*H*(p.falling?.10+.035*release:.066),ankle=[p.falling?side*H*.025+H*.08*release:seated?H*.28:footU,lateral,seated&&p.playing==="swing"?-.18:.075+lift+H*.16*release];
    const root=[side*hipTwist,sway+lateral*.75,hip],knee=p.falling?[H*(side>0?.12:.075)+H*.18*release,lateral,H*.25+H*.17*release]:seated?[H*.22,lateral,hip-.02]:E.gaitJoint(root,ankle,H*.242,H*.242,1);
-   if(skirt){tube(root,knee,H*.053*B,H*.038,m.pants,.91);tube(knee,ankle,H*.040,H*.028,m.skin,.92);}
+   if(skirt){const legColor=m.tights?"#45403e":m.skin;tube(root,knee,H*.052*B,H*.038,legColor,.91);tube(knee,ankle,H*.040,H*.028,legColor,.92);}
    else clothedLimb(root,knee,ankle,H*.041*B,m.pants,"trouser",q*Math.PI*2-.6);
-   const sole=ankle[2]-.075,shoe=m.style==="tracksuit"?"#aca393":m.shoes;
-   contour([[ankle[0]+H*.037,ankle[1],sole,H*.073,H*.034],[ankle[0]+H*.038,ankle[1],sole+.023,H*.075,H*.035],[ankle[0]+H*.014,ankle[1],sole+.062,H*.046,H*.027]],shoe,.92);
+   shoeMesh(ankle,H);
    const sh=[lean*.8+side*shoulderTwist,sway+side*width*.47,shoulder-H*.018],armSwing=-swing*amp*.85;
    let hand=[lean*.42+armSwing,side*width*.65+sway*.35,shoulder-H*(.265-.032*Math.max(0,-swing))],elbow=E.gaitJoint(sh,hand,H*.14,H*.142,-1);
    if(seated){elbow=[H*.09,side*width*.63,hip+H*.17];hand=[H*.20,side*width*.42,hip+H*.09];}
@@ -2464,7 +2541,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(side>0&&!p.falling){const gesture=Number.isFinite(p.gestureBlend)?p.gestureBlend:Number(p.gesture==="protest");if(gesture>.001){const wave=.045*Math.sin(t*6+m.n%7);elbow=lerp(elbow,[H*.12,side*width*.74,shoulder+H*.04],gesture);hand=lerp(hand,[H*.22,side*width*.76,shoulder+H*.22+wave],gesture);}}
    if(p.falling){elbow=[H*(.07+.12*release),side*width*.80,shoulder-H*.13+H*.04*release];hand=[H*(.15+.23*release),side*width*.95,shoulder-H*.25+H*.10*release];}
    if(m.role==="drunk"&&side>0){const sip=Math.max(0,Math.sin(t*.19+m.n))**8;elbow=[.20,side*width*.65,hip+.23];hand=[.24-sip*.10,side*width*.46,hip+.16+sip*.38];}
-   clothedLimb(sh,elbow,hand,H*.033*B,m.cloth,"sleeve",q*Math.PI*2-.7);
+   if(m.shortSleeves){
+    const cuff=lerp(sh,elbow,.52);tube(sh,cuff,H*.048*B,H*.040*B,m.cloth);tube(cuff,elbow,H*.029,H*.026,m.skin);tube(elbow,hand,H*.027,H*.019,m.skin);
+   }else clothedLimb(sh,elbow,hand,H*.033*B,m.cloth,"sleeve",q*Math.PI*2-.7);
    volume(...hand,H*.020,H*.019,H*.034,m.skin);hands.push(hand);
   }
   const headX=lean+.008+.008*H*stepStrength*Math.cos(wave-.5),headY=sway*.62+(seated?.018*Math.sin(t*.48+m.n):0);
