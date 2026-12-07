@@ -1061,15 +1061,16 @@ const script=html.match(/<script>\n([\s\S]*?)<\/script>/)[1];new Function(script
 console.log("PASS: authored road graph, opposite lanes, free steering, category limits, traffic, refuelling, reserve, point rules and compact UI markup.");
 
 const posted=[],messageHandlers={},documentHandlers={},elements=new Map(),controls=[];
-const canvasStats={fills:0,images:0,textures:[],labels:[]};
-const canvasContext=new Proxy({measureText(text){return {width:String(text).length*8};},createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)};},putImageData(img){canvasStats.textures.push(img);},drawImage(){canvasStats.images++;},fill(){canvasStats.fills++;},fillText(t){canvasStats.labels.push(String(t));}},{get(o,k){return o[k]??(()=>{})},set(o,k,v){o[k]=v;return true}});
+const canvasStats={fills:0,images:0,rasterUploads:0,labels:[]};
+const canvasContext=new Proxy({measureText(text){return {width:String(text).length*8};},createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)};},putImageData(){canvasStats.rasterUploads++;},drawImage(){canvasStats.images++;},fill(){canvasStats.fills++;},fillText(t){canvasStats.labels.push(String(t));}},{get(o,k){return o[k]??(()=>{})},set(o,k,v){o[k]=v;return true}});
 function element(id){return {id,value:"",textContent:"",innerHTML:"",hidden:false,disabled:false,style:{},dataset:{},classList:{toggle(){},add(){},remove(){}},children:[],append(...c){this.children.push(...c);},replaceChildren(...c){this.children=c;},setAttribute(){},handlers:{},addEventListener(type,fn){this.handlers[type]=fn;},setPointerCapture(){},blur(){},getContext(){return canvasContext},getBoundingClientRect(){return {width:390,height:510}}};}
 const doc={getElementById(id){if(!elements.has(id))elements.set(id,element(id));return elements.get(id)},createElement(){return element("")},addEventListener(type,fn){documentHandlers[type]=fn;},querySelectorAll(){return controls}};
 for(const k of ["gas","left","right","brake","reverse","handbrake"]){const b=element(k);b.dataset.key=k;controls.push(b);}for(const d of [-1,1]){const b=element("sig"+d);b.dataset.signal=String(d);controls.push(b);}
 const parent={postMessage(m,origin){posted.push(m)}},win={parent,PointerEvent:function(){},addEventListener(type,fn){messageHandlers[type]=fn}};
 let nextFrame;const loc={origin:"https://trenerki.com"},nav={share:async()=>{}};
 // Expose projection only inside this test's synthetic browser, not in production.
-const testedScript=script.replace('mapProjection=m;', 'mapProjection=m;window.testMapProjection=m;').replace('canvas.dataset.camera="3d";', 'window.testChaseCamera=camera;window.testChasePose=pose;canvas.dataset.camera="3d";');
+const testedScript=script.replace('mapProjection=m;', 'mapProjection=m;window.testMapProjection=m;').replace('canvas.dataset.camera="3d";', 'window.testChaseCamera=camera;window.testChasePose=pose;canvas.dataset.camera="3d";')
+ .replace('a.putImageData(pixels,0,0);lightSprites.set(kind,c);','a.putImageData(pixels,0,0);(window.testLightTextures??=[]).push({kind,image:pixels});lightSprites.set(kind,c);');
 assert.notEqual(testedScript,script);
 const startGame=new Function("worldEngine","document","window","location","navigator","localStorage","matchMedia","ResizeObserver","devicePixelRatio","requestAnimationFrame","setInterval","clearInterval",testedScript);
 const realWeatherAt=E.weatherAt;E.weatherAt=()=>realWeatherAt(new Date(2026,11,7,12));
@@ -1170,10 +1171,10 @@ E.weatherAt=()=>realWeatherAt(new Date(2026,11,6,17,15));
 E.daylight=()=>({...oldDaylight(new Date(2026,0,1,0,0)),level:0,night:true});
 E.tramsNear=(p,...a)=>{assert.ok(Number.isFinite(p.worldT??p.t));actorClockChecks++;return oldTrams(p,...a);};
 E.walkersNear=(p,...a)=>{assert.ok(Number.isFinite(p.worldT??p.t));actorClockChecks++;return oldWalkers(p,...a);};
-nextFrame(2700);const textureCount=canvasStats.textures.length,images=canvasStats.images;
+nextFrame(2700);const textureCount=win.testLightTextures.length,images=canvasStats.images;
 nextFrame(2717);nextFrame(2734);
-assert.ok(textureCount>=2&&canvasStats.images>images,"night draws cached soft sprites");assert.equal(canvasStats.textures.length,textureCount,"no new light textures each frame");
-const beam=canvasStats.textures.find(t=>t.width===160&&t.height===96);assert.ok(beam);
+assert.ok(textureCount>=2&&canvasStats.images>images,"night draws cached soft sprites");assert.equal(win.testLightTextures.length,textureCount,"no new light textures each frame");assert.equal(new Set(win.testLightTextures.map(t=>t.kind)).size,textureCount,"one cached image per light kind");
+const beam=win.testLightTextures.find(t=>t.kind==='beam')?.image;assert.ok(beam&&beam.width===160&&beam.height===96);
 for(const [x,y] of [[0,48],[159,48],[80,0],[80,95]])assert.equal(beam.data[(y*beam.width+x)*4+3],0);
 assert.ok(beam.data[(48*beam.width+24)*4+3]>beam.data[(48*beam.width+130)*4+3]);
  const sample=(t,l)=>beam.data[(Math.round((l+1)*.5*(beam.height-1))*beam.width+Math.round(t*(beam.width-1)))*4+3];
