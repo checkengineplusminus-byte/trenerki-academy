@@ -1774,6 +1774,18 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  function uniqueCitizens(people){const ids=new Set();return people.filter(p=>p.id==null||!ids.has(p.id)&&ids.add(p.id));}
  // Residential courtyard residents are off the carriageway; the existing
  // engine still owns crossings, pedestrian priority, collisions and casualties.
+ const estateWalkCache=new Map();
+ function estateWalkPose(t,rx,ry,speed,phase){
+  const key=rx+":"+ry;let loop=estateWalkCache.get(key);
+  if(!loop){const n=96,arc=[0],angles=[0];let length=0,last=[rx,0];
+   for(let i=1;i<=n;i++){const q=i*Math.PI*2/n,next=[rx*Math.cos(q),ry*Math.sin(q)];length+=Math.hypot(next[0]-last[0],next[1]-last[1]);arc.push(length);angles.push(q);last=next;}
+   loop={arc,angles,length};estateWalkCache.set(key,loop);
+  }
+  const distance=t*speed+phase*loop.length/(2*Math.PI),at=((distance%loop.length)+loop.length)%loop.length;
+  let lo=0,hi=loop.arc.length-1;while(hi-lo>1){const i=(hi+lo)>>1;if(loop.arc[i]<=at)lo=i;else hi=i;}
+  const blend=(at-loop.arc[lo])/(loop.arc[hi]-loop.arc[lo]),q=loop.angles[lo]+blend*(loop.angles[hi]-loop.angles[lo]);
+  return {x:rx*Math.cos(q),y:ry*Math.sin(q),a:Math.atan2(ry*Math.cos(q),-rx*Math.sin(q)),distance};
+ }
  function estateLife(world,radius){
   const people=[],benches=[],t=world.worldT??world.t??0,hour=new Date(t*1000).getHours();
   const near=(x,y,pad=0)=>Math.hypot(x-world.x,y-world.y)<=radius+pad;
@@ -1790,9 +1802,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     if((s.town??n)%4===2&&hour>=14&&hour<23)seated(second,0,"drunk");
     else if(hour>=7&&hour<21)seated(second,0,"elder");
     function stroll(role,cx,cy,rx,ry,speed,phase){
-     const omega=speed/Math.sqrt((rx*rx+ry*ry)/2),q=t*omega+phase,x=cx+rx*Math.cos(q),y=cy+ry*Math.sin(q);
-     if(!near(x,y,3))return;const dx=-rx*Math.sin(q),dy=ry*Math.cos(q);
-     people.push({id:id+"-"+role,x,y,a:Math.atan2(dy,dx),role,walking:true,v:omega*Math.hypot(dx,dy)});
+     const pose=estateWalkPose(t,rx,ry,speed,phase),x=cx+pose.x,y=cy+pose.y;
+     if(!near(x,y,3))return;
+     people.push({id:id+"-"+role,x,y,a:pose.a,role,walking:true,v:speed,walkDistance:pose.distance});
     }
     if(hour>=7&&hour<20){
      stroll("mother",c.x+c.w*.69,c.y+c.h*.49,Math.min(7,c.w*.16),Math.min(3.6,c.h*.19),.96,n%11);
@@ -1828,7 +1840,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   const seated=!!p.seated||p.playing==="swing",moving=!!p.walking&&!seated,old=m.old;
   const speed=moving?Math.max(.25,Math.min(3.5,p.v||(p.jogging?2.1:1.15))):0;
-  const cycle=moving?Math.max(.43,Math.min(1.25,H*.78/speed)):1,phase=((t/cycle+(m.n%1000)/1000)%1+1)%1;
+  // Do not multiply the epoch clock by a changing velocity: that would cause
+  // legs to jump between poses. Use travelled arc length or a stable cadence.
+  const cadence=m.old?.55:m.role==="mother"?.96:p.jogging?2.1:1.15;
+  const cycle=moving?Math.max(.43,Math.min(1.40,H*.78/cadence)):1;
+  const gait=Number.isFinite(p.walkDistance)?p.walkDistance/(cadence*cycle):t/cycle;
+  const phase=((gait+(m.n%1000)/1000)%1+1)%1;
   const amp=Math.min(H*.23,speed*cycle*.30),bob=moving?.019*H*(1-Math.cos(phase*4*Math.PI))*.5:.004*Math.sin(t*2+m.n);
   const hip=seated?(p.playing==="swing"?.14:.48):H*.50+bob,shoulder=hip+H*.31,neck=hip+H*.37,head=hip+H*.438,lean=old?.075:0,sway=moving?.012*Math.sin(phase*Math.PI*2):0;
   const coat=m.style==="coat",skirt=m.style==="skirt",width=H*.22*B;
@@ -1881,7 +1898,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(m.old&&!seated){const h=hands[1];tube([h[0],h[1],.02],[h[0],h[1],h[2]],.014,.014,"#73583b");}
   if(m.role==="drunk"){const h=hands[1];tube(h,[h[0]+.035,h[1],h[2]+.20],.035,.027,"#496345");tube([h[0]+.035,h[1],h[2]+.20],[h[0]+.04,h[1],h[2]+.265],.014,.014,"#3f5c3b");}
   if(m.role==="mother"){
-   const u=.91,w=.29,bodyColor=m.n%2?"#777e91":"#8c6651",rot=t*speed/.16;
+   const u=.91,w=.29,bodyColor=m.n%2?"#777e91":"#8c6651",rot=(Number.isFinite(p.walkDistance)?p.walkDistance:t*.96)/.16;
    // Vintage pram: four spoked wheels, metal frame, deep basket, hood, handle.
    for(const x of [u-.29,u+.29])for(const v of [-w,w]){
     const r=.16,ring=Array.from({length:8},(_,i)=>[x+r*Math.cos(i*Math.PI/4),v,r+r*Math.sin(i*Math.PI/4)]);
