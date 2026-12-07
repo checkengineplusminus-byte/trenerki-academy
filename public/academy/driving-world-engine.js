@@ -6529,8 +6529,11 @@ function worldEngine(options={}){
    const walk=domestic?Math.max(.12,h.speed):.72,run=domestic?["dog","cat"].includes(h.species)?1.2:.55:Math.min(3.2,(animalSpeed[h.species]||3)*.7);
    const cycleDistance=14*walk+6*run,travel=Math.floor(clock/period)*cycleDistance+Math.min(phase,14)*walk+clamp(phase-14,0,6)*run;
    const q=mod(travel/h.rx+h.seed%628/100,Math.PI*2),dx=-h.rx*Math.sin(q),dy=h.ry*Math.cos(q),speed=phase<14?walk:phase<20?run:0;
-   const id=typeof h.id==="string"?h.id:"resident-"+h.id;
-   return {id,x:h.x+h.rx*Math.cos(q),y:h.y+h.ry*Math.sin(q),a:Math.atan2(dy,dx),species:h.species,seed:h.seed,domestic,visible:true,crossing:false,v:speed*Math.hypot(dx,dy)/h.rx,walkDistance:travel,behavior:speed>0?phase<14?"walk":"run":["cow","sheep","horse","goat","roe","deer","moose","hare","chicken"].includes(h.species)?"graze":"watch"};
+   const id=typeof h.id==="string"?h.id:"resident-"+h.id,herb=["cow","sheep","horse","goat","roe","deer","moose","hare","chicken"].includes(h.species);
+   const smooth=x=>{const p=clamp(x,0,1);return p*p*(3-2*p);};
+   const gaitStrength=(.46+.54*smooth((phase-13)/2))*smooth(phase/.8)*smooth((20-phase)/.8);
+   const grazeAmount=herb?smooth((phase-20)/1.4)*smooth((31-phase)/1.4):0;
+   return {id,x:h.x+h.rx*Math.cos(q),y:h.y+h.ry*Math.sin(q),a:Math.atan2(dy,dx),species:h.species,seed:h.seed,domestic,visible:true,crossing:false,v:speed*Math.hypot(dx,dy)/h.rx,walkDistance:travel,gaitStrength,grazeAmount,behavior:speed>0?phase<14?"walk":"run":herb?"graze":"watch"};
   });
  }
  function livingAnimalsNear(x,y,radius,t){
@@ -6900,7 +6903,7 @@ function worldEngine(options={}){
   const species=h.species||"deer",speed=animalSpeed[species]||3,period=h.period||90,span=h.r.width+(h.domestic?14:64),duration=span/speed;
   const clock=t+h.phase,cycle=Math.floor(clock/period),p=mod(clock,period),start=13+(h.id%7)*2;
   const ratio=clamp((p-start)/duration,0,1),dir=(cycle+h.id)%2===0?1:-1,s=(ratio-.5)*span*dir;
-  const moving=p>=start&&p<start+duration;return {id:"crossing-"+h.id,seed:h.id*31+17,x:h.x-h.r.dy*s,y:h.y+h.r.dx*s,a:h.r.a+dir*Math.PI/2,species,domestic:!!h.domestic,v:moving?speed:0,walkDistance:Math.max(0,ratio*span),behavior:moving?speed>2?"run":"walk":"watch",visible:p>=start-4&&p<=start+duration+2,crossing:moving&&Math.abs(s)<=h.r.width/2+1};
+  const moving=p>=start&&p<start+duration;return {id:"crossing-"+h.id,seed:h.id*31+17,x:h.x-h.r.dy*s,y:h.y+h.r.dx*s,a:h.r.a+dir*Math.PI/2,species,domestic:!!h.domestic,v:moving?speed:0,walkDistance:Math.max(0,ratio*span),gaitStrength:clamp(Math.min(p-start,start+duration-p)/.55,0,1)*Math.min(1,speed/2),grazeAmount:0,behavior:moving?speed>2?"run":"walk":"watch",visible:p>=start-4&&p<=start+duration+2,crossing:moving&&Math.abs(s)<=h.r.width/2+1};
  }
  function daylight(date=new Date()){
   const day=Math.floor((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(date.getFullYear(),0,1))/86400000)+1;
