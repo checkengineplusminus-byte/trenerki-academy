@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "productionReady": false,
+  "notes": "Original source geometry must be preserved. No mesh substitution or automatic full-car tint. License must match downloaded asset, not just current listing. Never publish raw licensed sources to the public repository.",
+  "models": [
+    {
+      "id": "126p",
+      "sourceArchive": "polski-fiat-fiat-126p(2).zip",
+      "source": "source/Fiat_126P.blend",
+      "format": "blend",
+      "paint": "Fiat_126P_Car_paint",
+      "author": "Martin Trafas",
+      "listing": "https://sketchfab.com/3d-models/polski-fiat-fiat-126p-edc1b9d866484e048b4c54d917cca900",
+      "license": "CC BY (listing; archive has no license metadata)",
+      "status": "priority_conversion",
+      "usage": "normal traffic",
+      "requires": [
+        "verify license at download",
+        "Blender export and texture relink",
+        "verify paint material, axle pivots, dimensions and rendering"
+      ]
+    },
+    {
+      "id": "126p-museum",
+      "source": "polski_fiat_126p_passenger_car(2).glb",
+      "format": "glb",
+      "author": "Museum of Engineering and Technology, Krakow",
+      "listing": "https://sketchfab.com/3d-models/polski-fiat-126p-passenger-car-acbd071edff442d88b0b261ef0d005a7",
+      "license": "CC BY-NC-SA 4.0 embedded in GLB",
+      "status": "reference_only",
+      "usage": "museum scan",
+      "paint": "one baked material; no global tint"
+    },
+    {
+      "id": "125p",
+      "sourceArchive": "polski-fiat-125p-passenger-car(3).zip",
+      "source": "source/306.7z",
+      "format": "7z nested",
+      "author": "Museum of Engineering and Technology, Krakow",
+      "listing": "https://sketchfab.com/3d-models/polski-fiat-125p-passenger-car-dbb23e029fec4a42aa92ebca647ba7ed",
+      "license": "CC BY-NC-SA on listing",
+      "status": "permission_required",
+      "usage": "normal traffic"
+    },
+    {
+      "id": "polonez-mr97",
+      "sourceArchive": "1997-fso-polonez-mr97-lp(1).zip",
+      "source": "source/FSO Polonez MR97 (low poly).blend",
+      "format": "blend",
+      "author": "Krzysztof Stolorz",
+      "listing": "https://sketchfab.com/3d-models/1997-fso-polonez-mr97-lp-1aaeb91beaaf4a9c9af944e72c1b93fe",
+      "license": "Free Standard, NoAI on listing; verify downloaded license and permitted integration; no stand-alone redistribution",
+      "status": "permission_and_conversion_review",
+      "usage": "normal traffic",
+      "paint": "97_Body_BaseColor.png (verify mask, not entire texture tint)"
+    },
+    {
+      "id": "polonez-ambulance",
+      "sourceArchive": "polonez-ambulancevan-prototype(1).zip",
+      "source": "source/1184.fbx",
+      "format": "fbx",
+      "author": "Museum of Engineering and Technology, Krakow",
+      "listing": "https://zenodo.org/records/10283337",
+      "license": "CC BY-NC-SA on source record",
+      "status": "permission_required",
+      "usage": "rescue ambulance"
+    },
+    {
+      "id": "polonez-wreck",
+      "sourceArchive": "wrecked-fso-polonez(1).zip",
+      "source": "source/polonez.zip::polonez/polonez_artstation.dae",
+      "format": "collada",
+      "status": "permission_required",
+      "license": "third-party credit reports CC BY-NC; verify original source",
+      "usage": "wreck scenery"
+    },
+    {
+      "id": "lada-pack",
+      "sourceArchive": "lada-zhiguli-riva(2).zip",
+      "source": "source/zhigi_pack.fbx",
+      "format": "fbx",
+      "models": [
+        "2103",
+        "2104",
+        "2105",
+        "2106",
+        "2107",
+        "2345"
+      ],
+      "paintMaterials": [
+        "03_paint",
+        "04_paint",
+        "05_paint",
+        "06_paint",
+        "07_paint",
+        "2345_paint"
+      ],
+      "wheelNames": [
+        "FL",
+        "FR",
+        "RL",
+        "RR"
+      ],
+      "status": "license_unverified",
+      "usage": "normal traffic and delivery van",
+      "requires": [
+        "verify original license",
+        "split FBX models using matching suffixes and all component meshes",
+        "check wheel animation and transforms"
+      ]
+    },
+    {
+      "id": "lada-wreck",
+      "sourceArchive": "ukrainewar-car-lada-destroyed-scan-free(2).zip",
+      "source": "source/ladaMesh.fbx",
+      "format": "fbx",
+      "status": "license_unverified",
+      "usage": "wreck scenery only"
+    },
+    {
+      "id": "coca-cola-trailer",
+      "sourceArchive": "Naczepa Coca-Cola(2).rar",
+      "source": "Naczepa Coca-Cola/artict1.dff",
+      "textures": "Naczepa Coca-Cola/artict1.txd",
+      "format": "RenderWare DFF/TXD",
+      "status": "license_unverified",
+      "usage": "freight trailer",
+      "requires": [
+        "confirm source rights and brand use",
+        "specialized converter; preserve original geometry"
+      ]
+    }
+  ]
+}
