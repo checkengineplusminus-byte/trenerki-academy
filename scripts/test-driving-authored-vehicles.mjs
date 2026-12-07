@@ -70,6 +70,48 @@ console.log('PASS individual fuel, refuel cost, switching, migration and wheel c
  assert.equal(R.status.softwareDraws.garage,24);
  console.log('PASS 24 original meshes rendered without WebGL, including front/side/rear');
 }
+// Verify visible tyres on both axles, not merely a nonempty body silhouette.
+{
+ const rendererSource=readFileSync(new URL('../public/academy/driving-authored-renderer.js',import.meta.url),'utf8');
+ const marked=rendererSource.replace('let co=c.map(v=>Math.round(clamp(v*(mat===1?Math.max(factor,.55+.12*amb):factor),0,1)*255));','let co=part.wheel&&mat===1?(part.wheel.front?[255,0,0]:[0,255,0]):[0,0,128];');
+ assert.notEqual(marked,rendererSource);
+ let img;
+ const doc={createElement(){return {width:1,height:1,addEventListener(){},getContext(k){return k==='webgl2'?null:{createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)}},putImageData(a){img=a;}};}};}};
+ const root={DrivingAuthoredMesh:Mesh},R=new Function('document','globalThis',marked+';return globalThis.DrivingAuthoredRenderer;')(doc,root);
+ for(const id of ['126p','125p']){
+  const S=Mesh.models[id].spec;
+  for(const yaw of [Math.PI/2,-Math.PI/2,Math.PI/4,-Math.PI/4,Math.PI*3/4,-Math.PI*3/4]){
+   const scale=45,tilt=.36,env={ctx:{drawImage(){}},camera:{width:420,height:260,tilt,eye:{x:-15*Math.cos(yaw),y:-15*Math.sin(yaw),z:5}},P:(x,y,z)=>[210+(-x*Math.sin(yaw)+y*Math.cos(yaw))*scale,180-((x*Math.cos(yaw)+y*Math.sin(yaw))*tilt+z)*scale],preview:true,oblique:true,ambient:1,yaw,visualT:1796620000};
+   assert.equal(R.draw(env,0,0,0,{id},S.length,S.width,S.height,'#d7a64b',false,{v:13}),true);
+   let front=0,rear=0;
+   for(let i=0;i<img.data.length;i+=4){if(img.data[i]>200&&img.data[i+1]<10)front++;if(img.data[i+1]>200&&img.data[i]<10)rear++;}
+   assert.ok(front>15&&rear>15,id+' must show both axles '+yaw+' '+front+'/'+rear);
+  }
+  for(const actor of [{v:13},{v:13,d:800,dir:1},{v:13,d:800,dir:-1},{v:NaN},{progress:12345}]){
+   const roll=R.wheelRoll({visualT:1796620000},S,false,actor);assert.ok(Number.isFinite(roll)&&Math.abs(roll)<=Math.PI*2);
+  }
+ }
+ console.log('PASS Fiat 126p and 125p visible front/rear tyres and bounded wheel angles');
+}
+{
+ const html=readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8');
+ const source=html.slice(html.indexOf('function bicycleMotion('),html.indexOf('  function renderVehicleMesh('));
+ const {bicycleMotion,bicyclePedal,bicycleLeg}=new Function('citizenHash',source+';return {bicycleMotion,bicyclePedal,bicycleLeg};')(()=>0);
+ for(const actor of [{id:'path',v:5,progress:0},{id:'road',v:5,d:0,dir:1},{id:'reverse-road',v:5,d:0,dir:-1}]){
+  const m0=bicycleMotion(actor,1796620000),next={...actor,...(actor.progress!==undefined?{progress:.1}:{d:actor.dir*.1})},m1=bicycleMotion(next,1796620000.02);
+  assert.ok(m1.crank<m0.crank&&m1.wheel<m0.wheel);
+  assert.ok(bicyclePedal(m1.crank,-1)[2]<bicyclePedal(m0.crank,-1)[2]);
+  assert.ok(Math.abs(m1.wheel/m1.crank-2.5)<1e-9);
+  for(let i=0;i<40;i++)for(const side of [-1,1]){
+   const a=i*Math.PI/20,leg=bicycleLeg([-.215,0,.93],a,side),other=bicyclePedal(a,-side);
+   assert.ok(Math.abs(leg.pedal[0]+other[0]+.08)<1e-9&&Math.abs(leg.pedal[2]+other[2]-.78)<1e-9);
+   assert.ok(Math.abs(leg.foot[2]-.045-(leg.pedal[2]+.015))<1e-9);
+   assert.ok(leg.knee[0]>(leg.foot[0]-.215)/2&&[...leg.foot,...leg.knee].every(Number.isFinite));
+  }
+ }
+ console.log('PASS forward bicycle wheel/crank motion, opposed pedals and shoe contact');
+}
+
 if(process.argv.includes('--geometry-only'))process.exit(0);
 const {chromium}=await import('playwright');
 mkdirSync('/tmp/driving-authored-qa',{recursive:true});

@@ -306,7 +306,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261207-real-body-v2"></script><script src="./driving-authored-renderer.js?v=20261207-real-body-v2"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-cpn-quiz-3d"></script>
+<script src="./driving-authored-mesh.js?v=20261207-wheel-pedal-v3"></script><script src="./driving-authored-renderer.js?v=20261207-wheel-pedal-v3"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-cpn-quiz-3d"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -1088,6 +1088,24 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   syncCategory(g.index);updateZoomLabel();shareLabel();startQuizDue=!E.roadQuizQuestion(g)&&!E.accidentActive(g);hud();
  }
  function reset(ask=false){if(fuelOpen||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}const previousAid=g.aidPrevious,legal={ownedModels:g.ownedModels||[],yardStock:g.yardStock||[],yardSales:g.yardSales||0,npcRecovery:g.npcRecovery||[],turnHelp:g.turnHelp!==false,practiceExamSeen:g.practiceExamSeen||[],roadQuizSeen:g.roadQuizSeen||[],fuelQuizSeen:g.fuelQuizSeen||[],missionCompleted:g.missionCompleted||{},legalPoints:g.legalPoints||0,finesPLN:g.finesPLN||0,tickets:g.tickets||[]};gpsClear();clearInterpolation();setOverview(false);cameraState=null;furnitureCache=null;running=false;clearHeld();const selected=Number($("vehicle").value),index=Number.isInteger(selected)&&E.R.vehicles[selected]?selected:g.index;g=E.fresh(index,false,"city",g.bank+(g.gameWon?0:F.points(g)));resetFeedback();silence();syncCategory(index);g.aidPrevious=previousAid;Object.assign(g,legal);g.weather=weather;g.worldT=Date.now()/1000;g.mode=mode;hidePassedSign();signAhead=[];signAt=-Infinity;lastSignLoc=E.locate(g.x,g.y,g.a);$("end").hidden=true;roadQuizResult=null;if(ask)startQuizDue=true;status("Naciśnij gaz, aby ruszyć.");hud();save();}
+  // +X is forward and +Z up; a forward wheel/crank turns clockwise in X/Z.
+  function bicycleMotion(actor,t){
+   const tau=Math.PI*2,r=.34,gear=2.5,speed=Math.max(0,Number.isFinite(actor?.v)?actor.v:0);
+   const travel=Number.isFinite(actor?.progress)?actor.progress:Number.isFinite(actor?.d)?actor.d*(actor.dir===-1?-1:1):Number.isFinite(t)&&speed>0?(t%(tau*r*gear*2/speed))*speed:0;
+   const seed=(citizenHash(actor?.id)%628)/100;
+   return {wheel:(seed-travel/r)%tau,crank:(seed-travel/(r*gear))%tau};
+  }
+  function bicyclePedal(phase,side){
+   const theta=(Number.isFinite(phase)?phase:0)+(side>0?Math.PI:0);
+   return [-.04+.16*Math.cos(theta),side*.13,.39+.16*Math.sin(theta)];
+  }
+  function bicycleLeg(hip,phase,side){
+   const pedal=bicyclePedal(phase,side),foot=[pedal[0]-.035,pedal[1],pedal[2]+.060];
+   const dx=foot[0]-hip[0],dz=foot[2]-hip[2],d=Math.hypot(dx,dz)||.001;
+   const bend=Math.sqrt(Math.max(0,.375**2-d*d/4));
+   const knee=[(hip[0]+foot[0])/2-dz/d*bend,side*.145,(hip[2]+foot[2])/2+dx/d*bend];
+   return {foot,knee,pedal};
+  }
   function renderVehicleMesh(env,x,y,a,m,L,W,H,col,player,actor){
    if(!env.preview){const height=E.practiceElevation(x,y),pitch=Math.atan(E.practiceGradient(x,y,a));if(height||pitch)actor={...actor,towZ:(actor?.towZ||0)+height,towPitch:(actor?.towPitch||0)+pitch};}
    const {ctx,camera,P,ambient,shade,polygon,oblique,yaw,quality,weather,sunlight,g,visualT,glow}=env;
@@ -1167,17 +1185,22 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    };
    // One physical bicycle and articulated cyclist, including the mirror camera.
    if(actor?.kind==="cycle"){
-    const speed=Math.max(0,actor.v||0),travel=Number.isFinite(actor.progress)?actor.progress:Number.isFinite(actor.d)?actor.d:null,phase=(travel!==null?travel/.34:visualT*1.8)+(citizenHash(actor.id)%628)/100;
+    const motion=bicycleMotion(actor,visualT);
     const frame=shade(col||"#879b9a",ambient),wheelR=.34;
     for(const u of [-.57,.57]){
      wheelMesh(u,0,wheelR,.018);
-     if(details)for(let i=0;i<8;i++){const angle=phase+i*Math.PI/4;stroke([[u,.022,wheelR],[u+wheelR*.91*Math.cos(angle),.022,wheelR+wheelR*.91*Math.sin(angle)]],"#b0b6b3",.008);}
+     if(details)for(let i=0;i<8;i++){const angle=motion.wheel+i*Math.PI/4;stroke([[u,.022,wheelR],[u+wheelR*.91*Math.cos(angle),.022,wheelR+wheelR*.91*Math.sin(angle)]],"#b0b6b3",.008);}
     }
     const rear=[-.57,0,.34],front=[.57,0,.34],crank=[-.04,0,.39],seat=[-.25,0,.86],bar=[.47,0,1.05];
     stroke([rear,seat,crank,rear],frame,.036);stroke([seat,bar,crank,front,bar],frame,.034);
     stroke([[.47,-.26,1.05],[.47,.26,1.05]],"#343b3d",.033);
     slab([[-.36,-.07],[-.13,-.07],[-.13,.07],[-.36,.07]],.84,.88,"#323634","#292c2b");
-    addRider(true,seat,bar,phase);
+    for(const side of [-1,1]){
+     const p=bicyclePedal(motion.crank,side);
+     stroke([crank,[p[0],side*.075,p[2]],p],"#626c70",.025);
+     slab([[p[0]-.065,p[1]-.042],[p[0]+.065,p[1]-.042],[p[0]+.065,p[1]+.042],[p[0]-.065,p[1]+.042]],p[2]-.012,p[2]+.012,"#363a38","#242724");
+    }
+    addRider(true,seat,bar,motion.crank);
     if(E.vehicleLighting({type:"cycle"},{...weather,level:sunlight.level}).front){ellipse(.66,0,.63,.04,.035,"#fff1c4");ellipse(-.66,0,.62,.04,.035,"#cc4035");}
     flush();return;
    }
@@ -2083,8 +2106,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(!cycle)volume(head[0]-.012,0,head[2]+.035,.12,.11,.105,"#c4c0b5","#e2ded1");
    else if(p.column||m.n%5===0)volume(head[0]-.015,0,head[2]+.075,.103,.09,.053,m.cloth);
    for(const side of [-1,1]){
-    const theta=(p.pedal||0)+(side>0?Math.PI:0),foot=cycle?[-.04+.16*Math.cos(theta),side*.13,.39+.16*Math.sin(theta)]:[hip[0]+.14,side*.23,.35];
-    const knee=[hip[0]+.32+(cycle?.04*Math.cos(theta):0),side*.17,cycle?Math.max(.70,foot[2]+.32):.62],sh=[shoulder[0],side*W*.92,shoulder[2]],hand=[bar[0],side*(cycle?.23:.27),bar[2]],elbow=[(sh[0]+hand[0])/2,side*(W+.035),Math.min(sh[2]-.12,hand[2]+.15)];
+    const leg=cycle?bicycleLeg(hip,p.pedal,side):null,foot=leg?leg.foot:[hip[0]+.14,side*.23,.35];
+    const knee=leg?leg.knee:[hip[0]+.32,side*.17,.62],sh=[shoulder[0],side*W*.92,shoulder[2]],hand=[bar[0],side*(cycle?.23:.27),bar[2]],elbow=[(sh[0]+hand[0])/2,side*(W+.035),Math.min(sh[2]-.12,hand[2]+.15)];
     tube([hip[0],side*.087,hip[2]],knee,.076,.054,m.pants);tube(knee,foot,.053,.036,m.pants);
     box(foot[0]+.035,foot[1],foot[2]-.045,.17,.086,.065,"#3d3b36");
     tube(sh,elbow,.060,.045,m.cloth);tube(elbow,hand,.044,.030,m.cloth);volume(...hand,.035,.032,.04,m.skin);

@@ -59,6 +59,7 @@ void main(){
  float ao=mix(.73,1.,smoothstep(.12,.62,vPosition.z));
  float diffuseLight=(.38+.26*max(n.z,0.)+.34*diffuse+.14*soft)*(.55+.45*ambient);
  vec3 color=base*diffuseLight*ao;
+ if(vMaterial==1)color=max(color,base*(.55+.12*ambient));
  if(vMaterial==0){
   color=mix(color,environment*(.42+.58*ambient),(.08+.18*fresnel)*gloss);
   color+=vec3(.98,.97,.92)*(shine*.45+horizon*.095)*(.45+.55*ambient);
@@ -180,6 +181,19 @@ function projection(env,x,y,a,L,W,H,actor){
 // Software depth-buffer renderer: EXACT same authored triangles, independent of
 // WebGL or GPU support. The old generic box fallback is never used merely
 // because the browser lacks WebGL. Small raster size bounds mobile CPU work.
+// Bound angles before sending them to GPU float32 trig; use travelled distance
+// instead of multiplying epoch seconds by speed whenever possible.
+function wheelRoll(env,S,player,actor){
+ const R=S.tireRadius,tau=Math.PI*2;
+ if(!(Number.isFinite(R)&&R>0))return 0;
+ let distance=player?env.g?.dist:actor?.progress;
+ if(!Number.isFinite(distance)&&!player&&Number.isFinite(actor?.d))distance=actor.d*(actor.dir===-1?-1:1);
+ if(!Number.isFinite(distance)){
+  const speed=Number.isFinite(actor?.v)?actor.v:0,t=env.visualT;
+  distance=Number.isFinite(t)&&speed!==0?(t%(tau*R/Math.abs(speed)))*speed:0;
+ }
+ return (distance/R)%tau;
+}
 function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
  try{
   const key=m.id+":low";if(!cpuModels.has(key))cpuModels.set(key,Mesh.models[m.id].build("low"));
@@ -193,7 +207,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   const person=occupantHash(actor?.id??(player?"player":m.id)),colors=Mesh.materials.map(([k,hex])=>rgb(k==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex));
   colors.push(rgb(["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4]),rgb(["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4]),rgb(["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5]));
   const lightOn=env.sunlight?.level<.65||env.weather?.rain>.05,brake=player?!!env.g?.braking:!!actor?.braking,amb=clamp(env.ambient??1,.1,1);
-  const scale=[L/S.length,W/S.width,H/S.height],M=q.matrix,near=1e-5,steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),lim=Mesh.steeringFor(S),roll=player?(env.g?.dist||0)/S.tireRadius:(env.visualT||0)*(actor?.v||0)/S.tireRadius;
+  const scale=[L/S.length,W/S.width,H/S.height],M=q.matrix,near=1e-5,steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),lim=Mesh.steeringFor(S),roll=wheelRoll(env,S,player,actor);
   const damage=actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
   const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,id));
   function clipCoord(x,y,z){return [M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14],M[3]*x+M[7]*y+M[11]*z+M[15]];}
@@ -215,11 +229,11 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   }
   function drawTriangle(v,co,alpha){let p=v;if(p.some(v=>v[3]<=near||v[2]<-v[3])){p=cut(p,v=>v[3]-near);p=cut(p,v=>v[2]+v[3]);}for(let i=1;i<p.length-1;i++)raster(p[0],p[i],p[i+1],co,alpha);}
   for(const part of parts){
-   const V=part.vertices,angle=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?lim.innerAngle:lim.outerAngle):0,spin=part.wheel?-roll:0,C=Math.cos(angle),D=Math.sin(angle),cr=Math.cos(spin),sr=Math.sin(spin);
+   const V=part.vertices,angle=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?lim.innerAngle:lim.outerAngle):0,spin=part.wheel?roll:0,C=Math.cos(angle),D=Math.sin(angle),cr=Math.cos(spin),sr=Math.sin(spin);
    const transform=(x,y,z)=>{const X=x*cr+z*sr,Z=z*cr-x*sr;return [X*C-y*D,X*D+y*C,Z];};
    for(let i=0;i<V.length;i+=21){
     const mat=V[i+6],norm=transform(V[i+3],V[i+4],V[i+5]),light=.52+.32*Math.max(0,norm[2])+.25*Math.max(0,norm[0]*.57-norm[1]*.36+norm[2]*.73),c=colors[mat]||colors[0],factor=light*(.58+.42*amb);
-    let co=c.map(v=>Math.round(clamp(v*factor,0,1)*255));
+    let co=c.map(v=>Math.round(clamp(v*(mat===1?Math.max(factor,.55+.12*amb):factor),0,1)*255));
     if(mat===4)co=[58,84,96].map(v=>Math.round(v*(.6+.4*amb)));
     if(mat===7&&lightOn)co=co.map((v,i)=>Math.max(v,[136,15,10][i]));
     if(mat===7&&brake)co=co.map((v,i)=>Math.max(v,[245,25,15][i]));
@@ -253,18 +267,18 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   gl.uniform3fv(uniform.uLight,[.7,-.5,.9]);gl.uniform1f(uniform.uAmbient,clamp(env.ambient??1,.1,1));
   gl.uniform1f(uniform.uBrake,player?!!env.g?.braking:!!actor?.braking);gl.uniform1f(uniform.uLights,env.sunlight?.level<.65||env.weather?.rain>.05?1:0);
   const steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),limits=Mesh.steeringFor(S);
-  const roll=player?(env.g?.dist||0)/S.tireRadius:(env.visualT||0)*(actor?.v||0)/S.tireRadius;
+  const roll=wheelRoll(env,S,player,actor);
   gl.uniform1f(uniform.uGlassAlpha,model.transparentGlass?.53:1);
   const occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
   const drawParts=[...parts.filter(p=>!p.glass)];if(model.transparentGlass&&occupied)drawParts.push(occupantPart(S,person%3!==0));if(Math.max(q.w,q.h)>45)drawParts.push(platePart(S,id));drawParts.push(...parts.filter(p=>p.glass));
   for(const part of drawParts){
    if(part.glass){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);}
    const delta=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?limits.innerAngle:limits.outerAngle):0;
-   gl.uniform3fv(uniform.uCenter,part.center);gl.uniform2fv(uniform.uAngles,[delta,part.wheel?-roll:0]);gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.count);
+   gl.uniform3fv(uniform.uCenter,part.center);gl.uniform2fv(uniform.uAngles,[delta,part.wheel?roll:0]);gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.count);
   }
   gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);
   env.ctx.drawImage(canvas,q.x,q.y,q.w,q.h);status.draws[env.preview?"garage":env.mirror?"mirror":"main"]++;return true;
  }catch(e){status.error=String(e);status.fallbacks++;return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);}
 }
-root.DrivingAuthoredRenderer={status,draw,projection};
+root.DrivingAuthoredRenderer={status,draw,projection,wheelRoll};
 })(globalThis);
