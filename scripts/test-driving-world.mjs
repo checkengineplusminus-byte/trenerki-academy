@@ -3268,3 +3268,22 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.ok(count>0);
  console.log("PASS: "+points+" near-plane vehicle projections, unique visual IDs, hidden inventory labels and "+count+" background traffic entries outside the camera.");
 }
+
+{
+ const a0=html.indexOf(" function citizenHash("),a1=html.indexOf(" function uniqueCitizens(",a0),b0=html.indexOf(" function citizenMesh("),b1=html.indexOf(" function estateBenchMesh(",b0);
+ const {citizenMesh,citizenProjectedFaces,citizenRaster}=new Function("E",html.slice(a0,a1)+html.slice(b0,b1)+";return {citizenMesh,citizenProjectedFaces,citizenRaster};")(E);
+ let cases=0;
+ for(const id of ["retro-qa-1","retro-qa-2","retro-qa-3","retro-qa-5","retro-qa-6","retro-qa-20"])for(const angle of [0,Math.PI/2,Math.PI,Math.PI*1.5])for(const d of [1,2.5,6,15])for(const phase of [.15,.65]){
+  const cam={near:.35,width:390,height:844,viewDepth:(x,y,z)=>x,scaleAt:(x,y)=>170/x,project:(x,y,z)=>x>=.35?[195+y*170/x,440+(1.3-z)*170/x]:null},raw=[];
+  citizenMesh({id,x:d,y:0,a:angle,walking:true,v:1.2,gaitSpeed:1.2,gaitDistance:phase},phase,cam.scaleAt(d,0),cam.viewDepth,(points,color)=>raw.push({points,color}),c=>c,1);
+  const faces=citizenProjectedFaces(raw,cam);assert.ok(faces.length>30&&faces.every(f=>f.points.every(v=>v.every(Number.isFinite)&&v[2]>0)));
+  const pix=new Uint8ClampedArray(390*844*4),zb=new Float32Array(390*844);citizenRaster(faces,{x:0,y:0,w:390,h:844},390,844,pix,zb);
+  let n=0;for(let k=3;k<pix.length;k+=4)if(pix[k])n++;assert.ok(n>=6,"empty person "+id+" "+d);cases++;
+ }
+ const pix=new Uint8ClampedArray(16*16*4),zb=new Float32Array(16*16),near={points:[[1,1,.9],[14,1,.9],[1,14,.9]],color:"#ff0000"},far={points:[[1,1,.2],[14,1,.2],[1,14,.2]],color:"#0000ff"};
+ for(const faces of [[near,far],[far,near]]){citizenRaster(faces,{x:0,y:0,w:16,h:16},16,16,pix,zb);assert.equal(pix[(3*16+3)*4],255);assert.equal(pix[(3*16+3)*4+2],0);}
+ const clipCamera={near:.35,viewDepth:(x,y,z)=>x,project:(x,y,z)=>x>=.35?[y/x,z/x]:null};
+ const cross=citizenProjectedFaces([{points:[[.1,0,0],[1,1,0],[1,1,1]],color:"#ffffff"}],clipCamera);
+ assert.equal(cross.length,1);assert.equal(cross[0].points.length,4);assert.ok(cross[0].points.every(p=>p.every(Number.isFinite)));
+ assert.equal(cases,192);console.log("PASS: 192 mobile citizen projection and depth-buffer cases, near/far face ordering and near-plane clipping.");
+}
