@@ -286,9 +286,23 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 #fuel-panel button:disabled{opacity:.55}
 #fuel-feedback{background:#fff9ec;padding:8px;border-left:3px solid #c97632}
 @media(max-height:430px){#fuel-panel>div{padding:9px}#fuel-panel h2{font-size:17px}#fuel-panel p{font-size:12px;margin:4px 0}#fuel-panel button{font-size:12px;padding:5px;min-height:27px}}
+
+/* Draft examiner overlay, deliberately separate from the main driving HUD. */
+#practical-exam-panel{z-index:15;position:absolute;inset:8px;overflow:auto;max-width:650px;margin:auto;padding:16px;background:#122632;color:#fff;border:1px solid #c1a56c;border-radius:12px}
+#practical-exam-panel[hidden],#practical-exam-hud[hidden]{display:none}
+#practical-exam-panel h2{margin:0 0 8px;font-size:19px}
+#practical-exam-panel button{min-height:38px;margin:6px 4px 2px 0}
+#practical-exam-panel select{max-width:100%;margin:8px 0}
+#practical-exam-visual{width:100%;max-width:530px;margin:auto;touch-action:manipulation;cursor:crosshair;display:block}
+#practical-exam-visual svg{display:block;width:100%;height:auto;aspect-ratio:600/338;max-height:46vh;touch-action:manipulation}
+#practical-exam-hud{position:absolute;z-index:5;top:8px;left:50%;transform:translateX(-50%);width:min(72%,380px);padding:6px 9px;background:#132836ed;border:1px solid #9f8f6d;border-radius:7px;text-align:center;color:#fff;font-size:12px;pointer-events:none}
+#practical-exam-hud strong{display:block;font-size:13px}
+#practical-exam-checks label{display:flex;align-items:center;gap:8px;margin:9px 0}
+#practical-exam-panel small{display:block;color:#d9cba9;margin:8px 0}
+@media(max-width:600px){#practical-exam-panel{padding:10px}#practical-exam-hud{top:5px;width:50%;font-size:10px}#practical-exam-hud strong{font-size:11px}}
 </style></head><body><div id="game">
-<div class="bar"><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie jazdy, poziom 2 z 5" title="Zoom jazdy: rozsuń lub zsuń dwa palce na drodze" data-level="2/5">Zoom 2/5</button><button id="drive-zoom-minus" type="button" aria-label="Oddal widok jazdy" title="Oddal (−)">−</button><button id="drive-zoom-plus" type="button" aria-label="Przybliż widok jazdy" title="Przybliż (+)">+</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="repair" hidden>Serwis kół</button><button id="tank" disabled title="CPN: tankuj za 10 pkt lub bezpłatnie po 3 poprawnych odpowiedziach">⛽ Tankuj</button><select id="category" aria-label="Kategoria prawa jazdy" title="Zmień kategorię prawa jazdy"></select><button id="garage-toggle" title="Otwórz swój garaż">Garaż</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div>
-<div class="stage"><div class="map-surface"><canvas id="map" tabindex="0" aria-label="Perspektywiczna jazda 3D; przybliżaj i oddalaj dwoma palcami"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
+<div class="bar"><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie jazdy, poziom 2 z 5" title="Zoom jazdy: rozsuń lub zsuń dwa palce na drodze" data-level="2/5">Zoom 2/5</button><button id="drive-zoom-minus" type="button" aria-label="Oddal widok jazdy" title="Oddal (−)">−</button><button id="drive-zoom-plus" type="button" aria-label="Przybliż widok jazdy" title="Przybliż (+)">+</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="practical-exam-toggle" hidden aria-label="Praktyczny egzamin TRENERKI">EGZAMIN</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="repair" hidden>Serwis kół</button><button id="tank" disabled title="CPN: tankuj za 10 pkt lub bezpłatnie po 3 poprawnych odpowiedziach">⛽ Tankuj</button><select id="category" aria-label="Kategoria prawa jazdy" title="Zmień kategorię prawa jazdy"></select><button id="garage-toggle" title="Otwórz swój garaż">Garaż</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div>
+<div class="stage"><section id="practical-exam-panel" role="dialog" aria-modal="true" aria-labelledby="practical-exam-title" hidden><h2 id="practical-exam-title">Egzamin praktyczny TRENERKI</h2><p id="practical-exam-summary"></p><p id="practical-exam-instruction" role="status" aria-live="polite"></p><div id="practical-exam-visual" hidden></div><div id="practical-exam-checks"></div><label id="practical-exam-category-label">Kategoria <select id="practical-exam-category"></select></label><p id="practical-exam-feedback" role="status"></p><button id="practical-exam-start">Rozpocznij egzamin</button><button id="practical-exam-ready" hidden>Gotowy do jazdy</button><button id="practical-exam-close">Wróć do jazdy</button><small>Wersja robocza egzaminu szkoleniowego. Nie jest egzaminem państwowym. Nie wydaje uprawnień do kierowania pojazdami.</small></section><aside id="practical-exam-hud" aria-label="Egzamin praktyczny" hidden><strong id="practical-exam-command"></strong><span id="practical-exam-clock"></span></aside><div class="map-surface"><canvas id="map" tabindex="0" aria-label="Perspektywiczna jazda 3D; przybliżaj i oddalaj dwoma palcami"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
 <button id="driving-minimap" type="button" aria-label="Minimapa na żywo. Otwórz mapę w swojej aktualnej pozycji" title="Otwórz mapę w swojej aktualnej pozycji" hidden><span id="minimap-caption">MAPA · ⤢</span><canvas id="minimap-canvas" aria-hidden="true" width="148" height="100"></canvas><span id="minimap-road">Twoja pozycja</span></button>
 <div id="gps-hud" class="gps-hud" aria-label="Nawigacja GPS" hidden><span id="gps-arrow" class="gps-arrow" aria-hidden="true"></span><div class="gps-text"><strong id="gps-instruction"></strong><small id="gps-distance"></small><span id="mission-step-hint" hidden></span><button id="mission-interact" hidden></button></div></div>
 <div id="mirrors" hidden><canvas id="mirror-left" aria-label="Lewe lusterko: lewy bok, lewy tył i sąsiedni pas"></canvas><canvas id="mirror-right" aria-label="Prawe lusterko: prawy bok, prawy tył i pobocze"></canvas></div>
@@ -379,6 +393,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  let steerTap=null,driveTap=null,gasReleased=null;const brakeTaps=new Map(),contacts=new Map(),fingerSources=new Map(),fingers=new Set();
  const driveZoomContacts=new Map(),driveZoomPointers=new Set();let drivePinchDistance=0,drivePinchChanged=false;
  let g=E.fresh(),running=false,ready=!embedded,restored=false,shared=false,sharing=false,zoom=1,last=0,carry=0,w=1,h=1,dpr=1,mode=matchMedia("(pointer:fine)").matches?"keyboard":"touch",saveAt=0,lastMessage="";
+ let practicalExamSession=null,practicalExamLoading=false,practicalExamMenu=false,practicalExamPanelKey="",practicalExamSpoken="";
+ const practicalExamBeta=typeof URLSearchParams==="function"&&new URLSearchParams(location.search||"").get("examBeta")==="1";
  let sunlight=E.daylight(),weather=E.weatherAt(),lightAt=0,oblique=true,cameraState=null,passedUntil=0,lastSignLoc=null,signAt=-Infinity,signAhead=[];
  let soundOn=preference("driving-sound",true),voiceOn=preference("driving-voice",true),speedTone=null,nextSpeedTone=-Infinity,audio=null,siren=null,sirenGain=null,renderFailed=false,cameraRetryAt=0;
  g.weather=weather;
@@ -472,6 +488,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   gpsReplan(E.locate(g.x,g.y,g.a));mapAt=-Infinity;return !!gpsRoute;
  }
  function gpsTick(loc){
+  if(g.practicalExamActive&&g.practicalExamPhase!=="yard")return;
   const pad=E.practicePadAt(g.x,g.y),wasLocal=practiceNav;
   if(!pad)practiceMuted=false;
   if(pad&&!practiceMuted&&(!gpsDestination||gpsDestination.site===E.practiceSite.id)){
@@ -668,7 +685,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   select.value=current==null?(gpsDestination&&[...names,...ringNames,...regionalNames].includes(gpsDestination.label)?"road:"+gpsDestination.label:""):String(current);
  }
  $("map-place").onchange=()=>{const value=$("map-place").value;if(value==="")return;const t=value.startsWith("road:")?E.gpsRoadTarget(value.slice(5),E.locate(g.x,g.y,g.a),g.index):E.gpsSiteTarget(Number(value),g.index);if(t){gpsSet(t);drawOverview();}else $("gps-feedback").textContent="Brak dostępnej trasy dla wybranego pojazdu.";};
- function setOverview(open){if(open&&(fuelOpen||garageMode||E.accidentActive(g)||E.policeHold(g)||g.done||!$("settings-panel").hidden||!$("theory-panel").hidden||!$("mission-panel").hidden))return;overviewOpen=open;if(open)$("mirrors").hidden=true;mirrorFrameAt=-Infinity;mapContacts.clear();mapSkipClick=0;$("overview").hidden=!open;$("map-toggle").setAttribute("aria-pressed",String(open));mapAt=-Infinity;if(open){pause();if(terrainAtlas&&!terrainAtlas.src)terrainAtlas.src="./assets/driving-regional-terrain-v4.webp";mapPlaces();drawOverview();}}
+ function setOverview(open){if(open&&practicalExamSession)return;if(open&&(fuelOpen||garageMode||E.accidentActive(g)||E.policeHold(g)||g.done||!$("settings-panel").hidden||!$("theory-panel").hidden||!$("mission-panel").hidden))return;overviewOpen=open;if(open)$("mirrors").hidden=true;mirrorFrameAt=-Infinity;mapContacts.clear();mapSkipClick=0;$("overview").hidden=!open;$("map-toggle").setAttribute("aria-pressed",String(open));mapAt=-Infinity;if(open){pause();if(terrainAtlas&&!terrainAtlas.src)terrainAtlas.src="./assets/driving-regional-terrain-v4.webp";mapPlaces();drawOverview();}}
  function drawOverview(){
   const rect=overviewCanvas.getBoundingClientRect(),W=Math.max(1,rect.width),H=Math.max(1,rect.height);if(W<2||H<2||!overviewCtx)return;
   const pixel=Math.min(1.5,devicePixelRatio||1),cw=Math.round(W*pixel),ch=Math.round(H*pixel);
@@ -1110,7 +1127,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  $("mission-close").onclick=()=>{if(!E.missionQuestion(g))$("mission-panel").hidden=true;};
  $("mission-start").onclick=()=>{if(E.startMission(g,Number($("mission-select").value))){$("mission-panel").hidden=true;missionNavRetry=-Infinity;gpsClear();missionNavigate();missionHud();save();}};
  for(const [i,id] of ["mission-a","mission-b","mission-c"].entries())$(id).onclick=()=>{if(!E.missionQuestion(g))return;E.answerMission(g,i);gpsClear();missionMenu();hud();save();};
- function save(){if(!ready)return;const {traffic,trafficRadius,event,weather:ignoredWeather,turnAssist,turnHeld,turnHeldNode,turnManualNode,bendAssist,learners,farmActive,terrainMarks,terrainAnchors,terrainWear,raceMotion,raceSlip,...state}=g;const recent=g.events.slice(-50),past=g.events.slice(0,Math.max(0,g.events.length-50)).reduce((a,e)=>a+(e.roadPenalty||0),0);
+ function save(){if(!ready||practicalExamSession)return;const {traffic,trafficRadius,event,weather:ignoredWeather,turnAssist,turnHeld,turnHeldNode,turnManualNode,bendAssist,learners,farmActive,terrainMarks,terrainAnchors,terrainWear,raceMotion,raceSlip,...state}=g;const recent=g.events.slice(-50),past=g.events.slice(0,Math.max(0,g.events.length-50)).reduce((a,e)=>a+(e.roadPenalty||0),0);
  const data={...state,pendingWrecks:E.pendingWrecks(g),nearTraffic:E.nearbyTrafficSave(g),schoolState:E.worldPopulationSave(g),farmState:E.farmSave(g),v:0,handbrake:false,braking:false,events:recent,gameLost:g.gameLost+past,traffic:[],event:null};
  const checkpoint={version:1,world:E.WORLD_VERSION,geometryRevision:E.ROAD_GEOMETRY_REVISION,bank:g.bank,roundPoints:g.gameWon?0:F.points(g),vehicle:g.index,shared,zoom,game:data};
  if(embedded)window.parent.postMessage({type:"trenerki-driving-save",mode:"journey",snapshot:checkpoint},location.origin);
@@ -1885,7 +1902,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  $("garage-toggle").onclick=()=>openGarage();$("garage-close").onclick=closeGarage;
  $("garage-category").onchange=()=>drawGarage();$("garage-tab").onclick=()=>{garageMode="garage";drawGarage();};$("dealer-tab").onclick=()=>{garageMode="shop";drawGarage();};
  function changeVehicle(){const index=Number($("vehicle").value);if(!E.switchVehicle(g,index)){syncCategory(g.index);status("Ten pojazd nie może wjechać na obecną drogę lub trwa obowiązkowe zadanie. Zmień kategorię w dostępnym miejscu.");return;}running=false;clearHeld();clearInterpolation();gpsClear();cameraState=null;syncCategory(g.index);if(!$("mission-panel").hidden)missionMenu();missionHud();signAt=-Infinity;status("Zmieniono pojazd. Jesteś w tym samym miejscu i świecie.");hud();save();}
- function begin(){if(fuelOpen||!ready||(g.roadQuiz?.kind==="start"||g.practiceExam)||g.done||E.accidentActive(g)||E.policeHold(g))return false;initSiren();if(audio?.state==="suspended")void audio.resume().catch(()=>{});if(!running){clearInterpolation();running=true;status("");lastSignLoc=E.locate(g.x,g.y,g.a);}return true;}
+ function begin(){if(practicalExamMenu||practicalExamSession&&!["yard","road"].includes(practicalExamSession.state.phase)||fuelOpen||!ready||(g.roadQuiz?.kind==="start"||g.practiceExam)||g.done||E.accidentActive(g)||E.policeHold(g))return false;initSiren();if(audio?.state==="suspended")void audio.resume().catch(()=>{});if(!running){clearInterpolation();running=true;status("");lastSignLoc=E.locate(g.x,g.y,g.a);}return true;}
  const signNames={"A-1":"Niebezpieczny zakręt w prawo","A-2":"Niebezpieczny zakręt w lewo","A-3":"Niebezpieczne zakręty — pierwszy w prawo","A-4":"Niebezpieczne zakręty — pierwszy w lewo","A-16":"Przejście dla pieszych przed Tobą","A-29":"Sygnalizacja świetlna przed Tobą","D-25":"Poczta","D-26c":"Toaleta publiczna","D-27":"Bufet lub kawiarnia","D-28":"Restauracja","D-29":"Hotel (motel)","E-15a":"Numer drogi krajowej","E-15c":"Numer autostrady","E-15d":"Numer drogi ekspresowej","A-5":"Skrzyżowanie równorzędne","A-6a":"Droga podporządkowana po obu stronach","A-7":"Ustąp pierwszeństwa","A-8":"Rondo przed Tobą","A-11":"Nierówna droga","A-11a":"Próg zwalniający","A-14":"Roboty na drodze","A-17":"Dzieci","A-18a":"Zwierzęta gospodarskie","A-18b":"Dzikie zwierzęta","A-21":"Tramwaj","B-1":"Zakaz ruchu","B-2":"Zakaz wjazdu","B-5":"Zakaz wjazdu ciężarówek","B-15":"Ograniczenie szerokości","B-16":"Ograniczenie wysokości","B-18":"Ograniczenie masy","B-20":"STOP","B-33":"Ograniczenie prędkości","B-34":"Koniec ograniczenia prędkości","C-12":"Ruch okrężny","C-13":"Droga dla rowerów","C-13a":"Koniec drogi dla rowerów","D-1":"Droga z pierwszeństwem","D-2":"Koniec drogi z pierwszeństwem","D-3":"Droga jednokierunkowa","D-4a":"Droga bez przejazdu","D-6":"Przejście dla pieszych","D-7":"Droga ekspresowa","D-8":"Koniec drogi ekspresowej","D-9":"Autostrada","D-10":"Koniec autostrady","D-15":"Przystanek autobusowy","D-17":"Przystanek tramwajowy","D-18":"Parking","D-23":"Stacja paliwowa","D-42":"Obszar zabudowany","D-43":"Koniec obszaru zabudowanego","E-17a":"Miejscowość","E-18a":"Koniec miejscowości","E-2a":"Drogowskaz","E-19a":"Obwodnica","E-5":"Kierunek do centrum","S-1":"Sygnalizacja świetlna"};
  function signText(s){if(s.code==="E-2a"||s.code==="E-19a"||s.code==="E-5"){const rows=Array.isArray(s.value)?s.value:[s.value],arrows={left:"←",right:"→",straight:"↑"};return s.code+" · "+rows.map(r=>arrows[r.turn]+" "+r.label+(r.ref?" ["+r.ref+"]":"")+(r.km?" "+r.km+" km":"")).join(" / ");}const value=["B-15","B-16","B-18","B-33","E-17a","E-18a","E-15a","E-15c","E-15d"].includes(s.code)&&s.value!=null?" "+s.value+({"B-15":" m","B-16":" m","B-18":" t","B-33":" km/h"}[s.code]||""):"";return s.code+" · "+(signNames[s.code]||"Znak drogowy")+value;}
  function hidePassedSign(){
@@ -4233,7 +4250,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
  }
  const keymap={ArrowUp:"gas",KeyW:"gas",ArrowDown:"reverse",KeyS:"reverse",ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",KeyB:"brake",Space:"handbrake",KeyH:"handbrake",KeyZ:"sl",KeyX:"sr"};
- function drivingInputBlocked(){return fuelOpen||renderFailed||!!garageMode||!ready||(g.roadQuiz?.kind==="start"||g.practiceExam)||g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"||overviewOpen||!$("mission-panel").hidden||!$("settings-panel").hidden||!$("theory-panel").hidden;}
+ function drivingInputBlocked(){return practicalExamMenu||!!practicalExamSession&&!(["yard","road"].includes(practicalExamSession.state.phase))||fuelOpen||renderFailed||!!garageMode||!ready||(g.roadQuiz?.kind==="start"||g.practiceExam)||g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"||overviewOpen||!$("mission-panel").hidden||!$("settings-panel").hidden||!$("theory-panel").hidden;}
  function input(k,id,m){if(drivingInputBlocked())return false;mode=m;g.mode=m;
   if(k==="sl"||k==="sr"){E.signal(g,k==="sl"?-1:1);return true;}
   // Gas starts/resumes the journey. Other held controls are independent and may be pressed first.
@@ -4472,6 +4489,97 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  return;
  }if(e.data.type==="trenerki-driving-restore")restore(e.data.snapshot);if(e.data.type==="trenerki-driving-save-now"){pause();save();}});const hello=()=>window.parent.postMessage({type:"trenerki-driving-ready",mode:"journey"},location.origin);hello();const interval=setInterval(()=>{if(ready)clearInterval(interval);else hello();},1000);}
  else{try{restore(JSON.parse(localStorage.getItem("trenerki-world-3")||localStorage.getItem("trenerki-world-2")||"null"));}catch{restore(null);}}
+
+ // Preview-only exam, loaded on demand; normal driving does not download the 120-route bank.
+ function practicalLoad(src,key){
+  if(globalThis[key])return Promise.resolve(globalThis[key]);
+  return new Promise((resolve,reject)=>{const script=document.createElement("script");script.src=src;script.onload=()=>globalThis[key]?resolve(globalThis[key]):reject(Error("Brak modułu "+key));script.onerror=()=>reject(Error("Nie udało się pobrać "+src));document.head.append(script);});
+ }
+ function practicalSpeak(text){
+  if(!text||text===practicalExamSpoken)return;practicalExamSpoken=text;
+  const synth=window.speechSynthesis,U=window.SpeechSynthesisUtterance;
+  if(!soundOn||!synth||!U||document.hidden)return;
+  try{const voices=synth.getVoices(),polish=voices.find(isPolishVoice);if(voices.length&&!polish)return;const u=new U(text);u.lang="pl-PL";if(polish)u.voice=polish;synth.cancel();synth.speak(u);}catch{}
+ }
+ const practicalFormat=ms=>{const s=Math.max(0,Math.floor(ms/1000));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");};
+ function practicalExamOpen(){
+  if(!practicalExamBeta||!ready||garageMode||fuelOpen||overviewOpen||E.accidentActive(g)||E.policeHold(g)||g.done||g.mission?.phase==="quiz"||!$("settings-panel").hidden||!$("mission-panel").hidden||!$("theory-panel").hidden)return;
+  if(practicalExamSession){if(window.confirm("Przerwać egzamin i wrócić do zapisanej jazdy?"))practicalExamClose();return;}
+  pause();practicalExamMenu=true;practicalExamPanelKey="";const select=$("practical-exam-category");select.replaceChildren();
+  for(const cat of E.practicePads.map(p=>p.cat)){const o=document.createElement("option");o.value=cat;o.textContent="Kat. "+cat;select.append(o);}
+  select.value=E.vehicle(g.index).cat;$("practical-exam-feedback").textContent="";practicalExamRender();
+ }
+ async function practicalExamStart(){
+  if(!practicalExamMenu||practicalExamLoading||practicalExamSession)return;practicalExamLoading=true;$("practical-exam-start").disabled=true;$("practical-exam-feedback").textContent="Wczytywanie stałych tras...";
+  try{
+   const [X,B,V]=await Promise.all([practicalLoad("./driving-practical-exam.js?v=1","DrivingPracticalExam"),practicalLoad("./driving-practical-routes.js?v=1","DrivingPracticalRoutes"),practicalLoad("./driving-practical-visuals.js?v=1","DrivingPracticalVisuals")]);
+   if(!practicalExamMenu)return;X.validateBank(E,B);const cat=$("practical-exam-category").value;
+   const s=X.create(E,B,cat,nowMs()),route=B.routes.find(r=>r.id===s.routeId),pad=E.practicePadFor(s.vehicleIndex),r=E.roads[pad.road];
+   pause();const original={game:g,zoom,startQuizDue};practicalExamSession={state:s,route,X,V,original,eventCount:0};practicalExamMenu=false;practicalExamPanelKey="";practicalExamSpoken="";
+   // Exam state is isolated from the original account checkpoint. No game
+   // points, owned vehicles, missions or original journey are overwritten.
+   g=E.fresh(s.vehicleIndex,false,"city",0);Object.assign(g,E.lane(r,1,9,0),{a:E.direct(r,1).a,worldT:Date.now()/1000,weather,turnHelp:false,practicalExamActive:true,practicalExamPhase:s.phase,practicalYardTasks:s.yardTasks,practiceExamInside:true});
+   startQuizDue=false;roadQuizResult=null;gpsClear();cameraState=null;clearInterpolation();syncCategory(g.index);resetFeedback();$("road-quiz").hidden=true;practicalExamRender();
+  }catch(error){$("practical-exam-feedback").textContent="Egzamin niedostępny: "+String(error.message||error);}
+  finally{practicalExamLoading=false;$("practical-exam-start").disabled=false;}
+ }
+ function practicalExamClose(){
+  if(practicalExamSession){const old=practicalExamSession.original;running=false;clearHeld();g=old.game;zoom=old.zoom;startQuizDue=old.startQuizDue;practicalExamSession=null;gpsClear();cameraState=null;clearInterpolation();syncCategory(g.index);resetFeedback();$("end").hidden=true;window.speechSynthesis?.cancel();}
+  practicalExamMenu=false;practicalExamPanelKey="";practicalExamSpoken="";$("practical-exam-panel").hidden=true;$("practical-exam-hud").hidden=true;
+  for(const id of ["restart","category","vehicle","missions-toggle","map-toggle","garage-toggle","settings-toggle","tank","repair"])$(id).disabled=false;
+  $("practical-exam-toggle").textContent="EGZAMIN";setControls(false);hud();save();focusDriving();
+ }
+ function practicalExamObserve(){
+  const a=practicalExamSession;if(!a)return;const {state:s,X,route}=a;
+  if(s.phase==="technical")X.technicalClock(s,nowMs());
+  if(["yard","road"].includes(s.phase)){
+   if(g.done||E.accidentActive(g)||E.policeHold(g))X.fault(s,"critical","Zdarzenie wymagające przerwania jazdy egzaminacyjnej.",true);
+   for(;a.eventCount<g.events.length;a.eventCount++){const ev=g.events[a.eventCount];if(ev?.roadPenalty)X.fault(s,ev.msg,ev.msg);}
+   if(s.phase==="yard"){
+    E.practiceGuide(g);
+    if(X.yardProgress(s,g,E)){g.practicalExamPhase="road";g.practicalYardTasks=null;gpsClear();practicalExamSpoken="";practicalSpeak("Plac ukończony. Wyjedź z placu i rozpocznij jazdę w ruchu drogowym.");}
+   }else if(s.phase==="road"){X.roadProgress(s,route,E.drivableLocation(g),E,nowMs(),!document.hidden);}
+  }
+  g.practicalExamPhase=s.phase;
+  if(["failed","review"].includes(s.phase)){running=false;g.v=0;clearHeld();$("end").hidden=true;}
+ }
+ function practicalExamRender(){
+  const a=practicalExamSession,s=a?.state,X=a?.X,route=a?.route;
+  const modal=practicalExamMenu||!!s&&["technical","readiness","failed","review"].includes(s.phase);
+  $("practical-exam-panel").hidden=!modal;$("practical-exam-hud").hidden=!s||modal;
+  if(!practicalExamMenu&&!s)return;
+  $("practical-exam-toggle").textContent=s?"ZAKOŃCZ":"EGZAMIN";
+  for(const id of ["restart","category","vehicle","missions-toggle","map-toggle","garage-toggle","settings-toggle","tank","repair"])$(id).disabled=true;
+  if(modal)setControls(true);else setControls(false);
+  $("practical-exam-category-label").hidden=!!s;$("practical-exam-start").hidden=!!s;$("practical-exam-ready").hidden=s?.phase!=="readiness";
+  const visual=$("practical-exam-visual"),checks=$("practical-exam-checks");
+  if(!s){$("practical-exam-title").textContent="Egzamin praktyczny TRENERKI";$("practical-exam-summary").textContent="120 stałych tras · 16 kategorii";$("practical-exam-instruction").textContent="Wybierz kategorię. Egzamin rozpoczyna się na odpowiednim placu manewrowym.";visual.hidden=true;checks.replaceChildren();return;}
+  const q=X.currentQuestion(s),key=s.phase+":"+s.question;
+  if(modal){
+   $("practical-exam-title").textContent="Egzamin · kat. "+s.category;
+   $("practical-exam-summary").textContent=route.id+" · "+(route.meters/1000).toFixed(1)+" km · jazda min. "+route.minRoadSeconds/60+" min";
+   $("practical-exam-instruction").textContent=s.phase==="technical"?q.prompt:s.phase==="readiness"?"Przygotuj pojazd do jazdy.":s.result;
+   if(s.phase==="technical")$("practical-exam-summary").textContent+=" · pozostało "+practicalFormat(X.QUESTION_LIMIT-(nowMs()-s.technicalStarted));
+   if(key!==practicalExamPanelKey){
+    practicalExamPanelKey=key;visual.hidden=!q;visual.replaceChildren();checks.replaceChildren();$("practical-exam-feedback").textContent="";
+    if(q){visual.innerHTML=a.V.scene(q.scene,s.category);const svg=visual.querySelector("svg");svg.onclick=event=>{const r=svg.getBoundingClientRect(),answer=X.technicalTap(s,(event.clientX-r.left)/r.width,(event.clientY-r.top)/r.height,nowMs());g.practicalExamPhase=s.phase;practicalExamRender();$("practical-exam-feedback").textContent=answer.ok?"Poprawnie.":s.phase==="failed"?"Egzamin przerwany.":"Niepoprawnie. Spróbuj ponownie.";};}
+    if(s.phase==="readiness")for(const [i,txt] of X.readinessItems(s.category).entries()){const label=document.createElement("label"),input=document.createElement("input");input.type="checkbox";input.value=String(i);label.append(input,document.createTextNode(txt));checks.append(label);}
+    if(s.phase==="review")$("practical-exam-feedback").textContent="Wynik roboczy. Wydanie wirtualnego prawa jazdy jest zablokowane do czasu pełnego odbioru.";
+    practicalSpeak($("practical-exam-instruction").textContent);
+   }
+  }else{
+   const text=s.phase==="yard"?(E.practiceGuide(g)?.label||"Wykonaj zadania na placu."):X.instruction(s,route,E);
+   $("practical-exam-command").textContent=text;$("practical-exam-clock").textContent=s.phase==="yard"?s.yardDone.length+"/"+s.yardTasks.length+" zadań · plac":practicalFormat(s.roadMs)+" / "+practicalFormat(route.minRoadSeconds*1000)+" · "+Math.floor(100*s.meters/route.meters)+"% trasy";
+   practicalSpeak(text);
+  }
+ }
+ if(practicalExamBeta){
+  $("practical-exam-toggle").hidden=false;$("practical-exam-toggle").onclick=practicalExamOpen;
+  $("practical-exam-start").onclick=practicalExamStart;$("practical-exam-close").onclick=practicalExamClose;
+  $("practical-exam-ready").onclick=()=>{const a=practicalExamSession;if(!a)return;const selected=Array.from($("practical-exam-checks").querySelectorAll("input:checked"),e=>Number(e.value));if(a.X.confirmReadiness(a.state,selected)){g.practicalExamPhase="yard";g.practice=null;gpsSet(E.gpsSiteTarget(E.practiceSite.id,g.index));practicalExamRender();focusDriving();}else $("practical-exam-feedback").textContent="Ukończ przygotowanie pojazdu."};
+  document.addEventListener("visibilitychange",()=>{if(practicalExamSession)practicalExamSession.state.lastClock=null;});
+ }
+
  function parkedMissionTick(dt){
   const stage=E.missionStage(g);
   if(!stage||!["park","wait"].includes(stage.action)||drivingInputBlocked())return;
@@ -4527,11 +4635,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     // one physics step sampled the finger before it was released.
     // A new/opposite held direction always takes over immediately.
     if((tap.native?opposite:axisHeld)||--tap.remaining<=0)steerTap=null;
-   }if(i===steps-1)sampleBeforeStep();E.step(g,keys,.025);if(dealerEntry())break;if(E.roadQuizTick(g,.025)){roadQuizHud();save();}rememberSigns();carry=Math.max(0,carry-.025);if(g.done||g.practiceExam||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"){running=false;clearInterpolation();clearHeld();save();break;}}
+   }if(i===steps-1)sampleBeforeStep();E.step(g,keys,.025);if(practicalExamSession){practicalExamObserve();if(!["yard","road"].includes(practicalExamSession.state.phase)){running=false;clearHeld();break;}}if(!practicalExamSession&&dealerEntry())break;if(E.roadQuizTick(g,.025)){roadQuizHud();save();}rememberSigns();carry=Math.max(0,carry-.025);if(g.done||g.practiceExam||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"){running=false;clearInterpolation();clearHeld();save();break;}}
    renderBlend=g.done?1:Math.min(1,Math.max(0,carry/.025));
    if(t-saveAt>10000){saveAt=t;save();}
   }else if(last){carry+=elapsed;const steps=Math.min(6,Math.floor((carry+1e-9)/.05));if(steps){steerTap=null;brakeTaps.clear();}for(let i=0;i<steps;i++){if(i===steps-1)sampleBeforeStep();const recovering=E.accidentActive(g);E.advanceWorld(g,.05,!departure);parkedMissionTick(.05);if(recovering&&!E.accidentActive(g)){clearInterpolation();status("3/3 odpowiedzi — naciśnij gaz, aby kontynuować.");save();}if(ready&&!garageMode&&!overviewOpen&&$("settings-panel").hidden&&$("mission-panel").hidden&&E.roadQuizTick(g,.05)){roadQuizHud();save();}carry=Math.max(0,carry-.05);}renderBlend=Math.min(1,Math.max(0,carry/.05));}
-  if(!running&&!garageMode&&ready)dealerEntry();
+  if(!practicalExamSession&&!running&&!garageMode&&ready)dealerEntry();
   if(departure&&aidElapsed>0&&g.accident?.phase==="departure"){
    E.tickAccident(g,aidElapsed);
    if(!E.accidentActive(g)){running=false;clearHeld();clearInterpolation();status("3/3 odpowiedzi — naciśnij gaz, aby kontynuować.");hud();save();}
@@ -4540,7 +4648,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(carry>1){carry=0;pause();status("Urządzenie nie nadąża — jazda wstrzymana. Naciśnij gaz, aby wznowić.");}
   if(!overviewOpen&&t-fpsAt>=1000){fpsAt=t;const el=$("fps");el.textContent=Math.round(1000/Math.max(1,frameMs))+" FPS";el.title=quality===0?"Grafika: płynność":quality===1?"Grafika: automatyczna":"Grafika: wysoka";}
   last=t;
-  try{if(t-hudAt>=100||g.done){hud();hudAt=t;}else{const kmh=Math.round(Math.abs(g.v)*3.6),speed=$("speed");if(String(speed.textContent)!==String(kmh))speed.textContent=kmh;}
+  if(practicalExamSession){practicalExamObserve();}
+  try{if(t-hudAt>=100||g.done){hud();if(practicalExamSession||practicalExamMenu)practicalExamRender();hudAt=t;}else{const kmh=Math.round(Math.abs(g.v)*3.6),speed=$("speed");if(String(speed.textContent)!==String(kmh))speed.textContent=kmh;}
    if(overviewOpen){if(t-mapAt>=200){drawOverview();mapAt=t;}}else if(t>=cameraRetryAt){
     if(w<2||h<2)resize();draw(elapsed||1/60);$("map-state").hidden=true;canvas.dataset.render="ok";
     if(renderFailed){renderFailed=false;cameraRetryAt=0;status("Przywrócono kamerę 3D. Naciśnij gaz, aby wznowić.");}

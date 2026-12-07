@@ -769,10 +769,11 @@ function worldEngine(options={}){
  function practicePadAt(x,y){return practicePads.find(p=>x>=p.x&&x<=p.x+p.w&&y>=p.y&&y<=p.y+p.h)||null;}
  function practicePadFor(index){return practicePads.find(p=>p.cat===vehicle(index).cat)||null;}
  function practiceGuide(g){
+  if(g.practicalExamActive&&g.practicalExamPhase!=="yard")return null;
   const pad=practicePadAt(g.x,g.y);if(!pad){g.practice=null;return null;}
   const v=vehicle(g.index);if(pad.cat!==v.cat){g.practice=null;return {pad,wrong:true,label:"Kat. "+pad.cat+" — przejedź na plac "+v.cat,points:[],target:{x:pad.cx,y:pad.y}};}
-  const tasks=pad.exercises.filter(x=>!x.types||x.types.includes(v.type));if(!tasks.length)return null;
-  const dist=p=>Math.hypot(g.x-p.x,g.y-p.y),now=Number.isFinite(g.t)?g.t:0,nearest=tasks.slice().sort((a,b)=>dist(a.start)-dist(b.start))[0];
+  const tasks=pad.exercises.filter(x=>(!x.types||x.types.includes(v.type))&&(!g.practicalExamActive||g.practicalYardTasks?.includes(x.id)));if(!tasks.length)return null;
+  const dist=p=>Math.hypot(g.x-p.x,g.y-p.y),now=Number.isFinite(g.t)?g.t:0,nearest=g.practicalExamActive?tasks[0]:tasks.slice().sort((a,b)=>dist(a.start)-dist(b.start))[0];
   let s=g.practice;
   if(!s||s.pad!==pad.id||s.vehicle!==g.index||!tasks.some(x=>x.id===s.id)){s=g.practice={pad:pad.id,vehicle:g.index,id:nearest.id,phase:"start",cursor:0,completed:[],previous:null};}
   s.completed=Array.isArray(s.completed)?s.completed.filter(id=>tasks.some(q=>q.id===id)):[];
@@ -3744,6 +3745,7 @@ function worldEngine(options={}){
   if(q?.kind==="start"&&Number.isInteger(q.id)&&q.id>=preparationOffset&&roadQuizBank[q.id]&&Array.isArray(q.order)&&q.order.length===3&&[0,1,2].every(i=>q.order.includes(i)))g.roadQuiz={kind:"start",id:q.id,order:q.order.slice()};
  }
  function offerRoadQuiz(g,kind,random=Math.random){
+  if(g.practicalExamActive)return false;
   if(g.fuelQuiz||g.roadQuiz||g.practiceExam||g.done||accidentActive(g)||policeHold(g)||g.mission?.phase==="quiz")return false;
   const available=kind==="red"?Array.from({length:preparationOffset},(_,i)=>i):preparationPool(g);let seen=g.roadQuizSeen??=[],pool=available.filter(i=>!seen.includes(i));
   if(!pool.length){const last=seen.filter(i=>available.includes(i)).at(-1);g.roadQuizSeen=seen=seen.filter(i=>!available.includes(i)||i===last);pool=available.filter(i=>!seen.includes(i));}
@@ -3764,7 +3766,7 @@ function worldEngine(options={}){
   return {key:n.id+":"+l.r.id+":"+l.dir,red:light(n,g.worldT,l.r)==="red",stopped:Math.abs(g.v)<.12};
  }
  function roadQuizTick(g,dt,random=Math.random){
-  if(g.fuelQuiz)return false;
+  if(g.practicalExamActive||g.fuelQuiz)return false;
   if(practiceExamTick(g,random))return true;
   if(g.practiceExam)return false;
   const at=redQuizApproach(g);
