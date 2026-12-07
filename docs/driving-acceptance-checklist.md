@@ -27,3 +27,5 @@ Nie zaliczać po samym commicie: wymagane testy przeglądarkowe, pomiar klatek i
 
 Priorytet P0: płynna jazda i publiczne wdrożenie. Nie dodawać ciężkich modeli do stabilizacji. Nie uznawać jakości GTA za osiągniętą.
 Izolowany test kandydata: {"layoutRepairs":32,"buildings":5358,"homeAccesses":5116,"roads":23634,"details":4211,"parkedLightCases":6,"softwareCacheCases":5}
+
+Aktualizacja 07.12.2026: CI 47922477331 wykrył zjazd z jezdni w skręcie na podjazd 2660 (wąska ulica regionalna 5,6 m). Poszerzono istniejący kielich wjazdu z 7,6 do 8,8 m dla ulic regionalnych poniżej 6 m, z zachowaniem wspólnej geometrii wizualnej i fizycznej. 64/64 skręty po zmianie; wszystkie krawędzie podjazdów bez kolizji z budynkami i wodą. Produkcja i pełne CI nadal do potwierdzenia.

@@ -1923,7 +1923,7 @@ function worldEngine(options={}){
  function homeAccessWidth(access,seg,u){
   if(seg!==access.segments[0])return access.width;
   const start=Math.min(seg.len*.5,roads[access.road].width/2),end=Math.min(seg.len,start+6),t=clamp((u-start)/Math.max(.1,end-start),0,1);
-  const road=roads[access.road],mouth=road.width<6&&road.feature.settlement?8.8:7.6;
+  const road=roads[access.road],mouth=road.width<6&&(road.feature.settlement||road.feature.regional==="street")?8.8:7.6;
   return mouth+(access.width-mouth)*t;
  }
  function homeAccessMesh(access,seg,pad=0){
