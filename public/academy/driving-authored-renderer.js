@@ -3,7 +3,7 @@
 (function(root){"use strict";
 const Mesh=root.DrivingAuthoredMesh;if(!Mesh)return;
 const status={state:"idle",draws:{main:0,garage:0,mirror:0},fallbacks:0,error:null};
-let gl,canvas,program,uniform={},buffers=new Map(),lost=false;
+let gl,canvas,program,uniform={},buffers=new Map(),occupants=new Map(),lost=false;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rgb=h=>{const n=parseInt(h.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];};
 const vert=`#version 300 es
 precision highp float;
@@ -32,8 +32,8 @@ precision highp float;
 in vec3 vNormal;
 in vec3 vPosition;
 flat in int vMaterial;
-uniform vec3 uColor[14];
-uniform float uGloss[14];
+uniform vec3 uColor[17];
+uniform float uGloss[17];
 uniform vec3 uView;
 uniform vec3 uLight;
 uniform float uAmbient;
@@ -84,7 +84,7 @@ function setup(){
   gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true,depth:true,preserveDrawingBuffer:true});
   if(!gl)throw Error("WebGL2 unavailable");
   canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;status.state="lost";});
-  canvas.addEventListener("webglcontextrestored",()=>{gl=null;lost=false;buffers.clear();status.state="idle";});
+  canvas.addEventListener("webglcontextrestored",()=>{gl=null;lost=false;buffers.clear();occupants.clear();status.state="idle";});
   const shader=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
   program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
@@ -100,6 +100,35 @@ function get(id,lod){
  for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,1,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,28,offset);}return {vao,buffer,count:vertices.length/7,center:part.center,wheel:part.wheel,glass};};
  const parts=model.parts.flatMap(part=>{if(!model.transparentGlass||part.wheel)return [upload(part,part.vertices,false)];const opaque=[],glass=[];for(let i=0;i<part.vertices.length;i+=21){const dst=part.vertices[i+6]===4?glass:opaque;for(let j=0;j<21;j++)dst.push(part.vertices[i+j]);}return [upload(part,new Float32Array(opaque),false),...(glass.length?[upload(part,new Float32Array(glass),true)]:[])];}).sort((a,b)=>Number(a.glass)-Number(b.glass));gl.bindVertexArray(null);const entry={model,parts};buffers.set(key,entry);return entry;
 }
+
+ // Cabin occupants are opaque depth-tested geometry, rendered before the
+ // transparent glazing. A stable driver palette is shared across camera views.
+ function occupantHash(id){let h=2166136261;for(const c of String(id))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;}
+ function occupantPart(S,passenger){
+  const key=S.id+":"+Number(passenger);if(occupants.has(key))return occupants.get(key);
+  const vertices=[],sub=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>v*k),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
+  function tri(a,b,c,m){const n=norm(cross(sub(b,a),sub(c,a)));for(const v of [a,b,c])vertices.push(...v,...n,m);}
+  function quad(a,b,c,d,m){tri(a,b,c,m);tri(a,c,d,m);}
+  function oval(o,r,m){const N=8,K=6,pt=(i,j)=>{const a=i*Math.PI*2/N,b=-Math.PI/2+j*Math.PI/K;return [o[0]+r[0]*Math.cos(a)*Math.cos(b),o[1]+r[1]*Math.sin(a)*Math.cos(b),o[2]+r[2]*Math.sin(b)];};for(let j=0;j<K;j++)for(let i=0;i<N;i++)quad(pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),m);}
+  function tube(a,b,r1,r2,m){const d=norm(sub(b,a)),u=norm(cross(d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0])),v=cross(d,u),N=8,pt=(p,r,i)=>add(p,add(mul(u,r*Math.cos(i*Math.PI*2/N)),mul(v,r*Math.sin(i*Math.PI*2/N))));for(let i=0;i<N;i++)quad(pt(a,r1,i),pt(a,r1,i+1),pt(b,r2,i+1),pt(b,r2,i),m);}
+  const small=S.id==="126p",x=small?-.09:-.05,y=small?.30:.37,headZ=S.height-.18,shoulderZ=headZ-.20,hipZ=small?.57:.61;
+  function person(side,drive){
+   const c=side*y,hip=[x,c,hipZ],shoulder=[x+.01,c,shoulderZ],head=[x+.025,c,headZ];
+   oval(hip,[.105,.16,.105],13);oval([(hip[0]+shoulder[0])/2,c,(hipZ+shoulderZ)/2],[.12,.18,(shoulderZ-hipZ)*.62],16);
+   tube(shoulder,head,.051,.05,14);oval(head,[.092,.086,.115],14);oval([head[0]-.02,c,head[2]+.060],[.090,.088,.060],15);
+   oval([head[0]+.086,c,head[2]-.004],[.019,.018,.022],14);
+   for(const sign of [-1,1]){
+    const sh=[shoulder[0],c+sign*.14,shoulderZ],el=[x+.18,c+sign*.15,shoulderZ-.14],hand=drive?[small?.30:.38,c+sign*.12,small?.96:shoulderZ-.05]:[x+.20,c+sign*.10,hipZ+.08];
+    tube(sh,el,.055,.043,16);tube(el,hand,.043,.031,16);oval(hand,[.04,.035,.037],14);
+    const knee=[x+.28,c+sign*.095,hipZ-.02],foot=[x+.35,c+sign*.095,.28];tube([x,c+sign*.08,hipZ],knee,.077,.055,13);tube(knee,foot,.055,.037,13);
+   }
+  }
+  person(-1,true);if(passenger)person(1,false);
+  const buffer=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
+  for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,1,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,28,offset);}
+  gl.bindVertexArray(null);const part={vao,buffer,count:vertices.length/7,center:[0,0,0],wheel:null,glass:false};occupants.set(key,part);return part;
+ }
+
 // Exact projective mapping sampled from the simulator camera in world units.
 // Orthographic garage and reflected mirror use the same model, with depth testing.
 function projection(env,x,y,a,L,W,H,actor){
@@ -137,8 +166,9 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
   gl.viewport(0,0,width,height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
   const {model,parts}=get(m.id,Math.max(q.w,q.h)>100&&!env.mirror?"high":"low"),S=model.spec;
-  const colors=Mesh.materials.flatMap(([key,hex])=>rgb(key==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex));
-  gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],colors);gl.uniform1fv(uniform["uGloss[0]"],Mesh.materials.map(v=>v[2]));
+  const id=actor?.id??(player?"player":m.id),person=occupantHash(id),skin=["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4],hair=["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4],coat=["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5];
+  const colors=Mesh.materials.flatMap(([key,hex])=>rgb(key==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex)).concat(...[skin,hair,coat].map(rgb));
+  gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],colors);gl.uniform1fv(uniform["uGloss[0]"],Mesh.materials.map(v=>v[2]).concat([.12,.06,.08]));
   const eye=env.camera.eye||{},vx=(eye.x??(x-12*Math.cos(env.yaw||0)))-x,vy=(eye.y??(y-12*Math.sin(env.yaw||0)))-y,ca=Math.cos(a),sa=Math.sin(a);
   gl.uniform3fv(uniform.uView,[vx*ca+vy*sa,-vx*sa+vy*ca,eye.z||6]);
   gl.uniform3fv(uniform.uLight,[.7,-.5,.9]);gl.uniform1f(uniform.uAmbient,clamp(env.ambient??1,.1,1));
@@ -146,7 +176,9 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   const steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),limits=Mesh.steeringFor(S);
   const roll=player?(env.g?.dist||0)/S.tireRadius:(env.visualT||0)*(actor?.v||0)/S.tireRadius;
   gl.uniform1f(uniform.uGlassAlpha,model.transparentGlass?.53:1);
-  for(const part of parts){
+  const occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
+  const drawParts=model.transparentGlass&&occupied?[...parts.filter(p=>!p.glass),occupantPart(S,person%3!==0),...parts.filter(p=>p.glass)]:parts;
+  for(const part of drawParts){
    if(part.glass){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);}
    const delta=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?limits.innerAngle:limits.outerAngle):0;
    gl.uniform3fv(uniform.uCenter,part.center);gl.uniform2fv(uniform.uAngles,[delta,part.wheel?-roll:0]);gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.count);
