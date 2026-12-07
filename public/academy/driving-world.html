@@ -384,7 +384,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  g.weather=weather;
  const terrainCache=new Map(),shadeCache=new Map();
  const mobileDisplay=matchMedia("(pointer:coarse)").matches;
- let beforeStep=null,renderBlend=1,hudAt=-Infinity,quality=mobileDisplay?0:1,slowFrames=0,fastFrames=0,frameMs=16.7,workMs=0,fpsAt=-Infinity;
+ let beforeStep=null,renderBlend=1,hudAt=-Infinity,quality=0,slowFrames=0,fastFrames=0,frameMs=16.7,workMs=0,fpsAt=-Infinity;
  const furnitureCache=new Map();
  function visibleFurniture(camera,sight){
   const wanted=Math.min(450,sight+30);
@@ -4446,7 +4446,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  canvas.addEventListener("wheel",e=>{if(e.ctrlKey||e.metaKey||drivingInputBlocked()||!e.deltaY)return;e.preventDefault();const t=nowMs();if(t-wheelAt<110)return;wheelAt=t;zoomDrivingBy(e.deltaY<0?1:-1);},{passive:false});
  $("map-fuel").onclick=gpsFuel;$("map-practice").onclick=()=>{const target=E.gpsSiteTarget(E.practiceSite.id,g.index);if(target){gpsSet(target);$("map-place").value=String(E.practiceSite.id);mapCenter={x:E.practiceSite.x+E.practiceSite.w/2,y:E.practiceSite.y+E.practiceSite.h/2};mapZoom=3.5;drawOverview();}};$("map-cancel").onclick=()=>{gpsClear();drawOverview();};$("map-go").onclick=()=>{if(gpsRoute||practiceNav)setOverview(false);};
  miniMap.onclick=()=>{if(!ready||miniMap.disabled||overviewOpen)return;mapCenter=null;overviewLocalScale=true;setOverview(true);};
- $("map-toggle").onclick=()=>setOverview(!overviewOpen);$("map-close").onclick=()=>{setOverview(false);focusDriving();};$("map-minus").onclick=()=>{mapZoom=Math.max(0,mapZoom-.5);mapAt=-Infinity;drawOverview();};$("map-plus").onclick=()=>{mapZoom=Math.min(maxMapZoom,mapZoom+.5);mapAt=-Infinity;drawOverview();};$("map-local").onclick=()=>{mapCenter=null;overviewLocalScale=true;mapAt=-Infinity;drawOverview();};
+ $("map-toggle").onclick=()=>setOverview(!overviewOpen);$("map-close").onclick=()=>{setOverview(false);focusDriving();};$("map-minus").onclick=()=>{mapZoom=Math.max(0,mapZoom-.5);mapAt=-Infinity;drawOverview();};$("map-plus").onclick=()=>{mapZoom=Math.min(maxMapZoom,mapZoom+.5);mapAt=-Infinity;drawOverview();};$("map-local").onclick=()=>{mapCenter=null;overviewLocalScale=false;mapZoom=maxMapZoom;mapAt=-Infinity;drawOverview();};
 
  updateAudioOptions();window.speechSynthesis?.addEventListener?.("voiceschanged",updateAudioOptions);
  $("sound").onclick=()=>{soundOn=!soundOn;rememberPreference("driving-sound",soundOn);if(soundOn)initSiren();else silence();updateAudioOptions();};
