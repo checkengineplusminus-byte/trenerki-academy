@@ -177,7 +177,7 @@ console.log("PASS: station snapping, legal directed connected GPS route, next-tu
  const origin=E.fresh(B),loc=E.locate(origin.x,origin.y,origin.a);
  for(const town of E.towns){
   const sites=E.urbanSites.filter(s=>s.town===town.id&&!s.home);
-  assert.equal(sites.length,8);assert.ok(kinds.every(k=>sites.some(s=>s.kind===k)));
+  assert.equal(sites.length,8);assert.ok(kinds.every(k=>sites.some(s=>s.kind===(k==="church"&&[9,10].includes(town.id)?"community":k))));
   const streets=E.roads.filter(r=>r.feature.urbanConnector&&r.name.endsWith(" · "+town.name));
   assert.ok(streets.length>=8&&streets.every(r=>r.oneway&&!r.feature.parking&&E.gpsAllowed(r,1,B)&&!E.gpsAllowed(r,-1,B)));
   assert.ok(E.signs.some(s=>streets.includes(s.r)&&s.code==="D-3"));assert.ok(E.signs.some(s=>streets.includes(s.r)&&s.code==="B-2"));
@@ -3287,3 +3287,36 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  assert.equal(cross.length,1);assert.equal(cross[0].points.length,4);assert.ok(cross[0].points.every(p=>p.every(Number.isFinite)));
  assert.equal(cases,192);console.log("PASS: 192 mobile citizen projection and depth-buffer cases, near/far face ordering and near-plane clipping.");
 }
+
+
+ // Persistent world registry: exact requested landmarks, stable IDs, complete
+ // numbered building addresses, and real scheduled vehicle identities.
+ {
+  const world=E.worldRegistry(),ids=new Set(world.map(o=>o.object_id));
+  assert.equal(ids.size,world.length);
+  assert.ok(world.every(o=>Number.isFinite(o.x)&&Number.isFinite(o.y)&&o.x>=0&&o.x<=100000&&o.y>=0&&o.y<=100000));
+  const byKind=k=>world.filter(o=>o.kind===k);
+  assert.equal(byKind("church").length,10);
+  assert.equal(byKind("cemetery").length,10);
+  assert.equal(E.cemeteries.length,10);
+  assert.equal(E.urbanSites.filter(s=>s.kind==="community").length,2);
+  assert.equal(byKind("road").length,E.roads.length);
+  assert.equal(byKind("parked_vehicle").length,E.parkedCars.length);
+  assert.equal(byKind("learner_vehicle").length,E.learnerCatalog.length);
+  assert.equal(byKind("farm_vehicle").length,E.farmSites.length);
+  assert.equal(byKind("bus_vehicle").length,E.busRoutes.length);
+  assert.equal(byKind("tram_vehicle").length,E.tramLines.length*2);
+  assert.equal(byKind("school_bus").length,E.schoolLines.length);
+  assert.equal(byKind("garbage_vehicle").length,E.housingRoutes.length);
+  assert.equal(byKind("freight_vehicle").length,50);
+  assert.equal(byKind("forest").length,E.forests.length);
+  assert.equal(byKind("lake").length,E.lakes.length);
+  assert.equal(byKind("bridge").length,E.bridgeSpans.length);
+  const buildings=byKind("building");
+  assert.ok(buildings.every(o=>o.street&&o.house_number&&Number.isInteger(o.road_id)&&E.roads[o.road_id]?.name===o.street));
+  assert.equal(new Set(buildings.map(o=>o.house_number)).size,buildings.length);
+  for(const c of E.cemeteries){const site=E.urbanSites.find(s=>s.cemeteryId===c.id);assert.ok(site);assert.ok(E.gpsSiteTarget(site.id,B));}
+  assert.ok(html.includes("for(const cemetery of E.cemeteries)"));
+  assert.equal(JSON.stringify(E.worldRegistry()),JSON.stringify(world));
+  console.log("PASS: "+world.length+" versioned world objects, exact parish/cemetery counts, all building addresses and registered fleets.");
+ }
