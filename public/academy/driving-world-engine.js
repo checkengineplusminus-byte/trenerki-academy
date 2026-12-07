@@ -7473,7 +7473,7 @@ function worldEngine(options={}){
  function extensionNode(x,y){const n={id:nodes.length,x,y,edges:[],type:null};nodes.push(n);keys.set(Math.round(x*1000)+":"+Math.round(y*1000),n);return n;}
  function extensionRoad(A,B,name,id,priority=false){
   const r={id:roads.length,name,width:priority?8:6.6,urban:true,station:false,oneway:false,motorway:false,expressway:false,ramp:false,
-   feature:{expansion:id,urbanConnector:true,width:priority?8:6.6,limit:30},tag:{highway:"residential",training_zone:"urban",maxspeed:"30",surface:"asphalt"}};
+   feature:{expansion:id,width:priority?8:6.6,limit:30},tag:{highway:"residential",training_zone:"urban",maxspeed:"30",surface:"asphalt"}};
   regeometry(r,A,B,{key:"extension-"+id+"-"+name,ref:null,kind:"local",start:0,end:Math.hypot(B.x-A.x,B.y-A.y)});
   r.markingRange={start:0,end:r.len};r.stopMarks=[6,6];roads.push(r);A.edges.push(r);B.edges.push(r);
   indexItem(roadCells,r,boundsKeys(Math.min(A.x,B.x)-20,Math.min(A.y,B.y)-20,Math.max(A.x,B.x)+20,Math.max(A.y,B.y)+20,CELL));
