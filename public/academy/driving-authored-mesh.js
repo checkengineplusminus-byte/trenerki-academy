@@ -597,7 +597,8 @@ function buildZuk(detail="high"){
  for(let j=0;j<n;j++){const a=j*2*Math.PI/n,b=(j+1)*2*Math.PI/n;B.quad(p(a,-.013),p(a,.013),p(b,.013),p(b,-.013),M.seal,[-1,0,.30]);}
  for(const a of [0,Math.PI,Math.PI*1.5])B.strip(hub,p(a,-.013),.027,M.seal,[-1,0,.30]);
  B.box(1.28,1.50,-.415,-.345,1.45,1.52,M.underbody);
- const parts=[B.finish(),...classicWheels(S,detail)];
+ const body=B.finish();for(let i=0;i<body.vertices.length;i+=7)body.vertices[i+1]=clamp(body.vertices[i+1],-W,W);
+ const parts=[body,...classicWheels(S,detail)];
  return {id:S.id,spec:S,parts,triangles:parts.reduce((n,p)=>n+p.triangles,0),materials,transparentGlass:true};
 }
 const plateGlyphs={
