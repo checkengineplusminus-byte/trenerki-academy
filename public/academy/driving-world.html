@@ -4538,7 +4538,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(s.phase==="yard"){
     E.practiceGuide(g);
     if(X.yardProgress(s,g,E)){g.practicalExamPhase="road";g.practicalYardTasks=null;gpsClear();practicalExamSpoken="";practicalSpeak("Plac ukończony. Wyjedź z placu i rozpocznij jazdę w ruchu drogowym.");}
-   }else if(s.phase==="road"){X.roadProgress(s,route,E.drivableLocation(g),E,nowMs(),!document.hidden);}
+   }else if(s.phase==="road"){X.roadProgress(s,route,E.drivableLocation(g),E,nowMs(),!document.hidden,g.v);}
   }
   g.practicalExamPhase=s.phase;
   if(["failed","review"].includes(s.phase)){running=false;g.v=0;clearHeld();$("end").hidden=true;}
@@ -4577,7 +4577,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   $("practical-exam-toggle").hidden=false;$("practical-exam-toggle").onclick=practicalExamOpen;
   $("practical-exam-start").onclick=practicalExamStart;$("practical-exam-close").onclick=practicalExamClose;
   $("practical-exam-ready").onclick=()=>{const a=practicalExamSession;if(!a)return;const selected=Array.from($("practical-exam-checks").querySelectorAll("input:checked"),e=>Number(e.value));if(a.X.confirmReadiness(a.state,selected)){g.practicalExamPhase="yard";g.practice=null;gpsSet(E.gpsSiteTarget(E.practiceSite.id,g.index));practicalExamRender();focusDriving();}else $("practical-exam-feedback").textContent="Ukończ przygotowanie pojazdu."};
-  document.addEventListener("visibilitychange",()=>{if(practicalExamSession)practicalExamSession.state.lastClock=null;});
+  document.addEventListener("visibilitychange",()=>{if(practicalExamSession){practicalExamSession.state.lastClock=null;practicalExamSession.state.clockEligible=false;}});
  }
 
  function parkedMissionTick(dt){

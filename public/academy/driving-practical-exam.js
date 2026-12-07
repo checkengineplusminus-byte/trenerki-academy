@@ -92,15 +92,16 @@ function fault(s,key,detail,critical=false){
  if(critical||s.faults.filter(f=>f.key===label&&f.phase===s.phase).length>=2)return fail(s,detail||key);
  return true;
 }
-function activeClock(s,now,visible=true){
- if(s.phase!=="road"||!Number.isFinite(now)){s.lastClock=null;return;}
- if(s.lastClock!==null&&now>=s.lastClock&&visible&&s.roadStarted)s.roadMs+=now-s.lastClock;
- s.lastClock=visible?now:null;
+function activeClock(s,now,visible=true,publicRoad=false){
+ if(s.phase!=="road"||!Number.isFinite(now)){s.lastClock=null;s.clockEligible=false;return;}
+ const eligible=visible&&publicRoad&&s.roadStarted;
+ if(s.lastClock!==null&&now>=s.lastClock&&eligible&&s.clockEligible)s.roadMs+=now-s.lastClock;
+ s.lastClock=visible?now:null;s.clockEligible=eligible;
 }
-function roadProgress(s,route,loc,E,now,visible=true){
+function roadProgress(s,route,loc,E,now,visible=true,speed=0){
  if(s.phase!=="road"||!route||route.id!==s.routeId)return false;
  if(!visible){activeClock(s,now,false);return false;}
- activeClock(s,now,true);
+ activeClock(s,now,true,!!loc?.r&&!loc.r.feature.parking&&!loc.r.feature.siteAisle);
  if(!loc||!loc.r||!Number.isFinite(loc.u))return false;
  const legs=route.legs,cur=legs[s.cursor];if(!cur)return false;
  const [id,dir,start,end]=cur,at=loc.dir===1?loc.u:loc.r.len-loc.u;
@@ -115,12 +116,13 @@ function roadProgress(s,route,loc,E,now,visible=true){
  }else if(s.cursor+1<legs.length){
   const next=legs[s.cursor+1];
   if(loc.r.id===next[0]&&loc.dir===next[1]&&s.at>=end-4&&at<=next[2]+5&&at>=next[2]-4){
-   s.meters+=Math.max(0,end-s.at);s.cursor++;s.at=next[2];return roadProgress(s,route,loc,E,now,true);
+   s.meters+=Math.max(0,end-s.at);s.cursor++;s.at=next[2];return roadProgress(s,route,loc,E,now,true,speed);
   }
   return false;
  }else return false;
- if(s.cursor===legs.length-1&&s.at>=end-1&&s.roadMs>=route.minRoadSeconds*1000){
-  s.phase="review";s.result="Trasa i wymagany czas ukończone. Wynik wymaga pełnej walidacji kryteriów egzaminacyjnych.";return true;
+ if(s.cursor===legs.length-1&&s.at>=end-.25&&s.meters>=route.meters-1&&Math.abs(speed)<.2){
+  s.timeMet=s.roadMs>=route.minRoadSeconds*1000;s.phase="review";
+  s.result=s.timeMet?"Trasa i wymagany czas ukończone. Wynik wymaga pełnej walidacji kryteriów egzaminacyjnych.":"Trasa ukończona przed wymaganym czasem. Próba wymaga dodatkowego przejazdu i nie może zostać zaliczona. Nie odczekuj czasu na placu.";return true;
  }
  return false;
 }

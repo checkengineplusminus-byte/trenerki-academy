@@ -16,8 +16,8 @@ for(const [cat,min] of Object.entries(exam.MINUTES)){
   now+=100;exam.roadProgress(s,route,{r,dir,u:dir===1?end:r.len-end},E,now);
  }
  assert.equal(s.cursor,route.legs.length-1);assert.ok(s.meters>=route.meters-1);
- if(s.phase==='road'){const [id,dir,start,end]=route.legs.at(-1),r=E.roads[id];exam.roadProgress(s,route,{r,dir,u:dir===1?end:r.len-end},E,now+route.minRoadSeconds*1000);}
- assert.equal(s.phase,'review');assert.equal(exam.credential(s),null,'a draft cannot issue credentials');
+ if(s.phase==='road'){const [id,dir,start,end]=route.legs.at(-1),r=E.roads[id];exam.roadProgress(s,route,{r,dir,u:dir===1?end:r.len-end},E,now+100,true,0);}
+ assert.equal(s.phase,'review');assert.equal(s.timeMet,false,'fast sampled journey cannot qualify by waiting at the yard');assert.equal(exam.credential(s),null,'a draft cannot issue credentials');
  const wrong=exam.create(E,routes,cat,1000);exam.technicalTap(wrong,0,0,1500);exam.technicalTap(wrong,0,0,1600);assert.equal(wrong.phase,'failed');
  const expired=exam.create(E,routes,cat,1000);exam.technicalClock(expired,301000);assert.equal(expired.phase,'failed');
  const critical=exam.create(E,routes,cat,1000);critical.phase='road';exam.fault(critical,'collision','Kolizja',true);assert.equal(critical.phase,'failed');
