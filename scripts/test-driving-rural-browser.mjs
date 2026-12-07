@@ -4,7 +4,16 @@ const base=process.argv[2]||'http://127.0.0.1:8787',browser=await chromium.launc
 try{
  for(const scene of ['farm','tanker','learner']){
   const context=await browser.newContext({viewport:{width:1440,height:900},timezoneId:'Europe/Oslo'}),page=await context.newPage(),errors=[];
-  await page.addInitScript(()=>{window.__farmLabels=0;const original=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(text,...args){if(text==='KOMBAJN'||text==='CIĄGNIK')window.__farmLabels++;return original.call(this,text,...args);};});
+  // The realistic models no longer have floating labels. Verify actual
+  // visible mesh polygons painted by the existing renderer instead.
+  await page.addInitScript(()=>{window.__farmFaces=0;});
+  await page.route('**/academy/driving-world.html?account=1',async route=>{
+   const response=await route.fetch(),source=await response.text();
+   const needle="if(projected.length>=3&&projected.every(q=>q&&q.every(Number.isFinite)))polygon(projected,f.colour);";
+   assert.equal(source.split(needle).length,2,'exact production geometry hook');
+   const instrumented=source.replace(needle,'if(projected.length>=3&&projected.every(q=>q&&q.every(Number.isFinite))){polygon(projected,f.colour);if(actor?.kind==="farm"&&!env.mirror&&!String(f.colour).startsWith("rgba(")&&Math.max(...projected.map(q=>q[0]))>0&&Math.min(...projected.map(q=>q[0]))<camera.width&&Math.max(...projected.map(q=>q[1]))>0&&Math.min(...projected.map(q=>q[1]))<camera.height)window.__farmFaces++;}');
+   await route.fulfill({response,body:instrumented});
+  });
   page.on('pageerror' ,e=>errors.push(e.message));await page.clock.setFixedTime(new Date('2026-12-02T12:00:00+01:00'));
   await page.route('**/rural-test',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}iframe{width:100vw;height:100vh;border:0}</style></head><body><iframe src="/academy/driving-world.html?account=1"></iframe><script>const f=document.querySelector('iframe');window.snapshots=[];addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==f.contentWindow)return;if(e.data?.type==='trenerki-driving-save')snapshots.push(e.data.snapshot);if(e.data?.type!=='trenerki-driving-ready')return;const E=f.contentWindow.worldEngine(),g=E.fresh();const scene=${JSON.stringify(scene)};let r,d=0,dir=1;if(scene==='learner'){const n=E.learnerCatalog.find(n=>E.vehicle(n.trainingIndex).cat==='C+E');r=E.roads[n.road];d=n.d-55;dir=n.dir;}else{const s=E.farmSites[0];r=E.roads[s.road];d=s.d-35;}const index=scene==='tanker'?E.R.vehicles.findIndex(v=>v.model==='tanker'):E.defaultVehicle;Object.assign(g,E.lane(r,dir,d),{a:E.direct(r,dir).a,index,dist:12345,fuel:31});f.contentWindow.postMessage({type:'trenerki-driving-restore',mode:'journey',snapshot:{version:1,world:E.WORLD_VERSION,geometryRevision:E.ROAD_GEOMETRY_REVISION,vehicle:index,bank:50,zoom:2,game:g}},location.origin);});</script></body></html>`}));
   try{
@@ -12,7 +21,8 @@ try{
    await page.screenshot({path:'/tmp/trenerki-rural-'+scene+'.png'});assert.deepEqual(errors,[]);
    if(scene==='tanker')assert.ok((await f.locator('#vehicle-info').textContent()).includes('33 / 1203'));
    if(scene==='farm'){
-    assert.ok(await f.locator('#map').evaluate(()=>window.__farmLabels>0),'working farm machine is actually rendered during daytime');
+    await f.locator('#map[data-render="ok"]').waitFor({state:'visible'});
+    assert.ok(await f.locator('#map').evaluate(()=>window.__farmFaces>=10),'at least ten actual visible polygons of a working farm machine are painted during daytime');
     const before=await page.evaluate(()=>snapshots.at(-1));await f.locator('#category').selectOption('T');
     await page.waitForFunction(()=>snapshots.at(-1)?.vehicle===16);const after=await page.evaluate(()=>snapshots.at(-1));
     assert.equal(after.game.x,before.game.x);assert.equal(after.game.y,before.game.y);assert.equal(after.game.dist,12345);assert.equal(after.game.fuel,31);assert.equal(after.bank,before.bank);assert.equal(after.game.schoolState.length,160);assert.ok(after.game.worldT>=before.game.worldT);
