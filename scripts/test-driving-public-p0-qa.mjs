@@ -58,17 +58,26 @@ try{
  }
  if(profiler){
   const {profile}=await profiler.send('Profiler.stop');
-  const nodes=new Map(profile.nodes.map(n=>[n.id,n])),parents=new Map(),self=new Map(),inclusive=new Map();
+  const nodes=new Map(profile.nodes.map(n=>[n.id,n])),parents=new Map(),self=new Map(),inclusive=new Map(),imageStacks=new Map();
   for(const n of profile.nodes)for(const child of n.children||[])parents.set(child,n.id);
   const add=(map,key,weight)=>map.set(key,(map.get(key)||0)+weight);
-  const key=id=>{const f=nodes.get(id)?.callFrame;return f?(f.functionName||'(anonymous)')+' @ '+(f.url||'(native)')+':'+(f.lineNumber+1):'(unknown)';};
+  const key=id=>{const f=nodes.get(id)?.callFrame;return f?(f.functionName||'(anonymous)')+' @ '+(f.url||'(native)')+':'+(f.lineNumber+1)+':'+(f.columnNumber+1):'(unknown)';};
   let sampled=0;
   for(let i=0;i<(profile.samples||[]).length;i++){
    const id=profile.samples[i],weight=profile.timeDeltas?.[i]||2000;sampled+=weight;add(self,key(id),weight);
    const seen=new Set();for(let n=id;n!==undefined;n=parents.get(n)){const k=key(n);if(!seen.has(k)){seen.add(k);add(inclusive,k,weight);}}
+   // Attribute sampled native Canvas copies to their nearest distinct JS callers.
+   // Column offsets distinguish functions on the same minified production line.
+   const fn=nodes.get(id)?.callFrame?.functionName;
+   if(fn==='drawImage'){
+    const callers=[];for(let n=parents.get(id);n!==undefined&&callers.length<5;n=parents.get(n)){const f=nodes.get(n)?.callFrame;if(f?.url)callers.push(key(n));}
+    add(imageStacks,callers.join(' <- ')||'(no JS caller sampled)',weight);
+   }
   }
   const rank=map=>[...map].sort((a,b)=>b[1]-a[1]).slice(0,30).map(([functionLocation,us])=>({functionLocation,ms:Math.round(us/1000),percent:Math.round(1000*us/Math.max(1,sampled))/10}));
   console.log('PUBLIC CPU PROFILE '+JSON.stringify({mode:mobile?'mobile-emulation':'desktop',sampledMs:Math.round(sampled/1000),samples:profile.samples?.length||0,self:rank(self),inclusive:rank(inclusive)}));
+  const imageTotal=[...imageStacks.values()].reduce((a,b)=>a+b,0);
+  console.log('PUBLIC DRAWIMAGE CALLERS '+JSON.stringify({mode:mobile?'mobile-emulation':'desktop',sampledMs:Math.round(sampled/1000),drawImageMs:Math.round(imageTotal/1000),callers:[...imageStacks].sort((a,b)=>b[1]-a[1]).slice(0,20).map(([stack,us])=>({stack,ms:Math.round(us/1000),percentOfDrawImage:Math.round(1000*us/Math.max(1,imageTotal))/10,percentOfProfile:Math.round(1000*us/Math.max(1,sampled))/10}))}));
   await profiler.send('Profiler.disable');await profiler.detach();
  }
  const after=await pose();
