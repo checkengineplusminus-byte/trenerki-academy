@@ -3,6 +3,7 @@ import {chromium} from 'playwright';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
 const origin='https://trenerki.com';
 const sourceDir=process.env.DRIVE_SOURCE_DIR;
 assert.ok(sourceDir,'DRIVE_SOURCE_DIR must identify the verified production source checkout');
@@ -15,11 +16,32 @@ assert.equal(res.status,200);
 const manifest=await res.json();
 assert.equal(manifest.sourceHash,expected);
 assert.match(manifest.path,/^\/academy\/driving-world\.[a-f0-9]{12}\.html$/);
-const mobile=process.argv[2]==='mobile',profileMode=process.argv.includes('--profile');
+const mobile=process.argv[2]==='mobile',profileMode=process.argv.includes('--profile'),copyMode=process.argv.includes('--copies');
 const viewport=mobile?{width:390,height:760}:{width:1280,height:760};
 const browser=await chromium.launch({headless:true});
 try{
  const context=await browser.newContext({viewport,isMobile:mobile,hasTouch:mobile});
+ // Separate diagnostic run only: measure synchronous Canvas copy calls without
+ // modifying production assets, the existing baseline, or the CPU profile.
+ if(copyMode)await context.addInitScript(()=>{
+  const kinds=new WeakMap(),groups=new Map(),proto=HTMLCanvasElement.prototype;
+  const get=proto.getContext;
+  proto.getContext=function(type,...args){const result=get.call(this,type,...args);if(result)kinds.set(this,type);return result;};
+  const cp=CanvasRenderingContext2D.prototype,draw=cp.drawImage;
+  let active=false;
+  window.__copyQA={start(){groups.clear();active=true;},stop(){active=false;return Array.from(groups,([path,data])=>({path,...data}));}};
+  cp.drawImage=function(source,...args){
+   if(!active)return draw.call(this,source,...args);
+   const target=this.canvas,kind=kinds.get(source)||source?.constructor?.name||'unknown';
+   const dest=target.id||'offscreen-'+target.width+'x'+target.height,key=kind+' -> '+dest;
+   const sw=args.length===8?args[2]:source.width||source.videoWidth||0,sh=args.length===8?args[3]:source.height||source.videoHeight||0;
+   const dw=args.length===8?args[6]:args.length===4?args[2]:sw,dh=args.length===8?args[7]:args.length===4?args[3]:sh;
+   let row=groups.get(key);if(!row){row={calls:0,sourcePixels:0,targetPixels:0,syncMs:0,maxMs:0};groups.set(key,row);}
+   const begin=performance.now();const result=draw.call(this,source,...args),ms=performance.now()-begin;
+   row.calls++;row.sourcePixels+=Math.abs(sw*sh);row.targetPixels+=Math.abs(dw*dh);row.syncMs+=ms;row.maxMs=Math.max(row.maxMs,ms);
+   return result;
+  };
+ });
  const page=await context.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  // Only the synthetic account host is intercepted. All game resources and
@@ -38,6 +60,7 @@ try{
  const pose=()=>f.locator('#driving-minimap').evaluate(el=>({x:Number(el.dataset.x),y:Number(el.dataset.y)}));
  const before=await pose();assert.ok(Number.isFinite(before.x)&&Number.isFinite(before.y));
  await canvas.evaluate(c=>{
+  window.__copyQA?.start();
   const qa=window.__publicQA={frames:[],raf:[],speed:[],errors:0,start:performance.now(),stopped:false};
   const observer=new MutationObserver(records=>{for(const m of records)if(m.attributeName==='data-render'){if(c.dataset.render==='ok')qa.frames.push(performance.now());else qa.errors++;}});
   observer.observe(c,{attributes:true,attributeFilter:['data-render']});
@@ -80,6 +103,7 @@ try{
   console.log('PUBLIC DRAWIMAGE CALLERS '+JSON.stringify({mode:mobile?'mobile-emulation':'desktop',sampledMs:Math.round(sampled/1000),drawImageMs:Math.round(imageTotal/1000),callers:[...imageStacks].sort((a,b)=>b[1]-a[1]).slice(0,20).map(([stack,us])=>({stack,ms:Math.round(us/1000),percentOfDrawImage:Math.round(1000*us/Math.max(1,imageTotal))/10,percentOfProfile:Math.round(1000*us/Math.max(1,sampled))/10}))}));
   await profiler.send('Profiler.disable');await profiler.detach();
  }
+ const copyRows=copyMode?await canvas.evaluate(()=>window.__copyQA.stop()):null;
  const after=await pose();
  const stats=await canvas.evaluate(c=>{
   const q=window.__publicQA;q.stop();
@@ -89,8 +113,21 @@ try{
  });
  const displacement=Math.hypot(after.x-before.x,after.y-before.y);
  const report={mode:mobile?'mobile-emulation':'desktop',profileMode,viewport,manifest,displacementMetres:displacement,...stats,pageErrors:errors};
- console.log('PUBLIC DRIVE '+JSON.stringify(report));
- await page.screenshot({path:'/tmp/drive-public-'+(mobile?'mobile':'desktop')+(profileMode?'-profile':'')+'.png'});
+ console.log('PUBLIC DRIVE '+JSON.stringify({...report,copyMode}));
+ if(copyMode){
+  assert.ok(copyRows.length>0&&copyRows.some(r=>r.calls>0&&r.sourcePixels>0),'no Canvas transfer samples');
+  const totals=copyRows.reduce((out,r)=>({calls:out.calls+r.calls,sourcePixels:out.sourcePixels+r.sourcePixels,targetPixels:out.targetPixels+r.targetPixels,syncMs:out.syncMs+r.syncMs}),{calls:0,sourcePixels:0,targetPixels:0,syncMs:0});
+  console.log('PUBLIC CANVAS TRANSFERS '+JSON.stringify({mode:report.mode,seconds:stats.seconds,frames:stats.completedFrames,totals,paths:copyRows.sort((a,b)=>b.syncMs-a.syncMs)}));
+ }
+ await page.screenshot({path:'/tmp/drive-public-'+(mobile?'mobile':'desktop')+(copyMode?'-copies':profileMode?'-profile':'')+'.png'});
  assert.ok(displacement>2,'player must actually change position');assert.ok(stats.peakKmh>=6,'acceleration');assert.equal(stats.render,'ok');assert.equal(stats.renderRetries,0);assert.ok(stats.completedFrames>0,'no completed frames');assert.deepEqual(errors,[]);assert.ok(stats.mirrors.every(([w,h])=>w>1&&h>1));
  await context.close();
 }finally{await browser.close();}
+
+// Reuse the same acceptance scenario in a clean browser, separate from the
+// baseline and profiler. The existing CI command exercises this automatically.
+if(profileMode&&!copyMode){
+ const child=spawnSync(process.execPath,[process.argv[1],process.argv[2],'--copies'],{stdio:'inherit',env:process.env});
+ if(child.error)throw child.error;
+ assert.equal(child.status,0,'Canvas transfer diagnostic failed');
+}
