@@ -338,7 +338,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261207-closed-cabins-v5"></script><script src="./driving-authored-renderer.js?v=20261207-closed-cabins-v5"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-cpn-quiz-3d"></script>
+<script src="./driving-authored-mesh.js?v=20261207-closed-cabins-v5"></script><script src="./driving-authored-renderer.js?v=20261207-closed-cabins-v5"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-cpn-quiz-3d"></script><script src="./driving-world-gpu.js?v=20261208-solid-v1"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),displayCtx=canvas.getContext("2d"),frameCanvas=document.createElement("canvas"),ctx=frameCanvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -3142,6 +3142,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const look=mobile?32:44,radius=mobile?(quality===0?135:155):(quality===0?155:195);
   return {x:x+f*look,y:y+s*look,eye,width:w,height:h,project,viewDepth,near,scaleAt:(px,py)=>focal/Math.max(near,viewDepth(px,py)),radius,tilt:sin,depthCos:cos,depthSin:sin,horizon,groundPolygon,groundSegment,boundsVisible,boxWallOrder};
  }
+ let worldSolidPainter=null,worldSolidPainterAttempted=false;
  function draw(elapsed=1/60){
   const pose=mixPose(beforeStep,{x:g.x,y:g.y,a:g.a}),visualT=beforeStep?beforeStep.worldT+(g.worldT-beforeStep.worldT)*renderBlend:g.worldT;
   const responders=E.accidentVehicles(g);
@@ -3161,6 +3162,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const ambient=(.48+.52*sunlight.level)*(1-weather.cloud*.12-weather.mist*.08);
   function solid(x,y,ww,hh,height,color,bottom=0){
    polygon(camera.groundPolygon([[x-.25,y-.25],[x+ww+.25,y-.25],[x+ww+.8,y+hh+.8],[x-.25,y+hh+.25]]),"rgba(30,39,27,.18)");
+   // Opt-in until measured against production baseline; keep the same queue and fallback.
+   if(quality>=1&&new URLSearchParams(location.search).get("worldGpu")==="1"){
+    if(!worldSolidPainterAttempted){worldSolidPainterAttempted=true;try{worldSolidPainter=globalThis.DrivingWorldGPU?.createSolidPainter()||null;}catch(e){worldSolidPainter=null;}}
+    if(worldSolidPainter?.draw(ctx,camera,yaw,x,y,ww,hh,height,bottom,color,ambient)){canvas.dataset.worldGpu="solid";return;}
+   }
    const corners=[[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]];
    for(const i of camera.boxWallOrder(x,y,ww,hh)){const j=(i+1)%4;polygon(camera.groundPolygon([[...corners[i],bottom],[...corners[j],bottom],[...corners[j],height],[...corners[i],height]]),shade(color,ambient*(i%2?.69:.82)));}
    polygon(camera.groundPolygon(corners.map(p=>[...p,height])),shade(color,ambient*1.10));
