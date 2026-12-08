@@ -1279,7 +1279,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    // In the canvas fallback, the same window aperture contains shaded human
    // head, shoulder and arm profiles. Never draw a figure over solid bodywork.
    function windowPeople(pt,side,lo=0,hi=1,front=true,bias=.065){
-    if(!occupied||!oblique||sc<3||hi-lo<.16)return;
+    if(!occupied||!oblique||sc<3||hi-lo<.16||side===0&&!front)return; // No front-seat portraits painted on the rear glass.
     const eye=camera.eye||{x:x-Math.cos(yaw)*10,y:y-Math.sin(yaw)*10},du=(eye.x-x)*c+(eye.y-y)*s,dv=-(eye.x-x)*s+(eye.y-y)*c;
     if(side===0&&(front?du<0:du>0)||side!==0&&side*dv<0)return;
     const id=String(actor?.id??(player?"player":"traffic")),n=citizenHash(id),driver=citizenProfile({id,role:"adult"}),passenger=citizenProfile({id:id+"-passenger",role:"adult"}),span=hi-lo;
@@ -1315,9 +1315,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
       if(driving){oval(u-.09,.28,.035,.040,m.skin,.94,bias+.018);oval(u+.11,.28,.035,.040,m.skin,.94,bias+.018);}
      }
     }
-    if(side===0){if(front){silhouette(.28,driver,true);if(n%3!==0) silho(.72,passenger,false);}else{silhouette(.28,driver,true);if(n%3!==0)silho(.68,passenger,false);}}
-    else if(side<0)silhouette(.57,driver,true);else if(n%3!==0)silhouette(.57,passenger,false);else silhouette(.53,driver,true);
-    function silho(u,m,d){silhouette(u,m,d);}
+    if(side===0){silhouette(.28,driver,true);if(n%3!==0)silhouette(.72,passenger,false);}
+    else if(side<0)silhouette(.57,driver,true);else if(n%3!==0)silhouette(.57,passenger,false);
    }
    function addRider(cycle,seat,bar,pedal){
     if(!occupied||!oblique)return;
@@ -1352,7 +1351,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      face([pt(0,0),pt(1,0),pt(1,1),pt(0,1)],paint);
      face([pt(.04,.06),pt(.96,.06),pt(.96,.94),pt(.04,.94)].map(outer),shade("#25363e",ambient));
      face([pt(.07,.10),pt(.93,.10),pt(.93,.90),pt(.07,.90)].map(outer),glass);
-     const side=Math.abs(a[1]-b[1])<.01?Math.sign(a[1]):0,front=(a[0]+b[0])>0;
+     const side=Math.abs(a[1]-b[1])<.01?Math.sign(a[1]):0,cabMid=(Math.min(...base.map(q=>q[0]))+Math.max(...base.map(q=>q[0])))/2,front=side!==0||(a[0]+b[0])/2>cabMid;
      windowPeople((u,v)=>outer(pt(.12+.76*u,.12+.75*v)),side,0,1,front,.035);
      if(details){face([pt(.09,.78),pt(.91,.78),pt(.91,.89),pt(.09,.89)].map(outer),shade("#86a4af",ambient*.8));if(Math.abs(a[0]-b[0])>L*.25)stroke([pt(.53,.06),pt(.53,.94)].map(outer),dark,.06);}
     }

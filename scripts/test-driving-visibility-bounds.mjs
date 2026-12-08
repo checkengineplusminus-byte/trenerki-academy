@@ -38,3 +38,26 @@ for(const [kind,hx,hy,H] of [['person',.45,.45,1.8],['car',2.5,1.05,1.6],['build
 assert.ok(html.includes('if(!visiblePedestrian(p)||')&&html.includes('queueObject(p.x,p.y,()=>paintCitizen3D'),'pedestrians use bounded queue');
 assert.ok(html.includes('if(visibleVehicle(n,p)||')&&html.includes('if(!visibleBuilding(b))continue;if(oblique)queueObject'),'vehicles and buildings use bounded queue');
 console.log('PASS complete model frustum regression '+JSON.stringify(totals));
+
+ 
+// Generic/Canvas fallback: occupants must not be painted onto the rear window
+// or duplicated onto the passenger-side window if the passenger seat is empty.
+const windowCode=html.slice(html.indexOf('   function windowPeople('),html.indexOf('   function addRider('));
+const paintWindow=new Function('side','front','occupied','passengerHash',`
+ let faces=0;
+ const oblique=true,sc=12,camera={eye:{x:front?10:-10,y:side<0?-10:10}},x=0,y=0,c=1,s=0,yaw=0,
+ actor={id:'qa',steering:0},player=false,g={steering:0},ambient=1,
+ citizenHash=()=>passengerHash,citizenProfile=()=>({n:1,cloth:'#112233',skin:'#ccbbaa',hair:'#332211'}),
+ shade=col=>col,face=()=>{faces++;};
+ `+windowCode+`
+ windowPeople((u,v)=>[u,v,1],side,0,1,front);
+ return faces;
+ `);
+assert.equal(paintWindow(0,false,true,1),0,'no driver/passenger decal on rear glass');
+assert.equal(paintWindow(0,true,false,1),0,'no occupants in parked/empty car');
+assert.ok(paintWindow(0,true,true,0)>0,'driver stays visible through windshield');
+assert.ok(paintWindow(0,true,true,1)>paintWindow(0,true,true,0),'front passenger only when present');
+assert.ok(paintWindow(-1,true,true,0)>0,'driver stays visible on left');
+assert.equal(paintWindow(1,true,true,0),0,'empty right seat must not duplicate the driver');
+assert.ok(paintWindow(1,true,true,1)>0,'occupied right seat');
+console.log('PASS seven fallback cabin visibility cases');
