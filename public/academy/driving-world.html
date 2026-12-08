@@ -3143,7 +3143,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   return {x:x+f*look,y:y+s*look,eye,width:w,height:h,project,viewDepth,near,scaleAt:(px,py)=>focal/Math.max(near,viewDepth(px,py)),radius,tilt:sin,depthCos:cos,depthSin:sin,horizon,groundPolygon,groundSegment,boundsVisible,boxWallOrder};
  }
  // Cache immutable renderer selection outside the per-solid hot path.
- const worldGpuEnabled=new URLSearchParams(location.search).get("worldGpu")==="1";
+ // Camera geometry is also evaluated in Node without browser globals.
+ const worldGpuEnabled=typeof location!=="undefined"&&new URLSearchParams(location.search).get("worldGpu")==="1";
  let worldSolidPainter=null,worldSolidPainterAttempted=false;
  function draw(elapsed=1/60){
   const pose=mixPose(beforeStep,{x:g.x,y:g.y,a:g.a}),visualT=beforeStep?beforeStep.worldT+(g.worldT-beforeStep.worldT)*renderBlend:g.worldT;
