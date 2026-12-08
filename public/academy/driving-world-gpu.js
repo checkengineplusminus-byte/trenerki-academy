@@ -66,10 +66,10 @@
    gl.bindBuffer(gl.ARRAY_BUFFER,instances);gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,3,gl.FLOAT,false,12,0);gl.vertexAttribDivisor(3,1);gl.bindVertexArray(null);
    const m={vao,buf,instances,count:vertices.length/7};meshes.add(m);return m;
   }
-  function begin(camera,yaw,ambient=1){
+  function begin(camera,yaw,ambient=1,matrix=null){
    if(lost||gl.isContextLost())return false;
    gl.viewport(0,0,canvas.width,canvas.height);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
-   gl.uniformMatrix4fv(uniforms.viewProjection,false,cameraMatrix(camera,yaw));gl.uniform1f(uniforms.ambient,ambient);return true;
+   gl.uniformMatrix4fv(uniforms.viewProjection,false,matrix||cameraMatrix(camera,yaw));gl.uniform1f(uniforms.ambient,ambient);return true;
   }
   function draw(m,positions,eye,wall=[.68,.67,.62],roof=[.40,.29,.23]){
    if(lost||!positions.length)return 0;
@@ -82,5 +82,37 @@
   function dispose(){for(const m of meshes){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.buf);gl.deleteBuffer(m.instances);}meshes.clear();gl.deleteProgram(program);}
   return {mesh,begin,draw,dispose};
  }
- root.DrivingWorldGPU={cameraMatrix,prism,create};
+ // Rasterize a bounded mesh into the existing painter queue. This transitional
+ // adapter preserves the ordering of legacy actors and world objects.
+ function createSolidPainter(){
+  const canvas=document.createElement("canvas");canvas.width=1;canvas.height=1;
+  const renderer=create(canvas);if(!renderer)return null;
+  const cache=new Map();let disabled=false;
+  function draw(ctx,camera,yaw,x,y,w,h,top,bottom,color,ambient){
+   if(disabled||w<=0||h<=0||top<=bottom||!/^#[0-9a-f]{6}$/i.test(color))return false;
+   // Restrict the first integration to bounded, fully visible meshes. Near-plane
+   // intersections and tiny or giant objects retain the established fallback.
+   const pts=[];for(const a of [x,x+w])for(const b of [y,y+h])for(const z of [bottom,top]){
+    if(camera.viewDepth(a,b,z)<=camera.near+0.05)return false;
+    pts.push(camera.project(a,b,z));
+   }
+   const left=Math.floor(Math.min(...pts.map(p=>p[0])))-2,right=Math.ceil(Math.max(...pts.map(p=>p[0])))+2;
+   const upper=Math.floor(Math.min(...pts.map(p=>p[1])))-2,lower=Math.ceil(Math.max(...pts.map(p=>p[1])))+2;
+   const W=right-left,H=lower-upper;if(W<12||H<12||W>384||H>384||left<0||upper<0||right>camera.width||lower>camera.height)return false;
+   try{
+    const key=[w,h,top-bottom].join(":");let mesh=cache.get(key);
+    if(!mesh){if(cache.size>=96)return false;mesh=renderer.mesh(prism(w,h,top-bottom));cache.set(key,mesh);}
+    if(canvas.width!==W)canvas.width=W;if(canvas.height!==H)canvas.height=H;
+    const matrix=cameraMatrix(camera,yaw);
+    // Remap full-view clip coordinates into a small per-object framebuffer.
+    for(let j=0;j<4;j++){const k=j*4,d=matrix[k+3];matrix[k]=(matrix[k]*camera.width+(camera.width-2*left-W)*d)/W;matrix[k+1]=(matrix[k+1]*camera.height+(H+2*upper-camera.height)*d)/H;}
+    const n=parseInt(color.slice(1),16),rgb=[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];
+    if(!renderer.begin(camera,yaw,ambient,matrix)){disabled=true;return false;}
+    if(renderer.draw(mesh,[{x:x+w/2,y:y+h/2,z:bottom}],camera.eye,rgb,rgb)!==1)return false;
+    ctx.drawImage(canvas,left,upper,W,H);return true;
+   }catch(e){disabled=true;return false;}
+  }
+  return {draw};
+ }
+ root.DrivingWorldGPU={cameraMatrix,prism,create,createSolidPainter};
 })(globalThis);
