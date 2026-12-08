@@ -3104,16 +3104,21 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   };
   const projectLocal=p=>[w*.5+focal*p.right/Math.max(near,p.depth),h*.5-focal*p.up/Math.max(near,p.depth)];
   const project=(px,py,z=0)=>projectLocal(local(px,py,z));
-  const viewDepth=(px,py,z=0)=>local(px,py,z).depth;
+  const viewDepth=(px,py,z=0)=>((px-eye.x)*f+(py-eye.y)*s)*cos-(z-eye.z)*sin;
   function groundPolygon(points){
    if(points.length<3)return [];
-   const vertices=points.map(p=>local(p[0],p[1],p[2]||0)),out=[];
-   for(let i=0;i<vertices.length;i++){
-    const p=vertices[i],q=vertices[(i+1)%vertices.length],av=p.depth-near,bv=q.depth-near;
-    if(av>=0)out.push(p);
-    if((av>=0)!==(bv>=0)){const t=av/(av-bv);out.push({right:p.right+(q.right-p.right)*t,up:p.up+(q.up-p.up)*t,depth:near});}
+   // Stream the same near-plane clipping in original vertex order. Project
+   // each accepted vertex immediately instead of allocating two intermediate
+   // arrays for every road, facade, tree and other world polygon.
+   const first=local(points[0][0],points[0][1],points[0][2]||0),out=[];
+   let p=first;
+   for(let i=0;i<points.length;i++){
+    const next=points[i+1],q=i+1===points.length?first:local(next[0],next[1],next[2]||0),av=p.depth-near,bv=q.depth-near;
+    if(av>=0)out.push(projectLocal(p));
+    if((av>=0)!==(bv>=0)){const t=av/(av-bv);out.push(projectLocal({right:p.right+(q.right-p.right)*t,up:p.up+(q.up-p.up)*t,depth:near}));}
+    p=q;
    }
-   return out.map(projectLocal);
+   return out;
   }
   // Roof tiles, gutters and other raised edges must be clipped before projection,
   // just like their parent polygon. Clamping a hidden endpoint stretches the line.
