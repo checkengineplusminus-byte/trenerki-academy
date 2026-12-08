@@ -1,0 +1,39 @@
+name: Drive Academy — public P0 browser acceptance
+on:
+  push:
+    branches: [drive-live-qa-20261208]
+    paths:
+      - '.github/workflows/driving-public-p0-qa.yml'
+      - 'scripts/test-driving-public-p0-qa.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-drive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [desktop, mobile]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify immutable production release
+        run: RELEASE_CHECK_ATTEMPTS=1 node scripts/check-live-driving-release.mjs
+      - name: Install isolated Chromium
+        run: |
+          npm install --prefix /tmp/driving-qa --no-audit --no-fund playwright@1.56.1
+          ln -s /tmp/driving-qa/node_modules node_modules
+          node node_modules/playwright/cli.js install --with-deps chromium
+      - name: Drive actual public game and measure completed frames
+        run: node scripts/test-driving-public-p0-qa.mjs ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: drive-public-${{ matrix.mode }}
+          path: /tmp/drive-public-*.png
+          if-no-files-found: ignore
+          retention-days: 7
