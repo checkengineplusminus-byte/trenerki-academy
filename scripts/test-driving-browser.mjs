@@ -2,6 +2,33 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import worldEngine from '../public/academy/driving-world-engine.js';
 const base=process.argv[2]||'http://127.0.0.1:8787';
+// A driver must yield to a cyclist crossing the intended turn. Keep the
+// live-world collision regression independent of the native-control fixture.
+const turnFixtureTime='2026-12-08T19:01:04Z';
+function verifyTurnTraffic(E,check){
+ const r=E.roads.find(r=>r.name==='Droga Regionalna 1'&&r.urban&&r.len>80&&E.direct(r,1).to.edges.filter(e=>!e.oneway).length>=4);
+ function drive(sign,time,idle){
+  const g=E.fresh(),out=E.turnExit(r,1,sign);
+  Object.assign(g,E.lane(r,1,r.len-14),{a:r.a,worldT:time,weather:E.weatherAt(new Date(time*1000))});
+  for(let i=0;i<idle*20;i++)E.advanceWorld(g,.05);
+  let ticks=0;while(g.v*3.6<5.5&&!g.accident&&ticks++<120)E.step(g,{gas:true},.025);
+  let seen=false;const turn=sign===1?'right':'left';
+  for(let i=0;i<720&&!g.accident;i++){E.step(g,{gas:true,[turn]:true},.025);if(g.turnAssist)seen=true;if(seen&&!g.turnAssist)break;}
+  for(let i=0;i<17&&!g.accident;i++)E.step(g,{gas:true,[turn]:sign===1},.025);
+  return {g,out,side:E.projection(out.r,g.x,g.y).side*out.dir,seen};
+ }
+ const safe=Date.parse(turnFixtureTime)/1000;
+ let clear=0;
+ for(const sign of [1,-1])for(const idle of [0,1,2,3,4,6,8,12,16]){
+  const {g,out,side,seen}=drive(sign,safe,idle);
+  check(seen&&!g.accident&&!g.done&&g.dist>12&&side>0&&Math.abs(side-out.r.width*.25)<1.1&&Math.abs(E.ang(g.a-out.a))<.2,'clear native turn fixture '+JSON.stringify({sign,idle,side,dist:g.dist,victim:g.accident?.victim?.id}));
+  clear++;
+ }
+ const collisionTime=Date.parse('2026-12-08T21:46:53.500Z')/1000;
+ const {g}=drive(1,collisionTime,2);
+ check(g.accident?.phase==='quiz'&&g.accident.victim?.kind==='cyclist'&&g.accident.victim?.id.startsWith('cycle-trip-0-1-2-'),'same live crossing at conflicting traffic phase must still trigger first aid: '+JSON.stringify(g.accident));
+ return {clear,collision:g.accident.victim.id};
+}
 const browser=await chromium.launch({headless:true});
 try{
  for(const [width,height] of [[390,300],[390,700],[852,330],[1280,720]]){
@@ -167,11 +194,16 @@ try{
  // account checkpoint to verify lane position after the driver releases steering.
  {
   const E=worldEngine({population:false});
+  console.log('PASS full live turn traffic fixtures '+JSON.stringify(verifyTurnTraffic(worldEngine(),assert.ok)));
   const road=E.roads.find(r=>r.name==='Droga Regionalna 1'&&r.urban&&r.len>80&&E.direct(r,1).to.edges.filter(e=>!e.oneway).length>=4);
   for(const touch of [false,true]){
    const context=await browser.newContext({viewport:touch?{width:390,height:700}:{width:1150,height:740},hasTouch:touch,isMobile:touch});
    try{
     const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+    // Seed only the wall-clock origin of this control test. The game's live
+    // traffic, simulation clock, collision checks and native inputs still run.
+    // A separate full-population fixture above exercises the conflicting rider.
+    await page.addInitScript(value=>{const fixed=Date.parse(value);Date.now=()=>fixed;},turnFixtureTime);
     const g=E.fresh(),sign=touch?-1:1,out=E.turnExit(road,1,sign);
     Object.assign(g,E.lane(road,1,road.len-14),{a:road.a});
     const snap={version:1,world:E.WORLD_VERSION,geometryRevision:E.ROAD_GEOMETRY_REVISION,vehicle:g.index,bank:0,game:g};
@@ -194,7 +226,7 @@ try{
     await page.evaluate(()=>{window.lastSave=null;document.querySelector('iframe').contentWindow.postMessage({type:'trenerki-driving-save-now',mode:'journey'},location.origin);});
     await page.waitForFunction(()=>window.lastSave?.game);
     const end=await page.evaluate(()=>window.lastSave.game),p=E.projection(out.r,end.x,end.y),side=p.side*out.dir;
-    assert.ok(!end.accident&&!end.done&&end.dist>12&&side>0&&Math.abs(side-out.r.width*.25)<1.1&&Math.abs(E.ang(end.a-out.a))<.2,JSON.stringify({touch,side,a:end.a,dist:end.dist,accident:end.accident?.phase}));
+    assert.ok(!end.accident&&!end.done&&end.dist>12&&side>0&&Math.abs(side-out.r.width*.25)<1.1&&Math.abs(E.ang(end.a-out.a))<.2,JSON.stringify({touch,side,a:end.a,dist:end.dist,worldT:end.worldT,accident:end.accident?.phase,victim:end.accident?.victim?.id,wreck:end.accident?.wreck?.id}));
     assert.deepEqual(errors,[]);
     console.log('PASS native '+(touch?'touch tap left':'held PC right')+' through intersection, signed lane offset '+side.toFixed(2)+' m');
    }finally{await context.close();}
