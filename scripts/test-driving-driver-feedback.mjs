@@ -34,6 +34,18 @@ async function scenario(mobile){
   await page.goto(url);
   await page.locator('#road-quiz-1').click();
   assert.match(await page.locator('#road-quiz-result').innerText(),/Błędna odpowiedź · −1 pkt. Poprawna odpowiedź: .+/);
+  await page.locator('#driving-minimap').waitFor({state:'visible'});
+  const layout=await page.locator('.stage').evaluate(stage=>{
+   const rect=s=>stage.querySelector(s).getBoundingClientRect(),m=rect('#driving-minimap'),a=rect('#road-quiz-result'),speed=rect('#speed'),distance=rect('#distance'),world=rect('#map'),rail=rect('#left-hud'),feedback=rect('#hud-feedback'),st=stage.getBoundingClientRect();
+   return {left:m.left-st.left, mapBottom:st.bottom-m.bottom, mapWidth:m.width, alertWidth:a.width, belowMap:a.top>=m.bottom-.5, sameColumn:Math.abs(a.left-m.left)<=2, speedTop:speed.top-st.top, distanceInside:distance.top>=m.top&&distance.bottom<=m.bottom+.5, railBottom:st.bottom-rail.bottom, feedbackHeight:feedback.height, mapHeight:m.height, fullRoad:Math.abs(world.width-st.width)<=2&&Math.abs(world.height-st.height)<=2};
+  });
+  assert.ok(layout.left>=0&&layout.left<=12&&layout.railBottom>=0&&layout.railBottom<=12&&layout.mapBottom<layout.mapHeight+105,JSON.stringify(layout));
+  assert.ok(layout.belowMap&&layout.sameColumn&&layout.alertWidth<=layout.mapWidth+1&&layout.feedbackHeight<=layout.mapHeight+1,JSON.stringify(layout));
+  assert.ok(layout.speedTop<48&&layout.distanceInside&&layout.fullRoad,JSON.stringify(layout));
+  const expand=page.locator('#road-quiz-more');
+  await expand.click();assert.equal(await expand.getAttribute('aria-expanded'),'true');
+  assert.match(await page.locator('#road-quiz-result').innerText(),/Poprawna odpowiedź:/);
+  await expand.click();assert.equal(await expand.getAttribute('aria-expanded'),'false');
   if(mobile){
    const gas=await page.locator('[data-key="gas"]').boundingBox(),touch=await ctx.newCDPSession(page);
    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:gas.x+gas.width/2,y:gas.y+gas.height/2}]});
