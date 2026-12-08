@@ -2836,6 +2836,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // left mirror only. The actual roads, curbs and actors are drawn above it.
  let mirrorFrameAt=-Infinity,mirrorFrameKey="";
  const leftMirrorGround=document.createElement("canvas"),leftMirrorGroundCache=new Map();
+ let leftMirrorGroundKey="";
  leftMirrorGround.width=40;leftMirrorGround.height=20;
  // Shared physical cemetery geometry for the forward view and both mirrors.
  const cemeteryGeometryCache=new Map();
@@ -2892,7 +2893,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const tile=terrainTile(x,y);landscape.push({x,y,...tile});
   }
   const ambient=.48+.52*sunlight.level;
-  function shade(color,k){if(!/^#[0-9a-f]{6}$/i.test(color))return color;const n=parseInt(color.slice(1),16);return "#"+[n>>16&255,n>>8&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*k))).toString(16).padStart(2,"0")).join("");}
+  const mirrorShadeCache=new Map();
+  function shade(color,k){if(!/^#[0-9a-f]{6}$/i.test(color))return color;const key=color+":"+k;if(mirrorShadeCache.has(key))return mirrorShadeCache.get(key);const n=parseInt(color.slice(1),16),value="#"+[n>>16&255,n>>8&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*k))).toString(16).padStart(2,"0")).join("");mirrorShadeCache.set(key,value);return value;}
   for(const [id,side] of [["mirror-left",-1],["mirror-right",1]]){
    const glass=$(id),box=glass.getBoundingClientRect(),ratio=Math.min(1.5,devicePixelRatio||1),width=Math.round(box.width*ratio),height=Math.round(box.height*ratio);
    if(width<2||height<2)continue;
@@ -2901,16 +2903,23 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    c.fillStyle=sunlight.night?"#1c2b36":"#b3c8cf";c.fillRect(0,0,width,height);
    const land=E.landAt(view.origin.x,view.origin.y);c.fillStyle=shade(palettes[land]||palettes.town,ambient);c.fillRect(0,horizon,width,height-horizon);
    if(side<0){
-    const ground=leftMirrorGround.getContext("2d",{alpha:false}),gw=leftMirrorGround.width,gh=leftMirrorGround.height,colors=new Map();
-    for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){
-     const p=view.groundAt((i+.5)*width/gw,horizon+(j+.5)*(height-horizon)/gh,reach);
-     const x=Math.round(p.x/2)*2,y=Math.round(p.y/2)*2,key=x+":"+y;
-     let color=leftMirrorGroundCache.get(key);
-     if(!color){const kind=E.landAt(x,y);color=kind==="field"?E.cropAt(x,y).color:(palettes[kind]||palettes.town);
-      if(leftMirrorGroundCache.size>=4096)leftMirrorGroundCache.delete(leftMirrorGroundCache.keys().next().value);
-      leftMirrorGroundCache.set(key,color);}
-     if(!colors.has(color))colors.set(color,shade(color,ambient));
-     ground.fillStyle=colors.get(color);ground.fillRect(i,j,1,1);
+    // The sampled ground is static. Reuse it only for exactly the same
+    // optical pose, backing dimensions and lighting; dynamic actors and
+    // the rest of both mirrors still render on their normal schedule.
+    const groundKey=[view.origin.x,view.origin.y,view.heading,width,height,reach,ambient].join(":");
+    if(groundKey!==leftMirrorGroundKey){
+     const ground=leftMirrorGround.getContext("2d",{alpha:false}),gw=leftMirrorGround.width,gh=leftMirrorGround.height,colors=new Map();
+     for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){
+      const p=view.groundAt((i+.5)*width/gw,horizon+(j+.5)*(height-horizon)/gh,reach);
+      const x=Math.round(p.x/2)*2,y=Math.round(p.y/2)*2,key=x+":"+y;
+      let color=leftMirrorGroundCache.get(key);
+      if(!color){const kind=E.landAt(x,y);color=kind==="field"?E.cropAt(x,y).color:(palettes[kind]||palettes.town);
+       if(leftMirrorGroundCache.size>=4096)leftMirrorGroundCache.delete(leftMirrorGroundCache.keys().next().value);
+       leftMirrorGroundCache.set(key,color);}
+      if(!colors.has(color))colors.set(color,shade(color,ambient));
+      ground.fillStyle=colors.get(color);ground.fillRect(i,j,1,1);
+     }
+     leftMirrorGroundKey=groundKey;
     }
     c.save();c.imageSmoothingEnabled=true;c.drawImage(leftMirrorGround,0,horizon,width,height-horizon);c.restore();
    }
