@@ -61,3 +61,23 @@ assert.ok(paintWindow(-1,true,true,0)>0,'driver stays visible on left');
 assert.equal(paintWindow(1,true,true,0),0,'empty right seat must not duplicate the driver');
 assert.ok(paintWindow(1,true,true,1)>0,'occupied right seat');
 console.log('PASS seven fallback cabin visibility cases');
+
+ // Roof edges intersecting the near plane must agree with independently clipped
+ // world-space endpoints, and fully hidden lines must not be drawn.
+ let roofCases=0;
+ for(const [w,h] of [[390,700],[1280,760],[844,390]])for(const yaw of [0,.8,1.7,2.8]){
+  const c=chase(0,0,yaw,w,h,4,{length:4,width:1.8,height:1.5},1,w<900);
+  const point=(d,v,z)=>[c.eye.x+Math.cos(yaw)*d-Math.sin(yaw)*v,c.eye.y+Math.sin(yaw)*d+Math.cos(yaw)*v,z];
+  for(const z of [3,6,10])for(const v of [-5,0,5]){
+   const a=point(-15,v,z),b=point(30,v+2,z+1);
+   const da=c.viewDepth(...a),db=c.viewDepth(...b);
+   assert.ok(da<c.near&&db>c.near);
+   const t=(c.near-da)/(db-da),p=a.map((x,i)=>x+(b[i]-x)*t);
+   const edge=c.groundSegment(a,b),expected=[c.project(...p),c.project(...b)];
+   for(let i=0;i<2;i++)for(let k=0;k<2;k++)assert.ok(Math.abs(edge[i][k]-expected[i][k])<1e-6);
+   assert.equal(c.groundSegment(a,point(-20,v,z)),null);
+   assert.deepEqual(c.groundSegment(b,point(40,v,z)),[c.project(...b),c.project(...point(40,v,z))]);
+   roofCases+=3;
+  }
+ }
+ console.log('PASS roof segment clipping: '+roofCases+' cases');
