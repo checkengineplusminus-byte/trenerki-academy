@@ -18,19 +18,29 @@ jobs:
         mode: [desktop, mobile]
     steps:
       - uses: actions/checkout@v4
+      - name: Checkout exact production source for verification
+        uses: actions/checkout@v4
+        with:
+          ref: fd3696a7f25d5f47b7c8279580b05448a21eb20f
+          path: production-source
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Verify immutable production release
-        run: RELEASE_CHECK_ATTEMPTS=1 node scripts/check-live-driving-release.mjs
+        run: RELEASE_CHECK_ATTEMPTS=1 node production-source/scripts/check-live-driving-release.mjs
       - name: Install isolated Chromium
         run: |
           npm install --prefix /tmp/driving-qa --no-audit --no-fund playwright@1.56.1
           ln -s /tmp/driving-qa/node_modules node_modules
           node node_modules/playwright/cli.js install --with-deps chromium
       - name: Drive actual public game and measure completed frames
+        env:
+          DRIVE_SOURCE_DIR: production-source/public/academy
         run: node scripts/test-driving-public-p0-qa.mjs ${{ matrix.mode }}
       - name: Diagnose public CPU hotspots in separate profiled drive
+        env:
+          DRIVE_SOURCE_DIR: production-source/public/academy
         run: node scripts/test-driving-public-p0-qa.mjs ${{ matrix.mode }} --profile
       - uses: actions/upload-artifact@v4
         if: always()

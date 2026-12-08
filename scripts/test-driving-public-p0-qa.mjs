@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 const origin='https://trenerki.com';
-const expected='559e08f214de96764cdcabb34dc1b3014bf57312ed36333114175c358f4c533e';
+const sourceDir=process.env.DRIVE_SOURCE_DIR;
+assert.ok(sourceDir,'DRIVE_SOURCE_DIR must identify the verified production source checkout');
+const sourceFiles=['driving-world.html','driving-world-engine.js','driving-authored-mesh.js','driving-authored-renderer.js'];
+const digest=createHash('sha256');
+for(const [i,file] of sourceFiles.entries()){if(i)digest.update('\0');digest.update(readFileSync(join(sourceDir,file)));}
+const expected=digest.digest('hex');
 const res=await fetch(origin+'/academy/driving-release.json?qa='+Date.now(),{cache:'no-store'});
 assert.equal(res.status,200);
 const manifest=await res.json();
