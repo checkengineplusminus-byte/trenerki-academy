@@ -58,7 +58,7 @@ function addHelpLinks(dir){
  }
 }
 // Source fingerprint is independent of minification and can be compared against GitHub.
-const authoredFiles=['driving-authored-mesh.js','driving-authored-renderer.js'];
+const authoredFiles=['driving-authored-mesh.js','driving-authored-renderer.js','driving-world-gpu.js'];
 const sourceDigest=createHash('sha256').update(fs.readFileSync(path.join(academy,'driving-world.html'))).update('\0').update(fs.readFileSync(path.join(academy,'driving-world-engine.js')));
 for(const name of authoredFiles)sourceDigest.update('\0').update(fs.readFileSync(path.join(academy,name)));
 const sourceHash=sourceDigest.digest('hex');
@@ -92,11 +92,11 @@ let publishedHTML=worldHTML.replace(engineRef,'src="./'+versioned+'"');
 for(const name of authoredFiles){
  const original=fs.readFileSync(path.join(academy,name),'utf8');new vm.Script(original);
  const packed=terser?(await terser.minify(original,{ecma:2020,compress:{passes:1},mangle:{toplevel:false},sourceMap:false,format:{comments:false}})).code:original;
- if(!packed)throw Error('Empty authored vehicle module '+name);new vm.Script(packed);
+ if(!packed)throw Error('Empty driving module '+name);new vm.Script(packed);
  const assetHash=createHash('sha256').update(packed).digest('hex').slice(0,12),stem=name.slice(0,-3),asset=stem+'.'+assetHash+'.js';
  fs.writeFileSync(path.join(academy,asset),packed);
  const ref=new RegExp('src="\\./'+stem+'(?:\\.[a-f0-9]{12})?\\.js(?:\\?[^"]*)?"','g');
- if([...publishedHTML.matchAll(ref)].length!==1)throw Error('Missing authored vehicle reference '+name);
+ if([...publishedHTML.matchAll(ref)].length!==1)throw Error('Missing driving module reference '+name);
  publishedHTML=publishedHTML.replace(ref,'src="./'+asset+'"');
 }
 fs.writeFileSync(worldPage,publishedHTML);

@@ -11,6 +11,14 @@ export function publishDrivingPage(academy,manifestPath,sourceHash){
  if(refs.length!==1||!existsSync(join(academy,refs[0][1])))throw Error('Missing versioned driving engine');
  const hash=data=>createHash('sha256').update(data).digest('hex').slice(0,12);
  if(hash(readFileSync(join(academy,refs[0][1])))!==refs[0][2])throw Error('Driving engine fingerprint mismatch');
+ // A world-GPU reference is optional for older releases, but never mutable.
+ const gpuRefs=[...html.matchAll(/src="\.\/(driving-world-gpu[^"]*\.js(?:\?[^"]*)?)"/g)];
+ if(gpuRefs.length){
+  if(gpuRefs.length!==1)throw Error('Duplicate world GPU module');
+  const gpu=gpuRefs[0][1].match(/^driving-world-gpu\.([a-f0-9]{12})\.js$/);
+  if(!gpu||!existsSync(join(academy,gpuRefs[0][1])))throw Error('Missing versioned world GPU module');
+  if(hash(readFileSync(join(academy,gpuRefs[0][1])))!==gpu[1])throw Error('World GPU fingerprint mismatch');
+ }
  const marker=/<small id="release-version">Wersja: [^<]*<\/small>/g;
  if([...html.matchAll(marker)].length!==1)throw Error('Missing driving release marker');
  const normalized=html.replace(marker,'<small id="release-version">Wersja: lokalna</small>');
