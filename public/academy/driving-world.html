@@ -2157,7 +2157,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   button.textContent="Zoom "+button.dataset.level;
   button.setAttribute("aria-label","Zmień przybliżenie jazdy, poziom "+level+" z "+driveScales.length);button.title="Kamera perspektywiczna 3D zza pojazdu";
  }
- function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=E.renderPixelRatio(w,h,devicePixelRatio||1,quality);const W=Math.round(w*dpr),H=Math.round(h*dpr);if(frameCanvas.width!==W)frameCanvas.width=W;if(frameCanvas.height!==H)frameCanvas.height=H;const displayRatio=E.renderPixelRatio(w,h,devicePixelRatio||1,1),DW=Math.round(w*displayRatio),DH=Math.round(h*displayRatio);if(canvas.width!==DW)canvas.width=DW;if(canvas.height!==DH)canvas.height=DH;}
+ function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=E.renderPixelRatio(w,h,devicePixelRatio||1,quality);const W=Math.round(w*dpr),H=Math.round(h*dpr);if(frameCanvas.width!==W)frameCanvas.width=W;if(frameCanvas.height!==H)frameCanvas.height=H;/* Present completed frames at native backing size; CSS scales the canvas to the viewport. */}
  if(typeof ResizeObserver==="function")new ResizeObserver(resize).observe(canvas);else window.addEventListener("resize",resize);resize();
  $("repair").onclick=()=>{if(E.repairWheels(g)){hud();save();}};
 
@@ -4562,7 +4562,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   last=t;
   try{if(t-hudAt>=100||g.done){hud();hudAt=t;}else{const kmh=Math.round(Math.abs(g.v)*3.6),speed=$("speed");if(String(speed.textContent)!==String(kmh))speed.textContent=kmh;}
    if(overviewOpen){if(t-mapAt>=200){drawOverview();mapAt=t;}}else if(t>=cameraRetryAt){
-    if(w<2||h<2)resize();draw(elapsed||1/60);displayCtx.setTransform(1,0,0,1,0,0);displayCtx.drawImage(frameCanvas,0,0,canvas.width,canvas.height);$("map-state").hidden=true;canvas.dataset.render="ok";
+    if(w<2||h<2)resize();draw(elapsed||1/60);if(canvas.width!==frameCanvas.width)canvas.width=frameCanvas.width;if(canvas.height!==frameCanvas.height)canvas.height=frameCanvas.height;displayCtx.setTransform(1,0,0,1,0,0);displayCtx.drawImage(frameCanvas,0,0,canvas.width,canvas.height);$("map-state").hidden=true;canvas.dataset.render="ok";
     if(renderFailed){renderFailed=false;cameraRetryAt=0;status("Przywrócono kamerę 3D. Naciśnij gaz, aby wznowić.");}
    }}
   catch(error){
