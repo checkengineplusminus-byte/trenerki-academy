@@ -30,15 +30,24 @@ try{
   await page.keyboard.down('KeyB');
   await page.waitForFunction(()=>document.querySelector('iframe').contentDocument.querySelector('#speed').textContent==='0');
   await page.keyboard.up('KeyB');
+  // postMessage delivery is asynchronous. Drain previously sent brake
+  // messages with a same-source FIFO barrier before observing typing.
   await f.locator('#map').evaluate(()=>{
-   window.typingRelays=[];
+   window.typingRelays=[];window.typingObservation=false;
    window.addEventListener('message',event=>{
-    if(event.data?.type==='trenerki-driving-key'&&event.data.action==='down')window.typingRelays.push(event.data.code);
+    if(event.origin!==location.origin||event.source!==parent)return;
+    if(event.data?.type==='qa-typing-barrier'){window.typingObservation=true;return;}
+    if(event.data?.type==='qa-typing-end'){window.typingObservationDone=true;return;}
+    if(window.typingObservation&&event.data?.type==='trenerki-driving-key'&&event.data.action==='down')window.typingRelays.push(event.data.code);
    });
   });
   await page.locator('#host-text').focus();
+  await page.evaluate(()=>document.querySelector('iframe').contentWindow.postMessage({type:'qa-typing-barrier'},location.origin));
+  await page.waitForFunction(()=>document.querySelector('iframe').contentWindow.typingObservation===true);
   await page.keyboard.type('wasd');await page.keyboard.press('ArrowUp');
   assert.equal(await page.locator('#host-text').inputValue(),'wasd');
+  await page.evaluate(()=>document.querySelector('iframe').contentWindow.postMessage({type:'qa-typing-end'},location.origin));
+  await page.waitForFunction(()=>document.querySelector('iframe').contentWindow.typingObservationDone===true);
   assert.deepEqual(await f.locator('#map').evaluate(()=>window.typingRelays),[],'typing must not send driving keys');
   assert.equal(await f.locator('#speed').textContent(),'0','typing does not drive');
   assert.deepEqual(errors,[]);console.log('PASS reported forest '+label+'; outer-toolbar arrows, W+D, brake and text-field isolation',JSON.stringify(forest));

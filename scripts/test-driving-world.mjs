@@ -3040,7 +3040,7 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
  messageHandlers.message({origin:loc.origin,source:parent,data:{type:'trenerki-driving-restore',mode:'journey',snapshot:null}});doc.getElementById('road-quiz-0').onclick();
  const send=(action,code)=>messageHandlers.message({origin:loc.origin,source:parent,data:{type:'trenerki-driving-key',mode:'journey',action,code}});
  send('down','ArrowUp');send('down','ArrowLeft');nextFrame(100);nextFrame(150);assert.ok(samples.some(k=>k.gas&&k.left));
- samples.length=0;nextFrame(2500);assert.equal(samples.length,0,'stalled time is not replayed as a driving jump');nextFrame(2550);assert.ok(samples.some(k=>k.gas&&k.left),'held controls survive a visible stall');
+ samples.length=0;nextFrame(2500);assert.equal(samples.length,4,'a visible stall runs only 100 ms of fixed steps, never the full elapsed gap');assert.ok(samples.every(k=>k.gas&&k.left),'the held input is honored during the bounded recovery');samples.length=0;nextFrame(2550);assert.ok(samples.some(k=>k.gas&&k.left),'held controls survive a visible stall');
  for(const t of [2850,3150,3450,3750,4050,4350,4650]){samples.length=0;nextFrame(t);assert.equal(samples.length,8);assert.ok(samples.every(k=>k.gas&&k.left),'held controls survive consecutive slow frames');}
  samples.length=0;doc.hidden=true;nextFrame(6500);nextFrame(6550);assert.equal(samples.length,0,'hidden tab remains paused');doc.hidden=false;
  nextFrame(6600);assert.equal(samples.length,0,'visibility alone does not resume driving');E.step=original;

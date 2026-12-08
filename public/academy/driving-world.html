@@ -309,7 +309,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="dash"><div class="cluster"><div><span class="small">km/h · <span id="clock">--:--</span></span><div class="speed" id="speed">0</div><span class="small" id="gas-mode">LIMIT</span></div><div id="limit-stack"><div class="limit" id="limit" aria-label="Limit prędkości">50</div><small id="speed-excess" hidden></small></div></div><div class="cluster"><div class="fuel"><span class="small" id="fuel-label">PALIWO</span><b id="fuel">50,0 l</b><div class="track"><i id="fuelbar"></i></div><span class="small" id="range">714 km</span><span class="small" id="consumption">7 l/100 km</span></div><div class="points"><span class="small">PUNKTY GRY</span><b id="points">0 / 1000</b><span class="small" id="point-details">+0 / −0</span><span class="small" id="distance">0,00 km</span><span class="small" id="bank">Konto: 0</span><span class="small" id="legal-points">Karne: 0 / 24</span><span class="small" id="fines-pln">Mandaty: 0 zł</span><span class="small" id="light-mode">Dzień</span><span class="small" id="weather-mode">Pogodnie</span><span class="small" id="vehicle-lights">Światła: dzienne</span></div></div></div>
 <aside class="left-panel" aria-label="Informacje drogowe"><div class="sign-panel" aria-label="Znaki na Twojej drodze"><div class="panel-label">ZNAKI DROGOWE</div><div id="sign-passed" hidden><canvas id="passed-sign-icon" width="150" height="108" aria-hidden="true"></canvas><div><small>Minięty znak</small><span id="passed-sign-text" role="status"></span></div></div><div id="sign-ahead">Brak znaków w pobliżu</div></div>
 <div class="notice"><span id="street"></span><span id="rescue-alert" role="status" hidden></span><span id="police-request" role="status" hidden></span><span id="alert" role="status" hidden></span><span id="coach">Naciśnij gaz, aby ruszyć.</span><span id="last-fault" role="status" aria-live="polite" aria-atomic="true" hidden><small id="fault-cost"></small><strong id="fault-title"></strong><span id="fault-hint"></span></span><span id="station"></span><span id="status">Naciśnij gaz, aby ruszyć.</span></div></aside>
-<section id="overview" class="overview" aria-label="Mapa świata" hidden><div class="overview-bar"><strong>Mapa regionu</strong><button id="map-minus" aria-label="Oddal mapę">−</button><button id="map-plus" aria-label="Przybliż mapę">+</button><button id="map-local" aria-label="Przybliż moją pozycję">Moja pozycja</button><button id="map-close" aria-label="Wróć do jazdy">← WRÓĆ DO JAZDY</button></div><div class="overview-canvas"><canvas id="overview-canvas" aria-label="Mapa autorskiego świata z pozycją gracza"></canvas></div><div class="overview-info"><div id="overview-position" class="overview-status"></div><div class="overview-legend"><span><i style="--road:#c76d4d"></i>Autostrada</span><span><i style="--road:#428a78"></i>Ekspresowa</span><span><i style="--road:#d9a258"></i>Krajowa</span><span><i style="--road:#c3af78"></i>Wojewódzka</span><span><i style="--road:#b46232"></i>Transport kontenerów</span><span><i style="--road:#dfaa23"></i>Autobus szkolny</span></div><div id="map-dispatch" class="overview-status" aria-label="Transport w regionie"></div><div id="gps-feedback">Wybierz cel na mapie.</div><select id="map-place" aria-label="Wybierz miejsce w mieście"><option value="">Miejsca w okolicy…</option></select><div class="gps-actions"><button id="map-fuel" title="Wybierz pobliską dostępną stację paliw">⛽ CPN</button><button id="map-practice" aria-label="Wyznacz trasę na plac manewrowy">Plac manewrowy</button><button id="map-cancel" disabled>Anuluj cel</button><button id="map-go" disabled>JEDŹ →</button></div></div></section>
+<section id="overview" class="overview" aria-label="Mapa świata" hidden><div class="overview-bar"><strong>Mapa regionu</strong><button id="map-minus" aria-label="Oddal mapę">−</button><button id="map-plus" aria-label="Przybliż mapę">+</button><button id="map-local" aria-label="Przybliż moją pozycję">Moja pozycja</button><button id="map-close" aria-label="Wróć do jazdy">← WRÓĆ DO JAZDY</button></div><div class="overview-canvas"><canvas id="overview-canvas" tabindex="0" aria-label="Mapa autorskiego świata — przeciągnij palcem lub myszą; strzałki przesuwają mapę"></canvas></div><div class="overview-info"><div id="overview-position" class="overview-status"></div><div class="overview-legend"><span><i style="--road:#c76d4d"></i>Autostrada</span><span><i style="--road:#428a78"></i>Ekspresowa</span><span><i style="--road:#d9a258"></i>Krajowa</span><span><i style="--road:#c3af78"></i>Wojewódzka</span><span><i style="--road:#b46232"></i>Transport kontenerów</span><span><i style="--road:#dfaa23"></i>Autobus szkolny</span></div><div id="map-dispatch" class="overview-status" aria-label="Transport w regionie"></div><div id="gps-feedback">Wybierz cel na mapie.</div><select id="map-place" aria-label="Wybierz miejsce w mieście"><option value="">Miejsca w okolicy…</option></select><div class="gps-actions"><button id="map-fuel" title="Wybierz pobliską dostępną stację paliw">⛽ CPN</button><button id="map-practice" aria-label="Wyznacz trasę na plac manewrowy">Plac manewrowy</button><button id="map-cancel" disabled>Anuluj cel</button><button id="map-go" disabled>JEDŹ →</button></div></div></section>
 <div id="police" class="tow" role="dialog" aria-modal="true" aria-labelledby="police-title" hidden><div><h2 id="police-title">Kontrola drogowa</h2><p id="police-details"></p><button id="police-release" disabled>Kontynuuj jazdę</button></div></div><div id="accident" class="tow" role="dialog" aria-modal="true" aria-labelledby="aid-title" hidden><div><h2 id="aid-title">Wypadek · pierwsza pomoc</h2><div id="aid-body"><p id="aid-status" role="status" aria-live="polite"></p><p id="aid-question" hidden></p><button id="aid-0" hidden></button><button id="aid-1" hidden></button><button id="aid-2" hidden></button><p id="aid-feedback" role="status" hidden></p></div><div id="aid-footer"><button id="aid-next" hidden>Następne pytanie</button><small>Symulacja szkoleniowa · w rzeczywistym zdarzeniu stosuj instrukcje 112.</small></div></div></div>
 <section id="fuel-panel" role="dialog" aria-modal="true" aria-labelledby="fuel-title" hidden><div><h2 id="fuel-title">CPN · tankowanie</h2><p id="fuel-summary"></p><div id="fuel-options"><button id="fuel-free">Zatankuj za darmo · odpowiedz 3/3</button><button id="fuel-paid">Zatankuj do pełna · 10 pkt</button></div><div id="fuel-questions" hidden><p id="fuel-question"></p><button id="fuel-answer-0"></button><button id="fuel-answer-1"></button><button id="fuel-answer-2"></button><button id="fuel-skip">Nie wiem / pomiń</button></div><p id="fuel-feedback" role="status" hidden></p><button id="fuel-next" hidden>Następne pytanie</button><button id="fuel-close">Wróć do jazdy</button></div></section><section id="road-quiz" aria-label="Pytanie treningowe" hidden><div id="road-quiz-title"></div><figure id="preparation-scene" hidden><img id="preparation-image" alt=""/><figcaption id="preparation-caption"></figcaption></figure><p id="road-quiz-question"></p><details id="preparation-tutorial" hidden><summary>Wyjaśnienie zasady</summary><div id="preparation-explanation"></div><ol id="preparation-steps"></ol><button id="theory-current" type="button">Otwórz pełną lekcję teorii</button></details><p id="practice-quiz-feedback" role="status" hidden></p><button id="road-quiz-0"></button><button id="road-quiz-1"></button><button id="road-quiz-2"></button></section><div id="road-quiz-result" role="status" hidden></div><aside id="adr-notice" role="status" aria-live="polite" hidden><strong id="adr-title"></strong><span id="adr-description"></span><span id="adr-advice"></span></aside><section id="settings-panel" class="mission-panel" hidden aria-label="Opcje gry"><div class="mission-header"><strong>Opcje gry</strong><button id="settings-close" aria-label="Zamknij opcje">×</button></div><button id="theory-toggle">Teoria prawa jazdy · program i testy</button><label for="vehicle">Pojazd w wybranej kategorii</label><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><p id="vehicle-info"></p><button id="account-settings" hidden>Konto i zapis</button><button id="share" data-label="Udostępnij · +200 pkt" aria-label="Udostępnij · +200 pkt"></button><button id="sound" aria-pressed="true" title="Sygnał prędkości, syreny i głos instruktora">Dźwięki gry: włączone</button><button id="coach-voice" aria-pressed="true">Lektor w misjach: włączony</button><button id="turn-help" aria-pressed="true" title="Przy jednym zjeździe naciśnij skręt raz. Przy rozwidleniu wybierasz drogę ręcznie. Ponowne lub przeciwne naciśnięcie oddaje sterowanie.">Pomoc przy skręcie: włączona</button><section aria-label="Ostatnie błędy"><h3>Ostatnie błędy</h3><p id="history-empty">Brak błędów w tym przejeździe.</p><ol id="fault-history"></ol></section><section aria-label="Minięte cysterny ADR"><h3>Minięte cysterny ADR</h3><ol id="adr-history"></ol></section><footer aria-label="Pomoc"><a href="/pomoc" style="color:inherit;text-decoration:underline" target="_blank" rel="noopener">Pomoc</a></footer><small id="release-version">Wersja: lokalna</small></section><section id="mission-panel" class="mission-panel" hidden aria-label="Misje szkoleniowe"><div class="mission-header"><strong>Misje · Driving Academy</strong><button id="mission-close">×</button></div><select id="mission-select" aria-label="Wybierz misję"></select><p id="mission-task"></p><button id="mission-start" class="start">Rozpocznij misję</button><p id="mission-progress"></p><div id="mission-quiz" hidden><p id="mission-question"></p><button id="mission-a"></button><button id="mission-b"></button><button id="mission-c"></button></div><p id="mission-feedback"></p></section><section id="theory-panel" hidden aria-label="Teoria prawa jazdy"><div class="mission-header"><strong>Teoria prawa jazdy</strong><button id="theory-close" aria-label="Zamknij teorię">Wróć do jazdy ×</button></div><iframe id="theory-frame" title="Program teorii prawa jazdy"></iframe></section><div id="end" class="tow" hidden><div><div id="endart"></div><h2 id="endtitle"></h2><p id="endtext"></p><button id="endnew" class="start">Rozpocznij od nowa</button></div></div>
 </div>
@@ -323,7 +323,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <script src="./driving-authored-mesh.js?v=20261207-closed-cabins-v5"></script><script src="./driving-authored-renderer.js?v=20261207-closed-cabins-v5"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261207-cpn-quiz-3d"></script>
 <script>
 (function browser(){
- const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),ctx=canvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
+ const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),displayCtx=canvas.getContext("2d"),frameCanvas=document.createElement("canvas"),ctx=frameCanvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
 
  // Immutable world slots. Public ads are fetched only near the player; no
  // third-party advertising scripts, click tracking or remote image URLs.
@@ -400,7 +400,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  g.weather=weather;
  const terrainCache=new Map(),shadeCache=new Map();
  const mobileDisplay=matchMedia("(pointer:coarse)").matches;
- let beforeStep=null,renderBlend=1,hudAt=-Infinity,quality=mobileDisplay?0:1,slowFrames=0,fastFrames=0,frameMs=16.7,workMs=0,fpsAt=-Infinity;
+ let beforeStep=null,renderBlend=1,hudAt=-Infinity,quality=0,slowFrames=0,fastFrames=0,frameMs=16.7,workMs=0,fpsAt=-Infinity;
  const furnitureCache=new Map();
  function visibleFurniture(camera,sight){
   const wanted=Math.min(450,sight+30);
@@ -594,7 +594,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  let atlasBacking=null,atlasKey="",atlasShields=null;
  if(terrainAtlas){terrainAtlas.onload=()=>{atlasKey="";if(overviewOpen)drawOverview();};}
  const mapContacts=new Map();let mapMoved=false,mapMultiple=false,mapSkipClick=0;
- const nativeMapTouch="ontouchstart" in window;
+ const nativeMapTouch="ontouchstart" in window;let mapTouchSource="",mapDrawPending=false;
  function mapPoint(e){const r=overviewCanvas.getBoundingClientRect();return {x:e.clientX-(r.left||0),y:e.clientY-(r.top||0)};}
  function mapMid(points){const a=points[0],b=points[1];return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2}:{...a};}
  function mapDistance(points){return points.length>1?Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y):0;}
@@ -628,7 +628,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(!mapProjection)return;const r=overviewCanvas.getBoundingClientRect(),v=headingMapGesture(mapProjection,r.width,r.height,oldPoint,newPoint,ratio,E.SIZE);
   const nextZoom=Math.log(v.zoom)/Math.log(4);
   if(Math.abs(nextZoom-mapZoom)<1e-7&&Math.abs(v.cx-mapProjection.cx)<.0001&&Math.abs(v.cy-mapProjection.cy)<.0001)return;
-  mapZoom=nextZoom;mapCenter={x:v.cx,y:v.cy};mapAt=-Infinity;drawOverview();
+  mapZoom=nextZoom;mapCenter={x:v.cx,y:v.cy};mapAt=-Infinity;
+  if(typeof window.requestAnimationFrame==="function"){mapProjection=headingMapProjection(v.cx,v.cy,r.width,r.height,headingMapBase(r.width,r.height,mapProjection.heading,E.SIZE)*4**mapZoom,mapProjection.heading,E.SIZE);if(!mapDrawPending){mapDrawPending=true;window.requestAnimationFrame(()=>{mapDrawPending=false;if(overviewOpen){drawOverview();mapAt=nowMs();}});}}else drawOverview();
  }
  function mapMove(updates){
   if(!mapContacts.size)return;const old=[...mapContacts.values()].slice(0,2);
@@ -640,19 +641,20 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const known=mapContacts.has(id);mapContacts.delete(id);
   if(!known||mapContacts.size)return;
   mapSkipClick=nowMs()+450;
-  if(!cancel&&!mapMoved&&!mapMultiple)selectMapPoint(p);
+  if(!cancel&&!mapMoved&&!mapMultiple)selectMapPoint(p);else if(mapMoved||mapMultiple){atlasKey="";mapAt=-Infinity;drawOverview();}
  }
- overviewCanvas.addEventListener("pointerdown",e=>{if(!overviewOpen||e.pointerType==="touch"&&nativeMapTouch||e.button!==undefined&&e.button!==0)return;e.preventDefault();mapStart(e.pointerId,mapPoint(e));try{overviewCanvas.setPointerCapture(e.pointerId);}catch{}});
- overviewCanvas.addEventListener("pointermove",e=>{if(e.pointerType==="touch"&&nativeMapTouch||!mapContacts.has(e.pointerId))return;e.preventDefault();mapMove([[e.pointerId,mapPoint(e)]]);});
- for(const type of ["pointerup","pointercancel","lostpointercapture"])overviewCanvas.addEventListener(type,e=>{if(e.pointerType==="touch"&&nativeMapTouch)return;mapEnd(e.pointerId,mapPoint(e),type!=="pointerup",e.pointerType==="touch");});
+ overviewCanvas.addEventListener("pointerdown",e=>{if(!overviewOpen||e.pointerType==="touch"&&mapTouchSource==="native"||e.button!==undefined&&e.button!==0)return;if(e.pointerType==="touch")mapTouchSource="pointer";e.preventDefault();mapStart(e.pointerId,mapPoint(e));try{overviewCanvas.setPointerCapture(e.pointerId);}catch{}});
+ overviewCanvas.addEventListener("pointermove",e=>{if(e.pointerType==="touch"&&mapTouchSource==="native"||!mapContacts.has(e.pointerId))return;e.preventDefault();mapMove([[e.pointerId,mapPoint(e)]]);});
+ for(const type of ["pointerup","pointercancel","lostpointercapture"])overviewCanvas.addEventListener(type,e=>{if(e.pointerType==="touch"&&mapTouchSource==="native")return;mapEnd(e.pointerId,mapPoint(e),type!=="pointerup",e.pointerType==="touch");if(!mapContacts.size)mapTouchSource="";});
  if(nativeMapTouch||typeof window.PointerEvent!=="function"){
-  overviewCanvas.addEventListener("touchstart",e=>{e.preventDefault();for(const t of e.changedTouches)mapStart(t.identifier,mapPoint(t));},{passive:false});
+  overviewCanvas.addEventListener("touchstart",e=>{if(!overviewOpen)return;e.preventDefault();if(mapTouchSource!=="native"){mapContacts.clear();mapTouchSource="native";}for(const t of e.touches||e.changedTouches)mapStart(t.identifier,mapPoint(t));},{passive:false});
   overviewCanvas.addEventListener("touchmove",e=>{e.preventDefault();mapMove(Array.from(e.touches,t=>[t.identifier,mapPoint(t)]));},{passive:false});
-  for(const type of ["touchend","touchcancel"])overviewCanvas.addEventListener(type,e=>{e.preventDefault();for(const t of e.changedTouches)mapEnd(t.identifier,mapPoint(t),type==="touchcancel",true);},{passive:false});
+  for(const type of ["touchend","touchcancel"])overviewCanvas.addEventListener(type,e=>{e.preventDefault();for(const t of e.changedTouches)mapEnd(t.identifier,mapPoint(t),type==="touchcancel",true);if(!mapContacts.size)mapTouchSource="";},{passive:false});
  }
  overviewCanvas.addEventListener("wheel",e=>{if(!overviewOpen)return;e.preventDefault();const p=mapPoint(e);mapApply(p,p,Math.exp(Math.max(-1,Math.min(1,-e.deltaY*.002))));},{passive:false});
  $("overview").hidden=true;gpsUpdateUI();
  overviewCanvas.onclick=e=>{if(nowMs()>=mapSkipClick)selectMapPoint(mapPoint(e));};
+ overviewCanvas.addEventListener("keydown",e=>{if(!overviewOpen||!mapProjection)return;const delta={ArrowLeft:[48,0],ArrowRight:[-48,0],ArrowUp:[0,48],ArrowDown:[0,-48]}[e.key];if(!delta)return;e.preventDefault();e.stopPropagation?.();const r=overviewCanvas.getBoundingClientRect(),p={x:r.width/2,y:r.height/2};mapApply(p,{x:p.x+delta[0],y:p.y+delta[1]},1);});
  function overviewSitePoint(s){
   return s.kind==="cemetery"?{x:s.x+s.w/2,y:s.y+s.h/2}:s.kind==="maneuver"?E.gpsSiteTarget(s.id,g.index)||{x:s.targetX,y:s.targetY}:{x:s.targetX,y:s.targetY};
  }
@@ -685,7 +687,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   select.value=current==null?(gpsDestination&&[...names,...ringNames,...regionalNames].includes(gpsDestination.label)?"road:"+gpsDestination.label:""):String(current);
  }
  $("map-place").onchange=()=>{const value=$("map-place").value;if(value==="")return;const t=value.startsWith("road:")?E.gpsRoadTarget(value.slice(5),E.locate(g.x,g.y,g.a),g.index):E.gpsSiteTarget(Number(value),g.index);if(t){gpsSet(t);drawOverview();}else $("gps-feedback").textContent="Brak dostępnej trasy dla wybranego pojazdu.";};
- function setOverview(open){if(open&&practicalExamSession)return;if(open&&(fuelOpen||garageMode||E.accidentActive(g)||E.policeHold(g)||g.done||!$("settings-panel").hidden||!$("theory-panel").hidden||!$("mission-panel").hidden))return;overviewOpen=open;if(open)$("mirrors").hidden=true;mirrorFrameAt=-Infinity;mapContacts.clear();mapSkipClick=0;$("overview").hidden=!open;$("map-toggle").setAttribute("aria-pressed",String(open));mapAt=-Infinity;if(open){pause();if(terrainAtlas&&!terrainAtlas.src)terrainAtlas.src="./assets/driving-regional-terrain-v4.webp";mapPlaces();drawOverview();}}
+ function setOverview(open){if(open&&practicalExamSession)return;if(open&&(fuelOpen||garageMode||E.accidentActive(g)||E.policeHold(g)||g.done||!$("settings-panel").hidden||!$("theory-panel").hidden||!$("mission-panel").hidden))return;overviewOpen=open;if(open)$("mirrors").hidden=true;mirrorFrameAt=-Infinity;mapContacts.clear();mapTouchSource="";mapSkipClick=0;$("overview").hidden=!open;$("map-toggle").setAttribute("aria-pressed",String(open));mapAt=-Infinity;if(open){pause();if(terrainAtlas&&!terrainAtlas.src)terrainAtlas.src="./assets/driving-regional-terrain-v4.webp";mapPlaces();drawOverview();}}
  function drawOverview(){
   const rect=overviewCanvas.getBoundingClientRect(),W=Math.max(1,rect.width),H=Math.max(1,rect.height);if(W<2||H<2||!overviewCtx)return;
   const pixel=Math.min(1.5,devicePixelRatio||1),cw=Math.round(W*pixel),ch=Math.round(H*pixel);
@@ -711,7 +713,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(terrainAtlas?.naturalWidth&&mapZoom<2.6){const q=P(0,0);C.save();C.translate(...q);C.rotate(rotation);C.drawImage(terrainAtlas,0,0,E.SIZE*scale,E.SIZE*scale);C.restore();}
   else if(mapZoom>=1.6&&cacheable){
    // Sample the actual field, forest or water beneath every local map cell.
-   const cell=4,nx=Math.ceil(W/cell),ny=Math.ceil(H/cell),palette={forest:"#85ac86",meadow:"#c4d3aa",village:"#cec7a9",town:"#d7ceba",water:"#87b9c3",beach:"#e4d8ae",airport:"#cccab7",boundary:"#87b9c3"};
+   const cell=mapContacts.size?14:8,nx=Math.ceil(W/cell),ny=Math.ceil(H/cell),palette={forest:"#85ac86",meadow:"#c4d3aa",village:"#cec7a9",town:"#d7ceba",water:"#87b9c3",beach:"#e4d8ae",airport:"#cccab7",boundary:"#87b9c3"};
    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const [x,y]=m.unproject((i+.5)*cell,(j+.5)*cell),land=E.landAt(x,y);C.fillStyle=land==="field"?E.cropAt(x,y).color:palette[land];C.fillRect(i*cell,j*cell,cell,cell);}
   }else{
    for(const [areas,color] of [[E.forests,"#85ac86"],[E.lakes,"#87b9c3"]])for(const p of areas){if(!inside(p.x,p.y,Math.max(p.rx,p.ry)))continue;const q=P(p.x,p.y);C.fillStyle=color;C.beginPath();C.ellipse(...q,p.rx*m.scale,p.ry*m.scale,rotation,0,2*Math.PI);C.fill();}
@@ -1170,7 +1172,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // Every renderer uses the same left/right state, including the player's trailer
   // and reflected bodywork. A single phase keeps the two lamps in sync.
   function vehicleIndicatorState(env,player,actor){
-   if(env.preview||actor?.kind==="tram"||actor?.kind==="cycle")return [0,0];
+   if(env.preview||actor?.kind==="tram"||actor?.kind==="cycle"||(!player&&actor?.site!==undefined&&!actor?.crashed))return [0,0];
    const own=player||actor?.playerSignals===true,g=env.g;
    const direction=own?g?.signal:(actor?.signal||actor?.junctionSignal||0);
    const hazard=own?!!g&&E.hazardLights(g):!!(actor?.crashed||actor?.hazardLights);
@@ -2172,14 +2174,14 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   button.textContent="Zoom "+button.dataset.level;
   button.setAttribute("aria-label","Zmień przybliżenie jazdy, poziom "+level+" z "+driveScales.length);button.title="Kamera perspektywiczna 3D zza pojazdu";
  }
- function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=E.renderPixelRatio(w,h,devicePixelRatio||1,quality);const W=Math.round(w*dpr),H=Math.round(h*dpr);if(canvas.width!==W)canvas.width=W;if(canvas.height!==H)canvas.height=H;}
+ function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=E.renderPixelRatio(w,h,devicePixelRatio||1,quality);const W=Math.round(w*dpr),H=Math.round(h*dpr);if(frameCanvas.width!==W)frameCanvas.width=W;if(frameCanvas.height!==H)frameCanvas.height=H;/* Present completed frames at native backing size; CSS scales the canvas to the viewport. */}
  if(typeof ResizeObserver==="function")new ResizeObserver(resize).observe(canvas);else window.addEventListener("resize",resize);resize();
  $("repair").onclick=()=>{if(E.repairWheels(g)){hud();save();}};
 
  // Shared metre-scale animated 1980s citizens: same geometry in the chase camera and mirrors.
  function citizenHash(id){let h=2166136261;for(const c of String(id??"person"))h=Math.imul(h^c.charCodeAt(0),16777619);return (h^(h>>>16))>>>0;}
  function citizenProfile(p,fallback){
-  const n=citizenHash(p.id),look=citizenHash("retro-style:"+p.id),detail=citizenHash("retro-detail:"+p.id),role=p.role||(p.child?"child":p.directing||/worker|marshal|rescue|medic|police|garbage/i.test(String(p.id))?"service":n%13===0?"teen":n%17===0?"elder":"adult");
+  const n=citizenHash(p.id),look=citizenHash("retro-style:"+p.id),detail=citizenHash("retro-detail:"+p.id),role=p.role||(p.child?"child":/worker|marshal|rescue|medic|police|garbage/i.test(String(p.id))?"service":n%13===0?"teen":n%17===0?"elder":"adult");
   const young=role==="child",old=role==="elder",woman=role==="mother"||role==="woman"||((role==="adult"||old||role==="teen")&&n%3===0);
   const civilian=role!=="service",adult=!young&&role!=="teen",riding=!!p.riding;
   const coats=["#8b6948","#344c65","#78603e","#784345","#79776a","#48564d","#9b875e","#626b79","#a28b76","#4d5f79","#8b3f54","#387b78","#b7a27b","#80648d"];
@@ -2729,7 +2731,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const depth=camera.viewDepth||camera.depth,scale=camera.scaleAt(p.x,p.y),raw=[];
   if(!Number.isFinite(scale)||scale<=0||typeof depth!=="function")return;
   citizenMesh(p,t,scale,depth,(points,color)=>raw.push({points,color}),shade,ambient,fallback);
-  paintDepthFaces(ctx,raw,camera,320,bodies?citizenOccluderFaces(p,bodies,camera):[]);
+  paintDepthFaces(ctx,raw,camera,scale<9?112:320,bodies?citizenOccluderFaces(p,bodies,camera):[]);
  }
  // Project and depth-test the complete combined geometry, not separate
  // transparent images of the truck and the wreck.
@@ -2838,13 +2840,24 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   const geo={ground,solids};cemeteryGeometryCache.set(c.id,geo);return geo;
  }
- function drawMirrors(pose,actors,visualT=g.worldT){
+ function mirrorActorsKey(pose,actors,vehicleWidth){
+  // Throttle ordinary movement, but never retain a vehicle that has left
+  // the reflected field of view or retain an obsolete visible paint colour.
+  const left=E.sideMirror(pose,-1,vehicleWidth,1,1),right=E.sideMirror(pose,1,vehicleWidth,1,1),visible=[];
+  for(const {n,p} of actors){
+   if(!n||!p||Math.hypot(p.x-pose.x,p.y-pose.y)>116)continue;
+   const L=E.actorLength(n),W=E.actorWidth(n),mask=(left.sees(p,L,W)?1:0)|(right.sees(p,L,W)?2:0);
+   if(mask)visible.push(JSON.stringify([n.id??n.kind,mask,n.model??"",n.color??""]));
+  }
+  return visible.sort().join("|");
+ }
+ function drawMirrors(pose,actors,visualT=g.worldT,sharedCitizenBodies=null){
   const selected=E.vehicle(g.index);
   if(selected.trailer){const bodies=E.combinationBodies(pose,selected,g.trailerState),tail=bodies[1];pose=bodies[0];actors=[...actors,{n:{...trailerLampActor(g,null,selected,E.trailerGeometry(selected)),color:"#a5bbc9"},p:tail}];}
   const panel=$("mirrors");
   panel.hidden=fuelOpen||!ready||overviewOpen||!!garageMode||g.done||!$("settings-panel").hidden||!$("theory-panel").hidden||!$("mission-panel").hidden||E.accidentActive(g)||E.policeHold(g);
   if(panel.hidden){mirrorFrameAt=-Infinity;mirrorFrameKey="";return;}
-  const stamp=nowMs(),key=[zoom,g.index,w,h,g.signal,E.blink(g),E.hazardLights(g),Math.floor(g.worldT/.4)%2].join(":"),interval=Math.min(150,Math.max(mobileDisplay?85:60,workMs*3));if(key===mirrorFrameKey&&stamp-mirrorFrameAt<interval)return;mirrorFrameAt=stamp;mirrorFrameKey=key;
+  const stamp=nowMs(),key=[zoom,g.index,w,h,g.signal,E.blink(g),E.hazardLights(g),Math.floor(g.worldT/.4)%2,mirrorActorsKey(pose,actors,selected.width)].join(":"),interval=Math.min(250,Math.max(mobileDisplay?105:80,workMs*4));if(key===mirrorFrameKey&&stamp-mirrorFrameAt<interval)return;mirrorFrameAt=stamp;mirrorFrameKey=key;
   // Both mirrors query the SAME authored world as the main view. Only the
   // optical projection and level of detail differ; nothing is a screen proxy.
   const reach=85,world={x:pose.x,y:pose.y,worldT:g.worldT,accident:g.accident,medicalRemoved:g.medicalRemoved},
@@ -2857,7 +2870,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    furniture=visibleFurniture(pose,reach),crossings=E.nearby(world,reach),
    buildings=[...new Set([...sites.flatMap(s=>s.buildings),...homes.map(h=>h.building)])],
    palettes={forest:"#68825d",field:"#b0ad7c",meadow:"#899f70",town:"#9eaf8b",village:"#a4ad80",airport:"#a3a9a0",beach:"#ddc48c",water:"#6ea3bc",boundary:"#6ea3bc"};
-  const mirrorCitizenBodies=E.pedestrianSceneBodies(g,pose.x,pose.y,reach+20,actors,pose);
+  const mirrorCitizenBodies=sharedCitizenBodies||E.pedestrianSceneBodies(g,pose.x,pose.y,reach+20,actors,pose);
   const landscape=[];
   for(let x=Math.floor((pose.x-reach)/25)*25;x<=pose.x+reach;x+=25)for(let y=Math.floor((pose.y-reach)/25)*25;y<=pose.y+reach;y+=25){
    if(Math.hypot(x+12-pose.x,y+12-pose.y)>reach+12||(x+12-pose.x)*Math.cos(pose.a)+(y+12-pose.y)*Math.sin(pose.a)>20)continue;
@@ -3024,7 +3037,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    for(const b of E.livingAnimalsNear(view.origin.x,view.origin.y,reach,g.worldT))if(view.sees(b,3,2)&&view.scaleAt(b.x,b.y)*Math.max(...E.animalDimensions(b.species))>.75)queue(b.x,b.y,()=>animalMesh(b,g.worldT,view.scaleAt(b.x,b.y),(x,y)=>view.depth(x,y),polygon,shade,ambient),3);
    for(const b of estate.benches)queue(b.x,b.y,()=>estateBenchMesh(b,polygon,shade,ambient),3);
-   for(const raw of people){if(E.casualtyUnavailable(g,raw.id))continue;const grounded=E.pedestrianGroundPose(E.pedestrianVisualPose(g,raw,visualT),mirrorCitizenBodies);if(!grounded)continue;const p=visualCitizen(grounded,visualT);queue(p.x,p.y,()=>paintCitizen3D(c,p,visualT,view,shade,ambient,p.color,mirrorCitizenBodies),p.role==="mother"?3:2.5);}
+   for(const raw of people){if(E.casualtyUnavailable(g,raw.id)||!view.sees(raw,7,7))continue;const grounded=E.pedestrianGroundPose(E.pedestrianVisualPose(g,raw,visualT),mirrorCitizenBodies);if(!grounded)continue;const p=visualCitizen(grounded,visualT);queue(p.x,p.y,()=>paintCitizen3D(c,p,visualT,view,shade,ambient,p.color,mirrorCitizenBodies),p.role==="mother"?3:2.5);}
    for(const v of E.fallenRiders(g)){const p={...v,a:v.fallA??v.a??g.a,falling:true,walking:false,v:0,role:"adult"};queue(p.x,p.y,()=>paintCitizen3D(c,p,g.worldT,view,shade,ambient,"#75818a"),3);}
    for(const st of E.stations)if(Math.hypot(st.x-pose.x,st.y-pose.y)<reach+25)queue(st.x,st.y,()=>paintCPN(st,polygon,shade,ambient,sunlight.night,view.origin,Math.hypot(g.x-st.x,g.y-st.y)<13),25);
    const adBoards=DriveAds.near(pose.x,pose.y,reach);DriveAds.poll(adBoards);for(const b of adBoards)queue(b.x,b.y,()=>DriveAds.draw(b,c,view.project,polygon,view.depth,view.origin,view.scaleAt(b.x,b.y),ambient,sunlight.night||sunlight.level<.62),12);
@@ -3102,8 +3115,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    polygon(camera.groundPolygon([[x-.25,y-.25],[x+ww+.25,y-.25],[x+ww+.8,y+hh+.8],[x-.25,y+hh+.25]]),"rgba(30,39,27,.18)");
    const corners=[[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]],base=corners.map(p=>P(...p,bottom)),roof=corners.map(p=>P(...p,height));
    const faces=base.map((p,i)=>({i,depth:(p[1]+base[(i+1)%4][1])/2})).sort((a,b)=>a.depth-b.depth);
-   for(const {i} of faces.slice(-2)){const j=(i+1)%4;polygon([base[i],base[j],roof[j],roof[i]],shade(color,ambient*(i%2?.69:.82)));}
-   polygon(roof,shade(color,ambient*1.10));
+   for(const {i} of faces.slice(-2)){const j=(i+1)%4;polygon(camera.groundPolygon([[...corners[i],bottom],[...corners[j],bottom],[...corners[j],height],[...corners[i],height]]),shade(color,ambient*(i%2?.69:.82)));}
+   polygon(camera.groundPolygon(corners.map(p=>[...p,height])),shade(color,ambient*1.10));
   }
   function tree(x,y,r,forest){
    const v=E.vegetationVariant(x,y,r,forest),s=camera.scaleAt(x,y),p=P(x,y),base=P(x,y,v.height*.53),top=P(x,y,v.height);
@@ -3152,6 +3165,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   function pathRoad(r,color,width){line(r.A.x,r.A.y,r.B.x,r.B.y,color,width);}
   function box(x,y,ww,hh,c){if(oblique){polygon(camera.groundPolygon([[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]]),c);return;}const a=P(x,y);ctx.fillStyle=c;ctx.fillRect(a[0],a[1],ww*z,hh*z);}
+  function visibleBuilding(b){
+   const cx=b.x+b.w/2,cy=b.y+b.h/2,pad=Math.max(b.w,b.h)/2+b.height;if(visible(cx,cy,pad))return true;
+   if(Math.hypot(cx-camera.x,cy-camera.y)>sight+pad)return false;
+   const a=[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]],faces=[a.map(p=>[...p,b.height])];
+   for(let i=0;i<4;i++){const j=(i+1)%4;faces.push([[...a[i],0],[...a[j],0],[...a[j],b.height],[...a[i],b.height]]);}
+   return faces.some(f=>{const p=camera.groundPolygon(f);return p.length>=3&&Math.max(...p.map(q=>q[0]))>=0&&Math.min(...p.map(q=>q[0]))<=w&&Math.max(...p.map(q=>q[1]))>=0&&Math.min(...p.map(q=>q[1]))<=h;});
+  }
   function urbanBuilding(b){
    const {x,y,w:ww,h:hh,height:H,wall:baseWall,roof:baseRoof,shape,label,flip}=b,cx=x+ww/2,cy=y+hh/2,frontFace=b.frontFace??2,houseNumber=b.houseNumber,settlementAppearance=b.settlementStyle;
    const materialSeed=(Math.imul(Math.round(x),73856093)^Math.imul(Math.round(y),19349663))>>>0;
@@ -3159,7 +3179,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(shape==="container"||shape==="warehouse"){
     const cargo=shape==="container",south=y+hh;
     if(oblique){
-     const face=(a,b,c,d,color)=>polygon([P(...a),P(...b),P(...c),P(...d)],shade(color,ambient));
+     const face=(a,b,c,d,color)=>polygon(camera.groundPolygon([a,b,c,d]),shade(color,ambient));
      const end=(camera.eye?.x??camera.x)<cx?x:x+ww,front=(camera.eye?.y??camera.y)<cy?y:south;
      face([end,y,0],[end,south,0],[end,south,H],[end,y,H],wall);
      face([x,front,0],[x+ww,front,0],[x+ww,front,H],[x,front,H],wall);
@@ -3172,7 +3192,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(!oblique){box(x,y,ww,hh,roof);if(shape==="gable"||shape==="spire")line(cx,y,cx,y+hh,"#d5b9a1",.4);return;}
    const corners=[[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]],base=corners.map(p=>P(...p)),top=corners.map(p=>P(...p,H));
    const faces=corners.map((p,i)=>{const q=corners[(i+1)%4],dx=q[0]-p[0],dy=q[1]-p[1];return {i,depth:(base[i][1]+base[(i+1)%4][1])/2,visible:(camera.eye.x-p[0])*dy-(camera.eye.y-p[1])*dx>0};}).sort((a,b)=>a.depth-b.depth);
-   const detail=camera.scaleAt(cx,cy)>1.6&&(quality>=1||Math.hypot(cx-camera.x,cy-camera.y)<sight*.58);
+   const detail=camera.scaleAt(cx,cy)>(quality===0?4.2:2.1)&&corners.every(p=>camera.viewDepth(...p,H)>camera.near+1)&&(quality>=1||Math.hypot(cx-camera.x,cy-camera.y)<sight*.42);
    const panels=new Map();
    const panel=(a,b,t1,t2,h1,h2,col)=>{const pt=(t,z)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,z],path=camera.groundPolygon([pt(t1,h1),pt(t2,h1),pt(t2,h2),pt(t1,h2)]);if(path.length<3)return;if(!panels.has(col))panels.set(col,[]);panels.get(col).push(path);};
    function paintPanels(){for(const [col,paths] of panels){ctx.beginPath();for(const path of paths)appendPolygon(path);ctx.fillStyle=col;ctx.fill();}panels.clear();}
@@ -3223,7 +3243,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      paintPanels();
      if(houseNumber&&i===frontFace)paintHouseAddress(ctx,houseNumber,a,b,H,camera,ambient,shade);
    }
-   polygon(top,shade(roof,ambient));
+   polygon(camera.groundPolygon(corners.map(p=>[...p,H])),shade(roof,ambient));
    if(shape==="gable"){
     const raise=Math.min(4,Math.min(ww,hh)*.22);
     const alongY=hh>=ww,hip=(Math.abs(Math.round(cx*3+cy))%4)===0;
@@ -3231,7 +3251,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const r1=alongY?[cx,y+(hip?hh*.22:0),H+raise]:[x+(hip?ww*.22:0),cy,H+raise],r2=alongY?[cx,y+hh-(hip?hh*.22:0),H+raise]:[x+ww-(hip?ww*.22:0),cy,H+raise];
     const facets=alongY?[[eaves[0],eaves[3],r2,r1],[eaves[1],eaves[2],r2,r1],[eaves[0],eaves[1],r1],[eaves[2],eaves[3],r2]]:[[eaves[0],eaves[1],r2,r1],[eaves[3],eaves[2],r2,r1],[eaves[0],eaves[3],r1],[eaves[1],eaves[2],r2]];
     const order=facets.map((points,i)=>({points,i,depth:points.reduce((d,p)=>d+(p[0]*Math.cos(yaw)+p[1]*Math.sin(yaw))*(camera.depthCos??.82)-p[2]*(camera.depthSin??camera.tilt),0)/points.length})).sort((a,b)=>b.depth-a.depth);
-    for(const {points,i} of order){polygon(points.map(p=>P(...p)),shade(i<2||hip?roof:wall,ambient*(i%2?.86:1.08)));
+    for(const {points,i} of order){polygon(camera.groundPolygon(points),shade(i<2||hip?roof:wall,ambient*(i%2?.86:1.08)));
      if(detail&&(i<2||hip)&&points.length===4){const [a,b,c,d]=points,lerp=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t),draw=(a,b,c,w)=>{ctx.strokeStyle=shade(c,ambient);ctx.lineWidth=Math.max(.45,camera.scaleAt(cx,cy)*w);ctx.beginPath();ctx.moveTo(...P(...a));ctx.lineTo(...P(...b));ctx.stroke();};
       const rows=Math.min(14,Math.max(4,Math.ceil(Math.hypot(a[0]-d[0],a[1]-d[1])/ .42))),cols=Math.min(22,Math.max(5,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.45)));
       for(let row=1;row<rows;row++)draw(lerp(a,d,row/rows),lerp(b,c,row/rows),"#514c45",.024);
@@ -3294,7 +3314,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
       const face=(u,v)=>P((a[0]+b[0])/2+(b[0]-a[0])*u/len,(a[1]+b[1])/2+(b[1]-a[1])*u/len,H-3.2+v);
       const dial=radius=>Array.from({length:24},(_,j)=>face(radius*Math.cos(j*Math.PI/12),radius*Math.sin(j*Math.PI/12)));
       polygon(dial(2.05),"#4a453a");polygon(dial(1.73),"#eee1b9");
-      const now=new Date(),minute=now.getMinutes(),hour=now.getHours()%12+minute/60;
+      const now=new Date(visualT*1000),minute=now.getMinutes(),hour=now.getHours()%12+minute/60;
       ctx.strokeStyle="#33372e";ctx.lineWidth=Math.max(1,camera.scaleAt(cx,cy)*.15);
       for(const [angle,len] of [[hour*Math.PI/6,1.02],[minute*Math.PI/30,1.45]]){
        ctx.beginPath();ctx.moveTo(...face(0,0));ctx.lineTo(...face(len*Math.sin(angle),len*Math.cos(angle)));ctx.stroke();
@@ -3474,7 +3494,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     }
    }
    for(const c of s.courts)if(visible(c.x+c.w/2,c.y+c.h/2,Math.max(c.w,c.h)/2+5))urbanCourt(c);
-   for(const b of s.buildings){const cx=b.x+b.w/2,cy=b.y+b.h/2;if(!visible(cx,cy,Math.max(b.w,b.h)/2+b.height))continue;if(oblique)add(cx,cy,()=>urbanBuilding(b));else urbanBuilding(b);}
+   for(const b of s.buildings){const cx=b.x+b.w/2,cy=b.y+b.h/2;if(!visibleBuilding(b))continue;if(oblique)objects.push({depth:P(cx,cy)[1],paint:()=>urbanBuilding(b)});else urbanBuilding(b);}
   }
   for(const d of E.settlementDetailsNear(camera.x,camera.y,sight+12)){if(visible(d.x+d.w/2,d.y+d.h/2,Math.max(d.w,d.h)+2))settlementFixture(d);}
   for(const lake of E.lakes){if(Math.abs(lake.x-camera.x)>lake.rx+sight||Math.abs(lake.y-camera.y)>lake.ry+sight)continue;if(oblique)continue;const p=P(lake.x,lake.y);ctx.fillStyle="#76a6be";ctx.beginPath();ctx.ellipse(p[0],p[1],lake.rx*z,lake.ry*z,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#96bfae";ctx.lineWidth=Math.max(2,2*z);ctx.stroke();}
@@ -4158,9 +4178,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(oblique)objects.push({depth:P(anchor.x,anchor.y)[1],paint});else paint();
   }
   for(const n of E.tramsNear(actorView,sight+20))if(visible(n.x,n.y,16)){const paint=()=>car(n.x,n.y,n.a,n.color,false,n);if(oblique)add(n.x,n.y,paint);else paint();}
-  const paintedCitizens=new Set(),citizenBodies=E.pedestrianSceneBodies(g,camera.x,camera.y,sight+22,visualTraffic,pose);
+  const paintedCitizens=new Set(),citizenBodies=E.pedestrianSceneBodies(g,pose.x,pose.y,Math.max(sight+Math.hypot(camera.x-pose.x,camera.y-pose.y)+22,110),visualTraffic,pose);
   function pedestrian(p,color){
-   if(E.casualtyUnavailable(g,p.id))return;p=E.pedestrianGroundPose(E.pedestrianVisualPose(g,p,visualT),citizenBodies);if(!p)return;p=visualCitizen(p,visualT);
+   if(E.casualtyUnavailable(g,p.id)||!visible(p.x,p.y,7)||p.id!=null&&paintedCitizens.has(p.id))return;p=E.pedestrianGroundPose(E.pedestrianVisualPose(g,p,visualT),citizenBodies);if(!p)return;p=visualCitizen(p,visualT);
    if(!visible(p.x,p.y,p.role==="mother"?4:3.5)||p.id!=null&&paintedCitizens.has(p.id))return;if(p.id!=null)paintedCitizens.add(p.id);
    if(oblique){add(p.x,p.y,()=>paintCitizen3D(ctx,p,visualT,camera,shade,ambient,color,citizenBodies));return;}
    const m=citizenProfile(p,color),q=P(p.x,p.y);ctx.fillStyle=shade(m.cloth,ambient);ctx.beginPath();ctx.ellipse(q[0],q[1],Math.max(.65,z*m.height*.15),Math.max(.65,z*m.height*.11),citizenHeading(p,visualT),0,Math.PI*2);ctx.fill();
@@ -4236,7 +4256,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const top=camera.horizon-h*.045,bottom=camera.horizon+h*.115,haze=ctx.createLinearGradient(0,top,0,bottom);
    if(haze?.addColorStop){haze.addColorStop(0,"rgba(202,218,221,0)");haze.addColorStop(.28,"rgba(202,218,221,.21)");haze.addColorStop(1,"rgba(202,218,221,0)");ctx.fillStyle=haze;ctx.fillRect(0,top,w,bottom-top);}
   }
-  drawMirrors(pose,visualTraffic,visualT);
+  drawMirrors(pose,visualTraffic,visualT,citizenBodies);
   // Subtle overcast/mist overlay and one batched rain path. Avoid heavy particles,
   // screen-wide glare or a weather-dependent frame-rate cost.
   if(weather.cloud>.01||weather.mist>.01){ctx.fillStyle="rgba(143,158,169,"+((weather.cloud*.075+weather.mist*.24)*(.55+.45*sunlight.level))+")";ctx.fillRect(0,0,w,h);}
@@ -4454,7 +4474,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  canvas.addEventListener("wheel",e=>{if(e.ctrlKey||e.metaKey||drivingInputBlocked()||!e.deltaY)return;e.preventDefault();const t=nowMs();if(t-wheelAt<110)return;wheelAt=t;zoomDrivingBy(e.deltaY<0?1:-1);},{passive:false});
  $("map-fuel").onclick=gpsFuel;$("map-practice").onclick=()=>{const target=E.gpsSiteTarget(E.practiceSite.id,g.index);if(target){gpsSet(target);$("map-place").value=String(E.practiceSite.id);mapCenter={x:E.practiceSite.x+E.practiceSite.w/2,y:E.practiceSite.y+E.practiceSite.h/2};mapZoom=3.5;drawOverview();}};$("map-cancel").onclick=()=>{gpsClear();drawOverview();};$("map-go").onclick=()=>{if(gpsRoute||practiceNav)setOverview(false);};
  miniMap.onclick=()=>{if(!ready||miniMap.disabled||overviewOpen)return;mapCenter=null;overviewLocalScale=true;setOverview(true);};
- $("map-toggle").onclick=()=>setOverview(!overviewOpen);$("map-close").onclick=()=>{setOverview(false);focusDriving();};$("map-minus").onclick=()=>{mapZoom=Math.max(0,mapZoom-.5);mapAt=-Infinity;drawOverview();};$("map-plus").onclick=()=>{mapZoom=Math.min(maxMapZoom,mapZoom+.5);mapAt=-Infinity;drawOverview();};$("map-local").onclick=()=>{mapCenter=null;mapZoom=maxMapZoom;mapAt=-Infinity;drawOverview();};
+ $("map-toggle").onclick=()=>setOverview(!overviewOpen);$("map-close").onclick=()=>{setOverview(false);focusDriving();};$("map-minus").onclick=()=>{mapZoom=Math.max(0,mapZoom-.5);mapAt=-Infinity;drawOverview();};$("map-plus").onclick=()=>{mapZoom=Math.min(maxMapZoom,mapZoom+.5);mapAt=-Infinity;drawOverview();};$("map-local").onclick=()=>{mapCenter=null;overviewLocalScale=false;mapZoom=maxMapZoom;mapAt=-Infinity;drawOverview();};
 
  updateAudioOptions();window.speechSynthesis?.addEventListener?.("voiceschanged",updateAudioOptions);
  $("sound").onclick=()=>{soundOn=!soundOn;rememberPreference("driving-sound",soundOn);if(soundOn)initSiren();else silence();updateAudioOptions();};
@@ -4591,7 +4611,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  function frame(t){
   const frameStart=nowMs();
-  if(t-lightAt>=500||!lightAt){const date=new Date();sunlight=E.daylight(date);weather=E.weatherAt(date);g.weather=weather;lightAt=t;}
+  if(t-lightAt>=500||!lightAt){const date=new Date(Number.isFinite(g.worldT)&&g.worldT>0?g.worldT*1000:Date.now());sunlight=E.daylight(date);weather=E.weatherAt(date);g.weather=weather;lightAt=t;}
   let elapsed=last?(t-last)/1000:0;
   // Rescue time is independent of the fixed-step driving budget.
   const departure=g.accident?.phase==="departure",aidElapsed=departure?Math.min(60,Math.max(0,elapsed)):0;
@@ -4602,7 +4622,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(running&&!activeInput){pause();status("Jazda wstrzymana po przerwie.");}
    // Long frames previously skipped adaptation because elapsed was reset below.
    if(quality>0){quality=0;slowFrames=fastFrames=0;resize();}
-   carry=0;elapsed=0;clearInterpolation();
+   carry=0;elapsed=activeInput ? .10 : 0;clearInterpolation();
   }
   // Adapt only visual resolution/detail. Simulation keeps every fixed step.
   if(!overviewOpen&&elapsed>0){
@@ -4651,7 +4671,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(practicalExamSession){practicalExamObserve();}
   try{if(t-hudAt>=100||g.done){hud();if(practicalExamSession||practicalExamMenu)practicalExamRender();hudAt=t;}else{const kmh=Math.round(Math.abs(g.v)*3.6),speed=$("speed");if(String(speed.textContent)!==String(kmh))speed.textContent=kmh;}
    if(overviewOpen){if(t-mapAt>=200){drawOverview();mapAt=t;}}else if(t>=cameraRetryAt){
-    if(w<2||h<2)resize();draw(elapsed||1/60);$("map-state").hidden=true;canvas.dataset.render="ok";
+    if(w<2||h<2)resize();draw(elapsed||1/60);if(canvas.width!==frameCanvas.width)canvas.width=frameCanvas.width;if(canvas.height!==frameCanvas.height)canvas.height=frameCanvas.height;displayCtx.setTransform(1,0,0,1,0,0);displayCtx.drawImage(frameCanvas,0,0,canvas.width,canvas.height);$("map-state").hidden=true;canvas.dataset.render="ok";
     if(renderFailed){renderFailed=false;cameraRetryAt=0;status("Przywrócono kamerę 3D. Naciśnij gaz, aby wznowić.");}
    }}
   catch(error){
@@ -4660,7 +4680,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(!renderFailed){console.error("Driving 3D render failed:",error);renderFailed=true;pause();}
    oblique=true;cameraState=null;quality=0;slowFrames=fastFrames=0;cameraRetryAt=t+750;
    // Reset canvas state after a possible unmatched save()/transform in failed drawing.
-   canvas.width=canvas.width;resize();
+   frameCanvas.width=frameCanvas.width;resize();
    canvas.dataset.render="retry";$("map-state").textContent="Przywracanie widoku 3D…";$("map-state").hidden=false;
   }
   try{drawMiniMap(t);}catch(error){if(!miniError){miniError=true;console.warn("Minimapa:",error);} $("minimap-road").textContent="Otwórz mapę";}

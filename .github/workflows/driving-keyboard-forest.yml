@@ -29,6 +29,17 @@ on:
       - 'scripts/test-driving-visual-preparation*.mjs'
       - 'scripts/test-driving-traffic-survey.mjs'
       - '.github/workflows/driving-keyboard-forest.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/driving.tsx'
+      - 'src/drivingKeyboardBridge.mjs'
+      - 'public/academy/driving-world*'
+      - 'public/academy/driving-authored-*'
+      - 'public/academy/driving-theory*'
+      - 'public/academy/assets/driving-theory/**'
+      - 'scripts/test-driving-*.mjs'
+      - '.github/workflows/driving-keyboard-forest.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,8 +49,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [controls, scenery]
-    timeout-minutes: 15
+        suite: [controls, scenery, vehicles, education]
+    # Independent suites avoid a single 15-minute scenery job cancelling
+    # the still-unexecuted photo/theory regression at the end of the queue.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -57,6 +70,7 @@ jobs:
           node scripts/test-driving-rural-world.mjs
           node scripts/test-driving-theory-release.mjs
           node scripts/test-driving-theory.mjs
+          node scripts/test-driving-practical-exam.mjs
           node scripts/test-driving-visual-preparation.mjs
           node scripts/test-driving-living-city.mjs
           node scripts/test-driving-bypass-roundabouts.mjs
@@ -84,14 +98,19 @@ jobs:
             node scripts/test-driving-driver-feedback.mjs
             node scripts/test-driving-close-view.mjs
             node scripts/test-driving-bypass-roundabouts-browser.mjs
-          else
+          elif [ "$SUITE" = scenery ]; then
             node scripts/test-driving-road-scenery-browser.mjs
             node scripts/test-driving-properties-browser.mjs
             node scripts/test-driving-living-details-browser.mjs
+          elif [ "$SUITE" = vehicles ]; then
             node scripts/test-driving-garage-browser.mjs
             node scripts/test-driving-trailer-browser.mjs
+          elif [ "$SUITE" = education ]; then
             node scripts/test-driving-visual-preparation-browser.mjs
             node scripts/test-driving-theory-browser.mjs
+          else
+            echo "Unknown regression suite: $SUITE" >&2
+            exit 1
           fi
       - name: Save simulator screenshots
         if: always()

@@ -5,7 +5,8 @@ export function installDrivingKeyboardBridge({host,document,getFrame,origin}){
  const send=(action,code='',repeat=false)=>getFrame()?.contentWindow?.postMessage({type:'trenerki-driving-key',mode:'journey',action,code,repeat},origin);
  const editable=target=>target?.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(target?.tagName)||!!target?.closest?.('[contenteditable="true"]');
  const down=e=>{
-  if(!codes.has(e.code)||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||editable(e.target))return;
+  if(editable(e.target)||editable(document.activeElement)){clear();return;}
+  if(!codes.has(e.code)||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
   // Space still activates a focused account-toolbar button/link normally.
   if(e.code==='Space'&&['BUTTON','A'].includes(e.target?.tagName))return;
   e.preventDefault();pressed.add(e.code);send('down',e.code,!!e.repeat);
@@ -13,6 +14,7 @@ export function installDrivingKeyboardBridge({host,document,getFrame,origin}){
  const up=e=>{if(!pressed.delete(e.code))return;e.preventDefault();send('up',e.code);};
  const clear=()=>{if(!pressed.size)return;pressed.clear();send('clear');};
  const visibility=()=>{if(document.hidden)clear();};
- host.addEventListener('keydown',down);host.addEventListener('keyup',up);host.addEventListener('blur',clear);document.addEventListener('visibilitychange',visibility);
- return ()=>{clear();host.removeEventListener('keydown',down);host.removeEventListener('keyup',up);host.removeEventListener('blur',clear);document.removeEventListener('visibilitychange',visibility);};
+ const focus=e=>{if(editable(e.target)||editable(document.activeElement))clear();};
+ host.addEventListener('keydown',down);host.addEventListener('keyup',up);host.addEventListener('blur',clear);document.addEventListener('visibilitychange',visibility);document.addEventListener('focusin',focus);
+ return ()=>{clear();host.removeEventListener('keydown',down);host.removeEventListener('keyup',up);host.removeEventListener('blur',clear);document.removeEventListener('visibilitychange',visibility);document.removeEventListener('focusin',focus);};
 }
