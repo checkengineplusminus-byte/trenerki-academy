@@ -99,6 +99,9 @@ jobs:
             node scripts/test-driving-close-view.mjs
             node scripts/test-driving-bypass-roundabouts-browser.mjs
           elif [ "$SUITE" = scenery ]; then
+            node scripts/test-driving-visibility-bounds.mjs
+            node scripts/test-driving-ground-recovery.mjs
+            node scripts/test-driving-stability.mjs
             node scripts/test-driving-road-scenery-browser.mjs
             node scripts/test-driving-properties-browser.mjs
             node scripts/test-driving-living-details-browser.mjs

@@ -3125,8 +3125,30 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    return out.map(projectLocal);
   }
+  // Reject a complete world-space AABB only when it lies outside a frustum plane.
+  // Its centre may be behind the near plane while a roof, limb or bumper is visible.
+  const hor=w/(2*focal),ver=h/(2*focal),planes=[];
+  const plane=(nd,nr,nu,offset=0)=>{
+   const forward=nd*cos+nu*sin,nx=forward*f-nr*s,ny=forward*s+nr*f,nz=-nd*sin+nu*cos;
+   planes.push([nx,ny,nz,offset,Math.abs(nx),Math.abs(ny),Math.abs(nz)]);
+  };
+  plane(1,0,0,-near);plane(hor,1,0);plane(hor,-1,0);plane(ver,0,1);plane(ver,0,-1);
+  function boundsVisible(px,py,hx,hy,z0=0,z1=0){
+   if(![px,py,hx,hy,z0,z1].every(Number.isFinite)||hx<0||hy<0||z1<z0)return false;
+   const dx=px-eye.x,dy=py-eye.y,dz=(z0+z1)*.5-eye.z,hz=(z1-z0)*.5;
+   for(const p of planes)if(p[0]*dx+p[1]*dy+p[2]*dz+p[3]+p[4]*hx+p[5]*hy+p[6]*hz < -1e-7)return false;
+   return true;
+  }
+  function boxWallOrder(x,y,ww,hh){
+   // Wall IDs follow the CCW footprint. Decide from the real eye, not clamped screen Y.
+   const ids=[];if(eye.y<y)ids.push(0);if(eye.x>x+ww)ids.push(1);if(eye.y>y+hh)ids.push(2);if(eye.x<x)ids.push(3);
+   // A camera inside a solid still gets back walls, rather than a missing building.
+   if(!ids.length)ids.push(0,1,2,3);
+   const centers=[[x+ww/2,y],[x+ww,y+hh/2],[x+ww/2,y+hh],[x,y+hh/2]];
+   return ids.sort((a,b)=>viewDepth(...centers[b])-viewDepth(...centers[a])||a-b);
+  }
   const look=mobile?32:44,radius=mobile?(quality===0?135:155):(quality===0?155:195);
-  return {x:x+f*look,y:y+s*look,eye,width:w,height:h,project,viewDepth,near,scaleAt:(px,py)=>focal/Math.max(near,viewDepth(px,py)),radius,tilt:sin,depthCos:cos,depthSin:sin,horizon,groundPolygon};
+  return {x:x+f*look,y:y+s*look,eye,width:w,height:h,project,viewDepth,near,scaleAt:(px,py)=>focal/Math.max(near,viewDepth(px,py)),radius,tilt:sin,depthCos:cos,depthSin:sin,horizon,groundPolygon,boundsVisible,boxWallOrder};
  }
  function draw(elapsed=1/60){
   const pose=mixPose(beforeStep,{x:g.x,y:g.y,a:g.a}),visualT=beforeStep?beforeStep.worldT+(g.worldT-beforeStep.worldT)*renderBlend:g.worldT;
@@ -3139,7 +3161,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // An actual 3D chase projection at every viewport and zoom; only the separate overview is 2D.
   oblique=true;const camera=chaseCamera(pose.x,pose.y,yaw,Math.max(1,w),Math.max(1,h),zoom,E.vehicle(g.index),quality,mobileDisplay),P=camera.project;canvas.dataset.camera="3d";canvas.dataset.zoom=String(zoom);
   g.trafficRadius=Math.ceil(camera.radius+Math.hypot(camera.x-pose.x,camera.y-pose.y)+45);
-  const objects=[],add=(x,y,paint)=>{if(camera.viewDepth&&camera.viewDepth(x,y)<camera.near)return;objects.push({depth:P(x,y)[1],paint});};
+  const objects=[],queueObject=(x,y,paint)=>objects.push({depth:-camera.viewDepth(x,y),paint}),add=(x,y,paint)=>{if(camera.viewDepth(x,y)<camera.near)return;queueObject(x,y,paint);};
   const actorView={x:camera.x,y:camera.y,worldT:visualT,accident:g.accident,medicalRemoved:g.medicalRemoved};
   function appendPolygon(points){if(points.length<3)return;for(let i=0;i<points.length;i++){const p=points[i];if(i)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1]);}ctx.closePath();}
   function polygon(points,color){ctx.beginPath();appendPolygon(points);ctx.fillStyle=color;ctx.fill();}
@@ -3147,9 +3169,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const ambient=(.48+.52*sunlight.level)*(1-weather.cloud*.12-weather.mist*.08);
   function solid(x,y,ww,hh,height,color,bottom=0){
    polygon(camera.groundPolygon([[x-.25,y-.25],[x+ww+.25,y-.25],[x+ww+.8,y+hh+.8],[x-.25,y+hh+.25]]),"rgba(30,39,27,.18)");
-   const corners=[[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]],base=corners.map(p=>P(...p,bottom)),roof=corners.map(p=>P(...p,height));
-   const faces=base.map((p,i)=>({i,depth:(p[1]+base[(i+1)%4][1])/2})).sort((a,b)=>a.depth-b.depth);
-   for(const {i} of faces.slice(-2)){const j=(i+1)%4;polygon(camera.groundPolygon([[...corners[i],bottom],[...corners[j],bottom],[...corners[j],height],[...corners[i],height]]),shade(color,ambient*(i%2?.69:.82)));}
+   const corners=[[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]];
+   for(const i of camera.boxWallOrder(x,y,ww,hh)){const j=(i+1)%4;polygon(camera.groundPolygon([[...corners[i],bottom],[...corners[j],bottom],[...corners[j],height],[...corners[i],height]]),shade(color,ambient*(i%2?.69:.82)));}
    polygon(camera.groundPolygon(corners.map(p=>[...p,height])),shade(color,ambient*1.10));
   }
   function tree(x,y,r,forest){
@@ -3199,12 +3220,32 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   function pathRoad(r,color,width){line(r.A.x,r.A.y,r.B.x,r.B.y,color,width);}
   function box(x,y,ww,hh,c){if(oblique){polygon(camera.groundPolygon([[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]]),c);return;}const a=P(x,y);ctx.fillStyle=c;ctx.fillRect(a[0],a[1],ww*z,hh*z);}
+  function visibleVolume(x,y,hx,hy,z0,z1){
+   // The distance budget remains spatially bounded. Frustum rejection is based on
+   // the projected whole volume, not a point whose projection has been clamped.
+   if(Math.hypot(x-camera.x,y-camera.y)>sight+Math.hypot(hx,hy)+Math.max(0,z1))return false;
+   return camera.boundsVisible(x,y,hx,hy,z0,z1);
+  }
   function visibleBuilding(b){
-   const cx=b.x+b.w/2,cy=b.y+b.h/2,pad=Math.max(b.w,b.h)/2+b.height;if(visible(cx,cy,pad))return true;
-   if(Math.hypot(cx-camera.x,cy-camera.y)>sight+pad)return false;
-   const a=[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]],faces=[a.map(p=>[...p,b.height])];
-   for(let i=0;i<4;i++){const j=(i+1)%4;faces.push([[...a[i],0],[...a[j],0],[...a[j],b.height],[...a[i],b.height]]);}
-   return faces.some(f=>{const p=camera.groundPolygon(f);return p.length>=3&&Math.max(...p.map(q=>q[0]))>=0&&Math.min(...p.map(q=>q[0]))<=w&&Math.max(...p.map(q=>q[1]))>=0&&Math.min(...p.map(q=>q[1]))<=h;});
+   const extra=b.shape==="spire"?10.6:b.shape==="gable"?Math.min(4,Math.min(b.w,b.h)*.22)+.7:1;
+   const edge=b.shape==="spire"?1.1:.35;
+   return visibleVolume(b.x+b.w/2,b.y+b.h/2,b.w/2+edge,b.h/2+edge,0,b.height+extra);
+  }
+  function visibleVehicle(n,p=n){
+   const body=(q,L,W,H,actor=n)=>{
+    const a=q.a??actor.a;if(![q.x,q.y,a,L,W,H].every(Number.isFinite)||Math.min(L,W,H)<=0)return false;
+    const c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a)),pitch=Math.abs(Math.sin(actor.towPitch||0))*L/2,base=actor.towZ||0;
+    return visibleVolume(q.x,q.y,c*L/2+s*W/2+.35,s*L/2+c*W/2+.35,Math.min(0,base-pitch-.3),base+pitch+H+.6);
+   };
+   const v=n.learner!==undefined?E.vehicle(n.trainingIndex):n.serviceType==="freight"?E.vehicle(E.truckIndex):null,profile=E.classicProfile(n.model);
+   if(v?.trailer)return E.combinationBodies(p,v,n.trailerState).some(b=>body(b,b.length,b.width,b.part==="trailer"?Math.max(v.height,3.5):v.height));
+   const L=n.kind==="tow"?8+6.8*Math.max(0,Math.min(1,n.ramp||0)):E.actorLength(n),W=E.actorWidth(n);
+   const H=n.kind==="tram"?Math.max(5.8,profile?.height||0):n.height||profile?.height||v?.height||(n.kind==="tow"?2.5:n.kind==="bus"?3.2:n.kind==="farm"?3.6:n.kind==="emergency"?E.rescueInfo(n).height:n.kind==="cycle"?1.9:1.65);
+   return body(p,L,W,H);
+  }
+  function visiblePedestrian(p,margin=0){
+   const radius=(p.role==="mother"||p.falling?1.8:1.15)+margin,base=p.z||0;
+   return visibleVolume(p.x,p.y,radius,radius,Math.min(0,base-.25),Math.max(2.3,base+2.3));
   }
   function urbanBuilding(b){
    const {x,y,w:ww,h:hh,height:H,wall:baseWall,roof:baseRoof,shape,label,flip}=b,cx=x+ww/2,cy=y+hh/2,frontFace=b.frontFace??2,houseNumber=b.houseNumber,settlementAppearance=b.settlementStyle;
@@ -3225,12 +3266,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    if(!oblique){box(x,y,ww,hh,roof);if(shape==="gable"||shape==="spire")line(cx,y,cx,y+hh,"#d5b9a1",.4);return;}
    const corners=[[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]],base=corners.map(p=>P(...p)),top=corners.map(p=>P(...p,H));
-   const faces=corners.map((p,i)=>{const q=corners[(i+1)%4],dx=q[0]-p[0],dy=q[1]-p[1];return {i,depth:(base[i][1]+base[(i+1)%4][1])/2,visible:(camera.eye.x-p[0])*dy-(camera.eye.y-p[1])*dx>0};}).sort((a,b)=>a.depth-b.depth);
+   const wallIds=camera.boxWallOrder(x,y,ww,hh),faces=corners.map((p,i)=>({i,depth:(camera.viewDepth(...p,H)+camera.viewDepth(...corners[(i+1)%4],H))/2})).sort((a,b)=>b.depth-a.depth);
    const detail=camera.scaleAt(cx,cy)>(quality===0?4.2:2.1)&&corners.every(p=>camera.viewDepth(...p,H)>camera.near+1)&&(quality>=1||Math.hypot(cx-camera.x,cy-camera.y)<sight*.42);
    const panels=new Map();
    const panel=(a,b,t1,t2,h1,h2,col)=>{const pt=(t,z)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,z],path=camera.groundPolygon([pt(t1,h1),pt(t2,h1),pt(t2,h2),pt(t1,h2)]);if(path.length<3)return;if(!panels.has(col))panels.set(col,[]);panels.get(col).push(path);};
    function paintPanels(){for(const [col,paths] of panels){ctx.beginPath();for(const path of paths)appendPolygon(path);ctx.fillStyle=col;ctx.fill();}panels.clear();}
-   for(const {i} of faces.filter(f=>f.visible)){
+   for(const i of wallIds){
     const j=(i+1)%4,a=corners[i],b=corners[j];const wallPlane=camera.groundPolygon([[...a,0],[...b,0],[...b,H],[...a,H]]);if(wallPlane.length<3)continue;polygon(wallPlane,shade(wall,ambient*(i%2?.74:.92)));
     if(detail){
      panel(a,b,0,1,0,.40,shade("#85877b",ambient));
@@ -3244,7 +3285,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
       if(i===frontFace){const half=.48/len;panel(a,b,.5-half,.5+half,0,2.1,shade("#665643",ambient));panel(a,b,.5-half+.07/len,.5+half-.07/len,1.15,1.85,shade("#749298",ambient));}
      }
     }
-    if(!detail&&i!==faces.at(-1).i){if(houseNumber&&i===frontFace)paintHouseAddress(ctx,houseNumber,a,b,H,camera,ambient,shade);continue;}
+    if(!detail&&i!==wallIds.at(-1)){if(houseNumber&&i===frontFace)paintHouseAddress(ctx,houseNumber,a,b,H,camera,ambient,shade);continue;}
     const count=Math.max(2,Math.min(detail?10:4,Math.floor(Math.hypot(b[0]-a[0],b[1]-a[1])/(shape==="gable"?4:5))));
     const floors=shape==="apartments"?Math.max(2,Math.floor(H/3.2)):shape==="mall"?2:shape==="gable"&&H>5.8?2:1;
     for(let f=0;f<floors;f++)for(let n=0;n<count;n++){
@@ -3302,7 +3343,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     solid(x+ww*.2,y+hh*.25,1.0,1.0,H+.7,"#949e98",H);solid(x+ww*.63,y+hh*.53,1.2,1.7,H+.55,"#aeb6af",H);
    }else if(shape==="spire"){
     if(b.oakFrame){
-     for(const {i} of faces.slice(-2)){
+     for(const {i} of wallIds.map(i=>({i}))){
       const a=corners[i],end=corners[(i+1)%4];
       const face=(u,z)=>P(a[0]+(end[0]-a[0])*u,a[1]+(end[1]-a[1])*u,z);
       const timber=points=>polygon(points.map(([u,z])=>face(u,z)),shade("#564333",ambient));
@@ -3315,7 +3356,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      }
     }
     if(b.roseWindow){
-     for(const {i} of faces.slice(-2).filter(face=>face.i===1)){
+     for(const {i} of wallIds.map(i=>({i})).filter(face=>face.i===1)){
       const a=corners[i],end=corners[(i+1)%4],length=Math.hypot(end[0]-a[0],end[1]-a[1]);
       const glass=(u,v)=>P((a[0]+end[0])/2+(end[0]-a[0])*u/length,(a[1]+end[1])/2+(end[1]-a[1])*u/length,H-5+v);
       const disc=r=>Array.from({length:32},(_,j)=>glass(r*Math.cos(j*Math.PI/16),r*Math.sin(j*Math.PI/16)));
@@ -3329,7 +3370,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      }
     }
     if(b.bellGallery){
-     for(const {i} of faces.slice(-2)){
+     for(const {i} of wallIds.map(i=>({i}))){
       const a=corners[i],end=corners[(i+1)%4];
       const face=(u,z)=>P(a[0]+(end[0]-a[0])*u,a[1]+(end[1]-a[1])*u,z);
       const panel=(points,color)=>polygon(points.map(([u,z])=>face(u,z)),shade(color,ambient));
@@ -3343,7 +3384,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      }
     }
     if(b.clockTower){
-     for(const {i} of faces.slice(-2)){
+     for(const {i} of wallIds.map(i=>({i}))){
       const a=corners[i],b=corners[(i+1)%4],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
       const face=(u,v)=>P((a[0]+b[0])/2+(b[0]-a[0])*u/len,(a[1]+b[1])/2+(b[1]-a[1])*u/len,H-3.2+v);
       const dial=radius=>Array.from({length:24},(_,j)=>face(radius*Math.cos(j*Math.PI/12),radius*Math.sin(j*Math.PI/12)));
@@ -3355,7 +3396,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
       }
      }
     }
-    const tip=P(cx,cy,H+8);for(const {i} of faces)polygon([top[i],top[(i+1)%4],tip],shade(roof,ambient*(i%2?.7:1.15)));
+    const tip=P(cx,cy,H+8);for(const {i} of faces)polygon(camera.groundPolygon([[...corners[i],H],[...corners[(i+1)%4],H],[cx,cy,H+8]]),shade(roof,ambient*(i%2?.7:1.15)));
     ctx.strokeStyle="#ded5b9";ctx.lineWidth=Math.max(1,camera.scaleAt(cx,cy)*.13);ctx.beginPath();ctx.moveTo(...tip);ctx.lineTo(...P(cx,cy,H+10.5));ctx.moveTo(...P(cx-1,cy,H+9.6));ctx.lineTo(...P(cx+1,cy,H+9.6));ctx.stroke();
    }else if(shape==="mall"||shape==="store"){
     const ry=flip?y:y+hh-2;polygon([P(x+2,ry,H+.12),P(x+ww-2,ry,H+.12),P(x+ww-2,ry+1.5,H+.12),P(x+2,ry+1.5,H+.12)],shade("#dcb35f",ambient));
@@ -3369,7 +3410,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(!oblique){box(x,y,ww,hh,["planter","greenhouse"].includes(type)?"#718c61":"#8b8b7c");return;}
    const sc=camera.scaleAt(cx,cy);if(!Number.isFinite(sc)||sc<.17)return;
    const near=sc>1.05,wood=["#8a674a","#a17a51","#715e4e","#ad875d","#88634e","#95765d"][variant],metal="#52666a";
-   add(cx,cy,()=>{
+   queueObject(cx,cy,()=>{
     const part=(u,v,a,b,z,c,base=0)=>solid(x+ww*u,y+hh*v,ww*a,hh*b,z,c,base);
     const q=(u,v,z)=>[x+ww*u,y+hh*v,z],face=(pts,c)=>polygon(camera.groundPolygon(pts),shade(c,ambient));
     if(["shed","garage","kiosk","greenhouse","shelter"].includes(type)){
@@ -3523,14 +3564,14 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      const travel=Math.min(1,Math.max(0,Math.min(g.worldT-lot.at,lot.pickup-g.worldT)/14)),blend=travel*travel*(3-2*travel);
      const x=s.targetX-8+(-35+lot.bay*16)*blend,y=s.targetY+1-22*blend;
      const b={x,y,w:12,h:2.5,height:2.6,wall:E.cargoColors[lot.container%7],roof:E.cargoColors[lot.container%7],label:"K-"+lot.container,shape:"container"};
-     if(visible(x+6,y+1,12)){if(oblique)add(x+6,y+1,()=>urbanBuilding(b));else urbanBuilding(b);}
+     if(visibleBuilding(b)){if(oblique)queueObject(x+6,y+1.25,()=>urbanBuilding(b));else urbanBuilding(b);}
 
     }
    }
    for(const c of s.courts)if(visible(c.x+c.w/2,c.y+c.h/2,Math.max(c.w,c.h)/2+5))urbanCourt(c);
-   for(const b of s.buildings){const cx=b.x+b.w/2,cy=b.y+b.h/2;if(!visibleBuilding(b))continue;if(oblique)objects.push({depth:P(cx,cy)[1],paint:()=>urbanBuilding(b)});else urbanBuilding(b);}
+   for(const b of s.buildings){const cx=b.x+b.w/2,cy=b.y+b.h/2;if(!visibleBuilding(b))continue;if(oblique)queueObject(cx,cy,()=>urbanBuilding(b));else urbanBuilding(b);}
   }
-  for(const d of E.settlementDetailsNear(camera.x,camera.y,sight+12)){if(visible(d.x+d.w/2,d.y+d.h/2,Math.max(d.w,d.h)+2))settlementFixture(d);}
+  for(const d of E.settlementDetailsNear(camera.x,camera.y,sight+12)){if(visibleVolume(d.x+d.w/2,d.y+d.h/2,d.w/2+.4,d.h/2+.4,0,d.height+.4))settlementFixture(d);}
   for(const lake of E.lakes){if(Math.abs(lake.x-camera.x)>lake.rx+sight||Math.abs(lake.y-camera.y)>lake.ry+sight)continue;if(oblique)continue;const p=P(lake.x,lake.y);ctx.fillStyle="#76a6be";ctx.beginPath();ctx.ellipse(p[0],p[1],lake.rx*z,lake.ry*z,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#96bfae";ctx.lineWidth=Math.max(2,2*z);ctx.stroke();}
   // Water crossings have a distinct deck and railings, while the graph remains continuous.
   for(const r of span)for(const b of r.waterCrossings||[]){if(!visible(b.x,b.y,Math.max(30,b.end-b.start)))continue;const p=E.lane(r,1,b.start,0),q=E.lane(r,1,b.end,0);line(p.x,p.y,q.x,q.y,"#9cabb0",r.width+4);}
@@ -4201,25 +4242,25 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     ctx.fillStyle="#dbe7e8";ctx.fillRect(top[0]-size*.17,top[1]-size*.08,size*.34,size*.19);
    };if(oblique)add(s.x,s.y,paint);else paint();
   }
-  for(const n of E.parkedNear(camera.x,camera.y,sight+15,g)){if(visibleVehicleIds.has(String(n.id))||E.accidentActive(g)&&g.accident.wreck?.id===n.id||E.recoveryControls(g,n.id)||!visible(n.x,n.y,7))continue;const paint=()=>car(n.x,n.y,n.a,n.color,false,n);if(oblique)add(n.x,n.y,paint);else paint();}
-   for(const n of E.farmMachinesNear(g,camera.x,camera.y,sight+25)){if(visibleVehicleIds.has(String(n.id))||!visible(n.x,n.y,14))continue;const paint=()=>car(n.x,n.y,n.a,n.color,false,n);if(oblique)add(n.x,n.y,paint);else paint();}
+  for(const n of E.parkedNear(camera.x,camera.y,sight+15,g)){if(visibleVehicleIds.has(String(n.id))||E.accidentActive(g)&&g.accident.wreck?.id===n.id||E.recoveryControls(g,n.id)||!visibleVehicle(n))continue;const paint=()=>car(n.x,n.y,n.a,n.color,false,n);if(oblique)queueObject(n.x,n.y,paint);else paint();}
+   for(const n of E.farmMachinesNear(g,camera.x,camera.y,sight+25)){if(visibleVehicleIds.has(String(n.id))||!visibleVehicle(n))continue;const paint=()=>car(n.x,n.y,n.a,n.color,false,n);if(oblique)queueObject(n.x,n.y,paint);else paint();}
   const recoveryGroups=recoveryVisualGroups(visualTraffic);
-  for(const {n,p} of recoveryGroups.others){if(visible(p.x,p.y,14)||n.load&&visible(n.load.p.x,n.load.p.y,n.load.n.length+3)){const paint=()=>car(p.x,p.y,p.a,n.color,false,n);if(oblique)add(p.x,p.y,paint);else paint();}}
+  for(const {n,p} of recoveryGroups.others){if(visibleVehicle(n,p)||n.load&&visibleVehicle(n.load.n,n.load.p)){const paint=()=>car(p.x,p.y,p.a,n.color,false,n);if(oblique)queueObject(p.x,p.y,paint);else paint();}}
   for(const group of recoveryGroups.groups){
    const {truck,wreck}=group;if(!recoveryGroupVisible(group,camera))continue;
    const anchor=camera.viewDepth(truck.p.x,truck.p.y)>=camera.near?truck.p:wreck.p;
    const paint=()=>{const raw=[];recoveryFaces=raw;try{car(truck.p.x,truck.p.y,truck.p.a,truck.n.color,false,truck.n);car(wreck.p.x,wreck.p.y,wreck.p.a,wreck.n.color,false,wreck.n);}finally{recoveryFaces=null;}paintDepthFaces(ctx,raw,camera,mobileDisplay?512:768);};
-   if(oblique)objects.push({depth:P(anchor.x,anchor.y)[1],paint});else paint();
+   if(oblique)queueObject(anchor.x,anchor.y,paint);else paint();
   }
-  for(const n of E.tramsNear(actorView,sight+20))if(visible(n.x,n.y,16)){const paint=()=>car(n.x,n.y,n.a,n.color,false,n);if(oblique)add(n.x,n.y,paint);else paint();}
+  for(const n of E.tramsNear(actorView,sight+20))if(visibleVehicle(n)){const paint=()=>car(n.x,n.y,n.a,n.color,false,n);if(oblique)queueObject(n.x,n.y,paint);else paint();}
   const paintedCitizens=new Set(),citizenBodies=E.pedestrianSceneBodies(g,pose.x,pose.y,Math.max(sight+Math.hypot(camera.x-pose.x,camera.y-pose.y)+22,110),visualTraffic,pose);
   function pedestrian(p,color){
-   if(E.casualtyUnavailable(g,p.id)||!visible(p.x,p.y,7)||p.id!=null&&paintedCitizens.has(p.id))return;p=E.pedestrianGroundPose(E.pedestrianVisualPose(g,p,visualT),citizenBodies);if(!p)return;p=visualCitizen(p,visualT);
-   if(!visible(p.x,p.y,p.role==="mother"?4:3.5)||p.id!=null&&paintedCitizens.has(p.id))return;if(p.id!=null)paintedCitizens.add(p.id);
-   if(oblique){add(p.x,p.y,()=>paintCitizen3D(ctx,p,visualT,camera,shade,ambient,color,citizenBodies));return;}
+   if(E.casualtyUnavailable(g,p.id)||!visiblePedestrian(p,3.25)||p.id!=null&&paintedCitizens.has(p.id))return;p=E.pedestrianGroundPose(E.pedestrianVisualPose(g,p,visualT),citizenBodies);if(!p)return;p=visualCitizen(p,visualT);
+   if(!visiblePedestrian(p)||p.id!=null&&paintedCitizens.has(p.id))return;if(p.id!=null)paintedCitizens.add(p.id);
+   if(oblique){queueObject(p.x,p.y,()=>paintCitizen3D(ctx,p,visualT,camera,shade,ambient,color,citizenBodies));return;}
    const m=citizenProfile(p,color),q=P(p.x,p.y);ctx.fillStyle=shade(m.cloth,ambient);ctx.beginPath();ctx.ellipse(q[0],q[1],Math.max(.65,z*m.height*.15),Math.max(.65,z*m.height*.11),citizenHeading(p,visualT),0,Math.PI*2);ctx.fill();
   }
-  for(const p of E.cyclePathRidersNear(actorView,sight+15)){if(!visible(p.x,p.y,4))continue;const paint=()=>car(p.x,p.y,p.a,"#74a9bc",false,p);if(oblique)add(p.x,p.y,paint);else paint();}
+  for(const p of E.cyclePathRidersNear(actorView,sight+15)){if(!visibleVehicle(p))continue;const paint=()=>car(p.x,p.y,p.a,"#74a9bc",false,p);if(oblique)queueObject(p.x,p.y,paint);else paint();}
   for(const p of E.schoolChildrenNear(g,camera.x,camera.y,sight+15))pedestrian(p,p.color);
   const beachLife=E.beachPopulationNear(actorView,sight+25,visualT);
   for(const p of beachLife.people){

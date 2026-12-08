@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8');
+const chase=new Function(html.slice(html.indexOf(' function chaseCamera('),html.indexOf(' function draw(elapsed='))+';return chaseCamera;')();
+// Independent geometric oracle: clip all six faces first to the physical near
+// plane, then to the rectangular viewport. Any surviving polygon must be retained.
+function intersects(c,x,y,hx,hy,z0,z1){
+ const a=[[x-hx,y-hy,z0],[x+hx,y-hy,z0],[x+hx,y+hy,z0],[x-hx,y+hy,z0]],b=a.map(q=>[q[0],q[1],z1]);
+ const faces=[a,b,...a.map((q,i)=>[q,a[(i+1)%4],b[(i+1)%4],b[i]])];
+ return faces.some(face=>{
+  let p=c.groundPolygon(face);
+  for(const plane of [q=>q[0],q=>c.width-q[0],q=>q[1],q=>c.height-q[1]]){
+   const prev=p;p=[];for(let i=0;i<prev.length;i++){const u=prev[i],v=prev[(i+1)%prev.length],du=plane(u),dv=plane(v);if(du>=0)p.push(u);if((du>=0)!==(dv>=0)){const k=du/(du-dv);p.push([u[0]+(v[0]-u[0])*k,u[1]+(v[1]-u[1])*k]);}}
+  }return p.length>=3;
+ });
+}
+const totals={};
+for(const [kind,hx,hy,H] of [['person',.45,.45,1.8],['car',2.5,1.05,1.6],['building',7,5,11],['spire',5,5,25]]){
+ let seen=0,oldNear=0,rejected=0,tests=0;
+ for(const [w,h] of [[390,700],[1280,760],[844,390]])for(const yaw of [0,.8,1.7,2.8]){
+  const c=chase(0,0,yaw,w,h,4,{length:4,width:1.8,height:1.5},1,w<900);
+  for(let d=-9;d<=100;d+=2)for(let v=-55;v<=55;v+=2){
+   const x=c.eye.x+Math.cos(yaw)*d-Math.sin(yaw)*v,y=c.eye.y+Math.sin(yaw)*d+Math.cos(yaw)*v,accepted=c.boundsVisible(x,y,hx,hy,0,H);
+   tests++;if(!accepted)rejected++;if(!intersects(c,x,y,hx,hy,0,H))continue;
+   seen++;if(c.viewDepth(x,y)<c.near)oldNear++;
+   assert.ok(accepted,JSON.stringify({kind,w,h,yaw,d,v}));
+  }
+  assert.equal(c.boundsVisible(c.eye.x-1000*Math.cos(yaw),c.eye.y-1000*Math.sin(yaw),1,1,0,2),false,'reject fully behind the camera');
+  assert.equal(c.boundsVisible(c.eye.x+1000*Math.sin(yaw),c.eye.y-1000*Math.cos(yaw),1,1,0,2),false,'reject fully outside the lateral plane');
+  for(const [dx,dy,expected] of [[-3,-3,[1,2]],[3,-3,[2,3]],[3,3,[0,3]],[-3,3,[0,1]]]){
+   const x=c.eye.x+dx-1,y=c.eye.y+dy-1;
+   assert.deepEqual(c.boxWallOrder(x,y,2,2).sort((a,b)=>a-b),expected,'physical facing sides');
+  }
+ }
+ assert.ok(seen>1000&&oldNear>0&&rejected>1000,kind+' must cover visible, old false-negative, and rejected volumes');
+ totals[kind]={tests,seen,oldNear,rejected};
+}
+assert.ok(html.includes('if(!visiblePedestrian(p)||')&&html.includes('queueObject(p.x,p.y,()=>paintCitizen3D'),'pedestrians use bounded queue');
+assert.ok(html.includes('if(visibleVehicle(n,p)||')&&html.includes('if(!visibleBuilding(b))continue;if(oblique)queueObject'),'vehicles and buildings use bounded queue');
+console.log('PASS complete model frustum regression '+JSON.stringify(totals));
