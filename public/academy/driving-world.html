@@ -3142,6 +3142,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const look=mobile?32:44,radius=mobile?(quality===0?135:155):(quality===0?155:195);
   return {x:x+f*look,y:y+s*look,eye,width:w,height:h,project,viewDepth,near,scaleAt:(px,py)=>focal/Math.max(near,viewDepth(px,py)),radius,tilt:sin,depthCos:cos,depthSin:sin,horizon,groundPolygon,groundSegment,boundsVisible,boxWallOrder};
  }
+ // Cache immutable renderer selection outside the per-solid hot path.
+ const worldGpuEnabled=new URLSearchParams(location.search).get("worldGpu")==="1";
  let worldSolidPainter=null,worldSolidPainterAttempted=false;
  function draw(elapsed=1/60){
   const pose=mixPose(beforeStep,{x:g.x,y:g.y,a:g.a}),visualT=beforeStep?beforeStep.worldT+(g.worldT-beforeStep.worldT)*renderBlend:g.worldT;
@@ -3163,7 +3165,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   function solid(x,y,ww,hh,height,color,bottom=0){
    polygon(camera.groundPolygon([[x-.25,y-.25],[x+ww+.25,y-.25],[x+ww+.8,y+hh+.8],[x-.25,y+hh+.25]]),"rgba(30,39,27,.18)");
    // Opt-in until measured against production baseline; keep the same queue and fallback.
-   if(quality>=1&&new URLSearchParams(location.search).get("worldGpu")==="1"){
+   if(quality>=1&&worldGpuEnabled){
     if(!worldSolidPainterAttempted){worldSolidPainterAttempted=true;try{worldSolidPainter=globalThis.DrivingWorldGPU?.createSolidPainter()||null;}catch(e){worldSolidPainter=null;}}
     if(worldSolidPainter?.draw(ctx,camera,yaw,x,y,ww,hh,height,bottom,color,ambient)){canvas.dataset.worldGpu="solid";return;}
    }

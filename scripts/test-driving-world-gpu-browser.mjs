@@ -86,4 +86,60 @@ try {
   assert.ok(p.rejectsNear&&p.immediate&&p.afterEvent&&p.blank,'fallback contract after context loss '+JSON.stringify(p));
  }
  console.log('PASS bounded world painter and immediate context-loss fallback '+JSON.stringify(painters));
+
+ // End-to-end A/B on the actual frame loop, with matched quality and
+ // initial clock. No physics, traffic, mirrors or native input bypassed.
+ // Headless software WebGL timings are diagnostic, not production FPS.
+ const base=process.argv[2]||'http://127.0.0.1:8787';
+ function patch(source,old,next){
+  assert.equal(source.split(old).length,2,'unique instrumentation anchor '+old.slice(0,80));
+  return source.replace(old,next);
+ }
+ let profiled=patch(html,' function solid(x,y,ww,hh,height,color,bottom=0){',' function solid(x,y,ww,hh,height,color,bottom=0){if(window.__qaGpuPerf?.active)window.__qaGpuPerf.solids++;');
+ profiled=patch(profiled,'canvas.dataset.worldGpu="solid";return;','canvas.dataset.worldGpu="solid";if(window.__qaGpuPerf?.active)window.__qaGpuPerf.gpu++;return;');
+ profiled=patch(profiled,'if(!overviewOpen&&elapsed>0){','if(!overviewOpen&&elapsed>0&&!window.__qaGpuPerf?.active){');
+ profiled=patch(profiled,'if(quality>0){quality=0;slowFrames=fastFrames=0;resize();}','if(quality>0&&!window.__qaGpuPerf?.active){quality=0;slowFrames=fastFrames=0;resize();}');
+ profiled=patch(profiled,'  const spent=Math.max(0,nowMs()-frameStart);','  if(window.__qaGpuPerf?.active){const p=window.__qaGpuPerf;p.frames.push({t,work:Math.max(0,nowMs()-frameStart),dist:g.dist,sim:g.t,quality,render:canvas.dataset.render,accident:!!g.accident,done:g.done});}\n  const spent=Math.max(0,nowMs()-frameStart);');
+ profiled=patch(profiled,' function save(){',' window.__qaGpuStart=()=>{quality=1;resize();window.__qaGpuPerf={active:true,frames:[],solids:0,gpu:0,startDist:g.dist,startSim:g.t};};\n function save(){');
+ const stats=frames=>{
+  const gaps=frames.slice(1).map((f,i)=>f.t-frames[i].t),quant=(a,p)=>[...a].sort((x,y)=>x-y)[Math.min(a.length-1,Math.ceil(a.length*p)-1)];
+  return {fps:+(1000*gaps.length/gaps.reduce((a,b)=>a+b,0)).toFixed(2),p95FrameMs:+quant(gaps,.95).toFixed(2),p95WorkMs:+quant(frames.map(f=>f.work),.95).toFixed(2)};
+ };
+ for(const [width,height] of [[390,700],[1280,720]]){
+  const pair=[];
+  for(const enabled of [false,true]){
+   const context=await browser.newContext({viewport:{width,height},hasTouch:width<500,isMobile:width<500}),p=await context.newPage(),errors=[];
+   p.on('pageerror',e=>errors.push(e.message));
+   await p.addInitScript(()=>{const fixed=Date.parse('2026-12-08T11:00:00Z');Date.now=()=>fixed;});
+   await p.route('**/academy/gpu-gameplay-qa?*',route=>route.fulfill({contentType:'text/html',body:profiled}));
+   try{
+    await p.goto(base+'/academy/gpu-gameplay-qa?worldGpu='+(enabled?'1':'0'),{waitUntil:'domcontentloaded'});
+    await p.locator('#road-quiz-0').click({timeout:20000});
+    await p.locator('#map').click();
+    await p.evaluate(()=>window.__qaGpuStart());
+    const gas=await p.locator('[data-key="gas"]').boundingBox();
+    const cdp=width<500?await context.newCDPSession(p):null;
+    if(cdp)await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:gas.x+gas.width/2,y:gas.y+gas.height/2,id:1}]});
+    else await p.keyboard.down('ArrowUp');
+    let sample;
+    try{
+     await p.waitForFunction(()=>{const q=window.__qaGpuPerf;return q.frames.length>=25&&q.frames.at(-1).sim-q.startSim>=1;},null,{timeout:25000,polling:100});
+     sample=await p.evaluate(()=>{const q=window.__qaGpuPerf;q.active=false;return q;});
+    }finally{
+     if(cdp)await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});else await p.keyboard.up('ArrowUp');
+    }
+    const end=sample.frames.at(-1),report={width,height,enabled,frames:sample.frames.length,simSeconds:+(end.sim-sample.startSim).toFixed(3),distanceM:+(end.dist-sample.startDist).toFixed(3),solidCalls:sample.solids,gpuDraws:sample.gpu,...stats(sample.frames)};
+    console.log('GPU GAMEPLAY PROFILE '+JSON.stringify(report));
+    assert.ok(sample.frames.every(f=>f.quality===1&&f.render==='ok'&&!f.accident&&!f.done),'native gameplay maintained at matched quality '+JSON.stringify(report));
+    assert.ok(report.distanceM>0&&Number.isFinite(report.fps)&&report.fps>0,'actual driving and frame timings '+JSON.stringify(report));
+    assert.equal(errors.length,0,errors.join('; '));
+    if(!enabled)assert.equal(report.gpuDraws,0,'default remains Canvas');
+    // Zero eligible GPU solids is not a valid GPU performance comparison.
+    pair.push(report);
+    await p.screenshot({path:'/tmp/trenerki-driving-gpu-profile-'+width+'-'+(enabled?'gpu':'cpu')+'.png'});
+   }finally{await context.close();}
+  }
+  console.log('GPU GAMEPLAY A/B '+JSON.stringify({width,cpu:pair[0],gpu:pair[1],comparedGpu:pair[1].gpuDraws>0,softwareWebGL:true}));
+ }
+
 }finally{await browser.close();}
