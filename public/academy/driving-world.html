@@ -3106,6 +3106,17 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    return out.map(projectLocal);
   }
+  // Roof tiles, gutters and other raised edges must be clipped before projection,
+  // just like their parent polygon. Clamping a hidden endpoint stretches the line.
+  function groundSegment(a,b){
+   let p=local(...a),q=local(...b);
+   if(p.depth<near&&q.depth<near)return null;
+   if(p.depth<near||q.depth<near){
+    const t=(near-p.depth)/(q.depth-p.depth),hit={right:p.right+(q.right-p.right)*t,up:p.up+(q.up-p.up)*t,depth:near};
+    if(p.depth<near)p=hit;else q=hit;
+   }
+   return [projectLocal(p),projectLocal(q)];
+  }
   // Reject a complete world-space AABB only when it lies outside a frustum plane.
   // Its centre may be behind the near plane while a roof, limb or bumper is visible.
   const hor=w/(2*focal),ver=h/(2*focal),planes=[];
@@ -3129,7 +3140,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    return ids.sort((a,b)=>viewDepth(...centers[b])-viewDepth(...centers[a])||a-b);
   }
   const look=mobile?32:44,radius=mobile?(quality===0?135:155):(quality===0?155:195);
-  return {x:x+f*look,y:y+s*look,eye,width:w,height:h,project,viewDepth,near,scaleAt:(px,py)=>focal/Math.max(near,viewDepth(px,py)),radius,tilt:sin,depthCos:cos,depthSin:sin,horizon,groundPolygon,boundsVisible,boxWallOrder};
+  return {x:x+f*look,y:y+s*look,eye,width:w,height:h,project,viewDepth,near,scaleAt:(px,py)=>focal/Math.max(near,viewDepth(px,py)),radius,tilt:sin,depthCos:cos,depthSin:sin,horizon,groundPolygon,groundSegment,boundsVisible,boxWallOrder};
  }
  function draw(elapsed=1/60){
   const pose=mixPose(beforeStep,{x:g.x,y:g.y,a:g.a}),visualT=beforeStep?beforeStep.worldT+(g.worldT-beforeStep.worldT)*renderBlend:g.worldT;
@@ -3308,7 +3319,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const facets=alongY?[[eaves[0],eaves[3],r2,r1],[eaves[1],eaves[2],r2,r1],[eaves[0],eaves[1],r1],[eaves[2],eaves[3],r2]]:[[eaves[0],eaves[1],r2,r1],[eaves[3],eaves[2],r2,r1],[eaves[0],eaves[3],r1],[eaves[1],eaves[2],r2]];
     const order=facets.map((points,i)=>({points,i,depth:points.reduce((d,p)=>d+(p[0]*Math.cos(yaw)+p[1]*Math.sin(yaw))*(camera.depthCos??.82)-p[2]*(camera.depthSin??camera.tilt),0)/points.length})).sort((a,b)=>b.depth-a.depth);
     for(const {points,i} of order){polygon(camera.groundPolygon(points),shade(i<2||hip?roof:wall,ambient*(i%2?.86:1.08)));
-     if(detail&&(i<2||hip)&&points.length===4){const [a,b,c,d]=points,lerp=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t),draw=(a,b,c,w)=>{ctx.strokeStyle=shade(c,ambient);ctx.lineWidth=Math.max(.45,camera.scaleAt(cx,cy)*w);ctx.beginPath();ctx.moveTo(...P(...a));ctx.lineTo(...P(...b));ctx.stroke();};
+     if(detail&&(i<2||hip)&&points.length===4){const [a,b,c,d]=points,lerp=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t),draw=(a,b,c,w)=>{const edge=camera.groundSegment(a,b);if(!edge)return;ctx.strokeStyle=shade(c,ambient);ctx.lineWidth=Math.max(.45,camera.scaleAt(cx,cy)*w);ctx.beginPath();ctx.moveTo(...edge[0]);ctx.lineTo(...edge[1]);ctx.stroke();};
       const rows=Math.min(14,Math.max(4,Math.ceil(Math.hypot(a[0]-d[0],a[1]-d[1])/ .42))),cols=Math.min(22,Math.max(5,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.45)));
       for(let row=1;row<rows;row++)draw(lerp(a,d,row/rows),lerp(b,c,row/rows),"#514c45",.024);
       if(camera.scaleAt(cx,cy)>3.4)for(let col=1;col<cols;col++)draw(lerp(a,b,col/cols),lerp(d,c,col/cols),"#9a816d",.018);
@@ -3316,8 +3327,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     }
    if(detail){
      solid(x+ww*.68,y+hh*.42,Math.min(.65,ww*.07),Math.min(.7,hh*.07),H+raise+.65,"#8c7967",H+raise*.35);
-     const gutter=(a,b)=>{ctx.strokeStyle=shade("#6f756e",ambient);ctx.lineWidth=Math.max(.6,camera.scaleAt(cx,cy)*.09);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();};
-     for(let i=0;i<4;i++)gutter(top[i],top[(i+1)%4]);
+     const gutter=(a,b)=>{const edge=camera.groundSegment(a,b);if(!edge)return;ctx.strokeStyle=shade("#6f756e",ambient);ctx.lineWidth=Math.max(.6,camera.scaleAt(cx,cy)*.09);ctx.beginPath();ctx.moveTo(...edge[0]);ctx.lineTo(...edge[1]);ctx.stroke();};
+     for(let i=0;i<4;i++)gutter([...corners[i],H],[...corners[(i+1)%4],H]);
     }
    }else if(shape==="apartments"&&detail){
     for(let i=0;i<4;i++){const j=(i+1)%4;const a=P(...corners[i],H+.26),b=P(...corners[j],H+.26);ctx.strokeStyle=shade("#babcb0",ambient);ctx.lineWidth=Math.max(.8,camera.scaleAt(cx,cy)*.18);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();}
