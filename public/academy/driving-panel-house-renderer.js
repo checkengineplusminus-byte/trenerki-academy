@@ -1,48 +1,47 @@
-/* Original CC BY 4.0 panel-house asset, Yury Misiyuk (Tim0).
- * One shared GPU mesh/texture set; every building is an instance at metric scale.
- * Attribution: https://sketchfab.com/3d-models/russian-panel-house-asset-d537595db4bf4a60b955b31cde198432
- */
+/* TRENERKI original Polish PRL panel housing. Shared GPU buffers. */
 (function(root){"use strict";
- const url="./assets/panel-house/russian_panel_house_asset.glb",status={ready:false,error:null,triangles:0,draws:0};
+ const status={ready:false,error:null,triangles:0,draws:0};
  const L=98.81645617676,W=18.65218896484,H=15.83554345704,center=[-1017.137451172,-.0078125,-1563.1416015625];
- const ident=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
- function mul(a,b){return Array.from({length:16},(_,i)=>{let c=i>>2,r=i%4;return a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];});}
- const point=(m,p,w)=>[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+w*m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+w*m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+w*m[14]];
- const unit=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n);};
- const local=p=>[(p[2]-center[2])*.001,(p[0]-center[0])*.001,(p[1]-center[1])*.001];
- const direction=p=>unit([p[2],p[0],p[1]]);
- function decode(buffer){
-  const dv=new DataView(buffer);if(dv.getUint32(0,true)!==0x46546c67||dv.getUint32(4,true)!==2||dv.getUint32(8,true)!==buffer.byteLength)throw Error("Invalid original GLB");
-  let json=null,bin=null;
-  for(let at=12;at<buffer.byteLength;){const size=dv.getUint32(at,true),type=dv.getUint32(at+4,true);at+=8;if(at+size>buffer.byteLength)throw Error("Truncated GLB");if(type===0x4e4f534a)json=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,at,size)));else if(type===0x004e4942)bin=buffer.slice(at,at+size);at+=size;}
-  if(!json||!bin)throw Error("GLB missing data");
-  const data=new DataView(bin),out=new Map();
-  const sizes={SCALAR:1,VEC2:2,VEC3:3,VEC4:4};
-  function read(i){
-   const a=json.accessors[i],b=json.bufferViews[a.bufferView],count=sizes[a.type],bytes=a.componentType===5125||a.componentType===5126?4:a.componentType===5123?2:1;
-   if(!count||a.sparse||![5121,5123,5125,5126].includes(a.componentType))throw Error("Unsupported accessor");
-   const base=(b.byteOffset||0)+(a.byteOffset||0),stride=b.byteStride||count*bytes;
-   return {count:a.count,get(k){const p=base+k*stride;return Array.from({length:count},(_,j)=>a.componentType===5126?data.getFloat32(p+j*bytes,true):a.componentType===5125?data.getUint32(p+j*bytes,true):a.componentType===5123?data.getUint16(p+j*bytes,true):data.getUint8(p+j*bytes));}};
+ // Original procedural Polish prefabricated housing, no external asset.
+ function build(){
+  const materials=[[.66,.65,.60,1],[.48,.49,.47,1],[.23,.32,.36,1],[.80,.79,.72,1],[.42,.48,.43,1],[.35,.36,.35,1],[.59,.47,.36,1]];
+  const buffers=materials.map(()=>[]);
+  function box(x,y,z,l,w,h,m){
+   const a=x-l/2,b=x+l/2,c=y-w/2,d=y+w/2,e=z,f=z+h;
+   const p=[[a,c,e],[b,c,e],[b,d,e],[a,d,e],[a,c,f],[b,c,f],[b,d,f],[a,d,f]];
+   for(const [ids,n,t] of [[[0,3,2,1],[0,0,-1],[1,0,0]],[[4,5,6,7],[0,0,1],[1,0,0]],[[0,1,5,4],[0,-1,0],[1,0,0]],[[1,2,6,5],[1,0,0],[0,1,0]],[[2,3,7,6],[0,1,0],[-1,0,0]],[[3,0,4,7],[-1,0,0],[0,-1,0]]]){
+    for(const k of [0,1,2,0,2,3])buffers[m].push(...p[ids[k]],...n,k===1||k===2?1:0,k>=2?1:0,...t,1);
+   }
   }
-  function visit(id,parent){
-   const n=json.nodes[id];if(!n)return;
-   if(n.translation||n.rotation||n.scale)throw Error("Asset node transform differs from verified matrix source");
-   const m=mul(parent,n.matrix||ident);
-   if(n.mesh!=null)for(const p of json.meshes[n.mesh].primitives){
-    if(p.mode!=null&&p.mode!==4)throw Error("Nontriangle primitive");
-    const pos=read(p.attributes.POSITION),norm=read(p.attributes.NORMAL),uv=read(p.attributes.TEXCOORD_0),tan=read(p.attributes.TANGENT),idx=read(p.indices);
-    if(!out.has(p.material))out.set(p.material,[]);
-    const target=out.get(p.material);
-    for(let i=0;i<idx.count;i++){
-     const k=idx.get(i)[0],q=local(point(m,pos.get(k),1)),normal=direction(point(m,norm.get(k),0)),t=tan.get(k),tangent=direction(point(m,t,0));
-     target.push(...q,...normal,...uv.get(k),...tangent,t[3]);
+  const half=W/2,body=W-2;
+  box(0,0,0,L,body,H-.38,0);
+  box(0,0,0,L,body+.12,.72,5);
+  box(0,0,H-.38,L,body+.22,.38,1);
+  for(const side of [-1,1]){
+   const wall=side*body/2;
+   for(let floor=0;floor<5;floor++){
+    const z=.85+floor*2.88;
+    box(0,wall,z-.10,L,.10,.08,1);
+    for(let i=0;i<36;i++){
+     const x=-L/2+1.8+i*(L-3.6)/35,stair=i%6===2;
+     box(x,wall+side*.045,z+.68,stair?1:1.72,.09,1.35,3);
+     box(x,wall+side*.10,z+.77,stair?.78:1.48,.055,1.15,2);
+     if(!stair&&i%3===0&&floor>0){
+      box(x,wall+side*.49,z+.43,2.13,.98,.16,1);
+      box(x,side*(half-.10),z+.59,2.13,.13,.78,4);
+      for(const dx of [-1,1])box(x+dx,wall+side*.48,z+.59,.11,.92,.78,4);
+     }
     }
    }
-   for(const ch of n.children||[])visit(ch,m);
+   for(let i=0;i<6;i++){
+    const x=-L/2+1.8+(i*6+2)*(L-3.6)/35;
+    box(x,wall+side*.11,.02,1.42,.17,2.14,6);
+    box(x,wall+side*.46,2.34,2.65,.88,.19,1);
+   }
   }
-  for(const n of json.scenes[json.scene||0].nodes)visit(n,ident);
-  const parts=[...out].map(([material,v])=>({material,vertices:new Float32Array(v)}));
-  return {json,bin,parts,triangles:parts.reduce((n,p)=>n+p.vertices.length/36,0)};
+  for(const x of [-L/2+.05,L/2-.05])for(let floor=1;floor<5;floor++)box(x,0,.8+floor*2.88,.10,body,.07,1);
+  const parts=buffers.map((v,material)=>({material,vertices:new Float32Array(v)}));
+  return {json:{materials:materials.map(baseColorFactor=>({pbrMetallicRoughness:{baseColorFactor}}))},bin:new ArrayBuffer(0),parts,triangles:parts.reduce((n,p)=>n+p.vertices.length/36,0)};
  }
  let gl,canvas,program,parts=[],uniforms={},pending=null;
  const vs=`#version 300 es
@@ -102,10 +101,7 @@
  async function load(){
   if(pending)return pending;
   pending=(async()=>{try{
-   if(typeof fetch!=="function"||typeof createImageBitmap!=="function")return false;
-   const signal=typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function"?AbortSignal.timeout(20000):undefined;
-   const response=await fetch(url,{signal});if(!response.ok)throw Error("Original panel-house asset is not installed");
-   const decoded=decode(await response.arrayBuffer());if(decoded.triangles!==34490)throw Error("Unexpected source geometry");
+   const decoded=build();
    setup();await upload(decoded);status.triangles=decoded.triangles;status.ready=true;return true;
   }catch(e){status.error=String(e);return false;}})();return pending;
  }
@@ -121,5 +117,5 @@
    gl.uniform4fv(uniforms.baseFactor,p.baseFactor);gl.uniform1f(uniforms.hasNormal,Number(p.hasNormal));gl.uniform1f(uniforms.hasAO,Number(p.hasAO));gl.uniform1f(uniforms.normalScale,p.normalScale);gl.uniform1f(uniforms.cutoff,p.cutoff);gl.bindVertexArray(p.vao);gl.drawArrays(gl.TRIANGLES,0,p.count);}
   gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);ctx.drawImage(canvas,0,0,w,h,q.x,q.y,q.w,q.h);status.draws++;return true;
  }
- root.DrivingPanelHouse={status,load,draw,decode};
+ root.DrivingPanelHouse={status,load,draw,build};
 })(globalThis);
