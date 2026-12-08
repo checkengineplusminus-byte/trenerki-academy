@@ -70,6 +70,7 @@ jobs:
           node scripts/test-driving-rural-world.mjs
           node scripts/test-driving-theory-release.mjs
           node scripts/test-driving-theory.mjs
+          node scripts/test-driving-practical-exam.mjs
           node scripts/test-driving-visual-preparation.mjs
           node scripts/test-driving-living-city.mjs
           node scripts/test-driving-bypass-roundabouts.mjs
@@ -98,6 +99,9 @@ jobs:
             node scripts/test-driving-close-view.mjs
             node scripts/test-driving-bypass-roundabouts-browser.mjs
           elif [ "$SUITE" = scenery ]; then
+            node scripts/test-driving-visibility-bounds.mjs
+            node scripts/test-driving-ground-recovery.mjs
+            node scripts/test-driving-stability.mjs
             node scripts/test-driving-road-scenery-browser.mjs
             node scripts/test-driving-properties-browser.mjs
             node scripts/test-driving-living-details-browser.mjs

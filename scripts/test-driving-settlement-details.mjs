@@ -38,7 +38,7 @@ const renderer=html.slice(rs,re);
 let draws=0;
 for(const d of details.filter((d,i,list)=>list.findIndex(v=>v.type===d.type)===i)){
  for(const [oblique,scale] of [[false,1],[true,.6],[true,2]]){
-  const render=new Function('d','oblique','camera','box','add','solid','polygon','shade','ambient','bush',renderer+'\nsettlementFixture(d);');
+  const render=new Function('d','oblique','camera','box','queueObject','solid','polygon','shade','ambient','bush',renderer+'\nsettlementFixture(d);');
   const args=(...v)=>{draws++;assert.ok(v.slice(0,5).every(x=>typeof x!=='number'||Number.isFinite(x)),'invalid fixture coordinate');};
   render(d,oblique,{scaleAt:()=>scale,groundPolygon:p=>p.map(x=>x.slice(0,2))},args,(x,y,cb)=>cb(),(...v)=>{assert.ok(v[4]>=(v[6]??0),'inverted solid');args(...v)},(p,c)=>{assert.ok(p.every(v=>v.every(Number.isFinite)),'invalid polygon');draws++},c=>c,1,args);
  }
