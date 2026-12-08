@@ -1981,7 +1981,7 @@ function worldEngine(options={}){
    if(w.loaded&&!g.removedParked.includes(p.id))g.removedParked.push(p.id);
   }else if(typeof w.id!=="string"||!["car","pirate","bus","cycle","emergency","tow","freight","garbage","learner","farm"].includes(w.kind)||![w.x,w.y,w.a].every(Number.isFinite)||w.x<0||w.x>SIZE||w.y<0||w.y>SIZE){delete g.accident.wreck;}
  }
- function parkedCollision(g){return parkedNear(g.x,g.y,vehicle(g.index).trailer?playerLength(g)+4:7,g).find(p=>playerContact(g,p,p.a,actorLength(p),actorWidth(p)))||null;}
+ function parkedCollision(g,bodyPose=g){return parkedNear(g.x,g.y,vehicle(bodyPose.index).trailer?playerLength(bodyPose)+4:7,g).find(p=>playerContact(bodyPose,p,p.a,actorLength(p),actorWidth(p)))||null;}
  function direct(r,dir){return {r,dir,from:dir===1?r.A:r.B,to:dir===1?r.B:r.A,a:ang(r.a+(dir===1?0:Math.PI))};}
  function lane(r,dir,d,offset){const u=dir===1?d:r.len-d,o=offset===undefined?(r.ramp||r.feature.roundabout||r.feature.homeDrive?0:r.feature.siteAisle?1.8:r.width*.25):offset;return {x:r.A.x+r.dx*u-r.dy*o*dir,y:r.A.y+r.dy*u+r.dx*o*dir};}
  function rule(r,dir){const n=direct(r,dir).to;if(rampControl(r,n)==="rampYield")return "yield";if(!n.type||r.station||r.motorway||r.expressway||r.ramp||r.feature.roundabout)return null;if(n.type==="roundabout")return "yield";if(n.type==="light"||n.type==="equal")return n.type;if(n.priorityRoute)return (r.chain?.key||r.name)===n.priorityRoute?null:n.type;if(Math.abs(r.dy)>.7)return n.type;return null;}
@@ -6504,15 +6504,15 @@ function worldEngine(options={}){
   else if(a.index===3&&["failed","clearing","departure"].includes(a.phase)){a.phase="departure";g.done=false;delete a.answer;delete a.feedback;}
  }
  // Ignore only contacts already touching the stopped player at handover, until they separate.
- function playerContacts(g,trams){
-  const contacts=[],parked=parkedCollision(g);
-  for(const {n,p} of yardVehicles(g))if(playerContact(g,p,p.a,n.length,n.width))contacts.push({id:n.id});
-  for(const n of recoveryActors(g))if(playerContact(g,n,n.a,n.length,n.width))contacts.push({id:n.id});
+ function playerContacts(g,trams,bodyPose=g){
+  const contacts=[],parked=parkedCollision(g,bodyPose);
+  for(const {n,p} of yardVehicles(g))if(playerContact(bodyPose,p,p.a,n.length,n.width))contacts.push({id:n.id});
+  for(const n of recoveryActors(g))if(playerContact(bodyPose,n,n.a,n.length,n.width))contacts.push({id:n.id});
   if(parked&&!recoveryControls(g,parked.id))contacts.push({id:parked.id,hit:parked});
-  for(const n of g.traffic)if(!recoveryControls(g,n.id)&&playerContact(g,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)))contacts.push({id:n.id,hit:n});
-  for(const n of trams)if(playerContact(g,n,n.a,actorLength(n),actorWidth(n)))contacts.push({id:n.id});
-  for(const [people,radius,kind] of [[cyclePathRidersNear(g,playerLength(g)+12),1.4,"cyclist"],[crossingPeopleNear(g,playerLength(g)+15),1.4,"pedestrian"],[walkersNear(g,playerLength(g)+12),1.2,"pedestrian"],[recoveryDetails(g).workers,1.2,"pedestrian"]])
-   for(const p of people)if(playerContact(g,p,Number.isFinite(p.a)?p.a:0,kind==="cyclist"?1.65:.55,kind==="cyclist"?.65:.55))contacts.push({id:p.id,victim:{...p,kind}});
+  for(const n of g.traffic)if(!recoveryControls(g,n.id)&&playerContact(bodyPose,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)))contacts.push({id:n.id,hit:n});
+  for(const n of trams)if(playerContact(bodyPose,n,n.a,actorLength(n),actorWidth(n)))contacts.push({id:n.id});
+  for(const [people,radius,kind] of [[cyclePathRidersNear(g,playerLength(bodyPose)+12),1.4,"cyclist"],[crossingPeopleNear(g,playerLength(bodyPose)+15),1.4,"pedestrian"],[walkersNear(g,playerLength(bodyPose)+12),1.2,"pedestrian"],[recoveryDetails(g).workers,1.2,"pedestrian"]])
+   for(const p of people)if(playerContact(bodyPose,p,Number.isFinite(p.a)?p.a:0,kind==="cyclist"?1.65:.55,kind==="cyclist"?.65:.55))contacts.push({id:p.id,victim:{...p,kind}});
   return contacts;
  }
  const rescueDepartureSeconds=5;
@@ -7119,6 +7119,10 @@ function worldEngine(options={}){
  function switchVehicle(g,index){
   if(!Number.isInteger(index)||!ownsVehicle(g,index)||accidentActive(g)||policeHold(g)||g.practiceExam||g.roadQuiz?.kind==="start"||g.mission?.phase==="quiz")return false;
   const l=locate(g.x,g.y,g.a),v=vehicle(index);if(l&&R.access(l.r.tag,v,l.dir===-1))return false;
+  // Check prospective bodies against the actual current scene before swapping.
+  // A larger vehicle must not materialize on a pedestrian or another actor.
+  const candidate={...g,index,trailerState:null};
+  if(index!==g.index&&(homeBuildingContact(candidate)||playerContacts(g,tramsNear(g,90),candidate).length))return false;
   g.categoryMissions??={};g.categoryMissions[vehicle(g.index).cat]=g.mission||null;
   F.setVehicleFuel(g,v);g.index=index;g.trailerState=null;g.articulationWarning="";g.v=0;g.braking=false;g.handbrake=false;g.pass=null;g.turnAssist=null;g.turnHeld=0;g.bendAssist=null;g.mission=g.categoryMissions[v.cat]||null;
   return true;
