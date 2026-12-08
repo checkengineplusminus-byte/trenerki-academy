@@ -7,7 +7,7 @@ assert.equal(res.status,200);
 const manifest=await res.json();
 assert.equal(manifest.sourceHash,expected);
 assert.match(manifest.path,/^\/academy\/driving-world\.[a-f0-9]{12}\.html$/);
-const mobile=process.argv[2]==='mobile';
+const mobile=process.argv[2]==='mobile',profileMode=process.argv.includes('--profile');
 const viewport=mobile?{width:390,height:760}:{width:1280,height:760};
 const browser=await chromium.launch({headless:true});
 try{
@@ -36,6 +36,8 @@ try{
   function sample(t){if(qa.stopped)return;qa.raf.push(t);qa.speed.push(Number(document.getElementById('speed').textContent)||0);requestAnimationFrame(sample);}
   requestAnimationFrame(sample);qa.stop=()=>{qa.stopped=true;observer.disconnect();qa.end=performance.now();};
  });
+ const profiler=profileMode?await context.newCDPSession(page):null;
+ if(profiler){await profiler.send('Profiler.enable');await profiler.send('Profiler.setSamplingInterval',{interval:2000});await profiler.send('Profiler.start');}
  let cdp;
  try{
   if(mobile){cdp=await context.newCDPSession(page);const b=await gas.boundingBox();assert.ok(b);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2,id:1}]});}
@@ -46,6 +48,21 @@ try{
   if(mobile&&cdp)await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   if(!mobile)await page.keyboard.up('ArrowUp');
  }
+ if(profiler){
+  const {profile}=await profiler.send('Profiler.stop');
+  const nodes=new Map(profile.nodes.map(n=>[n.id,n])),parents=new Map(),self=new Map(),inclusive=new Map();
+  for(const n of profile.nodes)for(const child of n.children||[])parents.set(child,n.id);
+  const add=(map,key,weight)=>map.set(key,(map.get(key)||0)+weight);
+  const key=id=>{const f=nodes.get(id)?.callFrame;return f?(f.functionName||'(anonymous)')+' @ '+(f.url||'(native)')+':'+(f.lineNumber+1):'(unknown)';};
+  let sampled=0;
+  for(let i=0;i<(profile.samples||[]).length;i++){
+   const id=profile.samples[i],weight=profile.timeDeltas?.[i]||2000;sampled+=weight;add(self,key(id),weight);
+   const seen=new Set();for(let n=id;n!==undefined;n=parents.get(n)){const k=key(n);if(!seen.has(k)){seen.add(k);add(inclusive,k,weight);}}
+  }
+  const rank=map=>[...map].sort((a,b)=>b[1]-a[1]).slice(0,30).map(([functionLocation,us])=>({functionLocation,ms:Math.round(us/1000),percent:Math.round(1000*us/Math.max(1,sampled))/10}));
+  console.log('PUBLIC CPU PROFILE '+JSON.stringify({mode:mobile?'mobile-emulation':'desktop',sampledMs:Math.round(sampled/1000),samples:profile.samples?.length||0,self:rank(self),inclusive:rank(inclusive)}));
+  await profiler.send('Profiler.disable');await profiler.detach();
+ }
  const after=await pose();
  const stats=await canvas.evaluate(c=>{
   const q=window.__publicQA;q.stop();
@@ -54,9 +71,9 @@ try{
   return {seconds:(q.end-q.start)/1000,completedFrames:q.frames.length,completedFPS:q.frames.length*1000/(q.end-q.start),rafFPS:q.raf.length*1000/(q.end-q.start),medianMs:percentile(.5),p95Ms:percentile(.95),maxMs:n?intervals[n-1]:null,stalls250ms:intervals.filter(x=>x>=250).length,peakKmh:Math.max(0,...q.speed),renderRetries:q.errors,render:c.dataset.render,hudFPS:document.getElementById('fps')?.textContent,mirrors:['mirror-left','mirror-right'].map(id=>{const el=document.getElementById(id);return [el.width,el.height];})};
  });
  const displacement=Math.hypot(after.x-before.x,after.y-before.y);
- const report={mode:mobile?'mobile-emulation':'desktop',viewport,manifest,displacementMetres:displacement,...stats,pageErrors:errors};
+ const report={mode:mobile?'mobile-emulation':'desktop',profileMode,viewport,manifest,displacementMetres:displacement,...stats,pageErrors:errors};
  console.log('PUBLIC DRIVE '+JSON.stringify(report));
- await page.screenshot({path:'/tmp/drive-public-'+(mobile?'mobile':'desktop')+'.png'});
+ await page.screenshot({path:'/tmp/drive-public-'+(mobile?'mobile':'desktop')+(profileMode?'-profile':'')+'.png'});
  assert.ok(displacement>2,'player must actually change position');assert.ok(stats.peakKmh>=6,'acceleration');assert.equal(stats.render,'ok');assert.equal(stats.renderRetries,0);assert.ok(stats.completedFrames>0,'no completed frames');assert.deepEqual(errors,[]);assert.ok(stats.mirrors.every(([w,h])=>w>1&&h>1));
  await context.close();
 }finally{await browser.close();}

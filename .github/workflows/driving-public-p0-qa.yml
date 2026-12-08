@@ -30,6 +30,8 @@ jobs:
           node node_modules/playwright/cli.js install --with-deps chromium
       - name: Drive actual public game and measure completed frames
         run: node scripts/test-driving-public-p0-qa.mjs ${{ matrix.mode }}
+      - name: Diagnose public CPU hotspots in separate profiled drive
+        run: node scripts/test-driving-public-p0-qa.mjs ${{ matrix.mode }} --profile
       - uses: actions/upload-artifact@v4
         if: always()
         with:
