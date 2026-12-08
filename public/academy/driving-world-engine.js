@@ -7376,7 +7376,7 @@ function worldEngine(options={}){
  }
  function terrainTracksNear(g,x,y,radius=180){return (g.terrainMarks||[]).filter(m=>Math.hypot((m.x+m.tx)/2-x,(m.y+m.ty)/2-y)<radius+4);}
  // 150 panel houses, from the supplied glTF scene bounds (one uniform mm-to-m scale).
- const panelHouseSpec=Object.freeze({asset:"assets/panel-house/russian_panel_house_asset.glb",length:98.81645617676,depth:18.65218896484,height:15.83554345704,sourceCenter:[-1017.137451172,-.0078125,-1563.1416015625],scale:.001,author:"Yury Misiyuk (Tim0)",license:"CC-BY-4.0"});
+ const panelHouseSpec=Object.freeze({asset:"procedural:trenerki-prl-five-storey",length:98.81645617676,depth:18.65218896484,height:15.83554345704,scale:1,author:"TRENERKI",license:"project-original"});
  const panelEstateCatalog=[],panelEstateGroups=[];
  const panelOverlap=(a,b,p=0)=>a.x<b.x+b.w+p&&a.x+a.w>b.x-p&&a.y<b.y+b.h+p&&a.y+a.h>b.y-p;
  function panelHit(a,b,box,p){
