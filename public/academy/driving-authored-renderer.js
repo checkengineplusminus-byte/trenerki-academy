@@ -309,8 +309,12 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
    }
   }
   glass.sort((a,b)=>b.d-a.d);for(const f of glass)drawTriangle(f.pts,f.co,.32);
-  cpuCtx.putImageData(img,0,0);env.ctx.drawImage(cpuCanvas,0,0,w,h,q.x,q.y,q.w,q.h);
-  if(spriteKey){try{const copy=document.createElement("canvas");copy.width=w;copy.height=h;const brush=copy.getContext("2d",{alpha:true});if(brush){brush.drawImage(cpuCanvas,0,0,w,h,0,0,w,h);if(softwareSprites.size>=96)softwareSprites.delete(softwareSprites.keys().next().value);softwareSprites.set(spriteKey,copy);}}catch{/* raster already rendered */}}
+  // Upload cacheable rasters straight to their retained surface.
+  let sprite=null;
+  if(spriteKey){try{const copy=document.createElement("canvas");copy.width=w;copy.height=h;const brush=copy.getContext("2d",{alpha:true});if(brush){brush.putImageData(img,0,0);sprite=copy;}}catch{/* Shared raster remains available. */}}
+  if(!sprite)cpuCtx.putImageData(img,0,0);
+  env.ctx.drawImage(sprite||cpuCanvas,0,0,w,h,q.x,q.y,q.w,q.h);
+  if(sprite){if(softwareSprites.size>=96)softwareSprites.delete(softwareSprites.keys().next().value);softwareSprites.set(spriteKey,sprite);}
   const site=env.preview?"garage":env.mirror?"mirror":"main";status.draws[site]++;status.softwareDraws[site]++;return true;
  }catch(e){status.error="Software vehicle: "+String(e);return false;}
 }

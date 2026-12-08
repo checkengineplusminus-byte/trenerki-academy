@@ -43,3 +43,22 @@ for(const a of [0,Math.PI/2,Math.PI,-Math.PI/2])for(const width of [1.65,1.95,2.
  mirrorCases+=5;
 }
 console.log('PASS mirror redraw invalidation: '+mirrorCases+' cases');
+
+
+assert.ok(html.includes('draw(elapsed||1/60);if(canvas.width!==frameCanvas.width)canvas.width=frameCanvas.width;if(canvas.height!==frameCanvas.height)canvas.height=frameCanvas.height;displayCtx.setTransform'),'resize only after complete frame');
+const chase=new Function(html.slice(html.indexOf(' function chaseCamera('),html.indexOf(' function draw(elapsed='))+'\nreturn chaseCamera;')();
+function exerciseRaster(source){
+ let uploads=0,copies=0,draws=0,images=[];
+ const doc={createElement(){const c={width:1,height:1,addEventListener(){},getContext(k){if(k==='webgl2')return null;return {createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)}},putImageData(img){uploads++;c.image=img.data.slice();},drawImage(s){copies++;c.image=s.image.slice();}};}};return c;}};
+ const R=new Function('document','globalThis',source+';return globalThis.DrivingAuthoredRenderer;')(doc,{DrivingAuthoredMesh:root.DrivingAuthoredMesh});
+ const S=root.DrivingAuthoredMesh.models['126p'].spec,camera=chase(0,0,0,1280,760,1,S,0,false),env={ctx:{drawImage(s){draws++;images.push(s.image.slice());}},camera,P:camera.project,oblique:true,ambient:.8,yaw:0,sunlight:{level:1},weather:{rain:0},quality:0},actor={site:'qa-park',id:'qa-park'};
+ const q=R.projection(env,30,3,0,S.length,S.width,S.height,actor);
+ assert.ok(q&&Math.max(q.w,q.h)<=150&&q.x>4&&q.y>4);
+ for(const color of ['#dd5533','#dd5533','#3388cc','#3388cc'])assert.equal(R.draw(env,30,3,0,{id:S.id},S.length,S.width,S.height,color,false,actor),true);
+ assert.deepEqual(images[0],images[1]);assert.deepEqual(images[2],images[3]);assert.notDeepEqual(images[0],images[2]);assert.ok(images[0].some((v,i)=>i%4===3&&v===255));
+ return {uploads,copies,draws,images};
+}
+const raster=exerciseRaster(read('driving-authored-renderer.js'));
+assert.equal(raster.uploads,2,'two cache misses');assert.equal(raster.copies,0,'no extra canvas-to-canvas cache copy');assert.equal(raster.draws,4,'all four frames drawn');
+
+console.log('PASS cached CPU raster upload and native frame presentation');
