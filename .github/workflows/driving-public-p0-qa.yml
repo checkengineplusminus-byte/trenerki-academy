@@ -21,7 +21,7 @@ jobs:
       - name: Checkout exact production source for verification
         uses: actions/checkout@v4
         with:
-          ref: fd3696a7f25d5f47b7c8279580b05448a21eb20f
+          ref: 9921a17afcad7e49edc51931bfc75929d149cfc0
           path: production-source
           persist-credentials: false
       - uses: actions/setup-node@v4
