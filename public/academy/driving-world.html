@@ -415,6 +415,20 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  let soundOn=preference("driving-sound",true),voiceOn=preference("driving-voice",true),speedTone=null,nextSpeedTone=-Infinity,audio=null,siren=null,sirenGain=null,renderFailed=false,cameraRetryAt=0;
  g.weather=weather;
  const terrainCache=new Map(),shadeCache=new Map();
+ const vegetationCache=new Map();
+ // Immutable seeded plant geometry is shared by the main view and both mirrors.
+ // Bound the cache across the entire 100 km map; never cache screen coordinates.
+ function cachedVegetationVariant(x,y,r,forest){
+  const key=x+":"+y+":"+r+":"+(forest?1:0);
+  let value=vegetationCache.get(key);
+  if(value===undefined){
+   value=E.vegetationVariant(x,y,r,forest);
+   if(vegetationCache.size>=4096)vegetationCache.clear();
+   vegetationCache.set(key,value);
+  }
+  return value;
+ }
+
  const mobileDisplay=matchMedia("(pointer:coarse)").matches;
  let beforeStep=null,renderBlend=1,hudAt=-Infinity,quality=0,slowFrames=0,fastFrames=0,frameMs=16.7,workMs=0,fpsAt=-Infinity;
  const furnitureCache=new Map();
@@ -2929,7 +2943,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    function disc(x,y,r,color){polygon(Array.from({length:24},(_,i)=>[x+r*Math.cos(i*Math.PI/12),y+r*Math.sin(i*Math.PI/12)]),color);}
    const objects=[],queue=(x,y,paint,pad=3)=>{if(view.sees({x,y},pad*2,pad*2))objects.push({depth:view.depth(x,y),paint});};
    function segment(a,b,color,thickness){const p=view.project(...a),q=view.project(...b);if(!p||!q||!p.every(Number.isFinite)||!q.every(Number.isFinite))return;c.strokeStyle=color;c.lineWidth=Math.max(.5,Math.min(5,thickness));c.beginPath();c.moveTo(...p);c.lineTo(...q);c.stroke();}
-   function tree(x,y,r,forest){const v=E.vegetationVariant(x,y,r,forest),top=view.project(x,y,v.height),base=view.project(x,y,v.height*.52),sc=view.scaleAt(x,y);if(!top||!base)return;
+   function tree(x,y,r,forest){const v=cachedVegetationVariant(x,y,r,forest),top=view.project(x,y,v.height),base=view.project(x,y,v.height*.52),sc=view.scaleAt(x,y);if(!top||!base)return;
     segment([x,y,0],[x,y,v.height*.65],shade("#72513b",ambient),sc*.15);
     if(v.conifer){for(let i=0;i<3;i++){const p=view.project(x,y,v.height*(.25+i*.2)),q=view.project(x,y,v.height*(.72+i*.14));if(!p||!q)continue;const rr=v.spread*sc*(1-i*.25);c.fillStyle=shade("#3f693b",ambient*(.85+i*.1));c.beginPath();c.moveTo(...q);c.lineTo(p[0]-rr,p[1]);c.lineTo(p[0]+rr,p[1]);c.closePath();c.fill();}}
     else {const rr=Math.min(width,sc*v.spread);for(const [i,l] of v.lobes.entries()){c.fillStyle=shade("#587b3d",ambient*(.8+i*.06));c.beginPath();c.ellipse(top[0]+Math.cos(l.angle)*rr*.35,top[1]+Math.sin(l.angle)*rr*.3,Math.max(.5,rr*l.size),Math.max(.5,rr*l.size*.9),0,0,Math.PI*2);c.fill();}}
@@ -3189,7 +3203,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    polygon(camera.groundPolygon(corners.map(p=>[...p,height])),shade(color,ambient*1.10));
   }
   function tree(x,y,r,forest){
-   const v=E.vegetationVariant(x,y,r,forest),s=camera.scaleAt(x,y),p=P(x,y),base=P(x,y,v.height*.53),top=P(x,y,v.height);
+   const v=cachedVegetationVariant(x,y,r,forest),s=camera.scaleAt(x,y),p=P(x,y),base=P(x,y,v.height*.53),top=P(x,y,v.height);
    const greens=["#587b3d","#3f693b","#647f43","#476c45"],color=greens[v.tone];
    const ellipse=(px,py,rx,ry,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(px,py,Math.max(.5,rx),Math.max(.5,ry),0,0,Math.PI*2);ctx.fill();};
    ellipse(p[0]+s*.35,p[1]+s*.2,r*s*.81,r*s*.33,"rgba(28,42,22,.19)");
@@ -3207,7 +3221,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
   }
   function bush(x,y,r){
-   const p=P(x,y,.55),s=camera.scaleAt(x,y),v=E.vegetationVariant(x,y,r,false),color=["#64834a","#506f3b","#79934e","#456a42"][v.tone];
+   const p=P(x,y,.55),s=camera.scaleAt(x,y),v=cachedVegetationVariant(x,y,r,false),color=["#64834a","#506f3b","#79934e","#456a42"][v.tone];
    for(let i=0;i<3;i++){const dx=(i-1)*s*r*.52,dy=i===1?-s*r*.22:0;ctx.fillStyle=shade(color,ambient*(i===1?1.13:.87));ctx.beginPath();ctx.ellipse(p[0]+dx,p[1]+dy,s*r*.53,s*r*.52,0,0,Math.PI*2);ctx.fill();}
   }
   ctx.setTransform(dpr,0,0,dpr,0,0);
