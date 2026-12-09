@@ -2215,12 +2215,17 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // from accumulating an unlimited number of retired traffic/pedestrian IDs.
  const citizenProfileCache=new Map(),CITIZEN_PROFILE_LIMIT=1024;
  function citizenProfile(p,fallback){
-  const key=JSON.stringify([String(p.id),String(p.id??"person"),p.role,p.child,p.riding,p.work,p.color,fallback]);
-  const existing=citizenProfileCache.get(key);
-  if(existing)return existing;
+  // Actor IDs are stable primitives; keep the latest appearance for each ID.
+  // Compare the actual inputs rather than allocating an array and JSON key on
+  // every projection (main view, mirrors, distant silhouettes). An outfit
+  // change replaces that actor's entry instead of consuming another slot.
+  const id=p.id,role=p.role,child=!!p.child,riding=p.riding,work=!!p.work,color=p.color;
+  if(id!=null&&typeof id!=="string"&&typeof id!=="number")return buildCitizenProfile(p,fallback);
+  const existing=citizenProfileCache.get(id);
+  if(existing&&existing.role===role&&existing.child===child&&existing.riding===riding&&existing.work===work&&existing.color===color&&existing.fallback===fallback)return existing.profile;
   const profile=buildCitizenProfile(p,fallback);
-  if(citizenProfileCache.size>=CITIZEN_PROFILE_LIMIT)citizenProfileCache.delete(citizenProfileCache.keys().next().value);
-  citizenProfileCache.set(key,profile);
+  if(!existing&&citizenProfileCache.size>=CITIZEN_PROFILE_LIMIT)citizenProfileCache.delete(citizenProfileCache.keys().next().value);
+  citizenProfileCache.set(id,{role,child,riding,work,color,fallback,profile});
   return profile;
  }
  function buildCitizenProfile(p,fallback){
