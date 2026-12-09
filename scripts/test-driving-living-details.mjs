@@ -97,6 +97,18 @@ console.log('PASS living map, ADR and persistent vehicle recovery',JSON.stringif
   }
   assert.notEqual(cached({id:'person-1',role:'adult'}),cached({id:'person-1',role:'child'}));
   assert.notEqual(cached({id:'worker-1',role:'service'},'#222222'),cached({id:'worker-1',role:'service'},'#333333'));
+  // A changing outfit must replace the same actor entry rather than allocate
+  // hundreds of variant keys. Typed IDs remain independent.
+  cache.clear();
+  for(let i=0;i<200;i++){
+   const p={id:'outfit',role:i%2?'adult':'service',color:'#'+i.toString(16)};
+   assert.deepEqual(cached(p),build(p));
+   assert.equal(cache.size,1,'one latest appearance per actor ID');
+  }
+  for(const id of [null,undefined,1,'1','undefined','null']){
+   assert.deepEqual(cached({id}),build({id}),'typed identities must preserve the original profile');
+  }
+  cache.clear();
   const early=cached({id:'eviction-start'});
   assert.ok(limit>0&&limit<=2048);
   for(let i=0;i<limit+10;i++)cached({id:'unique-trip-'+i});
