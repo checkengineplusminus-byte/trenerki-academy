@@ -56,3 +56,19 @@ for(const [from,to,dir] of [[2235,341,1],[212,2518,-1]]){
  assert.ok(finished,'late C+E turn reaches outgoing carriageway');
 }
 console.log('PASS articulated combinations:',JSON.stringify({categories:trailers.map(x=>x.v.cat),samples,jackknifes,checks:'left/right forward, reverse, recovery, stationary, hitch, collision, wheels, save, category switch'}));
+
+ // Reproduce the D1+E first-step crash: a larger trailer overlapped pedestrian
+ // 37 at the default spawn, before reverse/steer had actually moved it.
+ {
+  const Live=new Function(fs.readFileSync(new URL('../public/academy/driving-world-engine.js',import.meta.url),'utf8')+';return worldEngine()')();
+  const index=Live.R.vehicles.findIndex(v=>v.cat==='D1+E'),base=Date.parse('2026-12-08T18:52:42Z')/1000;
+  let denied=0,clear=0;
+  for(const offset of [-300,-180,-90,-60,-40,-20,-10,-5,0,5,10,20,40,60,90,180,300]){
+   const g=Live.fresh();g.worldT=base+offset;for(let i=0;i<60;i++)Live.advanceWorld(g,.05);
+   const candidate={...g,index,trailerState:null},contacts=Live.playerContacts(g,Live.tramsNear(g,90),candidate);
+   const before=JSON.stringify(g),changed=Live.switchVehicle(g,index);
+   if(contacts.length){denied++;assert.equal(changed,false,'cannot spawn over a road user');assert.equal(JSON.stringify(g),before,'rejected switch preserves the entire game state');}
+   else{clear++;assert.equal(changed,true);assert.equal(g.index,index);for(let i=0;i<40;i++)Live.step(g,{reverse:true,left:true},.025);assert.ok(!g.accident&&g.v<0&&Math.abs(Live.ang(g.a-g.trailerState.angle))>.02,'clear switch retains native physics');}
+  }
+  assert.equal(denied,3);assert.equal(clear,14);console.log('PASS prospective D1+E vehicle clearance: 3 blocked, 14 clear, 560 reverse steps');
+ }

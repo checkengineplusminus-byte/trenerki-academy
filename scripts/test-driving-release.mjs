@@ -24,6 +24,18 @@ try{
  writeFileSync(page,html(secondEngine,'changed UI'));const sourceHash='a'.repeat(64),c=publishDrivingPage(root,manifest,sourceHash);assert.notEqual(c.path,b.path);
  assert.equal(JSON.parse(readFileSync(join(root,'driving-release.json'),'utf8')).sourceHash,sourceHash);
  assert.deepEqual(JSON.parse(readFileSync(manifest,'utf8')),JSON.parse(readFileSync(join(root,'driving-release.json'),'utf8')));
+ // Changing only the world GPU bytes must change the immutable HTML URL.
+ const gpuModule=code=>{const name='driving-world-gpu.'+createHash('sha256').update(code).digest('hex').slice(0,12)+'.js';writeFileSync(join(root,name),code);return '<script src="./'+name+'"></script>';};
+ const gpuA=gpuModule('first GPU'),gpuB=gpuModule('second GPU');
+ writeFileSync(page,html(secondEngine,gpuA));const gpuReleaseA=publishDrivingPage(root,manifest);
+ writeFileSync(page,html(secondEngine,gpuB));const gpuReleaseB=publishDrivingPage(root,manifest);
+ assert.notEqual(gpuReleaseA.path,gpuReleaseB.path);
+ assert.ok(readFileSync(join(root,gpuReleaseA.path.split('/').at(-1)),'utf8').includes(gpuA));
+ const gpuFile=gpuB.match(/src="\.\/([^"]+)"/)[1];
+ writeFileSync(join(root,gpuFile),'corrupted GPU');assert.throws(()=>publishDrivingPage(root,manifest),/World GPU fingerprint mismatch/);
+ writeFileSync(page,html(secondEngine,'<script src="./driving-world-gpu.js?v=old"></script>'));assert.throws(()=>publishDrivingPage(root,manifest),/Missing versioned world GPU module/);
+ writeFileSync(page,html(secondEngine));
+ console.log('PASS: GPU-only release version change, old immutable page, rejection of corrupted and unversioned GPU assets.');
  writeFileSync(join(root,secondEngine),'corrupted');assert.throws(()=>publishDrivingPage(root,manifest),/fingerprint mismatch/);
  console.log('PASS: immutable driving HTML, manifest, visible release, engine and UI changes, idempotence, integrity (9 assertions).');
 }finally{rmSync(root,{recursive:true,force:true});}

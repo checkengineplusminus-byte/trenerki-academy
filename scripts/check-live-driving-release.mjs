@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 const hash=content=>createHash('sha256').update(content).digest('hex');
-const authoredFiles=['driving-authored-mesh','driving-authored-renderer'];
+const authoredFiles=['driving-authored-mesh','driving-authored-renderer','driving-world-gpu'];
 const digest=createHash('sha256').update(readFileSync(new URL('../public/academy/driving-world.html',import.meta.url))).update('\0').update(readFileSync(new URL('../public/academy/driving-world-engine.js',import.meta.url)));
 for(const name of authoredFiles)digest.update('\0').update(readFileSync(new URL('../public/academy/'+name+'.js',import.meta.url)));
 const expected=digest.digest('hex');
@@ -30,11 +30,11 @@ for(let i=0;i<attempts;i++){
   assert.equal(hash(bytes).slice(0,12),engine[2],'Production engine fingerprint mismatch');
   for(const name of authoredFiles){
    const asset=html.match(new RegExp('src="\\./('+name+'\\.([a-f0-9]{12})\\.js)"'));
-   assert.ok(asset,'Production authored vehicle module missing '+name);
+   assert.ok(asset,'Production driving module missing '+name);
    const data=Buffer.from(await (await get('/academy/'+asset[1])).arrayBuffer());
-   assert.equal(hash(data).slice(0,12),asset[2],'Authored module fingerprint mismatch');
+   assert.equal(hash(data).slice(0,12),asset[2],'Driving module fingerprint mismatch');
   }
-  console.log('LIVE PASS: '+origin+manifest.path+' source '+expected+'; exact release HTML and engine verified.');
+  console.log('LIVE PASS: '+origin+manifest.path+' source '+expected+'; exact release HTML, engine, vehicle and world GPU modules verified.');
   process.exit(0);
  }catch(error){
   last=error;console.log('Production check '+(i+1)+'/'+attempts+': '+error.message);
