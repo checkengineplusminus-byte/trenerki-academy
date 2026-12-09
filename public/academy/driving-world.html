@@ -4087,14 +4087,18 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const night=1-sunlight.level,beamStrength=Math.max(night,weather.rain*.8,weather.mist*.7);
   const furniture=visibleFurniture(camera,sight);
   const playerVehicle=E.vehicle(g.index),playerBeam=E.lowBeamGeometry(true,["hgv","bus"].includes(playerVehicle.type)?8:["moped","motorcycle"].includes(playerVehicle.type)?2.8:4.6);
+  // The light pass uses the unrotated, DPR-scaled world canvas. Cull only
+  // completely offscreen sprite bounds, with two backing pixels of guard.
+  const lightW=frameCanvas.width/dpr,lightH=frameCanvas.height/dpr,lightPad=2/dpr;
+  const lightVisible=(l,t,r,b)=>r>=-lightPad&&b>=-lightPad&&l<=lightW+lightPad&&t<=lightH+lightPad;
   if(beamStrength>.005){
    const darkness=night*.74;ctx.fillStyle="rgba(8,20,45,"+darkness+")";ctx.fillRect(0,0,w,h);
    // Only actual fixed luminaires light the road. Rural sections and selected
    // residential streets remain dark; no artificial pools on unlit roads.
-   for(const lamp of furniture.lamps){
+   if(night*.62>.002)for(const lamp of furniture.lamps){
     if(!visible(lamp.hx,lamp.hy,13))continue;
-    const q=P(lamp.hx,lamp.hy),rad=11*camera.scaleAt(lamp.hx,lamp.hy);
-    glow("warm",q[0],q[1],rad,rad*(oblique?.72:1),night*.62);
+    const q=P(lamp.hx,lamp.hy),rad=11*camera.scaleAt(lamp.hx,lamp.hy),ry=rad*(oblique?.72:1);
+    if(lightVisible(q[0]-rad,q[1]-ry,q[0]+rad,q[1]+ry))glow("warm",q[0],q[1],rad,ry,night*.62);
    }
    function beams(x,y,a,player=false,actor=null){
     if(actor?.kind==="cycle"||actor?.onRecoveryBed||actor?.loaded||actor?.crashed)return;
@@ -4106,7 +4110,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      if(camera.viewDepth&&samples.some(q=>camera.viewDepth(...q)<camera.near))return;
      const [p,q,l,r]=samples.map(q=>P(...q));if(![p,q,l,r].every(q=>q&&q.every(Number.isFinite)))return;
     const vx=(r[0]-l[0])/sprite.height,vy=(r[1]-l[1])/sprite.height;
-    ctx.save();ctx.globalAlpha=beamStrength*(player?.78:.46);ctx.transform((q[0]-p[0])/sprite.width,(q[1]-p[1])/sprite.width,vx,vy,p[0]-(r[0]-l[0])/2,p[1]-(r[1]-l[1])/2);ctx.drawImage(sprite,0,0);ctx.restore();
+    const ax=(q[0]-p[0])/sprite.width,ay=(q[1]-p[1])/sprite.width,tx=p[0]-(r[0]-l[0])/2,ty=p[1]-(r[1]-l[1])/2;
+    const dx=ax*sprite.width,dy=ay*sprite.width,ex=vx*sprite.height,ey=vy*sprite.height;
+    if(!lightVisible(tx+Math.min(0,dx)+Math.min(0,ex),ty+Math.min(0,dy)+Math.min(0,ey),tx+Math.max(0,dx)+Math.max(0,ex),ty+Math.max(0,dy)+Math.max(0,ey)))return;
+    ctx.save();ctx.globalAlpha=beamStrength*(player?.78:.46);ctx.transform(ax,ay,vx,vy,tx,ty);ctx.drawImage(sprite,0,0);ctx.restore();
    }
    beams(pose.x,pose.y,pose.a,true);
   for(const {n,p} of visualTraffic){if(visible(p.x,p.y,20))beams(p.x,p.y,p.a,false,n);}
