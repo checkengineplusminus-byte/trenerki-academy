@@ -2923,7 +2923,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const groundKey=[view.origin.x,view.origin.y,view.heading,width,height,reach,ambient].join(":");
     if(groundKey!==leftMirrorGroundKey){
      const ground=leftMirrorGround.getContext("2d",{alpha:false}),gw=leftMirrorGround.width,gh=leftMirrorGround.height,colors=new Map();
-     for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){
+     // Merge adjacent opaque samples into one horizontal span without changing sampling.
+     for(let j=0;j<gh;j++){
+      let runStart=0,runColor=null;
+      for(let i=0;i<gw;i++){
       const p=view.groundAt((i+.5)*width/gw,horizon+(j+.5)*(height-horizon)/gh,reach);
       const x=Math.round(p.x/2)*2,y=Math.round(p.y/2)*2,key=x+":"+y;
       let color=leftMirrorGroundCache.get(key);
@@ -2931,7 +2934,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
        if(leftMirrorGroundCache.size>=4096)leftMirrorGroundCache.delete(leftMirrorGroundCache.keys().next().value);
        leftMirrorGroundCache.set(key,color);}
       if(!colors.has(color))colors.set(color,shade(color,ambient));
-      ground.fillStyle=colors.get(color);ground.fillRect(i,j,1,1);
+      const shaded=colors.get(color);
+      if(shaded!==runColor){if(i>runStart){ground.fillStyle=runColor;ground.fillRect(runStart,j,i-runStart,1);}runStart=i;runColor=shaded;}
+      }
+      if(gw>runStart){ground.fillStyle=runColor;ground.fillRect(runStart,j,gw-runStart,1);}
      }
      leftMirrorGroundKey=groundKey;
     }
