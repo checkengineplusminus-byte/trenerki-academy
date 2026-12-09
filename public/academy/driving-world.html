@@ -2209,7 +2209,21 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 
  // Shared metre-scale animated 1980s citizens: same geometry in the chase camera and mirrors.
  function citizenHash(id){let h=2166136261;for(const c of String(id??"person"))h=Math.imul(h^c.charCodeAt(0),16777619);return (h^(h>>>16))>>>0;}
+ // Appearance is deterministic for an actor's identity and outfit inputs.
+ // Reuse it across the main view, mirrors and distant silhouettes, without
+ // retaining actor objects or positions. A bounded FIFO prevents world travel
+ // from accumulating an unlimited number of retired traffic/pedestrian IDs.
+ const citizenProfileCache=new Map(),CITIZEN_PROFILE_LIMIT=1024;
  function citizenProfile(p,fallback){
+  const key=JSON.stringify([String(p.id),String(p.id??"person"),p.role,p.child,p.riding,p.work,p.color,fallback]);
+  const existing=citizenProfileCache.get(key);
+  if(existing)return existing;
+  const profile=buildCitizenProfile(p,fallback);
+  if(citizenProfileCache.size>=CITIZEN_PROFILE_LIMIT)citizenProfileCache.delete(citizenProfileCache.keys().next().value);
+  citizenProfileCache.set(key,profile);
+  return profile;
+ }
+ function buildCitizenProfile(p,fallback){
   const n=citizenHash(p.id),look=citizenHash("retro-style:"+p.id),detail=citizenHash("retro-detail:"+p.id),role=p.role||(p.child?"child":/worker|marshal|rescue|medic|police|garbage/i.test(String(p.id))?"service":n%13===0?"teen":n%17===0?"elder":"adult");
   const young=role==="child",old=role==="elder",woman=role==="mother"||role==="woman"||((role==="adult"||old||role==="teen")&&n%3===0);
   const civilian=role!=="service",adult=!young&&role!=="teen",riding=!!p.riding;
