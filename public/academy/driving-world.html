@@ -3294,18 +3294,17 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      return;
    }
    if(!oblique){box(x,y,ww,hh,roof);if(shape==="gable"||shape==="spire")line(cx,y,cx,y+hh,"#d5b9a1",.4);return;}
-   const corners=[[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]],base=corners.map(p=>P(...p)),top=corners.map(p=>P(...p,H));
-   const wallIds=camera.boxWallOrder(x,y,ww,hh),faces=corners.map((p,i)=>({i,depth:(camera.viewDepth(...p,H)+camera.viewDepth(...corners[(i+1)%4],H))/2})).sort((a,b)=>b.depth-a.depth);
+   const corners=[[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]];
+   const wallIds=camera.boxWallOrder(x,y,ww,hh);
    const detail=camera.scaleAt(cx,cy)>(quality===0?4.2:2.1)&&corners.every(p=>camera.viewDepth(...p,H)>camera.near+1)&&(quality>=1||Math.hypot(cx-camera.x,cy-camera.y)<sight*.42);
    const panels=new Map();
    const panel=(a,b,t1,t2,h1,h2,col)=>{const pt=(t,z)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,z],path=camera.groundPolygon([pt(t1,h1),pt(t2,h1),pt(t2,h2),pt(t1,h2)]);if(path.length<3)return;if(!panels.has(col))panels.set(col,[]);panels.get(col).push(path);};
    function paintPanels(){for(const [col,paths] of panels){ctx.beginPath();for(const path of paths)appendPolygon(path);ctx.fillStyle=col;ctx.fill();}panels.clear();}
    for(const i of wallIds){
-    const j=(i+1)%4,a=corners[i],b=corners[j];const wallPlane=camera.groundPolygon([[...a,0],[...b,0],[...b,H],[...a,H]]);if(wallPlane.length<3)continue;polygon(wallPlane,shade(wall,ambient*(i%2?.74:.92)));
+    const j=(i+1)%4,a=corners[i],b=corners[j],len=Math.hypot(b[0]-a[0],b[1]-a[1]);const wallPlane=camera.groundPolygon([[...a,0],[...b,0],[...b,H],[...a,H]]);if(wallPlane.length<3)continue;polygon(wallPlane,shade(wall,ambient*(i%2?.74:.92)));
     if(detail){
      panel(a,b,0,1,0,.40,shade("#85877b",ambient));
      for(let z=.14;z<.39;z+=.12)panel(a,b,0,1,z,z+.018,shade("#b2b3a6",ambient));
-     const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
      for(let u=.65;u<len;u+=.8)panel(a,b,u/len,(u+.02)/len,.02,.39,shade("#a8ac9f",ambient));
      panel(a,b,.0,.012,.4,H,shade(wall,ambient*.84));panel(a,b,.985,1,.4,H,shade(wall,ambient*.89));
      panel(a,b,0,1,H-.18,H,shade("#d9d0ba",ambient));
@@ -3315,13 +3314,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      }
     }
     if(!detail&&i!==wallIds.at(-1)){if(houseNumber&&i===frontFace)paintHouseAddress(ctx,houseNumber,a,b,H,camera,ambient,shade);continue;}
-    const count=Math.max(2,Math.min(detail?10:4,Math.floor(Math.hypot(b[0]-a[0],b[1]-a[1])/(shape==="gable"?4:5))));
+    const count=Math.max(2,Math.min(detail?10:4,Math.floor(len/(shape==="gable"?4:5))));
     const floors=shape==="apartments"?Math.max(2,Math.floor(H/3.2)):shape==="mall"?2:shape==="gable"&&H>5.8?2:1;
     for(let f=0;f<floors;f++)for(let n=0;n<count;n++){
-     const len=Math.hypot(b[0]-a[0],b[1]-a[1]),windowHalf=(shape==="gable"?.70:shape==="apartments"?.80:1.35)/len,t=(n+.5)/count,z=shape==="apartments"?1.15+f*3.15:shape==="spire"?H*.65:shape==="gable"?1.1+f*2.8:1.8+f*H*.42;
+     const windowHalf=(shape==="gable"?.70:shape==="apartments"?.80:1.35)/len,t=(n+.5)/count,z=shape==="apartments"?1.15+f*3.15:shape==="spire"?H*.65:shape==="gable"?1.1+f*2.8:1.8+f*H*.42;
      if(z+1.3>H||shape==="gable"&&i===frontFace&&f===0&&Math.abs(t-.5)*len<1.3)continue;panel(a,b,t-windowHalf,t+windowHalf,z,Math.min(H-.1,z+(shape==="store"||shape==="mall"?3.2:1.4)),shade("#355368",ambient));
      if(detail){
-      const half=windowHalf,edge=Math.min(.035,.09/Math.hypot(b[0]-a[0],b[1]-a[1])),top=Math.min(H-.1,z+(shape==="store"||shape==="mall"?3.2:1.4));
+      const half=windowHalf,edge=Math.min(.035,.09/len),top=Math.min(H-.1,z+(shape==="store"||shape==="mall"?3.2:1.4));
       for(const t0 of [t-half-edge,t+half])panel(a,b,t0,t0+edge,z-.06,top+.06,shade("#c9cec6",ambient));
       panel(a,b,t-half-edge,t+half+edge,top,top+.07,shade("#d5d9cf",ambient));
       panel(a,b,t-half,t-half*.45,z+.14,top-.12,shade("#6f8d97",ambient));
@@ -3340,7 +3339,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     if(settlementAppearance&&detail&&(shape==="store"||shape==="mall")&&i===(flip?0:2)){const high=Math.min(H-.25,3.8),low=Math.max(.3,high-.42);if(high>low){const color=["#9d674d","#6e8c84","#c1a576","#8d7e99","#9d8061","#587c89"][settlementAppearance.variant];panel(a,b,.06,.94,low,high,shade(color,ambient));for(let n=.07;n<.94;n+=.08)panel(a,b,n,Math.min(.94,n+.025),low,high,shade("#e6deca",ambient));}}
      if(shape==="apartments"&&detail)for(let floor=1;floor<floors;floor++){const z=floor*3.15-.35;panel(a,b,.015,.985,z,z+.16,shade("#aeb5b4",ambient));}
     if(detail&&shape==="gable"&&i===frontFace){
-     const len=Math.hypot(b[0]-a[0],b[1]-a[1]),half=.48/len,frame=.07/len;
+     const half=.48/len,frame=.07/len;
      panel(a,b,.5-half-frame,.5-half,.05,2.18,shade("#e2d5be",ambient));panel(a,b,.5+half,.5+half+frame,.05,2.18,shade("#e2d5be",ambient));panel(a,b,.5-half-frame,.5+half+frame,2.08,2.18,shade("#e2d5be",ambient));
      panel(a,b,.5+.33/len,.5+.42/len,.95,1.03,"#c3b58e");
      }
@@ -3425,6 +3424,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
       }
      }
     }
+    const faces=corners.map((p,i)=>({i,depth:(camera.viewDepth(...p,H)+camera.viewDepth(...corners[(i+1)%4],H))/2})).sort((a,b)=>b.depth-a.depth);
     const tip=P(cx,cy,H+8);for(const {i} of faces)polygon(camera.groundPolygon([[...corners[i],H],[...corners[(i+1)%4],H],[cx,cy,H+8]]),shade(roof,ambient*(i%2?.7:1.15)));
     ctx.strokeStyle="#ded5b9";ctx.lineWidth=Math.max(1,camera.scaleAt(cx,cy)*.13);ctx.beginPath();ctx.moveTo(...tip);ctx.lineTo(...P(cx,cy,H+10.5));ctx.moveTo(...P(cx-1,cy,H+9.6));ctx.lineTo(...P(cx+1,cy,H+9.6));ctx.stroke();
    }else if(shape==="mall"||shape==="store"){
