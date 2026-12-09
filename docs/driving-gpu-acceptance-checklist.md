@@ -19,3 +19,9 @@ Budget: zero paid assets or libraries. One public game on trenerki.com. No modif
 - [ ] All existing required CI, no weakened assertions; verify actual production manifest, source hashes, files and gameplay after merge.
 - [ ] Physical PC and phone visual acceptance; GTA V is a reference, not a claim.
 No beta site. Publish verified incremental improvements on existing public game only. No merge of experimental exam/expansion without acceptance.
+
+## 2026-12-09 — follow-up P0
+- [x] PR #129 merged into main at 778414f498e41e9325c60fe4c6466cf954cd7957; all four driving browser suites passed on this main push (GitHub run 48291712418). Experimental world GPU remains disabled in production.
+- [ ] Production verification run 48291712542 failed: expected source dbf7fb4c2c23132e4bc1f61262769ecf8b1a5a9cf21eaba89ddf9fcbf12a6b; deployed manifest reported 17e234c605b799ee6a6a05d5d0b28e4463bf426e57f5c4cdf94250fcdccecc34 in all 24 attempts. Failed job re-run requested; verify newest result before any release claim. If still mismatched, inspect EAS Hosting production workflow/alias for exact main SHA; do not weaken hash assertions or deploy over other apps.
+- [ ] Candidate: bounded deterministic citizen appearance cache (maximum 1024 profiles, no positions or actor references), used by existing main/mirror renderers. Regression added to existing living-details suite: equal uncached fields, movement reuse, outfit invalidation, eviction and stable rebuild. Pending exact candidate CI and comparative frame timing; no FPS improvement claimed yet.
+- [ ] Reconcile integration candidate #125 with current main and separate pending #120, #121; do not merge unreconciled exam or missing original asset. Physical-device acceptance and authenticated progress persistence remain open.
