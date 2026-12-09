@@ -3117,7 +3117,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    return {right:-dx*s+dy*f,up:forward*sin+vertical*cos,depth:forward*cos-vertical*sin};
   };
   const projectLocal=p=>[w*.5+focal*p.right/Math.max(near,p.depth),h*.5-focal*p.up/Math.max(near,p.depth)];
-  const project=(px,py,z=0)=>projectLocal(local(px,py,z));
+  // Direct point projection avoids a temporary camera-local object for every point.
+  const project=(px,py,z=0)=>{
+   const dx=px-eye.x,dy=py-eye.y,forward=dx*f+dy*s,vertical=z-eye.z;
+   const right=-dx*s+dy*f,up=forward*sin+vertical*cos,depth=forward*cos-vertical*sin;
+   return [w*.5+focal*right/Math.max(near,depth),h*.5-focal*up/Math.max(near,depth)];
+  };
   const viewDepth=(px,py,z=0)=>((px-eye.x)*f+(py-eye.y)*s)*cos-(z-eye.z)*sin;
   function groundPolygon(points){
    if(points.length<3)return [];
@@ -3154,7 +3159,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   };
   plane(1,0,0,-near);plane(hor,1,0);plane(hor,-1,0);plane(ver,0,1);plane(ver,0,-1);
   function boundsVisible(px,py,hx,hy,z0=0,z1=0){
-   if(![px,py,hx,hy,z0,z1].every(Number.isFinite)||hx<0||hy<0||z1<z0)return false;
+   if(!Number.isFinite(px)||!Number.isFinite(py)||!Number.isFinite(hx)||!Number.isFinite(hy)||!Number.isFinite(z0)||!Number.isFinite(z1)||hx<0||hy<0||z1<z0)return false;
    const dx=px-eye.x,dy=py-eye.y,dz=(z0+z1)*.5-eye.z,hz=(z1-z0)*.5;
    for(const p of planes)if(p[0]*dx+p[1]*dy+p[2]*dz+p[3]+p[4]*hx+p[5]*hy+p[6]*hz < -1e-7)return false;
    return true;
@@ -3164,8 +3169,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const ids=[];if(eye.y<y)ids.push(0);if(eye.x>x+ww)ids.push(1);if(eye.y>y+hh)ids.push(2);if(eye.x<x)ids.push(3);
    // A camera inside a solid still gets back walls, rather than a missing building.
    if(!ids.length)ids.push(0,1,2,3);
-   const centers=[[x+ww/2,y],[x+ww,y+hh/2],[x+ww/2,y+hh],[x,y+hh/2]];
-   return ids.sort((a,b)=>viewDepth(...centers[b])-viewDepth(...centers[a])||a-b);
+   // Usually only one or two faces are visible. Avoid allocating four centre arrays.
+   const faceDepth=i=>i===0?viewDepth(x+ww/2,y):i===1?viewDepth(x+ww,y+hh/2):i===2?viewDepth(x+ww/2,y+hh):viewDepth(x,y+hh/2);
+   return ids.sort((a,b)=>faceDepth(b)-faceDepth(a)||a-b);
   }
   const look=mobile?32:44,radius=mobile?(quality===0?135:155):(quality===0?155:195);
   return {x:x+f*look,y:y+s*look,eye,width:w,height:h,project,viewDepth,near,scaleAt:(px,py)=>focal/Math.max(near,viewDepth(px,py)),radius,tilt:sin,depthCos:cos,depthSin:sin,horizon,groundPolygon,groundSegment,boundsVisible,boxWallOrder};
