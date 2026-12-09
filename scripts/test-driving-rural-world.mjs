@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {readFileSync} from 'node:fs';
 const require=createRequire(import.meta.url),E=require('../public/academy/driving-world-engine.js')();
 const g=E.fresh(),B=E.defaultVehicle;
 const learners=E.initLearners(g);assert.equal(learners.length,160);assert.equal(new Set(learners.map(n=>n.id)).size,160);
@@ -56,4 +57,34 @@ console.log('PASS crossing farm machine brakes actual autonomous car; checkpoint
  for(let i=0;i<110;i++)E.advanceWorld(g,.05);assert.ok(!g.traffic.some(o=>o.id===n.id));assert.ok(!E.farmMachinesNear(g).some(o=>o.id===n.id));
  const restored=E.fresh();Object.assign(restored,{x:g.x,y:g.y,worldT:g.worldT});E.restoreFarms(restored,E.farmSave(g),g.farmRetired);E.syncRuralWorld(restored,.05);assert.ok(!E.farmMachinesNear(restored).some(o=>o.id===n.id));
  console.log('PASS farm wreck stop, five-second collection and persistent removal');
+}
+
+// Main view, crop rows, grass and both mirrors share one immutable field
+// sample per tile. The rendering cache must not alter crop geometry or grow.
+{
+ const html=readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8');
+ const start=html.indexOf(' function terrainTile('),end=html.indexOf(' // Grass detail is only generated',start);
+ assert.ok(start>=0&&end>start,'real terrain cache implementation');
+ const makeTile=engine=>new Function('E','const terrainCache=new Map();'+html.slice(start,end)+';return {terrainTile,terrainCache};')(engine);
+ let queries=0;
+ const probe=makeTile({...E,landAt:x=>x%50===12?'field':'town',railCorridor:()=>false,locate:()=>null,urbanParcelAt:()=>null,footpathAt:()=>null,cropAt:(x,y)=>{queries++;return {parcel:x+':'+y,color:'#abcdef'};}});
+ for(let i=0;i<120;i++){
+  const x=i*25,t=probe.terrainTile(x,0);
+  for(let j=0;j<20;j++)assert.equal(probe.terrainTile(x,0),t);
+  if(t.land==='field')assert.equal(t.crop.parcel,(x+12)+':12');else assert.equal(t.crop,null);
+ }
+ assert.equal(queries,60,'one crop lookup per actual field tile');
+ for(let i=0;i<2200;i++)probe.terrainTile(i*25,25);
+ assert.equal(probe.terrainCache.size,2048,'bounded tile storage on long journeys');
+ assert.ok(!probe.terrainCache.has('0:0'),'eviction frees old field samples');
+ const real=makeTile(E);let fields=0;
+ for(let x=1000;x<99000;x+=3025)for(let y=1000;y<99000;y+=4025){
+  if(E.landAt(x+12,y+12)!=='field')continue;
+  const t=real.terrainTile(x,y);
+  assert.deepEqual(t.crop,E.cropAt(x+12,y+12),'exact authored crop appearance');
+  assert.equal(real.terrainTile(x,y).crop,t.crop);
+  fields++;
+ }
+ assert.ok(fields>100);
+ console.log('PASS shared static crop samples',JSON.stringify({fields,initialQueries:60,repeatedLookups:2400,maxTiles:2048}));
 }
