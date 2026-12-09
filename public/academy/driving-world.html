@@ -893,7 +893,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const tileFree=free&&!E.urbanParcelAt(x+12,y+12,12),plant=(px,py)=>!E.footpathAt(px,py,1)&&!E.railCorridor(px,py)&&!E.urbanParcelAt(px,py,3)&&!E.locate(px,py,0,5);
   const trees=land==="forest"?E.forestPlants(x,y,(px,py,r)=>Math.hypot(px-E.wierzbicaKiosk.x-3,py-E.wierzbicaKiosk.y-2)>8+r&&!E.footpathAt(px,py,r+1)&&!E.railCorridor(px,py)&&!E.urbanParcelAt(px,py,r)&&!E.locate(px,py,0,r+2)):[];
   const shrubs=tileFree&&["town","village","meadow","forest"].includes(land)?[[x+19,y+18,1.25],[x+4,y+20,.85]].filter(p=>plant(p[0],p[1])):[];
-  const tile={land,free:tileFree,shrubs,trees,tufts:null};if(terrainCache.size>=2048)terrainCache.delete(terrainCache.keys().next().value);terrainCache.set(key,tile);return tile;
+  // Crop geometry and colour are static for this world tile; share the same
+  // deterministic sample between ground, field rows, grass and both mirrors.
+  const tile={land,free:tileFree,shrubs,trees,tufts:null,crop:land==="field"?E.cropAt(x+12,y+12):null};if(terrainCache.size>=2048)terrainCache.delete(terrainCache.keys().next().value);terrainCache.set(key,tile);return tile;
  }
  // Grass detail is only generated when a visible nearby tile actually needs it.
  // Mirrors and the low graphics tier do not pay for these location queries.
@@ -2986,7 +2988,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    for(const p of beachLife.swimmers)queue(p.x,p.y,()=>{const q=view.project(p.x,p.y,.16);if(q){c.fillStyle="#bf9374";c.beginPath();c.arc(...q,Math.max(.7,view.scaleAt(p.x,p.y)*.14),0,Math.PI*2);c.fill();}},2);
    for(const p of beachLife.people.filter(p=>p.sunbathing))queue(p.x,p.y,()=>{const a=E.orientedPoint(p.x,p.y,p.a,-.9,0),b=E.orientedPoint(p.x,p.y,p.a,.9,0);strip(a,b,.85,p.color);strip(a,b,.27,"#c99b77");},2);
    // Actual terrain and plants, with the same cached tile population as the main scene.
-   for(const tile of landscape){const {x,y,land:kind,trees,shrubs,free}=tile,color=kind==="field"?E.cropAt(x+12,y+12).color:palettes[kind];
+   for(const tile of landscape){const {x,y,land:kind,trees,shrubs,free,crop}=tile,color=crop?crop.color:palettes[kind];
     if(side>0&&kind!==land&&color)polygon([[x,y],[x+25,y],[x+25,y+25],[x,y+25]],shade(color,ambient));
     for(const [px,py,r] of (kind==="forest"?trees.slice(0,5):kind==="town"&&free&&(Math.floor(x/25)*17+Math.floor(y/25)*11)%5===0?[[x+10,y+10,3.7]]:kind==="meadow"&&free&&(Math.floor(x/25)+Math.floor(y/25))%4===0?[[x+7,y+8,3]]:[]))queue(px,py,()=>tree(px,py,r,kind==="forest"),r);
    }
@@ -3559,7 +3561,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const bx=Math.floor((camera.x-ex-30)/25)*25,by=Math.floor((camera.y-ey-30)/25)*25,tiles=[],ground=new Map();
   for(let x=bx;x<camera.x+ex+30;x+=25)for(let y=by;y<camera.y+ey+30;y+=25){
    if(!visible(x+12,y+12,22))continue;
-   const tile=terrainTile(x,y),{land,free}=tile,color=land==="field"?E.cropAt(x+12,y+12).color:palettes[land];if(land!==base||land==="field"){if(!ground.has(color))ground.set(color,[]);ground.get(color).push([x,y]);}
+   const tile=terrainTile(x,y),{land,free,crop}=tile,color=crop?crop.color:palettes[land];if(land!==base||land==="field"){if(!ground.has(color))ground.set(color,[]);ground.get(color).push([x,y]);}
    if(free||tile.trees.length)tiles.push({x,y,tile});
   }
   for(const [color,items] of ground){ctx.fillStyle=color;if(oblique){ctx.beginPath();for(const [x,y] of items)appendPolygon(camera.groundPolygon([[x,y],[x+25.25,y],[x+25.25,y+25.25],[x,y+25.25]]));ctx.fill();}else for(const [x,y] of items){const p=P(x,y);ctx.fillRect(p[0],p[1],25.25*z,25.25*z);}}
@@ -3572,7 +3574,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const {land,shrubs,trees}=tile;
    const farDetail=oblique&&Math.hypot(x+12-camera.x,y+12-camera.y)>sight*(quality===0?.48:.78);
    if(oblique&&!farDetail&&quality>0&&["meadow","forest","village","field"].includes(land)&&Math.hypot(x+12-pose.x,y+12-pose.y)<75){
-    const crop=land==="field"?E.cropAt(x+12,y+12):null;
+    const crop=tile.crop;
     ctx.beginPath();let count=0;
     for(const tuft of terrainTufts(x,y,tile)){
      const px=tuft.x,py=tuft.y,q=P(px,py),height=crop?Math.min(1.2,crop.height||.28):tuft.height;
@@ -3594,7 +3596,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      if(oblique){add(x+dx,y+dy,()=>tree(x+dx,y+dy,r,land==="forest"));continue;}const p=P(x+dx,y+dy);ctx.fillStyle="#527a50";ctx.beginPath();ctx.arc(p[0]+z*.45,p[1]+z*.55,r*z,0,Math.PI*2);ctx.fill();ctx.fillStyle=land==="forest"?"#416c48":"#638d5d";ctx.beginPath();ctx.arc(p[0],p[1],r*z*.84,0,Math.PI*2);ctx.fill();
     }
    }else if(land==="water"&&E.coastAt(x+12,y+12)==="water"&&!farDetail){/* Curved waves are rendered in the shared shoreline pass above. */}
-   else if(land==="field"&&!farDetail){const crop=E.cropAt(x+12,y+12);for(const o of [3,8,13,18,23]){if(crop.vertical)line(x+o,y,x+o,y+25,crop.row,crop.id==="ploughed"?.65:.38);else line(x,y+o,x+25,y+o,crop.row,crop.id==="ploughed"?.65:.38);}if(crop.id==="maize"&&oblique)for(const o of [5,15]){const px=x+o,py=y+12;if(visible(px,py,3))add(px,py,()=>{const b=P(px,py),t=P(px,py,crop.height);ctx.strokeStyle=crop.row;ctx.lineWidth=Math.max(.7,camera.scaleAt(px,py)*.13);ctx.beginPath();ctx.moveTo(...b);ctx.lineTo(...t);ctx.stroke();});}}
+   else if(land==="field"&&!farDetail){const crop=tile.crop;for(const o of [3,8,13,18,23]){if(crop.vertical)line(x+o,y,x+o,y+25,crop.row,crop.id==="ploughed"?.65:.38);else line(x,y+o,x+25,y+o,crop.row,crop.id==="ploughed"?.65:.38);}if(crop.id==="maize"&&oblique)for(const o of [5,15]){const px=x+o,py=y+12;if(visible(px,py,3))add(px,py,()=>{const b=P(px,py),t=P(px,py,crop.height);ctx.strokeStyle=crop.row;ctx.lineWidth=Math.max(.7,camera.scaleAt(px,py)*.13);ctx.beginPath();ctx.moveTo(...b);ctx.lineTo(...t);ctx.stroke();});}}
   }
   for(const path of E.footpathsNear(camera.x,camera.y,sight+20)){
    if(path.kind==="property")continue;
