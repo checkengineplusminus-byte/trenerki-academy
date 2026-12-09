@@ -95,6 +95,7 @@ try {
   assert.equal(source.split(old).length,2,'unique instrumentation anchor '+old.slice(0,80));
   return source.replace(old,next);
  }
+ assert.equal(html.split(' const worldGpuEnabled=false;').length,2,'production world GPU must be locked off');
  let profiled=patch(html,' function solid(x,y,ww,hh,height,color,bottom=0){',' function solid(x,y,ww,hh,height,color,bottom=0){if(window.__qaGpuPerf?.active)window.__qaGpuPerf.solids++;');
  profiled=patch(profiled,'canvas.dataset.worldGpu="solid";return;','canvas.dataset.worldGpu="solid";if(window.__qaGpuPerf?.active)window.__qaGpuPerf.gpu++;return;');
  profiled=patch(profiled,'if(!overviewOpen&&elapsed>0){','if(!overviewOpen&&elapsed>0&&!window.__qaGpuPerf?.active){');
@@ -111,9 +112,13 @@ try {
    const context=await browser.newContext({viewport:{width,height},hasTouch:width<500,isMobile:width<500}),p=await context.newPage(),errors=[];
    p.on('pageerror',e=>errors.push(e.message));
    await p.addInitScript(()=>{const fixed=Date.parse('2026-12-08T11:00:00Z');Date.now=()=>fixed;});
-   await p.route('**/academy/gpu-gameplay-qa?*',route=>route.fulfill({contentType:'text/html',body:profiled}));
+   // Only the intercepted local QA fixture can enable the prototype. The
+   // CPU fixture deliberately receives the same query string to catch any
+   // accidental restoration of a public URL opt-in.
+   const fixture=enabled?patch(profiled,' const worldGpuEnabled=false;',' const worldGpuEnabled=true;'):profiled;
+   await p.route('**/academy/gpu-gameplay-qa?*',route=>route.fulfill({contentType:'text/html',body:fixture}));
    try{
-    await p.goto(base+'/academy/gpu-gameplay-qa?worldGpu='+(enabled?'1':'0'),{waitUntil:'domcontentloaded'});
+    await p.goto(base+'/academy/gpu-gameplay-qa?worldGpu=1',{waitUntil:'domcontentloaded'});
     await p.locator('#road-quiz-0').click({timeout:20000});
     await p.locator('#map').click();
     await p.evaluate(()=>window.__qaGpuStart());
@@ -133,7 +138,7 @@ try {
     assert.ok(sample.frames.every(f=>f.quality===1&&f.render==='ok'&&!f.accident&&!f.done),'native gameplay maintained at matched quality '+JSON.stringify(report));
     assert.ok(report.distanceM>0&&Number.isFinite(report.fps)&&report.fps>0,'actual driving and frame timings '+JSON.stringify(report));
     assert.equal(errors.length,0,errors.join('; '));
-    if(!enabled)assert.equal(report.gpuDraws,0,'default remains Canvas');
+    if(!enabled)assert.equal(report.gpuDraws,0,'production gate stays off even with worldGpu=1');
     // Zero eligible GPU solids is not a valid GPU performance comparison.
     pair.push(report);
     await p.screenshot({path:'/tmp/trenerki-driving-gpu-profile-'+width+'-'+(enabled?'gpu':'cpu')+'.png'});
