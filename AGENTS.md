@@ -13,3 +13,8 @@ Nie wolno opublikować nowego płatnego kursu bez minimum 8 godzin faktycznej na
 **Na końcu każdej realizacji zastosuj standardowe testy:** 10 środowisk, 5 perspektyw eksperckich, 64 scenariusze adversarialne, pełne przejście od startu do certyfikatu, testy bezpieczeństwa i regresji. W raporcie odróżniaj testy faktycznie wykonane od symulowanych. Jeśli nie są zaliczone, kurs pozostaje draft / published=false.
 
 Chroń dotychczasowe postępy i zakupy, nie uruchamiaj automatycznych migracji niszczących dane, nie wynoś płatnych materiałów do publicznego repozytorium. W sprawach AI, prawnych, podatkowych i innych dynamicznych sprawdzaj aktualne źródła, unikaj obietnic „uprawnień”. Polska i PLN są rynkiem startowym.
+
+
+## Koszty publikacji — decyzja Adriana 10.12.2026
+
+Expo Starter 19 USD/miesiąc. Nie uruchamiać płatnych Expo Workflows (`eas workflow:run`, `.eas/workflows`), dodatkowo płatnych runnerów, buildów poza limitem ani innych płatnych usług bez uprzedniej zgody Adriana. Publikacja web wyłącznie bezpośrednim `eas deploy` po lokalnym eksporcie na standardowym, bezpłatnym runnerze GitHub Actions publicznego repozytorium. Nie omijać testów ani braku EXPO_TOKEN płatnym mechanizmem. Nie umieszczać tokenów w kodzie lub logach. Brak autoryzacji, niezaliczone testy lub ryzyko opłat zatrzymują publikację; zgłosić konkretną blokadę i nie raportować wydania bez weryfikacji live.
