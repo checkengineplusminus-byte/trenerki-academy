@@ -2773,13 +2773,23 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  function citizenRaster(faces,rect,w,h,pixels,zbuf){
   pixels.fill(0);zbuf.fill(-Infinity);const sx=w/rect.w,sy=h/rect.h;
+  // A projected shared vertex only needs one buffer-space transform in this
+  // raster call. No persistent cache of animated geometry or camera state.
+  const transformed=new WeakMap();
   for(const face of faces){
    if(!/^#[0-9a-f]{6}$/i.test(face.color))continue;
-   const c=parseInt(face.color.slice(1),16),rgb=[c>>16&255,c>>8&255,c&255],q=face.points.map(p=>[(p[0]-rect.x)*sx,(p[1]-rect.y)*sy,p[2]]);
+   const occluder=face.occluder,c=occluder?0:parseInt(face.color.slice(1),16),red=c>>16&255,green=c>>8&255,blue=c&255;
+   const q=face.points.map(p=>{let v=transformed.get(p);if(!v){v=[(p[0]-rect.x)*sx,(p[1]-rect.y)*sy,p[2]];transformed.set(p,v);}return v;});
    for(let i=1;i<q.length-1;i++){const a=q[0],b=q[i],d=q[i+1],bx=b[0]-a[0],by=b[1]-a[1],dx=d[0]-a[0],dy=d[1]-a[1],det=bx*dy-by*dx;if(Math.abs(det)<1e-8)continue;
-    const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],d[0]))),x1=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],d[0]))),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],d[1]))),y1=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],d[1])));
-    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const X=x+.5-a[0],Y=y+.5-a[1],u=(X*dy-Y*dx)/det,v=(bx*Y-by*X)/det;if(u<-.00001||v<-.00001||u+v>1.00001)continue;
-     const z=a[2]+u*(b[2]-a[2])+v*(d[2]-a[2]),j=y*w+x;if(z<=zbuf[j])continue;zbuf[j]=z;if(face.occluder)continue;const k=j*4;pixels[k]=rgb[0];pixels[k+1]=rgb[1];pixels[k+2]=rgb[2];pixels[k+3]=255;}}
+    const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],d[0]))),x1=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],d[0]))),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],d[1]))),y1=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],d[1]))),bz=b[2]-a[2],dz=d[2]-a[2];
+    // Hoist row-invariant terms, reject the first barycentric coordinate
+    // before calculating the second. Keep original floating-point order,
+    // division, edge tolerance, z-buffer precision and face order.
+    for(let y=y0;y<=y1;y++){const Y=y+.5-a[1],yd=Y*dx,yb=bx*Y,row=y*w;
+     for(let x=x0;x<=x1;x++){const X=x+.5-a[0],u=(X*dy-yd)/det;if(u<-.00001)continue;const v=(yb-by*X)/det;if(v<-.00001||u+v>1.00001)continue;
+      const z=a[2]+u*bz+v*dz,j=row+x;if(z<=zbuf[j])continue;zbuf[j]=z;if(occluder)continue;const k=j*4;pixels[k]=red;pixels[k+1]=green;pixels[k+2]=blue;pixels[k+3]=255;}
+    }
+   }
   }
  }
  let citizenSurface=null,citizenBrush=null;const citizenRasterPool=new Map();
