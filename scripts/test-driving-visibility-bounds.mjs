@@ -235,3 +235,32 @@ console.log('PASS seven fallback cabin visibility cases');
   assert.equal(count,104);assert.ok(after<before*.75,'meaningful reduction in depth evaluations');
   console.log('PASS shared articulated vertices '+JSON.stringify({count,before,after}));
  }
+
+
+ // Real shared-index mesh topology, including near-plane clipping and
+ // occluders. Projection reuse must never leak across camera passes.
+ {
+  const start=html.indexOf(' function citizenProjectedFaces('),end=html.indexOf(' function citizenRaster(',start);
+  assert.ok(start>=0&&end>start);
+  const project=new Function(html.slice(start,end)+';return citizenProjectedFaces;')();
+  const faces=[];
+  const vertices=Array.from({length:21},(_,i)=>Array.from({length:17},(_,j)=>[.25+i*.1,j*.13-.9,.15+Math.sin(i*.3+j*.1)*.25]));
+  for(let i=0;i<20;i++)for(let j=0;j<16;j++){
+   const [a,b,c,d]=[vertices[i][j],vertices[i+1][j],vertices[i+1][j+1],vertices[i][j+1]];
+   faces.push({points:[a,b,c],color:'#aabbcc',occluder:i%3===0},{points:[a,c,d],color:'#123456'});
+  }
+  let dCalls=0,pCalls=0;
+  const camera={near:.35,viewDepth:(x,y,z)=>{dCalls++;return x;},project:(x,y,z)=>{pCalls++;return [390+y*400/x,350-z*400/x];}};
+  const detached=faces.map(f=>({...f,points:f.points.map(v=>v.slice())}));
+  const expected=project(detached,camera),before=[dCalls,pCalls];
+  dCalls=pCalls=0;const actual=project(faces,camera),after=[dCalls,pCalls];
+  assert.deepEqual(actual,expected,'shared references cannot change projection, clipping or winding');
+  assert.ok(after[0]<before[0]*.25&&after[1]<before[1]*.35,'shared vertices eliminate duplicate camera calculations');
+  const shifted={...camera,project:(x,y,z)=>[500+y*400/x,320-z*400/x]};
+  const second=project(faces,shifted);
+  assert.deepEqual(second,project(detached,shifted));
+  assert.notDeepEqual(second,actual,'camera change must never reuse previous frame');
+  vertices[5][5][2]+=1;
+  assert.notDeepEqual(project(faces,camera),actual,'world-space updates must take effect on a new pass');
+  console.log('PASS shared camera projection '+JSON.stringify({faces:faces.length,depth:[before[0],after[0]],projection:[before[1],after[1]]}));
+ }
