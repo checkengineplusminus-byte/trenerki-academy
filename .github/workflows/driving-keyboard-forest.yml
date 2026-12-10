@@ -28,6 +28,7 @@ on:
       - 'scripts/test-driving-work-traffic.mjs'
       - 'scripts/test-driving-visual-preparation*.mjs'
       - 'scripts/test-driving-traffic-survey.mjs'
+      - 'scripts/test-driving-performance-ab.mjs'
       - '.github/workflows/driving-keyboard-forest.yml'
   pull_request:
     branches: [main]
@@ -49,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [controls, scenery, vehicles, education]
+        suite: [controls, scenery, vehicles, education, performance]
     # Independent suites avoid a single 15-minute scenery job cancelling
     # the still-unexecuted photo/theory regression at the end of the queue.
     timeout-minutes: 30
@@ -109,6 +110,8 @@ jobs:
           elif [ "$SUITE" = vehicles ]; then
             node scripts/test-driving-garage-browser.mjs
             node scripts/test-driving-trailer-browser.mjs
+          elif [ "$SUITE" = performance ]; then
+            node scripts/test-driving-performance-ab.mjs
           elif [ "$SUITE" = education ]; then
             node scripts/test-driving-visual-preparation-browser.mjs
             node scripts/test-driving-theory-browser.mjs
