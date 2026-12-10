@@ -264,3 +264,45 @@ console.log('PASS seven fallback cabin visibility cases');
   assert.notDeepEqual(project(faces,camera),actual,'world-space updates must take effect on a new pass');
   console.log('PASS shared camera projection '+JSON.stringify({faces:faces.length,depth:[before[0],after[0]],projection:[before[1],after[1]]}));
  }
+
+
+ // Independent reference from the pre-optimization rasterizer. The
+ // depth-only occluders, shared vertices, clipped triangles, and pixel edge
+ // tolerances must produce exactly identical buffers (including invisible depth).
+ {
+   function referenceRaster(faces,rect,w,h,pixels,zbuf){
+  pixels.fill(0);zbuf.fill(-Infinity);const sx=w/rect.w,sy=h/rect.h;
+  for(const face of faces){
+   if(!/^#[0-9a-f]{6}$/i.test(face.color))continue;
+   const c=parseInt(face.color.slice(1),16),rgb=[c>>16&255,c>>8&255,c&255],q=face.points.map(p=>[(p[0]-rect.x)*sx,(p[1]-rect.y)*sy,p[2]]);
+   for(let i=1;i<q.length-1;i++){const a=q[0],b=q[i],d=q[i+1],bx=b[0]-a[0],by=b[1]-a[1],dx=d[0]-a[0],dy=d[1]-a[1],det=bx*dy-by*dx;if(Math.abs(det)<1e-8)continue;
+    const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],d[0]))),x1=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],d[0]))),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],d[1]))),y1=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],d[1])));
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const X=x+.5-a[0],Y=y+.5-a[1],u=(X*dy-Y*dx)/det,v=(bx*Y-by*X)/det;if(u<-.00001||v<-.00001||u+v>1.00001)continue;
+     const z=a[2]+u*(b[2]-a[2])+v*(d[2]-a[2]),j=y*w+x;if(z<=zbuf[j])continue;zbuf[j]=z;if(face.occluder)continue;const k=j*4;pixels[k]=rgb[0];pixels[k+1]=rgb[1];pixels[k+2]=rgb[2];pixels[k+3]=255;}}
+  }
+ }
+
+  const start=html.indexOf(' function citizenRaster('),end=html.indexOf(' let citizenSurface=',start);
+  assert.ok(start>=0&&end>start);
+  const raster=new Function(html.slice(start,end)+';return citizenRaster;')();
+  let seed=82317,checkedPixels=0,checkedFaces=0;
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for(let k=0;k<18;k++){
+   const w=[32,64,112,160,240,320][k%6],h=[48,72,112,180,240,240][k%6],rect={x:17,y:32,w:w*1.4,h:h*.85};
+   const points=Array.from({length:160},()=>[rect.x+(rand()*1.5-.25)*rect.w,rect.y+(rand()*1.5-.25)*rect.h,.001+rand()*.8]),faces=[];
+   for(let i=0;i<150;i++){
+    const p=points[i],size=1+rand()*(i%9===0?120:14),q=[p[0]+size,p[1]+rand()*size,p[2]+rand()*.01],r=[p[0]+rand()*size,p[1]+size,p[2]-rand()*.01];
+    faces.push({points:[p,q,r],color:i%19===0?'bad':'#'+((i*58971)&0xffffff).toString(16).padStart(6,'0'),occluder:i%7===0});
+    if(i%3===0)faces.push({points:[p,r,points[(i+1)%160],q],color:'#aabbcc',occluder:i%11===0});
+   }
+   // Coincident edge and degenerate triangle exercise original tolerance.
+   const a=[rect.x,rect.y,.5],b=[rect.x+rect.w,rect.y,.5],c=[rect.x,rect.y+rect.h,.5];
+   faces.push({points:[a,b,c],color:'#ffeeaa'},{points:[a,c,b],color:'#112233'},{points:[a,a,a],color:'#ffffff'});
+   function capture(fn){const pix=new Uint8ClampedArray(w*h*4),z=new Float32Array(w*h);fn(faces,rect,w,h,pix,z);return {pix,z};}
+   const expected=capture(referenceRaster),actual=capture(raster);
+   assert.deepEqual(actual.pix,expected.pix,'exact RGBA');
+   assert.deepEqual(actual.z,expected.z,'exact Float32 depth, including occluders');
+   checkedPixels+=w*h;checkedFaces+=faces.length;
+  }
+  console.log('PASS pixel-exact shared citizen raster '+JSON.stringify({checkedPixels,checkedFaces}));
+ }
