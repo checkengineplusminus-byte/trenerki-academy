@@ -2740,23 +2740,32 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  function citizenProjectedFaces(faces,camera){
   const depth=camera.viewDepth||camera.depth,near=(camera.near??.35)+.00001,out=[];
   if(typeof depth!=="function")return out;
-  // Most human/vehicle faces are entirely in front of the near plane.
-  // Keep distances in one reusable buffer; allocate intersection vertices
-  // only for faces that actually cross the plane. Preserve winding and depth.
-  const distances=[];
+  // Articulated meshes and occluder boxes share world-space vertex arrays.
+  // Reuse their camera-space projection within this call only: never across
+  // poses, actors, cameras or frames. Near-plane intersections remain unique.
+  const vertices=new WeakMap(),entries=[];
+  function vertex(q){
+   let v=vertices.get(q);if(v)return v;
+   v={d:depth(...q),p:undefined};vertices.set(q,v);return v;
+  }
+  function projected(q,d){
+   const p=camera.project(...q);return p&&p.every(Number.isFinite)?[p[0],p[1],1/d]:null;
+  }
+  function screen(q,v){
+   if(v.p===undefined)v.p=projected(q,v.d);return v.p;
+  }
   for(const face of faces){
    const verts=face.points,n=verts.length;if(n===0)continue;
-   let inside=0,valid=true;distances.length=n;
-   for(let i=0;i<n;i++){const d=depth(...verts[i]);if(!Number.isFinite(d)){valid=false;break;}distances[i]=d;if(d>=near)inside++;}
+   let inside=0,valid=true;entries.length=n;
+   for(let i=0;i<n;i++){const v=vertex(verts[i]);if(!Number.isFinite(v.d)){valid=false;break;}entries[i]=v;if(v.d>=near)inside++;}
    if(!valid||inside===0)continue;
    const points=[];
-   const append=(q,d)=>{const p=camera.project(...q);if(!p||!p.every(Number.isFinite))return false;points.push([p[0],p[1],1/d]);return true;};
    if(inside===n){
-    for(let i=0;i<n;i++)if(!append(verts[i],distances[i])){valid=false;break;}
+    for(let i=0;i<n;i++){const p=screen(verts[i],entries[i]);if(!p){valid=false;break;}points.push(p);}
    }else{
-    for(let i=0;i<n;i++){const j=(i+1)%n,a=verts[i],b=verts[j],da=distances[i],db=distances[j];
-     if(da>=near&&!append(a,da)){valid=false;break;}
-     if((da>=near)!==(db>=near)){const t=(near-da)/(db-da);if(!append(a.map((v,k)=>v+(b[k]-v)*t),near)){valid=false;break;}}
+    for(let i=0;i<n;i++){const j=(i+1)%n,a=verts[i],b=verts[j],va=entries[i],da=va.d,db=entries[j].d;
+     if(da>=near){const p=screen(a,va);if(!p){valid=false;break;}points.push(p);}
+     if((da>=near)!==(db>=near)){const t=(near-da)/(db-da),p=projected(a.map((v,k)=>v+(b[k]-v)*t),near);if(!p){valid=false;break;}points.push(p);}
     }
    }
    if(valid&&points.length>=3)out.push(face.occluder?{points,color:face.color,occluder:true}:{points,color:face.color});
