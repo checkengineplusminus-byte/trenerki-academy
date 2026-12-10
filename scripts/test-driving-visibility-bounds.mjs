@@ -81,3 +81,37 @@ console.log('PASS seven fallback cabin visibility cases');
   }
  }
  console.log('PASS roof segment clipping: '+roofCases+' cases');
+
+
+// Independent camera-local polygon oracle. Keep all accepted vertices and
+// insert the same near-plane intersections in the original winding order.
+// Includes flat road ribbons, vertical facade panels and sloped roof faces.
+{
+ let seed=1337,faces=0,visible=0,clipped=0;
+ const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ for(const [w,h] of [[390,700],[1280,760],[844,390]])for(const yaw of [0,.8,1.7,2.8]){
+  const c=chase(50000,50000,yaw,w,h,4,{length:4,width:1.8,height:1.5},1,w<900);
+  const f=Math.cos(yaw),s=Math.sin(yaw),focal=Math.max(w*.58,h*.86),sin=c.depthSin,cos=c.depthCos;
+  function oracle(points){
+   if(points.length<3)return [];
+   const v=points.map(q=>{const dx=q[0]-c.eye.x,dy=q[1]-c.eye.y,forward=dx*f+dy*s,z=(q[2]||0)-c.eye.z;return [-dx*s+dy*f,forward*sin+z*cos,forward*cos-z*sin];});
+   const out=[];
+   for(let i=0;i<v.length;i++){
+    const p=v[i],q=v[(i+1)%v.length],av=p[2]-c.near,bv=q[2]-c.near;
+    if(av>=0)out.push(p);
+    if((av>=0)!==(bv>=0)){const t=av/(av-bv);out.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,c.near]);}
+   }
+   return out.map(p=>[w*.5+focal*p[0]/Math.max(c.near,p[2]),h*.5-focal*p[1]/Math.max(c.near,p[2])]);
+  }
+  assert.deepEqual(c.groundPolygon([]),[]);
+  for(let k=0;k<2500;k++){
+   const x=c.eye.x+(rand()-.4)*120,y=c.eye.y+(rand()-.5)*120,z=rand()*18,L=rand()*14+.05,H=rand()*10+.05;
+   const q=k%3===0?[[x,y,z],[x+L,y,z],[x+L,y,z+H],[x,y,z+H]]:k%3===1?[[x,y],[x+L,y],[x+L,y+H],[x,y+H]]:[[x,y,z],[x+L,y+H,z],[x,y+H,z+H]];
+   const p=c.groundPolygon(q);
+   assert.deepEqual(p,oracle(q),'exact projected vertices and winding');
+   faces++;if(p.length)visible++;if(p.length&&q.some(v=>c.viewDepth(...v)<c.near))clipped++;
+  }
+ }
+ assert.equal(faces,30000);assert.ok(visible>10000&&clipped>1000);
+ console.log('PASS exact main camera polygon clipping '+JSON.stringify({faces,visible,clipped}));
+}
