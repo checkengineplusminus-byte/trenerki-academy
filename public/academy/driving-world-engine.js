@@ -5763,7 +5763,10 @@ function worldEngine(options={}){
    for(const n of serviceFleet(now,g)){
     if(recoveryControls(g,n.id)||g.traffic.some(a=>a.id===n.id)||g.serviceRepairs?.[n.id]>now)continue;
     const p=npcPoint(n);if(Math.hypot(p.x-g.x,p.y-g.y)>440)continue;
-    if(hitActor(g,p,npcHeading(n),actorLength(n),actorWidth(n)))continue;
+    // Newly streamed service vehicles must clear both physical player bodies,
+    // not just the legacy short-car exclusion around the player centre.
+    const heading=npcHeading(n),length=actorLength(n),width=actorWidth(n);
+    if(hitActor(g,p,heading,length,width)||playerContact(g,p,heading,length,width))continue;
     if(g.traffic.some(a=>npcContact({...p,a:npcHeading(n),length:actorLength(n),width:actorWidth(n)},{...npcPoint(a),a:npcHeading(a),length:actorLength(a),width:actorWidth(a)})))continue;
     g.traffic.push({...n,serviceClock:n.serviceType==="freight"?freightClock(g,n.fleet,now,nominalServiceTime(g,n.id,now)):nominalServiceTime(g,n.id,now),wait:0});
    }
