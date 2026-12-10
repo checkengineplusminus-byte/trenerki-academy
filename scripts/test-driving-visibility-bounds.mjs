@@ -115,3 +115,44 @@ console.log('PASS seven fallback cabin visibility cases');
  assert.equal(faces,30000);assert.ok(visible>10000&&clipped>1000);
  console.log('PASS exact main camera polygon clipping '+JSON.stringify({faces,visible,clipped}));
 }
+
+
+// Human and recovery meshes: preserve world-space clipping, reciprocal depth,
+// winding, and occluder identity against the original independent algorithm.
+{
+ const start=html.indexOf(' function citizenProjectedFaces('),end=html.indexOf(' function citizenRaster(',start);
+ assert.ok(start>=0&&end>start);
+ const project=new Function(html.slice(start,end)+';return citizenProjectedFaces;')();
+ function reference(faces,camera){
+  const depth=camera.viewDepth||camera.depth,near=(camera.near??.35)+.00001,out=[];
+  if(typeof depth!=="function")return out;
+  for(const face of faces){
+   const verts=face.points.map(q=>({q,d:depth(...q)})),clipped=[];if(verts.some(v=>!Number.isFinite(v.d)))continue;
+   for(let i=0;i<verts.length;i++){const a=verts[i],b=verts[(i+1)%verts.length];if(a.d>=near)clipped.push(a);
+    if((a.d>=near)!==(b.d>=near)){const t=(near-a.d)/(b.d-a.d);clipped.push({q:a.q.map((v,k)=>v+(b.q[k]-v)*t),d:near});}}
+   if(clipped.length<3)continue;
+   const points=clipped.map(v=>{const p=camera.project(...v.q);return p&&p.every(Number.isFinite)?[p[0],p[1],1/v.d]:null;});
+   if(points.every(Boolean))out.push({points,color:face.color,...(face.occluder?{occluder:true}:{})});
+  }return out;
+ }
+ let seed=1984,count=0,visible=0,clipped=0;
+ const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ for(const [w,h] of [[390,700],[1280,720],[844,390]])for(const yaw of [0,.8,1.7,2.8]){
+  const c=chase(50000,50000,yaw,w,h,4,{length:4,width:1.8,height:1.5},1,w<900),faces=[];
+  for(let k=0;k<2500;k++){
+   const x=c.eye.x+(rand()-.4)*25,y=c.eye.y+(rand()-.5)*25,z=rand()*2,L=rand()*2+.05,H=rand()*2+.05;
+   const points=k%3===0?[[x,y,z],[x+L,y,z],[x+L,y,z+H],[x,y,z+H]]:k%3===1?[[x,y,z],[x+L,y+H,z],[x,y+H,z+H]]:[[x,y,z],[x+L,y,z],[x+L,y+H,z],[x,y+H,z]];
+   faces.push({points,color:'#8a7c69',occluder:k%7===0});
+  }
+  const expected=reference(faces,c);
+  assert.deepEqual(project(faces,c),expected,'exact citizen and recovery projection with depth');
+  count+=faces.length;visible+=expected.length;
+  clipped+=faces.filter(f=>f.points.some(p=>c.viewDepth(...p)<c.near)&&f.points.some(p=>c.viewDepth(...p)>=c.near)).length;
+ }
+ const malformed=[{points:[],color:'#ffffff'},{points:[[NaN,1,0],[1,2,3],[2,3,4]],color:'#ff0000'},{points:[[.1,0,0],[1,1,0]],color:'#ff0000'}];
+ const simple={near:.35,depth:x=>x,project:(x,y,z)=>[y/x,z/x]};
+ assert.deepEqual(project(malformed,simple),reference(malformed,simple));
+ assert.deepEqual(project(malformed,{}),[]);
+ assert.equal(count,30000);assert.ok(visible>10000&&clipped>1000);
+ console.log('PASS exact citizen/recovery depth projection '+JSON.stringify({count,visible,clipped}));
+}
