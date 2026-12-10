@@ -108,6 +108,19 @@ try {
  profiled=patch(profiled,' function citizenProfile(p,fallback){',' function citizenProfile(p,fallback){if(window.__qaGpuPerf?.active){window.__qaGpuPerf.citizenCalls++;if(window.__qaGpuPerf.uncached)return buildCitizenProfile(p,fallback);}');
  profiled=patch(profiled,' function buildCitizenProfile(p,fallback){',' function buildCitizenProfile(p,fallback){if(window.__qaGpuPerf?.active)window.__qaGpuPerf.citizenBuilds++;');
  profiled=patch(profiled,'window.__qaGpuPerf={active:true,frames:[],solids:0,gpu:0,startDist:g.dist,startSim:g.t};','window.__qaGpuPerf={active:true,frames:[],solids:0,gpu:0,mirrorWork:0,citizenCalls:0,citizenBuilds:0,uncached:window.__qaUncached===true,startDist:g.dist,startSim:g.t};');
+ // Separate coarse stages in the intercepted QA fixture only; this does not change production code or force timing thresholds.
+ profiled=patch(profiled," function draw(elapsed=1/60){"," function draw(elapsed=1/60){const qa=window.__qaGpuPerf?.active?window.__qaGpuPerf:null,qaDrawStart=nowMs();let qaStageStart=qaDrawStart;if(qa)qa.preDrawWork+=qaDrawStart-qa.frameStart;");
+ profiled=patch(profiled,"  // Deterministic landscape: real-size water, woodland, fields, and settlements.","  if(qa){const n=nowMs();qa.setupWork+=n-qaStageStart;qaStageStart=n;}\n  // Deterministic landscape: real-size water, woodland, fields, and settlements.");
+ profiled=patch(profiled,"  for(const path of E.footpathsNear(camera.x,camera.y,sight+20)){","  if(qa){const n=nowMs();qa.terrainWork+=n-qaStageStart;qaStageStart=n;}\n  for(const path of E.footpathsNear(camera.x,camera.y,sight+20)){");
+ profiled=patch(profiled,"  if(oblique){add(pose.x,pose.y,()=>{const body=g.suspension","  if(qa){const n=nowMs();qa.worldWork+=n-qaStageStart;qaStageStart=n;qa.objects+=objects.length;}\n  if(oblique){add(pose.x,pose.y,()=>{const body=g.suspension");
+ profiled=patch(profiled,"  if(Number.isFinite(camera.horizon)&&typeof ctx.createLinearGradient===","  if(qa){const n=nowMs();qa.objectWork+=n-qaStageStart;qaStageStart=n;}\n  if(Number.isFinite(camera.horizon)&&typeof ctx.createLinearGradient===");
+ profiled=patch(profiled,"  // Subtle overcast/mist overlay and one batched rain path.","  if(qa){const n=nowMs();qa.hazeMirrorWork+=n-qaStageStart;qaStageStart=n;}\n  // Subtle overcast/mist overlay and one batched rain path.");
+ profiled=patch(profiled," }\n const keymap={ArrowUp:","  if(qa){const n=nowMs();qa.weatherWork+=n-qaStageStart;qa.drawWork+=n-qaDrawStart;}\n }\n const keymap={ArrowUp:");
+ profiled=patch(profiled,"  const frameStart=nowMs();","  const frameStart=nowMs();if(window.__qaGpuPerf?.active)window.__qaGpuPerf.frameStart=frameStart;");
+ profiled=patch(profiled,"displayCtx.setTransform(1,0,0,1,0,0);displayCtx.drawImage(frameCanvas,0,0,canvas.width,canvas.height);","const qaPresentStart=nowMs();displayCtx.setTransform(1,0,0,1,0,0);displayCtx.drawImage(frameCanvas,0,0,canvas.width,canvas.height);if(window.__qaGpuPerf?.active)window.__qaGpuPerf.presentWork+=nowMs()-qaPresentStart;");
+ profiled=patch(profiled,"  try{drawMiniMap(t);}catch(error){","  const qaMiniStart=nowMs();try{drawMiniMap(t);}catch(error){");
+ profiled=patch(profiled,"  const spent=Math.max(0,nowMs()-frameStart);","  if(window.__qaGpuPerf?.active)window.__qaGpuPerf.miniWork+=nowMs()-qaMiniStart;\n  const spent=Math.max(0,nowMs()-frameStart);");
+ profiled=patch(profiled,'mirrorWork:0,citizenCalls:0',"mirrorWork:0,preDrawWork:0,setupWork:0,terrainWork:0,worldWork:0,objectWork:0,hazeMirrorWork:0,weatherWork:0,drawWork:0,presentWork:0,miniWork:0,objects:0,citizenCalls:0");
  const stats=frames=>{
   const gaps=frames.slice(1).map((f,i)=>f.t-frames[i].t),quant=(a,p)=>[...a].sort((x,y)=>x-y)[Math.min(a.length-1,Math.ceil(a.length*p)-1)];
   return {fps:+(1000*gaps.length/gaps.reduce((a,b)=>a+b,0)).toFixed(2),p95FrameMs:+quant(gaps,.95).toFixed(2),p95WorkMs:+quant(frames.map(f=>f.work),.95).toFixed(2)};
@@ -140,11 +153,12 @@ try {
     }finally{
      if(cdp)await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});else await p.keyboard.up('ArrowUp');
     }
-    const end=sample.frames.at(-1),report={width,height,enabled,variant,citizenCalls:sample.citizenCalls,citizenBuilds:sample.citizenBuilds,mirrorWorkPerFrame:+(sample.mirrorWork/sample.frames.length).toFixed(2),frames:sample.frames.length,simSeconds:+(end.sim-sample.startSim).toFixed(3),distanceM:+(end.dist-sample.startDist).toFixed(3),solidCalls:sample.solids,gpuDraws:sample.gpu,...stats(sample.frames)};
+    const end=sample.frames.at(-1),report={width,height,enabled,variant,citizenCalls:sample.citizenCalls,citizenBuilds:sample.citizenBuilds,mirrorWorkPerFrame:+(sample.mirrorWork/sample.frames.length).toFixed(2),stageMsPerFrame:Object.fromEntries(["preDrawWork","setupWork","terrainWork","worldWork","objectWork","hazeMirrorWork","weatherWork","drawWork","presentWork","miniWork"].map(k=>[k,+(sample[k]/sample.frames.length).toFixed(2)])),objectsPerFrame:+(sample.objects/sample.frames.length).toFixed(1),frames:sample.frames.length,simSeconds:+(end.sim-sample.startSim).toFixed(3),distanceM:+(end.dist-sample.startDist).toFixed(3),solidCalls:sample.solids,gpuDraws:sample.gpu,...stats(sample.frames)};
     console.log('GPU GAMEPLAY PROFILE '+JSON.stringify(report));
     assert.ok(sample.frames.every(f=>f.quality===1&&f.render==='ok'&&!f.accident&&!f.done),'native gameplay maintained at matched quality '+JSON.stringify(report));
     assert.ok(report.distanceM>0&&Number.isFinite(report.fps)&&report.fps>0,'actual driving and frame timings '+JSON.stringify(report));
     assert.equal(errors.length,0,errors.join('; '));
+    assert.ok(Object.values(report.stageMsPerFrame).every(v=>Number.isFinite(v)&&v>=0)&&report.stageMsPerFrame.drawWork>0&&report.objectsPerFrame>0,'measured rendering stages '+JSON.stringify(report));
     if(!enabled)assert.equal(report.gpuDraws,0,'production gate stays off even with worldGpu=1');
     if(variant==='uncached')assert.equal(report.citizenCalls,report.citizenBuilds,'baseline bypasses appearance reuse');
     else assert.ok(report.citizenBuilds<=report.citizenCalls,'cached profile build count');
