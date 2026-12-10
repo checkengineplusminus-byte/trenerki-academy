@@ -3153,16 +3153,25 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const viewDepth=(px,py,z=0)=>((px-eye.x)*f+(py-eye.y)*s)*cos-(z-eye.z)*sin;
   function groundPolygon(points){
    if(points.length<3)return [];
-   // Stream the same near-plane clipping in original vertex order. Project
-   // each accepted vertex immediately instead of allocating two intermediate
-   // arrays for every road, facade, tree and other world polygon.
-   const first=local(points[0][0],points[0][1],points[0][2]||0),out=[];
-   let p=first;
-   for(let i=0;i<points.length;i++){
-    const next=points[i+1],q=i+1===points.length?first:local(next[0],next[1],next[2]||0),av=p.depth-near,bv=q.depth-near;
-    if(av>=0)out.push(projectLocal(p));
-    if((av>=0)!==(bv>=0)){const t=av/(av-bv);out.push(projectLocal({right:p.right+(q.right-p.right)*t,up:p.up+(q.up-p.up)*t,depth:near}));}
-    p=q;
+   // Keep local vertices as scalars: every facade panel, road ribbon and
+   // shadow uses this path. Preserve the exact near-plane intersection and
+   // original winding without creating an object for each world vertex.
+   const a=points[0],ax=a[0]-eye.x,ay=a[1]-eye.y,af=ax*f+ay*s,az=(a[2]||0)-eye.z;
+   const ar=-ax*s+ay*f,au=af*sin+az*cos,ad=af*cos-az*sin;
+   let pr=ar,pu=au,pd=ad;const out=[];
+   for(let i=1;i<=points.length;i++){
+    let qr=ar,qu=au,qd=ad;
+    if(i<points.length){
+     const q=points[i],dx=q[0]-eye.x,dy=q[1]-eye.y,forward=dx*f+dy*s,vertical=(q[2]||0)-eye.z;
+     qr=-dx*s+dy*f;qu=forward*sin+vertical*cos;qd=forward*cos-vertical*sin;
+    }
+    const av=pd-near,bv=qd-near;
+    if(av>=0)out.push([w*.5+focal*pr/Math.max(near,pd),h*.5-focal*pu/Math.max(near,pd)]);
+    if((av>=0)!==(bv>=0)){
+     const t=av/(av-bv),right=pr+(qr-pr)*t,up=pu+(qu-pu)*t;
+     out.push([w*.5+focal*right/near,h*.5-focal*up/near]);
+    }
+    pr=qr;pu=qu;pd=qd;
    }
    return out;
   }
