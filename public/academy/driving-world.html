@@ -2736,13 +2736,26 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  function citizenProjectedFaces(faces,camera){
   const depth=camera.viewDepth||camera.depth,near=(camera.near??.35)+.00001,out=[];
   if(typeof depth!=="function")return out;
+  // Most human/vehicle faces are entirely in front of the near plane.
+  // Keep distances in one reusable buffer; allocate intersection vertices
+  // only for faces that actually cross the plane. Preserve winding and depth.
+  const distances=[];
   for(const face of faces){
-   const verts=face.points.map(q=>({q,d:depth(...q)})),clipped=[];if(verts.some(v=>!Number.isFinite(v.d)))continue;
-   for(let i=0;i<verts.length;i++){const a=verts[i],b=verts[(i+1)%verts.length];if(a.d>=near)clipped.push(a);
-    if((a.d>=near)!==(b.d>=near)){const t=(near-a.d)/(b.d-a.d);clipped.push({q:a.q.map((v,k)=>v+(b.q[k]-v)*t),d:near});}}
-   if(clipped.length<3)continue;
-   const points=clipped.map(v=>{const p=camera.project(...v.q);return p&&p.every(Number.isFinite)?[p[0],p[1],1/v.d]:null;});
-   if(points.every(Boolean))out.push({points,color:face.color,...(face.occluder?{occluder:true}:{})});
+   const verts=face.points,n=verts.length;if(n===0)continue;
+   let inside=0,valid=true;distances.length=n;
+   for(let i=0;i<n;i++){const d=depth(...verts[i]);if(!Number.isFinite(d)){valid=false;break;}distances[i]=d;if(d>=near)inside++;}
+   if(!valid||inside===0)continue;
+   const points=[];
+   const append=(q,d)=>{const p=camera.project(...q);if(!p||!p.every(Number.isFinite))return false;points.push([p[0],p[1],1/d]);return true;};
+   if(inside===n){
+    for(let i=0;i<n;i++)if(!append(verts[i],distances[i])){valid=false;break;}
+   }else{
+    for(let i=0;i<n;i++){const j=(i+1)%n,a=verts[i],b=verts[j],da=distances[i],db=distances[j];
+     if(da>=near&&!append(a,da)){valid=false;break;}
+     if((da>=near)!==(db>=near)){const t=(near-da)/(db-da);if(!append(a.map((v,k)=>v+(b[k]-v)*t),near)){valid=false;break;}}
+    }
+   }
+   if(valid&&points.length>=3)out.push(face.occluder?{points,color:face.color,occluder:true}:{points,color:face.color});
   }return out;
  }
  function citizenRaster(faces,rect,w,h,pixels,zbuf){
