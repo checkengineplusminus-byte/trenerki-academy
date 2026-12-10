@@ -88,3 +88,22 @@ console.log('PASS crossing farm machine brakes actual autonomous car; checkpoint
  assert.ok(fields>100);
  console.log('PASS shared static crop samples',JSON.stringify({fields,initialQueries:60,repeatedLookups:2400,maxTiles:2048}));
 }
+
+
+// A scheduled freight actor may not materialize across the rear of an
+// articulated player rig, even when the player centre is outside the legacy
+// passenger-car exclusion. The same service still streams in clear space.
+{
+ const index=E.R.vehicles.findIndex(v=>v.cat==='C+E');
+ for(const offset of [9,30]){
+  const g=E.fresh(index);g.worldT=43200;
+  const freight=E.serviceFleet(g.worldT,g).find(n=>n.id==='freight-0');
+  assert.ok(freight,'scheduled freight fixture');
+  const p=E.npcPoint(freight),a=E.npcHeading(freight);
+  Object.assign(g,{x:p.x+Math.cos(a)*offset,y:p.y+Math.sin(a)*offset,a});
+  assert.equal(E.playerContact(g,p,a,E.actorLength(freight),E.actorWidth(freight)),offset===9);
+  E.advanceWorld(g,.05);
+  assert.equal(g.traffic.some(n=>n.id===freight.id),offset===30,'service spawn must respect full combination at '+offset+' m');
+ }
+ console.log('PASS scheduled freight streaming excludes full articulated player footprint');
+}
