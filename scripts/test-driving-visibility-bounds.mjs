@@ -156,3 +156,40 @@ console.log('PASS seven fallback cabin visibility cases');
  assert.equal(count,30000);assert.ok(visible>10000&&clipped>1000);
  console.log('PASS exact citizen/recovery depth projection '+JSON.stringify({count,visible,clipped}));
 }
+
+
+// The actual authored GPU renderer must retain precisely the old uniform
+// values, including invalid/default colors and identity-derived clothing.
+{
+ const meshSource=readFileSync(new URL('../public/academy/driving-authored-mesh.js',import.meta.url),'utf8');
+ const renderer=readFileSync(new URL('../public/academy/driving-authored-renderer.js',import.meta.url),'utf8');
+ const root={};new Function('globalThis',meshSource)(root);
+ const anchor='root.DrivingAuthoredRenderer={status,draw,projection,wheelRoll};';
+ assert.equal(renderer.split(anchor).length,2);
+ new Function('globalThis',renderer.replace(anchor,'root.DrivingAuthoredRenderer={vehiclePalette,vehicleGloss,gpuPaletteCache,GPU_PALETTE_LIMIT};'))(root);
+ const {vehiclePalette,vehicleGloss,gpuPaletteCache,GPU_PALETTE_LIMIT}=root.DrivingAuthoredRenderer,Mesh=root.DrivingAuthoredMesh;
+ const rgb=h=>{const n=parseInt(h.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];};
+ function reference(color,person){
+  const skin=["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4],hair=["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4],coat=["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5];
+  return Mesh.materials.flatMap(([key,hex])=>rgb(key==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex)).concat(...[skin,hair,coat,"#ded9d1",["#494235","#324c59","#575d43","#292a29"][(person>>>10)%4],"#986359",["#a97c60","#94674e","#b18b71","#805c45"][person%4]].map(rgb));
+ }
+ let count=0;
+ for(let i=0;i<400;i++){
+  const person=Math.imul(i+1,2654435761)>>>0;
+  for(const color of [undefined,"invalid","#123abc","#AABBCC","#000000","#ffffff"]){
+   const p=vehiclePalette(color,person);
+   assert.deepEqual(p,reference(color,person),'exact GPU material uniform values');
+   assert.equal(vehiclePalette(color,person),p,'repeat paint and person palette reuse');
+   assert.ok(gpuPaletteCache.size<=GPU_PALETTE_LIMIT);count++;
+  }
+ }
+ assert.equal(gpuPaletteCache.size,GPU_PALETTE_LIMIT);
+ assert.ok(GPU_PALETTE_LIMIT<=256);
+ const first=vehiclePalette('#112233',123);
+ for(let i=0;i<=GPU_PALETTE_LIMIT;i++)vehiclePalette('#'+i.toString(16).padStart(6,'0'),123);
+ assert.notEqual(vehiclePalette('#112233',123),first,'bounded FIFO evicts old palettes');
+ assert.deepEqual(vehiclePalette('#112233',123),first,'eviction never changes colors');
+ assert.deepEqual(vehicleGloss(),Mesh.materials.map(v=>v[2]).concat([.12,.06,.08,.15,.20,.08,.08]));
+ assert.equal(vehicleGloss(),vehicleGloss());
+ console.log('PASS exact authored GPU uniforms: '+count+' palettes, bounded '+GPU_PALETTE_LIMIT+' entries');
+}
