@@ -193,3 +193,45 @@ console.log('PASS seven fallback cabin visibility cases');
  assert.equal(vehicleGloss(),vehicleGloss());
  console.log('PASS exact authored GPU uniforms: '+count+' palettes, bounded '+GPU_PALETTE_LIMIT+' entries');
 }
+
+
+ // Shared local vertices must preserve the complete articulated mesh, color
+ // and painter order, including riders, fallen people and prams. Compare the
+ // real generator with a per-face reference, not a simplified test mesh.
+ {
+  const engine=readFileSync(new URL('../public/academy/driving-world-engine.js',import.meta.url),'utf8');
+  const gait=engine.slice(engine.indexOf('function gaitFoot('),engine.indexOf('function pedestrianPose('));
+  const E=new Function('const mod=(a,b)=>((a%b)+b)%b,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));'+gait+';return {gaitFoot,gaitJoint,roads:[],crossings:[]};')();
+  const profile=html.slice(html.indexOf('function citizenHash(id)'),html.indexOf(' // Rendering-only blend: stable appearance'));
+  const bicycle=html.slice(html.indexOf('function bicyclePedal('),html.indexOf('  // Every renderer uses the same left/right state',html.indexOf('function bicyclePedal(')));
+  const source=html.slice(html.indexOf(' function citizenMesh('),html.indexOf(' function citizenProjectedFaces('));
+  const from=source.indexOf('  // The rings share vertex arrays'),to=source.indexOf('  const facets=',from);
+  assert.ok(from>=0&&to>from);
+  const oldEmit=`  const emit=(q,color,k=1)=>{const points=q.map(world);if(points.some(v=>!v.every(Number.isFinite)))return;
+   const ds=points.map(v=>depth(...v)),d=ds.reduce((s,v)=>s+(Number.isFinite(v)?v:0),0)/points.length;faces.push({points,color:shade(color,ambient*k),d});};\n`;
+  let legacy=source.slice(0,from)+oldEmit+source.slice(to);
+  for(const [next,old] of [
+   ['add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k]','add=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,k)=>a.map(x=>x*k)'],
+   ['delta=[b[0]-a[0],b[1]-a[1],b[2]-a[2]]','delta=b.map((x,i)=>x-a[i])'],
+   ['delta=(a,b)=>[b[0]-a[0],b[1]-a[1],b[2]-a[2]],dot=(a,b)=>((0+a[0]*b[0])+a[1]*b[1])+a[2]*b[2]','delta=(a,b)=>b.map((v,i)=>v-a[i]),dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0)'],
+   ['const lerp=(a,b,f)=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f];','const lerp=(a,b,f)=>a.map((x,i)=>x+(b[i]-x)*f);']
+  ]){assert.equal(legacy.split(next).length,2);legacy=legacy.replace(next,old);}
+  const load=code=>new Function('E',profile+'\n'+bicycle+'\n'+code+'\nreturn citizenMesh;')(E);
+  const current=load(source),reference=load(legacy),actors=[];
+  for(let i=0;i<24;i++)actors.push({id:'person-'+i,x:50000+i,y:50000-i,a:i*.23,role:['adult','mother','child','elder','service','teen','drunk','woman'][i%8],walking:i%3!==0,v:1.15,walkDistance:i*.7,seated:i%7===0,work:i%8===4?'rake':false,helmet:i%9===0,falling:i%11===0,fallElapsed:.33});
+  actors.push({id:'rider',x:10,y:20,a:.4,riding:'cycle',seat:[0,0,.8],bar:[.6,0,1.15],pedal:.3,v:4},{id:'motorcycle',x:10,y:20,a:.7,riding:'motorcycle',seat:[0,0,.8],bar:[.6,0,1.15],v:7});
+  function capture(fn,p,scale){
+   const out=[];let calls=0;
+   fn(p,123.4,scale,(x,y,z)=>{calls++;return x*.8+y*.23+z*.19;},(points,color)=>out.push([points,color]),(c,k)=>c+':'+k,.87);
+   return {out:JSON.stringify(out),calls};
+  }
+  let count=0,before=0,after=0;
+  for(const actor of actors)for(const scale of [3,5,12,28]){
+   const a=capture(reference,actor,scale),b=capture(current,actor,scale);
+   assert.equal(b.out,a.out,'exact faces and painter order '+actor.id+' at '+scale);
+   assert.ok(b.calls<a.calls,'shared vertices must reduce depth calls');
+   before+=a.calls;after+=b.calls;count++;
+  }
+  assert.equal(count,104);assert.ok(after<before*.75,'meaningful reduction in depth evaluations');
+  console.log('PASS shared articulated vertices '+JSON.stringify({count,before,after}));
+ }
