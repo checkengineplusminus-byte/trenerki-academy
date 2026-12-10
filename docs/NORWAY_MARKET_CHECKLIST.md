@@ -1,5 +1,9 @@
 # NORWAY — delivery checklist / register
 
+## Korekta kursów po próbie właściciela
+
+W norweskim pilotażu pokazujemy zdjęcia i pytania z omówieniem. Dotychczasowe animacje wyłączamy na prośbę właściciela. Uczestnik z dostępem może przeczytać wszystkie 30 lekcji i ćwiczyć poszczególne etapy podczas oczekiwania na ocenę. Próby treningowe nie zapisują zaliczeń. Zakup publiczny wymaga odbioru. Cel czasu dla programu Verneombud/AMU wymaga zmierzenia w pilotażu.
+
 ## Obowiązkowe narzędzie zdjęć — potwierdzenie 4 grudnia 2026
 
 Wszystkie zdjęcia i okładki Trenerki Norge generujemy wyłącznie w ChatGPT przez `image_gen`, zgodnie z punktem „Zdjęcia i animacje własnej produkcji” w `COURSE_QUALITY_STANDARD.md` v2.2. Nie korzystamy do zdjęć z fal.ai ani innych zewnętrznych generatorów. Sprawdzamy dowód pochodzenia każdego odbieranego pliku, realistyczną treść, brak widocznych twarzy i zgodność sumy SHA-256 z obejrzanym plikiem. Metryka pozostaje po stronie redakcji. Brak dowodu pozostawia punkt odbioru otwarty.

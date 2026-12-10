@@ -64,9 +64,9 @@ window.TA_NORWAY_CATALOG = [
     "published": false,
     "source": "https://www.arbeidstilsynet.no/regelverk/forskrifter/forskrift-om-organisering-ledelse-og-medvirkning/",
     "title": {
-      "nb": "Verneombud og AMU – 40 timer",
-      "pl": "Verneombud i AMU – 40 godzin",
-      "en": "Safety representative and working environment committee – 40 hours"
+      "nb": "Verneombud og AMU",
+      "pl": "Verneombud i AMU",
+      "en": "Safety representative and working environment committee"
     },
     "description": {
       "nb": "Grunnopplæring for verneombud og medlemmer av arbeidsmiljøutvalg (AMU), med vekt på medvirkning, arbeidsmiljø og forebygging.",

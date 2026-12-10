@@ -25,7 +25,7 @@ function programme(c,lang){
  const stages=c.stages[lang].map((stage,i)=>{
    const lessons=sample.lessons.map(([n,label],index)=>({n,label,index})).filter(l=>l.n===i+1);
    if(!lessons.length)throw Error('Empty stage '+c.slug);
-   return '<details'+(i===0?' open':'')+'><summary>'+t.stage+' '+(i+1)+' · '+escape(stage)+'</summary><ol start="'+(lessons[0].index+1)+'">'+lessons.map(l=>'<li>'+escape(l.label)+'</li>').join('')+'</ol></details>';
+   return '<details'+(i===0?' open':'')+'><summary>'+t.stage+' '+(i+1)+' · '+escape(stage)+'</summary><ol start="'+(lessons[0].index+1)+'">'+lessons.map(l=>'<li><a href="'+portfolio+'&amp;lekcja='+(l.index+1)+'">'+escape(l.label)+'</a></li>').join('')+'</ol></details>';
  }).join('\n');
  const concepts=sample.concepts.map(block=>{const [title,...body]=block.split('\n');return '<h3>'+escape(title)+'</h3><p>'+escape(body.join(' '))+'</p>'}).join('\n');
  const practice=topic?'<section class="panel"><h2>'+t.practice+'</h2><p>'+escape(topic[lang].rule)+'</p><p>'+t.form+'</p><div class="actions">'+Object.entries(formLanguages).map(([code,label])=>'<a lang="'+code+'" hreflang="'+code+'" href="/academy/forms/'+topic.form+'-praksis-'+code+'.pdf">'+label+' (PDF)</a>').join('')+'</div><div class="actions"><a href="'+portfolio+'&amp;praktyka=1">'+t.upload+'</a></div></section>':'';

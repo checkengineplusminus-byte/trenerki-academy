@@ -33,6 +33,8 @@ test('all public programmes carry the approved NOK price, 30 lessons and the cor
   assert.ok(page.includes(new Intl.NumberFormat(lang).format(c.priceNok)+' NOK'));
   assert.equal((page.match(/<details\b/g)||[]).length,8);
   assert.equal((page.match(/<li>/g)||[]).length,30);
+  const lessonLinks=Array.from(page.matchAll(/<li><a href="([^"]+)"/g),match=>match[1]);
+  assert.deepEqual(lessonLinks,Array.from({length:30},(_,i)=>'/norge-pilot?kurs='+c.slug+'&amp;lang='+lang+'&amp;lekcja='+(i+1)));
   assert.doesNotMatch(page,/modelAnswer|correctOptionId|protectedAssessmentDraft/);
   if(forms[c.slug]){
    for(const formLang of ['nb','pl','en']){const form=forms[c.slug]+'-praksis-'+formLang+'.pdf';

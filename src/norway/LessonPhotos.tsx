@@ -1,9 +1,9 @@
 import React, {useEffect, useState} from 'react';
-import {ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, Text, View} from 'react-native';
+import {ActivityIndicator, Image, Pressable, StyleSheet, Text, View} from 'react-native';
 import {supabase} from '../supabase';
 import type {Locale} from './studyClient';
 
-type Props = {course:string; lesson:number; locale:Locale; fallback?:React.ReactNode; initialPhoto?:number};
+type Props = {course:string; lesson:number; locale:Locale; fallback?:React.ReactNode; initialPhoto?:number; library?:boolean};
 type Photo = {n:number; title:string; alt:string; width:number; height:number; motion?:string};
 const labels = {
  pl:{showMotion:'Przejdź do ćwiczenia z animacją',watch:'Otwórz animację',filmError:'Nie udało się wczytać animacji.',before:'Poprzednie zdjęcie',after:'Następne zdjęcie',retry:'Spróbuj ponownie',error:'Nie udało się wczytać zdjęcia.',loading:'Wczytywanie zdjęcia'},
@@ -15,56 +15,33 @@ function Button({label,onPress,disabled=false}:{label:string;onPress:()=>void;di
   <Text style={styles.buttonText}>{label}</Text>
  </Pressable>;
 }
-function Motion({course,lesson,locale,photo}:{photo:Photo}&Props){
- const [uri,setUri]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(false);
- const t=labels[locale];
- async function show(){
-  if(Platform.OS!=='web'){
-   await Linking.openURL('https://trenerki.com/norge-pilot?lang='+locale+'&kurs='+encodeURIComponent(course)+'&foto='+photo.n);
-   return;
-  }
-  setBusy(true);setError(false);
-  try{
-   const {data,error:problem}=await supabase.rpc('ta_no_lesson_motion',{p_course:course,p_lesson:lesson,p_lang:locale,p_photo:photo.n});
-   if(problem||typeof data!=='string'||!data)throw Error();
-   setUri('data:video/mp4;base64,'+data);
-  }catch{setError(true)}finally{setBusy(false)}
- }
- return <View style={styles.block}>
-  <Text selectable style={styles.alt}>{photo.motion}</Text>
-  {uri?React.createElement('video',{controls:true,playsInline:true,autoPlay:false,src:uri,'aria-label':photo.motion,
-   style:{display:'block',width:'100%',maxWidth:960,aspectRatio:'16 / 9'},onError:()=>{setUri('');setError(true)}})
-   :<Button label={t.watch} disabled={busy} onPress={()=>void show().catch(()=>setError(true))}/>}
-  {busy&&<ActivityIndicator/>}{error&&<Text accessibilityRole="alert">{t.filmError}</Text>}
- </View>;
-}
-function Gallery({course,lesson,locale,fallback,initialPhoto=1}:Props){
+function Gallery({course,lesson,locale,fallback,initialPhoto=1,library=false}:Props){
  const t=labels[locale];
  const [picking,setPicking]=useState(false),[listed,setListed]=useState(false);
  const [photos,setPhotos]=useState<Photo[]>([]),[index,setIndex]=useState(0);
  const [picture,setPicture]=useState<{n:number;uri:string}|null>(null);
  const [failure,setFailure]=useState(false),[retry,setRetry]=useState(0);
  const current=photos[index];
- const motionIndex=photos.findIndex(photo=>!!photo.motion);
+ const photoRpc=library?'ta_no_library_photos':'ta_no_lesson_photos';
  useEffect(()=>{
   let active=true;
   setFailure(false);
   void (async()=>{
-   const {data,error}=await supabase.rpc('ta_no_lesson_photos',{p_course:course,p_lesson:lesson,p_lang:locale});
+   const {data,error}=await supabase.rpc(photoRpc,{p_course:course,p_lesson:lesson,p_lang:locale});
    if(active){if(error||!Array.isArray(data))setFailure(true);else {setPhotos(data);setListed(true);const i=data.findIndex(p=>p.n===initialPhoto);setIndex(i>=0?i:0)}}
   })().catch(()=>{if(active)setFailure(true)});
   return ()=>{active=false};
- },[course,lesson,locale,initialPhoto,retry]);
+ },[course,lesson,locale,initialPhoto,retry,photoRpc]);
  useEffect(()=>{
   if(!current)return;
   let active=true;
   setFailure(false);
   void (async()=>{
-   const {data,error}=await supabase.rpc('ta_no_lesson_photos',{p_course:course,p_lesson:lesson,p_lang:locale,p_photo:current.n});
+   const {data,error}=await supabase.rpc(photoRpc,{p_course:course,p_lesson:lesson,p_lang:locale,p_photo:current.n});
    if(active){if(error||typeof data!=='string'||!data)setFailure(true);else setPicture({n:current.n,uri:'data:image/webp;base64,'+data})}
   })().catch(()=>{if(active)setFailure(true)});
   return ()=>{active=false};
- },[course,lesson,locale,current?.n,retry]);
+ },[course,lesson,locale,current?.n,retry,photoRpc]);
  if(failure)return <View style={styles.block}><Text accessibilityRole="alert">{t.error}</Text><Button label={t.retry} onPress={()=>setRetry(x=>x+1)}/></View>;
  if(!current)return listed?<>{fallback}</>:<ActivityIndicator accessibilityLabel={t.loading}/>;
  return <View style={styles.block}>
@@ -73,7 +50,6 @@ function Gallery({course,lesson,locale,fallback,initialPhoto=1}:Props){
    {picture?.n===current.n?<Image accessibilityLabel={current.alt} accessible resizeMode="contain" source={{uri:picture.uri}} style={{width:'100%',height:'100%'}} onError={()=>setFailure(true)}/>:<ActivityIndicator accessibilityLabel={t.loading}/>}
   </View>
   <Text selectable style={styles.alt}>{current.alt}</Text>
-  {current.motion?<Motion key={current.n} course={course} lesson={lesson} locale={locale} photo={current}/>:motionIndex>=0&&<Button label={t.showMotion} onPress={()=>setIndex(motionIndex)}/>}
   <View style={styles.row}><Button label={t.before} disabled={!index} onPress={()=>setIndex(i=>i-1)}/>
    <Pressable accessibilityRole="button" accessibilityLabel={({pl:'Wybierz zdjęcie',nb:'Velg bilde',en:'Choose a photo'})[locale]} accessibilityState={{expanded:picking}} onPress={()=>setPicking(!picking)} style={styles.button}><Text style={styles.buttonText}>{index+1} / {photos.length} ▾</Text></Pressable><Button label={t.after} disabled={index===photos.length-1} onPress={()=>setIndex(i=>i+1)}/></View>
   {picking&&<View style={{gap:5}}>{photos.map((p,i)=><Pressable key={p.n} accessibilityRole="button" accessibilityState={{selected:i===index}} style={styles.button} onPress={()=>{setIndex(i);setPicking(false)}}><Text style={styles.buttonText}>{p.n}. {p.title}</Text></Pressable>)}</View>}
