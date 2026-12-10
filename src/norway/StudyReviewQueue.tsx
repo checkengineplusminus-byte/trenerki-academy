@@ -32,7 +32,7 @@ export default function StudyReviewQueue(){
  async function decide(decision:string){
   if(!selected)return;
   const result=await rpc('decide',selected.t,{revision:selected.data.revision,decision,marks:grades,caseMarks:grades.capstone,feedback});
-  await refresh();setMessage(({accepted:'Etap zaliczony.',revise:'Odesłano etap do poprawy.',passed:'Egzamin pilotażowy zaliczony.',failed:'Egzamin wymaga ponownego podejścia.'} as Record<string,string>)[result.status]);
+  await refresh();setMessage(({accepted:'Etap zaliczony.',revise:'Odesłano etap do poprawy.',passed:'Egzamin zaliczony.',failed:'Egzamin wymaga ponownego podejścia.'} as Record<string,string>)[result.status]);
  }
  const d=selected?.data;
  const completeExam=d?.kind==='exam'&&d.items.every((q:any)=>Object.keys(grades[q.id]??{}).length===3);

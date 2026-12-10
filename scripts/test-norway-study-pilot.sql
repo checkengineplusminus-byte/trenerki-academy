@@ -1,6 +1,7 @@
 -- Application integration test using two roles. All seats, work and evaluations roll back.
 begin;
 do $test$
+<<pilot_test>>
 declare
  student uuid; owner_id uuid; title text; state jsonb; result jsonb; review jsonb; q jsonb; ans jsonb; marks jsonb;
  caseargs jsonb; stage_lesson int; passed_courses int:=0; attempts int:=0; expected int; is_choice boolean;
@@ -17,6 +18,12 @@ begin
  begin
   perform public.ta_no_pilot_record(title,'pl'); raise exception 'An unfinished course produced a result record';
  exception when insufficient_privilege then null; end;
+
+ if current_setting('test.norway_paid',true)='1' then
+  insert into ta_norway_private.sale_orders(user_id,course_slug,locale,amount_ore,title,sale_mode,terms_version,state,paid_at,access_until)
+  select student,d.slug,'nb',d.planned_price_ore,d.programme->'title'->>'nb','released','rollback-test','paid',now()-interval '1 minute',now()+interval '1 year'
+  from ta_norway_private.course_drafts d where d.slug=title;
+ end if;
   for stage_lesson in 1..38 loop
    state:=public.ta_no_study('read',title,'pl');
    if (state->>'position')::int<>stage_lesson or state->'material' is null then raise exception 'position mismatch'; end if;
@@ -76,6 +83,14 @@ begin
  perform set_config('request.jwt.claim.sub',student::text,true);
  state:=public.ta_no_pilot_record(title,'pl');
  if state->>'type' is distinct from 'pilot_result' or (state->>'lessons')::int<>30 or (state->>'checkpoints')::int<>8 or (state->>'questions')::int<>16 then raise exception 'Missing or invalid pilot record'; end if;
+
+ state:=public.ta_no_study_result(title,'en');
+ if state->>'type' is distinct from (case when current_setting('test.norway_paid',true)='1' then 'theory_completion' else 'pilot_result' end)
+  or (state->>'questions')::integer<>16 then raise exception 'Incorrect study result';end if;
+ if current_setting('test.norway_paid',true)='1' then
+  update ta_norway_private.sale_orders set state='refunded' where user_id=student and course_slug=pilot_test.title;
+  if public.ta_no_study_result(title,'nb')->>'type'='theory_completion' then raise exception 'Refunded purchase returned a paid document';end if;
+ end if;
    attempts:=attempts+16; passed_courses:=passed_courses+1;
  end loop;
  if passed_courses<>7 or attempts<>112 then raise exception 'pilot coverage'; end if;

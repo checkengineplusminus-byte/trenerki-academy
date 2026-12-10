@@ -16,6 +16,12 @@ begin
  begin
   perform public.ta_no_pilot_record('no-sja-risikovurdering','pl'); raise exception 'An unfinished course produced a result record';
  exception when insufficient_privilege then null; end;
+
+ if current_setting('test.norway_paid',true)='1' then
+  insert into ta_norway_private.sale_orders(user_id,course_slug,locale,amount_ore,title,sale_mode,terms_version,state,paid_at,access_until)
+  select learner,d.slug,'nb',d.planned_price_ore,d.programme->'title'->>'nb','released','rollback-test','paid',now()-interval '1 minute',now()+interval '1 year'
+  from ta_norway_private.course_drafts d where d.slug='no-sja-risikovurdering';
+ end if;
  for position in 1..38 loop
   state:=public.ta_sja_pilot_v1(learner,'state','pl','{}');
   stage:=(state->>'passedStage')::int+1;
@@ -61,6 +67,14 @@ begin
  perform set_config('request.jwt.claim.sub',learner::text,true);
  state:=public.ta_no_pilot_record('no-sja-risikovurdering','pl');
  if state->>'type' is distinct from 'pilot_result' or (state->>'lessons')::int<>30 or (state->>'checkpoints')::int<>8 or (state->>'questions')::int<>16 then raise exception 'Missing or invalid pilot record'; end if;
+
+ state:=public.ta_no_study_result('no-sja-risikovurdering','en');
+ if state->>'type' is distinct from (case when current_setting('test.norway_paid',true)='1' then 'theory_completion' else 'pilot_result' end)
+  or (state->>'questions')::integer<>16 then raise exception 'Incorrect study result';end if;
+ if current_setting('test.norway_paid',true)='1' then
+  update ta_norway_private.sale_orders set state='refunded' where user_id=learner and course_slug='no-sja-risikovurdering';
+  if public.ta_no_study_result('no-sja-risikovurdering','nb')->>'type'='theory_completion' then raise exception 'Refunded purchase returned a paid document';end if;
+ end if;
  end $test$;
 rollback;
 select 'SJA simulated completion: 30 lessons including a capstone, 8 stage reviews and 16 final answers. All test grades rolled back.' as result;

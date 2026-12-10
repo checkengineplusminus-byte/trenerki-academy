@@ -9,25 +9,27 @@ const text={
  pl:{back:'Wróć do programu',title:'Zakup kursu',closed:'Zapisy na ten kurs są zamknięte.',login:'Zaloguj się lub załóż konto',total:'Cena brutto',terms:'Akceptuję warunki zakupu.',immediate:'Proszę o natychmiastowe udostępnienie kursu i przyjmuję do wiadomości możliwość utraty prawa odstąpienia po spełnieniu ustawowych warunków.',pay:'Zapłać',conditions:'Przeczytaj warunki zakupu i zasady odstąpienia',waiting:'Czekamy na potwierdzenie płatności. Kurs otworzy się po jej zaksięgowaniu.',error:'Nie udało się pobrać zamówienia. Spróbuj ponownie.',retry:'Odśwież',already:'Masz dostęp. Otwórz kurs',change:'Oferta się zmieniła. Odśwież ją przed zakupem.'},
  en:{back:'Back to the course programme',title:'Buy a course',closed:'Enrolment for this course is closed.',login:'Sign in or create an account',total:'Total price',terms:'I accept the purchase terms.',immediate:'I request immediate access and acknowledge that I may lose my right of withdrawal when the legal conditions are met.',pay:'Pay',conditions:'Read purchase terms and withdrawal information',waiting:'Waiting for payment confirmation. The course opens once your payment is recorded.',error:'Could not retrieve this order. Please try again.',retry:'Refresh',already:'You have access. Open course',change:'The offer has changed. Refresh it before paying.'}
 };
-type Offer={title:Record<NoLang,string>;slug:string;amount:number;mode:'released';currency:'NOK'};
+type Quote={title:Record<NoLang,string>;slug:string;amount:number;currency:'NOK'};
+type Offer=Quote & {mode:'released'};
 const button={padding:14,backgroundColor:'#e2eee7',borderRadius:8,alignSelf:'flex-start' as const};
 export default function NorwayPurchase(){
  const route=useLocalSearchParams<{kurs?:string;lang?:string;paid?:string}>(),router=useRouter();
  const slug=typeof route.kurs==='string'&&/^no-[a-z0-9-]{2,72}$/.test(route.kurs)?route.kurs:'';
  const lang:NoLang=route.lang==='pl'||route.lang==='en'?route.lang:'nb',t=text[lang],terms=offerText[lang];
  const [offer,setOffer]=useState<Offer|null>(null),[session,setSession]=useState(false),[owned,setOwned]=useState(false),[loading,setLoading]=useState(true);
+ const [catalogue,setCatalogue]=useState<Quote|null>(null);
  const [accepted,setAccepted]=useState(false),[immediate,setImmediate]=useState(false),[error,setError]=useState(''),[paying,setPaying]=useState(false),[reload,setReload]=useState(0);
  const courseURL='/academy/norge/'+encodeURIComponent(slug)+'/'+lang+'.html';
  const open=()=>router.replace({pathname:'/norge-pilot',params:{kurs:slug,lang}});
  useEffect(()=>{
   let alive=true;
-  setOffer(null);setLoading(true);setError('');setAccepted(false);setImmediate(false);setOwned(false);
+  setOffer(null);setCatalogue(null);setLoading(true);setError('');setAccepted(false);setImmediate(false);setOwned(false);
   async function load(){
-   const [{data:offers,error:offerError},{data:{session:s},error:sessionError}]=await Promise.all([supabase.rpc('ta_no_sale_offers'),supabase.auth.getSession()]);
-   if(offerError||sessionError)throw Error();
+   const [{data:offers,error:offerError},{data:{session:s},error:sessionError},{data:quote,error:quoteError}]=await Promise.all([supabase.rpc('ta_no_sale_offers'),supabase.auth.getSession(),supabase.rpc('ta_no_catalogue_quote',{p_slug:slug})]);
+   if(offerError||sessionError||quoteError)throw Error();
    let has=false;
    if(s){const {data:p,error:e}=await supabase.rpc('ta_no_my_purchases');if(e)throw Error();has=(p||[]).some((row:{slug:string})=>row.slug===slug)}
-   if(alive){setOffer((offers||[]).find((o:Offer)=>o.slug===slug)||null);setSession(!!s);setOwned(has);setLoading(false)}
+   if(alive){setCatalogue(quote);setOffer((offers||[]).find((o:Offer)=>o.slug===slug)||null);setSession(!!s);setOwned(has);setLoading(false)}
    return has;
   }
   let timer:ReturnType<typeof setTimeout>;let tries=0;
@@ -49,13 +51,13 @@ export default function NorwayPurchase(){
  }
  function check(label:string,value:boolean,set:(v:boolean)=>void){return <Pressable accessibilityRole="checkbox" accessibilityState={{checked:value}} onPress={()=>set(!value)} style={{paddingVertical:9}}><Text style={{fontSize:16,lineHeight:23}}>{value?'☑':'☐'}  {label}</Text></Pressable>}
  const btn=(label:string,fn:()=>void,disabled=false)=><Pressable accessibilityRole="button" disabled={disabled} onPress={fn} style={[button,{opacity:disabled?.55:1}]}><Text style={{color:'#194638',fontSize:16,fontWeight:'700'}}>{label}</Text></Pressable>;
- const price=offer?new Intl.NumberFormat(lang,{style:'currency',currency:'NOK'}).format(offer.amount/100):'';
+ const quoted=offer||catalogue;
+ const price=quoted?new Intl.NumberFormat(lang,{style:'currency',currency:'NOK'}).format(quoted.amount/100):'';
  return <ScrollView contentContainerStyle={{alignItems:'center',padding:24}}><View style={{width:'100%',maxWidth:820,gap:16}}>
  {slug&&btn('‹ '+t.back,()=>void Linking.openURL('https://trenerki.com'+courseURL))}
  <Text style={{fontSize:30,fontWeight:'800'}}>{t.title}</Text>
+ {!loading&&quoted&&<><Text style={{fontSize:21,fontWeight:'700'}}>{quoted.title[lang]}</Text><Text style={{fontSize:20,fontWeight:'700'}}>{t.total} · {price}</Text></>}
  {loading?<ActivityIndicator/>:owned?btn(t.already,open):route.paid==='1'?<Text>{t.waiting}</Text>:offer?<>
- <Text style={{fontSize:21,fontWeight:'700'}}>{offer.title[lang]}</Text>
- <Text style={{fontSize:20,fontWeight:'700'}}>{t.total} · {price}</Text>
  <Text>{terms.period}</Text>{practicalSlugs.includes(slug)&&<Text>{terms.practical}</Text>}
  {btn(t.conditions,()=>void Linking.openURL('https://trenerki.com/academy/regulamin.html#norway'))}
  {!session?btn(t.login,()=>router.push({pathname:'/konto',params:{course:slug,next:'norge-kjop',lang}})):<>
