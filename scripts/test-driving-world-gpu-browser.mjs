@@ -121,6 +121,22 @@ try {
  profiled=patch(profiled,"  try{drawMiniMap(t);}catch(error){","  const qaMiniStart=nowMs();try{drawMiniMap(t);}catch(error){");
  profiled=patch(profiled,"  const spent=Math.max(0,nowMs()-frameStart);","  if(window.__qaGpuPerf?.active)window.__qaGpuPerf.miniWork+=nowMs()-qaMiniStart;\n  const spent=Math.max(0,nowMs()-frameStart);");
  profiled=patch(profiled,'mirrorWork:0,citizenCalls:0',"mirrorWork:0,preDrawWork:0,setupWork:0,terrainWork:0,worldWork:0,objectWork:0,hazeMirrorWork:0,weatherWork:0,drawWork:0,presentWork:0,miniWork:0,objects:0,citizenCalls:0");
+ // Separate authored vehicle draw cost (including GPU/compositor submission)
+ // from generic vehicle and pedestrian work. Timings are inclusive and must
+ // not be added together; no hooks are installed in production.
+ profiled=patch(profiled,' window.__qaGpuStart=()=>{',' '+`const qaRecord=(name,begin)=>{const p=window.__qaGpuPerf;if(!p?.active)return;const v=p.detail[name]||(p.detail[name]={calls:0,work:0});v.calls++;v.work+=nowMs()-begin;};
+ const qaVehicleOriginal=renderVehicleMesh;
+ renderVehicleMesh=function(...args){const begin=nowMs();try{return qaVehicleOriginal.apply(this,args);}finally{qaRecord(args[0]?.mirror?"vehicleMirror":"vehicleMain",begin);}};
+ const qaPersonOriginal=paintCitizen3D;
+ paintCitizen3D=function(...args){const begin=nowMs();try{return qaPersonOriginal.apply(this,args);}finally{qaRecord("pedestrianMain",begin);}};
+ let qaAuthoredInstalled=false;
+ window.__qaGpuStart=()=>{const R=globalThis.DrivingAuthoredRenderer;
+ if(R&&!qaAuthoredInstalled){qaAuthoredInstalled=true;const original=R.draw;R.draw=function(...args){
+  const env=args[0],site=env.preview?"garage":env.mirror?"mirror":"main",before=R.status.draws[site],software=R.status.softwareDraws[site],begin=nowMs();let result;
+  try{result=original.apply(this,args);return result;}
+  finally{qaRecord("authored:"+site+":"+(R.status.softwareDraws[site]>software?"software":R.status.draws[site]>before?"gpu":result?"culled":"fallback"),begin);}
+ };}`);
+ profiled=patch(profiled,'frames:[],solids:0,gpu:0,mirrorWork:0','frames:[],detail:{},solids:0,gpu:0,mirrorWork:0');
  const stats=frames=>{
   const gaps=frames.slice(1).map((f,i)=>f.t-frames[i].t),quant=(a,p)=>[...a].sort((x,y)=>x-y)[Math.min(a.length-1,Math.ceil(a.length*p)-1)];
   return {fps:+(1000*gaps.length/gaps.reduce((a,b)=>a+b,0)).toFixed(2),p95FrameMs:+quant(gaps,.95).toFixed(2),p95WorkMs:+quant(frames.map(f=>f.work),.95).toFixed(2)};
@@ -153,12 +169,14 @@ try {
     }finally{
      if(cdp)await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});else await p.keyboard.up('ArrowUp');
     }
-    const end=sample.frames.at(-1),report={width,height,enabled,variant,citizenCalls:sample.citizenCalls,citizenBuilds:sample.citizenBuilds,mirrorWorkPerFrame:+(sample.mirrorWork/sample.frames.length).toFixed(2),stageMsPerFrame:Object.fromEntries(["preDrawWork","setupWork","terrainWork","worldWork","objectWork","hazeMirrorWork","weatherWork","drawWork","presentWork","miniWork"].map(k=>[k,+(sample[k]/sample.frames.length).toFixed(2)])),objectsPerFrame:+(sample.objects/sample.frames.length).toFixed(1),frames:sample.frames.length,qualityCounts:sample.frames.reduce((a,f)=>(a[f.quality]=(a[f.quality]||0)+1,a),{}),simToWallRatio:+((end.sim-sample.frames[0].sim)/Math.max(.001,(end.t-sample.frames[0].t)/1000)).toFixed(3),simSeconds:+(end.sim-sample.startSim).toFixed(3),distanceM:+(end.dist-sample.startDist).toFixed(3),solidCalls:sample.solids,gpuDraws:sample.gpu,...stats(sample.frames)};
+    const end=sample.frames.at(-1),report={width,height,enabled,variant,citizenCalls:sample.citizenCalls,citizenBuilds:sample.citizenBuilds,mirrorWorkPerFrame:+(sample.mirrorWork/sample.frames.length).toFixed(2),stageMsPerFrame:Object.fromEntries(["preDrawWork","setupWork","terrainWork","worldWork","objectWork","hazeMirrorWork","weatherWork","drawWork","presentWork","miniWork"].map(k=>[k,+(sample[k]/sample.frames.length).toFixed(2)])),objectsPerFrame:+(sample.objects/sample.frames.length).toFixed(1),renderDetail:Object.fromEntries(Object.entries(sample.detail).map(([k,v])=>[k,{calls:v.calls,msPerFrame:+(v.work/sample.frames.length).toFixed(2),msPerCall:+(v.work/v.calls).toFixed(3)}])),frames:sample.frames.length,qualityCounts:sample.frames.reduce((a,f)=>(a[f.quality]=(a[f.quality]||0)+1,a),{}),simToWallRatio:+((end.sim-sample.frames[0].sim)/Math.max(.001,(end.t-sample.frames[0].t)/1000)).toFixed(3),simSeconds:+(end.sim-sample.startSim).toFixed(3),distanceM:+(end.dist-sample.startDist).toFixed(3),solidCalls:sample.solids,gpuDraws:sample.gpu,...stats(sample.frames)};
     console.log('GPU GAMEPLAY PROFILE '+JSON.stringify(report));
     assert.ok(sample.frames.every(f=>(variant==='adaptive'?Number.isInteger(f.quality)&&f.quality>=0&&f.quality<=(width<500?1:2):f.quality===1)&&f.render==='ok'&&!f.accident&&!f.done),'native gameplay maintained without render errors '+JSON.stringify(report));
     assert.ok(report.distanceM>0&&Number.isFinite(report.fps)&&report.fps>0,'actual driving and frame timings '+JSON.stringify(report));
     assert.equal(errors.length,0,errors.join('; '));
     assert.ok(Object.values(report.stageMsPerFrame).every(v=>Number.isFinite(v)&&v>=0)&&report.stageMsPerFrame.drawWork>0&&report.objectsPerFrame>0,'measured rendering stages '+JSON.stringify(report));
+    assert.ok(Object.values(report.renderDetail).every(v=>v.calls>0&&Number.isFinite(v.msPerCall)&&v.msPerCall>=0),'actual renderer breakdown');
+    assert.ok(report.renderDetail.vehicleMain?.calls>0&&Object.keys(report.renderDetail).some(k=>k.startsWith('authored:')),'real vehicle and authored-renderer paths measured');
     if(!enabled)assert.equal(report.gpuDraws,0,'production gate stays off even with worldGpu=1');
     if(variant==='uncached')assert.equal(report.citizenCalls,report.citizenBuilds,'baseline bypasses appearance reuse');
     else assert.ok(report.citizenBuilds<=report.citizenCalls,'cached profile build count');
