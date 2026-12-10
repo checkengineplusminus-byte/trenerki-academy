@@ -893,7 +893,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const tileFree=free&&!E.urbanParcelAt(x+12,y+12,12),plant=(px,py)=>!E.footpathAt(px,py,1)&&!E.railCorridor(px,py)&&!E.urbanParcelAt(px,py,3)&&!E.locate(px,py,0,5);
   const trees=land==="forest"?E.forestPlants(x,y,(px,py,r)=>Math.hypot(px-E.wierzbicaKiosk.x-3,py-E.wierzbicaKiosk.y-2)>8+r&&!E.footpathAt(px,py,r+1)&&!E.railCorridor(px,py)&&!E.urbanParcelAt(px,py,r)&&!E.locate(px,py,0,r+2)):[];
   const shrubs=tileFree&&["town","village","meadow","forest"].includes(land)?[[x+19,y+18,1.25],[x+4,y+20,.85]].filter(p=>plant(p[0],p[1])):[];
-  const tile={land,free:tileFree,shrubs,trees,tufts:null};if(terrainCache.size>=2048)terrainCache.delete(terrainCache.keys().next().value);terrainCache.set(key,tile);return tile;
+  // Crop geometry and colour are static for this world tile; share the same
+  // deterministic sample between ground, field rows, grass and both mirrors.
+  const tile={land,free:tileFree,shrubs,trees,tufts:null,crop:land==="field"?E.cropAt(x+12,y+12):null};if(terrainCache.size>=2048)terrainCache.delete(terrainCache.keys().next().value);terrainCache.set(key,tile);return tile;
  }
  // Grass detail is only generated when a visible nearby tile actually needs it.
  // Mirrors and the low graphics tier do not pay for these location queries.
@@ -2209,7 +2211,26 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 
  // Shared metre-scale animated 1980s citizens: same geometry in the chase camera and mirrors.
  function citizenHash(id){let h=2166136261;for(const c of String(id??"person"))h=Math.imul(h^c.charCodeAt(0),16777619);return (h^(h>>>16))>>>0;}
+ // Appearance is deterministic for an actor's identity and outfit inputs.
+ // Reuse it across the main view, mirrors and distant silhouettes, without
+ // retaining actor objects or positions. A bounded FIFO prevents world travel
+ // from accumulating an unlimited number of retired traffic/pedestrian IDs.
+ const citizenProfileCache=new Map(),CITIZEN_PROFILE_LIMIT=1024;
  function citizenProfile(p,fallback){
+  // Actor IDs are stable primitives; keep the latest appearance for each ID.
+  // Compare the actual inputs rather than allocating an array and JSON key on
+  // every projection (main view, mirrors, distant silhouettes). An outfit
+  // change replaces that actor's entry instead of consuming another slot.
+  const id=p.id,role=p.role,child=!!p.child,riding=p.riding,work=!!p.work,color=p.color;
+  if(id!=null&&typeof id!=="string"&&typeof id!=="number")return buildCitizenProfile(p,fallback);
+  const existing=citizenProfileCache.get(id);
+  if(existing&&existing.role===role&&existing.child===child&&existing.riding===riding&&existing.work===work&&existing.color===color&&existing.fallback===fallback)return existing.profile;
+  const profile=buildCitizenProfile(p,fallback);
+  if(!existing&&citizenProfileCache.size>=CITIZEN_PROFILE_LIMIT)citizenProfileCache.delete(citizenProfileCache.keys().next().value);
+  citizenProfileCache.set(id,{role,child,riding,work,color,fallback,profile});
+  return profile;
+ }
+ function buildCitizenProfile(p,fallback){
   const n=citizenHash(p.id),look=citizenHash("retro-style:"+p.id),detail=citizenHash("retro-detail:"+p.id),role=p.role||(p.child?"child":/worker|marshal|rescue|medic|police|garbage/i.test(String(p.id))?"service":n%13===0?"teen":n%17===0?"elder":"adult");
   const young=role==="child",old=role==="elder",woman=role==="mother"||role==="woman"||((role==="adult"||old||role==="teen")&&n%3===0);
   const civilian=role!=="service",adult=!young&&role!=="teen",riding=!!p.riding;
@@ -2440,11 +2461,15 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const fall=p.falling?Math.max(0,Math.min(1,(p.fallElapsed||0)/(p.fallDuration||.72))):0,ease=fall*fall*(3-2*fall),tilt=ease*Math.PI/2,ct=Math.cos(tilt),st=Math.sin(tilt);
   const fromX=Number.isFinite(p.fallFromX)?p.fallFromX:p.x,fromY=Number.isFinite(p.fallFromY)?p.fallFromY:p.y,px=p.falling?fromX+(p.x-fromX)*ease:p.x,py=p.falling?fromY+(p.y-fromY)*ease:p.y;
   const world=q=>{const x=q[0]*ct+q[2]*st-(p.falling?H*.42*st:0),z=q[2]*ct-q[0]*st;return [px+ca*x-sa*q[1],py+sa*x+ca*q[1],base+(p.falling?Math.max(.025,z+.17*st):z)];};
-  const emit=(q,color,k=1)=>{const points=q.map(world);if(points.some(v=>!v.every(Number.isFinite)))return;
-   const ds=points.map(v=>depth(...v)),d=ds.reduce((s,v)=>s+(Number.isFinite(v)?v:0),0)/points.length;faces.push({points,color:shade(color,ambient*k),d});};
-  const facets=scale>=24?16:scale>=10?12:scale>=4?8:6,add=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,k)=>a.map(x=>x*k),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
+  // The rings share vertex arrays between adjacent faces. Transform and
+  // sample each distinct vertex once per pose, never across actors or frames.
+  const vertexCache=new WeakMap();
+  const emit=(q,color,k=1)=>{const points=new Array(q.length);let total=0;
+   for(let i=0;i<q.length;i++){let entry=vertexCache.get(q[i]);if(!entry){const v=world(q[i]);if(!Number.isFinite(v[0])||!Number.isFinite(v[1])||!Number.isFinite(v[2]))return;const d=depth(v[0],v[1],v[2]);entry={v,d:Number.isFinite(d)?d:0};vertexCache.set(q[i],entry);}points[i]=entry.v;total+=entry.d;}
+   faces.push({points,color:shade(color,ambient*k),d:total/points.length});};
+  const facets=scale>=24?16:scale>=10?12:scale>=4?8:6,add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
   function tube(a,b,r1,r2,color,flat=1){
-   const delta=b.map((x,i)=>x-a[i]);if(Math.hypot(...delta)<.001)return;
+   const delta=[b[0]-a[0],b[1]-a[1],b[2]-a[2]];if(Math.hypot(...delta)<.001)return;
    const d=norm(delta),u=norm(cross(d,Math.abs(d[1])>.85?[1,0,0]:[0,1,0])),v=cross(d,u);
    const ring=(o,r)=>Array.from({length:facets},(_,i)=>add(o,add(mul(u,r*Math.cos(i*2*Math.PI/facets)*flat),mul(v,r*Math.sin(i*2*Math.PI/facets)))));
    const A=ring(a,r1),C=ring(b,r2);for(let i=0;i<facets;i++){const j=(i+1)%facets;emit([A[i],A[j],C[j],C[i]],color,.84+.16*Math.cos(i*2*Math.PI/facets-.7));}
@@ -2455,7 +2480,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const clothDetail=scale*H>=18,loose=m.loose??1,clock=Number.isFinite(t)?t:0;
   // Parallel-transport a consistent ring basis through articulated joints.
   function fabricTube(nodes,radii,color,shape=1,phase=0,cuffs=true,foldScale=1){
-   const N=facets,delta=(a,b)=>b.map((v,i)=>v-a[i]),dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0),clean=[],rr=[];
+   const N=facets,delta=(a,b)=>[b[0]-a[0],b[1]-a[1],b[2]-a[2]],dot=(a,b)=>((0+a[0]*b[0])+a[1]*b[1])+a[2]*b[2],clean=[],rr=[];
    for(let j=0;j<nodes.length;j++){
     const p=nodes[j];if(clean.length&&Math.hypot(...delta(clean.at(-1),p))<.0001){rr[rr.length-1]=Math.max(rr.at(-1),radii[j]);continue;}clean.push(p);rr.push(radii[j]);
    }
@@ -2475,7 +2500,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    emit(rings[0],color,.96);emit(rings.at(-1),color,.87);
   }
-  const lerp=(a,b,f)=>a.map((x,i)=>x+(b[i]-x)*f);
+  const lerp=(a,b,f)=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f];
   function clothedLimb(a,j,b,r,col,kind,phase){
    const sleeve=kind==="sleeve",wide=sleeve?(m.style==="coat"||m.style==="jacket"?1.33:1.16):(m.style==="tracksuit"?1.34:m.denim?1.27:1.18),k=loose*wide;
    const nodes=[lerp(a,j,-.12),a,lerp(a,j,.45),lerp(a,j,.85),j,lerp(j,b,.30),lerp(j,b,.83),lerp(j,b,1.045)];
@@ -2715,56 +2740,95 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  function citizenProjectedFaces(faces,camera){
   const depth=camera.viewDepth||camera.depth,near=(camera.near??.35)+.00001,out=[];
   if(typeof depth!=="function")return out;
+  // Articulated meshes and occluder boxes share world-space vertex arrays.
+  // Reuse their camera-space projection within this call only: never across
+  // poses, actors, cameras or frames. Near-plane intersections remain unique.
+  const vertices=new WeakMap(),entries=[];
+  function vertex(q){
+   let v=vertices.get(q);if(v)return v;
+   v={d:depth(...q),p:undefined};vertices.set(q,v);return v;
+  }
+  function projected(q,d){
+   const p=camera.project(...q);return p&&p.every(Number.isFinite)?[p[0],p[1],1/d]:null;
+  }
+  function screen(q,v){
+   if(v.p===undefined)v.p=projected(q,v.d);return v.p;
+  }
   for(const face of faces){
-   const verts=face.points.map(q=>({q,d:depth(...q)})),clipped=[];if(verts.some(v=>!Number.isFinite(v.d)))continue;
-   for(let i=0;i<verts.length;i++){const a=verts[i],b=verts[(i+1)%verts.length];if(a.d>=near)clipped.push(a);
-    if((a.d>=near)!==(b.d>=near)){const t=(near-a.d)/(b.d-a.d);clipped.push({q:a.q.map((v,k)=>v+(b.q[k]-v)*t),d:near});}}
-   if(clipped.length<3)continue;
-   const points=clipped.map(v=>{const p=camera.project(...v.q);return p&&p.every(Number.isFinite)?[p[0],p[1],1/v.d]:null;});
-   if(points.every(Boolean))out.push({points,color:face.color,...(face.occluder?{occluder:true}:{})});
+   const verts=face.points,n=verts.length;if(n===0)continue;
+   let inside=0,valid=true;entries.length=n;
+   for(let i=0;i<n;i++){const v=vertex(verts[i]);if(!Number.isFinite(v.d)){valid=false;break;}entries[i]=v;if(v.d>=near)inside++;}
+   if(!valid||inside===0)continue;
+   const points=[];
+   if(inside===n){
+    for(let i=0;i<n;i++){const p=screen(verts[i],entries[i]);if(!p){valid=false;break;}points.push(p);}
+   }else{
+    for(let i=0;i<n;i++){const j=(i+1)%n,a=verts[i],b=verts[j],va=entries[i],da=va.d,db=entries[j].d;
+     if(da>=near){const p=screen(a,va);if(!p){valid=false;break;}points.push(p);}
+     if((da>=near)!==(db>=near)){const t=(near-da)/(db-da),p=projected(a.map((v,k)=>v+(b[k]-v)*t),near);if(!p){valid=false;break;}points.push(p);}
+    }
+   }
+   if(valid&&points.length>=3)out.push(face.occluder?{points,color:face.color,occluder:true}:{points,color:face.color});
   }return out;
  }
  function citizenRaster(faces,rect,w,h,pixels,zbuf){
   pixels.fill(0);zbuf.fill(-Infinity);const sx=w/rect.w,sy=h/rect.h;
+  // A projected shared vertex only needs one buffer-space transform in this
+  // raster call. No persistent cache of animated geometry or camera state.
+  const transformed=new WeakMap();
   for(const face of faces){
    if(!/^#[0-9a-f]{6}$/i.test(face.color))continue;
-   const c=parseInt(face.color.slice(1),16),rgb=[c>>16&255,c>>8&255,c&255],q=face.points.map(p=>[(p[0]-rect.x)*sx,(p[1]-rect.y)*sy,p[2]]);
+   const occluder=face.occluder,c=occluder?0:parseInt(face.color.slice(1),16),red=c>>16&255,green=c>>8&255,blue=c&255;
+   const q=face.points.map(p=>{let v=transformed.get(p);if(!v){v=[(p[0]-rect.x)*sx,(p[1]-rect.y)*sy,p[2]];transformed.set(p,v);}return v;});
    for(let i=1;i<q.length-1;i++){const a=q[0],b=q[i],d=q[i+1],bx=b[0]-a[0],by=b[1]-a[1],dx=d[0]-a[0],dy=d[1]-a[1],det=bx*dy-by*dx;if(Math.abs(det)<1e-8)continue;
-    const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],d[0]))),x1=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],d[0]))),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],d[1]))),y1=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],d[1])));
-    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const X=x+.5-a[0],Y=y+.5-a[1],u=(X*dy-Y*dx)/det,v=(bx*Y-by*X)/det;if(u<-.00001||v<-.00001||u+v>1.00001)continue;
-     const z=a[2]+u*(b[2]-a[2])+v*(d[2]-a[2]),j=y*w+x;if(z<=zbuf[j])continue;zbuf[j]=z;if(face.occluder)continue;const k=j*4;pixels[k]=rgb[0];pixels[k+1]=rgb[1];pixels[k+2]=rgb[2];pixels[k+3]=255;}}
+    const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],d[0]))),x1=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],d[0]))),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],d[1]))),y1=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],d[1]))),bz=b[2]-a[2],dz=d[2]-a[2];
+    // Hoist row-invariant terms, reject the first barycentric coordinate
+    // before calculating the second. Keep original floating-point order,
+    // division, edge tolerance, z-buffer precision and face order.
+    for(let y=y0;y<=y1;y++){const Y=y+.5-a[1],yd=Y*dx,yb=bx*Y,row=y*w;
+     for(let x=x0;x<=x1;x++){const X=x+.5-a[0],u=(X*dy-yd)/det;if(u<-.00001)continue;const v=(yb-by*X)/det;if(v<-.00001||u+v>1.00001)continue;
+      const z=a[2]+u*bz+v*dz,j=row+x;if(z<=zbuf[j])continue;zbuf[j]=z;if(occluder)continue;const k=j*4;pixels[k]=red;pixels[k+1]=green;pixels[k+2]=blue;pixels[k+3]=255;}
+    }
+   }
   }
  }
  let citizenSurface=null,citizenBrush=null;const citizenRasterPool=new Map();
 
- function citizenOccluderFaces(p,bodies,camera){
+ function citizenOccluderFaces(p,bodies,camera,cache=null,projected=null){
   const out=[],depth=camera.viewDepth||camera.depth;
   if(!depth)return out;
   for(const b of bodies||[]){
    if(!Number.isFinite(b.height)||b.height<.55||Math.hypot(p.x-b.x,p.y-b.y)>Math.hypot(b.length,b.width)/2+13)continue;
-   const c=Math.cos(b.a),s=Math.sin(b.a),vehicle=b.occluderKind==="vehicle",base=b.towZ||0;
+   // Cache belongs only to the current camera pass and its immutable body snapshots.
+   const saved=cache&&projected?cache.get(b):null;
+   if(saved){out.push(...saved.raw);projected.push(...saved.projected);continue;}
+   const raw=[],c=Math.cos(b.a),s=Math.sin(b.a),vehicle=b.occluderKind==="vehicle",base=b.towZ||0;
    // Conservative inner solids for vehicles, exact rectangular wall volumes for buildings.
    const L=b.length*(vehicle?.88:1),W=b.width*(vehicle?.90:1),H=b.height*(vehicle?.56:1);
    const box=(length,width,lo,hi)=>{
     const pt=(u,v,z)=>[b.x+c*u-s*v,b.y+s*u+c*v,z],l=length/2,w=width/2;
     const a=[pt(-l,-w,lo),pt(l,-w,lo),pt(l,w,lo),pt(-l,w,lo)],t=[pt(-l,-w,hi),pt(l,-w,hi),pt(l,w,hi),pt(-l,w,hi)];
-    for(let i=0;i<4;i++){const j=(i+1)%4;out.push({points:[a[i],a[j],t[j],t[i]],color:"#000000",occluder:true});}
-    out.push({points:t,color:"#000000",occluder:true});
+    for(let i=0;i<4;i++){const j=(i+1)%4;raw.push({points:[a[i],a[j],t[j],t[i]],color:"#000000",occluder:true});}
+    raw.push({points:t,color:"#000000",occluder:true});
    };
    box(L,W,base,base+H);
    if(vehicle&&b.height>1.05&&b.length<6.2)box(L*.52,W*.91,base+H,base+b.height*.94);
+   out.push(...raw);
+   if(cache&&projected){const entry={raw,projected:citizenProjectedFaces(raw,camera)};cache.set(b,entry);projected.push(...entry.projected);}
   }return out;
  }
 
- function paintCitizen3D(ctx,p,t,camera,shade,ambient,fallback,bodies=null){
+ function paintCitizen3D(ctx,p,t,camera,shade,ambient,fallback,bodies=null,occluderCache=null){
   const depth=camera.viewDepth||camera.depth,scale=camera.scaleAt(p.x,p.y),raw=[];
   if(!Number.isFinite(scale)||scale<=0||typeof depth!=="function")return;
   citizenMesh(p,t,scale,depth,(points,color)=>raw.push({points,color}),shade,ambient,fallback);
-  paintDepthFaces(ctx,raw,camera,scale<9?112:320,bodies?citizenOccluderFaces(p,bodies,camera):[]);
+  const projectedOccluders=bodies&&occluderCache?[]:null;
+  const occluders=bodies?citizenOccluderFaces(p,bodies,camera,occluderCache,projectedOccluders):[];
+  paintDepthFaces(ctx,raw,camera,scale<9?112:320,occluders,projectedOccluders);
  }
  // Project and depth-test the complete combined geometry, not separate
  // transparent images of the truck and the wreck.
- function paintDepthFaces(ctx,raw,camera,limit=512,occluders=[]){
+ function paintDepthFaces(ctx,raw,camera,limit=512,occluders=[],projectedOccluders=null){
   const faces=citizenProjectedFaces(raw,camera);if(!faces.length)return;
   const width=camera.width||ctx.canvas.width,height=camera.height||ctx.canvas.height;
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
@@ -2776,7 +2840,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     if(typeof citizenBrush?.createImageData==="function"){
      const ratio=Math.min(1.5,limit/Math.max(w,h)),rw=Math.min(limit,Math.max(2,Math.ceil(w*ratio))),rh=Math.min(limit,Math.max(2,Math.ceil(h*ratio))),key=rw+":"+rh;
      let b=citizenRasterPool.get(key);if(!b){if(citizenRasterPool.size>=12)citizenRasterPool.delete(citizenRasterPool.keys().next().value);b={image:citizenBrush.createImageData(rw,rh),depth:new Float32Array(rw*rh)};citizenRasterPool.set(key,b);}
-     citizenRaster(occluders.length?[...citizenProjectedFaces(occluders,camera),...faces]:faces,{x,y,w,h},rw,rh,b.image.data,b.depth);citizenBrush.putImageData(b.image,0,0);ctx.drawImage(citizenSurface,0,0,rw,rh,x,y,w,h);return;
+     citizenRaster(occluders.length?[...(projectedOccluders??citizenProjectedFaces(occluders,camera)),...faces]:faces,{x,y,w,h},rw,rh,b.image.data,b.depth);citizenBrush.putImageData(b.image,0,0);ctx.drawImage(citizenSurface,0,0,rw,rh,x,y,w,h);return;
     }
    }catch{/* Same closed mesh remains available as clipped polygons. */}
   }
@@ -2913,7 +2977,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const glass=$(id),box=glass.getBoundingClientRect(),ratio=Math.min(1.5,devicePixelRatio||1),width=Math.round(box.width*ratio),height=Math.round(box.height*ratio);
    if(width<2||height<2)continue;
    if(glass.width!==width)glass.width=width;if(glass.height!==height)glass.height=height;
-   const c=glass.getContext("2d"),view=E.sideMirror(pose,side,selected.width,width,height),horizon=height*.31;
+   const c=glass.getContext("2d"),view=E.sideMirror(pose,side,selected.width,width,height),horizon=height*.31,occluderCache=new WeakMap();
    c.fillStyle=sunlight.night?"#1c2b36":"#b3c8cf";c.fillRect(0,0,width,height);
    const land=E.landAt(view.origin.x,view.origin.y);c.fillStyle=shade(palettes[land]||palettes.town,ambient);c.fillRect(0,horizon,width,height-horizon);
    if(side<0){
@@ -2967,7 +3031,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    for(const p of beachLife.swimmers)queue(p.x,p.y,()=>{const q=view.project(p.x,p.y,.16);if(q){c.fillStyle="#bf9374";c.beginPath();c.arc(...q,Math.max(.7,view.scaleAt(p.x,p.y)*.14),0,Math.PI*2);c.fill();}},2);
    for(const p of beachLife.people.filter(p=>p.sunbathing))queue(p.x,p.y,()=>{const a=E.orientedPoint(p.x,p.y,p.a,-.9,0),b=E.orientedPoint(p.x,p.y,p.a,.9,0);strip(a,b,.85,p.color);strip(a,b,.27,"#c99b77");},2);
    // Actual terrain and plants, with the same cached tile population as the main scene.
-   for(const tile of landscape){const {x,y,land:kind,trees,shrubs,free}=tile,color=kind==="field"?E.cropAt(x+12,y+12).color:palettes[kind];
+   for(const tile of landscape){const {x,y,land:kind,trees,shrubs,free,crop}=tile,color=crop?crop.color:palettes[kind];
     if(side>0&&kind!==land&&color)polygon([[x,y],[x+25,y],[x+25,y+25],[x,y+25]],shade(color,ambient));
     for(const [px,py,r] of (kind==="forest"?trees.slice(0,5):kind==="town"&&free&&(Math.floor(x/25)*17+Math.floor(y/25)*11)%5===0?[[x+10,y+10,3.7]]:kind==="meadow"&&free&&(Math.floor(x/25)+Math.floor(y/25))%4===0?[[x+7,y+8,3]]:[]))queue(px,py,()=>tree(px,py,r,kind==="forest"),r);
    }
@@ -3081,7 +3145,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    for(const b of E.livingAnimalsNear(view.origin.x,view.origin.y,reach,g.worldT))if(view.sees(b,3,2)&&view.scaleAt(b.x,b.y)*Math.max(...E.animalDimensions(b.species))>.75)queue(b.x,b.y,()=>animalMesh(b,g.worldT,view.scaleAt(b.x,b.y),(x,y)=>view.depth(x,y),polygon,shade,ambient),3);
    for(const b of estate.benches)queue(b.x,b.y,()=>estateBenchMesh(b,polygon,shade,ambient),3);
-   for(const raw of people){if(E.casualtyUnavailable(g,raw.id)||!view.sees(raw,7,7))continue;const grounded=E.pedestrianGroundPose(E.pedestrianVisualPose(g,raw,visualT),mirrorCitizenBodies);if(!grounded)continue;const p=visualCitizen(grounded,visualT);queue(p.x,p.y,()=>paintCitizen3D(c,p,visualT,view,shade,ambient,p.color,mirrorCitizenBodies),p.role==="mother"?3:2.5);}
+   for(const raw of people){if(E.casualtyUnavailable(g,raw.id)||!view.sees(raw,7,7))continue;const grounded=E.pedestrianGroundPose(E.pedestrianVisualPose(g,raw,visualT),mirrorCitizenBodies);if(!grounded)continue;const p=visualCitizen(grounded,visualT);queue(p.x,p.y,()=>paintCitizen3D(c,p,visualT,view,shade,ambient,p.color,mirrorCitizenBodies,occluderCache),p.role==="mother"?3:2.5);}
    for(const v of E.fallenRiders(g)){const p={...v,a:v.fallA??v.a??g.a,falling:true,walking:false,v:0,role:"adult"};queue(p.x,p.y,()=>paintCitizen3D(c,p,g.worldT,view,shade,ambient,"#75818a"),3);}
    for(const st of E.stations)if(Math.hypot(st.x-pose.x,st.y-pose.y)<reach+25)queue(st.x,st.y,()=>paintCPN(st,polygon,shade,ambient,sunlight.night,view.origin,Math.hypot(g.x-st.x,g.y-st.y)<13),25);
    const adBoards=DriveAds.near(pose.x,pose.y,reach);DriveAds.poll(adBoards);for(const b of adBoards)queue(b.x,b.y,()=>DriveAds.draw(b,c,view.project,polygon,view.depth,view.origin,view.scaleAt(b.x,b.y),ambient,sunlight.night||sunlight.level<.62),12);
@@ -3132,16 +3196,25 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const viewDepth=(px,py,z=0)=>((px-eye.x)*f+(py-eye.y)*s)*cos-(z-eye.z)*sin;
   function groundPolygon(points){
    if(points.length<3)return [];
-   // Stream the same near-plane clipping in original vertex order. Project
-   // each accepted vertex immediately instead of allocating two intermediate
-   // arrays for every road, facade, tree and other world polygon.
-   const first=local(points[0][0],points[0][1],points[0][2]||0),out=[];
-   let p=first;
-   for(let i=0;i<points.length;i++){
-    const next=points[i+1],q=i+1===points.length?first:local(next[0],next[1],next[2]||0),av=p.depth-near,bv=q.depth-near;
-    if(av>=0)out.push(projectLocal(p));
-    if((av>=0)!==(bv>=0)){const t=av/(av-bv);out.push(projectLocal({right:p.right+(q.right-p.right)*t,up:p.up+(q.up-p.up)*t,depth:near}));}
-    p=q;
+   // Keep local vertices as scalars: every facade panel, road ribbon and
+   // shadow uses this path. Preserve the exact near-plane intersection and
+   // original winding without creating an object for each world vertex.
+   const a=points[0],ax=a[0]-eye.x,ay=a[1]-eye.y,af=ax*f+ay*s,az=(a[2]||0)-eye.z;
+   const ar=-ax*s+ay*f,au=af*sin+az*cos,ad=af*cos-az*sin;
+   let pr=ar,pu=au,pd=ad;const out=[];
+   for(let i=1;i<=points.length;i++){
+    let qr=ar,qu=au,qd=ad;
+    if(i<points.length){
+     const q=points[i],dx=q[0]-eye.x,dy=q[1]-eye.y,forward=dx*f+dy*s,vertical=(q[2]||0)-eye.z;
+     qr=-dx*s+dy*f;qu=forward*sin+vertical*cos;qd=forward*cos-vertical*sin;
+    }
+    const av=pd-near,bv=qd-near;
+    if(av>=0)out.push([w*.5+focal*pr/Math.max(near,pd),h*.5-focal*pu/Math.max(near,pd)]);
+    if((av>=0)!==(bv>=0)){
+     const t=av/(av-bv),right=pr+(qr-pr)*t,up=pu+(qu-pu)*t;
+     out.push([w*.5+focal*right/near,h*.5-focal*up/near]);
+    }
+    pr=qr;pu=qu;pd=qd;
    }
    return out;
   }
@@ -3540,7 +3613,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const bx=Math.floor((camera.x-ex-30)/25)*25,by=Math.floor((camera.y-ey-30)/25)*25,tiles=[],ground=new Map();
   for(let x=bx;x<camera.x+ex+30;x+=25)for(let y=by;y<camera.y+ey+30;y+=25){
    if(!visible(x+12,y+12,22))continue;
-   const tile=terrainTile(x,y),{land,free}=tile,color=land==="field"?E.cropAt(x+12,y+12).color:palettes[land];if(land!==base||land==="field"){if(!ground.has(color))ground.set(color,[]);ground.get(color).push([x,y]);}
+   const tile=terrainTile(x,y),{land,free,crop}=tile,color=crop?crop.color:palettes[land];if(land!==base||land==="field"){if(!ground.has(color))ground.set(color,[]);ground.get(color).push([x,y]);}
    if(free||tile.trees.length)tiles.push({x,y,tile});
   }
   for(const [color,items] of ground){ctx.fillStyle=color;if(oblique){ctx.beginPath();for(const [x,y] of items)appendPolygon(camera.groundPolygon([[x,y],[x+25.25,y],[x+25.25,y+25.25],[x,y+25.25]]));ctx.fill();}else for(const [x,y] of items){const p=P(x,y);ctx.fillRect(p[0],p[1],25.25*z,25.25*z);}}
@@ -3553,7 +3626,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const {land,shrubs,trees}=tile;
    const farDetail=oblique&&Math.hypot(x+12-camera.x,y+12-camera.y)>sight*(quality===0?.48:.78);
    if(oblique&&!farDetail&&quality>0&&["meadow","forest","village","field"].includes(land)&&Math.hypot(x+12-pose.x,y+12-pose.y)<75){
-    const crop=land==="field"?E.cropAt(x+12,y+12):null;
+    const crop=tile.crop;
     ctx.beginPath();let count=0;
     for(const tuft of terrainTufts(x,y,tile)){
      const px=tuft.x,py=tuft.y,q=P(px,py),height=crop?Math.min(1.2,crop.height||.28):tuft.height;
@@ -3575,7 +3648,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      if(oblique){add(x+dx,y+dy,()=>tree(x+dx,y+dy,r,land==="forest"));continue;}const p=P(x+dx,y+dy);ctx.fillStyle="#527a50";ctx.beginPath();ctx.arc(p[0]+z*.45,p[1]+z*.55,r*z,0,Math.PI*2);ctx.fill();ctx.fillStyle=land==="forest"?"#416c48":"#638d5d";ctx.beginPath();ctx.arc(p[0],p[1],r*z*.84,0,Math.PI*2);ctx.fill();
     }
    }else if(land==="water"&&E.coastAt(x+12,y+12)==="water"&&!farDetail){/* Curved waves are rendered in the shared shoreline pass above. */}
-   else if(land==="field"&&!farDetail){const crop=E.cropAt(x+12,y+12);for(const o of [3,8,13,18,23]){if(crop.vertical)line(x+o,y,x+o,y+25,crop.row,crop.id==="ploughed"?.65:.38);else line(x,y+o,x+25,y+o,crop.row,crop.id==="ploughed"?.65:.38);}if(crop.id==="maize"&&oblique)for(const o of [5,15]){const px=x+o,py=y+12;if(visible(px,py,3))add(px,py,()=>{const b=P(px,py),t=P(px,py,crop.height);ctx.strokeStyle=crop.row;ctx.lineWidth=Math.max(.7,camera.scaleAt(px,py)*.13);ctx.beginPath();ctx.moveTo(...b);ctx.lineTo(...t);ctx.stroke();});}}
+   else if(land==="field"&&!farDetail){const crop=tile.crop;for(const o of [3,8,13,18,23]){if(crop.vertical)line(x+o,y,x+o,y+25,crop.row,crop.id==="ploughed"?.65:.38);else line(x,y+o,x+25,y+o,crop.row,crop.id==="ploughed"?.65:.38);}if(crop.id==="maize"&&oblique)for(const o of [5,15]){const px=x+o,py=y+12;if(visible(px,py,3))add(px,py,()=>{const b=P(px,py),t=P(px,py,crop.height);ctx.strokeStyle=crop.row;ctx.lineWidth=Math.max(.7,camera.scaleAt(px,py)*.13);ctx.beginPath();ctx.moveTo(...b);ctx.lineTo(...t);ctx.stroke();});}}
   }
   for(const path of E.footpathsNear(camera.x,camera.y,sight+20)){
    if(path.kind==="property")continue;
@@ -4301,11 +4374,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(oblique)queueObject(anchor.x,anchor.y,paint);else paint();
   }
   for(const n of E.tramsNear(actorView,sight+20))if(visibleVehicle(n)){const paint=()=>car(n.x,n.y,n.a,n.color,false,n);if(oblique)queueObject(n.x,n.y,paint);else paint();}
-  const paintedCitizens=new Set(),citizenBodies=E.pedestrianSceneBodies(g,pose.x,pose.y,Math.max(sight+Math.hypot(camera.x-pose.x,camera.y-pose.y)+22,110),visualTraffic,pose);
+  const paintedCitizens=new Set(),occluderCache=new WeakMap(),citizenBodies=E.pedestrianSceneBodies(g,pose.x,pose.y,Math.max(sight+Math.hypot(camera.x-pose.x,camera.y-pose.y)+22,110),visualTraffic,pose);
   function pedestrian(p,color){
    if(E.casualtyUnavailable(g,p.id)||!visiblePedestrian(p,3.25)||p.id!=null&&paintedCitizens.has(p.id))return;p=E.pedestrianGroundPose(E.pedestrianVisualPose(g,p,visualT),citizenBodies);if(!p)return;p=visualCitizen(p,visualT);
    if(!visiblePedestrian(p)||p.id!=null&&paintedCitizens.has(p.id))return;if(p.id!=null)paintedCitizens.add(p.id);
-   if(oblique){queueObject(p.x,p.y,()=>paintCitizen3D(ctx,p,visualT,camera,shade,ambient,color,citizenBodies));return;}
+   if(oblique){queueObject(p.x,p.y,()=>paintCitizen3D(ctx,p,visualT,camera,shade,ambient,color,citizenBodies,occluderCache));return;}
    const m=citizenProfile(p,color),q=P(p.x,p.y);ctx.fillStyle=shade(m.cloth,ambient);ctx.beginPath();ctx.ellipse(q[0],q[1],Math.max(.65,z*m.height*.15),Math.max(.65,z*m.height*.11),citizenHeading(p,visualT),0,Math.PI*2);ctx.fill();
   }
   for(const p of E.cyclePathRidersNear(actorView,sight+15)){if(!visibleVehicle(p))continue;const paint=()=>car(p.x,p.y,p.a,"#74a9bc",false,p);if(oblique)queueObject(p.x,p.y,paint);else paint();}

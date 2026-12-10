@@ -98,20 +98,56 @@ try {
  assert.equal(html.split(' const worldGpuEnabled=false;').length,2,'production world GPU must be locked off');
  let profiled=patch(html,' function solid(x,y,ww,hh,height,color,bottom=0){',' function solid(x,y,ww,hh,height,color,bottom=0){if(window.__qaGpuPerf?.active)window.__qaGpuPerf.solids++;');
  profiled=patch(profiled,'canvas.dataset.worldGpu="solid";return;','canvas.dataset.worldGpu="solid";if(window.__qaGpuPerf?.active)window.__qaGpuPerf.gpu++;return;');
- profiled=patch(profiled,'if(!overviewOpen&&elapsed>0){','if(!overviewOpen&&elapsed>0&&!window.__qaGpuPerf?.active){');
- profiled=patch(profiled,'if(quality>0){quality=0;slowFrames=fastFrames=0;resize();}','if(quality>0&&!window.__qaGpuPerf?.active){quality=0;slowFrames=fastFrames=0;resize();}');
+ profiled=patch(profiled,'if(!overviewOpen&&elapsed>0){','if(!overviewOpen&&elapsed>0&&(!window.__qaGpuPerf?.active||window.__qaAdaptive)){');
+ profiled=patch(profiled,'if(quality>0){quality=0;slowFrames=fastFrames=0;resize();}','if(quality>0&&(!window.__qaGpuPerf?.active||window.__qaAdaptive)){quality=0;slowFrames=fastFrames=0;resize();}');
  profiled=patch(profiled,'  const spent=Math.max(0,nowMs()-frameStart);','  if(window.__qaGpuPerf?.active){const p=window.__qaGpuPerf;p.frames.push({t,work:Math.max(0,nowMs()-frameStart),dist:g.dist,sim:g.t,quality,render:canvas.dataset.render,accident:!!g.accident,done:g.done});}\n  const spent=Math.max(0,nowMs()-frameStart);');
- profiled=patch(profiled,' function save(){',' window.__qaGpuStart=()=>{quality=1;resize();window.__qaGpuPerf={active:true,frames:[],solids:0,gpu:0,startDist:g.dist,startSim:g.t};};\n function save(){');
+ profiled=patch(profiled,' function save(){',' window.__qaGpuStart=()=>{if(!window.__qaAdaptive){quality=1;resize();}window.__qaGpuPerf={active:true,frames:[],solids:0,gpu:0,startDist:g.dist,startSim:g.t};};\n function save(){');
+ // Record work separately from the rAF gap: the headless compositor may
+ // introduce wait time. Instrument only the intercepted QA fixture.
+ profiled=patch(profiled,'  drawMirrors(pose,visualTraffic,visualT,citizenBodies);','  const qaMirrorStart=nowMs();drawMirrors(pose,visualTraffic,visualT,citizenBodies);if(window.__qaGpuPerf?.active)window.__qaGpuPerf.mirrorWork+=nowMs()-qaMirrorStart;');
+ profiled=patch(profiled,' function citizenProfile(p,fallback){',' function citizenProfile(p,fallback){if(window.__qaGpuPerf?.active){window.__qaGpuPerf.citizenCalls++;if(window.__qaGpuPerf.uncached)return buildCitizenProfile(p,fallback);}');
+ profiled=patch(profiled,' function buildCitizenProfile(p,fallback){',' function buildCitizenProfile(p,fallback){if(window.__qaGpuPerf?.active)window.__qaGpuPerf.citizenBuilds++;');
+ profiled=patch(profiled,'window.__qaGpuPerf={active:true,frames:[],solids:0,gpu:0,startDist:g.dist,startSim:g.t};','window.__qaGpuPerf={active:true,frames:[],solids:0,gpu:0,mirrorWork:0,citizenCalls:0,citizenBuilds:0,uncached:window.__qaUncached===true,startDist:g.dist,startSim:g.t};');
+ // Separate coarse stages in the intercepted QA fixture only; this does not change production code or force timing thresholds.
+ profiled=patch(profiled," function draw(elapsed=1/60){"," function draw(elapsed=1/60){const qa=window.__qaGpuPerf?.active?window.__qaGpuPerf:null,qaDrawStart=nowMs();let qaStageStart=qaDrawStart;if(qa)qa.preDrawWork+=qaDrawStart-qa.frameStart;");
+ profiled=patch(profiled,"  // Deterministic landscape: real-size water, woodland, fields, and settlements.","  if(qa){const n=nowMs();qa.setupWork+=n-qaStageStart;qaStageStart=n;}\n  // Deterministic landscape: real-size water, woodland, fields, and settlements.");
+ profiled=patch(profiled,"  for(const path of E.footpathsNear(camera.x,camera.y,sight+20)){","  if(qa){const n=nowMs();qa.terrainWork+=n-qaStageStart;qaStageStart=n;}\n  for(const path of E.footpathsNear(camera.x,camera.y,sight+20)){");
+ profiled=patch(profiled,"  if(oblique){add(pose.x,pose.y,()=>{const body=g.suspension","  if(qa){const n=nowMs();qa.worldWork+=n-qaStageStart;qaStageStart=n;qa.objects+=objects.length;}\n  if(oblique){add(pose.x,pose.y,()=>{const body=g.suspension");
+ profiled=patch(profiled,"  if(Number.isFinite(camera.horizon)&&typeof ctx.createLinearGradient===","  if(qa){const n=nowMs();qa.objectWork+=n-qaStageStart;qaStageStart=n;}\n  if(Number.isFinite(camera.horizon)&&typeof ctx.createLinearGradient===");
+ profiled=patch(profiled,"  // Subtle overcast/mist overlay and one batched rain path.","  if(qa){const n=nowMs();qa.hazeMirrorWork+=n-qaStageStart;qaStageStart=n;}\n  // Subtle overcast/mist overlay and one batched rain path.");
+ profiled=patch(profiled," }\n const keymap={ArrowUp:","  if(qa){const n=nowMs();qa.weatherWork+=n-qaStageStart;qa.drawWork+=n-qaDrawStart;}\n }\n const keymap={ArrowUp:");
+ profiled=patch(profiled,"  const frameStart=nowMs();","  const frameStart=nowMs();if(window.__qaGpuPerf?.active)window.__qaGpuPerf.frameStart=frameStart;");
+ profiled=patch(profiled,"displayCtx.setTransform(1,0,0,1,0,0);displayCtx.drawImage(frameCanvas,0,0,canvas.width,canvas.height);","const qaPresentStart=nowMs();displayCtx.setTransform(1,0,0,1,0,0);displayCtx.drawImage(frameCanvas,0,0,canvas.width,canvas.height);if(window.__qaGpuPerf?.active)window.__qaGpuPerf.presentWork+=nowMs()-qaPresentStart;");
+ profiled=patch(profiled,"  try{drawMiniMap(t);}catch(error){","  const qaMiniStart=nowMs();try{drawMiniMap(t);}catch(error){");
+ profiled=patch(profiled,"  const spent=Math.max(0,nowMs()-frameStart);","  if(window.__qaGpuPerf?.active)window.__qaGpuPerf.miniWork+=nowMs()-qaMiniStart;\n  const spent=Math.max(0,nowMs()-frameStart);");
+ profiled=patch(profiled,'mirrorWork:0,citizenCalls:0',"mirrorWork:0,preDrawWork:0,setupWork:0,terrainWork:0,worldWork:0,objectWork:0,hazeMirrorWork:0,weatherWork:0,drawWork:0,presentWork:0,miniWork:0,objects:0,citizenCalls:0");
+ // Separate authored vehicle draw cost (including GPU/compositor submission)
+ // from generic vehicle and pedestrian work. Timings are inclusive and must
+ // not be added together; no hooks are installed in production.
+ profiled=patch(profiled,' window.__qaGpuStart=()=>{',' '+`const qaRecord=(name,begin)=>{const p=window.__qaGpuPerf;if(!p?.active)return;const v=p.detail[name]||(p.detail[name]={calls:0,work:0});v.calls++;v.work+=nowMs()-begin;};
+ const qaVehicleOriginal=renderVehicleMesh;
+ renderVehicleMesh=function(...args){const begin=nowMs();try{return qaVehicleOriginal.apply(this,args);}finally{qaRecord(args[0]?.mirror?"vehicleMirror":"vehicleMain",begin);}};
+ const qaPersonOriginal=paintCitizen3D;
+ paintCitizen3D=function(...args){const begin=nowMs();try{return qaPersonOriginal.apply(this,args);}finally{qaRecord("pedestrianMain",begin);}};
+ let qaAuthoredInstalled=false;
+ window.__qaGpuStart=()=>{const R=globalThis.DrivingAuthoredRenderer;
+ if(R&&!qaAuthoredInstalled){qaAuthoredInstalled=true;const original=R.draw;R.draw=function(...args){
+  const env=args[0],site=env.preview?"garage":env.mirror?"mirror":"main",before=R.status.draws[site],software=R.status.softwareDraws[site],begin=nowMs();let result;
+  try{result=original.apply(this,args);return result;}
+  finally{qaRecord("authored:"+site+":"+(R.status.softwareDraws[site]>software?"software":R.status.draws[site]>before?"gpu":result?"culled":"fallback"),begin);}
+ };}`);
+ profiled=patch(profiled,'frames:[],solids:0,gpu:0,mirrorWork:0','frames:[],detail:{},solids:0,gpu:0,mirrorWork:0');
  const stats=frames=>{
   const gaps=frames.slice(1).map((f,i)=>f.t-frames[i].t),quant=(a,p)=>[...a].sort((x,y)=>x-y)[Math.min(a.length-1,Math.ceil(a.length*p)-1)];
   return {fps:+(1000*gaps.length/gaps.reduce((a,b)=>a+b,0)).toFixed(2),p95FrameMs:+quant(gaps,.95).toFixed(2),p95WorkMs:+quant(frames.map(f=>f.work),.95).toFixed(2)};
  };
  for(const [width,height] of [[390,700],[1280,720]]){
   const pair=[];
-  for(const enabled of [false,true]){
+  for(const variant of ['cpu','uncached','gpu','adaptive']){
+   const enabled=variant==='gpu';
    const context=await browser.newContext({viewport:{width,height},hasTouch:width<500,isMobile:width<500}),p=await context.newPage(),errors=[];
    p.on('pageerror',e=>errors.push(e.message));
-   await p.addInitScript(()=>{const fixed=Date.parse('2026-12-08T11:00:00Z');Date.now=()=>fixed;});
+   await p.addInitScript(variant=>{const fixed=Date.parse('2026-12-08T11:00:00Z');Date.now=()=>fixed;window.__qaUncached=variant==='uncached';window.__qaAdaptive=variant==='adaptive';},variant);
    // Only the intercepted local QA fixture can enable the prototype. The
    // CPU fixture deliberately receives the same query string to catch any
    // accidental restoration of a public URL opt-in.
@@ -128,23 +164,30 @@ try {
     else await p.keyboard.down('ArrowUp');
     let sample;
     try{
-     await p.waitForFunction(()=>{const q=window.__qaGpuPerf;return q.frames.length>=25&&q.frames.at(-1).sim-q.startSim>=1;},null,{timeout:25000,polling:100});
+     await p.waitForFunction(()=>{const q=window.__qaGpuPerf,adaptive=window.__qaAdaptive;return q.frames.length>=(adaptive?60:25)&&q.frames.at(-1).sim-q.startSim>=(adaptive?2:1);},null,{timeout:variant==='adaptive'?60000:25000,polling:100});
      sample=await p.evaluate(()=>{const q=window.__qaGpuPerf;q.active=false;return q;});
     }finally{
      if(cdp)await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});else await p.keyboard.up('ArrowUp');
     }
-    const end=sample.frames.at(-1),report={width,height,enabled,frames:sample.frames.length,simSeconds:+(end.sim-sample.startSim).toFixed(3),distanceM:+(end.dist-sample.startDist).toFixed(3),solidCalls:sample.solids,gpuDraws:sample.gpu,...stats(sample.frames)};
+    const end=sample.frames.at(-1),report={width,height,enabled,variant,citizenCalls:sample.citizenCalls,citizenBuilds:sample.citizenBuilds,mirrorWorkPerFrame:+(sample.mirrorWork/sample.frames.length).toFixed(2),stageMsPerFrame:Object.fromEntries(["preDrawWork","setupWork","terrainWork","worldWork","objectWork","hazeMirrorWork","weatherWork","drawWork","presentWork","miniWork"].map(k=>[k,+(sample[k]/sample.frames.length).toFixed(2)])),objectsPerFrame:+(sample.objects/sample.frames.length).toFixed(1),renderDetail:Object.fromEntries(Object.entries(sample.detail).map(([k,v])=>[k,{calls:v.calls,msPerFrame:+(v.work/sample.frames.length).toFixed(2),msPerCall:+(v.work/v.calls).toFixed(3)}])),frames:sample.frames.length,qualityCounts:sample.frames.reduce((a,f)=>(a[f.quality]=(a[f.quality]||0)+1,a),{}),simToWallRatio:+((end.sim-sample.frames[0].sim)/Math.max(.001,(end.t-sample.frames[0].t)/1000)).toFixed(3),simSeconds:+(end.sim-sample.startSim).toFixed(3),distanceM:+(end.dist-sample.startDist).toFixed(3),solidCalls:sample.solids,gpuDraws:sample.gpu,...stats(sample.frames)};
     console.log('GPU GAMEPLAY PROFILE '+JSON.stringify(report));
-    assert.ok(sample.frames.every(f=>f.quality===1&&f.render==='ok'&&!f.accident&&!f.done),'native gameplay maintained at matched quality '+JSON.stringify(report));
+    assert.ok(sample.frames.every(f=>(variant==='adaptive'?Number.isInteger(f.quality)&&f.quality>=0&&f.quality<=(width<500?1:2):f.quality===1)&&f.render==='ok'&&!f.accident&&!f.done),'native gameplay maintained without render errors '+JSON.stringify(report));
     assert.ok(report.distanceM>0&&Number.isFinite(report.fps)&&report.fps>0,'actual driving and frame timings '+JSON.stringify(report));
     assert.equal(errors.length,0,errors.join('; '));
+    assert.ok(Object.values(report.stageMsPerFrame).every(v=>Number.isFinite(v)&&v>=0)&&report.stageMsPerFrame.drawWork>0&&report.objectsPerFrame>0,'measured rendering stages '+JSON.stringify(report));
+    assert.ok(Object.values(report.renderDetail).every(v=>v.calls>0&&Number.isFinite(v.msPerCall)&&v.msPerCall>=0),'actual renderer breakdown');
+    assert.ok(report.renderDetail.vehicleMain?.calls>0&&Object.keys(report.renderDetail).some(k=>k.startsWith('authored:')),'real vehicle and authored-renderer paths measured');
     if(!enabled)assert.equal(report.gpuDraws,0,'production gate stays off even with worldGpu=1');
+    if(variant==='uncached')assert.equal(report.citizenCalls,report.citizenBuilds,'baseline bypasses appearance reuse');
+    else assert.ok(report.citizenBuilds<=report.citizenCalls,'cached profile build count');
     // Zero eligible GPU solids is not a valid GPU performance comparison.
     pair.push(report);
-    await p.screenshot({path:'/tmp/trenerki-driving-gpu-profile-'+width+'-'+(enabled?'gpu':'cpu')+'.png'});
+    await p.screenshot({path:'/tmp/trenerki-driving-gpu-profile-'+width+'-' +variant+'.png'});
    }finally{await context.close();}
   }
-  console.log('GPU GAMEPLAY A/B '+JSON.stringify({width,cpu:pair[0],gpu:pair[1],comparedGpu:pair[1].gpuDraws>0,softwareWebGL:true}));
+  console.log('GPU GAMEPLAY A/B '+JSON.stringify({width,cpu:pair[0],gpu:pair[2],comparedGpu:pair[2].gpuDraws>0,softwareWebGL:true}));
+  console.log('ADAPTIVE GAMEPLAY PROFILE '+JSON.stringify(pair[3]));
+  console.log('CITIZEN GAMEPLAY A/B '+JSON.stringify({width,cached:pair[0],uncached:pair[1],comparedCitizenCache:pair[0].citizenCalls>0&&pair[1].citizenCalls>0,softwareWebGL:true}));
  }
 
 }finally{await browser.close();}

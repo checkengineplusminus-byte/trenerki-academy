@@ -319,6 +319,19 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
  }catch(e){status.error="Software vehicle: "+String(e);return false;}
 }
 
+// GPU uniforms depend on a finite paint/palette combination, not on pose.
+const gpuPaletteCache=new Map(),GPU_PALETTE_LIMIT=256;let gpuGloss=null;
+function vehiclePalette(color,person){
+ const paint=/^#[0-9a-f]{6}$/i.test(color||"")?color:"";
+ const skinIndex=person%4,hairIndex=(person>>>4)%4,coatIndex=(person>>>8)%5,pantsIndex=(person>>>10)%4;
+ const key=paint+":"+skinIndex+":"+hairIndex+":"+coatIndex+":"+pantsIndex;
+ const existing=gpuPaletteCache.get(key);if(existing)return existing;
+ const skin=["#d2a181","#be8c6e","#e0b49a","#a97c60"][skinIndex],hair=["#47382c","#696059","#886543","#302f2a"][hairIndex],coat=["#777961","#806147","#4a5c75","#75464a","#a29886"][coatIndex];
+ const colors=Mesh.materials.flatMap(([key,hex])=>rgb(key==="paint"&&paint?paint:hex)).concat(...[skin,hair,coat,"#ded9d1",["#494235","#324c59","#575d43","#292a29"][pantsIndex],"#986359",["#a97c60","#94674e","#b18b71","#805c45"][skinIndex]].map(rgb));
+ if(gpuPaletteCache.size>=GPU_PALETTE_LIMIT)gpuPaletteCache.delete(gpuPaletteCache.keys().next().value);
+ gpuPaletteCache.set(key,colors);return colors;
+}
+function vehicleGloss(){return gpuGloss||(gpuGloss=Mesh.materials.map(v=>v[2]).concat([.12,.06,.08,.15,.20,.08,.08]));}
 function draw(env,x,y,a,m,L,W,H,color,player,actor){
  if(!m?.id||!Mesh.models[m.id]||!env.oblique||!env.ctx?.drawImage)return false;
  const spec=Mesh.models[m.id].spec,boundH=spec.trackOnly?H*spec.pantographHeight/spec.height:H;
@@ -333,9 +346,8 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   const bottom=canvas.height-height;
   gl.viewport(0,bottom,width,height);gl.scissor(0,bottom,width,height);gl.depthMask(true);gl.disable(gl.BLEND);gl.colorMask(true,true,true,true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
   const {model,parts}=get(m.id,!env.mirror&&(env.preview||(env.quality>0&&(close||extent>150)))?"high":!env.mirror&&(close||extent>95)?"low":"traffic"),S=model.spec;
-  const id=actor?.id??(player?"player":m.id),person=occupantHash(id),skin=["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4],hair=["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4],coat=["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5];
-  const colors=Mesh.materials.flatMap(([key,hex])=>rgb(key==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex)).concat(...[skin,hair,coat,"#ded9d1",["#494235","#324c59","#575d43","#292a29"][(person>>>10)%4],"#986359",["#a97c60","#94674e","#b18b71","#805c45"][person%4]].map(rgb));
-  gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],colors);gl.uniform1fv(uniform["uGloss[0]"],Mesh.materials.map(v=>v[2]).concat([.12,.06,.08,.15,.20,.08,.08]));
+  const id=actor?.id??(player?"player":m.id),person=occupantHash(id);
+  gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],vehiclePalette(color,person));gl.uniform1fv(uniform["uGloss[0]"],vehicleGloss());
   const eye=env.camera.eye||{},vx=(eye.x??(x-12*Math.cos(env.yaw||0)))-x,vy=(eye.y??(y-12*Math.sin(env.yaw||0)))-y,ca=Math.cos(a),sa=Math.sin(a);
   gl.uniform3fv(uniform.uView,[vx*ca+vy*sa,-vx*sa+vy*ca,eye.z||6]);
   gl.uniform3fv(uniform.uLight,[.7,-.5,.9]);gl.uniform1f(uniform.uAmbient,clamp(env.ambient??1,.1,1));

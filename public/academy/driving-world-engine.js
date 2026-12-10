@@ -222,12 +222,21 @@ function sideMirror(pose,side,vehicleWidth,w,h){
  const projectLocal=p=>[w/2-p.right*focal/p.depth,horizon+(eye-p.z)*focal/p.depth];
  // Clip to all five visible frustum planes BEFORE division by depth. A nearby
  // bumper, sign or road edge must not stretch into enormous screen polygons.
+ // The plane equations are fixed for this optical pose, not each polygon.
+ const planes=[p=>p.depth-near,p=>p.depth*tan-p.right,p=>p.depth*tan+p.right,p=>horizon*p.depth+(eye-p.z)*focal,p=>(h-horizon)*p.depth-(eye-p.z)*focal];
  function polygon(points){
   let out=points.map(p=>local(...p));
-  for(const distance of [p=>p.depth-near,p=>p.depth*tan-p.right,p=>p.depth*tan+p.right,p=>horizon*p.depth+(eye-p.z)*focal,p=>(h-horizon)*p.depth-(eye-p.z)*focal]){
-   const input=out;out=[];if(!input.length)break;
-   for(let i=0;i<input.length;i++){const a=input[i],b=input[(i+1)%input.length],da=distance(a),db=distance(b);
+  for(const distance of planes){
+   const input=out,n=input.length;if(!n)break;
+   // Most tiny road/vehicle faces are either wholly inside or wholly outside
+   // a plane. Avoid allocating a replacement vertex array for those cases.
+   const first=distance(input[0])>=0;let mixed=false;
+   for(let i=1;i<n;i++)if((distance(input[i])>=0)!==first){mixed=true;break;}
+   if(!mixed){if(!first)return [];continue;}
+   out=[];let da=distance(input[0]);
+   for(let i=0;i<n;i++){const a=input[i],b=input[(i+1)%n],db=distance(b);
     if(da>=0)out.push(a);if((da>=0)!==(db>=0)){const t=da/(da-db);out.push({right:a.right+(b.right-a.right)*t,depth:a.depth+(b.depth-a.depth)*t,z:a.z+(b.z-a.z)*t});}
+    da=db;
    }
   }
   return out.map(projectLocal);
@@ -5754,7 +5763,10 @@ function worldEngine(options={}){
    for(const n of serviceFleet(now,g)){
     if(recoveryControls(g,n.id)||g.traffic.some(a=>a.id===n.id)||g.serviceRepairs?.[n.id]>now)continue;
     const p=npcPoint(n);if(Math.hypot(p.x-g.x,p.y-g.y)>440)continue;
-    if(hitActor(g,p,npcHeading(n),actorLength(n),actorWidth(n)))continue;
+    // Newly streamed service vehicles must clear both physical player bodies,
+    // not just the legacy short-car exclusion around the player centre.
+    const heading=npcHeading(n),length=actorLength(n),width=actorWidth(n);
+    if(hitActor(g,p,heading,length,width)||playerContact(g,p,heading,length,width))continue;
     if(g.traffic.some(a=>npcContact({...p,a:npcHeading(n),length:actorLength(n),width:actorWidth(n)},{...npcPoint(a),a:npcHeading(a),length:actorLength(a),width:actorWidth(a)})))continue;
     g.traffic.push({...n,serviceClock:n.serviceType==="freight"?freightClock(g,n.fleet,now,nominalServiceTime(g,n.id,now)):nominalServiceTime(g,n.id,now),wait:0});
    }
