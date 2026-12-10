@@ -306,3 +306,47 @@ console.log('PASS seven fallback cabin visibility cases');
   }
   console.log('PASS pixel-exact shared citizen raster '+JSON.stringify({checkedPixels,checkedFaces}));
  }
+
+ // Exact per-camera occluder geometry and projection; no cache across changed poses.
+ {
+  const start=html.indexOf(' function citizenProjectedFaces('),end=html.indexOf(' function citizenRaster(',start);
+  const from=html.indexOf(' function citizenOccluderFaces('),to=html.indexOf(' function paintCitizen3D(',from);
+  assert.ok(start>=0&&end>start&&from>=0&&to>from);
+  const original=` function citizenOccluderFaces(p,bodies,camera){
+  const out=[],depth=camera.viewDepth||camera.depth;
+  if(!depth)return out;
+  for(const b of bodies||[]){
+   if(!Number.isFinite(b.height)||b.height<.55||Math.hypot(p.x-b.x,p.y-b.y)>Math.hypot(b.length,b.width)/2+13)continue;
+   const c=Math.cos(b.a),s=Math.sin(b.a),vehicle=b.occluderKind==="vehicle",base=b.towZ||0;
+   // Conservative inner solids for vehicles, exact rectangular wall volumes for buildings.
+   const L=b.length*(vehicle?.88:1),W=b.width*(vehicle?.90:1),H=b.height*(vehicle?.56:1);
+   const box=(length,width,lo,hi)=>{
+    const pt=(u,v,z)=>[b.x+c*u-s*v,b.y+s*u+c*v,z],l=length/2,w=width/2;
+    const a=[pt(-l,-w,lo),pt(l,-w,lo),pt(l,w,lo),pt(-l,w,lo)],t=[pt(-l,-w,hi),pt(l,-w,hi),pt(l,w,hi),pt(-l,w,hi)];
+    for(let i=0;i<4;i++){const j=(i+1)%4;out.push({points:[a[i],a[j],t[j],t[i]],color:"#000000",occluder:true});}
+    out.push({points:t,color:"#000000",occluder:true});
+   };
+   box(L,W,base,base+H);
+   if(vehicle&&b.height>1.05&&b.length<6.2)box(L*.52,W*.91,base+H,base+b.height*.94);
+  }return out;
+ }`;
+  const load=s=>new Function(html.slice(start,end)+s+';return {citizenOccluderFaces,citizenProjectedFaces};')();
+  const reference=load(original),current=load(html.slice(from,to));
+  const bodies=Array.from({length:36},(_,i)=>({x:.5+(i%9)*3.1,y:(Math.floor(i/9)-1.5)*4.8,a:i*.39,length:i%3?4.5:8.2,width:i%3?1.9:5,height:i%3?1.65:4.4,towZ:i%13===0?.7:0,occluderKind:i%3?'vehicle':'building'}));
+  const people=Array.from({length:40},(_,i)=>({x:2+(i%10)*1.6,y:(Math.floor(i/10)-1.5)*1.7}));
+  let count=0,oldCalls=0,newCalls=0;
+  for(const shift of [0,5,13]){
+   let dc=0,pc=0;
+   const c={near:.35,viewDepth:(x,y,z)=>{dc++;return x-shift;},project:(x,y,z)=>{pc++;return [390+y*280/(x-shift),250-z*280/(x-shift)];}};
+   const cache=new WeakMap();
+   for(const p of people){
+    dc=pc=0;const raw=reference.citizenOccluderFaces(p,bodies,c),expected=reference.citizenProjectedFaces(raw,c);oldCalls+=dc+pc;
+    dc=pc=0;const projected=[],actual=current.citizenOccluderFaces(p,bodies,c,cache,projected);newCalls+=dc+pc;
+    assert.deepEqual(actual,raw,'exact raw occluder geometry and face order');
+    assert.deepEqual(projected,expected,'exact projected depth and face order');count++;
+   }
+   bodies[0].x+=.4;bodies[0].a+=.2;
+  }
+  assert.equal(count,120);assert.ok(newCalls<oldCalls*.4,'camera pass eliminates repeated body projection');
+  console.log('PASS shared per-camera occluder projection '+JSON.stringify({count,oldCalls,newCalls}));
+ }
