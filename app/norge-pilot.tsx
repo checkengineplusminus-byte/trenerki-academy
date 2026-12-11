@@ -3,6 +3,7 @@ import FallPractice from '../src/norway/FallPractice';
 import StudyLibrary,{libraryLabel} from '../src/norway/StudyLibrary';
 import LessonWorkspace from '../src/norway/LessonWorkspace';
 import LessonPhotos from '../src/norway/LessonPhotos';
+import WorkplaceDecisions from '../src/norway/WorkplaceDecisions';
 import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Image,Linking,Platform,Pressable,ScrollView,Text,TextInput,useWindowDimensions,View} from 'react-native';
 import {useLocalSearchParams,useRouter} from 'expo-router';
@@ -156,6 +157,7 @@ export default function Pilot(){
    {state.status==='pending'&&<Text style={{fontWeight:'700'}}>{t.pending} {({pl:'Możesz już czytać dalsze lekcje i rozwiązywać testy w bazie wiedzy.',nb:'Du kan lese videre og ta øvingstester i kunnskapsbanken.',en:'You can read ahead and take practice tests in the knowledge base.'})[locale]}</Text>}
    {writing&&state.kind==='checkpoint'&&<><Block label={t.task} value={m.task}/>{/rysuj|schemat|tabel|skiss|tegn|tabell|diagram|draw|sketch|table\b/i.test(m.task||'')&&<Text>{recordCopy[locale].alt}</Text>}{input('answer',t.answer,course===sja?10000:6000)}</>}
    {writing&&state.caseForm&&<><Block label={state.caseForm.scenario.title} value={state.caseForm.scenario.description}/>{state.caseForm.fields.map((f:string,i:number)=>input('section-'+i,f,3000))}{Array.from({length:6},(_,i)=>input('risk-'+i,t.risk+' '+(i+1),3000))}<Text>{t.decision}</Text>{choices('decision',[{id:'hold',text:t.hold},{id:'start',text:t.go}])}</>}
+   {state.kind==='capstone'&&m.studyChecks?.length>0&&<WorkplaceDecisions key={[course,state.number,locale].join('/')} checks={m.studyChecks} locale={locale}/>}
    {writing&&state.kind==='capstone'&&<>{planKeys.map((k,i)=>input(k,t.plan[i],650))}{Array.from({length:rows},(_,i)=><View key={i} style={{gap:8}}><Text style={{fontWeight:'800'}}>{t.risk} {i+1}</Text>{riskKeys.map((k,j)=>input(i+'-'+k,t.row[j],650))}</View>)}
     {rows<12&&<Action label={t.add} fn={()=>persist(draftForm.current,rows+1)}/>}{rows>5&&<Action label={t.remove} fn={()=>persist(Object.fromEntries(Object.entries(draftForm.current).filter(([k])=>!k.startsWith((rows-1)+'-'))),rows-1)}/>}
     <Text>{t.decision}</Text>{choices('decision',[{id:'hold',text:t.hold},{id:'start',text:t.go}])}</>}

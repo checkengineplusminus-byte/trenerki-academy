@@ -20,7 +20,7 @@ try{
     user:actor,access_token:'synthetic-local-token',refresh_token:'synthetic-local-refresh',
     token_type:'bearer',expires_at:Math.floor(Date.now()/1000)+3600
    })),user);
-   let reads=0, gradedWrites=0;
+   let reads=0, gradedWrites=0,learning=false,lessonNumber=3;
    await context.route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url());
     if(url.origin===origin){
@@ -37,7 +37,18 @@ try{
     if(api==='ta-academy')return reply({is_admin:false});
     if(api==='ta_no_course_library')return reply({title:'Kurs próbny',stages,lessons});
     if(api==='ta-sja-pilot'){
-     if(request.postDataJSON().action==='state'){if(ready)reads++;return reply({ok:true,passedStage:8});}
+     const {action,payload}=request.postDataJSON();
+     if(learning){
+      if(action==='state')return reply({ok:true,passedStage:0,nextLesson:lessonNumber});
+      if(action==='checkpoint')return reply({ok:true,task:'Opisz wnioski z pierwszego działu.'});
+      if(action==='lesson')return reply({ok:true,lesson:{number:lessonNumber,title:'Lekcja z decyzją',body:'Cel ćwiczenia\nRozpoznaj położenie materiału.',exercise:'Opisz swoją obserwację.',homework:'Zapisz wynik ćwiczenia.',question:'Wybierz odpowiedź kontrolną.',options:['Sprawdzam zapis.','Zgaduję.'],studyChecks:lessons[3].checks}});
+      if(action==='submit_lesson'){
+       assert.equal(payload.lesson,3);assert.equal(payload.answer,0);
+       assert(payload.exercise.length>=30&&payload.homework.length>=30);
+       lessonNumber++;gradedWrites++;return reply({ok:true,status:'submitted',nextLesson:lessonNumber,selfCheckFeedback:'Zapisano obserwację.'});
+      }
+     }
+     if(action==='state'){if(ready)reads++;return reply({ok:true,passedStage:8});}
      gradedWrites++;return reply({},400);
     }
     if(api==='ta_no_study'){
@@ -96,6 +107,23 @@ try{
     await page.getByRole('heading',{name:'Temat ćwiczebny 5'}).waitFor();
     await page.getByRole('button',{name:'‹ Cofnij do bieżącego zadania',exact:true}).click();
     await page.getByRole('button',{name:'Rozpocznij podejście',exact:true}).waitFor();
+    learning=true;
+    await page.goto(origin+'/norge-pilot?lang=pl&kurs='+course);
+    await page.getByRole('heading',{name:'Lekcja z decyzją'}).waitFor();
+    await page.getByRole('button',{name:/^Dalej/}).click();
+    await page.getByText('Który zapis potwierdza wykonanie ćwiczenia?',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Plan na jutro.',exact:true}).click();
+    await page.getByText('Zastanów się nad konsekwencją tej decyzji.',{exact:false}).waitFor();
+    await page.getByRole('button',{name:'Zapis wykonanej czynności.',exact:true}).click();
+    await page.getByText('Trafna decyzja.',{exact:false}).waitFor();
+    await page.getByRole('button',{name:/^Dalej/}).click();
+    const writing=page.getByRole('textbox');
+    await writing.nth(0).fill('Zapisuję obserwacje dla pierwszego ćwiczenia.');
+    await writing.nth(1).fill('Osobno przygotowuję opis do zadania domowego.');
+    await page.getByRole('button',{name:'Sprawdzam zapis.',exact:true}).click();
+    await page.getByRole('button',{name:'Oddaj pracę',exact:true}).click();
+    await page.getByText('Opisz wnioski z pierwszego działu.',{exact:true}).waitFor();
+    assert.equal(gradedWrites,1);
    }
    await context.close();
   }
