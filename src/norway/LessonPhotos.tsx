@@ -3,9 +3,10 @@ import {ActivityIndicator, Image, Pressable, StyleSheet, Text, View} from 'react
 import {supabase} from '../supabase';
 import type {Locale} from './studyClient';
 import WorkplaceDecisions,{type WorkplaceCheck} from './WorkplaceDecisions';
+import WrittenReview,{type Observation} from './WrittenReview';
 
 type Props = {course:string; lesson:number; locale:Locale; fallback?:React.ReactNode; initialPhoto?:number; library?:boolean};
-type Photo = {n:number; title:string; alt:string; width:number; height:number; motion?:string; check?:WorkplaceCheck};
+type Photo = {n:number; title:string; alt:string; width:number; height:number; motion?:string; check?:WorkplaceCheck|Observation};
 const labels = {
  pl:{showMotion:'Przejdź do ćwiczenia z animacją',watch:'Otwórz animację',filmError:'Nie udało się wczytać animacji.',before:'Poprzednie zdjęcie',after:'Następne zdjęcie',retry:'Spróbuj ponownie',error:'Nie udało się wczytać zdjęcia.',loading:'Wczytywanie zdjęcia'},
  nb:{showMotion:'Gå til øvelsen med animasjon',watch:'Åpne animasjonen',filmError:'Animasjonen kunne ikke lastes.',before:'Forrige bilde',after:'Neste bilde',retry:'Prøv igjen',error:'Bildet kunne ikke lastes.',loading:'Laster bildet'},
@@ -60,11 +61,13 @@ function Gallery({course,lesson,locale,fallback,initialPhoto=1,library=false}:Pr
    }} style={{width:'100%',aspectRatio:current.width/current.height,justifyContent:'center'}}>
    {picture?.n===current.n?<Image accessibilityLabel={current.alt} accessible resizeMode="contain" source={{uri:picture.uri}} style={{width:'100%',height:'100%'}} onError={()=>setFailure(true)}/>:<ActivityIndicator accessibilityLabel={t.loading}/>}
   </View>
-  <Text selectable style={styles.alt}>{current.alt}</Text>
+  {current.alt.trim().replace(/\.$/,'')!==current.title.trim().replace(/\.$/,'')&&<Text selectable style={styles.alt}>{current.alt}</Text>}
   {photos.length>1&&<View style={styles.row}><Button label={t.before} disabled={!index} onPress={()=>move(-1)}/>
    <Pressable accessibilityRole="button" accessibilityLabel={({pl:'Wybierz zdjęcie',nb:'Velg bilde',en:'Choose a photo'})[locale]} accessibilityState={{expanded:picking}} onPress={()=>setPicking(!picking)} style={styles.button}><Text style={styles.buttonText}>{index+1} / {photos.length} ▾</Text></Pressable><Button label={t.after} disabled={index===photos.length-1} onPress={()=>move(1)}/></View>}
   {picking&&<View style={{gap:5}}>{photos.map((p,i)=><Pressable key={p.n} accessibilityRole="button" accessibilityState={{selected:i===index}} style={styles.button} onPress={()=>{setIndex(i);setPicking(false)}}><Text style={styles.buttonText}>{p.n}. {p.title}</Text></Pressable>)}</View>}
-  {current.check&&<WorkplaceDecisions key={current.n} checks={[current.check]} locale={locale}/>}
+  {current.check&&('answer' in current.check
+   ?<WrittenReview key={current.n} question={current.check} lang={locale}/>
+   :<WorkplaceDecisions key={current.n} checks={[current.check]} locale={locale}/>)}
  </View>;
 }
 export default function LessonPhotos(props:Props){

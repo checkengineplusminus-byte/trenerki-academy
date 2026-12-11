@@ -35,7 +35,13 @@ try{
     const api=url.pathname.split('/').at(-1);
     if(api==='user')return reply(user);
     if(api==='ta-academy')return reply({is_admin:false});
-    if(api==='ta_no_course_library')return reply({title:'Kurs próbny',stages,lessons});
+    if(api==='ta_no_course_library')return reply({title:'Kurs próbny',stages,lessons:lessons.map(l=>l.n===5?{...l,photoCount:1}:l)});
+    if(api==='ta_no_library_photos'){
+     return reply(request.postDataJSON().p_photo?'UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA':[
+      {n:1,title:'Ćwiczenie obserwacyjne',alt:'Przykładowy punkt obserwacji.',width:1,height:1,check:{
+       q:'Co wymaga potwierdzenia na miejscu?',answer:'Sprawdzę warunki przy wyjściu.'}}
+     ]);
+    }
     if(api==='ta-sja-pilot'){
      const {action,payload}=request.postDataJSON();
      if(learning){
@@ -114,6 +120,15 @@ try{
     await page.getByRole('heading',{name:'Temat ćwiczebny 5'}).waitFor();
     await page.getByRole('button',{name:'‹ Cofnij do bieżącego zadania',exact:true}).click();
     await page.getByRole('button',{name:'Rozpocznij podejście',exact:true}).waitFor();
+    await page.reload();
+    await page.getByRole('button',{name:/Kontynuuj czytanie.*5 \/ 30/}).click();
+    await page.getByRole('heading',{name:'Temat ćwiczebny 5'}).waitFor();
+    const compare=page.getByRole('button',{name:'Porównaj odpowiedź z przykładem',exact:true});
+    assert(await compare.isDisabled());
+    await page.getByRole('textbox',{name:'Twoja odpowiedź pisemna'}).fill('Najpierw obejrzę wyjście.');
+    await compare.click();
+    await page.getByText('Sprawdzę warunki przy wyjściu.',{exact:true}).waitFor();
+    assert.equal(gradedWrites,0,'Reading and a written observation cannot mark assessed work complete');
     learning=true;
     await page.goto(origin+'/norge-pilot?lang=pl&kurs='+course);
     await page.getByRole('heading',{name:'Lekcja z decyzją'}).waitFor();

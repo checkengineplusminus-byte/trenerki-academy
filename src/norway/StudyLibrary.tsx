@@ -3,6 +3,7 @@ import {ActivityIndicator,Image,Pressable,StyleSheet,Text,TextInput,View} from '
 import {supabase} from '../supabase';
 import WorkplaceDecisions from './WorkplaceDecisions';
 import LessonPhotos from './LessonPhotos';
+import WrittenReview from './WrittenReview';
 import LessonActivities,{type LearningActivity} from './LessonActivities';
 import type {Locale} from './studyClient';
 
@@ -26,10 +27,6 @@ function Button({label,click,selected=false,disabled=false}:{label:string;click:
 function Section({heading,value}:{heading?:string;value?:string|string[]}){
  if(!value?.length)return null;
  return <View style={s.group}>{heading&&<Text accessibilityRole="header" style={s.subtitle}>{heading}</Text>}<Text selectable style={s.prose}>{Array.isArray(value)?value.join('\n\n'):value}</Text></View>;
-}
-function Review({q,answer,why,lang}:{q:string;answer:string;why:string;lang:Locale}){
- const [open,setOpen]=useState(false),[draft,setDraft]=useState('');const t=copy[lang];
- return <View style={s.card}><Text style={s.subtitle}>{q}</Text><TextInput multiline accessibilityLabel={t.written} placeholder={t.written} style={s.written} value={draft} onChangeText={value=>{setDraft(value);setOpen(false)}}/><Button disabled={!draft.trim()} label={open?t.hide:t.model} click={()=>setOpen(!open)}/>{open&&<Section value={[answer,why].filter(Boolean)}/>}</View>;
 }
 function shuffled<T,>(array:T[]){
  const result=array.slice();
@@ -81,7 +78,7 @@ function Quiz({lessons,mock,lang,exit,assessmentLabel,openAssessment,onPass}:{le
  {done?<>{choices.length>0&&<Text accessibilityLiveRegion="polite" style={s.title}>{t.score} {score} / {choices.length}</Text>}{onPass&&choices.length===0&&<Button label={t.next} click={()=>onPass({stage:lessons[0].stage,score:0,total:0,items:questions.map((q,i)=>({q:q.q,given:answers[i],answer:q.answer,why:q.why}))})}/>}<Button label={assessmentLabel} click={openAssessment}/><Button label={t.again} click={retry}/><Button label={t.lessons} click={exit}/></>:<><Text accessibilityLiveRegion="polite">{missing.length?flow[lang].remaining+' '+missing.join(', '):t.choose}</Text><Button label={t.finish} disabled={!questions.length||missing.length>0} click={finish}/></>}
  </View>;
 }
-export default function StudyLibrary({course,lang,start,onLesson,onExit,onMove,assessment,assessedStage,activeLesson,openContents}:{course:string;lang:Locale;start:number;onLesson:(n:number)=>void;onExit:()=>void;onMove:()=>void;assessment:'exam'|'result'|'status';assessedStage?:number;activeLesson?:number;openContents?:boolean}){
+export default function StudyLibrary({course,lang,start,onLesson,onRead,onExit,onMove,assessment,assessedStage,activeLesson,openContents}:{course:string;lang:Locale;start:number;onLesson:(n:number)=>void;onRead:(n:number)=>void;onExit:()=>void;onMove:()=>void;assessment:'exam'|'result'|'status';assessedStage?:number;activeLesson?:number;openContents?:boolean}){
  const t=copy[lang];const [book,setBook]=useState<Book|null>(null);const [failed,setFailed]=useState(false);const [retry,setRetry]=useState(0);
  const [previous,setPrevious]=useState<QuizReport|null>(null),[showReview,setShowReview]=useState(false);
  const n=start;const [toc,setToc]=useState(!!openContents);const [test,setTest]=useState<'stage'|'course'|null>(null);
@@ -89,6 +86,9 @@ export default function StudyLibrary({course,lang,start,onLesson,onExit,onMove,a
  supabase.rpc('ta_no_course_library',{p_course:course,p_lang:lang}).then(({data,error})=>{
  if(live){if(error||!data?.lessons?.length)setFailed(true);else setBook(data);}
  },()=>{if(live)setFailed(true)});return()=>{live=false};},[course,lang,retry]);
+ useEffect(()=>{
+  if(!toc&&!test&&book?.lessons.some(unit=>unit.n===start))onRead(start);
+ },[book,start,toc,test,onRead]);
  if(failed)return <View style={s.group}><Text accessibilityRole="alert">{t.error}</Text><Button label={t.retry} click={()=>setRetry(x=>x+1)}/><Button label={t.practice} click={onExit}/></View>;
  if(!book)return <ActivityIndicator/>;
  const l=book.lessons.find(x=>x.n===n)??book.lessons[0],group=book.lessons.filter(x=>x.stage===l.stage);
@@ -121,7 +121,7 @@ export default function StudyLibrary({course,lang,start,onLesson,onExit,onMove,a
  <Section heading={t.case} value={l.scenario}/><Section heading={t.steps} value={l.steps}/><Section heading={t.tips} value={l.tips}/><Section heading={t.facts} value={l.facts}/><Section heading={t.errors} value={l.mistakes}/>
  <LessonActivities key={l.n} activities={l.activities} locale={lang}/>
  <Text accessibilityRole="header" style={s.subtitle}>{t.check}</Text>
- {l.selfCheck&&<Review key={l.selfCheck.q} q={l.selfCheck.q} answer={l.selfCheck.answer} why={l.selfCheck.why} lang={lang}/>}
+ {l.selfCheck&&<WrittenReview key={l.selfCheck.q} question={l.selfCheck} lang={lang}/>}
  <WorkplaceDecisions key={l.n} checks={l.checks} locale={lang}/>
  <Section heading={t.task} value={l.exercise}/><Section heading={t.home} value={l.homework}/>
  <View style={s.row}>{l.n>1&&<Button label={t.prev} click={()=>move(l.n-1)}/>}{assessedStage===l.stage&&<Button label={stageExam} click={onExit}/>}<Button label={flow[lang].practice+' '+l.stage} disabled={!stageAvailable} click={()=>{setTest('stage');onMove()}}/>{!atStageEnd&&nextLesson&&<Button label={t.next} click={()=>move(nextLesson.n)}/>}
