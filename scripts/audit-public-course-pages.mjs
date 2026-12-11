@@ -44,7 +44,7 @@ for(const c of courses){
  if(header!==c.title)findings.push({type:'title_mismatch',slug,expected:c.title,actual:header});
  meta.push({slug,lessons:n,price:c.price,photo:photo?.file||'',publicBadge:found,programItems:items});
 }
-const report={checked_at:'2026-11-17',scope:'81 ordinary public courses — excluding accounting',courses_checked:courses.length,expected_courses:expected,total_lessons:Object.values(counts).reduce((a,b)=>a+b,0),photo_assets_checked:meta.length,findings};
+const report={checked_at:new Date().toISOString(),scope:'81 ordinary public courses — excluding accounting',courses_checked:courses.length,expected_courses:expected,total_lessons:Object.values(counts).reduce((a,b)=>a+b,0),photo_assets_checked:meta.length,findings};
 console.log('STATIC AUDIT:',JSON.stringify(report,null,2));
 mkdirSync('/tmp/trenerki-course-audit',{recursive:true});
 writeFileSync('/tmp/trenerki-course-audit/static.json',JSON.stringify(report,null,2)+'\n');

@@ -57,6 +57,7 @@ jobs:
       - name: "Verify reviewed Polish and Norwegian course photographs"
         run: |
           node scripts/audit-course-cover-assets.mjs
+          python3 scripts/audit-programme-media.py
       - name: "Verify complete catalogue progress beyond API pagination"
         run: |
           node --test scripts/test-course-progress.mjs
@@ -195,3 +196,5 @@ jobs:
           node-version: '22'
       - name: Verify exact production HTML, engine and authored modules
         run: node scripts/check-live-driving-release.mjs
+      - name: Check all published programme pages, enrolment links and reviewed photo bytes on the live site
+        run: python3 scripts/audit-programme-media.py --live

@@ -4,6 +4,11 @@ on:
     branches: [main]
     paths:
       - 'scripts/audit-public-course-pages.mjs'
+      - 'scripts/audit-programme-media.py'
+      - 'scripts/test-programme-media-browser.mjs'
+      - 'public/academy/ksiegowosc-od-podstaw.html'
+      - 'public/academy/photos/**'
+      - 'public/academy/course-photo-manifest.json'
       - 'scripts/check-live-trenerki.mjs'
       - '.github/workflows/audit-all-81-live.yml'
       - 'public/academy/kursy/**'
@@ -21,7 +26,9 @@ jobs:
         with:
           node-version: '22'
       - name: Inspect every course card, lesson count, price, public outline and photo
-        run: node scripts/audit-public-course-pages.mjs --strict
+        run: |
+          node scripts/audit-public-course-pages.mjs --strict
+          python3 scripts/audit-programme-media.py
       - name: Retain complete static audit
         if: always()
         uses: actions/upload-artifact@v4
@@ -67,6 +74,7 @@ jobs:
         run: |
           python3 -m http.server 8787 --directory /tmp/trenerki-full-course-audit >/tmp/trenerki-full-course-http.log 2>&1 &
           sleep 2
+          node scripts/test-programme-media-browser.mjs http://127.0.0.1:8787
           TRENERKI_INTRO_CATALOG_ONLY=1 TRENERKI_VIEWPORT=desktop node scripts/learning-browser.mjs http://127.0.0.1:8787
           TRENERKI_INTRO_CATALOG_ONLY=1 TRENERKI_VIEWPORT=mobile node scripts/learning-browser.mjs http://127.0.0.1:8787
       - name: Preserve browser diagnostics
