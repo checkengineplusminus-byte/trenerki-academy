@@ -4,7 +4,7 @@ do $test$
 declare
  learner uuid; reviewer uuid; position int; stage int; number int; kind text;
  state jsonb; task jsonb; reply jsonb; send jsonb; review jsonb; target jsonb;
- material jsonb; answers jsonb; grades jsonb;
+ material jsonb; answers jsonb; grades jsonb; wrong_answers jsonb; item_index int;
  ends int[]:=array[3,5,8,11,15,20,25,30];
 begin
  select id into strict learner from auth.users where split_part(email,'@',1)='qa-preflight-1795788651405-b'
@@ -77,9 +77,26 @@ begin
  end loop;
  task:=public.ta_sja_pilot_v1(learner,'exam_start','en','{}');
  if jsonb_array_length(task->'questions') is distinct from 16 then raise exception 'Incomplete exam';end if;
+ if task::text ~ 'correctOptionId|technicalReference|rubric' or task ? 'review' then raise exception 'Premature SJA final answers';end if;
  select jsonb_object_agg(q->>'id',q->'localized'->'nb'->'correctOptionId') into answers from ta_norway_private.sja_pilot_progress p cross join lateral jsonb_array_elements(p.exam->'items') q where p.user_id=learner;
+ wrong_answers:=answers;item_index:=0;
+ for material in select value from jsonb_array_elements(task->'questions') loop
+  item_index:=item_index+1;
+  if item_index<=4 then wrong_answers:=jsonb_set(wrong_answers,array[material->>'id'],(select o->'id' from jsonb_array_elements(material->'options') o where o->>'id'<>answers->>(material->>'id') limit 1));end if;
+ end loop;
+ reply:=public.ta_sja_pilot_v1(learner,'exam_submit','en',jsonb_build_object('attempt',task->'attempt','answers',wrong_answers));
+ if reply->>'status'<>'failed' or (reply->>'score')::int<>12 then raise exception 'SJA 12/16 threshold';end if;
+ state:=public.ta_sja_pilot_v1(learner,'exam_read','pl','{}');
+ if jsonb_array_length(state->'review')<>16 or (select count(*) from jsonb_array_elements(state->'review') r where (r->>'passed')::boolean)<>12 then raise exception 'SJA final feedback';end if;
+ task:=public.ta_sja_pilot_v1(learner,'exam_start','en','{}');
+ select jsonb_object_agg(q->>'id',q->'localized'->'nb'->'correctOptionId') into answers from ta_norway_private.sja_pilot_progress p cross join lateral jsonb_array_elements(p.exam->'items') q where p.user_id=learner;
+ item_index:=0;
+ for material in select value from jsonb_array_elements(task->'questions') loop
+  item_index:=item_index+1;
+  if item_index<=3 then answers:=jsonb_set(answers,array[material->>'id'],(select o->'id' from jsonb_array_elements(material->'options') o where o->>'id'<>answers->>(material->>'id') limit 1));end if;
+ end loop;
  reply:=public.ta_sja_pilot_v1(learner,'exam_submit','en',jsonb_build_object('attempt',task->'attempt','answers',answers));
- if reply->>'status' is distinct from 'passed' or reply->>'certificateEligible' is distinct from 'false' then raise exception 'Final result %',reply;end if;
+ if reply->>'status' is distinct from 'passed' or (reply->>'score')::int<>13 or reply->>'certificateEligible' is distinct from 'false' then raise exception 'Final result %',reply;end if;
  perform set_config('request.jwt.claim.sub',learner::text,true);
  state:=public.ta_no_pilot_record('no-sja-risikovurdering','pl');
  if state->>'type' is distinct from 'pilot_result' or (state->>'lessons')::int<>30 or (state->>'checkpoints')::int<>8 or (state->>'questions')::int<>16 then raise exception 'Missing or invalid pilot record'; end if;

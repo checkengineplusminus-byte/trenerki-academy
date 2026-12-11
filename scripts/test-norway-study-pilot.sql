@@ -4,7 +4,7 @@ do $test$
 <<pilot_test>>
 declare
  student uuid; owner_id uuid; title text; state jsonb; result jsonb; review jsonb; q jsonb; ans jsonb; marks jsonb;
- caseargs jsonb; stage_lesson int; passed_courses int:=0; attempts int:=0; expected int; is_choice boolean;
+ caseargs jsonb; stage_lesson int; passed_courses int:=0; attempts int:=0; expected int; is_choice boolean; wrong_answers jsonb; item_index int;
 begin
  select id into strict student from auth.users where split_part(email,'@',1)='qa-preflight-1795788651405-b'
   and split_part(email,'@',2) in ('example.test','example.invalid') and deleted_at is null;
@@ -75,25 +75,36 @@ begin
   if jsonb_array_length(state->'questions') is distinct from 16 then raise exception 'draw'; end if;
   result:=public.ta_no_study('read',title,'en');
   if state->>'id' is distinct from result->>'id' then raise exception 'translation changed attempt'; end if;
-  ans:='{}';marks:='{}';is_choice:=false;
+  if state::text ~ 'correctOptionId|technicalReference|rubric' or state ? 'review' then raise exception 'Premature exam answers';end if;
+  begin
+   perform public.ta_no_study('exam_submit',title,'nb',null,jsonb_build_object('revision',state->'revision','id',state->'id','answers','{}'::jsonb));
+   raise exception 'Incomplete final accepted';
+  exception when others then if sqlerrm<>'incomplete_exam' then raise;end if;end;
+  ans:='{}';wrong_answers:='{}';item_index:=0;
   for q in select value from jsonb_array_elements(state->'questions') loop
-   if coalesce(q->>'question','')='' then raise exception 'absent text'; end if;
-   if jsonb_typeof(q->'options')='array' then
-    is_choice:=true;
-    select jsonb_set(ans,array[q->>'id'],v->'localized'->'nb'->'correctOptionId') into ans from ta_norway_private.course_drafts c
-      cross join lateral jsonb_array_elements(c.programme->'protectedAssessmentDraft'->'questions') v where c.slug=title and v->>'id'=q->>'id';
-   else
-    ans:=jsonb_set(ans,array[q->>'id'],to_jsonb('Synthetic written final response for integration test only.'::text));
-    marks:=jsonb_set(marks,array[q->>'id'],'{"recognition":2,"decision":2,"verification":2}');
-   end if;
+   item_index:=item_index+1;
+   if coalesce(q->>'question','')='' or jsonb_typeof(q->'options')<>'array' then raise exception 'Final must have choices';end if;
+   select jsonb_set(ans,array[q->>'id'],v->'localized'->'nb'->'correctOptionId') into ans from ta_norway_private.course_drafts c
+    cross join lateral jsonb_array_elements(c.programme->'protectedAssessmentDraft'->'questions') v where c.slug=title and v->>'id'=q->>'id';
+   wrong_answers:=jsonb_set(wrong_answers,array[q->>'id'],case when item_index<=4 then
+    (select o->'id' from jsonb_array_elements(q->'options') o where o->>'id'<>ans->>(q->>'id') limit 1) else ans->(q->>'id') end);
+  end loop;
+  result:=public.ta_no_study('exam_submit',title,'nb',null,jsonb_build_object('revision',state->'revision','id',state->'id','answers',wrong_answers));
+  if result->>'status'<>'failed' or (result->>'score')::int<>12 then raise exception 'Final 12/16 threshold';end if;
+  review:=public.ta_no_study('read',title,'pl');
+  if jsonb_array_length(review->'review')<>16 or (select count(*) from jsonb_array_elements(review->'review') r where (r->>'passed')::boolean)<>12 then raise exception 'Closed final feedback';end if;
+  begin
+   perform public.ta_no_pilot_record(title,'pl');raise exception 'Failed exam issued a record';
+  exception when insufficient_privilege then null;end;
+  state:=public.ta_no_study('exam_start',title,'nb');ans:='{}';item_index:=0;
+  for q in select value from jsonb_array_elements(state->'questions') loop
+   item_index:=item_index+1;
+   select jsonb_set(ans,array[q->>'id'],v->'localized'->'nb'->'correctOptionId') into ans from ta_norway_private.course_drafts c
+    cross join lateral jsonb_array_elements(c.programme->'protectedAssessmentDraft'->'questions') v where c.slug=title and v->>'id'=q->>'id';
+   if item_index<=3 then ans:=jsonb_set(ans,array[q->>'id'],(select o->'id' from jsonb_array_elements(q->'options') o where o->>'id'<>ans->>(q->>'id') limit 1));end if;
   end loop;
   result:=public.ta_no_study('exam_submit',title,'nb',null,jsonb_build_object('revision',state->'revision','id',state->'id','answers',ans));
-  if not is_choice then
-    if result->>'status' is distinct from 'pending' then raise exception 'missing independent final review'; end if;
-    perform set_config('request.jwt.claim.sub',owner_id::text,true);
-    review:=public.ta_no_study('review',title,'en',student);
-    result:=public.ta_no_study('decide',title,'nb',student,jsonb_build_object('revision',review->'revision','marks',marks,'feedback','Synthetic final evaluation, transaction will roll back.'));
-  end if;
+  if (result->>'score')::int<>13 then raise exception 'Final 13/16 score';end if;
   if result->>'status' is distinct from 'passed' or result->>'certificateEligible' is distinct from 'false' then raise exception 'wrong final result: %',result; end if;
  perform set_config('request.jwt.claim.sub',student::text,true);
  state:=public.ta_no_pilot_record(title,'pl');

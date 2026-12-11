@@ -12,6 +12,7 @@ import {courses,read,startExam,submit,sja,riskKeys,planKeys,type Locale} from '.
 import {draftKey,loadDraft,writeDraft,clearDraft,clearAccountDrafts} from '../src/norway/pilotDraft';
 import {lessonChoices} from '../src/norway/lessonChoices.mjs';
 import {labels} from '../src/norway/studyLabels';
+import {finalExamLabels} from '../src/norway/finalExamLabels';
 
 import {recordCopy} from '../src/norway/pilotRecordPdf.mjs';
 import {downloadPilotRecord} from '../src/norway/pilotRecord';
@@ -38,6 +39,7 @@ export default function Pilot(){
  const [error,setError]=useState(''); const [success,setSuccess]=useState(false);
  const [lessonFeedback,setLessonFeedback]=useState<{key:string;title:string;hint:string}|null>(null);
  const [lastStage,setLastStage]=useState<{key:string;stage:number;score:number;total:number}|null>(null);
+ const [showExamReview,setShowExamReview]=useState(false);
  const [stageRetry,setStageRetry]=useState<{score:number;total:number;feedback:{id:string;why:string}[]}|null>(null);
  const [refresh,setRefresh]=useState(0);const lock=useRef(false);const scroller=useRef<React.ComponentRef<typeof ScrollView>>(null);
  const [dirty,setDirty]=useState(false);
@@ -54,7 +56,7 @@ export default function Pilot(){
  });return()=>subscription.unsubscribe()},[]);
  useEffect(()=>{
   let alive=true;
-  setStageRetry(null);setState(null);setLoading(true);setForm({});setRows(5);setDirty(false);setDraftSaved(false);setError('');draftForm.current={};
+  setShowExamReview(false);setStageRetry(null);setState(null);setLoading(true);setForm({});setRows(5);setDirty(false);setDraftSaved(false);setError('');draftForm.current={};
   if(!user){setCatalogue([]);setLoading(false);return}
   async function load(){
    try{if(!course){const list=await courses(locale);if(alive)setCatalogue(list)}else{
@@ -117,6 +119,10 @@ export default function Pilot(){
  const stageMinimum=course===sja?40:15;
  const incompleteStage=state?.kind==='checkpoint'&&(answeredStageQuestions<stageQuestions.length||Array.from((form.answer||'').trim()).length<stageMinimum);
  const writing=state&&['open','revise'].includes(state.status);
+ const examText=finalExamLabels[locale];
+ const examQuestions=state?.kind==='exam'?(state.questions??[]):[];
+ const answeredExamQuestions=examQuestions.filter((q:{id:string})=>Boolean(form[q.id]?.trim())).length;
+ const incompleteExam=state?.kind==='exam'&&state.status==='open'&&answeredExamQuestions<examQuestions.length;
  const inLesson=state?.kind==='lesson';
  const courseTitle=catalogue.find(c=>c.slug===course)?.title;
  const nav={
@@ -165,6 +171,7 @@ export default function Pilot(){
 
     {writing&&<Action label={t.send} disabled={busy||!dirty||(course===sja&&state.options?.length&&form.answer===undefined)} fn={()=>void save()}/>}
    </LessonWorkspace>:<>
+   {state.kind==='exam'&&<View style={box}><Text accessibilityRole="header" style={{fontSize:27,fontWeight:'800',color:'#15372f'}}>{examText.title}</Text><Block value={examText.intro}/></View>}
    <Block value={m.title}/><Block label={t.goal} value={m.goal}/><Block value={m.body}/>
    {['lesson','capstone'].includes(state.kind)&&<LessonPhotos course={course} lesson={state.number} locale={locale}/>}
    {m.illustration?.svg&&<Image accessibilityLabel={m.illustration.alt} resizeMode="contain" style={{height:240,width:'100%'}} source={{uri:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(m.illustration.svg)}}/>}
@@ -184,11 +191,24 @@ export default function Pilot(){
    {writing&&state.kind==='capstone'&&<>{planKeys.map((k,i)=>input(k,t.plan[i],650))}{Array.from({length:rows},(_,i)=><View key={i} style={{gap:8}}><Text style={{fontWeight:'800'}}>{t.risk} {i+1}</Text>{riskKeys.map((k,j)=>input(i+'-'+k,t.row[j],650))}</View>)}
     {rows<12&&<Action label={t.add} fn={()=>persist(draftForm.current,rows+1)}/>}{rows>5&&<Action label={t.remove} fn={()=>persist(Object.fromEntries(Object.entries(draftForm.current).filter(([k])=>!k.startsWith((rows-1)+'-'))),rows-1)}/>}
     <Text>{t.decision}</Text>{choices('decision',[{id:'hold',text:t.hold},{id:'start',text:t.go}])}</>}
+   {writing&&state.kind==='exam'&&<Text accessibilityLiveRegion="polite" style={{fontWeight:'700'}}>{examText.progress} {answeredExamQuestions} / {examQuestions.length}</Text>}
    {writing&&state.kind==='exam'&&state.questions.map((q:any,i:number)=><View key={q.id} style={{gap:8}}><Block label={String(i+1)} value={q.question}/>{q.options?choices(q.id,q.options):input(q.id,t.answer,4000)}</View>)}
    {writing&&stageQuestions.length>0&&<Text accessibilityLiveRegion="polite">{({pl:'Zaznaczone odpowiedzi',nb:'Besvarte spørsmål',en:'Questions answered'})[locale]} {answeredStageQuestions} / {stageQuestions.length}</Text>}
-   {writing&&<Action label={state.kind==='checkpoint'&&state.stageQuestions?.length?({pl:'Zakończ egzamin działu',nb:'Fullfør trinnprøven',en:'Finish stage exam'})[locale]:t.send} disabled={busy||!dirty||incompleteStage} fn={()=>void save()}/>}
-   {state.status==='passed'&&<><Text>{t.passed}</Text><Action label={recordCopy[locale].button} disabled={busy} fn={()=>void downloadResult()}/></>}{state.status==='failed'&&<Text>{t.failed}</Text>}
-   {typeof state.score==='number'&&state.total>0&&<Text>{t.feedbackScore} {state.score}/{state.total}</Text>}
+   {writing&&<Action label={state.kind==='exam'?examText.finish:state.kind==='checkpoint'&&state.stageQuestions?.length?({pl:'Zakończ egzamin działu',nb:'Fullfør trinnprøven',en:'Finish stage exam'})[locale]:t.send} disabled={busy||!dirty||incompleteStage||incompleteExam} fn={()=>void save()}/>}
+   {writing&&incompleteExam&&<Text>{examText.remaining}</Text>}
+   {state.kind==='exam'&&['passed','failed'].includes(state.status)&&<View accessibilityLiveRegion="polite" style={[box,{gap:8}]}>
+    <Text accessibilityRole="header" style={{fontSize:24,fontWeight:'800'}}>{examText.result}</Text>
+    <Text style={{fontSize:26,fontWeight:'800',color:state.status==='passed'?'#175b3b':'#802523'}}>{state.score} / {state.total} · {Math.round(state.score/state.total*100)}%</Text>
+    <Block value={state.status==='passed'?examText.passed:examText.failed}/>
+   </View>}
+   {state.review?.length>0&&<><Action label={showExamReview?examText.hide:examText.review} fn={()=>setShowExamReview(v=>!v)}/>
+    {showExamReview&&state.review.map((item:{id:string;question:string;passed:boolean;selected:string;correct:string;explanation:string},i:number)=><View key={item.id} style={[box,{gap:7}]}>
+     <Block label={String(i+1)+' · '+(item.passed?examText.right:examText.wrong)} value={item.question}/>
+     <Block label={examText.selected} value={item.selected}/>{!item.passed&&<Block label={examText.correct} value={item.correct}/>}
+     <Block value={item.explanation}/>
+    </View>)}</>}
+   {state.status==='passed'&&<><Action label={recordCopy[locale].button} disabled={busy} fn={()=>void downloadResult()}/></>}
+   {state.kind!=='exam'&&typeof state.score==='number'&&state.total>0&&<Text>{t.feedbackScore} {state.score}/{state.total}</Text>}
    {state.kind==='exam'&&['ready','failed'].includes(state.status)&&<Action label={t.ready} disabled={busy} fn={()=>void save(true)}/>}
    </>}
    <Action label={libraryLabel(locale)} fn={()=>change(()=>{router.setParams({biblioteka:'1',lekcja:String(['lesson','capstone'].includes(state.kind)?state.number:1)});moveTop()})}/>

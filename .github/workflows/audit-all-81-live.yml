@@ -12,6 +12,7 @@ on:
       - 'public/academy/covers/norge/**'
       - 'scripts/test-programme-media-browser.mjs'
       - 'scripts/test-norway-stage-eight-browser.mjs'
+      - 'scripts/test-norway-final-exam-browser.mjs'
       - 'src/norway/StudyLibrary.tsx'
       - 'app/norge-pilot.tsx'
       - 'public/academy/ksiegowosc-od-podstaw.html'
@@ -63,7 +64,7 @@ jobs:
           if-no-files-found: ignore
   browser_81:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -83,6 +84,7 @@ jobs:
           python3 -m http.server 8787 --directory /tmp/trenerki-full-course-audit >/tmp/trenerki-full-course-http.log 2>&1 &
           sleep 2
           node scripts/test-norway-stage-eight-browser.mjs http://127.0.0.1:8787
+          node scripts/test-norway-final-exam-browser.mjs http://127.0.0.1:8787
           node scripts/test-programme-media-browser.mjs http://127.0.0.1:8787
           TRENERKI_INTRO_CATALOG_ONLY=1 TRENERKI_VIEWPORT=desktop node scripts/learning-browser.mjs http://127.0.0.1:8787
           TRENERKI_INTRO_CATALOG_ONLY=1 TRENERKI_VIEWPORT=mobile node scripts/learning-browser.mjs http://127.0.0.1:8787

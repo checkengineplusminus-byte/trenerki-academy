@@ -38,6 +38,7 @@ begin
   foreach lang in array array['nb','pl','en'] loop
    gallery:=public.ta_no_library_photos(p.course_slug,p.lesson_no,lang);
    if not exists(select 1 from jsonb_array_elements(gallery) e where (e->>'n')::int=p.photo_no
+     and coalesce(e->'check','null'::jsonb) is not distinct from coalesce(p.labels->lang->'check','null'::jsonb) and not (e ? '_editorial')
      and e->>'alt'=p.labels->lang->>'alt' and e->>'title'=p.labels->lang->>'title'
      and length(trim(e->>'alt'))>10 and length(trim(e->>'title'))>1) then
     raise exception 'Caption mismatch: %/%/%/%',p.course_slug,p.lesson_no,p.photo_no,lang;
