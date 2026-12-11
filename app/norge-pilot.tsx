@@ -149,7 +149,7 @@ export default function Pilot(){
   </View>
   {!course&&<Text>{t.intro}</Text>}
   {!!error&&<Text accessibilityRole="alert" style={{color:'#802523'}}>{error}</Text>}
-  {success&&<Text accessibilityLiveRegion="polite">{lastStage?.key===key?({pl:'Zdany egzamin działu',nb:'Bestått trinnprøve',en:'Stage exam passed'})[locale]+' '+lastStage.stage+' · '+lastStage.score+' / '+lastStage.total:t.saved}</Text>}
+  {success&&state?.kind!=='exam'&&<Text accessibilityLiveRegion="polite">{lastStage?.key===key?({pl:'Zdany egzamin działu',nb:'Bestått trinnprøve',en:'Stage exam passed'})[locale]+' '+lastStage.stage+' · '+lastStage.score+' / '+lastStage.total:t.saved}</Text>}
   {success&&!!key&&lessonFeedback?.key===key&&<View accessibilityLiveRegion="polite" style={box}>
    <Block label={[t.feedback,lessonFeedback.title].filter(Boolean).join(' · ')} value={lessonFeedback.hint}/>
   </View>}

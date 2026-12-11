@@ -1,5 +1,6 @@
 // Render the real exam screens with isolated local service responses.
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import {chromium} from 'playwright';
 
 const origin=new URL(process.argv[2]||'http://127.0.0.1:8787').origin;
@@ -32,6 +33,10 @@ try{
    const endpoint=url.pathname.split('/').at(-1);
    if(endpoint==='user')return reply(actor);
    if(endpoint==='ta-academy')return reply({is_admin:false});
+   if(endpoint==='ta_no_study_result'){
+    assert.equal(status,'passed');
+    return reply({type:'pilot_result',id:'00000000-0000-4000-a000-000000000392',holder:actor.email,title:course,completedAt:'2026-12-11T10:00:00Z',lessons:30,checkpoints:8,questions:16,score,total:16});
+   }
    if(endpoint!=='ta-sja-pilot'&&endpoint!=='ta_no_study')return reply([]);
    const body=request.postDataJSON(),action=body.action||body.p_action,arg=body.payload||body.p_arg||{};
    if(action==='courses')return reply(courses.filter(c=>c!=='no-sja-risikovurdering').map(slug=>({slug,title:slug})));
@@ -65,6 +70,14 @@ try{
   await finish.click();await page.getByText(t.passed,{exact:true}).waitFor();
   await page.getByRole('button',{name:t.record,exact:true}).waitFor();
   await page.getByText('13 / 16 · 81%',{exact:true}).waitFor();
+  if(course==='no-sja-risikovurdering'&&width===390){
+   const downloadEvent=page.waitForEvent('download',{timeout:30000});
+   await page.getByRole('button',{name:t.record,exact:true}).click();
+   const download=await downloadEvent;
+   const bytes=await fs.readFile(await download.path());
+   assert.equal(bytes.subarray(0,5).toString(),'%PDF-');assert(bytes.length>8000);
+   assert.equal(download.suggestedFilename(),'TRENERKI-'+course+'-'+lang+'-00000000-0000-4000-a000-000000000392.pdf');
+  }
   await page.reload();await page.getByText(t.passed,{exact:true}).waitFor();
   assert.equal(submissions,2);assert.equal(attempt,2);
   await context.close();
