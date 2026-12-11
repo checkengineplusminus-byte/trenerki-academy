@@ -66,7 +66,7 @@ function Quiz({lessons,mock,lang,exit,assessmentLabel,openAssessment,nextStage}:
  {done?<>{choices.length>0&&<Text accessibilityLiveRegion="polite" style={s.title}>{t.score} {score} / {choices.length}</Text>}{nextStage&&score===choices.length&&<Button label={nextStage.label} click={nextStage.open}/>}<Button label={assessmentLabel} click={openAssessment}/><Button label={t.again} click={retry}/><Button label={t.lessons} click={exit}/></>:<><Text>{t.choose}</Text><Button label={t.finish} disabled={!questions.length||questions.some((_,i)=>!answers[i]?.trim())} click={()=>setDone(true)}/></>}
  </View>;
 }
-export default function StudyLibrary({course,lang,start,onExit,onMove,assessment}:{course:string;lang:Locale;start:number;onExit:()=>void;onMove:()=>void;assessment:'exam'|'result'|'status'}){
+export default function StudyLibrary({course,lang,start,onExit,onMove,assessment,assessedStage}:{course:string;lang:Locale;start:number;onExit:()=>void;onMove:()=>void;assessment:'exam'|'result'|'status';assessedStage?:number}){
  const t=copy[lang];const [book,setBook]=useState<Book|null>(null);const [failed,setFailed]=useState(false);const [retry,setRetry]=useState(0);
  const [n,setN]=useState(start);const [toc,setToc]=useState(false);const [test,setTest]=useState<'stage'|'course'|null>(null);
  useEffect(()=>{let live=true;setBook(null);setFailed(false);
@@ -82,13 +82,14 @@ export default function StudyLibrary({course,lang,start,onExit,onMove,assessment
  const nextLesson=book.lessons.find(x=>x.n===l.n+1);
  const nextStage=book.lessons.find(x=>x.stage===l.stage+1);
  const atStageEnd=nextLesson?.stage!==l.stage;
+ const stageExam={pl:'Przejdź do egzaminu działu',nb:'Gå til trinnprøven',en:'Take the stage exam'}[lang]+' '+l.stage;
  const back={pl:'Cofnij do lekcji',nb:'Tilbake til leksjonen',en:'Back to the lesson'}[lang];
  function move(num:number){setN(num);setTest(null);setToc(false);onMove();}
  return <View style={s.group}><Text accessibilityRole="header" style={s.title}>{t.library}</Text>
  {course==='no-verneombud-40'&&<Text style={s.prose}>{t.duration}</Text>}
  <View style={s.row}><Button label={t.lessons} selected={toc} click={()=>{setToc(!toc);setTest(null)}}/><Button label={t.mock} selected={test==='course'} disabled={!mockAvailable} click={()=>{setTest('course');setToc(false);onMove()}}/><Button label={t.practice} click={onExit}/></View>
  {(test||toc)&&<Button label={back} click={()=>{setTest(null);setToc(false);onMove()}}/>}
- {toc?<View style={s.card}>{book.stages.map((name,i)=><View key={i} style={s.group}><Text style={s.subtitle}>{t.stage} {i+1} · {name}</Text>{book.lessons.filter(x=>x.stage===i+1).map(x=><Button key={x.n} label={x.n+'. '+x.title} selected={x.n===n} click={()=>move(x.n)}/>)}</View>)}</View>:test?<><Text style={s.subtitle}>{test==='stage'?t.quiz+' '+l.stage:t.mock}</Text><Quiz assessmentLabel={assessmentLabel} openAssessment={onExit} nextStage={test==='stage'&&atStageEnd&&nextStage?{label:t.next+' · '+t.stage+' '+nextStage.stage,open:()=>move(nextStage.n)}:undefined} key={test+'-'+l.stage} lessons={test==='stage'?group:book.lessons} mock={test==='course'} lang={lang} exit={()=>{setTest(null);setToc(true);onMove()}}/></>:<>
+ {toc?<View style={s.card}>{book.stages.map((name,i)=><View key={i} style={s.group}><Text style={s.subtitle}>{t.stage} {i+1} · {name}</Text>{book.lessons.filter(x=>x.stage===i+1).map(x=><Button key={x.n} label={x.n+'. '+x.title} selected={x.n===n} click={()=>move(x.n)}/>)}</View>)}</View>:test?<><Text style={s.subtitle}>{test==='stage'?t.quiz+' '+l.stage:t.mock}</Text><Quiz assessmentLabel={assessedStage===l.stage&&test==='stage'?stageExam:assessmentLabel} openAssessment={onExit} nextStage={test==='stage'&&assessedStage!==l.stage&&atStageEnd&&nextStage?{label:t.next+' · '+t.stage+' '+nextStage.stage,open:()=>move(nextStage.n)}:undefined} key={test+'-'+l.stage} lessons={test==='stage'?group:book.lessons} mock={test==='course'} lang={lang} exit={()=>{setTest(null);setToc(true);onMove()}}/></>:<>
  <Text>{t.stage} {l.stage} / 8 · {l.n} / {book.lessons.length}</Text><Text accessibilityRole="header" style={s.title}>{l.title}</Text>
  <Section value={l.goal}/><Section value={l.body.replace(/\n\n(?:Decyzja na budowie|Valg på arbeidsplassen|Decision on site)\n[^\n]*\nA\. [^\n]*\nB\. [^\n]*\n[^\n]*/g,'')}/>{l.photoCount>0?<LessonPhotos course={course} locale={lang} lesson={l.n} library/>:l.illustration?.svg?<Image accessible accessibilityLabel={l.illustration.alt} resizeMode="contain" style={{height:240,width:'100%'}} source={{uri:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(l.illustration.svg)}}/>:null}
  <Section heading={t.case} value={l.scenario}/><Section heading={t.steps} value={l.steps}/><Section heading={t.tips} value={l.tips}/><Section heading={t.facts} value={l.facts}/><Section heading={t.errors} value={l.mistakes}/>
@@ -96,7 +97,7 @@ export default function StudyLibrary({course,lang,start,onExit,onMove,assessment
  {l.selfCheck&&<Review key={l.selfCheck.q} q={l.selfCheck.q} answer={l.selfCheck.answer} why={l.selfCheck.why} lang={lang}/>}
  {l.checks.map(c=><Review key={c.q} q={c.q} answer={c.yes} why={c.why} lang={lang}/>)}
  <Section heading={t.task} value={l.exercise}/><Section heading={t.home} value={l.homework}/>
- <View style={s.row}>{l.n>1&&<Button label={t.prev} click={()=>move(l.n-1)}/>}<Button label={t.quiz+' '+l.stage} disabled={!stageAvailable} click={()=>{setTest('stage');onMove()}}/>{!atStageEnd&&nextLesson&&<Button label={t.next} click={()=>move(nextLesson.n)}/>}
+ <View style={s.row}>{l.n>1&&<Button label={t.prev} click={()=>move(l.n-1)}/>}{atStageEnd&&assessedStage===l.stage&&<Button label={stageExam} click={onExit}/>}<Button label={t.quiz+' '+l.stage} disabled={!stageAvailable} click={()=>{setTest('stage');onMove()}}/>{!atStageEnd&&nextLesson&&<Button label={t.next} click={()=>move(nextLesson.n)}/>}
  {!nextLesson&&<><Button label={assessmentLabel} click={onExit}/><Button label={t.mock} disabled={!mockAvailable} click={()=>{setTest('course');onMove()}}/></>}</View>
  </>}</View>;
 }

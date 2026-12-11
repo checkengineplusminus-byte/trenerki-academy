@@ -49,17 +49,28 @@ begin
    reply:=public.ta_sja_pilot_v1(learner,'submit_lesson','pl',jsonb_set(send,'{answer}',to_jsonb(mod((material#>>'{assessment,correctOption}')::int+1,jsonb_array_length(material#>'{assessment,options}')))));
    if reply->>'error' is distinct from 'self_check_incorrect' then raise exception 'Wrong option accepted';end if;
   end if;
+  if kind='checkpoint' then
+   if coalesce(jsonb_array_length(task->'stageQuestions'),0)=0 then raise exception 'Missing SJA stage questions';end if;
+   reply:=public.ta_sja_pilot_v1(learner,'submit_checkpoint','pl',send);
+   if reply#>>'{stageResult,passed}' is distinct from 'false' then raise exception 'SJA stage advanced without answers';end if;
+   send:=send||jsonb_build_object('stageAnswers',(select jsonb_object_agg(l.lesson_no::text||'.'||item.i::text,md5(item.v->>'yes')) from ta_norway_private.lesson_drafts l
+     cross join lateral jsonb_array_elements(coalesce(l.material->'studyChecks','[]')) with ordinality item(v,i)
+     where l.course_slug='no-sja-risikovurdering' and l.locale='pl' and (l.material->>'stage')::int=stage));
+  end if;
   reply:=public.ta_sja_pilot_v1(learner,'submit_'||kind,'pl',send);
   if kind in('lesson','capstone') and (reply->>'selfCheckFeedback' is distinct from material#>>'{assessment,feedback}' or coalesce(length(reply->>'selfCheckFeedback'),0)=0) then raise exception 'Missing post-submission feedback';end if;
   if kind='lesson' then
    if reply->>'status' is distinct from 'submitted' or (reply->>'nextLesson')::int is distinct from number+1 then raise exception 'Ordinary lesson did not advance %',number; end if;
    continue;
   end if;
+  if kind='checkpoint' then
+   if reply->>'status' is distinct from 'passed' or reply#>>'{stageResult,passed}' is distinct from 'true' then raise exception 'Passed SJA stage did not advance';end if;
+   continue;
+  end if;
   if reply->>'status' is distinct from 'pending' then raise exception 'Submission % % failed: %',kind,number,reply;end if;
   target:=jsonb_build_object('kind',kind,'number',number,'user_id',learner);
   review:=public.ta_sja_pilot_v1(reviewer,'review_read','pl',target);
   if review->'submission'->>'status' is distinct from 'pending' then raise exception 'No independent review';end if;
-  if kind='checkpoint' and jsonb_array_length(review#>'{reviewMaterial,stageWork}') is distinct from least(ends[stage],29)-coalesce(ends[stage-1],0) then raise exception 'Missing written work at stage %',stage; end if;
   grades:=(select jsonb_object_agg(v->>'id',2) from jsonb_array_elements(review->'reviewMaterial'->'criteria') v);
   reply:=public.ta_sja_pilot_v1(reviewer,'review_decide','pl',target||jsonb_build_object('submissionId',review->'submission'->'submissionId','levels',grades,'decision','accepted','feedback','Synthetic reviewer evaluation for rollback integration only.'));
   if reply->>'status' is distinct from 'accepted' then raise exception 'Test decision failed %',reply;end if;
@@ -82,4 +93,4 @@ begin
  end if;
  end $test$;
 rollback;
-select 'SJA simulated completion: 30 lessons including a capstone, 8 stage reviews and 16 final answers. All test grades rolled back.' as result;
+select 'SJA simulated completion: 30 lessons including a capstone, 8 automatically scored stage exams and 16 final answers. All test grades rolled back.' as result;

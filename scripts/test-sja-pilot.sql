@@ -30,7 +30,9 @@ begin
  update ta_norway_private.sja_pilot_progress set next_lesson=4,passed_stage=0 where user_id=u;
  v:=public.ta_sja_pilot_v1(u,'lesson','pl','{"lesson":4}'); if v->>'error' is distinct from 'checkpoint_required' then raise exception 'checkpoint skip'; end if;
  v:=public.ta_sja_pilot_v1(u,'checkpoint','pl','{"stage":1}'); if v->>'ok' is distinct from 'true' or v?'rubric' then raise exception 'checkpoint privacy'; end if;
- v:=public.ta_sja_pilot_v1(u,'submit_checkpoint','pl','{"stage":1,"answer":"Synthetic written checkpoint only for a rollback integration test."}'); if v->>'status' is distinct from 'pending' then raise exception 'checkpoint submission'; end if;
+ v:=public.ta_sja_pilot_v1(u,'submit_checkpoint','pl',jsonb_build_object('stage',1,'answer','Synthetic written checkpoint only for a rollback integration test.','stageAnswers',(select jsonb_object_agg(l.lesson_no::text||'.'||item.i::text,md5(item.v->>'yes')) from ta_norway_private.lesson_drafts l
+     cross join lateral jsonb_array_elements(coalesce(l.material->'studyChecks','[]')) with ordinality item(v,i)
+     where l.course_slug='no-sja-risikovurdering' and l.locale='pl' and (l.material->>'stage')::int=1))); if v->>'status' is distinct from 'passed' then raise exception 'checkpoint submission'; end if;
  update ta_norway_private.sja_pilot_progress set next_lesson=30,passed_stage=7 where user_id=u;
  v:=public.ta_sja_pilot_v1(u,'lesson','nb','{"lesson":30}'); w:=public.ta_sja_pilot_v1(u,'lesson','pl','{"lesson":30}');
  sc:=v->'lesson'->'assignedScenario'->>'id'; if sc is null or sc is distinct from w->'lesson'->'assignedScenario'->>'id' then raise exception 'scenario stability'; end if;

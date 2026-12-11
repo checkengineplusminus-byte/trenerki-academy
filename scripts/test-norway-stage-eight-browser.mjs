@@ -20,7 +20,7 @@ try{
     user:actor,access_token:'synthetic-local-token',refresh_token:'synthetic-local-refresh',
     token_type:'bearer',expires_at:Math.floor(Date.now()/1000)+3600
    })),user);
-   let reads=0, gradedWrites=0,learning=false,lessonNumber=3;
+   let reads=0, gradedWrites=0,learning=false,lessonNumber=3,passedStage=0;
    await context.route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url());
     if(url.origin===origin){
@@ -39,9 +39,16 @@ try{
     if(api==='ta-sja-pilot'){
      const {action,payload}=request.postDataJSON();
      if(learning){
-      if(action==='state')return reply({ok:true,passedStage:0,nextLesson:lessonNumber});
-      if(action==='checkpoint')return reply({ok:true,task:'Opisz wnioski z pierwszego działu.'});
-      if(action==='lesson')return reply({ok:true,lesson:{number:lessonNumber,title:'Lekcja z decyzją',body:'Cel ćwiczenia\nRozpoznaj położenie materiału.',exercise:'Opisz swoją obserwację.',homework:'Zapisz wynik ćwiczenia.',question:'Wybierz odpowiedź kontrolną.',options:['Sprawdzam zapis.','Zgaduję.'],studyChecks:lessons[3].checks}});
+      if(action==='state')return reply({ok:true,passedStage,nextLesson:lessonNumber});
+      if(action==='checkpoint')return reply({ok:true,task:'Uzasadnij decyzję na podstawie sytuacji.',stageQuestions:[
+       {id:'q1',question:'Którą czynność wykonasz najpierw?',options:[{id:'one',text:'Zweryfikuję zapis.'},{id:'two',text:'Pominę sprawdzenie.'}]}]});
+      if(action==='submit_checkpoint'){
+       assert(payload.answer.length>=40);
+       const passed=payload.stageAnswers.q1==='one',stageResult={passed,score:passed?1:0,total:1,feedback:passed?[]:[{id:'q1',why:'Najpierw potwierdź ustalenia.'}]};
+       if(passed)passedStage++;
+       return reply({ok:true,stageResult,...(passed?{status:'passed'}:{})});
+      }
+      if(action==='lesson')return reply({ok:true,lesson:{number:lessonNumber,title:lessonNumber===3?'Lekcja z decyzją':'Pierwsza lekcja kolejnego działu',body:'Cel ćwiczenia\nRozpoznaj położenie materiału.',exercise:'Opisz swoją obserwację.',homework:'Zapisz wynik ćwiczenia.',question:'Wybierz odpowiedź kontrolną.',options:['Sprawdzam zapis.','Zgaduję.'],studyChecks:lessons[3].checks}});
       if(action==='submit_lesson'){
        assert.equal(payload.lesson,3);assert.equal(payload.answer,0);
        assert(payload.exercise.length>=30&&payload.homework.length>=30);
@@ -122,8 +129,28 @@ try{
     await writing.nth(1).fill('Osobno przygotowuję opis do zadania domowego.');
     await page.getByRole('button',{name:'Sprawdzam zapis.',exact:true}).click();
     await page.getByRole('button',{name:'Oddaj pracę',exact:true}).click();
-    await page.getByText('Opisz wnioski z pierwszego działu.',{exact:true}).waitFor();
+    await page.getByText('Uzasadnij decyzję na podstawie sytuacji.',{exact:true}).waitFor();
     assert.equal(gradedWrites,1);
+    const written='W fikcyjnej sytuacji najpierw sprawdzam pisemne ustalenia.';
+    await page.getByRole('textbox').fill(written);
+    await page.getByRole('button',{name:'Pominę sprawdzenie.',exact:true}).click();
+    await page.getByRole('button',{name:'Zakończ egzamin działu',exact:true}).click();
+    await page.getByText('Najpierw potwierdź ustalenia.',{exact:true}).waitFor();
+    assert.equal(passedStage,0);
+    assert.equal(await page.getByRole('textbox').inputValue(),written);
+    await page.getByRole('button',{name:'Zweryfikuję zapis.',exact:true}).click();
+    await page.getByRole('button',{name:'Zakończ egzamin działu',exact:true}).click();
+    await page.getByRole('heading',{name:'Pierwsza lekcja kolejnego działu'}).waitFor();
+    await page.getByText('Zdany egzamin działu 1 · 1 / 1',{exact:true}).waitFor();
+    await page.reload();
+    await page.getByRole('heading',{name:'Pierwsza lekcja kolejnego działu'}).waitFor();
+    passedStage=7;lessonNumber=31;
+    await page.reload();
+    await page.getByRole('textbox').fill(written);
+    await page.getByRole('button',{name:'Zweryfikuję zapis.',exact:true}).click();
+    await page.getByRole('button',{name:'Zakończ egzamin działu',exact:true}).click();
+    await page.getByRole('button',{name:'Rozpocznij podejście',exact:true}).waitFor();
+    await page.getByText('Zdany egzamin działu 8 · 1 / 1',{exact:true}).waitFor();
    }
    await context.close();
   }

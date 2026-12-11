@@ -35,7 +35,7 @@ export async function read(locale:Locale,course:string){
  }
  if(state.nextLesson>stageEnds[stage-1]){
   const c=await api('checkpoint',locale,{stage});
-  return {kind:'checkpoint',stage,number:stage,status:c.status||'open',feedback:c.feedback,material:{task:c.task}};
+  return {kind:'checkpoint',stage,number:stage,status:c.status||'open',stageQuestions:c.stageQuestions,stageResult:c.stageResult,response:c.response,feedback:c.feedback,material:{task:c.task}};
  }
  const {lesson:l}=await api('lesson',locale,{lesson:state.nextLesson});
  const cap=l.number===30;
@@ -50,8 +50,9 @@ export async function submit(locale:Locale,course:string,state:any,form:Record<s
   if(course===sja)return api('exam_submit',locale,{attempt:state.id,answers:form});
   return study('exam_submit',locale,course,{revision:state.revision,id:state.id,answers:form});
  }
+ const stageAnswers=state.kind==='checkpoint'?Object.fromEntries((state.stageQuestions??[]).map((q:{id:string})=>[q.id,form['stage-'+q.id]])):undefined;
  if(course!==sja){
-  const payload:Record<string,unknown>={revision:state.revision,exercise:form.exercise,homework:form.homework,answer:form.answer};
+  const payload:Record<string,unknown>={revision:state.revision,stageAnswers,exercise:form.exercise,homework:form.homework,answer:form.answer};
   if(state.caseForm){
    payload.sections=state.caseForm.fields.map((_:unknown,i:number)=>form['section-'+i]);
    payload.risks=Array.from({length:6},(_,i)=>form['risk-'+i]);
@@ -64,7 +65,7 @@ export async function submit(locale:Locale,course:string,state:any,form:Record<s
   const entries=Array.from({length:rows},(_,i)=>Object.fromEntries(riskKeys.map(k=>[k,form[i+'-'+k]])));
   return api('submit_capstone',locale,{scenario:state.material.assignedScenario.id,decision:form.decision,general,rows:entries});
  }
- if(state.kind==='checkpoint')return api('submit_checkpoint',locale,{stage:state.stage,answer:form.answer});
+ if(state.kind==='checkpoint')return api('submit_checkpoint',locale,{stage:state.stage,answer:form.answer,stageAnswers});
  if(state.options && (form.answer == null || !/^\d+$/.test(form.answer) || Number(form.answer)>=state.options.length))throw Error('answer_required');
  return api('submit_lesson',locale,{lesson:state.number,exercise:form.exercise,homework:form.homework,answer:state.options?Number(form.answer):form.answer});
 }

@@ -37,6 +37,28 @@ begin
     caseargs:=jsonb_build_object('decision','hold','sections',(select jsonb_agg('Test response for capstone section '||n) from generate_series(1,6) n),
     'risks',(select jsonb_agg('Distinct synthetic hazard response '||n) from generate_series(1,6) n));
    end if;
+   if state->'caseForm'->'fields' is not null then
+    result:=public.ta_no_study('submit',title,'pl',null,jsonb_build_object('revision',state->'revision','answer','Written justification to accompany the independently assessed case.')||caseargs);
+   if result->>'status' is distinct from 'pending' then raise exception 'case submission'; end if;
+   perform set_config('request.jwt.claim.sub',owner_id::text,true);
+   review:=public.ta_no_study('review',title,'pl',student);
+   if coalesce(jsonb_array_length(review->'stageWork'),0)<2 then raise exception 'stage portfolio missing'; end if;
+   marks:=(select jsonb_object_agg(v->>'id',2) from jsonb_array_elements(review->'capstone'->'criteria') v);
+   result:=public.ta_no_study('decide',title,'pl',student,jsonb_build_object('revision',review->'revision','caseMarks',marks,'decision','accepted','feedback','Simulated reviewer decision for rollback integration test only.'));
+   if result->>'status' is distinct from 'accepted' then raise exception 'review failed'; end if;
+   perform set_config('request.jwt.claim.sub',student::text,true);
+    state:=public.ta_no_study('read',title,'pl');
+    if state->>'kind'<>'checkpoint' or state->>'status'<>'open' or state->'caseForm'->'fields' is not null then raise exception 'Stage eight exam unavailable after case approval';end if;
+    caseargs:='{}';
+   end if;
+   if state->>'kind'='checkpoint' then
+    if coalesce(jsonb_array_length(state->'stageQuestions'),0)=0 then raise exception 'Missing stage questions';end if;
+    result:=public.ta_no_study('submit',title,'pl',null,jsonb_build_object('revision',state->'revision','answer','Written stage work without scenario choices.')||caseargs);
+    if result#>>'{stageResult,passed}' is distinct from 'false' then raise exception 'Stage advanced with unanswered questions';end if;
+    caseargs:=caseargs||jsonb_build_object('stageAnswers',(select jsonb_object_agg(l.lesson_no::text||'.'||item.i::text,md5(item.v->>'yes')) from ta_norway_private.lesson_drafts l
+     cross join lateral jsonb_array_elements(coalesce(l.material->'studyChecks','[]')) with ordinality item(v,i)
+     where l.course_slug=title and l.locale='pl' and (l.material->>'stage')::int=(state->>'stage')::int));
+   end if;
    result:=public.ta_no_study('submit',title,'pl',null,jsonb_build_object('revision',state->'revision',
       'answer','Synthetic per-item answer for a rollback application integration test.',
       'exercise','Synthetic exercise text for an isolated state transition.',
@@ -47,14 +69,7 @@ begin
      or coalesce(length(result->>'selfCheckFeedback'),0)=0 then raise exception 'Missing post-submission feedback'; end if;
     continue;
    end if;
-   if result->>'status' is distinct from 'pending' then raise exception 'checkpoint submission'; end if;
-   perform set_config('request.jwt.claim.sub',owner_id::text,true);
-   review:=public.ta_no_study('review',title,'pl',student);
-   if coalesce(jsonb_array_length(review->'stageWork'),0)<2 then raise exception 'stage portfolio missing'; end if;
-   marks:=(select jsonb_object_agg(v->>'id',2) from jsonb_array_elements(review->'capstone'->'criteria') v);
-   result:=public.ta_no_study('decide',title,'pl',student,jsonb_build_object('revision',review->'revision','caseMarks',marks,'decision','accepted','feedback','Simulated reviewer decision for rollback integration test only.'));
-   if result->>'status' is distinct from 'accepted' then raise exception 'review failed'; end if;
-   perform set_config('request.jwt.claim.sub',student::text,true);
+   if result->>'status' is distinct from 'passed' or result#>>'{stageResult,passed}' is distinct from 'true' then raise exception 'Passed stage did not advance'; end if;
   end loop;
   state:=public.ta_no_study('exam_start',title,'nb');
   if jsonb_array_length(state->'questions') is distinct from 16 then raise exception 'draw'; end if;

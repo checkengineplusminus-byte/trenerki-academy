@@ -26,10 +26,10 @@ function Block({label,value}:{label?:string;value:unknown}){
  return <View style={{gap:4}}>{!!label&&<Text style={{fontWeight:'700',fontSize:16}}>{label}</Text>}<Text selectable style={{fontSize:16,lineHeight:25}}>{content}</Text></View>;
 }
 export default function Pilot(){
- const params=useLocalSearchParams<{lang?:string;kurs?:string;praktyka?:string;lekcja?:string}>(), router=useRouter();
+ const params=useLocalSearchParams<{lang?:string;kurs?:string;praktyka?:string;lekcja?:string;biblioteka?:string}>(), router=useRouter();
  const [locale,setLocale]=useState<Locale>(params.lang==='pl'||params.lang==='en'?params.lang:'nb');
  const [user,setUser]=useState<string|null|undefined>();const course=typeof params.kurs==='string'&&/^no-[a-z0-9-]{1,70}$/.test(params.kurs)?params.kurs:'';
- const setCourse=(slug:string)=>router.setParams({kurs:slug||undefined,lang:locale,lekcja:undefined,praktyka:undefined});
+ const setCourse=(slug:string)=>router.setParams({kurs:slug||undefined,lang:locale,lekcja:undefined,biblioteka:undefined,praktyka:undefined});
  const libraryLesson=typeof params.lekcja==='string'&&/^(?:[1-9]|[12][0-9]|30)$/.test(params.lekcja)?Number(params.lekcja):0;
  const moveTop=()=>scroller.current?.scrollTo({y:0,animated:false});
  const [catalogue,setCatalogue]=useState<{slug:string;title:string}[]>([]);
@@ -37,6 +37,8 @@ export default function Pilot(){
  const [rows,setRows]=useState(5);const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);
  const [error,setError]=useState(''); const [success,setSuccess]=useState(false);
  const [lessonFeedback,setLessonFeedback]=useState<{key:string;title:string;hint:string}|null>(null);
+ const [lastStage,setLastStage]=useState<{key:string;stage:number;score:number;total:number}|null>(null);
+ const [stageRetry,setStageRetry]=useState<{score:number;total:number;feedback:{id:string;why:string}[]}|null>(null);
  const [refresh,setRefresh]=useState(0);const lock=useRef(false);const scroller=useRef<React.ComponentRef<typeof ScrollView>>(null);
  const [dirty,setDirty]=useState(false);
  const [draftSaved,setDraftSaved]=useState(false);
@@ -52,7 +54,7 @@ export default function Pilot(){
  });return()=>subscription.unsubscribe()},[]);
  useEffect(()=>{
   let alive=true;
-  setState(null);setLoading(true);setForm({});setRows(5);setDirty(false);setDraftSaved(false);setError('');draftForm.current={};
+  setStageRetry(null);setState(null);setLoading(true);setForm({});setRows(5);setDirty(false);setDraftSaved(false);setError('');draftForm.current={};
   if(!user){setCatalogue([]);setLoading(false);return}
   async function load(){
    try{if(!course){const list=await courses(locale);if(alive)setCatalogue(list)}else{
@@ -68,6 +70,16 @@ export default function Pilot(){
   }
   void load();return()=>{alive=false};
  },[user,course,locale,refresh]);
+ const currentLessonLink=libraryLesson>0&&params.biblioteka!=='1'&&['lesson','capstone'].includes(state?.kind)&&state.number===libraryLesson;
+ useEffect(()=>{if(currentLessonLink)router.setParams({lekcja:undefined})},[currentLessonLink,router]);
+ useEffect(()=>{
+  if(!user||!course||state?.status!=='pending')return;
+  let live=true;
+  const timer=setInterval(()=>{void read(locale,course).then(next=>{
+   if(live&&(next.kind!==state.kind||next.number!==state.number||next.status!==state.status))setRefresh(x=>x+1);
+  }).catch(()=>{})},30000);
+  return ()=>{live=false;clearInterval(timer)};
+ },[user,course,locale,state]);
  const m=state?.material||{};
  function change(fn:()=>void){if(dirty&&!draftSaved){setError(t.draft);return}setSuccess(false);fn()}
  function persist(next:Record<string,string>,count:number){
@@ -80,6 +92,8 @@ export default function Pilot(){
   if(lock.current||!state)return;lock.current=true;setBusy(true);setError('');setSuccess(false);
   try{
    const result=start?await startExam(locale,course):await submit(locale,course,state,form,rows);
+   if(result?.stageResult&&!result.stageResult.passed){setStageRetry(result.stageResult);moveTop();return}
+   setLastStage(result?.stageResult?.passed?{key,stage:state.stage,score:result.stageResult.score,total:result.stageResult.total}:null);
    const hint=result?.selfCheckFeedback;
    setLessonFeedback(!start&&typeof hint==='string'?{key,title:state.material?.title||'',hint}:null);
    if(key)clearDraft(key);
@@ -109,7 +123,7 @@ export default function Pilot(){
  function publicPage(path:string){
   if(Platform.OS==='web')window.location.assign(path);else void Linking.openURL('https://trenerki.com'+path);
  }
- function exitLibrary(){router.setParams({lekcja:undefined});setRefresh(x=>x+1);moveTop()}
+ function exitLibrary(){router.setParams({lekcja:undefined,biblioteka:undefined});setRefresh(x=>x+1);moveTop()}
  const goBack=()=>change(()=>{
   if(!course)publicPage('/academy/norge.html?lang='+locale);
   else if(!user)publicPage('/academy/norge/'+course+'/'+locale+'.html');
@@ -125,7 +139,7 @@ export default function Pilot(){
   </View>
   {!course&&<Text>{t.intro}</Text>}
   {!!error&&<Text accessibilityRole="alert" style={{color:'#802523'}}>{error}</Text>}
-  {success&&<Text accessibilityLiveRegion="polite">{t.saved}</Text>}
+  {success&&<Text accessibilityLiveRegion="polite">{lastStage?.key===key?({pl:'Zdany egzamin działu',nb:'Bestått trinnprøve',en:'Stage exam passed'})[locale]+' '+lastStage.stage+' · '+lastStage.score+' / '+lastStage.total:t.saved}</Text>}
   {success&&!!key&&lessonFeedback?.key===key&&<View accessibilityLiveRegion="polite" style={box}>
    <Block label={[t.feedback,lessonFeedback.title].filter(Boolean).join(' · ')} value={lessonFeedback.hint}/>
   </View>}
@@ -133,9 +147,9 @@ export default function Pilot(){
   {dirty&&<Action label={t.discard} disabled={busy} fn={discard}/>}
   {user===undefined||loading?<ActivityIndicator/>:!user?<Action label={t.login} fn={()=>router.push({pathname:'/konto',params:{next:'norge-pilot',lang:locale,...(course?{kurs:course}:{}),...(params.praktyka==='1'?{praktyka:'1'}:{}),...(libraryLesson?{lekcja:String(libraryLesson)}:{})}})}/>:!course?<View style={{flexDirection:wide?'row':'column',flexWrap:'wrap',gap:16}}>
    {!catalogue.length&&!error&&<Text>{t.empty}</Text>}{catalogue.map(c=><Pressable key={c.slug} accessibilityRole="button" accessibilityLabel={c.title} onPress={()=>change(()=>setCourse(c.slug))} style={{width:wide?'31%':'100%',backgroundColor:'#fff',borderRadius:12,overflow:'hidden',borderWidth:1,borderColor:'#d5e2dc'}}><Image resizeMode="cover" source={{uri:(Platform.OS==='web'?'':'https://trenerki.com')+'/academy/covers/norge/'+c.slug+'-800.webp'}} style={{width:'100%',aspectRatio:16/7}}/><Text style={{padding:15,fontSize:18,fontWeight:'700',color:'#193b36'}}>{c.title}</Text></Pressable>)}
-  </View>:libraryLesson?<StudyLibrary key={[user,course,locale,libraryLesson].join('/')} course={course} lang={locale} start={libraryLesson} assessment={state?.kind==='exam'?(state.status==='passed'?'result':state.status==='pending'?'status':'exam'):'status'} onMove={moveTop} onExit={exitLibrary}/>:state&&<View style={{gap:14}}>
+  </View>:libraryLesson&&!currentLessonLink?<StudyLibrary key={[user,course,locale,libraryLesson].join('/')} course={course} lang={locale} start={libraryLesson} assessedStage={state?.kind==='checkpoint'&&!state.caseForm&&['open','revise'].includes(state.status)?state.stage:undefined} assessment={state?.kind==='exam'?(state.status==='passed'?'result':state.status==='pending'?'status':'exam'):'status'} onMove={moveTop} onExit={exitLibrary}/>:state&&<View style={{gap:14}}>
    <Text style={{fontSize:wide?22:18,fontWeight:'700',color:'#294f45'}}>{courseTitle}</Text>
-   <Text style={{fontWeight:'700'}}>{state.stage?t.stage+' '+state.stage+' / 8 · ':''}{({lesson:t.lesson,checkpoint:t.checkpoint,capstone:t.capstone,exam:t.exam} as Record<string,string>)[state.kind]} {state.number??''}{['lesson','capstone'].includes(state.kind)?' / 30':''}</Text>
+   <Text style={{fontWeight:'700'}}>{state.stage?t.stage+' '+state.stage+' / 8 · ':''}{({lesson:t.lesson,checkpoint:state.caseForm?({pl:'Studium przypadku do oceny',nb:'Caseoppgave til vurdering',en:'Assessed case study'})[locale]:t.checkpoint,capstone:t.capstone,exam:t.exam} as Record<string,string>)[state.kind]} {state.number??''}{['lesson','capstone'].includes(state.kind)?' / 30':''}</Text>
    {!!workplaceCourse(course)&&<FallPractice course={course} key={[user,locale,course].join('/')} locale={locale} initiallyOpen={params.praktyka==='1'}/>}
    {inLesson&&<Text accessibilityRole="header" style={{fontSize:wide?38:28,lineHeight:wide?46:35,fontWeight:'800',color:'#15372f'}}>{m.title}</Text>}
    {inLesson?<LessonWorkspace key={[course,state.number,locale].join('/')} course={course} lesson={state.number} locale={locale} material={m} cases={state.cases}
@@ -155,6 +169,11 @@ export default function Pilot(){
    <Block label={t.steps} value={m.steps}/><Block label={t.tips} value={m.tips}/><Block label={t.fact} value={m.curiosity}/><Block label={t.mistakes} value={m.commonMistakes}/><Block label={t.fields} value={m.fields}/>
    <Block label={t.feedback} value={state.feedback}/>
    {state.status==='pending'&&<Text style={{fontWeight:'700'}}>{t.pending} {({pl:'Możesz już czytać dalsze lekcje i rozwiązywać testy w bazie wiedzy.',nb:'Du kan lese videre og ta øvingstester i kunnskapsbanken.',en:'You can read ahead and take practice tests in the knowledge base.'})[locale]}</Text>}
+   {state.kind==='checkpoint'&&<>
+    {!!(stageRetry||state.stageResult)&&<Text accessibilityLiveRegion="polite" style={{fontWeight:'700'}}>{t.feedbackScore} {(stageRetry||state.stageResult).score} / {(stageRetry||state.stageResult).total}</Text>}
+    {writing&&state.stageQuestions?.length>0&&<><Text>{({pl:'Odpowiedz na pytania sytuacyjne i zapisz swoje uzasadnienie. Komplet poprawnych decyzji otwiera kolejny dział lub egzamin końcowy.',nb:'Svar på situasjonsoppgavene og begrunn valget skriftlig. Riktige svar åpner neste trinn eller sluttprøven.',en:'Answer the scenario questions and explain your decision in writing. All correct choices unlock the next stage or final exam.'})[locale]}</Text>
+     {state.stageQuestions.map((q:{id:string;question:string;options:{id:string;text:string}[]},i:number)=><View key={q.id} style={{gap:6}}><Block label={String(i+1)} value={q.question}/>{choices('stage-'+q.id,q.options)}<Block value={stageRetry?.feedback.find(f=>f.id===q.id)?.why}/></View>)}</>}
+   </>}
    {writing&&state.kind==='checkpoint'&&<><Block label={t.task} value={m.task}/>{/rysuj|schemat|tabel|skiss|tegn|tabell|diagram|draw|sketch|table\b/i.test(m.task||'')&&<Text>{recordCopy[locale].alt}</Text>}{input('answer',t.answer,course===sja?10000:6000)}</>}
    {writing&&state.caseForm&&<><Block label={state.caseForm.scenario.title} value={state.caseForm.scenario.description}/>{state.caseForm.fields.map((f:string,i:number)=>input('section-'+i,f,3000))}{Array.from({length:6},(_,i)=>input('risk-'+i,t.risk+' '+(i+1),3000))}<Text>{t.decision}</Text>{choices('decision',[{id:'hold',text:t.hold},{id:'start',text:t.go}])}</>}
    {state.kind==='capstone'&&m.studyChecks?.length>0&&<WorkplaceDecisions key={[course,state.number,locale].join('/')} checks={m.studyChecks} locale={locale}/>}
@@ -162,12 +181,12 @@ export default function Pilot(){
     {rows<12&&<Action label={t.add} fn={()=>persist(draftForm.current,rows+1)}/>}{rows>5&&<Action label={t.remove} fn={()=>persist(Object.fromEntries(Object.entries(draftForm.current).filter(([k])=>!k.startsWith((rows-1)+'-'))),rows-1)}/>}
     <Text>{t.decision}</Text>{choices('decision',[{id:'hold',text:t.hold},{id:'start',text:t.go}])}</>}
    {writing&&state.kind==='exam'&&state.questions.map((q:any,i:number)=><View key={q.id} style={{gap:8}}><Block label={String(i+1)} value={q.question}/>{q.options?choices(q.id,q.options):input(q.id,t.answer,4000)}</View>)}
-   {writing&&<Action label={t.send} disabled={busy||!dirty||(course===sja&&state.kind==='lesson'&&state.options?.length&&form.answer===undefined)} fn={()=>void save()}/>}
+   {writing&&<Action label={state.kind==='checkpoint'&&state.stageQuestions?.length?({pl:'Zakończ egzamin działu',nb:'Fullfør trinnprøven',en:'Finish stage exam'})[locale]:t.send} disabled={busy||!dirty||(state.kind==='checkpoint'&&state.stageQuestions?.some((q:{id:string})=>!form['stage-'+q.id]))} fn={()=>void save()}/>}
    {state.status==='passed'&&<><Text>{t.passed}</Text><Action label={recordCopy[locale].button} disabled={busy} fn={()=>void downloadResult()}/></>}{state.status==='failed'&&<Text>{t.failed}</Text>}
    {typeof state.score==='number'&&state.total>0&&<Text>{t.feedbackScore} {state.score}/{state.total}</Text>}
    {state.kind==='exam'&&['ready','failed'].includes(state.status)&&<Action label={t.ready} disabled={busy} fn={()=>void save(true)}/>}
    </>}
-   <Action label={libraryLabel(locale)} fn={()=>change(()=>{router.setParams({lekcja:String(['lesson','capstone'].includes(state.kind)?state.number:1)});moveTop()})}/>
+   <Action label={libraryLabel(locale)} fn={()=>change(()=>{router.setParams({biblioteka:'1',lekcja:String(['lesson','capstone'].includes(state.kind)?state.number:1)});moveTop()})}/>
   </View>}
   {!!user&&!loading&&<Action label={t.refresh} disabled={busy} fn={()=>change(()=>setRefresh(x=>x+1))}/>}
  </View></ScrollView>;
