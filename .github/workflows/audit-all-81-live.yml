@@ -6,6 +6,9 @@ on:
       - 'scripts/audit-public-course-pages.mjs'
       - 'scripts/audit-programme-media.py'
       - 'scripts/test-programme-media-browser.mjs'
+      - 'scripts/test-norway-stage-eight-browser.mjs'
+      - 'src/norway/StudyLibrary.tsx'
+      - 'app/norge-pilot.tsx'
       - 'public/academy/ksiegowosc-od-podstaw.html'
       - 'public/academy/photos/**'
       - 'public/academy/course-photo-manifest.json'
@@ -74,6 +77,7 @@ jobs:
         run: |
           python3 -m http.server 8787 --directory /tmp/trenerki-full-course-audit >/tmp/trenerki-full-course-http.log 2>&1 &
           sleep 2
+          node scripts/test-norway-stage-eight-browser.mjs http://127.0.0.1:8787
           node scripts/test-programme-media-browser.mjs http://127.0.0.1:8787
           TRENERKI_INTRO_CATALOG_ONLY=1 TRENERKI_VIEWPORT=desktop node scripts/learning-browser.mjs http://127.0.0.1:8787
           TRENERKI_INTRO_CATALOG_ONLY=1 TRENERKI_VIEWPORT=mobile node scripts/learning-browser.mjs http://127.0.0.1:8787
