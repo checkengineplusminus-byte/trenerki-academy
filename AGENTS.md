@@ -2,6 +2,8 @@
 
 **Nadrzędne, obowiązkowe kryteria dla wszystkich kursów Trenerki.com, nowych i istniejących** znajdują się w [docs/COURSE_QUALITY_STANDARD.md](docs/COURSE_QUALITY_STANDARD.md). Traktuj je jako warunek przyjęcia pracy, a nie sugestię.
 
+Stosuj też [wzorzec dydaktyczny Stillas potwierdzony przez Adriana 11.12.2026](docs/COURSE_REFERENCE_STILLAS.md): rozbudowana baza wiedzy, własne obrazy powiązane z pytaniami, zadania SJT, omówienia i ciąg egzaminów działów zakończony egzaminem końcowym. To odniesienie dla wszystkich kursów, a nie potwierdzenie odbioru.
+
 **Zdjęcia i okładki dla Trenerki generujemy wyłącznie w ChatGPT, narzędziem `image_gen`.** Decyzja Adriana ponownie potwierdzona 04.12.2026. Nie korzystaj do generowania zdjęć z fal.ai, Runway, vidIQ ani innych zewnętrznych programów, modeli czy usług. Nie zmieniaj tego narzędzia ani nie kieruj Adriana do doładowania innego generatora bez jego wyraźnej zmiany tej zasady. Dotyczy to wszystkich krajów, języków, kursów i elementów strony. Pochodzenie i dowód wygenerowania zapisuj wyłącznie w dokumentacji redakcyjnej. Sam napis „generated_inhouse” nie potwierdza zgodności.
 
 Przed każdą pracą nad stroną, katalogiem, kursem lub symulatorem sprawdź także rozdział „Zasady całej strony i odbiór materiałów wizualnych” w tym samym standardzie. Wszystkie obrazy, okładki, filmy, miniatury i animacje muszą być bez widocznych ludzkich twarzy, również w tle i odbiciach. Sprawdź gotowy materiał przed wydaniem. W głównym katalogu Driving Academy jest zwykłą kartą bez dodatkowego banera i skrótu do symulatora. Nowe elementy spoza zlecenia wymagają uzgodnienia.

@@ -2,12 +2,13 @@ import React, {useRef, useState} from 'react';
 import {Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View} from 'react-native';
 import LessonPhotos from './LessonPhotos';
 import LessonSupport from './LessonSupport';
+import LessonActivities,{type LearningActivity} from './LessonActivities';
 import WorkplaceDecisions,{decisionsLabel,type WorkplaceCheck} from './WorkplaceDecisions';
 import type {Locale} from './studyClient';
 
 type Material = {title:string; goal?:string; body:string; scenario?:string; steps?:string[];
  curiosity?:string|string[]; tips?:string[]; commonMistakes?:string|string[]; fields?:string[];
- studyChecks?:WorkplaceCheck[]; exercise?:string; homework?:string; illustration?:{alt:string;svg:string}};
+ studyChecks?:WorkplaceCheck[]; activities?:LearningActivity[]; exercise?:string; homework?:string; illustration?:{alt:string;svg:string}};
 type Props = {course:string; lesson:number; locale:Locale; material:Material; initialWork?:boolean;
  children:React.ReactNode; cases?:{title:string;brief?:string;description?:string}[]; onMove?:()=>void};
 const words = {
@@ -38,7 +39,8 @@ export default function LessonWorkspace({course,lesson,locale,material:m,initial
  const structured=core.length>0&&core.every(p=>p.indexOf('\n')>0&&p.indexOf('\n')<100);
  const concepts=structured?core.map(p=>({title:p.slice(0,p.indexOf('\n')),body:p.slice(p.indexOf('\n')+1)})):[{title:t.learn,body:core.join('\n\n')}];
  const facts=paragraphs(m.curiosity);
- const sections=[...concepts.map(c=>c.title),...(m.scenario||m.steps?.length||cases?.length||m.fields?.length?[t.example]:[]),...(checks.length?[decisionsLabel[locale]]:[]),...(facts.length?[t.facts]:[]),t.work];
+ const activitiesLabel={pl:'Przećwicz i sprawdź',nb:'Undersøk og prøv',en:'Explore and practise'}[locale];
+ const sections=[...concepts.map(c=>c.title),...(m.scenario||m.steps?.length||cases?.length||m.fields?.length?[t.example]:[]),...(m.activities?.length?[activitiesLabel]:[]),...(checks.length?[decisionsLabel[locale]]:[]),...(facts.length?[t.facts]:[]),t.work];
  const final=sections.length-1;
  const linkedPhoto=Platform.OS==='web'&&typeof window!=='undefined'?Number(new URLSearchParams(window.location.search).get('foto')):0;
  const [page,setPage]=useState(initialWork?final:linkedPhoto&&sections.includes(t.example)?sections.indexOf(t.example):0);
@@ -67,7 +69,7 @@ export default function LessonWorkspace({course,lesson,locale,material:m,initial
       selected===t.example?<><Paragraphs value={m.scenario}/>{cases?.map((c,i)=><View key={i} style={styles.group}><Text style={styles.subheading}>{c.title}</Text><Paragraphs value={c.brief||c.description}/></View>)}
        {!!m.steps?.length&&<View style={styles.group}><Text style={styles.subheading}>{t.observations}</Text>{m.steps.map((s,i)=><View style={styles.fact} key={i}><Text style={styles.small}>{i+1}</Text><Text style={[styles.prose,{flex:1}]}>{s}</Text></View>)}</View>}
        <Paragraphs value={m.fields}/></>:
-      selected===decisionsLabel[locale]?<WorkplaceDecisions checks={checks} locale={locale}/>:selected===t.facts?<>{facts.map((fact,i)=>{const br=fact.indexOf('\n');return <View key={i} style={styles.factCard}>{br>0&&<Text style={styles.subheading}>{fact.slice(0,br)}</Text>}<Paragraphs value={br>0?fact.slice(br+1):fact}/></View>})}</>:
+      selected===activitiesLabel?<LessonActivities activities={m.activities} locale={locale}/>:selected===decisionsLabel[locale]?<WorkplaceDecisions checks={checks} locale={locale}/>:selected===t.facts?<>{facts.map((fact,i)=>{const br=fact.indexOf('\n');return <View key={i} style={styles.factCard}>{br>0&&<Text style={styles.subheading}>{fact.slice(0,br)}</Text>}<Paragraphs value={br>0?fact.slice(br+1):fact}/></View>})}</>:
       <>{children}{!!m.commonMistakes?.length&&<Disclosure title={t.errors}><Paragraphs value={m.commonMistakes}/></Disclosure>}
        <LessonSupport locale={locale} material={m}/></>}
     </View>

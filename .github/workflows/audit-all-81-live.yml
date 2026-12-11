@@ -13,6 +13,9 @@ on:
       - 'scripts/test-programme-media-browser.mjs'
       - 'scripts/test-norway-stage-eight-browser.mjs'
       - 'scripts/test-norway-final-exam-browser.mjs'
+      - 'scripts/test-norway-learning-activities-browser.mjs'
+      - 'src/norway/LessonActivities.tsx'
+      - 'src/norway/LessonWorkspace.tsx'
       - 'src/norway/StudyLibrary.tsx'
       - 'app/norge-pilot.tsx'
       - 'public/academy/ksiegowosc-od-podstaw.html'
@@ -85,6 +88,7 @@ jobs:
           sleep 2
           node scripts/test-norway-stage-eight-browser.mjs http://127.0.0.1:8787
           node scripts/test-norway-final-exam-browser.mjs http://127.0.0.1:8787
+          node scripts/test-norway-learning-activities-browser.mjs http://127.0.0.1:8787
           node scripts/test-programme-media-browser.mjs http://127.0.0.1:8787
           TRENERKI_INTRO_CATALOG_ONLY=1 TRENERKI_VIEWPORT=desktop node scripts/learning-browser.mjs http://127.0.0.1:8787
           TRENERKI_INTRO_CATALOG_ONLY=1 TRENERKI_VIEWPORT=mobile node scripts/learning-browser.mjs http://127.0.0.1:8787

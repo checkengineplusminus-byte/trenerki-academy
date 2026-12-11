@@ -41,6 +41,7 @@ def main():
             or accounting["invalid_answer_key_shapes"] != "0" or accounting["duplicate_exercise_ids"] != "0"):
         failures.append("Accounting curriculum, exercises or homework incomplete.")
     print("Final exam bank", run(TESTS / "20261211-norway-final-exams.sql"))
+    print("Scaffold learning depth", run(TESTS / "20261211-stillas-learning-depth.sql"))
     exams, = run(TESTS / "20261211-norway-stage-exams.sql")
     if exams["stage_versions"] != "192" or exams["errors"] != "0" or int(exams["smallest_exam"] or 0) < 3:
         failures.append("Norwegian stage exam coverage, grading or feedback is incomplete.")
