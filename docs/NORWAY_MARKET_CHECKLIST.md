@@ -1,5 +1,15 @@
 # NORWAY — delivery checklist / register
 
+## Odbiór nawigacji i materiałów fotograficznych · 11 grudnia 2026
+
+Wersja czytnika `df70ca67ec81af7d44a737392d0b84b64f1508b5` działa na trenerki.com. Czytnik zapamiętuje ostatnio otwartą lekcję osobno dla każdego konta i kursu w używanej przeglądarce. Po ukończeniu ćwiczeniowego testu działu uczestnik może przejść dalej i wrócić do omówienia. Dziennik testów obejmuje 64 przejścia po działach, w tym przejście z ósmego do egzaminu końcowego.
+
+W prywatnym czytniku kursanta potwierdzono zgodność treści i rzeczywistych plików dla 339 zdjęć i 720 wersji językowych lekcji. Każda z 240 lekcji ma co najmniej jedno własne zdjęcie. Dodano 192 fotografie z ćwiczeniami w NB, PL i EN. W ćwiczeniu otwartym kursant wpisuje odpowiedź przed odsłonięciem przykładowego rozumowania. Test przeglądarkowy wykonał każde z tych 192 ćwiczeń przy szerokości 390 i 1365 px, łącznie 384 próby, na środowisku testowym z materiałem zgodnym z prywatnym czytnikiem. Osobno sprawdzono pobieranie materiałów przez funkcje używane przez uczestnika i zgodność bajtów zdjęć.
+
+Siódma lekcja kursu podestów ma 20 osobnych zdjęć. W Chromium sprawdzono przejście przez wszystkie 20, wybór z listy, granice galerii oraz gesty w widoku mobilnym. Test objął odróżnienie przewijania pionowego od zmiany zdjęcia. Próby dotyczą emulowanych rozmiarów ekranu. Odbiór na fizycznym telefonie i niezależny odbiór merytoryczny pozostają otwarte.
+
+Na dzień kontroli 5 z 240 lekcji osiąga minimum 20 fotografii. Do minimum wszystkich lekcji brakuje 4461 odrębnych zdjęć. Pozostają także odbiory zestawów dla etapów, materiałów ruchomych, pięć pełnych rund jakości końcowych wersji, pomiar czasu nauki i odbiór przez człowieka z kwalifikacjami. Wszystkie osiem ofert ma status zamknięty.
+
 ## Korekta kursów po próbie właściciela
 
 W norweskim pilotażu pokazujemy zdjęcia i pytania z omówieniem. Dotychczasowe animacje wyłączamy na prośbę właściciela. Uczestnik z dostępem może przeczytać wszystkie 30 lekcji i ćwiczyć poszczególne etapy podczas oczekiwania na ocenę. Próby treningowe nie zapisują zaliczeń. Zakup publiczny wymaga odbioru. Cel czasu dla programu Verneombud/AMU wymaga zmierzenia w pilotażu.
