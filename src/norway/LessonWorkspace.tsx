@@ -48,7 +48,7 @@ export default function LessonWorkspace({course,lesson,locale,material:m,initial
  }
  const selected=sections[page],concept=concepts[page];
  const hasMedia=page!==final&&(lesson===1||!!m.illustration?.svg||selected===t.example);
- const initialPhoto=selected===t.example&&linkedPhoto>0?linkedPhoto:course==='no-sja-risikovurdering'&&lesson===1?([1,2,10][page]||1):1;
+ const initialPhoto=selected===t.example&&linkedPhoto>0?linkedPhoto:course==='no-sja-risikovurdering'&&lesson===1?([1,2,10][page]||page+1):page+1;
  const fallback=lesson===1?<Image accessibilityLabel={m.title} resizeMode="cover" source={{uri:(Platform.OS==='web'?'':'https://trenerki.com')+'/academy/covers/norge/'+course+'-800.webp'}} style={styles.art}/>
    :m.illustration?.svg?<Image accessibilityLabel={m.illustration.alt} resizeMode="contain" style={styles.art} source={{uri:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(m.illustration.svg)}}/>:null;
  const navigation=<View style={styles.nav}>{sections.map((name,i)=><Pressable key={i} accessibilityRole="button" accessibilityState={{selected:i===page}} onPress={()=>go(i)} style={[styles.navItem,i===page&&styles.navCurrent]}>

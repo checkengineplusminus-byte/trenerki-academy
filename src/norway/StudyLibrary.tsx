@@ -1,5 +1,5 @@
 import React, {useEffect,useState} from 'react';
-import {ActivityIndicator,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
+import {ActivityIndicator,Image,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import {supabase} from '../supabase';
 import LessonPhotos from './LessonPhotos';
 import type {Locale} from './studyClient';
@@ -16,7 +16,7 @@ const assessmentCopy={
 };
 export const libraryLabel=(lang:Locale)=>copy[lang].library;
 type Check={q:string;yes:string;no:string;why:string};
-type Lesson={n:number;stage:number;title:string;body:string;goal:string;scenario?:string;steps?:string[];tips?:string[];facts?:string|string[];mistakes?:string|string[];exercise:string;homework:string;checks:Check[];selfCheck?:{q:string;answer:string;why:string};photoCount:number};
+type Lesson={n:number;stage:number;title:string;body:string;goal:string;scenario?:string;steps?:string[];tips?:string[];facts?:string|string[];mistakes?:string|string[];exercise:string;homework:string;checks:Check[];selfCheck?:{q:string;answer:string;why:string};illustration?:{svg?:string;alt?:string};photoCount:number};
 type Book={title:string;stages:string[];lessons:Lesson[]};
 function Button({label,click,selected=false,disabled=false}:{label:string;click:()=>void;selected?:boolean;disabled?:boolean}){
  return <Pressable accessibilityRole="button" accessibilityState={{selected,disabled}} onPress={click} disabled={disabled} style={[s.button,selected&&s.active,disabled&&s.disabled]}><Text style={[s.link,selected&&s.white]}>{label}</Text></Pressable>;
@@ -47,7 +47,7 @@ function drawQuestions(lessons:Lesson[], mock:boolean):PracticeQuestion[]{
  const unique=new Map(result.map(item=>[item.q,item]));
  return shuffled([...unique.values()]);
 }
-function Quiz({lessons,mock,lang,exit,assessmentLabel,openAssessment}:{lessons:Lesson[];mock:boolean;lang:Locale;exit:()=>void;assessmentLabel:string;openAssessment:()=>void}){
+function Quiz({lessons,mock,lang,exit,assessmentLabel,openAssessment,nextStage}:{lessons:Lesson[];mock:boolean;lang:Locale;exit:()=>void;assessmentLabel:string;openAssessment:()=>void;nextStage?:{label:string;open:()=>void}}){
  const t=copy[lang];
  const [questions,setQuestions]=useState(()=>drawQuestions(lessons,mock));
  const [answers,setAnswers]=useState<Record<number,string>>({});
@@ -63,7 +63,7 @@ function Quiz({lessons,mock,lang,exit,assessmentLabel,openAssessment}:{lessons:L
  <TextInput multiline editable={!done} style={s.written} accessibilityLabel={t.written+' '+(i+1)} placeholder={t.written} value={answers[i]||''} onChangeText={value=>answer(i,value)}/>}
  {done&&<Text selectable style={s.prose}>{item.options?(answers[i]===item.answer?'✓':'✗'):t.model}{'\n'}{item.answer}{'\n'}{item.why}</Text>}
  </View>)}
- {done?<>{choices.length>0&&<Text accessibilityLiveRegion="polite" style={s.title}>{t.score} {score} / {choices.length}</Text>}<Button label={assessmentLabel} click={openAssessment}/><Button label={t.again} click={retry}/><Button label={t.lessons} click={exit}/></>:<><Text>{t.choose}</Text><Button label={t.finish} disabled={!questions.length||questions.some((_,i)=>!answers[i]?.trim())} click={()=>setDone(true)}/></>}
+ {done?<>{choices.length>0&&<Text accessibilityLiveRegion="polite" style={s.title}>{t.score} {score} / {choices.length}</Text>}{nextStage&&score===choices.length&&<Button label={nextStage.label} click={nextStage.open}/>}<Button label={assessmentLabel} click={openAssessment}/><Button label={t.again} click={retry}/><Button label={t.lessons} click={exit}/></>:<><Text>{t.choose}</Text><Button label={t.finish} disabled={!questions.length||questions.some((_,i)=>!answers[i]?.trim())} click={()=>setDone(true)}/></>}
  </View>;
 }
 export default function StudyLibrary({course,lang,start,onExit,onMove,assessment}:{course:string;lang:Locale;start:number;onExit:()=>void;onMove:()=>void;assessment:'exam'|'result'|'status'}){
@@ -79,19 +79,25 @@ export default function StudyLibrary({course,lang,start,onExit,onMove,assessment
  const hasQuestions=(units:Lesson[])=>units.some(x=>x.checks.length>0||Boolean(x.selfCheck?.q&&x.selfCheck.answer));
  const stageAvailable=hasQuestions(group),mockAvailable=hasQuestions(book.lessons);
  const assessmentLabel=assessmentCopy[lang][assessment];
+ const nextLesson=book.lessons.find(x=>x.n===l.n+1);
+ const nextStage=book.lessons.find(x=>x.stage===l.stage+1);
+ const atStageEnd=nextLesson?.stage!==l.stage;
+ const back={pl:'Cofnij do lekcji',nb:'Tilbake til leksjonen',en:'Back to the lesson'}[lang];
  function move(num:number){setN(num);setTest(null);setToc(false);onMove();}
  return <View style={s.group}><Text accessibilityRole="header" style={s.title}>{t.library}</Text>
  {course==='no-verneombud-40'&&<Text style={s.prose}>{t.duration}</Text>}
  <View style={s.row}><Button label={t.lessons} selected={toc} click={()=>{setToc(!toc);setTest(null)}}/><Button label={t.mock} selected={test==='course'} disabled={!mockAvailable} click={()=>{setTest('course');setToc(false);onMove()}}/><Button label={t.practice} click={onExit}/></View>
- {toc?<View style={s.card}>{book.stages.map((name,i)=><View key={i} style={s.group}><Text style={s.subtitle}>{t.stage} {i+1} · {name}</Text>{book.lessons.filter(x=>x.stage===i+1).map(x=><Button key={x.n} label={x.n+'. '+x.title} selected={x.n===n} click={()=>move(x.n)}/>)}</View>)}</View>:test?<><Text style={s.subtitle}>{test==='stage'?t.quiz+' '+l.stage:t.mock}</Text><Quiz assessmentLabel={assessmentLabel} openAssessment={onExit} key={test+'-'+l.stage} lessons={test==='stage'?group:book.lessons} mock={test==='course'} lang={lang} exit={()=>{setTest(null);setToc(true);onMove()}}/></>:<>
+ {(test||toc)&&<Button label={back} click={()=>{setTest(null);setToc(false);onMove()}}/>}
+ {toc?<View style={s.card}>{book.stages.map((name,i)=><View key={i} style={s.group}><Text style={s.subtitle}>{t.stage} {i+1} · {name}</Text>{book.lessons.filter(x=>x.stage===i+1).map(x=><Button key={x.n} label={x.n+'. '+x.title} selected={x.n===n} click={()=>move(x.n)}/>)}</View>)}</View>:test?<><Text style={s.subtitle}>{test==='stage'?t.quiz+' '+l.stage:t.mock}</Text><Quiz assessmentLabel={assessmentLabel} openAssessment={onExit} nextStage={test==='stage'&&atStageEnd&&nextStage?{label:t.next+' · '+t.stage+' '+nextStage.stage,open:()=>move(nextStage.n)}:undefined} key={test+'-'+l.stage} lessons={test==='stage'?group:book.lessons} mock={test==='course'} lang={lang} exit={()=>{setTest(null);setToc(true);onMove()}}/></>:<>
  <Text>{t.stage} {l.stage} / 8 · {l.n} / {book.lessons.length}</Text><Text accessibilityRole="header" style={s.title}>{l.title}</Text>
- <Section value={l.goal}/><Section value={l.body.replace(/\n\n(?:Decyzja na budowie|Valg på arbeidsplassen|Decision on site)\n[^\n]*\nA\. [^\n]*\nB\. [^\n]*\n[^\n]*/g,'')}/>{!!l.photoCount&&<LessonPhotos course={course} locale={lang} lesson={l.n} library/>}
+ <Section value={l.goal}/><Section value={l.body.replace(/\n\n(?:Decyzja na budowie|Valg på arbeidsplassen|Decision on site)\n[^\n]*\nA\. [^\n]*\nB\. [^\n]*\n[^\n]*/g,'')}/>{l.photoCount>0?<LessonPhotos course={course} locale={lang} lesson={l.n} library/>:l.illustration?.svg?<Image accessible accessibilityLabel={l.illustration.alt} resizeMode="contain" style={{height:240,width:'100%'}} source={{uri:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(l.illustration.svg)}}/>:null}
  <Section heading={t.case} value={l.scenario}/><Section heading={t.steps} value={l.steps}/><Section heading={t.tips} value={l.tips}/><Section heading={t.facts} value={l.facts}/><Section heading={t.errors} value={l.mistakes}/>
  <Text accessibilityRole="header" style={s.subtitle}>{t.check}</Text>
  {l.selfCheck&&<Review key={l.selfCheck.q} q={l.selfCheck.q} answer={l.selfCheck.answer} why={l.selfCheck.why} lang={lang}/>}
  {l.checks.map(c=><Review key={c.q} q={c.q} answer={c.yes} why={c.why} lang={lang}/>)}
  <Section heading={t.task} value={l.exercise}/><Section heading={t.home} value={l.homework}/>
- <View style={s.row}>{l.n>1&&<Button label={t.prev} click={()=>move(l.n-1)}/>}<Button label={t.quiz+' '+l.stage} disabled={!stageAvailable} click={()=>{setTest('stage');onMove()}}/>{l.n<book.lessons.length?<Button label={t.next} click={()=>move(l.n+1)}/>:<><Button label={assessmentLabel} click={onExit}/><Button label={t.mock} disabled={!mockAvailable} click={()=>{setTest('course');onMove()}}/></>}</View>
+ <View style={s.row}>{l.n>1&&<Button label={t.prev} click={()=>move(l.n-1)}/>}<Button label={t.quiz+' '+l.stage} disabled={!stageAvailable} click={()=>{setTest('stage');onMove()}}/>{!atStageEnd&&nextLesson&&<Button label={t.next} click={()=>move(nextLesson.n)}/>}
+ {!nextLesson&&<><Button label={assessmentLabel} click={onExit}/><Button label={t.mock} disabled={!mockAvailable} click={()=>{setTest('course');onMove()}}/></>}</View>
  </>}</View>;
 }
-const s=StyleSheet.create({written:{minHeight:80,padding:12,fontSize:16,borderWidth:1,borderColor:'#78928a',borderRadius:6,textAlignVertical:'top'},group:{gap:12},row:{flexDirection:'row',flexWrap:'wrap',gap:8},card:{backgroundColor:'white',padding:18,borderRadius:12,borderWidth:1,borderColor:'#c8d8d2',gap:12},title:{fontSize:27,fontWeight:'800',color:'#163d33'},subtitle:{fontSize:18,fontWeight:'700',color:'#204b40'},prose:{fontSize:17,lineHeight:27,color:'#263c33',maxWidth:850},button:{minHeight:42,justifyContent:'center',paddingHorizontal:14,paddingVertical:9,borderWidth:1,borderRadius:7,borderColor:'#70958a',backgroundColor:'#fff'},active:{backgroundColor:'#205346'},disabled:{opacity:.65},link:{color:'#204b40',fontWeight:'600'},white:{color:'#fff'}});
+const s=StyleSheet.create({written:{minHeight:80,padding:12,fontSize:16,borderWidth:1,borderColor:'#78928a',borderRadius:6,textAlignVertical:'top'},group:{gap:12},row:{flexDirection:'row',flexWrap:'wrap',gap:8},card:{backgroundColor:'white',padding:18,borderRadius:12,borderWidth:1,borderColor:'#c8d8d2',gap:12},title:{fontSize:27,fontWeight:'800',color:'#163d33'},subtitle:{fontSize:18,fontWeight:'700',color:'#204b40'},prose:{fontSize:17,lineHeight:27,color:'#263c33',maxWidth:850},button:{minHeight:44,justifyContent:'center',paddingHorizontal:14,paddingVertical:9,borderWidth:1,borderRadius:7,borderColor:'#70958a',backgroundColor:'#fff'},active:{backgroundColor:'#205346'},disabled:{opacity:.65},link:{color:'#204b40',fontWeight:'600'},white:{color:'#fff'}});

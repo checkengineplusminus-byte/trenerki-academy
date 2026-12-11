@@ -9,7 +9,8 @@ const user={id:'00000000-0000-4000-a000-000000000218',email:'reader@example.test
 const stages=Array.from({length:8},(_,i)=>'Przykładowy etap '+(i+1));
 const lessons=Array.from({length:30},(_,i)=>({n:i+1,stage:Math.min(8,Math.floor(i/4)+1),
  title:'Temat ćwiczebny '+(i+1),goal:'Cel ćwiczebny',body:'Materiał próbny.',
- checks:[],photoCount:0,...(i===29?{selfCheck:{q:'Jak sprawdzisz ustalenia?',answer:'Porównam zapis z obserwacją.',why:'Oba źródła są dostępne.'}}:{})}));
+ checks:i===3?[{q:'Który zapis potwierdza wykonanie ćwiczenia?',yes:'Zapis wykonanej czynności.',no:'Plan na jutro.',why:'Opis dotyczy wykonanej czynności.'}]:[],
+ illustration:{svg:'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="green"/></svg>',alt:'Schemat ćwiczebny'},photoCount:0,...(i===29?{selfCheck:{q:'Jak sprawdzisz ustalenia?',answer:'Porównam zapis z obserwacją.',why:'Oba źródła są dostępne.'}}:{})}));
 const browser=await chromium.launch();
 try{
  for(const width of [390,1365]){
@@ -66,6 +67,36 @@ try{
    else await page.getByText('Praca czeka na ocenę.',{exact:false}).waitFor();
    assert(reads>before,'Leaving the library must retrieve the current graded state');
    assert.equal(gradedWrites,0,'A self-test must not submit or start a graded exam');
+   await page.getByRole('button',{name:'‹ Cofnij do moich kursów',exact:true}).click();
+   const back=page.getByRole('button',{name:'‹ Cofnij do katalogu norweskiego',exact:true});
+   await back.waitFor();
+   assert((await back.boundingBox()).height>=44);
+   await back.click();
+   const catalogBack=page.getByRole('link',{name:'‹ Cofnij do wyboru języka',exact:true});
+   await catalogBack.waitFor();
+   assert((await catalogBack.boundingBox()).height>=44);
+   const programme='/academy/norge/'+course+'/pl.html';
+   await page.goto(origin+programme);
+   const resume=page.getByRole('link',{name:'Rozpocznij lub kontynuuj kurs',exact:true});
+   assert.equal(await resume.getAttribute('href'),'/norge-pilot?kurs='+course+'&lang=pl');
+   await page.getByRole('link',{name:'‹ Cofnij do wszystkich kursów',exact:true}).click();
+   await catalogBack.waitFor();
+   if(ready){
+    await page.goto(origin+'/norge-pilot?lang=pl&kurs='+course+'&lekcja=4');
+    await page.getByRole('heading',{name:'Temat ćwiczebny 4'}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Następna lekcja',exact:true}).count(),0);
+    await page.getByRole('img',{name:'Schemat ćwiczebny'}).waitFor();
+    const stageTest=page.getByRole('button',{name:'Test etapu 1',exact:true});
+    await stageTest.click();
+    await page.getByRole('button',{name:'Cofnij do lekcji',exact:true}).click();
+    await stageTest.click();
+    await page.getByRole('button',{name:'Zapis wykonanej czynności.',exact:true}).click();
+    await page.getByRole('button',{name:'Sprawdź odpowiedzi',exact:true}).click();
+    await page.getByRole('button',{name:'Następna lekcja · Etap 2',exact:true}).click();
+    await page.getByRole('heading',{name:'Temat ćwiczebny 5'}).waitFor();
+    await page.getByRole('button',{name:'‹ Cofnij do bieżącego zadania',exact:true}).click();
+    await page.getByRole('button',{name:'Rozpocznij podejście',exact:true}).waitFor();
+   }
    await context.close();
   }
   console.log('Stage 8, final-lesson navigation and written-only self-test passed at '+width+'px.');

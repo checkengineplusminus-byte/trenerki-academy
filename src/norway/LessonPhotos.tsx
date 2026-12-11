@@ -28,7 +28,7 @@ function Gallery({course,lesson,locale,fallback,initialPhoto=1,library=false}:Pr
   setFailure(false);
   void (async()=>{
    const {data,error}=await supabase.rpc(photoRpc,{p_course:course,p_lesson:lesson,p_lang:locale});
-   if(active){if(error||!Array.isArray(data))setFailure(true);else {setPhotos(data);setListed(true);const i=data.findIndex(p=>p.n===initialPhoto);setIndex(i>=0?i:0)}}
+   if(active){if(error||!Array.isArray(data))setFailure(true);else {setPhotos(data);setListed(true);const i=data.findIndex(p=>p.n===initialPhoto);setIndex(i>=0?i:data.length?(initialPhoto-1)%data.length:0)}}
   })().catch(()=>{if(active)setFailure(true)});
   return ()=>{active=false};
  },[course,lesson,locale,initialPhoto,retry,photoRpc]);
@@ -50,8 +50,8 @@ function Gallery({course,lesson,locale,fallback,initialPhoto=1,library=false}:Pr
    {picture?.n===current.n?<Image accessibilityLabel={current.alt} accessible resizeMode="contain" source={{uri:picture.uri}} style={{width:'100%',height:'100%'}} onError={()=>setFailure(true)}/>:<ActivityIndicator accessibilityLabel={t.loading}/>}
   </View>
   <Text selectable style={styles.alt}>{current.alt}</Text>
-  <View style={styles.row}><Button label={t.before} disabled={!index} onPress={()=>setIndex(i=>i-1)}/>
-   <Pressable accessibilityRole="button" accessibilityLabel={({pl:'Wybierz zdjęcie',nb:'Velg bilde',en:'Choose a photo'})[locale]} accessibilityState={{expanded:picking}} onPress={()=>setPicking(!picking)} style={styles.button}><Text style={styles.buttonText}>{index+1} / {photos.length} ▾</Text></Pressable><Button label={t.after} disabled={index===photos.length-1} onPress={()=>setIndex(i=>i+1)}/></View>
+  {photos.length>1&&<View style={styles.row}><Button label={t.before} disabled={!index} onPress={()=>setIndex(i=>i-1)}/>
+   <Pressable accessibilityRole="button" accessibilityLabel={({pl:'Wybierz zdjęcie',nb:'Velg bilde',en:'Choose a photo'})[locale]} accessibilityState={{expanded:picking}} onPress={()=>setPicking(!picking)} style={styles.button}><Text style={styles.buttonText}>{index+1} / {photos.length} ▾</Text></Pressable><Button label={t.after} disabled={index===photos.length-1} onPress={()=>setIndex(i=>i+1)}/></View>}
   {picking&&<View style={{gap:5}}>{photos.map((p,i)=><Pressable key={p.n} accessibilityRole="button" accessibilityState={{selected:i===index}} style={styles.button} onPress={()=>{setIndex(i);setPicking(false)}}><Text style={styles.buttonText}>{p.n}. {p.title}</Text></Pressable>)}</View>}
  </View>;
 }

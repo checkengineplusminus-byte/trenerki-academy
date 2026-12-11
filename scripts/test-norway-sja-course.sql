@@ -51,10 +51,15 @@ begin
   end if;
   reply:=public.ta_sja_pilot_v1(learner,'submit_'||kind,'pl',send);
   if kind in('lesson','capstone') and (reply->>'selfCheckFeedback' is distinct from material#>>'{assessment,feedback}' or coalesce(length(reply->>'selfCheckFeedback'),0)=0) then raise exception 'Missing post-submission feedback';end if;
+  if kind='lesson' then
+   if reply->>'status' is distinct from 'submitted' or (reply->>'nextLesson')::int is distinct from number+1 then raise exception 'Ordinary lesson did not advance %',number; end if;
+   continue;
+  end if;
   if reply->>'status' is distinct from 'pending' then raise exception 'Submission % % failed: %',kind,number,reply;end if;
   target:=jsonb_build_object('kind',kind,'number',number,'user_id',learner);
   review:=public.ta_sja_pilot_v1(reviewer,'review_read','pl',target);
   if review->'submission'->>'status' is distinct from 'pending' then raise exception 'No independent review';end if;
+  if kind='checkpoint' and jsonb_array_length(review#>'{reviewMaterial,stageWork}') is distinct from least(ends[stage],29)-coalesce(ends[stage-1],0) then raise exception 'Missing written work at stage %',stage; end if;
   grades:=(select jsonb_object_agg(v->>'id',2) from jsonb_array_elements(review->'reviewMaterial'->'criteria') v);
   reply:=public.ta_sja_pilot_v1(reviewer,'review_decide','pl',target||jsonb_build_object('submissionId',review->'submission'->'submissionId','levels',grades,'decision','accepted','feedback','Synthetic reviewer evaluation for rollback integration only.'));
   if reply->>'status' is distinct from 'accepted' then raise exception 'Test decision failed %',reply;end if;

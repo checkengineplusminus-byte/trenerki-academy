@@ -21,9 +21,9 @@ begin
  v:=public.ta_sja_pilot_v1(gen_random_uuid(),'review_queue','nb','{}'); if v->>'error' is distinct from 'reviewer_required' then raise exception 'reviewer role'; end if;
  select material->'assessment'->'correctOption' into a from ta_norway_private.lesson_drafts where course_slug='no-sja-risikovurdering' and lesson_no=1 and locale='nb';
  v:=public.ta_sja_pilot_v1(u,'submit_lesson','nb',jsonb_build_object('lesson',1,'exercise','Synthetic written practice for rollback test only.','homework','Separate synthetic written homework for rollback test only.','answer',a));
- if v->>'status' is distinct from 'pending' or v->>'nextLesson' is distinct from '1' then raise exception 'pending submission'; end if;
+ if v->>'status' is distinct from 'submitted' or v->>'nextLesson' is distinct from '2' then raise exception 'pending submission'; end if;
  if (select lessons->'1'->>'submissionId' from ta_norway_private.sja_pilot_progress where user_id=u) is null then raise exception 'submission ID'; end if;
- v:=public.ta_sja_pilot_v1(u,'submit_lesson','nb','{"lesson":1}'); if v->>'error' is distinct from 'already_submitted' then raise exception 'duplicate'; end if;
+ v:=public.ta_sja_pilot_v1(u,'submit_lesson','nb','{"lesson":1}'); if v->>'error' is distinct from 'lesson_locked' then raise exception 'duplicate'; end if;
  insert into ta_norway_private.sja_pilot_reviewers(user_id) values(u) on conflict(user_id) do update set active=true;
  v:=public.ta_sja_pilot_v1(u,'review_read','nb',jsonb_build_object('user_id',u,'kind','lesson','number',1)); if v->>'error' is distinct from 'self_review_forbidden' then raise exception 'self review'; end if;
  -- Simulated prior approvals only inside rollback, not expert approval.

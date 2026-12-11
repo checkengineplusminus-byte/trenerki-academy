@@ -59,6 +59,10 @@ export default function SjaReviewQueue(){
    {render('Pytanie',m.assessment?.question)}
    {render('Odpowiedź kursanta',typeof s.answer==='number'?m.assessment?.options?.[s.answer]:s.answer)}
    {render('Wskazówki do oceny',m.rubric||m.assessment?.feedback||m.assessment?.answer)}
+   {m.stageWork?.map((work:{number:number;title:string;exercise:string;homework:string;question:string;answer:string})=><View key={work.number} style={{gap:5}}>
+    <Text style={{fontWeight:'700'}}>Lekcja {work.number} · {work.title}</Text>
+    {render('Ćwiczenie',work.exercise)}{render('Praca domowa',work.homework)}{render(work.question,work.answer)}
+   </View>)}
    {s.general&&Object.entries(s.general).map(([k,v])=>render(k,v))}
    {Array.isArray(s.rows)&&s.rows.map((r:Record<string,string>,i:number)=><View key={i}><Text style={{fontWeight:'700'}}>{i+1}. {r.step}</Text>{Object.entries(r).filter(([k])=>k!=='step').map(([k,v])=>render(k,v))}</View>)}
    {Array.isArray(criteria)&&criteria.map((c:{id:string;description:string;weight:number;critical:boolean})=><View key={c.id}><Text>{c.description} · {c.weight}%{c.critical?' · krytyczne':''}</Text><View style={{flexDirection:'row',gap:8}}>{[0,1,2].map(v=><Pressable key={v} style={button} accessibilityRole="radio" accessibilityState={{checked:levels[c.id]===v}} disabled={busy} onPress={()=>setLevels(old=>({...old,[c.id]:v}))}><Text>{levels[c.id]===v?'● ':''}{v}/2</Text></Pressable>)}</View></View>)}
