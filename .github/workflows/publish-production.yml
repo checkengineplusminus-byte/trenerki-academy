@@ -196,5 +196,5 @@ jobs:
           node-version: '22'
       - name: Verify exact production HTML, engine and authored modules
         run: node scripts/check-live-driving-release.mjs
-      - name: Check all published programme pages, enrolment links and reviewed photo bytes on the live site
+      - name: Check all public programmes, covers and lesson images on the live site
         run: python3 scripts/audit-programme-media.py --live

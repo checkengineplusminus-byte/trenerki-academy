@@ -2,11 +2,12 @@
 import argparse
 import hashlib
 import json
+import subprocess
+from tempfile import TemporaryDirectory
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
-from urllib.request import Request, urlopen
 
 ORIGIN = "https://trenerki.com"
 ROOT = Path(__file__).resolve().parents[1] / "public"
@@ -36,20 +37,14 @@ class Programme(HTMLParser):
             self.in_main = False
 
 
-def read_resource(path, live, mime):
-    if live:
-        req = Request(ORIGIN + path, headers={"Cache-Control": "no-cache"})
-        with urlopen(req, timeout=25) as response:
-            if response.url != ORIGIN + path or response.headers.get_content_type() != mime:
-                raise ValueError(f"unexpected redirect or content type at {path}")
-            return response.read()
-    return (ROOT / urlsplit(path).path.lstrip("/")).read_bytes()
+def read_resource(path, directory):
+    return (directory / urlsplit(path).path.lstrip("/")).read_bytes()
 
 
-def inspect(slug, asset, live):
+def inspect(slug, asset, directory):
     page = "/academy/" + ("" if slug == "ksiegowosc-od-podstaw" else "kursy/") + slug + ".html"
     document = Programme()
-    document.feed(read_resource(page, live, "text/html").decode())
+    document.feed(read_resource(page, directory).decode())
     if len(document.covers) != 1:
         raise ValueError(f"found {len(document.covers)} course photos in main content")
     img = document.covers[0]
@@ -65,7 +60,7 @@ def inspect(slug, asset, live):
                (link.path == "/kup" or parse_qs(link.query).get("next") == ["kup"])
                for link in document.links):
         raise ValueError("missing an enrolment link for this course")
-    data = read_resource(expected, live, "image/webp")
+    data = read_resource(expected, directory)
     if hashlib.sha256(data).hexdigest() != asset["visual_review"]["sha256"]:
         raise ValueError("served image differs from reviewed image")
 
@@ -80,14 +75,18 @@ def main():
                     if '<meta name="robots" content="noindex">' not in p.read_text()}
     if set(manifest) != detail_pages | {"ksiegowosc-od-podstaw"}:
         raise SystemExit("Programme pages and cover manifest differ")
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        checks = {slug: pool.submit(inspect, slug, asset, args.live) for slug, asset in manifest.items()}
-        failures = []
-        for slug, check in checks.items():
-            try:
-                check.result()
-            except (OSError, ValueError) as error:
-                failures.append(f"{slug}: {error}")
+    with TemporaryDirectory() as temporary:
+        source = Path(temporary) if args.live else ROOT
+        if args.live:
+            subprocess.run(["node", str(Path(__file__).with_name("fetch-programme-media.mjs")), temporary], check=True)
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            checks = {slug: pool.submit(inspect, slug, asset, source) for slug, asset in manifest.items()}
+            failures = []
+            for slug, check in checks.items():
+                try:
+                    check.result()
+                except (OSError, ValueError) as error:
+                    failures.append(f"{slug}: {error}")
     print(f"{len(checks) - len(failures)}/{len(checks)} programme pages, enrolment links and original cover files passed ({'live' if args.live else 'local'}).")
     if failures:
         raise SystemExit("\n".join(failures))
