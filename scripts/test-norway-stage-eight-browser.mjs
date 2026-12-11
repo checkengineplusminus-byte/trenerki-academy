@@ -132,7 +132,11 @@ try{
     await page.getByText('Uzasadnij decyzję na podstawie sytuacji.',{exact:true}).waitFor();
     assert.equal(gradedWrites,1);
     const written='W fikcyjnej sytuacji najpierw sprawdzam pisemne ustalenia.';
+    const finishStage=page.getByRole('button',{name:'Zakończ egzamin działu',exact:true});
+    assert(await finishStage.isDisabled());
+    await page.getByText('Minimum znaków 40',{exact:false}).waitFor();
     await page.getByRole('textbox').fill(written);
+    assert(await finishStage.isDisabled());
     await page.getByRole('button',{name:'Pominę sprawdzenie.',exact:true}).click();
     await page.getByRole('button',{name:'Zakończ egzamin działu',exact:true}).click();
     await page.getByText('Najpierw potwierdź ustalenia.',{exact:true}).waitFor();

@@ -108,10 +108,14 @@ export default function Pilot(){
  }
  function input(key:string,label:string,max=6000,showLabel=true){
   const lessonMin=course===sja&&key!=='answer'?30:15;
-  const minimum=state?.kind==='lesson'?lessonMin:undefined;
+  const minimum=state?.kind==='lesson'?lessonMin:state?.kind==='checkpoint'&&key==='answer'?stageMinimum:undefined;
   return <View key={key} style={{gap:5}}>{showLabel&&<Text style={{fontWeight:'600'}}>{label}</Text>}<TextInput accessibilityLabel={label} multiline editable={!busy} value={form[key]??''} onChangeText={v=>update(key,v)} style={[box,{minHeight:82,textAlignVertical:'top'}]} maxLength={max}/>{minimum&&<Text style={{color:'#486060'}}>{t.minimum} {minimum} · {t.written} {Array.from((form[key]??'').trim()).length}</Text>}</View>;
  }
  function choices(key:string,options:{id:string;text:string}[]){return <View style={{gap:6}}>{options.map(o=><Action key={o.id} label={o.text} selected={form[key]===o.id} disabled={busy} fn={()=>update(key,o.id)}/>)}</View>}
+ const stageQuestions:{id:string}[]=state?.stageQuestions??[];
+ const answeredStageQuestions=stageQuestions.filter(q=>Boolean(form['stage-'+q.id])).length;
+ const stageMinimum=course===sja?40:15;
+ const incompleteStage=state?.kind==='checkpoint'&&(answeredStageQuestions<stageQuestions.length||Array.from((form.answer||'').trim()).length<stageMinimum);
  const writing=state&&['open','revise'].includes(state.status);
  const inLesson=state?.kind==='lesson';
  const courseTitle=catalogue.find(c=>c.slug===course)?.title;
@@ -181,7 +185,8 @@ export default function Pilot(){
     {rows<12&&<Action label={t.add} fn={()=>persist(draftForm.current,rows+1)}/>}{rows>5&&<Action label={t.remove} fn={()=>persist(Object.fromEntries(Object.entries(draftForm.current).filter(([k])=>!k.startsWith((rows-1)+'-'))),rows-1)}/>}
     <Text>{t.decision}</Text>{choices('decision',[{id:'hold',text:t.hold},{id:'start',text:t.go}])}</>}
    {writing&&state.kind==='exam'&&state.questions.map((q:any,i:number)=><View key={q.id} style={{gap:8}}><Block label={String(i+1)} value={q.question}/>{q.options?choices(q.id,q.options):input(q.id,t.answer,4000)}</View>)}
-   {writing&&<Action label={state.kind==='checkpoint'&&state.stageQuestions?.length?({pl:'Zakończ egzamin działu',nb:'Fullfør trinnprøven',en:'Finish stage exam'})[locale]:t.send} disabled={busy||!dirty||(state.kind==='checkpoint'&&state.stageQuestions?.some((q:{id:string})=>!form['stage-'+q.id]))} fn={()=>void save()}/>}
+   {writing&&stageQuestions.length>0&&<Text accessibilityLiveRegion="polite">{({pl:'Zaznaczone odpowiedzi',nb:'Besvarte spørsmål',en:'Questions answered'})[locale]} {answeredStageQuestions} / {stageQuestions.length}</Text>}
+   {writing&&<Action label={state.kind==='checkpoint'&&state.stageQuestions?.length?({pl:'Zakończ egzamin działu',nb:'Fullfør trinnprøven',en:'Finish stage exam'})[locale]:t.send} disabled={busy||!dirty||incompleteStage} fn={()=>void save()}/>}
    {state.status==='passed'&&<><Text>{t.passed}</Text><Action label={recordCopy[locale].button} disabled={busy} fn={()=>void downloadResult()}/></>}{state.status==='failed'&&<Text>{t.failed}</Text>}
    {typeof state.score==='number'&&state.total>0&&<Text>{t.feedbackScore} {state.score}/{state.total}</Text>}
    {state.kind==='exam'&&['ready','failed'].includes(state.status)&&<Action label={t.ready} disabled={busy} fn={()=>void save(true)}/>}
