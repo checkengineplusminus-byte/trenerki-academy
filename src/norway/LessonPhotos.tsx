@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, Image, Pressable, StyleSheet, Text, View} from 'react-native';
 import {supabase} from '../supabase';
 import type {Locale} from './studyClient';
@@ -21,18 +21,23 @@ function Gallery({course,lesson,locale,fallback,initialPhoto=1,library=false}:Pr
  const [picking,setPicking]=useState(false),[listed,setListed]=useState(false);
  const [photos,setPhotos]=useState<Photo[]>([]),[index,setIndex]=useState(0);
  const [picture,setPicture]=useState<{n:number;uri:string}|null>(null);
- const [failure,setFailure]=useState(false),[retry,setRetry]=useState(0);
+ const [failure,setFailure]=useState(false),[retry,setRetry]=useState(0),[listRetry,setListRetry]=useState(0);
+ const touch=useRef<{x:number;y:number}|null>(null);
  const current=photos[index];
+ function move(delta:number){
+  setIndex(i=>Math.max(0,Math.min(photos.length-1,i+delta)));
+  setPicking(false);
+ }
  const photoRpc=library?'ta_no_library_photos':'ta_no_lesson_photos';
  useEffect(()=>{
   let active=true;
   setFailure(false);
   void (async()=>{
    const {data,error}=await supabase.rpc(photoRpc,{p_course:course,p_lesson:lesson,p_lang:locale});
-   if(active){if(error||!Array.isArray(data))setFailure(true);else {setPhotos(data);setListed(true);const i=data.findIndex(p=>p.n===initialPhoto);setIndex(i>=0?i:data.length?(initialPhoto-1)%data.length:0)}}
+   if(active){if(error||!Array.isArray(data))setFailure(true);else {setPhotos(data);setListed(true);const i=data.findIndex(p=>p.n===initialPhoto);setIndex(i>=0?i:0)}}
   })().catch(()=>{if(active)setFailure(true)});
   return ()=>{active=false};
- },[course,lesson,locale,initialPhoto,retry,photoRpc]);
+ },[course,lesson,locale,initialPhoto,listRetry,photoRpc]);
  useEffect(()=>{
   if(!current)return;
   let active=true;
@@ -43,18 +48,23 @@ function Gallery({course,lesson,locale,fallback,initialPhoto=1,library=false}:Pr
   })().catch(()=>{if(active)setFailure(true)});
   return ()=>{active=false};
  },[course,lesson,locale,current?.n,retry,photoRpc]);
- if(failure)return <View style={styles.block}><Text accessibilityRole="alert">{t.error}</Text><Button label={t.retry} onPress={()=>setRetry(x=>x+1)}/></View>;
+ if(failure)return <View style={styles.block}><Text accessibilityRole="alert">{t.error}</Text><Button label={t.retry} onPress={()=>listed?setRetry(x=>x+1):setListRetry(x=>x+1)}/></View>;
  if(!current)return listed?<>{fallback}</>:<ActivityIndicator accessibilityLabel={t.loading}/>;
  return <View style={styles.block}>
   <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.title}>{current.title}</Text>
-  <View style={{width:'100%',aspectRatio:current.width/current.height,justifyContent:'center'}}>
+  <View testID="lesson-photo-frame" onTouchStart={e=>{const t=e.nativeEvent.touches;touch.current=t.length===1?{x:t[0].pageX,y:t[0].pageY}:null}}
+   onTouchCancel={()=>{touch.current=null}}
+   onTouchEnd={e=>{const start=touch.current;touch.current=null;if(!start||!e.nativeEvent.changedTouches.length)return;
+    const end=e.nativeEvent.changedTouches[0],dx=end.pageX-start.x,dy=end.pageY-start.y;
+    if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.8)move(dx<0?1:-1);
+   }} style={{width:'100%',aspectRatio:current.width/current.height,justifyContent:'center'}}>
    {picture?.n===current.n?<Image accessibilityLabel={current.alt} accessible resizeMode="contain" source={{uri:picture.uri}} style={{width:'100%',height:'100%'}} onError={()=>setFailure(true)}/>:<ActivityIndicator accessibilityLabel={t.loading}/>}
   </View>
   <Text selectable style={styles.alt}>{current.alt}</Text>
-  {current.check&&<WorkplaceDecisions key={current.n} checks={[current.check]} locale={locale}/>}
-  {photos.length>1&&<View style={styles.row}><Button label={t.before} disabled={!index} onPress={()=>setIndex(i=>i-1)}/>
-   <Pressable accessibilityRole="button" accessibilityLabel={({pl:'Wybierz zdjęcie',nb:'Velg bilde',en:'Choose a photo'})[locale]} accessibilityState={{expanded:picking}} onPress={()=>setPicking(!picking)} style={styles.button}><Text style={styles.buttonText}>{index+1} / {photos.length} ▾</Text></Pressable><Button label={t.after} disabled={index===photos.length-1} onPress={()=>setIndex(i=>i+1)}/></View>}
+  {photos.length>1&&<View style={styles.row}><Button label={t.before} disabled={!index} onPress={()=>move(-1)}/>
+   <Pressable accessibilityRole="button" accessibilityLabel={({pl:'Wybierz zdjęcie',nb:'Velg bilde',en:'Choose a photo'})[locale]} accessibilityState={{expanded:picking}} onPress={()=>setPicking(!picking)} style={styles.button}><Text style={styles.buttonText}>{index+1} / {photos.length} ▾</Text></Pressable><Button label={t.after} disabled={index===photos.length-1} onPress={()=>move(1)}/></View>}
   {picking&&<View style={{gap:5}}>{photos.map((p,i)=><Pressable key={p.n} accessibilityRole="button" accessibilityState={{selected:i===index}} style={styles.button} onPress={()=>{setIndex(i);setPicking(false)}}><Text style={styles.buttonText}>{p.n}. {p.title}</Text></Pressable>)}</View>}
+  {current.check&&<WorkplaceDecisions key={current.n} checks={[current.check]} locale={locale}/>}
  </View>;
 }
 export default function LessonPhotos(props:Props){

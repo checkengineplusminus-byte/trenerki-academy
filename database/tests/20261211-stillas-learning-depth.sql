@@ -20,8 +20,15 @@ begin
    if a->>'kind'='explore' and (jsonb_array_length(a->'points')<>8 or not(a#>>'{illustration,svg}' like '<svg%')) then raise exception 'Incomplete component diagram';end if;
   end loop;
  end loop;
- if (select sum(jsonb_array_length(material->'activities')) from ta_norway_private.lesson_drafts where course_slug='no-stillas-stiger-bruker')<>24 then raise exception 'Missing interactive exercise translations';end if;
+ if (select count(*) from ta_norway_private.lesson_drafts l cross join lateral jsonb_array_elements(l.material->'activities') existing where l.course_slug='no-stillas-stiger-bruker' and existing->>'id' not like 'site-decision-%')<>24 then raise exception 'Missing interactive exercise translations';end if;
 end $audit$;
+do $new_cases$
+begin
+ if (select count(*) from ta_norway_private.lesson_drafts l cross join lateral jsonb_array_elements(l.material->'activities') a
+     where l.lesson_no=1 and a->>'id'='site-decision-'||l.course_slug and a->>'kind'='choice'
+       and jsonb_array_length(a->'correct')=2 and jsonb_array_length(a->'options')=3)<>24
+ then raise exception 'Expected eight course-specific first-lesson decisions in three languages';end if;
+end $new_cases$;
 do $fixture$
 declare student uuid;
 begin
@@ -43,5 +50,5 @@ begin
   end loop;
  end loop;
 end $reader$;
-select 90 expanded_lesson_translations,24 interactive_exercise_translations;
+select 90 expanded_lesson_translations,24 original_stillas_exercise_translations,24 new_site_decision_translations;
 rollback;
