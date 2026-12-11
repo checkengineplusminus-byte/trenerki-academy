@@ -51,6 +51,8 @@ try{
    await page.goto(origin+'/norge-pilot?lang=pl&kurs='+course+'&lekcja=30');
    const label=ready?'Przejdź do egzaminu zaliczeniowego':'Sprawdź stan zaliczenia';
    await page.getByRole('button',{name:label,exact:true}).waitFor();
+   const cookies=page.getByRole('region',{name:'Zgoda na pomiary reklamowe'});
+   if(await cookies.isVisible())await cookies.getByRole('button',{name:'Odrzuć',exact:true}).click();
    if(ready){
     await page.getByRole('button',{name:'Test etapu 8',exact:true}).click();
     await page.getByRole('textbox').fill('Fikcyjna odpowiedź do samodzielnego porównania.');
