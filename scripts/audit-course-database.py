@@ -40,12 +40,15 @@ def main():
             or accounting["homework_self_check_gap_topics"] != "{}" or accounting["invalid_exercises"] != "0"
             or accounting["invalid_answer_key_shapes"] != "0" or accounting["duplicate_exercise_ids"] != "0"):
         failures.append("Accounting curriculum, exercises or homework incomplete.")
+    exams, = run(TESTS / "20261211-norway-stage-exams.sql")
+    if exams["stage_versions"] != "192" or exams["errors"] != "0" or int(exams["smallest_exam"] or 0) < 3:
+        failures.append("Norwegian stage exam coverage, grading or feedback is incomplete.")
     if failures:
         raise SystemExit("\n".join(failures))
     print(f'{len(curricula)} Polish offers checked, including the dedicated accounting programme.')
     for path in ["20261211-course-enrolled-media.sql", "20261211-norway-course-media.sql"]:
         print(path, run(TESTS / path))
-    for path in ["check-norway-curricula.sql", "test-norway-study-pilot.sql", "test-norway-sja-course.sql"]:
+    for path in ["check-norway-curricula.sql", "test-norway-study-pilot.sql", "test-norway-sja-course.sql", "test-norway-fall-practice.sql"]:
         print(path, run(ROOT / "scripts" / path, paid_fixture=path.startswith("test-")))
 
 

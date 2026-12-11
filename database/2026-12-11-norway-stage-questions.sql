@@ -1,17 +1,25 @@
 -- Formative decisions from the actual stage; the final-exam bank remains separate.
 create or replace function ta_norway_private.stage_quiz(p_course text,p_stage int,p_lang text,p_answers jsonb default null)
 returns jsonb language sql stable set search_path='' as $$
- with items as (
-  select l.lesson_no::text||'.'||c.i::text id,c.v->>'q' question,c.v->>'yes' correct,c.v->>'no' distractor,c.v->>'why' reason,l.lesson_no,c.i
+ with available as (
+  select l.lesson_no::text||'.'||c.i::text id,c.v->>'q' question,c.v->>'yes' correct,c.v->>'no' distractor,c.v->>'why' reason,l.lesson_no,c.i,(l.material->>'stage')::int origin_stage
   from ta_norway_private.lesson_drafts l cross join lateral jsonb_array_elements(coalesce(l.material->'studyChecks','[]')) with ordinality c(v,i)
-  where l.course_slug=p_course and l.locale=p_lang and (l.material->>'stage')::int=p_stage
+  where l.course_slug=p_course and l.locale=p_lang and (l.material->>'stage')::int<=p_stage
+ ), current_stage as (
+  select * from available where origin_stage=p_stage
+ ), earlier as (
+  select * from available where origin_stage<p_stage
+  order by md5(p_course||':'||p_stage::text||':'||id)
+  limit (select greatest(3-count(*),0) from current_stage)
+ ), items as (
+  select * from current_stage union all select * from earlier
  ), assessed as (
   select *,md5(correct)=coalesce(p_answers->>id,'') as matched from items
  )
- select case when p_answers is null then coalesce(jsonb_agg(jsonb_build_object('id',id,'question',question,'options',
+ select case when p_answers is null then coalesce(jsonb_agg(jsonb_build_object('id',id,'question',question,'sourceStage',origin_stage,'options',
    (select jsonb_agg(jsonb_build_object('id',md5(label),'text',label) order by md5(id||label)) from unnest(array[correct,distractor]) label))
-   order by lesson_no,i),'[]'::jsonb)
- else jsonb_build_object('passed',count(*)>0 and count(*)=count(*) filter(where matched)
+   order by (origin_stage=p_stage) desc,lesson_no,i),'[]'::jsonb)
+ else jsonb_build_object('passed',count(*)>=3 and count(*)=count(*) filter(where matched)
    and count(*)=(select count(*) from jsonb_object_keys(case when jsonb_typeof(p_answers)='object' then p_answers else '{}' end)),
    'score',count(*) filter(where matched),'total',count(*),'feedback',coalesce(jsonb_agg(jsonb_build_object('id',id,'why',reason)
    order by lesson_no,i) filter(where not matched),'[]'::jsonb)) end from assessed;

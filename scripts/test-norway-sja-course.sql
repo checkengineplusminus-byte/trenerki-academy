@@ -50,12 +50,12 @@ begin
    if reply->>'error' is distinct from 'self_check_incorrect' then raise exception 'Wrong option accepted';end if;
   end if;
   if kind='checkpoint' then
-   if coalesce(jsonb_array_length(task->'stageQuestions'),0)=0 then raise exception 'Missing SJA stage questions';end if;
+   if coalesce(jsonb_array_length(task->'stageQuestions'),0)<3 then raise exception 'Missing SJA stage questions';end if;
    reply:=public.ta_sja_pilot_v1(learner,'submit_checkpoint','pl',send);
    if reply#>>'{stageResult,passed}' is distinct from 'false' then raise exception 'SJA stage advanced without answers';end if;
    send:=send||jsonb_build_object('stageAnswers',(select jsonb_object_agg(l.lesson_no::text||'.'||item.i::text,md5(item.v->>'yes')) from ta_norway_private.lesson_drafts l
      cross join lateral jsonb_array_elements(coalesce(l.material->'studyChecks','[]')) with ordinality item(v,i)
-     where l.course_slug='no-sja-risikovurdering' and l.locale='pl' and (l.material->>'stage')::int=stage));
+     where l.course_slug='no-sja-risikovurdering' and l.locale='pl' and exists(select 1 from jsonb_array_elements(task->'stageQuestions') shown where shown->>'id'=l.lesson_no::text||'.'||item.i::text)));
   end if;
   reply:=public.ta_sja_pilot_v1(learner,'submit_'||kind,'pl',send);
   if kind in('lesson','capstone') and (reply->>'selfCheckFeedback' is distinct from material#>>'{assessment,feedback}' or coalesce(length(reply->>'selfCheckFeedback'),0)=0) then raise exception 'Missing post-submission feedback';end if;

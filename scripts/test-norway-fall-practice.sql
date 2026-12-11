@@ -63,12 +63,12 @@ begin
     caseargs:='{}';
    end if;
    if state->>'kind'='checkpoint' then
-    if coalesce(jsonb_array_length(state->'stageQuestions'),0)=0 then raise exception 'Missing stage questions';end if;
+    if coalesce(jsonb_array_length(state->'stageQuestions'),0)<3 then raise exception 'Missing stage questions';end if;
     result:=public.ta_no_study('submit',title,'pl',null,jsonb_build_object('revision',state->'revision','answer','Written stage work without scenario choices.')||caseargs);
     if result#>>'{stageResult,passed}' is distinct from 'false' then raise exception 'Stage advanced with unanswered questions';end if;
     caseargs:=caseargs||jsonb_build_object('stageAnswers',(select jsonb_object_agg(l.lesson_no::text||'.'||item.i::text,md5(item.v->>'yes')) from ta_norway_private.lesson_drafts l
      cross join lateral jsonb_array_elements(coalesce(l.material->'studyChecks','[]')) with ordinality item(v,i)
-     where l.course_slug=title and l.locale='pl' and (l.material->>'stage')::int=(state->>'stage')::int));
+     where l.course_slug=title and l.locale='pl' and exists(select 1 from jsonb_array_elements(state->'stageQuestions') shown where shown->>'id'=l.lesson_no::text||'.'||item.i::text)));
    end if;
    result:=public.ta_no_study('submit',title,'pl',null,jsonb_build_object('revision',state->'revision',
       'answer','Synthetic per-item answer for a rollback application integration test.',
