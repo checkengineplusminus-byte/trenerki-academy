@@ -18,7 +18,12 @@ for (const [slug, cover] of Object.entries(manifest)) {
   resources.push({path:'/academy/photos/' + cover.file, query:'?v=' + cover.visual_review.sha256.slice(0, 12), type:'image/webp', save:true});
 }
 const imageTypes = {'.svg':'image/svg+xml', '.webp':'image/webp', '.png':'image/png'};
+const norwegian = JSON.parse(await readFile(new URL('../content/norway-programme-cover-alt.json', import.meta.url)));
 const assets = [];
+for (const [slug, descriptions] of Object.entries(norwegian)) {
+  for (const locale of Object.keys(descriptions)) resources.push({path:'/academy/norge/' + slug + '/' + locale + '.html', type:'text/html', save:true});
+  for (const size of [800,1600]) assets.push({path:'/academy/covers/norge/' + slug + '-' + size + '.webp', type:'image/webp'});
+}
 for (const item of await readdir(join(root, 'academy/assets'), {withFileTypes:true})) {
   const ext = item.name.match(/\.(svg|webp|png)$/)?.[0];
   if (item.isFile() && ext) assets.push({path:'/academy/assets/' + item.name, type:imageTypes[ext]});
@@ -46,4 +51,4 @@ let next = 0;
 await Promise.all(Array.from({length:8}, async () => {
   while (next < queue.length) await get(queue[next++]);
 }));
-console.log(resources.length + ' programme/cover resources and ' + assets.length + ' lesson asset files verified at ' + site);
+console.log(resources.length + ' programme/cover resources and ' + assets.length + ' lesson and cover image files verified at ' + site);

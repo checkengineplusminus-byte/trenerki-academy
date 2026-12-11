@@ -5,6 +5,11 @@ on:
     paths:
       - 'scripts/audit-public-course-pages.mjs'
       - 'scripts/audit-programme-media.py'
+      - 'scripts/fetch-programme-media.mjs'
+      - 'scripts/build-norway-public-programmes.mjs'
+      - 'content/norway-programme-cover-alt.json'
+      - 'public/academy/norge/**'
+      - 'public/academy/covers/norge/**'
       - 'scripts/test-programme-media-browser.mjs'
       - 'scripts/test-norway-stage-eight-browser.mjs'
       - 'src/norway/StudyLibrary.tsx'

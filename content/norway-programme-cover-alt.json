@@ -1,0 +1,42 @@
+{
+  "no-fallsikring-teori": {
+    "nb": "En fallsikringssele med koblinger ligger ved siden av en sjekkliste på arbeidsbenken.",
+    "pl": "Szelki do ochrony przed upadkiem i łączniki leżą na stole obok listy kontrolnej.",
+    "en": "A fall-protection harness and connectors lie beside a checklist on a workbench."
+  },
+  "no-grunnleggende-hms": {
+    "nb": "Hjelm, hørselvern, vernebriller og førstehjelpsveske står ved en merket gangvei i verkstedet.",
+    "pl": "Kask, ochronniki słuchu, okulary i apteczka stoją przy oznaczonym przejściu w warsztacie.",
+    "en": "A hard hat, ear defenders, safety glasses and a first-aid bag are beside a marked workshop walkway."
+  },
+  "no-hms-for-ledere": {
+    "nb": "På et kontor med utsikt over produksjonen ligger en sjekkliste, en plantegning og en gul hjelm.",
+    "pl": "Na biurku z widokiem na halę produkcyjną leżą lista kontrolna, plan pomieszczeń i żółty kask.",
+    "en": "A checklist, floor plan and yellow hard hat are on a desk overlooking a production floor."
+  },
+  "no-internkontroll": {
+    "nb": "Hansker, lykt, sjekkliste og en åpen bok ligger på en arbeidsbenk foran en verktøytavle.",
+    "pl": "Na stole przed tablicą narzędziową leżą rękawice, latarka, lista kontrolna i otwarta książka.",
+    "en": "Gloves, a torch, a checklist and an open book lie on a bench in front of a tool board."
+  },
+  "no-lift-teori": {
+    "nb": "En grønn sakselift står med plattformen senket inne i en hall. En åpen manual ligger på bordet foran.",
+    "pl": "Zielony podest nożycowy stoi opuszczony w hali. Na stole przed nim leży otwarta instrukcja.",
+    "en": "A green scissor lift stands lowered inside a hall. An open manual lies on the table in front."
+  },
+  "no-sja-risikovurdering": {
+    "nb": "Et risikoanalyseskjema, en hjelm og hansker ligger foran et arbeidsområde markert med kjegler.",
+    "pl": "Arkusz oceny ryzyka, kask i rękawice leżą przed strefą robót oznaczoną pachołkami.",
+    "en": "A risk assessment form, a hard hat and gloves lie in front of a work area marked with cones."
+  },
+  "no-stillas-stiger-bruker": {
+    "nb": "Et smalt rullestillas med hjul, støttebein og rekkverk står foran en grå industribygning.",
+    "pl": "Wąskie rusztowanie jezdne z kołami, podporami i poręczą stoi przed szarym budynkiem przemysłowym.",
+    "en": "A narrow mobile scaffold with wheels, outriggers and guardrails stands outside a grey industrial building."
+  },
+  "no-verneombud-40": {
+    "nb": "To hjelmer, en plantegning og et ark med fargede felt ligger på et møtebord.",
+    "pl": "Na stole konferencyjnym leżą dwa kaski, plan pomieszczeń i arkusz z kolorowymi polami.",
+    "en": "Two hard hats, a floor plan and a sheet with coloured cells lie on a meeting table."
+  }
+}

@@ -17,6 +17,8 @@ class Programme(HTMLParser):
     def __init__(self):
         super().__init__()
         self.covers = []
+        self.main_images = []
+        self.share_alt = []
         self.share = []
         self.links = []
         self.in_main = False
@@ -25,8 +27,12 @@ class Programme(HTMLParser):
         values = dict(attrs)
         if tag == "main":
             self.in_main = True
-        if tag == "img" and self.in_main and "course-programme-photo" in values.get("class", "").split():
-            self.covers.append(values)
+        if tag == "img" and self.in_main:
+            self.main_images.append(values)
+            if "course-programme-photo" in values.get("class", "").split():
+                self.covers.append(values)
+        if tag == "meta" and values.get("property") == "og:image:alt":
+            self.share_alt.append(values.get("content"))
         if tag == "meta" and values.get("property") == "og:image":
             self.share.append(values.get("content"))
         if tag == "a" and self.in_main:
@@ -65,6 +71,28 @@ def inspect(slug, asset, directory):
         raise ValueError("served image differs from reviewed image")
 
 
+def inspect_norway(slug, locale, alt, directory):
+    document = Programme()
+    page = f"/academy/norge/{slug}/{locale}.html"
+    document.feed(read_resource(page, directory).decode())
+    cover = f"/academy/covers/norge/{slug}"
+    if len(document.main_images) != 1:
+        raise ValueError(f"{page}: expected one course cover")
+    image = document.main_images[0]
+    if (image.get("src") != cover + "-1600.webp" or image.get("alt") != alt
+            or image.get("srcset") != f"{cover}-800.webp 800w, {cover}-1600.webp 1600w"
+            or document.share != [ORIGIN + cover + "-1600.webp"] or document.share_alt != [alt]):
+        raise ValueError(f"{page}: incorrect picture, mobile rendition or localized description")
+    numbers = []
+    for link in document.links:
+        params = parse_qs(link.query)
+        if (not link.netloc and link.path == "/norge-pilot" and params.get("kurs") == [slug]
+                and params.get("lang") == [locale] and "lekcja" in params):
+            numbers.extend(params["lekcja"])
+    if numbers != [str(n) for n in range(1, 31)]:
+        raise ValueError(f"{page}: lesson links missing or out of order")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true")
@@ -75,10 +103,22 @@ def main():
                     if '<meta name="robots" content="noindex">' not in p.read_text()}
     if set(manifest) != detail_pages | {"ksiegowosc-od-podstaw"}:
         raise SystemExit("Programme pages and cover manifest differ")
+    norwegian = json.loads((ROOT.parent / "content/norway-programme-cover-alt.json").read_text())
+    norwegian_pages = set((ROOT / "academy/norge").glob("*/*.html"))
+    expected_pages = {ROOT / "academy/norge" / slug / (lang + ".html")
+                      for slug in norwegian for lang in ("nb", "pl", "en")}
+    if not norwegian or norwegian_pages != expected_pages:
+        raise SystemExit("Norwegian programme inventory and cover descriptions differ")
     with TemporaryDirectory() as temporary:
         source = Path(temporary) if args.live else ROOT
         if args.live:
             subprocess.run(["node", str(Path(__file__).with_name("fetch-programme-media.mjs")), temporary], check=True)
+        for slug, descriptions in norwegian.items():
+            if set(descriptions) != {"pl", "nb", "en"} or any(not value.strip() for value in descriptions.values()):
+                raise SystemExit(f"Missing cover translation for {slug}")
+            for locale, alt in descriptions.items():
+                inspect_norway(slug, locale, alt, source)
+        print(f"{len(norwegian_pages)} Norwegian programme pages, localized covers and all lesson links passed.")
         with ThreadPoolExecutor(max_workers=6) as pool:
             checks = {slug: pool.submit(inspect, slug, asset, source) for slug, asset in manifest.items()}
             failures = []
