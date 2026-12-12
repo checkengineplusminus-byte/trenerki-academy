@@ -11,7 +11,7 @@ const lessons=Array.from({length:30},(_,i)=>({n:i+1,stage:Math.min(8,Math.floor(
  title:'Temat ćwiczebny '+(i+1),goal:'Cel ćwiczebny',body:'Materiał próbny.',
  checks:i===3?[{q:'Który zapis potwierdza wykonanie ćwiczenia?',yes:'Zapis wykonanej czynności.',no:'Plan na jutro.',why:'Opis dotyczy wykonanej czynności.'}]:[],
  illustration:{svg:'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="green"/></svg>',alt:'Schemat ćwiczebny'},photoCount:0,...(i===29?{selfCheck:{q:'Jak sprawdzisz ustalenia?',answer:'Porównam zapis z obserwacją.',why:'Oba źródła są dostępne.'}}:{})}));
-const browser=await chromium.launch();
+const browser=await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{});
 try{
  for(const width of [390,1365]){
   for(const [course,ready] of [['no-sja-risikovurdering',true],['no-verneombud-40',false]]){

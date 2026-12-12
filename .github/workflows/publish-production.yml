@@ -181,6 +181,18 @@ jobs:
         run: |
           test -s dist/academy/driving-release.json
           node --input-type=module -e 'import fs from "node:fs"; const m=JSON.parse(fs.readFileSync("dist/academy/driving-release.json","utf8")); if(!/^\/academy\/driving-world\.[a-f0-9]{12}\.html$/.test(m.path)||!fs.existsSync("dist"+m.path)) process.exit(1);'
+      - name: Verify Norwegian training navigation and answer recovery before deployment
+        run: |
+          node --experimental-strip-types --test scripts/test-norway-practice-quiz.mjs
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8798 --bind 127.0.0.1 --directory dist >/tmp/trenerki-norway-publish-http.log 2>&1 &
+          norway_http_pid=$!
+          trap 'kill "$norway_http_pid" 2>/dev/null || true' EXIT
+          sleep 2
+          node scripts/test-norway-stage-eight-browser.mjs http://127.0.0.1:8798
+          node scripts/test-norway-quiz-resume-browser.mjs http://127.0.0.1:8798
+          node scripts/test-norway-practice-memory-browser.mjs http://127.0.0.1:8798
       - name: Direct Expo Hosting deployment (no paid EAS Workflows)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
