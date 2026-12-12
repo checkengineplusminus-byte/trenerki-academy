@@ -1,16 +1,14 @@
 import React, {useEffect,useState} from 'react';
-import {ActivityIndicator,Image,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
-import {supabase} from '../supabase';
-import WorkplaceDecisions from './WorkplaceDecisions';
-import LessonPhotos from './LessonPhotos';
+import {ActivityIndicator,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
+import LessonWorkspace from './LessonWorkspace';
 import WrittenReview from './WrittenReview';
-import LessonActivities,{type LearningActivity} from './LessonActivities';
+import type {LearningActivity} from './LessonActivities';
 import type {Locale} from './studyClient';
 
 const copy={
- pl:{library:'Baza wiedzy i testy',practice:'Wróć do zaliczania kursu',stage:'Etap',lessons:'Spis lekcji',next:'Następna lekcja',prev:'Poprzednia lekcja',quiz:'Test etapu',mock:'Egzamin próbny',again:'Powtórz test',show:'Pokaż odpowiedź i omówienie',hide:'Ukryj odpowiedź',case:'Sytuacja z pracy',steps:'Jak postąpić',tips:'Wskazówki',facts:'Warto wiedzieć',errors:'Typowe błędy',task:'Ćwiczenie',home:'Praca własna',check:'Pytania i odpowiedzi',written:'Twoja odpowiedź pisemna',model:'Porównaj odpowiedź z przykładem',score:'Wynik części wyboru',finish:'Sprawdź odpowiedzi',why:'Omówienie',choose:'Odpowiedz na pytania wyboru i pytania otwarte.',mockInfo:'Trening z wynikiem i omówieniem. Egzamin końcowy otwiera się po zdaniu egzaminu ósmego działu.',error:'Nie udało się pobrać lekcji.',retry:'Spróbuj ponownie',duration:'Wersja do nauki. Czas przejścia programu czeka na pomiar.'},
- nb:{library:'Kunnskapsbank og tester',practice:'Tilbake til innleveringene',stage:'Trinn',lessons:'Leksjonsoversikt',next:'Neste leksjon',prev:'Forrige leksjon',quiz:'Trinntest',mock:'Prøveeksamen',again:'Prøv på nytt',show:'Vis svar og forklaring',hide:'Skjul svaret',case:'Eksempel fra arbeidshverdagen',steps:'Fremgangsmåte',tips:'Tips',facts:'Verdt å vite',errors:'Vanlige feil',task:'Øvelse',home:'Egenarbeid',check:'Spørsmål og svar',written:'Ditt skriftlige svar',model:'Sammenlign med eksempelsvaret',score:'Resultat for flervalg',finish:'Se resultatet',why:'Forklaring',choose:'Svar på flervalgsspørsmålene og de åpne oppgavene.',mockInfo:'Øving med resultat og forklaring. Slutteksamen åpnes når du har bestått prøven i trinn åtte.',error:'Leksjonene kunne ikke lastes.',retry:'Prøv igjen',duration:'Øvingsversjon. Tiden deltakerne bruker på programmet er ennå ikke målt.'},
- en:{library:'Knowledge base and tests',practice:'Return to assessed work',stage:'Stage',lessons:'Lesson contents',next:'Next lesson',prev:'Previous lesson',quiz:'Stage test',mock:'Mock exam',again:'Try again',show:'Show answer and explanation',hide:'Hide answer',case:'Workplace case',steps:'How to proceed',tips:'Tips',facts:'Worth knowing',errors:'Common mistakes',task:'Exercise',home:'Independent work',check:'Questions and answers',written:'Your written answer',model:'Compare with the model answer',score:'Multiple-choice score',finish:'Check answers',why:'Explanation',choose:'Answer both the multiple-choice and written questions.',mockInfo:'Practice with scoring and explanations. The final exam opens when you pass the eighth stage exam.',error:'The lessons could not be loaded.',retry:'Try again',duration:'Practice edition. Learner completion time has yet to be measured.'}
+ pl:{lesson:'Lekcja',library:'Baza wiedzy i testy',practice:'Wróć do zaliczania kursu',stage:'Etap',lessons:'Spis lekcji',next:'Następna lekcja',prev:'Poprzednia lekcja',quiz:'Test etapu',mock:'Egzamin próbny',again:'Powtórz test',show:'Pokaż odpowiedź i omówienie',hide:'Ukryj odpowiedź',case:'Sytuacja z pracy',steps:'Jak postąpić',tips:'Wskazówki',facts:'Warto wiedzieć',errors:'Typowe błędy',task:'Ćwiczenie',home:'Praca własna',check:'Pytania i odpowiedzi',written:'Twoja odpowiedź pisemna',model:'Porównaj odpowiedź z przykładem',score:'Wynik części wyboru',finish:'Sprawdź odpowiedzi',why:'Omówienie',choose:'Odpowiedz na pytania wyboru i pytania otwarte.',mockInfo:'Trening z wynikiem i omówieniem. Egzamin końcowy otwiera się po zdaniu egzaminu ósmego działu.',error:'Nie udało się pobrać lekcji.',retry:'Spróbuj ponownie',duration:'Wersja do nauki. Czas przejścia programu czeka na pomiar.'},
+ nb:{lesson:'Leksjon',library:'Kunnskapsbank og tester',practice:'Tilbake til innleveringene',stage:'Trinn',lessons:'Leksjonsoversikt',next:'Neste leksjon',prev:'Forrige leksjon',quiz:'Trinntest',mock:'Prøveeksamen',again:'Prøv på nytt',show:'Vis svar og forklaring',hide:'Skjul svaret',case:'Eksempel fra arbeidshverdagen',steps:'Fremgangsmåte',tips:'Tips',facts:'Verdt å vite',errors:'Vanlige feil',task:'Øvelse',home:'Egenarbeid',check:'Spørsmål og svar',written:'Ditt skriftlige svar',model:'Sammenlign med eksempelsvaret',score:'Resultat for flervalg',finish:'Se resultatet',why:'Forklaring',choose:'Svar på flervalgsspørsmålene og de åpne oppgavene.',mockInfo:'Øving med resultat og forklaring. Slutteksamen åpnes når du har bestått prøven i trinn åtte.',error:'Leksjonene kunne ikke lastes.',retry:'Prøv igjen',duration:'Øvingsversjon. Tiden deltakerne bruker på programmet er ennå ikke målt.'},
+ en:{lesson:'Lesson',library:'Knowledge base and tests',practice:'Return to assessed work',stage:'Stage',lessons:'Lesson contents',next:'Next lesson',prev:'Previous lesson',quiz:'Stage test',mock:'Mock exam',again:'Try again',show:'Show answer and explanation',hide:'Hide answer',case:'Workplace case',steps:'How to proceed',tips:'Tips',facts:'Worth knowing',errors:'Common mistakes',task:'Exercise',home:'Independent work',check:'Questions and answers',written:'Your written answer',model:'Compare with the model answer',score:'Multiple-choice score',finish:'Check answers',why:'Explanation',choose:'Answer both the multiple-choice and written questions.',mockInfo:'Practice with scoring and explanations. The final exam opens when you pass the eighth stage exam.',error:'The lessons could not be loaded.',retry:'Try again',duration:'Practice edition. Learner completion time has yet to be measured.'}
 };
 const assessmentCopy={
  pl:{exam:'Przejdź do egzaminu zaliczeniowego',status:'Sprawdź stan zaliczenia',result:'Zobacz wynik egzaminu'},
@@ -20,7 +18,7 @@ const assessmentCopy={
 export const libraryLabel=(lang:Locale)=>copy[lang].library;
 type Check={q:string;yes:string;no:string;why:string};
 type Lesson={n:number;stage:number;title:string;body:string;goal:string;scenario?:string;steps?:string[];tips?:string[];facts?:string|string[];mistakes?:string|string[];exercise:string;homework:string;checks:Check[];activities?:LearningActivity[];selfCheck?:{q:string;answer:string;why:string};illustration?:{svg?:string;alt?:string};photoCount:number};
-type Book={title:string;stages:string[];lessons:Lesson[]};
+export type Book={title:string;stages:string[];lessons:Lesson[]};
 function Button({label,click,selected=false,disabled=false}:{label:string;click:()=>void;selected?:boolean;disabled?:boolean}){
  return <Pressable accessibilityRole="button" accessibilityState={{selected,disabled}} onPress={click} disabled={disabled} style={[s.button,selected&&s.active,disabled&&s.disabled]}><Text style={[s.link,selected&&s.white]}>{label}</Text></Pressable>;
 }
@@ -78,24 +76,22 @@ function Quiz({lessons,mock,lang,exit,assessmentLabel,openAssessment,onPass}:{le
  {done?<>{choices.length>0&&<Text accessibilityLiveRegion="polite" style={s.title}>{t.score} {score} / {choices.length}</Text>}{onPass&&choices.length===0&&<Button label={t.next} click={()=>onPass({stage:lessons[0].stage,score:0,total:0,items:questions.map((q,i)=>({q:q.q,given:answers[i],answer:q.answer,why:q.why}))})}/>}<Button label={assessmentLabel} click={openAssessment}/><Button label={t.again} click={retry}/><Button label={t.lessons} click={exit}/></>:<><Text accessibilityLiveRegion="polite">{missing.length?flow[lang].remaining+' '+missing.join(', '):t.choose}</Text><Button label={t.finish} disabled={!questions.length||missing.length>0} click={finish}/></>}
  </View>;
 }
-export default function StudyLibrary({course,lang,start,onLesson,onRead,onExit,onMove,assessment,assessedStage,activeLesson,openContents}:{course:string;lang:Locale;start:number;onLesson:(n:number)=>void;onRead:(n:number)=>void;onExit:()=>void;onMove:()=>void;assessment:'exam'|'result'|'status';assessedStage?:number;activeLesson?:number;openContents?:boolean}){
- const t=copy[lang];const [book,setBook]=useState<Book|null>(null);const [failed,setFailed]=useState(false);const [retry,setRetry]=useState(0);
+export default function StudyLibrary({course,lang,start,onLesson,onRead,onExit,onMove,assessment,assessedStage,activeLesson,openContents,book,failed,onRetry,coursePlanVisible=false}:{course:string;lang:Locale;start:number;onLesson:(n:number)=>void;onRead:(n:number)=>void;onExit:()=>void;onMove:()=>void;assessment:'exam'|'result'|'status';assessedStage?:number;activeLesson?:number;openContents?:boolean;book:Book|null;failed:boolean;onRetry:()=>void;coursePlanVisible?:boolean}){
+ const t=copy[lang];
  const [previous,setPrevious]=useState<QuizReport|null>(null),[showReview,setShowReview]=useState(false);
- const n=start;const [toc,setToc]=useState(!!openContents);const [test,setTest]=useState<'stage'|'course'|null>(null);
- useEffect(()=>{let live=true;setBook(null);setFailed(false);
- supabase.rpc('ta_no_course_library',{p_course:course,p_lang:lang}).then(({data,error})=>{
- if(live){if(error||!data?.lessons?.length)setFailed(true);else setBook(data);}
- },()=>{if(live)setFailed(true)});return()=>{live=false};},[course,lang,retry]);
+ const n=start;const [toc,setToc]=useState(!!openContents&&!coursePlanVisible);const [test,setTest]=useState<'stage'|'course'|null>(null);
+ useEffect(()=>{if(coursePlanVisible)setToc(false)},[coursePlanVisible]);
+ useEffect(()=>{setTest(null)},[start]);
  useEffect(()=>{
   if(!toc&&!test&&book?.lessons.some(unit=>unit.n===start))onRead(start);
  },[book,start,toc,test,onRead]);
- if(failed)return <View style={s.group}><Text accessibilityRole="alert">{t.error}</Text><Button label={t.retry} click={()=>setRetry(x=>x+1)}/><Button label={t.practice} click={onExit}/></View>;
+ if(failed)return <View style={s.group}><Text accessibilityRole="alert">{t.error}</Text><Button label={t.retry} click={onRetry}/><Button label={t.practice} click={onExit}/></View>;
  if(!book)return <ActivityIndicator/>;
  const l=book.lessons.find(x=>x.n===n)??book.lessons[0],group=book.lessons.filter(x=>x.stage===l.stage);
  const hasQuestions=(units:Lesson[])=>units.some(x=>x.checks.length>0||Boolean(x.selfCheck?.q&&x.selfCheck.answer));
  const stageAvailable=hasQuestions(group),mockAvailable=hasQuestions(book.lessons);
  const active=book.lessons.find(lesson=>lesson.n===activeLesson);
- const resume=active?t.practice+' · '+active.n+' / '+book.lessons.length+' · '+active.title:t.practice;
+ const resume=active?t.practice+' · '+active.n+' / '+book.lessons.length:t.practice;
  const assessmentLabel=assessment==='status'&&active?resume:assessmentCopy[lang][assessment];
  const nextLesson=book.lessons.find(x=>x.n===l.n+1);
  const nextStage=book.lessons.find(x=>x.stage===l.stage+1);
@@ -113,19 +109,19 @@ export default function StudyLibrary({course,lang,start,onLesson,onRead,onExit,o
  <Button label={flow[lang].review} selected={showReview} click={()=>setShowReview(!showReview)}/>
  {showReview&&previous.items.map(item=><Section key={item.q} heading={item.q} value={[flow[lang].your+' · '+item.given,flow[lang].example+' · '+item.answer,item.why]}/>)}</View>}
  {course==='no-verneombud-40'&&<Text style={s.prose}>{t.duration}</Text>}
- <View style={s.row}><Button label={t.lessons} selected={toc} click={()=>{setToc(!toc);setTest(null)}}/><Button label={t.mock} selected={test==='course'} disabled={!mockAvailable} click={()=>{setTest('course');setToc(false);onMove()}}/><Button label={resume} click={onExit}/></View>
+ <View style={s.row}>{!coursePlanVisible&&<Button label={t.lessons} selected={toc} click={()=>{setToc(!toc);setTest(null)}}/>}<Button label={t.mock} selected={test==='course'} disabled={!mockAvailable} click={()=>{setTest('course');setToc(false);onMove()}}/><Button label={resume} click={onExit}/></View>
  {(test||toc)&&<Button label={back} click={()=>{setTest(null);setToc(false);onMove()}}/>}
  {toc?<View style={s.card}>{book.stages.map((name,i)=><View key={i} style={s.group}><Text style={s.subtitle}>{t.stage} {i+1} · {name}</Text>{book.lessons.filter(x=>x.stage===i+1).map(x=><Button key={x.n} label={x.n+'. '+x.title} selected={x.n===n} click={()=>move(x.n)}/>)}</View>)}</View>:test?<><Text style={s.subtitle}>{test==='stage'?flow[lang].practice+' '+l.stage:t.mock}</Text><Quiz assessmentLabel={assessedStage===l.stage&&test==='stage'?stageExam:assessmentLabel} openAssessment={onExit} onPass={test==='stage'&&(nextStage||assessedStage===l.stage||assessment==='exam')?finishPractice:undefined} key={test+'-'+l.stage} lessons={test==='stage'?group:book.lessons} mock={test==='course'} lang={lang} exit={()=>{setTest(null);setToc(true);onMove()}}/></>:<>
- <Text>{t.stage} {l.stage} / 8 · {l.n} / {book.lessons.length}</Text><Text accessibilityRole="header" style={s.title}>{l.title}</Text>
- <Section value={l.goal}/><Section value={l.body.replace(/\n\n(?:Decyzja na budowie|Valg på arbeidsplassen|Decision on site)\n[^\n]*\nA\. [^\n]*\nB\. [^\n]*\n[^\n]*/g,'')}/>{l.photoCount>0?<LessonPhotos course={course} locale={lang} lesson={l.n} library/>:l.illustration?.svg?<Image accessible accessibilityLabel={l.illustration.alt} resizeMode="contain" style={{height:240,width:'100%'}} source={{uri:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(l.illustration.svg)}}/>:null}
- <Section heading={t.case} value={l.scenario}/><Section heading={t.steps} value={l.steps}/><Section heading={t.tips} value={l.tips}/><Section heading={t.facts} value={l.facts}/><Section heading={t.errors} value={l.mistakes}/>
- <LessonActivities key={l.n} activities={l.activities} locale={lang}/>
+ <Text>{t.stage} {l.stage} / 8 · {t.lesson} {l.n} / {book.lessons.length}</Text><Text accessibilityRole="header" style={s.title}>{l.title}</Text>
+ <LessonWorkspace key={l.n} course={course} lesson={l.n} locale={lang} library coursePlanVisible={coursePlanVisible}
+  material={{...l,curiosity:l.facts,commonMistakes:l.mistakes,studyChecks:l.checks,
+   illustration:l.illustration?.svg&&l.illustration.alt?{svg:l.illustration.svg,alt:l.illustration.alt}:undefined}} onMove={onMove}>
  <Text accessibilityRole="header" style={s.subtitle}>{t.check}</Text>
  {l.selfCheck&&<WrittenReview key={l.selfCheck.q} question={l.selfCheck} lang={lang}/>}
- <WorkplaceDecisions key={l.n} checks={l.checks} locale={lang}/>
  <Section heading={t.task} value={l.exercise}/><Section heading={t.home} value={l.homework}/>
+ </LessonWorkspace>
  <View style={s.row}>{l.n>1&&<Button label={t.prev} click={()=>move(l.n-1)}/>}{assessedStage===l.stage&&<Button label={stageExam} click={onExit}/>}<Button label={flow[lang].practice+' '+l.stage} disabled={!stageAvailable} click={()=>{setTest('stage');onMove()}}/>{!atStageEnd&&nextLesson&&<Button label={t.next} click={()=>move(nextLesson.n)}/>}
  {!nextLesson&&<><Button label={assessmentLabel} click={onExit}/><Button label={t.mock} disabled={!mockAvailable} click={()=>{setTest('course');onMove()}}/></>}</View>
  </>}</View>;
 }
-const s=StyleSheet.create({written:{minHeight:80,padding:12,fontSize:16,borderWidth:1,borderColor:'#78928a',borderRadius:6,textAlignVertical:'top'},group:{gap:12},row:{flexDirection:'row',flexWrap:'wrap',gap:8},card:{backgroundColor:'white',padding:18,borderRadius:12,borderWidth:1,borderColor:'#c8d8d2',gap:12},title:{fontSize:27,fontWeight:'800',color:'#163d33'},subtitle:{fontSize:18,fontWeight:'700',color:'#204b40'},prose:{fontSize:17,lineHeight:27,color:'#263c33',maxWidth:850},button:{minHeight:44,justifyContent:'center',paddingHorizontal:14,paddingVertical:9,borderWidth:1,borderRadius:7,borderColor:'#70958a',backgroundColor:'#fff'},active:{backgroundColor:'#205346'},disabled:{opacity:.65},link:{color:'#204b40',fontWeight:'600'},white:{color:'#fff'}});
+const s=StyleSheet.create({written:{minHeight:80,padding:12,fontSize:16,borderWidth:1,borderColor:'#78928a',borderRadius:6,textAlignVertical:'top'},group:{gap:12},row:{flexDirection:'row',flexWrap:'wrap',gap:8},card:{backgroundColor:'white',padding:18,borderRadius:12,borderWidth:1,borderColor:'#c8d8d2',gap:12},title:{fontSize:27,fontWeight:'800',color:'#163d33'},subtitle:{fontSize:18,fontWeight:'700',color:'#204b40'},prose:{fontSize:17,lineHeight:27,color:'#263c33',maxWidth:850},button:{minHeight:44,maxWidth:'100%',flexShrink:1,justifyContent:'center',paddingHorizontal:14,paddingVertical:9,borderWidth:1,borderRadius:7,borderColor:'#70958a',backgroundColor:'#fff'},active:{backgroundColor:'#205346'},disabled:{opacity:.65},link:{flexShrink:1,color:'#204b40',fontWeight:'600'},white:{color:'#fff'}});

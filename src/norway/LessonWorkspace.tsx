@@ -8,8 +8,8 @@ import type {Locale} from './studyClient';
 
 type Material = {title:string; goal?:string; body:string; scenario?:string; steps?:string[];
  curiosity?:string|string[]; tips?:string[]; commonMistakes?:string|string[]; fields?:string[];
- studyChecks?:WorkplaceCheck[]; activities?:LearningActivity[]; exercise?:string; homework?:string; illustration?:{alt:string;svg:string}};
-type Props = {course:string; lesson:number; locale:Locale; material:Material; initialWork?:boolean;
+ studyChecks?:WorkplaceCheck[]; activities?:LearningActivity[]; exercise?:string; homework?:string; photoCount?:number; illustration?:{alt:string;svg:string}};
+type Props = {course:string; lesson:number; locale:Locale; material:Material; initialWork?:boolean; library?:boolean; coursePlanVisible?:boolean;
  children:React.ReactNode; cases?:{title:string;brief?:string;description?:string}[]; onMove?:()=>void};
 const words = {
  pl:{plan:'Plan lekcji',learn:'Wprowadzenie',example:'Przykład z pracy',facts:'Ciekawostki',work:'Twoje zadania',next:'Dalej',back:'Wstecz',goal:'Czego się nauczysz',review:'Przypomnij sobie',tips:'Wskazówki',errors:'Sprawdź swój tok rozumowania',observations:'Przyjrzyj się sytuacji',open:'Pokaż plan lekcji',close:'Zwiń plan lekcji'},
@@ -27,7 +27,7 @@ function Button({title,onPress,primary=false}:{title:string;onPress:()=>void;pri
  return <Pressable accessibilityRole="button" onPress={onPress} style={[styles.button,primary&&styles.primary]}><Text style={[styles.buttonLabel,primary&&{color:'#fff'}]}>{title}</Text></Pressable>;
 }
 
-export default function LessonWorkspace({course,lesson,locale,material:m,initialWork,children,cases,onMove}:Props){
+export default function LessonWorkspace({course,lesson,locale,material:m,initialWork,library=false,coursePlanVisible=false,children,cases,onMove}:Props){
  const t=words[locale],{width}=useWindowDimensions();
  const [layoutWidth,setLayoutWidth]=useState(0),[openPlan,setOpenPlan]=useState(false);
  const anchors=useRef<(HTMLElement|null)[]>([]);
@@ -41,14 +41,14 @@ export default function LessonWorkspace({course,lesson,locale,material:m,initial
  const concepts=structured?core.map(p=>({title:p.slice(0,p.indexOf('\n')),body:p.slice(p.indexOf('\n')+1)})):[{title:t.learn,body:core.join('\n\n')}];
  const facts=paragraphs(m.curiosity);
  const activitiesLabel={pl:'Przećwicz i sprawdź',nb:'Undersøk og prøv',en:'Explore and practise'}[locale];
- const sections=[...concepts.map(c=>c.title),...(m.scenario||m.steps?.length||cases?.length||m.fields?.length?[t.example]:[]),...(m.activities?.length?[activitiesLabel]:[]),...(checks.length?[decisionsLabel[locale]]:[]),...(facts.length?[t.facts]:[]),t.work];
+ const sections=[...concepts.map(c=>c.title),...(m.scenario||m.steps?.length||cases?.length||m.fields?.length?[t.example]:[]),...(m.activities?.length?[activitiesLabel]:[]),...(checks.length?[decisionsLabel[locale]]:[]),...(facts.length?[t.facts]:[]),...(m.tips?.length?[t.tips]:[]),t.work];
  const final=sections.length-1;
  const linkedPhoto=Platform.OS==='web'&&typeof window!=='undefined'?Number(new URLSearchParams(window.location.search).get('foto')):0;
  const mediaPage=sections.indexOf(t.example)>=0?sections.indexOf(t.example):0;
  const firstPage=initialWork?final:linkedPhoto>0?mediaPage:0;
  const [page,setPage]=useState(firstPage);
  const contentWidth=layoutWidth||width;
- const desktop=contentWidth>=920, sideBySide=contentWidth>=1170;
+ const desktop=contentWidth>=920&&!coursePlanVisible, sideBySide=contentWidth>=(coursePlanVisible?1000:1170);
  function jump(index:number,focus:boolean){
   const element=anchors.current[index];
   element?.scrollIntoView?.({block:'start',behavior:'instant'});
@@ -79,11 +79,11 @@ export default function LessonWorkspace({course,lesson,locale,material:m,initial
  return <View onLayout={e=>setLayoutWidth(e.nativeEvent.layout.width)} style={[styles.shell,desktop&&styles.columns]}>
   {desktop?<View testID="lesson-outline" style={styles.rail}><Text style={styles.railTitle}>{t.plan}</Text>{navigation}
    {!!m.goal&&!same(m.goal,m.exercise)&&<View style={styles.outcome}><Text style={styles.link}>{t.goal}</Text><Text style={styles.small}>{m.goal}</Text></View>}</View>:
-   <View><Pressable accessibilityRole="button" accessibilityState={{expanded:openPlan}} onPress={()=>setOpenPlan(v=>!v)} style={styles.mobileNav}><Text style={styles.link}>{openPlan?t.close:t.open}</Text><Text style={styles.small}>{page+1} / {sections.length}</Text></Pressable>{openPlan&&navigation}</View>}
+   <View style={styles.group}>{!!m.goal&&!same(m.goal,m.exercise)&&<View style={styles.goal}><Text style={styles.link}>{t.goal}</Text><Text style={styles.prose}>{m.goal}</Text></View>}<Pressable accessibilityRole="button" accessibilityState={{expanded:openPlan}} onPress={()=>setOpenPlan(v=>!v)} style={styles.mobileNav}><Text style={styles.link}>{openPlan?t.close:t.open}</Text><Text style={styles.small}>{page+1} / {sections.length}</Text></Pressable>{openPlan&&navigation}</View>}
   <View style={[styles.main,desktop&&{flexGrow:1,flexBasis:0}]}>
    {sections.map((selected,i)=>{
     if(!continuous&&i!==page)return null;
-    const concept=concepts[i],hasMedia=i===mediaPage;
+    const concept=concepts[i],hasMedia=i===mediaPage&&(m.photoCount!==0||Boolean(fallback));
     return <View key={i} ref={node=>{anchors.current[i]=node as unknown as HTMLElement|null}} tabIndex={-1}
      style={[styles.study,sideBySide&&hasMedia&&styles.columns]}>
     <View testID="lesson-reading" style={styles.reading}>
@@ -93,10 +93,10 @@ export default function LessonWorkspace({course,lesson,locale,material:m,initial
        {!!m.steps?.length&&<View style={styles.group}><Text style={styles.subheading}>{t.observations}</Text>{m.steps.map((s,i)=><View style={styles.fact} key={i}><Text style={styles.small}>{i+1}</Text><Text style={[styles.prose,{flex:1}]}>{s}</Text></View>)}</View>}
        <Paragraphs value={m.fields}/></>:
       selected===activitiesLabel?<LessonActivities activities={m.activities} locale={locale}/>:selected===decisionsLabel[locale]?<WorkplaceDecisions checks={checks} locale={locale}/>:selected===t.facts?<>{facts.map((fact,i)=>{const br=fact.indexOf('\n');return <View key={i} style={styles.factCard}>{br>0&&<Text style={styles.subheading}>{fact.slice(0,br)}</Text>}<Paragraphs value={br>0?fact.slice(br+1):fact}/></View>})}</>:
-      <>{children}{!!m.commonMistakes?.length&&<Disclosure title={t.errors}><Paragraphs value={m.commonMistakes}/></Disclosure>}
+      selected===t.tips?<Paragraphs value={m.tips}/>:<>{children}{!!m.commonMistakes?.length&&<Disclosure title={t.errors}><Paragraphs value={m.commonMistakes}/></Disclosure>}
        <LessonSupport locale={locale} material={m}/></>}
     </View>
-    {hasMedia&&<View testID="lesson-media" style={[styles.media,sideBySide&&styles.mediaWide]}><LessonPhotos course={course} lesson={lesson} locale={locale} fallback={fallback} initialPhoto={linkedPhoto>0?linkedPhoto:1}/></View>}
+    {hasMedia&&<View testID="lesson-media" style={[styles.media,sideBySide&&styles.mediaWide]}>{m.photoCount===0?fallback:<LessonPhotos course={course} lesson={lesson} locale={locale} fallback={fallback} initialPhoto={linkedPhoto>0?linkedPhoto:1} library={library}/>}</View>}
    </View>;
    })}
    {!continuous&&<View style={styles.pager}>{page>0&&<Button title={'‹  '+t.back} onPress={()=>go(page-1)}/>}
@@ -112,6 +112,6 @@ const styles=StyleSheet.create({
  heading:{fontSize:27,lineHeight:34,color:'#15372f',fontWeight:'800'},subheading:{fontSize:18,lineHeight:25,fontWeight:'700',color:'#23483e'},prose:{fontSize:17,lineHeight:28,color:'#243a34',maxWidth:760},
  small:{fontSize:14,lineHeight:21,color:'#476156'},link:{fontSize:15,fontWeight:'700',color:'#1d5947'},media:{width:'100%',minWidth:0},mediaWide:{width:'39%',maxWidth:500,flexShrink:0},
  art:{width:'100%',aspectRatio:16/9,borderRadius:10},pager:{flexDirection:'row',gap:9,justifyContent:'flex-end'},button:{paddingHorizontal:23,paddingVertical:11,borderWidth:1,borderColor:'#adc4bc',borderRadius:7,backgroundColor:'#fff'},buttonLabel:{color:'#224d42',fontSize:15,fontWeight:'700'},primary:{backgroundColor:'#174d40',borderColor:'#174d40'},
- group:{gap:9},fact:{flexDirection:'row',gap:12,alignItems:'baseline'},factCard:{paddingLeft:15,borderLeftWidth:3,borderLeftColor:'#cea647',gap:3},
+ group:{gap:9},goal:{gap:6,padding:16,backgroundColor:'#edf3f8',borderRadius:12,borderWidth:1,borderColor:'#dce4ed'},fact:{flexDirection:'row',gap:12,alignItems:'baseline'},factCard:{paddingLeft:15,borderLeftWidth:3,borderLeftColor:'#cea647',gap:3},
  disclosure:{paddingVertical:9},inset:{gap:8,paddingVertical:8},mobileNav:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:12,backgroundColor:'#e3eee8',borderRadius:7},outcome:{borderTopWidth:1,borderColor:'#c9d9cf',paddingTop:15,gap:6}
 });
