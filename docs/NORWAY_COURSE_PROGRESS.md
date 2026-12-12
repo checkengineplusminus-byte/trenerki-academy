@@ -2,6 +2,8 @@
 
 Aktualizacja 12 grudnia 2026. Właściciel ustalił kolejność pracy nad każdym kursem — układ wzorowany na jego kursie Excel, opisy i ćwiczenia, fotografie, odbiór. Po każdym przebiegu zapisujemy wynik i konkretne następne zadanie. Automatyzacja ma kontynuować pracę co godzinę w strefie Europe/Oslo.
 
+Praca aktywna: sesja właściciela z 12 grudnia 2026, rozpoczęta po przebiegu zakończonym 22:24 Europe/Oslo, uzupełnia i sprawdza fotografie lekcji 4–6 kursu lift. Rezerwacja tych numerów do 23:45 Europe/Oslo albo do jawnego zwolnienia po zapisie. Kolejne uruchomienie ma sprawdzić aktualność rezerwacji przed generowaniem lub zapisem tego samego fragmentu; nie oznacza ona ukończenia materiałów.
+
 Bieżący kurs to `no-lift-teori`. Wzorem układu są `app/nauka.tsx` dla `excel-skroty` oraz `src/ExcelAcademyLibrary.tsx`.
 
 Układ kursu podestów przeszedł 180 prób odczytu, po 30 lekcji w PL, NB i EN przy szerokościach 390 i 1365 px. Materiał pobrano funkcją czytnika na zarezerwowanym koncie QA w transakcji wycofanej po odczycie. Próby w Chromium używały lokalnego transportu z tym samym materiałem oraz rzeczywistych plików zdjęć. Osobno sprawdzono całą galerię 20 zdjęć lekcji 7 w obu kierunkach, klawiaturę, zmianę lekcji podczas testu treningowego i odświeżenie strony. Dodatkowe zmiany rozmiaru obejmowały 320, 820, 1100 i 1920 px. Obsłużono opóźnione wczytanie planu, błąd pobrania bazy wiedzy oraz ponowną próbę. Odpowiednie testy nie zapisywały zaliczeń uczestników.
