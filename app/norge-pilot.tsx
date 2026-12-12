@@ -3,6 +3,7 @@ import FallPractice from '../src/norway/FallPractice';
 import StudyLibrary,{libraryLabel,type Book} from '../src/norway/StudyLibrary';
 import CourseOutline from '../src/norway/CourseOutline';
 import useReadingPosition from '../src/norway/useReadingPosition';
+import {PracticeAccount} from '../src/norway/usePracticeAnswer';
 import LessonWorkspace from '../src/norway/LessonWorkspace';
 import LessonPhotos from '../src/norway/LessonPhotos';
 import WorkplaceDecisions from '../src/norway/WorkplaceDecisions';
@@ -158,7 +159,7 @@ export default function Pilot(){
   else {setCourse('');moveTop()}
  });
  const backLabel=!course?nav.catalog:!user?nav.program:libraryLesson?nav.work:nav.courses;
- return <View style={{flex:1,minHeight:0,flexDirection:'row',backgroundColor:'#f7f9fc'}}>
+ return <PracticeAccount user={user} course={course} locale={locale}><View style={{flex:1,minHeight:0,flexDirection:'row',backgroundColor:'#f7f9fc'}}>
   {coursePlanVisible&&book&&<CourseOutline book={book} locale={locale}
    lesson={libraryLesson||(['lesson','capstone'].includes(state?.kind)?state.number:undefined)}
    stage={libraryLesson?book.lessons.find(item=>item.n===libraryLesson)?.stage:state?.stage}
@@ -242,5 +243,5 @@ export default function Pilot(){
    <Action label={reading.lesson?({pl:'Kontynuuj czytanie',nb:'Fortsett å lese',en:'Continue reading'})[locale]+' · '+t.lesson+' '+reading.lesson+' / 30':libraryLabel(locale)} fn={()=>change(()=>{router.setParams({biblioteka:'1',lekcja:String(reading.lesson??(['lesson','capstone'].includes(state.kind)?state.number:1))});moveTop()})}/>
   </View>}
   {!!user&&!loading&&<Action label={t.refresh} disabled={busy} fn={()=>change(()=>setRefresh(x=>x+1))}/>}
- </View></ScrollView></View>;
+ </View></ScrollView></View></PracticeAccount>;
 }

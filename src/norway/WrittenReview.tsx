@@ -1,6 +1,7 @@
-import React,{useState} from 'react';
+import React from 'react';
 import {Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import type {Locale} from './studyClient';
+import {usePracticeAnswer} from './usePracticeAnswer';
 
 const words={
  pl:{write:'Twoja odpowiedź pisemna',compare:'Porównaj odpowiedź z przykładem',hide:'Ukryj odpowiedź',example:'Przykładowe rozumowanie'},
@@ -9,14 +10,19 @@ const words={
 };
 export type Observation={q:string;answer:string;why?:string};
 export default function WrittenReview({question,lang}:{question:Observation;lang:Locale}){
- const [draft,setDraft]=useState(''),[show,setShow]=useState(false);
+ const [answer,setAnswer,ready]=usePracticeAnswer('written:'+question.q,JSON.stringify(question),{draft:'',show:false},(value):value is {draft:string;show:boolean}=>{
+  if(!value||typeof value!=='object')return false;
+  const v=value as {draft:unknown;show:unknown};
+  return typeof v.draft==='string'&&v.draft.length<=20000&&typeof v.show==='boolean'&&(!v.show||!!v.draft.trim());
+ });
+ const {draft,show}=answer;
  const t=words[lang],empty=!draft.trim();
  return <View style={s.card}>
   <Text accessibilityRole="header" style={s.title}>{question.q}</Text>
-  <TextInput multiline accessibilityLabel={t.write} placeholder={t.write} style={s.input} value={draft}
-   onChangeText={value=>{setDraft(value);setShow(false)}}/>
-  <Pressable accessibilityRole="button" accessibilityState={{disabled:empty,expanded:show}} disabled={empty}
-   onPress={()=>setShow(!show)} style={[s.button,empty&&s.disabled]}><Text style={s.link}>{show?t.hide:t.compare}</Text></Pressable>
+  <TextInput multiline editable={ready} maxLength={20000} accessibilityLabel={t.write} placeholder={t.write} style={s.input} value={draft}
+   onChangeText={draft=>setAnswer({draft,show:false})}/>
+  <Pressable accessibilityRole="button" accessibilityState={{disabled:empty||!ready,expanded:show}} disabled={empty||!ready}
+   onPress={()=>setAnswer(current=>({...current,show:!current.show}))} style={[s.button,(empty||!ready)&&s.disabled]}><Text style={s.link}>{show?t.hide:t.compare}</Text></Pressable>
   {show&&<View accessibilityLiveRegion="polite" style={s.feedback}><Text style={s.link}>{t.example}</Text>
    <Text selectable style={s.prose}>{question.answer}</Text>{!!question.why&&question.why!==question.answer&&<Text selectable style={s.prose}>{question.why}</Text>}</View>}
  </View>;

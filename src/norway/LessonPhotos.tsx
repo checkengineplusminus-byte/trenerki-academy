@@ -4,6 +4,7 @@ import {supabase} from '../supabase';
 import type {Locale} from './studyClient';
 import WorkplaceDecisions,{type WorkplaceCheck} from './WorkplaceDecisions';
 import WrittenReview,{type Observation} from './WrittenReview';
+import {PracticeArea} from './usePracticeAnswer';
 
 type Props = {course:string; lesson:number; locale:Locale; fallback?:React.ReactNode; initialPhoto?:number; library?:boolean};
 type Photo = {n:number; title:string; alt:string; width:number; height:number; motion?:string; check?:WorkplaceCheck|Observation};
@@ -65,9 +66,9 @@ function Gallery({course,lesson,locale,fallback,initialPhoto=1,library=false}:Pr
   {photos.length>1&&<View style={styles.row}><Button label={t.before} disabled={!index} onPress={()=>move(-1)}/>
    <Pressable accessibilityRole="button" accessibilityLabel={({pl:'Wybierz zdjęcie',nb:'Velg bilde',en:'Choose a photo'})[locale]} accessibilityState={{expanded:picking}} onPress={()=>setPicking(!picking)} style={styles.button}><Text style={styles.buttonText}>{index+1} / {photos.length} ▾</Text></Pressable><Button label={t.after} disabled={index===photos.length-1} onPress={()=>move(1)}/></View>}
   {picking&&<View style={{gap:5}}>{photos.map((p,i)=><Pressable key={p.n} accessibilityRole="button" accessibilityState={{selected:i===index}} style={styles.button} onPress={()=>{setIndex(i);setPicking(false)}}><Text style={styles.buttonText}>{p.n}. {p.title}</Text></Pressable>)}</View>}
-  {current.check&&('answer' in current.check
+  {current.check&&<PracticeArea key={current.n} id={'photo:'+current.n}>{'answer' in current.check
    ?<WrittenReview key={current.n} question={current.check} lang={locale}/>
-   :<WorkplaceDecisions key={current.n} checks={[current.check]} locale={locale}/>)}
+   :<WorkplaceDecisions key={current.n} checks={[current.check]} locale={locale}/>}</PracticeArea>}
  </View>;
 }
 export default function LessonPhotos(props:Props){

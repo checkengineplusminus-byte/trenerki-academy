@@ -5,6 +5,7 @@ import LessonSupport from './LessonSupport';
 import LessonActivities,{type LearningActivity} from './LessonActivities';
 import WorkplaceDecisions,{decisionsLabel,type WorkplaceCheck} from './WorkplaceDecisions';
 import type {Locale} from './studyClient';
+import {PracticeArea} from './usePracticeAnswer';
 
 type Material = {title:string; goal?:string; body:string; scenario?:string; steps?:string[];
  curiosity?:string|string[]; tips?:string[]; commonMistakes?:string|string[]; fields?:string[];
@@ -76,7 +77,7 @@ export default function LessonWorkspace({course,lesson,locale,material:m,initial
  const fallback=m.illustration?.svg?<Image accessible accessibilityLabel={m.illustration.alt} resizeMode="contain" style={styles.art} source={{uri:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(m.illustration.svg)}}/>:null;
  const navigation=<View style={styles.nav}>{sections.map((name,i)=><Pressable key={i} accessibilityRole="button" accessibilityState={{selected:i===page}} onPress={()=>go(i)} style={[styles.navItem,i===page&&styles.navCurrent]}>
   <Text style={[styles.index,i===page&&styles.white]}>{i+1}</Text><Text style={[styles.navText,i===page&&styles.white]}>{name}</Text></Pressable>)}</View>;
- return <View onLayout={e=>setLayoutWidth(e.nativeEvent.layout.width)} style={[styles.shell,desktop&&styles.columns]}>
+ return <PracticeArea id={'lesson:'+lesson}><View onLayout={e=>setLayoutWidth(e.nativeEvent.layout.width)} style={[styles.shell,desktop&&styles.columns]}>
   {desktop?<View testID="lesson-outline" style={styles.rail}><Text style={styles.railTitle}>{t.plan}</Text>{navigation}
    {!!m.goal&&!same(m.goal,m.exercise)&&<View style={styles.outcome}><Text style={styles.link}>{t.goal}</Text><Text style={styles.small}>{m.goal}</Text></View>}</View>:
    <View style={styles.group}>{!!m.goal&&!same(m.goal,m.exercise)&&<View style={styles.goal}><Text style={styles.link}>{t.goal}</Text><Text style={styles.prose}>{m.goal}</Text></View>}<Pressable accessibilityRole="button" accessibilityState={{expanded:openPlan}} onPress={()=>setOpenPlan(v=>!v)} style={styles.mobileNav}><Text style={styles.link}>{openPlan?t.close:t.open}</Text><Text style={styles.small}>{t.part} {page+1} / {sections.length}</Text></Pressable>{openPlan&&navigation}</View>}
@@ -102,7 +103,7 @@ export default function LessonWorkspace({course,lesson,locale,material:m,initial
    {!continuous&&<View style={styles.pager}>{page>0&&<Button title={'‹  '+t.back} onPress={()=>go(page-1)}/>}
     {page<final&&<Button title={t.next+'  ›'} primary onPress={()=>go(page+1)}/>}</View>}
   </View>
- </View>;
+ </View></PracticeArea>;
 }
 const styles=StyleSheet.create({
  shell:{gap:18,alignItems:'stretch'},columns:{flexDirection:'row',alignItems:'flex-start'},rail:{width:216,flexShrink:0,gap:12},
