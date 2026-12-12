@@ -12,9 +12,9 @@ type Material = {title:string; goal?:string; body:string; scenario?:string; step
 type Props = {course:string; lesson:number; locale:Locale; material:Material; initialWork?:boolean; library?:boolean; coursePlanVisible?:boolean;
  children:React.ReactNode; cases?:{title:string;brief?:string;description?:string}[]; onMove?:()=>void};
 const words = {
- pl:{plan:'Plan lekcji',learn:'Wprowadzenie',example:'Przykład z pracy',facts:'Ciekawostki',work:'Twoje zadania',next:'Dalej',back:'Wstecz',goal:'Czego się nauczysz',review:'Przypomnij sobie',tips:'Wskazówki',errors:'Sprawdź swój tok rozumowania',observations:'Przyjrzyj się sytuacji',open:'Pokaż plan lekcji',close:'Zwiń plan lekcji'},
- nb:{plan:'Leksjonsplan',learn:'Innføring',example:'Eksempel fra arbeidshverdagen',facts:'Verdt å vite',work:'Dine oppgaver',next:'Neste',back:'Tilbake',goal:'Dette lærer du',review:'Repetisjon',tips:'Tips',errors:'Sjekk resonnementet ditt',observations:'Undersøk situasjonen',open:'Vis leksjonsplanen',close:'Skjul leksjonsplanen'},
- en:{plan:'Lesson outline',learn:'Introduction',example:'Workplace example',facts:'Worth knowing',work:'Your assignments',next:'Next',back:'Back',goal:'What you will learn',review:'Revisit the background',tips:'Tips',errors:'Check your reasoning',observations:'Explore the situation',open:'Show lesson outline',close:'Hide lesson outline'}
+ pl:{part:'Część',plan:'Plan lekcji',learn:'Wprowadzenie',example:'Przykład z pracy',facts:'Ciekawostki',work:'Twoje zadania',next:'Dalej',back:'Wstecz',goal:'Czego się nauczysz',review:'Przypomnij sobie',tips:'Wskazówki',errors:'Sprawdź swój tok rozumowania',observations:'Przyjrzyj się sytuacji',open:'Pokaż plan lekcji',close:'Zwiń plan lekcji'},
+ nb:{part:'Del',plan:'Leksjonsplan',learn:'Innføring',example:'Eksempel fra arbeidshverdagen',facts:'Verdt å vite',work:'Dine oppgaver',next:'Neste',back:'Tilbake',goal:'Dette lærer du',review:'Repetisjon',tips:'Tips',errors:'Sjekk resonnementet ditt',observations:'Undersøk situasjonen',open:'Vis leksjonsplanen',close:'Skjul leksjonsplanen'},
+ en:{part:'Section',plan:'Lesson outline',learn:'Introduction',example:'Workplace example',facts:'Worth knowing',work:'Your assignments',next:'Next',back:'Back',goal:'What you will learn',review:'Revisit the background',tips:'Tips',errors:'Check your reasoning',observations:'Explore the situation',open:'Show lesson outline',close:'Hide lesson outline'}
 };
 const paragraphs=(value?:string|string[])=> (Array.isArray(value)?value:(value||'').split(/\n\s*\n/)).map(x=>x.trim()).filter(Boolean);
 const same=(a?:string,b?:string)=>Boolean(a&&b&&a.trim()===b.trim());
@@ -79,7 +79,7 @@ export default function LessonWorkspace({course,lesson,locale,material:m,initial
  return <View onLayout={e=>setLayoutWidth(e.nativeEvent.layout.width)} style={[styles.shell,desktop&&styles.columns]}>
   {desktop?<View testID="lesson-outline" style={styles.rail}><Text style={styles.railTitle}>{t.plan}</Text>{navigation}
    {!!m.goal&&!same(m.goal,m.exercise)&&<View style={styles.outcome}><Text style={styles.link}>{t.goal}</Text><Text style={styles.small}>{m.goal}</Text></View>}</View>:
-   <View style={styles.group}>{!!m.goal&&!same(m.goal,m.exercise)&&<View style={styles.goal}><Text style={styles.link}>{t.goal}</Text><Text style={styles.prose}>{m.goal}</Text></View>}<Pressable accessibilityRole="button" accessibilityState={{expanded:openPlan}} onPress={()=>setOpenPlan(v=>!v)} style={styles.mobileNav}><Text style={styles.link}>{openPlan?t.close:t.open}</Text><Text style={styles.small}>{page+1} / {sections.length}</Text></Pressable>{openPlan&&navigation}</View>}
+   <View style={styles.group}>{!!m.goal&&!same(m.goal,m.exercise)&&<View style={styles.goal}><Text style={styles.link}>{t.goal}</Text><Text style={styles.prose}>{m.goal}</Text></View>}<Pressable accessibilityRole="button" accessibilityState={{expanded:openPlan}} onPress={()=>setOpenPlan(v=>!v)} style={styles.mobileNav}><Text style={styles.link}>{openPlan?t.close:t.open}</Text><Text style={styles.small}>{t.part} {page+1} / {sections.length}</Text></Pressable>{openPlan&&navigation}</View>}
   <View style={[styles.main,desktop&&{flexGrow:1,flexBasis:0}]}>
    {sections.map((selected,i)=>{
     if(!continuous&&i!==page)return null;
