@@ -15,6 +15,9 @@ on:
       - 'scripts/test-norway-final-exam-browser.mjs'
       - 'scripts/test-norway-learning-activities-browser.mjs'
       - 'scripts/test-norway-practice-memory-browser.mjs'
+      - 'scripts/test-norway-quiz-resume-browser.mjs'
+      - 'scripts/test-norway-practice-quiz.mjs'
+      - 'src/norway/practiceQuiz.ts'
       - 'src/norway/usePracticeAnswer.tsx'
       - 'src/norway/WrittenReview.tsx'
       - 'src/norway/LessonPhotos.tsx'
@@ -86,6 +89,8 @@ jobs:
         run: npx expo export --platform web --output-dir /tmp/trenerki-full-course-audit
         env:
           EXPO_NO_TELEMETRY: '1'
+      - name: Verify saved practice draws and obsolete or malformed answers
+        run: node --experimental-strip-types --test scripts/test-norway-practice-quiz.mjs
       - name: Open all 81 courses and verify first lesson, real controls, quiz, progression and return
         run: |
           python3 -m http.server 8787 --directory /tmp/trenerki-full-course-audit >/tmp/trenerki-full-course-http.log 2>&1 &
@@ -94,6 +99,7 @@ jobs:
           node scripts/test-norway-final-exam-browser.mjs http://127.0.0.1:8787
           node scripts/test-norway-learning-activities-browser.mjs http://127.0.0.1:8787
           node scripts/test-norway-practice-memory-browser.mjs http://127.0.0.1:8787
+          node scripts/test-norway-quiz-resume-browser.mjs http://127.0.0.1:8787
           node scripts/test-programme-media-browser.mjs http://127.0.0.1:8787
           TRENERKI_INTRO_CATALOG_ONLY=1 TRENERKI_VIEWPORT=desktop node scripts/learning-browser.mjs http://127.0.0.1:8787
           TRENERKI_INTRO_CATALOG_ONLY=1 TRENERKI_VIEWPORT=mobile node scripts/learning-browser.mjs http://127.0.0.1:8787
