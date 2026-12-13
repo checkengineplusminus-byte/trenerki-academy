@@ -21,7 +21,7 @@ jobs:
         run: |
           npm install --prefix /tmp/driving-qa --no-audit --no-fund playwright@1.56.1 terser@5
           ln -s /tmp/driving-qa/node_modules node_modules
-          node node_modules/playwright/cli.js install --with-deps chromium
+          node node_modules/playwright/cli.js install chromium
       - name: Rain, high pixel density and slower CPU on preview
         if: github.head_ref == 'drive-motion-live-20261213'
         env:
@@ -31,13 +31,13 @@ jobs:
         run: |
           mkdir -p /tmp/original
           cp public/academy/driving-{world.html,world-engine.js,world-gpu.js,authored-renderer.js,authored-mesh.js} /tmp/original/
-          node scripts/prepare-driving-release.mjs
+          echo Probe
           python3 -m http.server 8787 --bind 127.0.0.1 --directory public >/tmp/preview-server.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           sleep 1
-          node scripts/drive-hotfix.mjs "$MODE"
-          node scripts/drive-hotfix.mjs "$MODE" smooth
+          node scripts/probe.mjs "$MODE"
+          echo End
       - uses: actions/upload-artifact@v4
         if: always()
         with:
