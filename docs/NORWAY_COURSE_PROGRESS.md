@@ -2,7 +2,7 @@
 
 Aktualizacja 13 grudnia 2026. Najnowsza decyzja właściciela: kończyć jeden kurs od początku do pełnego odbioru, uruchomić jego sprzedaż dopiero po spełnieniu wszystkich wymaganych bram i dopiero wtedy przejść do następnego. Bieżącym jedynym priorytetem jest `no-sja-risikovurdering`. Układ nadal ma być wzorowany na kursie Excel. Po każdym przebiegu zapisujemy wynik i jedno konkretne następne zadanie. Automatyzacja ma kontynuować pracę co godzinę w strefie Europe/Oslo.
 
-Nie ma aktywnej rezerwacji. Następne zadanie: lekcja 5 SJA „Uczestnicy, język i rzeczywisty udział” / „Deltakere, språk og reell medvirkning” / “Participants, language and genuine involvement”: zachować zdjęcie 1, przygotować zdjęcia 2–20 z odrębnymi zadaniami PL/NB/EN, obejrzeć pliki i kadry, przetestować oraz zapisać idempotentnie.
+Praca aktywna: SJA lekcja 5, fotografie 2–20 i zadania PL/NB/EN, test oraz zapis; rezerwacja 13 grudnia 2026 do 15:00 Europe/Oslo. Następne zadanie: lekcja 5 SJA „Uczestnicy, język i rzeczywisty udział” / „Deltakere, språk og reell medvirkning” / “Participants, language and genuine involvement”: zachować zdjęcie 1, przygotować zdjęcia 2–20 z odrębnymi zadaniami PL/NB/EN, obejrzeć pliki i kadry, przetestować oraz zapisać idempotentnie.
 
 Bieżący kurs to `no-sja-risikovurdering`. Kurs `no-lift-teori` został bezpiecznie zatrzymany po ukończeniu sprawdzalnego zestawu lekcji 22. Wzorem układu są `app/nauka.tsx` dla `excel-skroty` oraz `src/ExcelAcademyLibrary.tsx`.
 
