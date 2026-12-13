@@ -181,3 +181,18 @@ const notices=new Function('E',part(' function leftLanePosition(',' function hud
  assert.ok(crash.accident,'driving into the stopped van must still register');
  console.log('PASS opposing traffic yields through idle, restore and return to lane, real contact still detected.');
 }
+// Returning to automatic graphics on a saturated CPU must preserve the
+// lightweight backbuffer until the adaptive controller observes recovery.
+{
+ const btn={setAttribute(){}};
+ const sim=new Function('$','preference','rememberPreference','resize',
+  'let quality=0,fastFrames=0,slowFrames=0;'+part(' const motionPref=',' const furnitureCache=')+
+  ';return {tick:adaptDrive,state:()=>[lockedMotion,constrained,pressure]};')(()=>btn,()=>false,()=>{},()=>{});
+ for(let i=0;i<10;i++)sim.tick(70,45);
+ assert.deepEqual(sim.state(),[false,true,2]);
+ btn.onclick();assert.deepEqual(sim.state(),[true,true,2]);
+ btn.onclick();sim.tick(54,40);assert.deepEqual(sim.state(),[false,true,2]);
+ for(let i=0;i<900;i++)sim.tick(16,5);
+ assert.deepEqual(sim.state(),[false,false,0]);
+ console.log('PASS automatic graphics retains lightweight mode while overloaded and recovers.');
+}

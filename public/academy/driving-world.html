@@ -446,7 +446,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  motionControl.onclick=()=>{
   lockedMotion=!lockedMotion;rememberPreference(motionPref,lockedMotion);showMotion();
-  pressure=lockedMotion?2:0;quality=overBudget=headroom=fastFrames=slowFrames=0;resize();
+  // Automatic mode still needs its reduced buffer under sustained load.
+  // Only adaptWork can release that constraint after a stable recovery.
+  pressure=lockedMotion||constrained?2:0;quality=overBudget=headroom=fastFrames=slowFrames=0;resize();
  };
  showMotion();
  // If rendering costs more than a full input interval even at minimum
