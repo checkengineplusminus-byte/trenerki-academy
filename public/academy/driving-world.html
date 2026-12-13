@@ -297,13 +297,14 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 #hud-feedback{display:flex;flex-direction:column;align-items:stretch;gap:3px;width:100%;min-height:0;max-height:var(--feedback-height);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto;scrollbar-width:thin}
 #hud-feedback:empty{display:none}
 .stage>.left-panel #left-hud .notice{position:static;inset:auto;width:100%;max-width:100%;margin:0;display:flex;flex-direction:column;gap:2px;pointer-events:none;overflow-wrap:anywhere}
+#left-hud .notice #rescue-alert:not([hidden]){order:-1;font-size:12px;background:#143e61;color:#fff;line-height:1.25;padding:4px;border-radius:4px}
 #left-hud .notice>span:not([hidden]){max-width:100%;overflow-wrap:anywhere}
 #left-hud .notice #street{font-size:10px;line-height:1.2;max-height:2.4em;overflow:hidden}
 #left-hud:has(#quiz-feedback:not([hidden]),#last-fault:not([hidden]),#alert:not([hidden]),#rescue-alert:not([hidden]),#police-request:not([hidden])) :is(#street,#coach,#status,#station){display:none}
 #left-hud #adr-notice{position:static;inset:auto;max-width:100%;width:100%;padding:3px 5px;font-size:10px;overflow-wrap:anywhere}
 #left-hud #quiz-feedback{flex:none;min-width:0}
-.stage>.left-panel #left-hud #road-quiz-result{position:static;inset:auto;transform:none;width:100%;max-width:100%;max-height:3.3em;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;white-space:normal;overflow-wrap:anywhere;padding:3px 5px;font-size:11px;line-height:1.2;border-radius:5px;pointer-events:auto}
-.stage>.left-panel #left-hud #road-quiz-result[data-expanded="true"]{max-height:6em}
+.stage>.left-panel #left-hud #road-quiz-result{position:static;inset:auto;transform:none;width:100%;max-width:100%;max-height:calc(2.4em + 6px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;white-space:normal;overflow-wrap:anywhere;padding:3px 5px;font-size:11px;line-height:1.2;border-radius:5px;pointer-events:auto}
+.stage>.left-panel #left-hud #road-quiz-result[data-expanded="true"]{max-height:calc(4.8em + 6px)}
 #road-quiz-more{display:block;width:100%;min-height:23px;padding:2px 4px;font-size:10px;line-height:1.1;pointer-events:auto;border-radius:4px}
 @media(pointer:coarse),(max-width:759px){
  .stage{--left-hud-width:clamp(80px,23vw,115px);--hud-edge:4px;--feedback-height:82px}
@@ -2002,7 +2003,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   $("range").textContent=(reserve?"Rezerwa: ":"")+F.range(g)+" km";$("consumption").textContent=g.consumption.toFixed(1).replace(".",",")+" l/100 km";
   $("points").textContent=F.points(g)+" / 1000";$("point-details").textContent="+"+g.earned+" / −"+F.deductions(g);$("distance").textContent=(g.dist/1000).toFixed(2).replace(".",",")+" km";$("bank").textContent="Konto: "+g.bank;
   $("repair").hidden=!g.wheelDamage?.some(v=>v>0);$("repair").disabled=!E.atStation(g)||Math.abs(g.v)>.12;
-  const ch=l&&!l.propertyAccess&&E.roadChainage(l.r,l.u);$("street").textContent=l?.propertyAccess?"Podjazd · dom "+l.propertyAccess.number:l?(ch?.ref?ch.ref+" · "+l.r.name+" · km "+(ch.meters/1000).toFixed(1).replace(".",","):l.r.name):"Poza jezdnią";const rescue=E.emergencyApproach(g,l),ev=g.events.at(-1),crashGap=E.npcCrashAhead(g),warning=g.passDanger||(crashGap!==null?"Kolizja przed Tobą · "+Math.round(crashGap)+" m — zwolnij i zachowaj odstęp.":"")||g.animalWarning||g.farmWarning||g.articulationWarning||g.surfaceWarning||g.workWarning||g.passWarning||g.followWarning||g.propertyWarning||g.roughWarning||E.roadSupportView(g)?.label||g.raceWarning||(ev&&!ev.roadPenalty&&Number.isFinite(ev.t)&&g.t-ev.t<5?ev.msg:(g.markingWarning||""));const pg=E.practiceGuide(g);$("alert").textContent=warning||(pg?pg.label:"");$("alert").hidden=!warning&&!pg;signHud(l);const rescueHint=rescue?(rescue.highway?"Korytarz życia: lewy pas w lewo, pozostałe w prawo.":"Zwolnij, bezpiecznie zrób miejsce i w razie potrzeby zatrzymaj się."):"";$("rescue-alert").hidden=!rescue;$("rescue-alert").textContent=rescue?rescue.label+" · SYRENA · "+Math.round(rescue.gap)+" m":"";$("coach").textContent=rescue?rescueHint:g.turnAssist?"Skręt na prawy pas · ponowne naciśnięcie skrętu oddaje sterowanie.":g.turnManualNode!=null?"Sterowanie ręczne · wybierz dowolny dozwolony zjazd.":coaching(l,lim,kmh,warning);soundRescue(!!rescue&&running&&!g.done);driverFeedback(lim,kmh);
+  const ch=l&&!l.propertyAccess&&E.roadChainage(l.r,l.u);$("street").textContent=l?.propertyAccess?"Podjazd · dom "+l.propertyAccess.number:l?(ch?.ref?ch.ref+" · "+l.r.name+" · km "+(ch.meters/1000).toFixed(1).replace(".",","):l.r.name):"Poza jezdnią";const rescue=E.emergencyApproach(g,l),ev=g.events.at(-1),crashGap=E.npcCrashAhead(g),warning=g.passDanger||(crashGap!==null?"Kolizja przed Tobą · "+Math.round(crashGap)+" m — zwolnij i zachowaj odstęp.":"")||g.animalWarning||g.farmWarning||g.articulationWarning||g.surfaceWarning||g.workWarning||g.passWarning||g.followWarning||g.propertyWarning||g.roughWarning||E.roadSupportView(g)?.label||g.raceWarning||(ev&&!ev.roadPenalty&&Number.isFinite(ev.t)&&g.t-ev.t<5?ev.msg:(g.markingWarning||""));const pg=E.practiceGuide(g);$("alert").textContent=warning||(pg?pg.label:"");$("alert").hidden=!warning&&!pg;signHud(l);const rescueHint=rescue?(rescue.highway?"W korku utwórz korytarz życia. Skrajny lewy pas w lewo, pozostałe w prawo.":"Zwolnij, bezpiecznie zrób miejsce i w razie potrzeby zatrzymaj się."):"";$("rescue-alert").hidden=!rescue;$("rescue-alert").textContent=rescue?rescue.label+" · "+Math.round(rescue.gap)+" m. "+rescueHint:"";$("coach").hidden=!!rescue;$("coach").textContent=g.turnAssist?"Skręt na prawy pas · ponowne naciśnięcie skrętu oddaje sterowanie.":g.turnManualNode!=null?"Sterowanie ręczne · wybierz dowolny dozwolony zjazd.":coaching(l,lim,kmh,warning);soundRescue(!!rescue&&running&&!g.done);driverFeedback(lim,kmh);
   const closest=E.stations.reduce((best,s)=>{const d=Math.hypot(s.x-g.x,s.y-g.y);return !best||d<best.d?{d,s}:best;},null);
   $("station").textContent=closest?"⛽ "+(closest.d<1000?Math.round(closest.d)+" m":(closest.d/1000).toFixed(1)+" km")+" · stacja "+closest.s.n:"";$("tank").disabled=!ready||fuelOpen||!E.fuelQuizAvailable(g);fuelHud();
   for(const [id,d] of [["sl",-1],["sr",1]]){$(id).classList.toggle("flash",(g.signal===d||E.hazardLights(g))&&E.blink(g));$(id).setAttribute("aria-pressed",String(g.signal===d||E.hazardLights(g)));}
@@ -2633,10 +2634,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const coat=m.style==="coat",skirt=["skirt","miniskirt","dress"].includes(m.style),dress=m.style==="dress",mini=m.style==="miniskirt",jacket=m.style==="jacket",width=H*.22*B,breath=.0035*H*Math.sin(clock*2+m.n%17),hipTwist=.018*H*stepStrength*Math.cos(wave),shoulderTwist=-hipTwist*1.3;
   const drift=H*.018*stepStrength*Math.sin(wave-.9),flutter=H*.007*Math.sin(clock*2.7+m.n%19),clothWeight=coat?1.18:jacket?1.1:1;
   function finish(){faces.sort((a,b)=>b.d-a.d);for(const f of faces)paint(f.points,f.color);}
-  // At < 24 projected pixels use a closed articulated mesh with the same
+  // At < 38 projected pixels use a closed articulated mesh with the same
   // gait phase, shoe contacts, proportions and palette as the near actor.
   // Retain full geometry for all gestures, equipment, injuries and riders.
-  if(scale*H<24&&!seated&&!p.falling&&!p.work&&!p.directing&&!p.gesture&&!p.gestureBlend&&!p.playing&&!p.helmet&&!p.reflective&&!p.backpack&&m.role!=="mother"&&m.role!=="drunk"){
+  if(scale*H<38&&!seated&&!p.falling&&!p.work&&!p.directing&&!p.gesture&&!p.gestureBlend&&!p.playing&&!p.helmet&&!p.reflective&&!p.backpack&&m.role!=="mother"&&m.role!=="drunk"){
    const ring=(x,y,z,rx,ry)=>[[x-rx,y-ry,z],[x+rx,y-ry,z],[x+rx,y+ry,z],[x-rx,y+ry,z]];
    const shell=(a,b,col)=>{
     for(let i=0;i<4;i++){const j=(i+1)%4;emit([a[i],a[j],b[j],b[i]],col,i===2?.78:i===1?1:.9);}
@@ -3436,17 +3437,24 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
       if(i===frontFace){const half=.48/len;panel(a,b,.5-half,.5+half,0,2.1,shade("#665643",ambient));panel(a,b,.5-half+.07/len,.5+half-.07/len,1.15,1.85,shade("#749298",ambient));}
      }
     }
-    if(!detail&&i!==wallIds.at(-1)){if(houseNumber&&i===frontFace)paintHouseAddress(ctx,houseNumber,a,b,H,camera,ambient,shade);continue;}
-    const count=Math.max(2,Math.min(detail?10:4,Math.floor(len/(shape==="gable"?4:5))));
+    if(!detail&&i!==wallIds.at(-1)&&shape!=="apartments"&&shape!=="gable"){if(houseNumber&&i===frontFace)paintHouseAddress(ctx,houseNumber,a,b,H,camera,ambient,shade);continue;}
+    const count=Math.max(2,Math.min(10,Math.floor(len/(shape==="gable"?4:5))));
     const floors=shape==="apartments"?Math.max(2,Math.floor(H/3.2)):shape==="mall"?2:shape==="gable"&&H>5.8?2:1;
     for(let f=0;f<floors;f++)for(let n=0;n<count;n++){
      const windowHalf=(shape==="gable"?.70:shape==="apartments"?.80:1.35)/len,t=(n+.5)/count,z=shape==="apartments"?1.15+f*3.15:shape==="spire"?H*.65:shape==="gable"?1.1+f*2.8:1.8+f*H*.42;
-     if(z+1.3>H||shape==="gable"&&i===frontFace&&f===0&&Math.abs(t-.5)*len<1.3)continue;panel(a,b,t-windowHalf,t+windowHalf,z,Math.min(H-.1,z+(shape==="store"||shape==="mall"?3.2:1.4)),shade("#355368",ambient));
+     if(z+1.3>H||shape==="gable"&&i===frontFace&&f===0&&Math.abs(t-.5)*len<1.3)continue;
+     // Address, wall, floor and bay determine occupancy even as the camera
+     // switches detail levels. Blend indoor light continuously at dusk.
+     const unit=(materialSeed^Math.imul(i+1,73856093)^Math.imul(f+1,19349663)^Math.imul(n+1,83492791))>>>0;
+     const occupied=(shape==="apartments"||shape==="gable")&&unit%7<3;
+     const light=occupied?Math.max(0,1-sunlight.level*2):0;
+     const glass=light>0?shade(unit%2?"#ffce88":"#ffe2af",.29+.60*light):shade("#355368",ambient);
+     panel(a,b,t-windowHalf,t+windowHalf,z,Math.min(H-.1,z+(shape==="store"||shape==="mall"?3.2:1.4)),glass);
      if(detail){
       const half=windowHalf,edge=Math.min(.035,.09/len),top=Math.min(H-.1,z+(shape==="store"||shape==="mall"?3.2:1.4));
       for(const t0 of [t-half-edge,t+half])panel(a,b,t0,t0+edge,z-.06,top+.06,shade("#c9cec6",ambient));
       panel(a,b,t-half-edge,t+half+edge,top,top+.07,shade("#d5d9cf",ambient));
-      panel(a,b,t-half,t-half*.45,z+.14,top-.12,shade("#6f8d97",ambient));
+      panel(a,b,t-half,t-half*.45,z+.14,top-.12,light>.35?shade("#ffe2ac",.39+.55*light):shade("#6f8d97",ambient));
       panel(a,b,t-half-.05/len,t+half+.05/len,z-.12,z,shade("#e0d9c8",ambient));
       panel(a,b,t-.025/len,t+.025/len,z,z+1.35,shade("#d3d9d0",ambient));
       panel(a,b,t-half,t+half,z+.65,z+.73,shade("#d3d9d0",ambient));
@@ -3460,7 +3468,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 
     }
     if(settlementAppearance&&detail&&(shape==="store"||shape==="mall")&&i===(flip?0:2)){const high=Math.min(H-.25,3.8),low=Math.max(.3,high-.42);if(high>low){const color=["#9d674d","#6e8c84","#c1a576","#8d7e99","#9d8061","#587c89"][settlementAppearance.variant];panel(a,b,.06,.94,low,high,shade(color,ambient));for(let n=.07;n<.94;n+=.08)panel(a,b,n,Math.min(.94,n+.025),low,high,shade("#e6deca",ambient));}}
-     if(shape==="apartments"&&detail)for(let floor=1;floor<floors;floor++){const z=floor*3.15-.35;panel(a,b,.015,.985,z,z+.16,shade("#aeb5b4",ambient));}
+     if(shape==="apartments"&&(detail||camera.scaleAt(cx,cy)>3))for(let floor=1;floor<floors;floor++){const z=floor*3.15-.35;panel(a,b,.015,.985,z,z+.16,shade("#aeb5b4",ambient));}
     if(detail&&shape==="gable"&&i===frontFace){
      const half=.48/len,frame=.07/len;
      panel(a,b,.5-half-frame,.5-half,.05,2.18,shade("#e2d5be",ambient));panel(a,b,.5+half,.5+half+frame,.05,2.18,shade("#e2d5be",ambient));panel(a,b,.5-half-frame,.5+half+frame,2.08,2.18,shade("#e2d5be",ambient));
@@ -4256,10 +4264,16 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const darkness=night*.74;ctx.fillStyle="rgba(8,20,45,"+darkness+")";ctx.fillRect(0,0,w,h);
    // Only actual fixed luminaires light the road. Rural sections and selected
    // residential streets remain dark; no artificial pools on unlit roads.
-   if(night*.62>.002)for(const lamp of furniture.lamps){
+   if(night>.005)for(const lamp of furniture.lamps){
     if(!visible(lamp.hx,lamp.hy,13))continue;
-    const q=P(lamp.hx,lamp.hy),rad=11*camera.scaleAt(lamp.hx,lamp.hy),ry=rad*(oblique?.72:1);
-    if(lightVisible(q[0]-rad,q[1]-ry,q[0]+rad,q[1]+ry))glow("warm",q[0],q[1],rad,ry,night*.62);
+    const d=camera.viewDepth(lamp.hx,lamp.hy);
+    if(d<=camera.near)continue;
+    const q=P(lamp.hx,lamp.hy),scale=camera.scaleAt(lamp.hx,lamp.hy);
+    // A ground circle foreshortens with depth. Keep the falloff below
+    // the horizon, even when several rows of lamps line up in perspective.
+    const rad=Math.min(w*.65,scale*9),ry=Math.min(rad*.64,Math.max(0,q[1]-camera.horizon)*Math.min(.9,10/d));
+    if(ry<.65||!lightVisible(q[0]-rad,q[1]-ry,q[0]+rad,q[1]+ry))continue;
+    glow("warm",q[0],q[1],rad,ry,night*.38);
    }
    function beams(x,y,a,player=false,actor=null){
     if(actor?.kind==="cycle"||actor?.onRecoveryBed||actor?.loaded||actor?.crashed)return;
@@ -4274,7 +4288,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const ax=(q[0]-p[0])/sprite.width,ay=(q[1]-p[1])/sprite.width,tx=p[0]-(r[0]-l[0])/2,ty=p[1]-(r[1]-l[1])/2;
     const dx=ax*sprite.width,dy=ay*sprite.width,ex=vx*sprite.height,ey=vy*sprite.height;
     if(!lightVisible(tx+Math.min(0,dx)+Math.min(0,ex),ty+Math.min(0,dy)+Math.min(0,ey),tx+Math.max(0,dx)+Math.max(0,ex),ty+Math.max(0,dy)+Math.max(0,ey)))return;
-    ctx.save();ctx.globalAlpha=beamStrength*(player?.78:.46);ctx.transform(ax,ay,vx,vy,tx,ty);ctx.drawImage(sprite,0,0);ctx.restore();
+    ctx.save();ctx.globalAlpha=beamStrength*(player?.60:.32);ctx.transform(ax,ay,vx,vy,tx,ty);ctx.drawImage(sprite,0,0);ctx.restore();
    }
    beams(pose.x,pose.y,pose.a,true);
   for(const {n,p} of visualTraffic){if(visible(p.x,p.y,20))beams(p.x,p.y,p.a,false,n);}

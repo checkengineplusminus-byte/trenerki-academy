@@ -995,12 +995,24 @@ function worldEngine(options={}){
  // stay stable. Saved targets on a split edge retain their original chainage.
  const settlementSplits=new Map(),all=roads.map(r=>({a:[r.A.x,r.A.y],b:[r.B.x,r.B.y],r})).concat(newStreets),extraCuts=all.map(()=>[0,1]);
  const oldCount=roads.length;
- for(let i=oldCount;i<all.length;i++)for(let j=0;j<i;j++){
+ // Keep the original pair order, but only compare overlapping grid cells.
+ const streetBins=new Map();
+ function streetKeys(e,pad=0){
+  return boundsKeys(Math.min(e.a[0],e.b[0])-pad,Math.min(e.a[1],e.b[1])-pad,
+   Math.max(e.a[0],e.b[0])+pad,Math.max(e.a[1],e.b[1])+pad,512);
+ }
+ for(let i=0;i<all.length;i++)for(const key of streetKeys(all[i])){
+  if(!streetBins.has(key))streetBins.set(key,[]);
+  streetBins.get(key).push(i);
+ }
+ for(let i=oldCount;i<all.length;i++)for(const j of [...new Set(streetKeys(all[i],1).flatMap(k=>streetBins.get(k)||[]))].sort((a,b)=>a-b)){
+  if(j>=i)break;
   const a=all[i],b=all[j];if(Math.max(a.a[0],a.b[0])+1<Math.min(b.a[0],b.b[0])||Math.min(a.a[0],a.b[0])-1>Math.max(b.a[0],b.b[0])||Math.max(a.a[1],a.b[1])+1<Math.min(b.a[1],b.b[1])||Math.min(a.a[1],a.b[1])-1>Math.max(b.a[1],b.b[1]))continue;
   const rx=a.b[0]-a.a[0],ry=a.b[1]-a.a[1],sx=b.b[0]-b.a[0],sy=b.b[1]-b.a[1],qx=b.a[0]-a.a[0],qy=b.a[1]-a.a[1],den=rx*sy-ry*sx;
   if(Math.abs(den)<1e-7)continue;const t=(qx*sy-qy*sx)/den,u=(qx*ry-qy*rx)/den;
   if(t>=-1e-7&&t<=1+1e-7&&u>=-1e-7&&u<=1+1e-7){extraCuts[i].push(clamp(t,0,1));extraCuts[j].push(clamp(u,0,1));}
  }
+ streetBins.clear();
  for(const [i,s] of all.entries()){
   const ts=[...new Set(extraCuts[i].map(t=>Math.round(t*1e9)/1e9))].sort((a,b)=>a-b);if(s.r&&ts.length===2)continue;
   const old=s.r?{...s.r}:null,pieces=[];if(old)for(const n of [old.A,old.B])n.edges=n.edges.filter(r=>r!==s.r);
@@ -1229,9 +1241,18 @@ function worldEngine(options={}){
   const x=Math.min(r.A.x,r.B.x)-16,y=Math.min(r.A.y,r.B.y)-16;
   corePlots.push({x,y,w:Math.abs(r.A.x-r.B.x)+32,h:Math.abs(r.A.y-r.B.y)+32});
  }
+ const plotGrid=new Map();
+ for(const s of corePlots)for(const key of boundsKeys(s.x-185,s.y-185,s.x+s.w+185,s.y+s.h+185,384)){
+  if(!plotGrid.has(key))plotGrid.set(key,[]);
+  plotGrid.get(key).push(s);
+ }
  function plotClearance(x,y){
-  let distance=Infinity;
-  for(const s of corePlots)distance=Math.min(distance,Math.hypot(Math.max(s.x-x,0,x-s.x-s.w),Math.max(s.y-y,0,y-s.y-s.h)));
+  // 185 metres is the maximum influence of any plot on urbanAlignment.
+  let distance=185;
+  for(const s of plotGrid.get(Math.floor(x/384)+":"+Math.floor(y/384))||[]){
+   const dx=Math.max(s.x-x,0,x-s.x-s.w),dy=Math.max(s.y-y,0,y-s.y-s.h);
+   if(dx<distance&&dy<distance)distance=Math.min(distance,Math.hypot(dx,dy));
+  }
   return distance;
  }
  function urbanAlignment(x,y){
@@ -1433,6 +1454,10 @@ function worldEngine(options={}){
  const bypassGateways=nodes.filter(n=>n.edges.some(r=>r.feature.bypass)&&n.edges.filter(r=>!r.station&&!r.feature.parking).length>=5).filter(n=>towns.some(t=>Math.abs(n.x-t.x)<1&&Math.abs(Math.abs(n.y-t.y)-600)<1||Math.abs(n.y-t.y)<1&&(Math.abs(n.x-t.x+1000)<1||Math.abs(n.x-t.x-1280)<1)));
  const bypassFixtureGeometry=new Map([...parkedCars,...urbanSites.flatMap(s=>s.spaces)].map(p=>[p,{...p}]));
  const oldRoadGeometry=roads.map(r=>({...r,A:{x:r.A.x,y:r.A.y},B:{x:r.B.x,y:r.B.y}}));
+ // Update keys for displaced nodes only, instead of rebuilding the entire
+ // 100 km map for each gateway. Keep original node IDs and insertion order.
+ const nodeKey=n=>Math.round(n.x*1000)+":"+Math.round(n.y*1000);
+ keys.clear();for(const n of nodes)keys.set(nodeKey(n),n);
  for(const hub of bypassGateways){
   const x=hub.x,y=hub.y,radius=30,influence=180,town=towns.find(t=>hub.edges.some(r=>r.feature.bypassTown===t.id));
   const approaches=hub.edges.slice().map(r=>({r,atStart:r.A===hub,angle:Math.atan2((r.A===hub?r.B:r.A).y-y,(r.A===hub?r.B:r.A).x-x)}));
@@ -1445,8 +1470,13 @@ function worldEngine(options={}){
    return {x:p.x+dx/d*shift,y:p.y+dy/d*shift};
   }
   function moveRect(rect){const p=expand({x:rect.x+rect.w/2,y:rect.y+rect.h/2});rect.x=p.x-rect.w/2;rect.y=p.y-rect.h/2;}
-  for(const n of nodes)if(n!==hub)Object.assign(n,expand(n));
-  keys.clear();for(const n of nodes)keys.set(Math.round(n.x*1000)+":"+Math.round(n.y*1000),n);
+  const displaced=[];
+  for(const n of nodes)if(n!==hub&&Math.abs(n.x-x)<influence&&Math.abs(n.y-y)<influence){
+   const at=expand(n);
+   if(n.x===at.x&&n.y===at.y)continue;
+   keys.delete(nodeKey(n));Object.assign(n,at);displaced.push(n);
+  }
+  for(const n of displaced)keys.set(nodeKey(n),n);
   for(const site of [...urbanSites,...frontages]){
    moveRect(site);
    const target=expand({x:site.targetX,y:site.targetY});if(Math.hypot(target.x-site.targetX,target.y-site.targetY)>.001)bypassSites.add(site);site.targetX=target.x;site.targetY=target.y;
@@ -1877,8 +1907,9 @@ function worldEngine(options={}){
  for(const b of allBuildings)indexItem(homeBuildingCells,b,boundsKeys(b.x-5,b.y-5,b.x+b.w+5,b.y+b.h+5,CELL));
  // Segment / expanded building intersection, including both ends of the car.
  function propertySegmentClear(a,b,own,pad=2.6,onRoad=false){
+  const minX=Math.min(a.x,b.x)-pad,minY=Math.min(a.y,b.y)-pad,maxX=Math.max(a.x,b.x)+pad,maxY=Math.max(a.y,b.y)+pad;
   for(const block of around(homeBuildingCells,(a.x+b.x)/2,(a.y+b.y)/2,Math.hypot(b.x-a.x,b.y-a.y)/2+30)){
-   if(block===own)continue;
+   if(block===own||block.x>maxX+1e-7||block.x+block.w<minX-1e-7||block.y>maxY+1e-7||block.y+block.h<minY-1e-7)continue;
    let lo=0,hi=1;const dx=b.x-a.x,dy=b.y-a.y;
    const clip=(v,d,min,max)=>{if(Math.abs(d)<1e-8)return v>=min&&v<=max;let x=(min-v)/d,y=(max-v)/d;if(x>y)[x,y]=[y,x];lo=Math.max(lo,x);hi=Math.min(hi,y);return hi>=lo;};
    if(clip(a.x,dx,block.x-pad,block.x+block.w+pad)&&clip(a.y,dy,block.y-pad,block.y+block.h+pad))return false;
@@ -2170,11 +2201,11 @@ function worldEngine(options={}){
   }
   return route;
  }
+ const survey=[...roads.slice(0,surveyRoadCount).filter(r=>!r.feature.urbanCurve).map(r=>({old:previousJunctionRoad(r),pieces:[{r}]})),...urbanSplits.values()];
  const close=(a,b)=>Math.abs(a-b)<.03;
  for(const t of towns){
   const x0=t.x-400,x1=t.x+400,y0=t.y-400,y1=t.y+400;
   function routeSide(axis,value,min,max,forward){
-   const survey=[...roads.slice(0,surveyRoadCount).filter(r=>!r.feature.urbanCurve).map(r=>({old:previousJunctionRoad(r),pieces:[{r}]})),...urbanSplits.values()];
    const k=axis==="x"?"y":"x";
    const list=survey.filter(({old:r})=>!r.oneway&&!r.station&&!r.feature.closed&&!r.feature.parking&&close(r.A[axis],value)&&close(r.B[axis],value)&&Math.min(r.A[k],r.B[k])>=min-.03&&Math.max(r.A[k],r.B[k])<=max+.03);
    list.sort((a,b)=>(forward?1:-1)*(Math.min(a.old.A[k],a.old.B[k])-Math.min(b.old.A[k],b.old.B[k])));
@@ -2201,8 +2232,9 @@ function worldEngine(options={}){
  }
  // Local rural loops plus scheduled return routes between each village and its city.
  function roadChain(points,filter=()=>true){
+  const oldRoads=roads.slice(0,surveyRoadCount).filter(filter).map(previousJunctionRoad);
   const out=[];for(let i=1;i<points.length;i++){
-   const a=points[i-1],b=points[i],oldRoads=roads.slice(0,surveyRoadCount).filter(filter).map(previousJunctionRoad),r=oldRoads.find(r=>((Math.hypot(r.A.x-a[0],r.A.y-a[1])<.02&&Math.hypot(r.B.x-b[0],r.B.y-b[1])<.02)||(Math.hypot(r.B.x-a[0],r.B.y-a[1])<.02&&Math.hypot(r.A.x-b[0],r.A.y-b[1])<.02)));
+   const a=points[i-1],b=points[i],r=oldRoads.find(r=>((Math.hypot(r.A.x-a[0],r.A.y-a[1])<.02&&Math.hypot(r.B.x-b[0],r.B.y-b[1])<.02)||(Math.hypot(r.B.x-a[0],r.B.y-a[1])<.02&&Math.hypot(r.A.x-b[0],r.A.y-b[1])<.02)));
    if(!r)return [];out.push({road:r.id,dir:Math.hypot(r.A.x-a[0],r.A.y-a[1])<.02?1:-1});
   }return out;
  }
@@ -7104,9 +7136,10 @@ function worldEngine(options={}){
   return {...crops[seed%crops.length],vertical:!!(seed&16),parcel:nearest.key+":"+col+":"+row};
  }
  const trainingCategories=[...new Set(R.vehicles.map(v=>v.cat))];
+ const learnerRoads=roads.filter(r=>r.len>160&&!r.station&&!r.feature.parking&&!r.feature.closed&&!r.feature.roundabout&&!r.ramp).sort((a,b)=>a.A.y-b.A.y||a.A.x-b.A.x);
  const learnerCatalog=trainingCategories.flatMap((cat,c)=>{
   const trainingIndex=R.vehicles.findIndex(v=>v.cat===cat),v=vehicle(trainingIndex);
-  const eligible=roads.filter(r=>r.len>160&&!r.station&&!r.feature.parking&&!r.feature.closed&&!r.feature.roundabout&&!r.ramp&&!R.access(r.tag,v,false)&&r.width>=v.width+1).sort((a,b)=>a.A.y-b.A.y||a.A.x-b.A.x);
+  const eligible=learnerRoads.filter(r=>r.width>=v.width+1&&!R.access(r.tag,v,false));
   return Array.from({length:10},(_,i)=>{const r=eligible[Math.floor((i+.15+c*.037)%10/10*eligible.length)];return {id:"learner-"+c+"-"+i,learner:c*10+i,trainingIndex,kind:"learner",road:r.id,dir:1,d:r.len*(.25+(c%5)*.12),v:0,wait:0,color:["#e3cd67","#77accb","#d4dfdf","#c78b76"][c%4]};});
  });
  function initLearners(g){if(!Array.isArray(g.learners)||g.learners.length!==learnerCatalog.length)g.learners=learnerCatalog.map(n=>({...n}));return g.learners;}

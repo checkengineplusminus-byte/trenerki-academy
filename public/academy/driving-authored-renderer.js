@@ -268,16 +268,28 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
    const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=plane(a),db=plane(b);if(da>=0)out.push(a);if((da>=0)!==(db>=0)){const k=da/(da-db);out.push(a.map((v,i)=>v+(b[i]-v)*k));}}return out;
   }
   function raster(a,b,c,co,alpha,paintColor){
-   if(![a,b,c].every(p=>p[3]>=near*(1-1e-6)&&p.every(Number.isFinite)))return;
-   const p=[a,b,c].map(v=>[(v[0]/v[3]+1)*w*.5,(1-v[1]/v[3])*h*.5,v[2]/v[3]]);
-   const [u,v,t]=p,area=(v[0]-u[0])*(t[1]-u[1])-(v[1]-u[1])*(t[0]-u[0]);if(Math.abs(area)<.015)return;
-   const minx=Math.max(0,Math.floor(Math.min(u[0],v[0],t[0]))),maxx=Math.min(w-1,Math.ceil(Math.max(u[0],v[0],t[0]))),miny=Math.max(0,Math.floor(Math.min(u[1],v[1],t[1]))),maxy=Math.min(h-1,Math.ceil(Math.max(u[1],v[1],t[1])));
-   for(let y=miny;y<=maxy;y++)for(let x=minx;x<=maxx;x++){
-    const X=x+.5-u[0],Y=y+.5-u[1],bary1=(X*(t[1]-u[1])-Y*(t[0]-u[0]))/area,bary2=((v[0]-u[0])*Y-(v[1]-u[1])*X)/area;
-    if(bary1<-.0001||bary2<-.0001||bary1+bary2>1.0001)continue;
-    const z=u[2]+bary1*(v[2]-u[2])+bary2*(t[2]-u[2]),idx=y*w+x;if(z>zbuf[idx]+1e-5)continue;
+   const clipMin=near*(1-1e-6);
+   if(a[3]<clipMin||b[3]<clipMin||c[3]<clipMin)return;
+   // Project without allocating three new screen vectors per triangle.
+   const x0=(a[0]/a[3]+1)*w*.5,y0=(1-a[1]/a[3])*h*.5,z0=a[2]/a[3],
+    x1=(b[0]/b[3]+1)*w*.5,y1=(1-b[1]/b[3])*h*.5,z1=b[2]/b[3],
+    x2=(c[0]/c[3]+1)*w*.5,y2=(1-c[1]/c[3])*h*.5,z2=c[2]/c[3];
+   const dx1=x1-x0,dy1=y1-y0,dx2=x2-x0,dy2=y2-y0,area=dx1*dy2-dy1*dx2;
+   if(Math.abs(area)<.015||!Number.isFinite(area+z0+z1+z2))return;
+   if(paintColor&&!Number.isFinite(a[4]+a[5]+b[4]+b[5]+c[4]+c[5]))return;
+   const minx=Math.max(0,Math.floor(Math.min(x0,x1,x2))),maxx=Math.min(w-1,Math.ceil(Math.max(x0,x1,x2))),
+    miny=Math.max(0,Math.floor(Math.min(y0,y1,y2))),maxy=Math.min(h-1,Math.ceil(Math.max(y0,y1,y2)));
+   for(let y=miny;y<=maxy;y++){
+    const Y=y+.5-y0,row1=Y*dx2,row2=dx1*Y;
+    for(let x=minx;x<=maxx;x++){
+    const X=x+.5-x0,bary1=(X*dy2-row1)/area;
+    if(bary1<-.0001)continue;
+    const bary2=(row2-dy1*X)/area;
+    if(bary2<-.0001||bary1+bary2>1.0001)continue;
+    const z=z0+bary1*(z1-z0)+bary2*(z2-z0),idx=y*w+x;if(z>zbuf[idx]+1e-5)continue;
     const i=idx*4;if(paintColor){const b0=1-bary1-bary2,wa=b0/a[3],wb=bary1/b[3],wc=bary2/c[3],sum=wa+wb+wc,k=(wa*a[4]+wb*b[4]+wc*c[4])/sum,shine=(wa*a[5]+wb*b[5]+wc*c[5])/sum;px[i]=Math.round(clamp(paintColor[0]*k+shine,0,1)*255);px[i+1]=Math.round(clamp(paintColor[1]*k+shine*.985,0,1)*255);px[i+2]=Math.round(clamp(paintColor[2]*k+shine*.95,0,1)*255);px[i+3]=255;}else if(alpha<1&&px[i+3]){for(let k=0;k<3;k++)px[i+k]=co[k]*alpha+px[i+k]*(1-alpha);px[i+3]=255;}else{px[i]=co[0];px[i+1]=co[1];px[i+2]=co[2];px[i+3]=255;}
     if(alpha===1)zbuf[idx]=z;
+    }
    }
   }
   function drawTriangle(v,co,alpha,paintColor){let p=v;if(p.some(v=>v[3]<=near||v[2]<-v[3])){p=cut(p,v=>v[3]-near);p=cut(p,v=>v[2]+v[3]);}for(let i=1;i<p.length-1;i++)raster(p[0],p[i],p[i+1],co,alpha,paintColor);}
