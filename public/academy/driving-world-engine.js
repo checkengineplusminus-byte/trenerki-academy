@@ -7314,6 +7314,12 @@ function worldEngine(options={}){
   for(const side of [-1,1])for(const u of [-25,0,25])for(const v of [15,35,55]){const x=p.x+r.dx*u-r.dy*(r.width/2+v)*side,y=p.y+r.dy*u+r.dx*(r.width/2+v)*side;if(landAt(x,y)!=="field"||railCorridor(x,y)||urbanParcelAt(x,y,5)||roadsNear(x,y,8).some(o=>o!==r&&projection(o,x,y).dist<o.width/2+6))clear=false;}
   if(clear)farmSites.push({id:farmSites.length,road:r.id,d,x:p.x,y:p.y,combine:farmSites.length%3===0});
  }
+ const farmCells=new Map();
+ for(const s of farmSites)indexItem(farmCells,s,[Math.floor(s.x/CELL)+":"+Math.floor(s.y/CELL)]);
+ function localFarmSites(x,y,d){
+  // Preserve the authored iteration order for crossings and saved ids.
+  return around(farmCells,x,y,d).sort((a,b)=>a.id-b.id);
+ }
  function farmPose(site,now,side=1){
   const r=roads[site.road],path=[[-24,18],[24,18],[24,29],[-24,29],[-24,40],[24,40],[24,51],[-24,51],[-24,18]];
   let length=0;for(let i=1;i<path.length;i++)length+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);
@@ -7321,14 +7327,13 @@ function worldEngine(options={}){
   for(let i=1;i<path.length;i++){const p=path[i-1],q=path[i],len=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<=len){u=p[0]+(q[0]-p[0])*d/len;v=(r.width/2+p[1]+(q[1]-p[1])*d/len)*side;a=r.a+Math.atan2((q[1]-p[1])*side,q[0]-p[0]);break;}d-=len;}
   return {id:"farm-"+site.id,kind:"farm",road:site.road,dir:1,d:site.d,x:site.x+r.dx*u-r.dy*v,y:site.y+r.dy*u+r.dx*v,a,v:1.8,combine:site.combine,color:site.combine?"#c8af4a":"#c45a39"};
  }
- function farmMachinesNear(g,x=g.x,y=g.y,radius=250){const active=g.farmActive||{};return farmSites.filter(s=>!g.farmRetired?.includes(s.id)&&Math.hypot(s.x-x,s.y-y)<radius).map(s=>active[s.id]||farmPose(s,g.worldT)).filter(n=>!n.crashed);}
+ function farmMachinesNear(g,x=g.x,y=g.y,radius=250){const active=g.farmActive||{};return localFarmSites(x,y,radius).filter(s=>!g.farmRetired?.includes(s.id)&&Math.hypot(s.x-x,s.y-y)<radius).map(s=>active[s.id]||farmPose(s,g.worldT)).filter(n=>!n.crashed);}
  function syncRuralWorld(g,dt){
   if(options.population===false)return;
   const now=g.worldT||0,radius=Math.max(230,Math.min(1185,(Number(g.trafficRadius)||245)-15)),list=initLearners(g),near=new Set(g.traffic.filter(n=>n.learner!==undefined).map(n=>n.id));
   const wholeSecond=Math.floor(now)!==Math.floor(now-dt);
   for(const n of list){
    if(n.crashed&&Number.isFinite(n.repairAt)&&now-n.repairAt>60){const original=learnerCatalog[n.learner],p=npcPoint(original);if(Math.hypot(p.x-g.x,p.y-g.y)>300){for(const k of Object.keys(n))delete n[k];Object.assign(n,original);}}
-   if(near.has(n.id)||recoveryControls(g,n.id))continue;
    // Between whole-second updates distant learners do not move. A straight
    // segment plus its full lateral excursion bounds the same precise pose.
    // Never cull a turn, a circular road, a damaged or special motion path.
@@ -7340,6 +7345,7 @@ function worldEngine(options={}){
         g.y<Math.min(r.A.y,r.B.y)-margin||g.y>Math.max(r.A.y,r.B.y)+margin)continue;
     }
    }
+   if(near.has(n.id)||recoveryControls(g,n.id))continue;
    let p=npcPoint(n),distance=Math.hypot(p.x-g.x,p.y-g.y);
    if(distance<radius){
     if(!n.crashed&&distance>15&&!g.traffic.some(o=>Math.hypot(npcPoint(o).x-p.x,npcPoint(o).y-p.y)<(actorLength(n)+actorLength(o))/2+5))g.traffic.push(n);
@@ -7355,7 +7361,7 @@ function worldEngine(options={}){
   }
   g.farmWarning="";
   g.farmActive??={};
-  for(const site of farmSites){
+  for(const site of localFarmSites(g.x,g.y,260)){
    if(g.farmRetired?.includes(site.id))continue;
    if(Math.hypot(site.x-g.x,site.y-g.y)>260)continue;
    const r=roads[site.road],key=site.id,cycle=Math.floor((now+key*23)/180);

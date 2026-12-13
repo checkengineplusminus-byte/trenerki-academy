@@ -603,7 +603,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const hidden=overviewOpen||!ready||g.done;
   if(miniMap.hidden!==hidden){miniMap.hidden=hidden;miniAt=-Infinity;}
   if(hidden)return;
-  miniMap.disabled=$("map-toggle").disabled;
+  if(miniMap.disabled!==$("map-toggle").disabled)miniMap.disabled=$("map-toggle").disabled;
   if(t-miniAt<Math.min(180,Math.max(100,workMs*4)))return;miniAt=t;
   const rect=miniCanvas.getBoundingClientRect(),W=rect.width,H=rect.height;
   if(W<2||H<2||!miniCtx)return;
@@ -3125,9 +3125,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const selected=E.vehicle(g.index);
   if(selected.trailer){const bodies=E.combinationBodies(pose,selected,g.trailerState),tail=bodies[1];pose=bodies[0];actors=[...actors,{n:{...trailerLampActor(g,null,selected,E.trailerGeometry(selected)),color:"#a5bbc9"},p:tail}];}
   const panel=$("mirrors");
-  panel.hidden=fuelOpen||!ready||overviewOpen||!!garageMode||g.done||!$("settings-panel").hidden||!$("theory-panel").hidden||!$("mission-panel").hidden||E.accidentActive(g)||E.policeHold(g);
+  const hideMirrors=fuelOpen||!ready||overviewOpen||!!garageMode||g.done||!$("settings-panel").hidden||!$("theory-panel").hidden||!$("mission-panel").hidden||E.accidentActive(g)||E.policeHold(g);
+  if(panel.hidden!==hideMirrors)panel.hidden=hideMirrors;
   if(panel.hidden){mirrorFrameAt=-Infinity;mirrorFrameKey="";return;}
-  const stamp=nowMs(),key=[zoom,g.index,w,h,g.signal,E.blink(g),E.hazardLights(g),constrained?0:Math.floor(g.worldT/.4)%2,mirrorActorsKey(pose,actors,selected.width)].join(":"),interval=constrained?200:Math.min(250,Math.max(mobileDisplay?105:80,workMs*4));if(key===mirrorFrameKey&&stamp-mirrorFrameAt<interval)return;mirrorFrameAt=stamp;mirrorFrameKey=key;
+  const stamp=nowMs(),key=[zoom,g.index,w,h,g.signal,E.blink(g),E.hazardLights(g),constrained?0:Math.floor(g.worldT/.4)%2,mirrorActorsKey(pose,actors,selected.width)].join(":"),interval=constrained?Math.min(350,Math.max(200,workMs*2.8)):Math.min(250,Math.max(mobileDisplay?105:80,workMs*4));if(key===mirrorFrameKey&&stamp-mirrorFrameAt<interval)return;mirrorFrameAt=stamp;mirrorFrameKey=key;
   // Both mirrors query the SAME authored world as the main view. Only the
   // optical projection and level of detail differ; nothing is a screen proxy.
   const reach=85,world={x:pose.x,y:pose.y,worldT:g.worldT,accident:g.accident,medicalRemoved:g.medicalRemoved},
@@ -4014,10 +4015,18 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // A lost context, slow readback, a constrained device or an unsupported
   // browser uses the same geometry on Canvas in this very frame.
   let roadsPresented=false;
-  if(roadCooldown>0){if(!running)roadCooldown--;}
-  else if(!constrained&&!lockedMotion&&globalThis.DrivingWorldGPU?.createRoadBatch){
+  if(roadCooldown>0){roadCooldown=Math.max(0,roadCooldown-elapsed*60);}
+  else if(!lockedMotion&&globalThis.DrivingWorldGPU?.createRoadBatch){
    try{
-    if(roadRenderer===undefined)roadRenderer=globalThis.DrivingWorldGPU.createRoadBatch(document.createElement("canvas"));
+    if(roadRenderer===undefined){
+     const surface=document.createElement("canvas");
+     roadRenderer=globalThis.DrivingWorldGPU.createRoadBatch(surface);
+     // The context may recover on a slow device. Re-measure its actual
+     // transfer time independently of physics load and frame pressure.
+     if(roadRenderer)surface.addEventListener("webglcontextrestored",()=>{
+      roadCooldown=roadCost=roadSlowFrames=0;
+     });
+    }
     if(roadRenderer?.begin(camera,yaw,frameCanvas.width,frameCanvas.height)){
      const started=nowMs();
      paintRoadSurface(roadRenderer);
@@ -5167,7 +5176,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      if(canvas.height!==frameCanvas.height)canvas.height=frameCanvas.height;
      ctx=displayCtx;ctx.save();
      try{draw(elapsed||1/60);}finally{ctx.restore();ctx=bufferCtx;}
-    }else{draw(elapsed||1/60);if(canvas.width!==frameCanvas.width)canvas.width=frameCanvas.width;if(canvas.height!==frameCanvas.height)canvas.height=frameCanvas.height;displayCtx.setTransform(1,0,0,1,0,0);displayCtx.drawImage(frameCanvas,0,0,canvas.width,canvas.height);}$("map-state").hidden=true;canvas.dataset.render="ok";
+    }else{draw(elapsed||1/60);if(canvas.width!==frameCanvas.width)canvas.width=frameCanvas.width;if(canvas.height!==frameCanvas.height)canvas.height=frameCanvas.height;displayCtx.setTransform(1,0,0,1,0,0);displayCtx.drawImage(frameCanvas,0,0,canvas.width,canvas.height);}if(!$("map-state").hidden)$("map-state").hidden=true;if(canvas.dataset.render!=="ok")canvas.dataset.render="ok";
     if(renderFailed){renderFailed=false;cameraRetryAt=0;status("Przywrócono kamerę 3D. Naciśnij gaz, aby wznowić.");}
    }}
   catch(error){
