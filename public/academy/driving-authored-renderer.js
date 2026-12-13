@@ -209,7 +209,7 @@ function projection(env,x,y,a,L,W,H,actor){
  // screen edge. Only the destination canvas should crop a reusable view.
  const span=Math.max(maxX-minX,maxY-minY)+6;
  const complete=!!env.pressure&&actor?.site!==undefined&&!ortho&&Math.min(...ds)>plane&&
-  span<=512&&span*(env.dpr||1)<=155;
+  span<=768&&span*(env.dpr||1)<=204;
  if(complete){x0=minX-3;y0=minY-3;w=maxX-minX+6;h=maxY-minY+6;}
  const yaw=env.yaw||0,tilt=env.camera.tilt??.35,od=q=>q[0]*Math.cos(yaw-a)+q[1]*Math.sin(yaw-a)-q[2]*tilt;
  const min=ortho?Math.min(...corners.map(od))-.2:near,max=ortho?Math.max(...corners.map(od))+.2:Math.max(near+.1,Math.max(...ds)*1.25);
@@ -277,7 +277,7 @@ function parkedViewKey(env,q,m,L,W,H,color,actor){
   Math.round((env.ambient??1)*32),env.sunlight?.level<.65,env.weather?.rain>.05,
   !!actor.braking,env.indicators,actor.steering||0]);
  const old=parkedViews.get(id),ratio=env.dpr||1;
- if(old&&sameParkedView(old.q,q,L,W,H,ratio,env.pressure===2?2.2:1.4))return old.key;
+ if(old&&sameParkedView(old.q,q,L,W,H,ratio,env.pressure===2?2.6:1.4))return old.key;
  const key="park-"+(++parkedSerial);
  if(parkedViews.size>=128)parkedViews.delete(parkedViews.keys().next().value);
  parkedViews.set(id,{key,q});return key;
@@ -419,14 +419,19 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
    env.ctx.drawImage(retained,0,0,retained.width,retained.height,q.x,q.y,q.w,q.h);
    status.draws[env.mirror?"mirror":"main"]++;return true;
   }
-  const extent=Math.max(q.w,q.h),close=player||env.preview,cap=env.mirror?128:close?512:env.quality===0?224:320;
+  // The compositor on some devices resolves the entire WebGL surface
+  // even for a tiny source rectangle. Change buffer size only on a change
+  // of rendering mode. Main view, player and mirrors share one size.
+  const surface=env.pressure&&!env.preview?224:512;
+  if(canvas.width!==surface){canvas.width=surface;canvas.height=surface;}
+  const extent=Math.max(q.w,q.h),close=player||env.preview,cap=Math.min(surface,env.mirror?128:close?512:env.quality===0?224:320);
   const resolution=Math.min(cap,Math.max(24,Math.ceil(extent*(q.complete?Math.min(1,(env.dpr||1)*1.35):1)*(env.pressure&&!env.preview?(close?1.15:1):close?1.75:1.15))));
   const width=Math.max(8,Math.round(resolution*q.w/Math.max(q.w,q.h))),height=Math.max(8,Math.round(resolution*q.h/Math.max(q.w,q.h)));
   // Render into the upper-left region of a fixed-size surface. Resizing a
   // WebGL drawing buffer for every actor forces expensive reallocations.
   const bottom=canvas.height-height;
   gl.viewport(0,bottom,width,height);gl.scissor(0,bottom,width,height);gl.depthMask(true);gl.disable(gl.BLEND);gl.colorMask(true,true,true,true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
-  const {model,parts}=get(m.id,q.complete&&extent*(env.dpr||1)<80?"traffic":!env.mirror&&(env.preview||(env.quality>0&&(close||extent>150)))?"high":!env.mirror&&(close||extent>95)?"low":"traffic"),S=model.spec;
+  const {model,parts}=get(m.id,q.complete&&extent*(env.dpr||1)<112?"traffic":!env.mirror&&(env.preview||(env.quality>0&&(close||extent>150)))?"high":!env.mirror&&(close||extent>95)?"low":"traffic"),S=model.spec;
   const id=actor?.id??(player?"player":m.id),person=occupantHash(id);
   gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],vehiclePalette(color,person));gl.uniform1fv(uniform["uGloss[0]"],vehicleGloss());
   const eye=env.camera.eye||{},vx=(eye.x??(x-12*Math.cos(env.yaw||0)))-x,vy=(eye.y??(y-12*Math.sin(env.yaw||0)))-y,ca=Math.cos(a),sa=Math.sin(a);

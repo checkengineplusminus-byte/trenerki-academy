@@ -31,13 +31,14 @@ jobs:
         run: |
           mkdir -p /tmp/original
           cp public/academy/driving-{world.html,world-engine.js,world-gpu.js,authored-renderer.js,authored-mesh.js} /tmp/original/
-          echo Probe
           python3 -m http.server 8787 --bind 127.0.0.1 --directory public >/tmp/preview-server.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           sleep 1
           node scripts/probe.mjs "$MODE"
-          echo End
+          node scripts/prepare-driving-release.mjs
+          node scripts/drive-hotfix.mjs "$MODE"
+          node scripts/drive-hotfix.mjs "$MODE" smooth
       - uses: actions/upload-artifact@v4
         if: always()
         with:

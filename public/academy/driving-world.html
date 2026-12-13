@@ -2891,14 +2891,17 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  function paintCitizen3D(ctx,p,t,camera,shade,ambient,fallback,bodies=null,occluderCache=null){
   const depth=camera.viewDepth||camera.depth,scale=camera.scaleAt(p.x,p.y),raw=[];
   if(!Number.isFinite(scale)||scale<=0||typeof depth!=="function")return;
-  citizenMesh(p,t,scale,depth,(points,color)=>raw.push({points,color}),shade,ambient,fallback);
+  // Detail follows the real pixel footprint, even on large displays
+  // with an adaptive backing store. Keep all poses and occluders live.
+  const rasterScale=typeof pressure==="number"&&pressure&&camera.width?Math.min(1,ctx.canvas.width/camera.width):1;
+  citizenMesh(p,t,scale*rasterScale,depth,(points,color)=>raw.push({points,color}),shade,ambient,fallback);
   const projectedOccluders=bodies&&occluderCache?[]:null;
   const occluders=bodies?citizenOccluderFaces(p,bodies,camera,occluderCache,projectedOccluders):[];
-  paintDepthFaces(ctx,raw,camera,scale<9?112:320,occluders,projectedOccluders);
+  paintDepthFaces(ctx,raw,camera,scale*rasterScale<9?112:320,occluders,projectedOccluders,rasterScale);
  }
  // Project and depth-test the complete combined geometry, not separate
  // transparent images of the truck and the wreck.
- function paintDepthFaces(ctx,raw,camera,limit=512,occluders=[],projectedOccluders=null){
+ function paintDepthFaces(ctx,raw,camera,limit=512,occluders=[],projectedOccluders=null,rasterScale=1){
   const faces=citizenProjectedFaces(raw,camera);if(!faces.length)return;
   const width=camera.width||ctx.canvas.width,height=camera.height||ctx.canvas.height;
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
@@ -2908,7 +2911,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    try{
     if(!citizenSurface){citizenSurface=document.createElement("canvas");citizenSurface.width=768;citizenSurface.height=768;citizenBrush=citizenSurface.getContext("2d",{alpha:true});}
     if(typeof citizenBrush?.createImageData==="function"){
-     const ratio=Math.min(1.5,limit/Math.max(w,h)),rw=Math.min(limit,Math.max(2,Math.ceil(w*ratio))),rh=Math.min(limit,Math.max(2,Math.ceil(h*ratio))),key=rw+":"+rh;
+     const ratio=Math.min(1.5*rasterScale,limit/Math.max(w,h)),rw=Math.min(limit,Math.max(2,Math.ceil(w*ratio))),rh=Math.min(limit,Math.max(2,Math.ceil(h*ratio))),key=rw+":"+rh;
      let b=citizenRasterPool.get(key);if(!b){if(citizenRasterPool.size>=12)citizenRasterPool.delete(citizenRasterPool.keys().next().value);b={image:citizenBrush.createImageData(rw,rh),depth:new Float32Array(rw*rh)};citizenRasterPool.set(key,b);}
      citizenRaster(occluders.length?[...(projectedOccluders??citizenProjectedFaces(occluders,camera)),...faces]:faces,{x,y,w,h},rw,rh,b.image.data,b.depth);citizenBrush.putImageData(b.image,0,0);ctx.drawImage(citizenSurface,0,0,rw,rh,x,y,w,h);return;
     }
