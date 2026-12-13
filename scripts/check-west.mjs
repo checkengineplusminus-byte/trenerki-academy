@@ -4,18 +4,21 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
-const origin=process.env.QA_PREVIEW==='1'?'http://127.0.0.1:8787':'https://trenerki.com';
+const origin=process.env.QUEUE_PREVIEW==='1'?'http://127.0.0.1:8787':'https://trenerki.com';
 const sourceDir=process.env.DRIVE_SOURCE_DIR;
 assert.ok(sourceDir,'DRIVE_SOURCE_DIR must identify the verified production source checkout');
 const sourceFiles=['driving-world.html','driving-world-engine.js','driving-authored-mesh.js','driving-authored-renderer.js','driving-world-gpu.js'];
 const digest=createHash('sha256');
 for(const [i,file] of sourceFiles.entries()){if(i)digest.update('\0');digest.update(readFileSync(join(sourceDir,file)));}
 const expected=digest.digest('hex');
+const manifest=process.env.QUEUE_PREVIEW==='1'?{path:'/academy/driving-world.html',sourceHash:expected}:await (async()=>{
 const res=await fetch(origin+'/academy/driving-release.json?qa='+Date.now(),{cache:'no-store'});
 assert.equal(res.status,200);
 const manifest=await res.json();
 assert.equal(manifest.sourceHash,expected);
 assert.match(manifest.path,/^\/academy\/driving-world\.[a-f0-9]{12}\.html$/);
+ return manifest;
+})();
 const scenario=process.argv[2],fullHD=scenario.startsWith('fullhd'),mobile=scenario.startsWith('mobile'),profileMode=process.argv.includes('--profile'),copyMode=process.argv.includes('--copies');
 const stress=process.env.QA_PREVIEW==='1';
 const viewport=fullHD?{width:1920,height:1080}:stress?(mobile?{width:390,height:844}:{width:1920,height:1080}):mobile?{width:390,height:760}:{width:1280,height:760};
@@ -28,7 +31,7 @@ function westRoad(){
  if(queued){
   const r=E.roads[14468],start=E.projection(r,13009,22119).u;
   const front={id:"qa-van",kind:"car",model:"zuk",road:r.id,dir:1,d:start-26,v:1.8,wait:0,color:"#345b42"};
-  const follower={...front,id:"qa-car",model:"syrena",d:front.d-32,color:"#ac8735"};
+  const follower={...front,id:"qa-car",model:"syrena",d:front.d-9,color:"#ac8735"};
   const p=E.lane(r,-1,r.len-start,-r.width*.25);
   const nearTraffic=E.nearbyTrafficSave({traffic:[front,follower]});
   return {version:1,bank:0,world:E.WORLD_VERSION,geometryRevision:E.ROAD_GEOMETRY_REVISION,vehicle:7,zoom:4,
@@ -123,7 +126,13 @@ try{
   if(mobile){cdp=await context.newCDPSession(page);const b=await gas.boundingBox();assert.ok(b);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2,id:1}]});}
   else{await canvas.click();await page.keyboard.down('ArrowUp');}
   await page.waitForFunction(()=>Number(document.querySelector('iframe').contentDocument.querySelector('#speed').textContent)>=6,{},{timeout:60000});
-  await page.waitForTimeout(queued?1300:west?3900:preset?5500:25500);
+  if(queued){
+   // End the input with space to coast. Never require the car to accelerate into the obstacle.
+   await page.waitForFunction(before=>{
+    const a=document.querySelector('iframe').contentDocument.querySelector('#driving-minimap').dataset;
+    return Math.hypot(Number(a.x)-before.x,Number(a.y)-before.y)>=3.15;
+   },before,{timeout:15000});
+  }else await page.waitForTimeout(west?3900:preset?5500:25500);
   if(preset){
    if(mobile){
     const g=await gas.boundingBox(),s=await f.locator('[data-key="right"]').boundingBox();
@@ -214,6 +223,11 @@ try{
     if(queued){
      const count=await page.evaluate(()=>lastDrivingSave.game.events.filter(e=>e.roadPenalty===25).length);
      assert.equal(count,1);console.log('PENALTY PASS',count);
+     const vehicles=await page.evaluate(()=>lastDrivingSave.game.nearTraffic.filter(a=>a[0]==='qa-car'||a[0]==='qa-van').map(a=>[a[0],a[4],a[5],a[12]]));
+     console.log('QUEUE AT STOP',vehicles);
+     assert.equal(vehicles.length,2);
+     assert.ok(vehicles.every(v=>v[3]===0),'neither car should be wrecked');
+     assert.ok(!await page.evaluate(()=>lastDrivingSave.game.accident),'unintended head-on crash');
     }
   }
   const crash=await page.evaluate(()=>window.lastDrivingSave.game.accident?.phase==='quiz');

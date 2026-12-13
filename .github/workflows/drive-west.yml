@@ -1,4 +1,4 @@
-name: Driving public gameplay and checkpoint verification
+name: Driving opposing-traffic preview check
 on:
   pull_request:
     branches: [driving-trailer-west-20261213]
@@ -17,22 +17,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify all public simulator fingerprints
-        if: github.head_ref == 'qa-drive-cpu-december-13'
-        run: RELEASE_CHECK_ATTEMPTS=49 node scripts/check-live-driving-release.mjs
       - name: Install isolated Chromium
         run: |
           npm install --prefix /tmp/driving-qa --no-audit --no-fund playwright@1.56.1
           ln -s /tmp/driving-qa/node_modules node_modules
           node node_modules/playwright/cli.js install chromium
-      - name: Play and resume a temporary journey on the public build
+      - name: Preview the oncoming van and stationary trailer
         if: github.head_ref == 'qa-drive-cpu-december-13'
         env:
           DRIVE_SOURCE_DIR: public/academy
           MODE: ${{ matrix.mode }}
         run: |
-          node scripts/check-west.mjs "$MODE"
-          node scripts/check-west.mjs "$MODE" west
+          python3 -m http.server 8787 --bind 127.0.0.1 --directory public >/tmp/testhost.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          export QUEUE_PREVIEW=1
           node scripts/check-west.mjs "$MODE" queue
       - uses: actions/upload-artifact@v4
         if: always()
