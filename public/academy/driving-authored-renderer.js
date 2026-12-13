@@ -243,10 +243,27 @@ function softwareSpriteKey(env,q,m,L,W,H,color,player,actor){
  const d=q.matrix[15];if(!Number.isFinite(d)||d<=0)return null;
  return JSON.stringify([m.id,actor?.id??"",color,L,W,H,Math.round(q.w/4),Math.round(q.h/4),Array.from(q.matrix,v=>Math.round(v/d*45)),Math.round((env.ambient??1)*20),env.sunlight?.level<.65,env.weather?.rain>.05,!!actor?.braking,env.indicators||[0,0],parked,!!env.mirror]);
 }
+// Screen rounding makes a projected matrix change on every pixel boundary.
+// For small vehicles, identify the angle and elevation from the camera in
+// vehicle space instead. The original screen rectangle is still updated on
+// every frame. A steering, light, colour or occupancy change invalidates it.
+function motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor){
+ if(!env.pressure||!actor||player||env.preview||actor.crashed||actor.loaded||actor.damage||
+    actor.onRecoveryBed||actor.recoveryBody||actor.towZ||actor.towPitch||actor.fallRoll)return null;
+ const parked=actor.site!==undefined,extent=Math.max(q.w,q.h),c=env.camera,eye=c?.eye;
+ if(extent>(parked?150:70)||!eye||!Number.isFinite(eye.z)||q.x<4||q.y<4||q.x+q.w>c.width-4||q.y+q.h>c.height-4)return null;
+ const dx=eye.x-x,dy=eye.y-y,yaw=env.yaw-a,view=Math.atan2(dy,dx)-a;
+ if(![dx,dy,yaw,view,c.tilt].every(Number.isFinite))return null;
+ const steps=extent>85?48:extent>45?24:12,bin=t=>Math.round(Math.atan2(Math.sin(t),Math.cos(t))*steps);
+ return JSON.stringify(["drive",m.id,actor.id,color,L,W,H,parked,!!env.mirror,env.quality,extent>45,extent>95,extent>115,extent>125,
+   bin(yaw),bin(view),bin(Math.atan2(eye.z,Math.hypot(dx,dy))),Math.round(c.tilt*100),
+   Math.round(q.w/12),Math.round(q.h/12),Math.round((env.ambient??1)*32),env.sunlight?.level<.65,
+   env.weather?.rain>.05,!!actor.braking,env.indicators||[0,0],Math.round((actor.steering||0)*12)]);
+}
 function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
  try{
   const extent=Math.max(q.w,q.h),detail=env.preview&&extent>=120?"high":!env.mirror&&(player||extent>125)?"low":"traffic",key=m.id+":"+detail;
-  const spriteKey=softwareSpriteKey(env,q,m,L,W,H,color,player,actor),cached=spriteKey&&softwareSprites.get(spriteKey);
+  const spriteKey=motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor)||softwareSpriteKey(env,q,m,L,W,H,color,player,actor),cached=spriteKey&&softwareSprites.get(spriteKey);
   if(cached){softwareSprites.delete(spriteKey);softwareSprites.set(spriteKey,cached);env.ctx.drawImage(cached,0,0,cached.width,cached.height,q.x,q.y,q.w,q.h);const site=env.mirror?"mirror":"main";status.draws[site]++;status.softwareDraws[site]++;return true;}
   if(!cpuModels.has(key))cpuModels.set(key,Mesh.models[m.id].build(detail));
   const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1.35,(env.mirror?96:env.preview||player?320:extent>120?224:144)/Math.max(q.w,q.h));
@@ -360,14 +377,14 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
  const q=projection(env,x,y,a,L,W,boundH,actor);if(!q)return true; // known body outside the frustum, not a generic car
  if(!setup()||actor?.damage?.severity>.35||(player&&env.g?.damage?.severity>.35))return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);
  try{
-  const viewKey=distantViewKey(env,q,m,L,W,H,color,player,actor);
+  const viewKey=motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor)||distantViewKey(env,q,m,L,W,H,color,player,actor);
   const retained=viewKey&&distantGpuViews.get(viewKey);
   if(retained){
    env.ctx.drawImage(retained,0,0,retained.width,retained.height,q.x,q.y,q.w,q.h);
    status.draws[env.mirror?"mirror":"main"]++;return true;
   }
   const extent=Math.max(q.w,q.h),close=player||env.preview,cap=env.mirror?128:close?512:env.quality===0?224:320;
-  const resolution=Math.min(cap,Math.max(24,Math.ceil(extent*(close?1.75:1.15))));
+  const resolution=Math.min(cap,Math.max(24,Math.ceil(extent*(env.pressure&&!env.preview?(close?1.15:1):close?1.75:1.15))));
   const width=Math.max(8,Math.round(resolution*q.w/Math.max(q.w,q.h))),height=Math.max(8,Math.round(resolution*q.h/Math.max(q.w,q.h)));
   // Render into the upper-left region of a fixed-size surface. Resizing a
   // WebGL drawing buffer for every actor forces expensive reallocations.
