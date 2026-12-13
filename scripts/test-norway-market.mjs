@@ -44,3 +44,32 @@ test('all public programmes carry the approved NOK price, 30 lessons and the cor
   }else assert.doesNotMatch(page,/praktyka=1/);
  }
 });
+
+import {showOffers} from '../public/academy/norge-sale.mjs';
+
+test('one approved course at a time with the matching language and price, then close it',()=>{
+ for(const lang of ['nb','pl','en']){
+  const status={textContent:'initial'};
+  const slots=courses.map(c=>({
+   dataset:{noOffer:c.slug,noAmount:String(c.priceNok*100)},
+   textContent:'closed',replaceChildren(a){this.textContent=a.textContent;this.link=a.href;}
+  }));
+  const doc={documentElement:{lang},getElementById:()=>status,querySelectorAll:()=>slots,createElement:()=>({})};
+  for (const c of courses){
+   const row={slug:c.slug,amount:c.priceNok*100,currency:'NOK',mode:'released'};
+   const programme=read('norge/'+c.slug+'/'+lang+'.html');
+   assert(programme.includes('data-no-offer="'+c.slug+'" data-no-amount="'+row.amount+'"'));
+   assert.doesNotMatch(programme,/wszystkich ośmiu kursów|alle åtte kursene|all eight courses/i);
+   assert.equal(showOffers([row],doc),1);
+   const open=slots.filter(o=>o.textContent!=='closed');
+   assert.equal(open.length,1);
+   assert.equal(open[0].link,'/norge-kjop?kurs='+c.slug+'&lang='+lang);
+   assert(open[0].textContent.includes(new Intl.NumberFormat(lang).format(c.priceNok)+' NOK'));
+   for(const rows of [[{...row,amount:row.amount+1}],[{...row,currency:'PLN'}],[{...row,mode:'pilot'}],[{...row,mode:'closed'}],[null],null,[]]){
+    assert.equal(showOffers(rows,doc),0);
+    assert(slots.every(o=>o.textContent==='closed'));
+    assert.equal(status.textContent,'initial');
+   }
+  }
+ }
+});

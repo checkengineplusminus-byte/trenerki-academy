@@ -455,3 +455,18 @@ Test `database/tests/20261213-norway-stage-coverage.sql` wykrywa m.in. ponowne d
 Podstawy doboru sytuacji sprawdzone 13 grudnia 2026 w Arbeidstilsynet obejmują [ocenę ryzyka](https://www.arbeidstilsynet.no/hms/risikovurdering/), [udział pracowników](https://www.arbeidstilsynet.no/regelverk/forskrifter/forskrift-om-organisering-ledelse-og-medvirkning/), [szkolenie](https://www.arbeidstilsynet.no/arbeidstid-og-organisering/generelle-krav-til-opplaring), [pomiar hałasu](https://www.arbeidstilsynet.no/risikofylt-arbeid/stoy/maling-av-stoy-og-malerapporter/), [narażenie chemiczne](https://www.arbeidstilsynet.no/risikofylt-arbeid/kjemikalier/kartlegging-eksponering-for-kjemikalier/), [zgłoszenia](https://www.arbeidstilsynet.no/arbeidsmiljo/varsling/slik-bor-arbeidsgiver-handtere-varsling/) i [organizację czasu pracy](https://www.arbeidstilsynet.no/arbeidstid-og-organisering/arbeidstid/er-arbeidstidsordningen-forsvarlig/).
 
 Zakończono kontrolę mechanizmu oceniania w opisanym zakresie. Próby z kluczem i symulacją recenzenta nie stanowią oceny niezależnego eksperta, pięciu rund dydaktycznych ani pomiaru czasu nauki. Pozostają też wymagane urządzenia fizyczne i zdjęcia. Sprzedaż 8 kursów pozostaje zamknięta. Dalszy etap produkcji SJA zgodnie z bieżącym zadaniem na początku rejestru.
+
+## Testy interfejsu i niezależne zapisy na kursy · 14 grudnia 2026
+
+Zakończono pozostałe testy przeglądarkowe na lokalnym eksporcie w Chromium na Linuksie. Serwer testowy podstawiał dane do ćwiczeń.
+
+| Test | Sprawdzone warianty | Wynik |
+| --- | --- | --- |
+| Egzamin końcowy | 8 kursów × 3 języki × 2 szerokości. Błąd, omówienie, ponowienie, zaliczenie i odświeżenie | 48/48 |
+| Ćwiczenia | 3 języki × 10 szerokości od 360 do 1920 px. Zaznaczenie brakujących i nadmiarowych opcji, poprawa, kolejność, odczyt tabeli i wznowienie | 30/30 |
+| Układ czytnika | 30 przykładowych lekcji × 3 języki × 2 szerokości. Plan, nawigacja, klawiatura i powrót po odświeżeniu | 180/180 |
+| Zapisy | Jedyna oferta SJA za 392 NOK, przejście do logowania i zamknięcie oferty. PL, NB, EN przy 390 i 1365 px | 6/6 |
+
+Wdrożono zmianę funkcji bazy danych. Lista ofert i tworzenie zamówienia sprawdzają stan i zatwierdzoną cenę wybranego kursu. Każda oferta pozostaje zamknięta do osobnej decyzji o wydaniu. Reguła wymagająca jednoczesnej sprzedaży całej ósemki jest historyczna. Stan sprzedaży i uprawnienia uczestników nie uległy zmianie. Po wdrożeniu zweryfikowano pustą listę, osiem zamkniętych ofert i uprawnienia obu funkcji. W izolowanym PostgreSQL z definicjami funkcji produkcyjnych odtworzono poprzednią blokadę, następnie sprawdzono katalogi z 0, 1, 7 i 8 ofertami, 56 prób zakupu zamkniętych kursów, zmianę ceny, powtórzoną płatność i zwrot. To symulacje. Nie wykonano rzeczywistej transakcji. Ponowny test zamówień w środowisku docelowym nie zwrócił potwierdzenia.
+
+Każdy język SJA zawiera 30 odrębnych tekstów z ćwiczeniami, pracą domową i odniesieniami do źródeł. Suma przewidywanych czasów wynosi 911 minut, w tym 157 czytania, 388 ćwiczeń, 107 sprawdzania i 259 pracy własnej. To szacunki redakcyjne. Do pełnego odbioru pozostają m.in. pomiar na uczestnikach, pięć rund dydaktycznych, fizyczne urządzenia, niezależny ekspert oraz brakujące zdjęcia. Bieżąca lekcja do uzupełnienia jest wskazana na początku pliku.
