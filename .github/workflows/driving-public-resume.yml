@@ -1,12 +1,12 @@
 name: Driving public gameplay and checkpoint verification
 on:
-  push:
-    branches: [drive-live-resume-20261213, drive-stage-diagnostics-20261213]
+  pull_request:
+    branches: [driving-webgl2-roads-20261213]
 permissions:
   contents: read
 jobs:
   renderer-check:
-    if: github.ref_name == 'drive-stage-diagnostics-20261213'
+    if: github.head_ref == 'drive-stage-diagnostics-20261213'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -45,7 +45,7 @@ jobs:
         with:
           node-version: '22'
       - name: Verify all public simulator fingerprints
-        if: github.ref_name == 'drive-live-resume-20261213'
+        if: github.head_ref == 'drive-live-resume-20261213'
         run: RELEASE_CHECK_ATTEMPTS=3 node scripts/check-live-driving-release.mjs
       - name: Install isolated Chromium
         run: |
@@ -53,7 +53,7 @@ jobs:
           ln -s /tmp/driving-qa/node_modules node_modules
           node node_modules/playwright/cli.js install --with-deps chromium
       - name: Measure and resume in a local release build
-        if: github.ref_name == 'drive-stage-diagnostics-20261213'
+        if: github.head_ref == 'drive-stage-diagnostics-20261213'
         env:
           QA_PREVIEW: '1'
           MODE: ${{ matrix.mode }}
@@ -69,7 +69,7 @@ jobs:
           node scripts/test-driving-public-p0-qa.mjs "$MODE"
           node scripts/test-driving-public-p0-qa.mjs "$MODE" --profile
       - name: Play and resume a temporary journey on the public build
-        if: github.ref_name == 'drive-live-resume-20261213'
+        if: github.head_ref == 'drive-live-resume-20261213'
         env:
           DRIVE_SOURCE_DIR: public/academy
           MODE: ${{ matrix.mode }}
