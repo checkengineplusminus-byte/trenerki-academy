@@ -38,11 +38,30 @@ for(const id of ['126p','125p','polonez','zuk','nysa','lublin']){
    let count=0;for(let i=0;i<buf.length;i+=4)if(buf[i]===236&&buf[i+1]===18&&buf[i+2]===173)count++;
    if(yaw===Math.PI/2){assert.ok(count>=25,'wreck missing from side '+id+' '+time);visibleSideMinimum=Math.min(visibleSideMinimum,count);}
    assert.ok(visible({truck:{n:tow,p:truck},wreck:{n:actor,p:w}},camera),'visible pair incorrectly culled');
+   if(yaw===Math.PI/2){
+    // At the same LOD, indexing the load must keep its exact colours and
+    // occlusion against the moving ramp, including the intermediate pose.
+    const packed=raw.slice(0,n);packed.loads=[];
+    renderVehicleMesh({...env,dpr:5,recoveryFaces:packed},w.x,w.y,w.a,v,v.length,v.width,v.height,'#ec12ad',false,actor);
+    assert.ok(packed.loads.length,'missing indexed load '+id);
+    const raster=parts=>{
+     const pixels=new Uint8ClampedArray(buf.length);
+     citizenRaster(citizenProjectedFaces(parts,camera),{x:0,y:0,w:390,h:400},390,400,pixels,new Float32Array(zbuf.length),parts.loads);
+     return pixels;
+    };
+    const expected=raster(raw),actual=raster(packed);
+    assert.ok(actual.every((v,i)=>v===expected[i]),'indexed load pixels changed '+id+' '+time);
+   }
    tested++;
   }
  }
 }
 const camera={near:.35,width:390,height:400,viewDepth:(x,y,z=0)=>x,project:(x,y,z=0)=>x>=.35?[195+y*100/x,200+(1.6-z)*100/x]:null};
+const pair=x=>({truck:{n:{kind:'tow',ramp:1},p:{x,y:0,a:0}},wreck:{n:{kind:'car',length:4,width:1.8,recoveryBody:true},p:{x:x+5,y:0,a:0}}});
+for(const view of [{...camera,origin:{x:0,y:0},reach:85},{...camera,x:0,y:0,radius:85}]){
+ for(const x of [115,121,340])assert.equal(visible(pair(x),view),false,'distant convoy rendered outside local view');
+ for(const x of [50,91])assert.ok(visible(pair(x),view),'clipped visible body or ramp');
+}
 assert.ok(visible({truck:{n:{kind:'tow',ramp:1},p:{x:-.1,y:0,a:0}},wreck:{n:{kind:'car',length:4,width:1.8,recoveryBody:true},p:{x:-2,y:0,a:0}}},camera),'retain partially visible pair with both centres behind near plane');
 assert.equal(tested,54);
 console.log(JSON.stringify({groundCases,recoveryFrames:tested,minimumVisibleWreckPixels:visibleSideMinimum,nearPlaneCases:1,depthTests:2}));
