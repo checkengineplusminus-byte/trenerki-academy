@@ -4516,6 +4516,25 @@ function worldEngine(options={}){
  // Keep the student visible on authorised detours and during off-road recovery.
  function localActors(g){const l=drivableLocation(g);return [...yardVehicles(g).map(({n,p})=>({...p,id:n.id,kind:n.kind,v:0,length:n.length,width:n.width})),...recoveryActors(g),...g.traffic.filter(n=>!recoveryControls(g,n.id)).map(n=>({...npcPoint(n),n,id:n.id,kind:n.kind||"car",road:n.road,dir:n.dir,v:n.v,a:npcHeading(n),length:actorLength(n),width:actorWidth(n),signal:n.signal||n.junctionSignal||0,passTarget:n.pass?.id,passReturning:!!n.pass?.returning})),{x:g.x,y:g.y,id:"player",kind:"player",...(vehicle(g.index).trailer?{bodies:playerBodies(g)}:{}),road:l?.propertyAccess?-1:l?.r.id??-1,dir:l?.dir??1,v:Math.max(0,g.v),a:g.a,length:playerLength(g),width:vehicle(g.index).width||1.85,signal:g.signal,passTarget:g.pass?.id,passReturning:!!(g.pass?.cleared||g.pass?.aborting)}];}
  function relative(r,dir,p,q){const dx=q.x-p.x,dy=q.y-p.y;return {ahead:(dx*r.dx+dy*r.dy)*dir,side:(-dx*r.dy+dy*r.dx)*dir};}
+ // Following leaders only cover the same direction. A stopped player can
+ // face the traffic in its own lane, including while answering a question.
+ // Project the tow car and trailer separately onto the approaching lane.
+ function opposingPlayerGap(r,n,p,player){
+  const dx=r.dx*n.dir,dy=r.dy*n.dir;
+  if(Math.abs(p.x-player.x)>110||Math.abs(p.y-player.y)>110||
+     dx*Math.cos(player.a)+dy*Math.sin(player.a)>-.65)return Infinity;
+  let gap=Infinity;
+  for(const b of player.bodies||[player]){
+   const {ahead,side}=relative(r,n.dir,p,b);
+   if(ahead<=0||ahead>100||ahead>r.len-n.d+14)continue;
+   const x=Math.cos(b.a),y=Math.sin(b.a),c=Math.abs(x*dx+y*dy),s=Math.abs(x*dy-y*dx);
+   if(Math.abs(side)>(actorWidth(n)+b.width*c+b.length*s)*.5+.25)continue;
+   gap=Math.min(gap,ahead-(actorLength(n)+b.length*c+b.width*s)*.5);
+  }
+  return gap;
+ }
+ // Reserve one vehicle length for the return manoeuvre in a head-on queue.
+ function opposingSpace(length){return clamp(length,6,12);}
  // The authored junction model distinguishes an arriving vehicle from one
  // already leaving. Rules apply to the approach, not simply proximity.
  function junctionApproach(o,node){
@@ -5761,6 +5780,16 @@ function worldEngine(options={}){
    }
    const pose=row[24],base=npcPoint(n);
    if(n.crashed&&pose&&[pose.x,pose.y,pose.a].every(Number.isFinite)&&Math.hypot(pose.x-base.x,pose.y-base.y)<18)n.contactPose={x:pose.x,y:pose.y,a:pose.a};
+   // Older saves can contain an oncoming vehicle already inside the
+   // stationary player. Reposition only that NPC on its straight lane.
+   if(sameLaneBody(n)&&!g.accident&&Math.hypot(base.x-g.x,base.y-g.y)<22&&
+      playerContact(g,base,npcHeading(n),actorLength(n),actorWidth(n))){
+    const gap=opposingPlayerGap(r,n,base,{x:g.x,y:g.y,a:g.a,bodies:playerBodies(g)});
+    if(Number.isFinite(gap)){
+     n.d=Math.max(0,n.d+gap-opposingSpace(playerLength(g)));n.v=0;n.braking=true;
+     if(playerContact(g,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)))continue;
+    }
+   }
    const p=npcPoint(n);if(Math.hypot(p.x-g.x,p.y-g.y)<=(n.parkingTrip?1200:480)){ids.add(id);g.traffic.push(n);}
   }
  }
@@ -6262,7 +6291,7 @@ function worldEngine(options={}){
    p.priorD=p.n.d;p.priorLateral=p.n.lateral;p.priorTurn=p.n.turn?.s;
    p.priorPark=p.n.parkingTrip?.s;p.priorPass=p.n.supportPass?.s;
   }
-  const turnObstacles=crossingRiders.length?actors.concat(crossingRiders):actors;
+  const turnObstacles=crossingRiders.length?actors.concat(crossingRiders):actors,player=actors.find(o=>o.id==="player");
   for(const n of g.traffic){
    if(n.kind==="farm"||n.serviceType)continue;
    if(n.crashed){n.v=0;n.braking=true;continue;}
@@ -6404,13 +6433,17 @@ function worldEngine(options={}){
    for(const {h,animal} of animals)if(h.r===r)target=Math.min(target,animalYield(r,n.dir,n.d,actorLength(n),h,animal,grip));
    const recoveryGap=crossRoadRecoveryGap(n,r,lanePoint,zones);
    if(Number.isFinite(recoveryGap))target=Math.min(target,Math.sqrt(5*grip*Math.max(0,recoveryGap-1)));
+   // Leave room for the student to steer out. Limit NPC travel as well
+   // as speed on long idle ticks. The player's own motion can still crash.
+   const opposing=opposingPlayerGap(r,n,lanePoint,player),clearance=Math.max(0,opposing-opposingSpace(player.length));
+   if(Number.isFinite(opposing))target=Math.min(target,Math.sqrt(5*grip*clearance));
    const braking=Math.max(followingBrake(n.v,leader),Number.isFinite(pedestrianStop.stop)?clamp(n.v*n.v/(2*Math.max(.15,pedestrianStop.stop-.25)),4.8,8.5):0);
    n.braking=target<n.v-.15;
    n.blockedFor=target<.15&&n.v<.2&&!red&&!wait&&!atBus&&!Number.isFinite(pedestrianStop.stop)?(n.blockedFor||0)+dt:0;
    n.v=target>n.v?Math.min(target,n.v+(n.kind==="cycle"?.8:n.kind==="bus"?.95:1.6)*dt):Math.max(target,n.v-Math.min(braking,n.kind==="cycle"?6:n.kind==="bus"?7:8.5)*grip*dt);
    if(!atBus){
     const mustMerge=junctionAhead&&n.pass&&Math.abs(n.lateral-normal)>.2;
-    const travel=Math.min(recoveryGap,mustMerge?Math.min(n.v*dt,Math.max(0,left-12)):n.v*dt);
+    const travel=Math.min(clearance,recoveryGap,mustMerge?Math.min(n.v*dt,Math.max(0,left-12)):n.v*dt);
     if(travel<n.v*dt)n.v=travel/dt;
     const connector=exit&&left<10&&!red&&!wait&&!conflict&&!n.pass?turnConnector(r,n.dir,exit,n):null;
     if(connector&&n.d<=connector.start+1e-6&&n.d+travel>=connector.start){
