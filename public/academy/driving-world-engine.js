@@ -5085,16 +5085,27 @@ function worldEngine(options={}){
   return !n.turn&&!n.parkingTrip&&!n.supportPass&&!n.crashed&&!n.serviceType&&
    (n.kind==="car"||n.kind==="pirate")&&n.learner===undefined&&!roads[n.road]?.ring;
  }
- function separateQueue(a,b){
-  let rear=a.n,front=b.n;
-  if(rear.road!==front.road||rear.dir!==front.dir||!sameLaneBody(rear)||!sameLaneBody(front))return false;
-  if(rear.d>front.d){const n=front;front=rear;rear=n;}
-  const gap=(a.length+b.length)*.5+.24,r=roads[rear.road];
-  if(r.len<gap)return false;
-  const d=Math.max(0,front.d-gap);
-  rear.d=d;front.d=Math.max(front.d,d+gap);
-  rear.v=0;rear.braking=true;
-  for(const o of [a,b])Object.assign(o,npcPoint(o.n),{v:o.n.v});
+ function separateQueue(a,b,actors){
+  const n=a.n;
+  if(n.road!==b.n.road||n.dir!==b.n.dir||!sameLaneBody(n)||!sameLaneBody(b.n))return false;
+  // Resolve a whole queue together. Moving just the second car back can
+  // push its rear through the third, especially after restoring a save.
+  const r=roads[n.road],laneCars=actors.filter(o=>sameLaneBody(o.n)&&o.n.road===n.road&&o.n.dir===n.dir&&
+   Math.abs((o.n.lateral??defaultOffset(r,o.n))-(n.lateral??defaultOffset(r,n)))<.9).sort((p,q)=>q.n.d-p.n.d);
+  if(!laneCars.includes(b))return false;
+  const gap=i=>(laneCars[i-1].length+laneCars[i].length)*.5+.24;
+  const positions=laneCars.map(o=>o.n.d);
+  for(let i=1;i<positions.length;i++)positions[i]=Math.min(positions[i],positions[i-1]-gap(i));
+  if(positions[positions.length-1]<0){
+   positions[positions.length-1]=0;
+   for(let i=positions.length-1;i>0;i--)positions[i-1]=Math.max(positions[i-1],positions[i]+gap(i));
+  }
+  if(positions[0]>r.len)return false;
+  for(let i=0;i<positions.length;i++){
+   const o=laneCars[i];if(positions[i]===o.n.d)continue;
+   o.n.d=positions[i];o.n.v=0;o.n.braking=true;
+   Object.assign(o,npcPoint(o.n),{v:0});
+  }
   return true;
  }
  function npcCollisionStep(g,before){
@@ -5106,7 +5117,7 @@ function worldEngine(options={}){
    if(!npcContact(a,b))continue;
    const slow=Math.max(pa.v,pb.v,a.v,b.v)<.7,existing=npcContact(pa,pb);
    if(slow||existing){
-    if(separateQueue(a,b)||existing)continue;
+    if(separateQueue(a,b,after)||existing)continue;
     // A slow manoeuvre must yield without inventing a crash.
     for(const [p,o] of [[pa,a],[pb,b]]){
      const n=o.n;if(n.crashed||n.serviceType||n.kind==="farm")continue;
