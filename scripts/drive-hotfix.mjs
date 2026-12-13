@@ -16,9 +16,9 @@ assert.equal(res.status,200);
 const manifest=await res.json();
 assert.equal(manifest.sourceHash,expected);
 assert.match(manifest.path,/^\/academy\/driving-world\.[a-f0-9]{12}\.html$/);
-const mobile=process.argv[2]==='mobile',profileMode=process.argv.includes('--profile'),copyMode=process.argv.includes('--copies');
+const fullHD=process.argv[2]==='fullhd',mobile=process.argv[2]==='mobile',profileMode=process.argv.includes('--profile'),copyMode=process.argv.includes('--copies');
 const stress=process.env.QA_PREVIEW==='1';
-const viewport=stress?(mobile?{width:390,height:844}:{width:1920,height:1080}):mobile?{width:390,height:760}:{width:1280,height:760};
+const viewport=fullHD?{width:1920,height:1080}:stress?(mobile?{width:390,height:844}:{width:1920,height:1080}):mobile?{width:390,height:760}:{width:1280,height:760};
 const browser=await chromium.launch({headless:true});
 try{
  const context=await browser.newContext({viewport,deviceScaleFactor:stress?(mobile?3:1.25):1,isMobile:mobile,hasTouch:mobile});

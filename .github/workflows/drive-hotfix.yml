@@ -1,4 +1,4 @@
-name: Driving preview — rain and throttled CPU
+name: Driving public gameplay and checkpoint verification
 on:
   pull_request:
     branches: [driving-fix-frame-stalls-20261213]
@@ -11,32 +11,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [desktop, mobile]
+        mode: [desktop, fullhd, mobile]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify all public simulator fingerprints
+        if: github.head_ref == 'drive-motion-live-20261213'
+        run: RELEASE_CHECK_ATTEMPTS=63 node scripts/check-live-driving-release.mjs
       - name: Install isolated Chromium
         run: |
-          npm install --prefix /tmp/driving-qa --no-audit --no-fund playwright@1.56.1 terser@5
+          npm install --prefix /tmp/driving-qa --no-audit --no-fund playwright@1.56.1
           ln -s /tmp/driving-qa/node_modules node_modules
           node node_modules/playwright/cli.js install chromium
-      - name: Rain, high pixel density and slower CPU on preview
+      - name: Play and resume a temporary journey on the public build
         if: github.head_ref == 'drive-motion-live-20261213'
         env:
-          DRIVE_SOURCE_DIR: /tmp/original
-          QA_PREVIEW: 1
+          DRIVE_SOURCE_DIR: public/academy
           MODE: ${{ matrix.mode }}
         run: |
-          mkdir -p /tmp/original
-          cp public/academy/driving-{world.html,world-engine.js,world-gpu.js,authored-renderer.js,authored-mesh.js} /tmp/original/
-          python3 -m http.server 8787 --bind 127.0.0.1 --directory public >/tmp/preview-server.log 2>&1 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          sleep 1
-          node scripts/probe.mjs "$MODE"
-          node scripts/prepare-driving-release.mjs
           node scripts/drive-hotfix.mjs "$MODE"
           node scripts/drive-hotfix.mjs "$MODE" smooth
       - uses: actions/upload-artifact@v4
