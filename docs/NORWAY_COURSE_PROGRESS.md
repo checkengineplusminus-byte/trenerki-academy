@@ -2,7 +2,7 @@
 
 Aktualizacja 13 grudnia 2026. Najnowsza decyzja właściciela: kończyć jeden kurs od początku do pełnego odbioru, uruchomić jego sprzedaż dopiero po spełnieniu wszystkich wymaganych bram i dopiero wtedy przejść do następnego. Bieżącym jedynym priorytetem jest `no-sja-risikovurdering`. Układ nadal ma być wzorowany na kursie Excel. Po każdym przebiegu zapisujemy wynik i jedno konkretne następne zadanie. Automatyzacja ma kontynuować pracę co godzinę w strefie Europe/Oslo.
 
-Nie ma aktywnej rezerwacji. Następny przebieg ma rozpocząć lekcję 4 SJA „Wyznacz zakres pracy przed analizą” / „Avgrens jobben før analysen” / “Define the job before analysing it”: zachować istniejące zdjęcia 1–3, przygotować zdjęcia 4–20, odrębne zadania i omówienia PL/NB/EN, przetestować i zapisać idempotentnie.
+Praca aktywna: SJA lekcja 4, fotografie 4–20 i zadania PL/NB/EN, test oraz zapis. Rezerwacja 13 grudnia 2026 do 14:00 Europe/Oslo; nie dublować tej partii. Następny przebieg ma rozpocząć lekcję 4 SJA „Wyznacz zakres pracy przed analizą” / „Avgrens jobben før analysen” / “Define the job before analysing it”: zachować istniejące zdjęcia 1–3, przygotować zdjęcia 4–20, odrębne zadania i omówienia PL/NB/EN, przetestować i zapisać idempotentnie.
 
 Bieżący kurs to `no-sja-risikovurdering`. Kurs `no-lift-teori` został bezpiecznie zatrzymany po ukończeniu sprawdzalnego zestawu lekcji 22. Wzorem układu są `app/nauka.tsx` dla `excel-skroty` oraz `src/ExcelAcademyLibrary.tsx`.
 
