@@ -97,3 +97,40 @@ for(let id=0;id<12;id++)for(const scale of [10,14,22,40])for(let i=0;i<5;i++){
  assert.ok(cloth>=2,'missing shirt pixels at '+[id,scale,i,cloth]);poses++;
 }
 console.log('PASS clothing pixels over '+poses+' rendered poses at four distances.');
+// A stop and reload in the opposing lane cannot trigger another deduction for
+// the same manoeuvre. Reaching the right lane arms the next real offence.
+const notices=new Function('E',part(' function leftLanePosition(',' function hud(')+';return {restoreLaneNotice,stoppedLaneNotice};')(E);
+{
+ const g=E.fresh(BE),p=E.lane(road,1,105,-road.width*.25);
+ Object.assign(g,p,{a:road.a,v:0,worldT:11});E.restoreTrailer(g,{});
+ const here=E.drivableLocation(g);
+ assert.match(notices.stoppedLaneNotice(g,here),/lewym pasie/);
+ assert.equal(notices.stoppedLaneNotice(g,{...here,detour:true}),'');
+ assert.equal(notices.stoppedLaneNotice(g,{...here,side:2}),'');
+ notices.restoreLaneNotice(g,{wrongFlag:true});assert.ok(!g.wrongFlag);
+ const run=()=>{for(let i=0;i<36;i++){g.v=2;E.step(g,{gas:true},.025,false);}};
+ const count=()=>g.events.filter(e=>e.roadPenalty===25).length;
+ run();assert.ok(g.wrongFlag);assert.equal(count(),1);
+ const checkpoint=JSON.parse(JSON.stringify({wrongFlag:g.wrongFlag,events:g.events}));
+ g.wrongFlag=false;g.wrong=0;g.events=checkpoint.events;notices.restoreLaneNotice(g,checkpoint);
+ run();assert.equal(count(),1);
+ Object.assign(g,E.lane(road,1,115));E.restoreTrailer(g,{});run();assert.ok(!g.wrongFlag);
+ Object.assign(g,E.lane(road,1,122,-road.width*.25));E.restoreTrailer(g,{});run();assert.equal(count(),2);
+ console.log('PASS stopped-lane notice, reload and new manoeuvre.');
+}
+{
+ const root={};new Function('globalThis',read('driving-authored-mesh.js'))(root);
+ let uploads=0;const targets=[];
+ const doc={createElement(){return {getContext(k){if(k==='webgl2')return null;return {createImageData(w,h){return {width:w,height:h,data:new Uint8ClampedArray(w*h*4)}},putImageData(){uploads++}};}};}};
+ const R=new Function('document','globalThis',read('driving-authored-renderer.js')+';return globalThis.DrivingAuthoredRenderer;')(doc,root);
+ const camera=chase(0,0,0,1363,795,4,E.vehicle(BE),0,false),m=E.classicProfile('zuk');
+ const env={ctx:{drawImage(...args){targets.push(args.slice(-4));}},camera,P:camera.project,oblique:true,ambient:.7,yaw:0,sunlight:{level:.3},weather:{rain:0},quality:0,pressure:2,dpr:.36,indicators:[0,0]};
+ const n={kind:'car',model:m.id,id:'oncoming',v:1,braking:false};
+ function render(x,angle=Math.PI){assert.ok(R.draw(env,x,1,angle,m,m.length,m.width,m.height,'#376143',false,n));}
+ for(let i=0;i<24;i++)render(18-i*.02);
+ assert.ok(uploads<6&&uploads>0);assert.notDeepEqual(targets[0],targets.at(-1));
+ for(const change of [()=>n.braking=true,()=>env.indicators=[0,1],()=>env.sunlight.level=1,()=>n.steering=.48,()=>n.damage={severity:.6}]){
+  const last=uploads;change();render(17.54);assert.equal(uploads,last+1);
+ }
+ assert.equal(R.status.fallbacks,0);console.log('PASS oncoming van follows camera and invalidates lights, steering and damage.');
+}
