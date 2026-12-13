@@ -1,0 +1,82 @@
+name: Driving public gameplay and checkpoint verification
+on:
+  push:
+    branches: [drive-live-resume-20261213, drive-stage-diagnostics-20261213]
+permissions:
+  contents: read
+jobs:
+  renderer-check:
+    if: github.ref_name == 'drive-stage-diagnostics-20261213'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install temporary diagnostics only
+        run: |
+          npm install --prefix /tmp/driving-qa --no-audit --no-fund --ignore-scripts playwright@1.56.1 three@0.180.0 babylonjs@8.0.0
+          ln -s /tmp/driving-qa/node_modules node_modules
+          node node_modules/playwright/cli.js install --with-deps chromium
+      - name: Compare snapshot draws on the same Chromium
+        run: |
+          python3 -m http.server 8787 --directory public >/tmp/driving-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          node scripts/test-drive-road-engines.mjs
+      - name: Inspect all authored vehicle models in real Chromium
+        if: always()
+        run: |
+          python3 -m http.server 8787 --directory public >/tmp/driving-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          node scripts/test-driving-authored-vehicles.mjs
+  public-drive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [desktop, mobile]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify all public simulator fingerprints
+        if: github.ref_name == 'drive-live-resume-20261213'
+        run: RELEASE_CHECK_ATTEMPTS=3 node scripts/check-live-driving-release.mjs
+      - name: Install isolated Chromium
+        run: |
+          npm install --prefix /tmp/driving-qa --no-audit --no-fund playwright@1.56.1
+          ln -s /tmp/driving-qa/node_modules node_modules
+          node node_modules/playwright/cli.js install --with-deps chromium
+      - name: Measure and resume in a local release build
+        if: github.ref_name == 'drive-stage-diagnostics-20261213'
+        env:
+          QA_PREVIEW: '1'
+          MODE: ${{ matrix.mode }}
+          DRIVE_SOURCE_DIR: /tmp/qa-original
+        run: |
+          mkdir /tmp/qa-original
+          cp public/academy/driving*.js public/academy/driving-world.html /tmp/qa-original/
+          npm install --prefix /tmp/driving-qa --no-audit --no-fund --ignore-scripts terser@5.39.0
+          node scripts/prepare-driving-release.mjs
+          python3 -m http.server 8787 --directory public >/tmp/driving-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          node scripts/test-driving-public-p0-qa.mjs "$MODE"
+          node scripts/test-driving-public-p0-qa.mjs "$MODE" --profile
+      - name: Play and resume a temporary journey on the public build
+        if: github.ref_name == 'drive-live-resume-20261213'
+        env:
+          DRIVE_SOURCE_DIR: public/academy
+          MODE: ${{ matrix.mode }}
+        run: node scripts/test-driving-public-p0-qa.mjs "$MODE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-driving-${{ matrix.mode }}
+          path: /tmp/drive-public-*.png
+          retention-days: 3
