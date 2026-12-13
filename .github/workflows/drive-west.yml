@@ -36,7 +36,12 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           sleep 1
-          node scripts/check-west.mjs "$MODE"
+          if [ "$MODE" = desktop ]; then
+            node scripts/test-driving-authored-vehicles.mjs
+          else
+            node scripts/screen-junctions.mjs mobile
+            node scripts/screen-junctions.mjs desktop
+          fi
           echo End
       - uses: actions/upload-artifact@v4
         if: always()
