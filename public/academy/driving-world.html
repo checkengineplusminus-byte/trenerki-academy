@@ -297,6 +297,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 #hud-feedback{display:flex;flex-direction:column;align-items:stretch;gap:3px;width:100%;min-height:0;max-height:var(--feedback-height);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto;scrollbar-width:thin}
 #hud-feedback:empty{display:none}
 .stage>.left-panel #left-hud .notice{position:static;inset:auto;width:100%;max-width:100%;margin:0;display:flex;flex-direction:column;gap:2px;pointer-events:none;overflow-wrap:anywhere}
+#left-hud .notice #alert:not([hidden]){font-size:clamp(12px,calc(var(--left-hud-width) * .1),15px);line-height:1.15;padding:4px;overflow-wrap:normal}
+@media(max-height:430px){#left-hud .notice #alert:not([hidden]){font-size:11px;padding:2px;line-height:1.04}}
 #left-hud .notice #rescue-alert:not([hidden]){order:-1;font-size:12px;background:#143e61;color:#fff;line-height:1.25;padding:4px;border-radius:4px}
 #left-hud .notice>span:not([hidden]){max-width:100%;overflow-wrap:anywhere}
 #left-hud .notice #street{font-size:10px;line-height:1.2;max-height:2.4em;overflow:hidden}
@@ -444,7 +446,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  motionControl.onclick=()=>{
   lockedMotion=!lockedMotion;rememberPreference(motionPref,lockedMotion);showMotion();
-  pressure=lockedMotion?2:0;quality=overBudget=headroom=fastFrames=slowFrames=0;resize();
+  // Automatic mode still needs its reduced buffer under sustained load.
+  // Only adaptWork can release that constraint after a stable recovery.
+  pressure=lockedMotion||constrained?2:0;quality=overBudget=headroom=fastFrames=slowFrames=0;resize();
  };
  showMotion();
  // If rendering costs more than a full input interval even at minimum
@@ -1239,7 +1243,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   g.weather=weather;ready=true;resetFeedback();setControls(false);$("vehicle").disabled=$("category").disabled=false;$("restart").disabled=false;lastSignLoc=E.locate(g.x,g.y,g.a);signAt=-Infinity;
   syncCategory(g.index);updateZoomLabel();shareLabel();startQuizDue=!E.roadQuizQuestion(g)&&!E.accidentActive(g);hud();
  }
- function reset(ask=false){if(fuelOpen||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}const previousAid=g.aidPrevious,legal={ownedModels:g.ownedModels||[],yardStock:g.yardStock||[],yardSales:g.yardSales||0,npcRecovery:g.npcRecovery||[],turnHelp:g.turnHelp!==false,practiceExamSeen:g.practiceExamSeen||[],roadQuizSeen:g.roadQuizSeen||[],fuelQuizSeen:g.fuelQuizSeen||[],missionCompleted:g.missionCompleted||{},legalPoints:g.legalPoints||0,finesPLN:g.finesPLN||0,tickets:g.tickets||[]};gpsClear();clearInterpolation();setOverview(false);cameraState=null;furnitureCache=null;running=false;clearHeld();const selected=Number($("vehicle").value),index=Number.isInteger(selected)&&E.R.vehicles[selected]?selected:g.index;g=E.fresh(index,false,"city",g.bank+(g.gameWon?0:F.points(g)));resetFeedback();silence();syncCategory(index);g.aidPrevious=previousAid;Object.assign(g,legal);g.weather=weather;g.worldT=Date.now()/1000;g.mode=mode;hidePassedSign();signAhead=[];signAt=-Infinity;lastSignLoc=E.locate(g.x,g.y,g.a);$("end").hidden=true;roadQuizResult=null;if(ask)startQuizDue=true;status("Naciśnij gaz, aby ruszyć.");hud();save();}
+ function reset(ask=false){if(fuelOpen||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}const previousAid=g.aidPrevious,legal={ownedModels:g.ownedModels||[],yardStock:g.yardStock||[],yardSales:g.yardSales||0,npcRecovery:g.npcRecovery||[],turnHelp:g.turnHelp!==false,practiceExamSeen:g.practiceExamSeen||[],roadQuizSeen:g.roadQuizSeen||[],fuelQuizSeen:g.fuelQuizSeen||[],missionCompleted:g.missionCompleted||{},legalPoints:g.legalPoints||0,finesPLN:g.finesPLN||0,tickets:g.tickets||[]};gpsClear();clearInterpolation();setOverview(false);cameraState=null;furnitureCache.clear();running=false;clearHeld();const selected=Number($("vehicle").value),index=Number.isInteger(selected)&&E.R.vehicles[selected]?selected:g.index;g=E.fresh(index,false,"city",g.bank+(g.gameWon?0:F.points(g)));resetFeedback();silence();syncCategory(index);g.aidPrevious=previousAid;Object.assign(g,legal);g.weather=weather;g.worldT=Date.now()/1000;g.mode=mode;hidePassedSign();signAhead=[];signAt=-Infinity;lastSignLoc=E.locate(g.x,g.y,g.a);$("end").hidden=true;roadQuizResult=null;if(ask)startQuizDue=true;status("Naciśnij gaz, aby ruszyć.");hud();save();}
   // +X is forward and +Z up; a forward wheel/crank turns clockwise in X/Z.
   function bicycleMotion(actor,t){
    const tau=Math.PI*2,r=.34,gear=2.5,speed=Math.max(0,Number.isFinite(actor?.v)?actor.v:0);
@@ -2125,7 +2129,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(Math.abs(game.v)>1||game.pass||game.turnAssist||game.done||game.accident||!leftLanePosition(loc))return "";
   const r=loc.r,d=loc.dir===1?loc.u:r.len-loc.u,work=E.workControl(r,loc.dir,d,game.worldT);
   if(work&&work.zone.kind!=="shoulder"&&Math.abs(loc.u-work.zone.d)<work.zone.length/2+35&&Math.abs(loc.side*loc.dir-work.lateral)<1.65)return "";
-  return "Stoisz na lewym pasie. Sprawdź ruch przed powrotem na prawy pas.";
+  return "Stoisz na lewym pasie. Sprawdź ruch.";
  }
  function hud(){
   const adr=E.adrNotice(g);$("adr-notice").hidden=!adr;

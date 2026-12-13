@@ -113,4 +113,40 @@ async function scenario(mobile){
   console.log('PASS '+(mobile?'touch: free drive stays silent after a fault, visual tip, history and reload':'keyboard: speeding, 4 s repeat, braking, reduced motion, history and mute'));
  }finally{await ctx.close();}
 }
-try{await scenario(false);await scenario(true);}finally{await browser.close();}
+async function restart(mobile){
+ const ctx=await browser.newContext({viewport:mobile?{width:390,height:760}:{width:1363,height:936},isMobile:mobile,hasTouch:mobile});
+ try{
+  const page=await ctx.newPage(),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  const s=checkpoint(false);
+  Object.assign(s.game,E.lane(road,1,road.len*.35,-road.width*.25));
+  await page.addInitScript(save=>localStorage.setItem('trenerki-world-3',JSON.stringify(save)),s);
+  await page.goto(url);
+  const answer=page.locator('#road-quiz-0');
+  await answer.click();
+  const alert=page.locator('#alert');
+  await alert.filter({hasText:/lewym pasie/}).waitFor({state:'visible',timeout:10000});
+  assert.ok(await alert.evaluate(el=>{
+   const a=el.getBoundingClientRect(),box=el.closest('#hud-feedback').getBoundingClientRect();
+   return a.top>=box.top-1&&a.bottom<=box.bottom+1&&el.scrollWidth<=el.clientWidth+1;
+  }),'full lane warning should fit below minimap');
+  await page.locator('#restart').click();
+  await answer.waitFor({state:'visible',timeout:10000});
+  await answer.click();
+  const gas=page.locator('[data-key="gas"]');
+  if(mobile){
+   const cdp=await ctx.newCDPSession(page),b=await gas.boundingBox();
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x:b.x+b.width/2,y:b.y+b.height/2}]});
+   try{await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>4,null,{timeout:10000});}
+   finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+  }else{
+   await page.keyboard.down('ArrowUp');
+   try{await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>4,null,{timeout:10000});}
+   finally{await page.keyboard.up('ArrowUp');}
+  }
+  assert.equal(await page.locator('#map').getAttribute('data-render'),'ok');
+  assert.deepEqual(errors,[]);
+  console.log('PASS lane warning fits, new drive starts and accelerates on '+(mobile?'touch':'keyboard'));
+ }finally{await ctx.close();}
+}
+try{await scenario(false);await scenario(true);await restart(false);await restart(true);}finally{await browser.close();}

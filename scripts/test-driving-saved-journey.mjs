@@ -134,3 +134,65 @@ const notices=new Function('E',part(' function leftLanePosition(',' function hud
  }
  assert.equal(R.status.fallbacks,0);console.log('PASS oncoming van follows camera and invalidates lights, steering and damage.');
 }
+// The opposing lane can already be occupied while a driver is still in the
+// starting quiz. Test the same road with the active and idle tick durations.
+{
+ const rd=E.roads.find(r=>r.name==='ul. Zachodnia'&&E.projection(r,13009,22119).dist<4&&E.projection(r,13009,22119).u>30);
+ assert.ok(rd);
+ const u=E.projection(rd,13009,22119).u;
+ function stopped(index,offset,space){
+  const g=E.fresh(index);
+  Object.assign(g,E.lane(rd,-1,rd.len-u,offset),{a:E.ang(rd.a+Math.PI),worldT:70,t:70,v:0,roadQuiz:null});
+  E.restoreTrailer(g,{});
+  const n={id:'approaching',kind:'car',road:rd.id,dir:1,d:u-space,v:1.8,model:'zuk',wait:0};
+  E.restoreNearbyTraffic(g,{worldT:g.worldT,nearTraffic:E.nearbyTrafficSave({traffic:[n]})});
+  assert.equal(g.traffic.length,1);
+  return g;
+ }
+ for(const [index,dt,space] of [[B,.05,26],[BE,.1,26],[BE,.025,5],[BE,.25,26]]){
+  const g=stopped(index,-rd.width*.25,space),bus=g.traffic[0];
+  const start={x:g.x,y:g.y,a:g.a};
+  const contact=()=>E.playerBodies(g).some(b=>E.npcContact(b,body(bus)));
+  assert.ok(!contact(),'legacy overlapping save must be recoverable');
+  for(let i=0;i<Math.ceil(8/dt);i++){
+   E.advanceWorld(g,dt);
+   assert.ok(!contact(),'opposing vehicle rolled into stationary driver');
+  }
+  assert.equal(g.x,start.x);assert.equal(g.y,start.y);assert.equal(g.a,start.a);
+  assert.equal(bus.v,0);assert.ok(!bus.crashed&&g.traffic.includes(bus));
+  const gap=u-bus.d-(E.actorLength(bus)+E.playerLength(g))/2;
+  assert.ok(gap>=5.99,'space for a return manoeuvre: '+gap);
+  if(index===BE&&dt===.1){
+   // Steer out, then countersteer onto the right side of the same road.
+   for(let i=0;i<125;i++){
+    const angle=E.ang(g.a-start.a);
+    E.step(g,{gas:true,right:i<72,left:i>=72&&angle>.1},.025);
+    assert.ok(!contact()&&!g.accident&&!g.off,'return to own lane at '+i);
+   }
+   assert.ok(E.projection(rd,g.x,g.y).side<-.5);
+  }
+ }
+ const clear=stopped(BE,rd.width*.25,26),passing=clear.traffic[0];
+ for(let i=0;i<60;i++)E.advanceWorld(clear,.1);
+ assert.ok(passing.road!==rd.id||passing.d>u,'free opposite lane must flow');
+ const crash=stopped(BE,-rd.width*.25,26);
+ for(let i=0;i<80;i++)E.advanceWorld(crash,.1);
+ for(let i=0;i<160&&!crash.accident;i++)E.step(crash,{gas:true},.025);
+ assert.ok(crash.accident,'driving into the stopped van must still register');
+ console.log('PASS opposing traffic yields through idle, restore and return to lane, real contact still detected.');
+}
+// Returning to automatic graphics on a saturated CPU must preserve the
+// lightweight backbuffer until the adaptive controller observes recovery.
+{
+ const btn={setAttribute(){}};
+ const sim=new Function('$','preference','rememberPreference','resize',
+  'let quality=0,fastFrames=0,slowFrames=0;'+part(' const motionPref=',' const furnitureCache=')+
+  ';return {tick:adaptDrive,state:()=>[lockedMotion,constrained,pressure]};')(()=>btn,()=>false,()=>{},()=>{});
+ for(let i=0;i<10;i++)sim.tick(70,45);
+ assert.deepEqual(sim.state(),[false,true,2]);
+ btn.onclick();assert.deepEqual(sim.state(),[true,true,2]);
+ btn.onclick();sim.tick(54,40);assert.deepEqual(sim.state(),[false,true,2]);
+ for(let i=0;i<900;i++)sim.tick(16,5);
+ assert.deepEqual(sim.state(),[false,false,0]);
+ console.log('PASS automatic graphics retains lightweight mode while overloaded and recovers.');
+}
