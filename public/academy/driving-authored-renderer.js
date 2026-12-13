@@ -89,7 +89,7 @@ function setup(){
   gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true,depth:true,preserveDrawingBuffer:true});
   if(!gl)throw Error("WebGL2 unavailable");
   canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;status.state="lost";});
-  canvas.addEventListener("webglcontextrestored",()=>{gl=null;lost=false;buffers.clear();occupants.clear();gpuPlates.clear();status.state="idle";});
+  canvas.addEventListener("webglcontextrestored",()=>{gl=null;lost=false;buffers.clear();occupants.clear();gpuPlates.clear();distantGpuViews.clear();status.state="idle";});
   const shader=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
   program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
@@ -344,12 +344,28 @@ function vehiclePalette(color,person){
  gpuPaletteCache.set(key,colors);return colors;
 }
 function vehicleGloss(){return gpuGloss||(gpuGloss=Mesh.materials.map(v=>v[2]).concat([.12,.06,.08,.15,.20,.08,.08]));}
+// Avoid waiting for a GL-to-Canvas transfer every frame for unchanged
+// distant vehicles. Keep player, garage, articulated recovery and close
+// views live. The same view key as the CPU path tracks light and signals.
+const distantGpuViews=new Map();
+function distantViewKey(env,q,m,L,W,H,color,player,actor){
+ if(!actor||player||env.preview||actor.crashed||actor.onRecoveryBed||actor.loaded||
+    Math.max(q.w,q.h)>(actor.site!==undefined?90:45))return null;
+ const key=softwareSpriteKey(env,q,m,L,W,H,color,player,actor);
+ return key&&key+":"+Math.round((actor.steering||0)*12);
+}
 function draw(env,x,y,a,m,L,W,H,color,player,actor){
  if(!m?.id||!Mesh.models[m.id]||!env.oblique||!env.ctx?.drawImage)return false;
  const spec=Mesh.models[m.id].spec,boundH=spec.trackOnly?H*spec.pantographHeight/spec.height:H;
  const q=projection(env,x,y,a,L,W,boundH,actor);if(!q)return true; // known body outside the frustum, not a generic car
  if(!setup()||actor?.damage?.severity>.35||(player&&env.g?.damage?.severity>.35))return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);
  try{
+  const viewKey=distantViewKey(env,q,m,L,W,H,color,player,actor);
+  const retained=viewKey&&distantGpuViews.get(viewKey);
+  if(retained){
+   env.ctx.drawImage(retained,0,0,retained.width,retained.height,q.x,q.y,q.w,q.h);
+   status.draws[env.mirror?"mirror":"main"]++;return true;
+  }
   const extent=Math.max(q.w,q.h),close=player||env.preview,cap=env.mirror?128:close?512:env.quality===0?224:320;
   const resolution=Math.min(cap,Math.max(24,Math.ceil(extent*(close?1.75:1.15))));
   const width=Math.max(8,Math.round(resolution*q.w/Math.max(q.w,q.h))),height=Math.max(8,Math.round(resolution*q.h/Math.max(q.w,q.h)));
@@ -378,7 +394,23 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
    gl.uniform3fv(uniform.uCenter,part.center);gl.uniform2fv(uniform.uAngles,[delta,part.wheel?roll:0]);gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.count);
   }
   gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);
-  env.ctx.drawImage(canvas,0,0,width,height,q.x,q.y,q.w,q.h);status.draws[env.preview?"garage":env.mirror?"mirror":"main"]++;return true;
+  let source=canvas;
+  if(viewKey){
+   try{
+    let copy;
+    if(distantGpuViews.size>=96){
+     const oldest=distantGpuViews.keys().next().value;
+     copy=distantGpuViews.get(oldest);distantGpuViews.delete(oldest);
+    }else copy=document.createElement("canvas");
+    if(copy.width!==width)copy.width=width;if(copy.height!==height)copy.height=height;
+    const brush=copy.getContext("2d",{alpha:true});
+    if(brush){
+     brush.globalCompositeOperation="copy";brush.drawImage(canvas,0,0,width,height,0,0,width,height);
+     distantGpuViews.set(viewKey,copy);source=copy;
+    }
+   }catch{/* The completed GL view is still available. */}
+  }
+  env.ctx.drawImage(source,0,0,width,height,q.x,q.y,q.w,q.h);status.draws[env.preview?"garage":env.mirror?"mirror":"main"]++;return true;
  }catch(e){status.error=String(e);status.fallbacks++;try{gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);}catch{}return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);}
 }
 root.DrivingAuthoredRenderer={status,draw,projection,wheelRoll};

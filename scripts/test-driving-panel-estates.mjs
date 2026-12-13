@@ -15,6 +15,7 @@ assert.equal(E.homeAccesses.length,base.homeAccesses.length+150);
 const addresses=new Set([...E.urbanSites,...E.frontages].flatMap(s=>s.buildings).concat(E.wierzbicaKiosk).filter(b=>b.shape!=='container').map(b=>b.houseNumber));
 assert.equal(addresses.size,5509); // 5358 original buildings, kiosk and 150 apartment houses
 for(const path of E.footpaths)for(const seg of path.segments)assert.ok(E.propertySegmentClear(seg.A,seg.B,null,.8),path.id);
+for(const sign of E.signs)assert.ok(E.signSiteClear(sign),"sign conflict "+sign.code+" on "+sign.r.id);
 let bays=0,walks=0;
 for(let i=0;i<sites.length;i++){
  const s=sites[i],b=s.buildings[0];
