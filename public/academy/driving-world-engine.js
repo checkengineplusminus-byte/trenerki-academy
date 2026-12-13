@@ -778,10 +778,11 @@ function worldEngine(options={}){
  function practicePadAt(x,y){return practicePads.find(p=>x>=p.x&&x<=p.x+p.w&&y>=p.y&&y<=p.y+p.h)||null;}
  function practicePadFor(index){return practicePads.find(p=>p.cat===vehicle(index).cat)||null;}
  function practiceGuide(g){
+  if(g.practicalExamActive&&g.practicalExamPhase!=="yard")return null;
   const pad=practicePadAt(g.x,g.y);if(!pad){g.practice=null;return null;}
   const v=vehicle(g.index);if(pad.cat!==v.cat){g.practice=null;return {pad,wrong:true,label:"Kat. "+pad.cat+" — przejedź na plac "+v.cat,points:[],target:{x:pad.cx,y:pad.y}};}
-  const tasks=pad.exercises.filter(x=>!x.types||x.types.includes(v.type));if(!tasks.length)return null;
-  const dist=p=>Math.hypot(g.x-p.x,g.y-p.y),now=Number.isFinite(g.t)?g.t:0,nearest=tasks.slice().sort((a,b)=>dist(a.start)-dist(b.start))[0];
+  const tasks=pad.exercises.filter(x=>(!x.types||x.types.includes(v.type))&&(!g.practicalExamActive||g.practicalYardTasks?.includes(x.id)));if(!tasks.length)return null;
+  const dist=p=>Math.hypot(g.x-p.x,g.y-p.y),now=Number.isFinite(g.t)?g.t:0,nearest=g.practicalExamActive?tasks[0]:tasks.slice().sort((a,b)=>dist(a.start)-dist(b.start))[0];
   let s=g.practice;
   if(!s||s.pad!==pad.id||s.vehicle!==g.index||!tasks.some(x=>x.id===s.id)){s=g.practice={pad:pad.id,vehicle:g.index,id:nearest.id,phase:"start",cursor:0,completed:[],previous:null};}
   s.completed=Array.isArray(s.completed)?s.completed.filter(id=>tasks.some(q=>q.id===id)):[];
@@ -3828,6 +3829,7 @@ function worldEngine(options={}){
   if(q?.kind==="start"&&Number.isInteger(q.id)&&q.id>=preparationOffset&&roadQuizBank[q.id]&&Array.isArray(q.order)&&q.order.length===3&&[0,1,2].every(i=>q.order.includes(i)))g.roadQuiz={kind:"start",id:q.id,order:q.order.slice()};
  }
  function offerRoadQuiz(g,kind,random=Math.random){
+  if(g.practicalExamActive)return false;
   if(g.fuelQuiz||g.roadQuiz||g.practiceExam||g.done||accidentActive(g)||policeHold(g)||g.mission?.phase==="quiz")return false;
   const available=kind==="red"?Array.from({length:preparationOffset},(_,i)=>i):preparationPool(g);let seen=g.roadQuizSeen??=[],pool=available.filter(i=>!seen.includes(i));
   if(!pool.length){const last=seen.filter(i=>available.includes(i)).at(-1);g.roadQuizSeen=seen=seen.filter(i=>!available.includes(i)||i===last);pool=available.filter(i=>!seen.includes(i));}
@@ -3848,7 +3850,7 @@ function worldEngine(options={}){
   return {key:n.id+":"+l.r.id+":"+l.dir,red:light(n,g.worldT,l.r)==="red",stopped:Math.abs(g.v)<.12};
  }
  function roadQuizTick(g,dt,random=Math.random){
-  if(g.fuelQuiz)return false;
+  if(g.practicalExamActive||g.fuelQuiz)return false;
   if(practiceExamTick(g,random))return true;
   if(g.practiceExam)return false;
   const at=redQuizApproach(g);
@@ -7667,32 +7669,32 @@ function worldEngine(options={}){
  // search or reordering of existing addresses is performed at game startup.
  function buildPanelCatalog(){
   const groups=[
-   [0,"large","Osiedle Słoneczne",[[230,134,1],[230,134,-1],[229,98,1],[229,98,-1],[453,134,1],[453,134,-1],[232,62,1],[38,134,-1],[232,62,-1]]],
-   [1,"large","Osiedle Słoneczne",[[260,134,1],[260,134,-1],[259,98,1],[259,98,-1],[614,134,1],[614,134,-1],[262,62,1],[50,134,-1],[262,62,-1]]],
-   [2,"large","Osiedle Słoneczne",[[290,134,1],[290,134,-1],[289,98,1],[289,98,-1],[775,134,1],[775,134,-1],[292,62,1],[62,134,-1],[292,62,-1]]],
-   [3,"large","Osiedle Słoneczne",[[320,134,1],[320,134,-1],[319,98,1],[319,98,-1],[936,134,1],[936,134,-1],[322,62,1],[74,134,-1],[322,62,-1]]],
-   [4,"large","Osiedle Słoneczne",[[240,134,1],[240,134,-1],[239,98,1],[239,98,-1],[1097,134,1],[1097,134,-1],[242,62,1],[92,134,-1],[242,62,-1]]],
-   [5,"large","Osiedle Słoneczne",[[270,134,1],[270,134,-1],[269,98,1],[269,98,-1],[1258,134,1],[1258,134,-1],[272,62,1],[104,134,-1],[272,62,-1]]],
-   [6,"large","Osiedle Słoneczne",[[300,134,1],[300,134,-1],[299,98,1],[299,98,-1],[1419,134,1],[1419,134,-1],[302,62,1],[116,134,-1],[302,62,-1]]],
-   [7,"large","Osiedle Słoneczne",[[330,134,1],[330,134,-1],[329,98,1],[329,98,-1],[1580,134,1],[1580,134,-1],[332,62,1],[128,134,-1],[332,62,-1]]],
-   [8,"large","Osiedle Słoneczne",[[250,134,1],[250,134,-1],[249,98,1],[249,98,-1],[1741,134,1],[1741,134,-1],[252,62,1],[146,134,-1],[252,62,-1]]],
-   [9,"large","Osiedle Słoneczne",[[280,134,1],[280,134,-1],[279,98,1],[279,98,-1],[1902,134,1],[1902,134,-1],[282,62,1],[158,134,-1],[282,62,-1]]],
-   [4,"medium","Osiedle Parkowe",[[97,134,1],[97,98,-1],[98,62,1],[98,98,-1]]],
-   [5,"medium","Osiedle Parkowe",[[109,98,-1],[109,62,1],[110,62,-1],[110,62,1]]],
-   [6,"medium","Osiedle Parkowe",[[121,134,1],[121,98,-1],[122,62,1],[122,62,-1]]],
-   [7,"medium","Osiedle Parkowe",[[133,134,1],[133,98,-1],[134,62,1],[134,62,-1]]],
-   [8,"medium","Osiedle Parkowe",[[151,62,1],[151,62,-1],[152,62,1],[152,62,-1],[1775,134,-1]]],
-   [9,"medium","Osiedle Parkowe",[[163,62,1],[163,62,-1],[164,62,-1],[164,98,1],[1936,134,-1]]],
-   [10,"medium","Osiedle Parkowe",[[310,62,1],[310,62,-1],[309,98,1],[309,98,-1],[2063,134,1]]],
-   [11,"medium","Osiedle Parkowe",[[340,62,1],[340,62,-1],[339,98,1],[339,98,-1],[2224,134,1]]],
-   [0,"small","Osiedle Brzozowe",[[43,134,1],[43,98,-1],[44,62,-1]]],
-   [1,"small","Osiedle Brzozowe",[[648,134,-1],[648,134,1],[21916,62,-1]]],
-   [2,"small","Osiedle Brzozowe",[[809,134,-1],[809,134,1],[21927,62,-1]]],
-   [3,"small","Osiedle Brzozowe",[[970,134,-1],[970,134,1],[21938,62,-1]]],
-   [4,"small","Osiedle Brzozowe",[[92,62,1],[89,98,1],[89,98,-1]]],
-   [5,"small","Osiedle Brzozowe",[[104,62,1],[101,98,1],[101,98,-1]]],
-   [10,"small","Osiedle Brzozowe",[[2097,134,-1],[2097,134,1],[21993,62,-1]]],
-   [11,"small","Osiedle Brzozowe",[[2258,134,-1],[2258,134,1],[22004,62,-1]]]
+   [0,"large","Osiedle Słoneczne",[[230,110,-1],[230,110,1],[229,98,1],[229,86,-1],[232,74,-1],[232,74,1],[38,122,-1],[38,134,1],[457,74,1]]],
+   [1,"large","Osiedle Słoneczne",[[260,122,-1],[260,122,1],[259,98,1],[259,86,-1],[262,74,-1],[262,74,1],[50,134,-1],[50,134,1],[618,62,1]]],
+   [2,"large","Osiedle Słoneczne",[[290,110,-1],[290,110,1],[289,98,1],[289,86,-1],[292,74,-1],[292,74,1],[62,122,-1],[62,134,1],[779,74,1]]],
+   [3,"large","Osiedle Słoneczne",[[74,74,-1],[74,74,1],[322,74,1],[322,98,-1],[320,122,1],[320,134,-1],[319,98,1],[71,98,1],[71,86,-1]]],
+   [4,"large","Osiedle Słoneczne",[[240,110,-1],[240,110,1],[239,98,1],[239,86,-1],[242,74,-1],[242,74,1],[92,122,-1],[92,134,1],[1101,74,1]]],
+   [5,"large","Osiedle Słoneczne",[[270,110,-1],[270,110,1],[269,98,1],[269,86,-1],[272,74,-1],[272,74,1],[104,122,-1],[104,134,1],[1262,74,1]]],
+   [6,"large","Osiedle Słoneczne",[[300,110,-1],[300,110,1],[299,98,1],[299,86,-1],[302,74,-1],[302,74,1],[116,134,-1],[116,134,1],[1423,74,1]]],
+   [7,"large","Osiedle Słoneczne",[[330,110,-1],[330,110,1],[329,98,1],[329,86,-1],[332,74,1],[332,98,-1],[128,134,-1],[128,134,1],[1584,74,1]]],
+   [8,"large","Osiedle Słoneczne",[[250,110,-1],[250,110,1],[249,98,1],[249,86,-1],[252,74,-1],[252,74,1],[146,122,-1],[146,134,1],[1745,74,1]]],
+   [9,"large","Osiedle Słoneczne",[[280,110,-1],[280,110,1],[279,98,1],[279,86,-1],[282,74,-1],[282,74,1],[158,122,-1],[158,134,1],[1906,74,1]]],
+   [4,"medium","Osiedle Parkowe",[[97,134,1],[97,110,-1],[98,74,1],[98,74,-1]]],
+   [5,"medium","Osiedle Parkowe",[[109,98,-1],[109,74,1],[110,74,-1],[110,74,1]]],
+   [6,"medium","Osiedle Parkowe",[[121,134,1],[121,98,-1],[122,74,1],[122,74,-1]]],
+   [7,"medium","Osiedle Parkowe",[[133,134,1],[133,98,-1],[134,74,1],[134,86,-1]]],
+   [8,"medium","Osiedle Parkowe",[[151,74,1],[151,86,-1],[152,74,1],[152,74,-1],[1775,122,-1]]],
+   [9,"medium","Osiedle Parkowe",[[163,62,1],[163,74,-1],[164,74,1],[164,74,-1],[1936,122,-1]]],
+   [10,"medium","Osiedle Parkowe",[[312,74,-1],[312,74,1],[170,134,1],[170,134,-1],[310,134,-1]]],
+   [11,"medium","Osiedle Parkowe",[[182,134,-1],[182,134,1],[342,74,1],[342,98,-1],[340,122,1]]],
+   [0,"small","Osiedle Brzozowe",[[43,134,1],[43,110,-1],[44,74,1]]],
+   [1,"small","Osiedle Brzozowe",[[55,110,1],[55,98,-1],[56,74,1]]],
+   [2,"small","Osiedle Brzozowe",[[67,134,1],[67,110,-1],[68,74,1]]],
+   [3,"small","Osiedle Brzozowe",[[79,134,1],[79,110,-1],[80,74,1]]],
+   [4,"small","Osiedle Brzozowe",[[1131,74,-1],[1131,74,1],[1101,74,-1]]],
+   [5,"small","Osiedle Brzozowe",[[1292,74,-1],[1292,74,1],[1262,74,-1]]],
+   [10,"small","Osiedle Brzozowe",[[309,98,1],[309,86,-1],[310,74,1]]],
+   [11,"small","Osiedle Brzozowe",[[187,134,1],[187,110,-1],[188,74,1]]]
   ];
   for(const [town,type,label,plots] of groups){
    const id="panel-estate-"+(panelEstateGroups.length+1),centres=[];
