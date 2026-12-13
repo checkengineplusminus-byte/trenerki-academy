@@ -6365,7 +6365,7 @@ function worldEngine(options={}){
   for(const n of g.traffic){const v=n.serviceType==="freight"?vehicle(truckIndex):n.learner!==undefined?vehicle(n.trainingIndex):null;if(!v?.trailer)continue;const p={...npcPoint(n),a:npcHeading(n)},before=n.trailerState?.pose||actors.find(o=>o.id===n.id)||p;n.trailerState=trailerStep(before,p,v,n.trailerState);}
   npcCollisionStep(g,actors);roadSupportTick(g,dt);adrEncounterTick(g);
  }
- function advanceWorld(g,dt,tickAid=true){dt=clamp(dt,0,.25);g.worldT=(Number.isFinite(g.worldT)?g.worldT:g.t||0)+dt;tickSignal(g,dt);traffic(g,dt);pedestrianTrafficTick(g,dt);if(tickAid)tickAccident(g,dt);tickPolice(g,dt);}
+ function advanceWorld(g,dt,tickAid=true){dt=clamp(dt,0,.25);g.worldT=(Number.isFinite(g.worldT)?g.worldT:g.t||0)+dt;tickSignal(g,dt);stepTraffic(g,dt,false);pedestrianTrafficTick(g,dt);if(tickAid)tickAccident(g,dt);tickPolice(g,dt);}
  function playerPass(g,cur,dt){
   if(Number.isInteger(cur.r.feature.practicePad)){g.wrong=0;g.wrongFlag=false;g.pass=null;g.passWarning="";g.passDanger="";return;}
   if(cur.detour){g.passWarning="Jedź wyznaczonym objazdem · do 20 km/h.";return;}
@@ -6974,7 +6974,26 @@ function worldEngine(options={}){
   const cap=Math.min(.32,3.0/Math.max(5,g.v));
   g.a=ang(g.a+clamp(error*2.1,-cap,cap)*dt);g.laneAssist=true;
  }
- function step(g,k,dt,withTraffic=true){
+ // Distant AI can use the world's coarser clock on slow devices. Contacts,
+ // player controls and the trailer stay on the original 25 ms clock. As soon
+ // as another vehicle is close, flush any remainder and return to full rate.
+ const deferredTraffic=new WeakMap();
+ function stepTraffic(g,dt,constrained){
+  const pending=deferredTraffic.get(g)||0;
+  if(!constrained&&!pending){traffic(g,dt);return;}
+  const seconds=pending+dt;
+  if(constrained&&seconds<.1-1e-8&&!g.accident&&!g.policeStop&&!g.practice&&Math.abs(g.v)<18){
+   let clear=true;
+   for(const n of g.traffic){
+    const p=npcPoint(n);
+    if(Math.abs(p.x-g.x)<45&&Math.abs(p.y-g.y)<45){clear=false;break;}
+   }
+   if(clear){deferredTraffic.set(g,seconds);return;}
+  }
+  deferredTraffic.delete(g);
+  traffic(g,seconds);
+ }
+ function step(g,k,dt,withTraffic=true,constrained=false){
   if(g.done)return;if(g.fuelQuiz||accidentActive(g)||policeHold(g)||g.practiceExam||g.roadQuiz?.kind==="start"||g.mission?.phase==="quiz"){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=turnLocation(g,drivableLocation(g)),ox=g.x,oy=g.y,oa=g.a,oldTrailer=g.trailerState?{...g.trailerState}:null,v=vehicle(g.index);if(withTraffic&&!pedestrianTrafficState.has(g))pedestrianTrafficTick(g,dt);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);
   // A held button finishes one turn. Its release or an opposite press restores free steering.
   if(g.turnHeld){
@@ -7086,7 +7105,7 @@ function worldEngine(options={}){
    }
   }
   if(withTraffic){
-   traffic(g,dt);
+   stepTraffic(g,dt,constrained);
    const trams=tramsNear(g,90);
    if(cur)for(const c of crossingsOnRoad(cur.r)){
     const oldSide=ox-c.x,newSide=g.x-c.x;
