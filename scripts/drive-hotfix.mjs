@@ -64,7 +64,7 @@ try{
  const pose=()=>f.locator('#driving-minimap').evaluate(el=>({x:Number(el.dataset.x),y:Number(el.dataset.y)}));
  if(stress){
   const session=await context.newCDPSession(page);
-  if(preset){for(let i=0;i<3;i++)await f.locator('#drive-zoom-plus').click();}
+  if(preset){for(let i=0;i<5&&await f.locator('#zoom').getAttribute('data-level')!=='5/5';i++)await f.locator(mobile?'#zoom':'#drive-zoom-plus').click();assert.equal(await f.locator('#zoom').getAttribute('data-level'),'5/5');}
   await session.send('Emulation.setCPUThrottlingRate',{rate:1.7});
  }
  const before=await pose();assert.ok(Number.isFinite(before.x)&&Number.isFinite(before.y));
