@@ -50,7 +50,7 @@ try{
  page.on('pageerror',e=>errors.push(e.message));
  // Only the synthetic account host is intercepted. All game resources and
  // the immutable HTML itself are fetched directly from public production.
- await page.route(origin+'/__drive_live_qa__',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0;overflow:hidden}</style><script>addEventListener("message",e=>{if(e.origin!==location.origin||e.source!==document.querySelector("iframe").contentWindow)return;if(e.data?.type==="trenerki-driving-ready")e.source.postMessage({type:"trenerki-driving-restore",mode:"journey",snapshot:window.resumeDrivingSave||null},location.origin);if(window.resumeDrivingSave&&e.data?.type==="trenerki-driving-ready")window.resumeAccepted=true;if(e.data?.type==="trenerki-driving-save")window.lastDrivingSave=e.data.snapshot})</script><iframe src="'+manifest.path+'?account=1"></iframe>'}));
+ await page.route(origin+'/__drive_live_qa__',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0;overflow:hidden}</style><script>addEventListener("message",e=>{if(e.origin!==location.origin||e.source!==document.querySelector("iframe").contentWindow)return;if(e.data?.type==="trenerki-driving-ready")e.source.postMessage({type:"trenerki-driving-restore",mode:"journey",snapshot:window.resumeDrivingSave||null},location.origin);if(window.resumeDrivingSave&&e.data?.type==="trenerki-driving-ready")window.resumeAccepted=true;if(e.data?.type==="trenerki-driving-save")window.lastDrivingSave=e.data.snapshot,(window.autosaves??=[]).push([performance.now(),e.data.snapshot.game?.dist])})</script><iframe src="'+manifest.path+'?account=1"></iframe>'}));
  await page.goto(origin+'/__drive_live_qa__',{waitUntil:'domcontentloaded',timeout:60000});
  const f=page.frameLocator('iframe');
  await f.locator('#map-state').waitFor({state:'hidden',timeout:90000});
@@ -67,10 +67,15 @@ try{
   if(preset){for(let i=0;i<5&&await f.locator('#zoom').getAttribute('data-level')!=='5/5';i++)await f.locator(mobile?'#zoom':'#drive-zoom-plus').click();assert.equal(await f.locator('#zoom').getAttribute('data-level'),'5/5');}
   await session.send('Emulation.setCPUThrottlingRate',{rate:1.7});
  }
+ await page.evaluate(()=>{window.autosaves=[]});
  const before=await pose();assert.ok(Number.isFinite(before.x)&&Number.isFinite(before.y));
  await canvas.evaluate(c=>{
   window.__copyQA?.start();
   const qa=window.__publicQA={frames:[],raf:[],speed:[],errors:0,start:performance.now(),stopped:false};
+  qa.observed=[];if(PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')){
+   const frames=new PerformanceObserver(list=>{for(const f of list.getEntries())if(f.duration>90)qa.observed.push({time:Math.round(f.startTime-qa.start),duration:Math.round(f.duration),scripts:f.scripts?.map(s=>[s.invokerType,s.sourceCharPosition,Math.round(s.duration),Math.round(s.forcedStyleAndLayoutDuration)])});});
+   frames.observe({type:'long-animation-frame'});
+  }
   const observer=new MutationObserver(records=>{for(const m of records)if(m.attributeName==='data-render'){if(c.dataset.render==='ok')qa.frames.push(performance.now());else qa.errors++;}});
   observer.observe(c,{attributes:true,attributeFilter:['data-render']});
   function sample(t){if(qa.stopped)return;qa.raf.push(t);qa.speed.push(Number(document.getElementById('speed').textContent)||0);requestAnimationFrame(sample);}
@@ -83,7 +88,7 @@ try{
   if(mobile){cdp=await context.newCDPSession(page);const b=await gas.boundingBox();assert.ok(b);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2,id:1}]});}
   else{await canvas.click();await page.keyboard.down('ArrowUp');}
   await page.waitForFunction(()=>Number(document.querySelector('iframe').contentDocument.querySelector('#speed').textContent)>=6,{},{timeout:60000});
-  await page.waitForTimeout(5500);
+  await page.waitForTimeout(preset?5500:25500);
   if(preset){
    if(mobile){
     const g=await gas.boundingBox(),s=await f.locator('[data-key="right"]').boundingBox();
@@ -126,8 +131,18 @@ try{
   const q=window.__publicQA;q.stop();
   const intervals=q.frames.slice(1).map((x,i)=>x-q.frames[i]).sort((a,b)=>a-b);
   const n=intervals.length,percentile=p=>n?intervals[Math.min(n-1,Math.floor(n*p))]:null;
+  const detail=q.frames.slice(1).map((x,i)=>[Math.round(x-q.start),Math.round(x-q.frames[i])]);
+  const windows=[];for(let from=0;from<q.end-q.start-2000;from+=5000){
+   const bin=detail.filter(x=>x[0]>from&&x[0]<=from+5000).map(x=>x[1]).sort((a,b)=>a-b);
+   if(bin.length)windows.push([from/1000,Math.round(1000*bin.length/bin.reduce((s,t)=>s+t,0)),bin[Math.floor(bin.length*.95)],bin.at(-1)]);
+  }
+  window.driveReport={windows,drops:detail.filter(a=>a[1]>=100).slice(0,25),longest:q.observed.sort((a,b)=>b.duration-a.duration).slice(0,5)};
   return {seconds:(q.end-q.start)/1000,completedFrames:q.frames.length,completedFPS:q.frames.length*1000/(q.end-q.start),rafFPS:q.raf.length*1000/(q.end-q.start),medianMs:percentile(.5),p95Ms:percentile(.95),maxMs:n?intervals[n-1]:null,stalls250ms:intervals.filter(x=>x>=250).length,peakKmh:Math.max(0,...q.speed),renderRetries:q.errors,pressure:c.dataset.motion,render:c.dataset.render,roads:c.dataset.roadBackend,hudFPS:document.getElementById('fps')?.textContent,mirrors:['mirror-left','mirror-right'].map(id=>{const el=document.getElementById(id);return [el.width,el.height];})};
  });
+ const saves=await page.evaluate(()=>window.autosaves);
+ const details=await canvas.evaluate(()=>window.driveReport);
+ console.log('JOURNEY DETAIL '+JSON.stringify({preset,saves,...details}));
+ if(!preset)assert.ok(saves.some(r=>r[1]>10),'a drive longer than 20 seconds must save automatically');
  const displacement=Math.hypot(after.x-before.x,after.y-before.y);
  const report={mode:mobile?'mobile-emulation':'desktop',profileMode,viewport,manifest,displacementMetres:displacement,...stats,pageErrors:errors};
  console.log('PUBLIC DRIVE '+JSON.stringify({...report,copyMode,preset,stress}));
