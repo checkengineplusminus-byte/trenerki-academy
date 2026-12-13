@@ -36,9 +36,10 @@ const html=readFileSync('public/academy/driving-world.html','utf8');
  // not be added together; no hooks are installed in production.
  profiled=patch(profiled,' window.__qaGpuStart=()=>{',' '+`const qaRecord=(name,begin)=>{const p=window.__qaGpuPerf;if(!p?.active)return;const v=p.detail[name]||(p.detail[name]={calls:0,work:0});v.calls++;v.work+=nowMs()-begin;};
  const qaVehicleOriginal=renderVehicleMesh;
- renderVehicleMesh=function(...args){const begin=nowMs();try{return qaVehicleOriginal.apply(this,args);}finally{qaRecord(args[0]?.mirror?"vehicleMirror":"vehicleMain",begin);}};
+ renderVehicleMesh=function(...args){const begin=nowMs();try{return qaVehicleOriginal.apply(this,args);}finally{qaRecord(args[0]?.recoveryFaces?"recoveryMesh":args[0]?.mirror?"vehicleMirror":"vehicleMain",begin);}};
  const qaPersonOriginal=paintCitizen3D;
  paintCitizen3D=function(...args){const begin=nowMs();try{return qaPersonOriginal.apply(this,args);}finally{qaRecord("pedestrianMain",begin);}};
+ const depthRaw=paintDepthFaces;paintDepthFaces=function(...args){const begin=nowMs();try{return depthRaw.apply(this,args);}finally{qaRecord("depth",begin);}};
  let qaAuthoredInstalled=false;
  window.__qaGpuStart=()=>{const R=globalThis.DrivingAuthoredRenderer;
  if(R&&!qaAuthoredInstalled){qaAuthoredInstalled=true;const original=R.draw;R.draw=function(...args){
@@ -54,10 +55,11 @@ const html=readFileSync('public/academy/driving-world.html','utf8');
 
 const browser=await chromium.launch({headless:true});
 try{
- for(const variant of ["default","software","B"]){
+ for(const variant of ["recovery","withinRange"]){
  const enabled=false,context=await browser.newContext({viewport:{width,height},deviceScaleFactor:mobile?3:1,hasTouch:mobile,isMobile:mobile}),p=await context.newPage();
  p.on('pageerror',e=>console.log('PAGE ERROR',e.message));await p.addInitScript(()=>{Date.now=()=>Date.parse('2026-12-13T19:26:00Z');window.__qaAdaptive=true;let seed=12;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};});
- let fixture=profiled.replace(' window.__qaGpuStart=()=>{',' window.__qaGpuStart=()=>{g=E.fresh(window.__qaSolo?6:7,false,"city");g.x=13009;g.y=22119;g.a=-1.94;g.v=0;g.roadQuiz=null;g.worldT=Date.now()/1000;g.traffic=[];g.parkingScan=0;E.restoreTrailer(g,{});zoom=4;updateZoomLabel();resize();cameraState=null;clearInterpolation();');
+ let fixture=profiled.replace(' window.__qaGpuStart=()=>{',' window.__qaGpuStart=()=>{g=E.fresh(window.__qaSolo?6:7,false,"city");g.x=13009;g.y=22119;g.a=-1.94;g.v=0;g.roadQuiz=null;g.worldT=Date.now()/1000;g.traffic=[];g.parkingScan=0;E.restoreTrailer(g,{});const loads=[["tarpan",384,-1,54,72],["zuk",384,-1,11,30],["jelcz",14471,1,14,270]].map(([model,road,dir,center,departed],i)=>{  const spec=E.classicProfile(model),r=E.roads[road],offset=dir<0?2.7:-2.7,p=E.lane(r,dir,center,offset),a=E.ang(r.a+(dir<0?Math.PI:0)),id="tow-sample-"+i,heavy=i===2;  const wreck={...E.orientedPoint(p.x,p.y,a,-11),a,kind:"car",road,model,id,dir,length:spec.length,width:spec.width,frontExtent:spec.length/2,damage:{severity:.44,side:1}};  return {id,heavy,wreck,at:g.worldT-40,lastAt:g.worldT,elapsed:31,departed,plan:{road,dir,center,offset,x:p.x,y:p.y,a,reverse:3,flip:heavy}}; }); E.restoreRecoveryState(g,{damage:{severity:.44,side:1},npcRecovery:loads}); zoom=4;updateZoomLabel();resize();cameraState=null;clearInterpolation();');
+ if(variant==='withinRange')fixture=fixture.replace('if(!depth||!camera.project)return false;', 'if(!depth||!camera.project)return false;const eye=camera.origin||camera.eye;if(eye&&[group.truck,group.wreck].every(({p})=>Math.hypot(p.x-eye.x,p.y-eye.y)>100))return false;');
  await p.addInitScript((kind)=>{window.__qaSolo=kind==='B';if(kind==='software'){const old=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,...args){if(k==='webgl2')return null;return old.call(this,k,...args);};}},variant);
    await p.route('**/academy/gpu-gameplay-qa?*',route=>route.fulfill({contentType:'text/html',body:fixture}));
    try{
