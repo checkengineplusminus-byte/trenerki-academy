@@ -3,7 +3,13 @@ import fs from 'node:fs';
 import {chromium} from 'playwright';
 import worldEngine from '../public/academy/driving-world-engine.js';
 const E=worldEngine({population:false}),base=process.argv[2]||'http://127.0.0.1:8787';
+function estateView(index){
+ const lot=E.panelEstateCatalog[index],road=E.roads[lot.road];
+ return {...E.lane(road,1,lot.u-18,0),a:road.a+lot.side*1.14};
+}
 const scenes=[
+ {name:'estate-mobile',viewport:{width:390,height:760},pose:()=>estateView(9)},
+ {name:'estate-desktop',viewport:{width:1280,height:760},pose:()=>estateView(0)},
  {name:'town',viewport:{width:390,height:760},pose:()=>E.fresh()},
  {name:'fields-ruts',viewport:{width:1280,height:760},pose:()=>{const h=E.surfaceSites.find(h=>h.type==='ruts');return {...E.lane(h.r,1,h.d-h.length/2-12),a:h.r.a};}},
  {name:'works',viewport:{width:852,height:330},pose:()=>{const z=E.workZones.find(z=>z.kind==='resurfacing');return {...E.workLane(z.r,1,z.d-10),a:z.r.a};}},
@@ -31,6 +37,15 @@ try{
   const ms=times.sort((a,b)=>a-b)[8];
   await page.screenshot({path:'/tmp/driving-scenery-'+scene.name+'-'+(night?'night':'day')+'.png'});
   console.log('PASS scenery',JSON.stringify({name:scene.name,viewport:scene.viewport,night,colors:sample.colors,medianFrameMs:Math.round(ms*10)/10}));
+  if(scene.name.startsWith('estate-')){
+   await page.locator('#map-toggle').click();
+   const options=page.locator('#map-place option[value^="panel-block-"]');
+   assert.equal(await options.count(),150);
+   await page.locator('#map-place').selectOption('panel-block-002');
+   assert.match(await page.locator('#gps-feedback').textContent(),/blok 2\b/);
+   await page.locator('#map-close').click();
+   assert.deepEqual(errors,[]);
+  }
   environments++;await ctx.close();
  }
 }finally{await browser.close();}

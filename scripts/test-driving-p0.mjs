@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const read=name=>fs.readFileSync(new URL('../public/academy/'+name,import.meta.url),'utf8');
 const E=new Function(read('driving-world-engine.js')+'\nreturn worldEngine({population:false});')(),html=read('driving-world.html'),renderer=read('driving-authored-renderer.js');
-assert.equal(E.buildingLayoutRepairs.length,32);assert.equal(E.roads.length,23634);assert.equal(E.homeAccesses.length,5116);
+assert.equal(E.buildingLayoutRepairs.length,32);assert.equal(E.roads.length,23634);assert.equal(E.homeAccesses.filter(h=>h.building.sourceModel!=='panel-house').length,5116);
+assert.equal(E.homeAccesses.filter(h=>h.building.sourceModel==='panel-house').length,150);
+assert.equal(E.homeAccesses.length,5266);
 // A wider safe driveway can exclude an adjacent decorative fixture. Do not
 // force a specific count by placing it inside the widened vehicle clearance.
 // The full settlement-details suite independently validates every placement.
@@ -20,3 +22,13 @@ const env={camera:{width:800,height:600},ctx:{canvas:{width:800,height:600}},amb
 const k=key(env,q,model,3,1.4,1.4,'#112233',false,actor);assert.ok(k);assert.equal(key(env,{...q,x:104,y:144},model,3,1.4,1.4,'#112233',false,actor),k);assert.notEqual(key(env,q,model,3,1.4,1.4,'#aa3333',false,actor),k);assert.equal(key(env,{...q,x:0},model,3,1.4,1.4,'#112233',false,actor),null);assert.equal(key(env,q,model,3,1.4,1.4,'#112233',true,actor),null);
 assert.ok(html.includes('elapsed=activeInput ? .10 : 0'));
 console.log('PASS: P0 footprint, parked lamps, raster cache key and active-input slow-frame guard; '+buildings.length+' buildings.');
+
+{
+ const view=new Function(renderer.slice(renderer.indexOf("function softwareSpriteKey("),renderer.indexOf("function softwareDraw("))+"\n"+renderer.slice(renderer.indexOf("function distantViewKey("),renderer.indexOf("function draw(env,x,y,a,m,L,W,H,color,player,actor){"))+"\nreturn distantViewKey;")();
+ const key=(changes={},vehicleChanges={},camera={},isPlayer=false)=>view({...env,...changes},{...q,w:33,h:21,...camera}, model,3,1.4,1.4,'#112233',isPlayer,{...actor,...vehicleChanges});
+ const baseline=key();assert.ok(baseline);
+ for(const change of [{indicators:[0,1]},{indicators:[1,0]},{weather:{rain:.4}},{sunlight:{level:.2}},{ambient:.4},{mirror:true}])assert.notEqual(key(change),baseline);
+ for(const change of [{steering:.5},{braking:!actor.braking},{crashed:true},{onRecoveryBed:true},{loaded:true},{damage:{severity:.4}}])assert.notEqual(key({},change),baseline);
+ assert.equal(key({preview:true}),null);assert.equal(key({}, {}, {},true),null);assert.equal(key({}, {},{w:115}),null);
+ console.log("PASS distant GPU view reuse preserves current controls, damage, lights, weather and mirrors.");
+}

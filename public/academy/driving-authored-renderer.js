@@ -89,7 +89,7 @@ function setup(){
   gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true,depth:true,preserveDrawingBuffer:true});
   if(!gl)throw Error("WebGL2 unavailable");
   canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;status.state="lost";});
-  canvas.addEventListener("webglcontextrestored",()=>{gl=null;lost=false;buffers.clear();occupants.clear();gpuPlates.clear();status.state="idle";});
+  canvas.addEventListener("webglcontextrestored",()=>{gl=null;lost=false;buffers.clear();occupants.clear();gpuPlates.clear();distantGpuViews.clear();status.state="idle";});
   const shader=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
   program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
@@ -268,16 +268,28 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
    const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=plane(a),db=plane(b);if(da>=0)out.push(a);if((da>=0)!==(db>=0)){const k=da/(da-db);out.push(a.map((v,i)=>v+(b[i]-v)*k));}}return out;
   }
   function raster(a,b,c,co,alpha,paintColor){
-   if(![a,b,c].every(p=>p[3]>=near*(1-1e-6)&&p.every(Number.isFinite)))return;
-   const p=[a,b,c].map(v=>[(v[0]/v[3]+1)*w*.5,(1-v[1]/v[3])*h*.5,v[2]/v[3]]);
-   const [u,v,t]=p,area=(v[0]-u[0])*(t[1]-u[1])-(v[1]-u[1])*(t[0]-u[0]);if(Math.abs(area)<.015)return;
-   const minx=Math.max(0,Math.floor(Math.min(u[0],v[0],t[0]))),maxx=Math.min(w-1,Math.ceil(Math.max(u[0],v[0],t[0]))),miny=Math.max(0,Math.floor(Math.min(u[1],v[1],t[1]))),maxy=Math.min(h-1,Math.ceil(Math.max(u[1],v[1],t[1])));
-   for(let y=miny;y<=maxy;y++)for(let x=minx;x<=maxx;x++){
-    const X=x+.5-u[0],Y=y+.5-u[1],bary1=(X*(t[1]-u[1])-Y*(t[0]-u[0]))/area,bary2=((v[0]-u[0])*Y-(v[1]-u[1])*X)/area;
-    if(bary1<-.0001||bary2<-.0001||bary1+bary2>1.0001)continue;
-    const z=u[2]+bary1*(v[2]-u[2])+bary2*(t[2]-u[2]),idx=y*w+x;if(z>zbuf[idx]+1e-5)continue;
+   const clipMin=near*(1-1e-6);
+   if(a[3]<clipMin||b[3]<clipMin||c[3]<clipMin)return;
+   // Project without allocating three new screen vectors per triangle.
+   const x0=(a[0]/a[3]+1)*w*.5,y0=(1-a[1]/a[3])*h*.5,z0=a[2]/a[3],
+    x1=(b[0]/b[3]+1)*w*.5,y1=(1-b[1]/b[3])*h*.5,z1=b[2]/b[3],
+    x2=(c[0]/c[3]+1)*w*.5,y2=(1-c[1]/c[3])*h*.5,z2=c[2]/c[3];
+   const dx1=x1-x0,dy1=y1-y0,dx2=x2-x0,dy2=y2-y0,area=dx1*dy2-dy1*dx2;
+   if(Math.abs(area)<.015||!Number.isFinite(area+z0+z1+z2))return;
+   if(paintColor&&!Number.isFinite(a[4]+a[5]+b[4]+b[5]+c[4]+c[5]))return;
+   const minx=Math.max(0,Math.floor(Math.min(x0,x1,x2))),maxx=Math.min(w-1,Math.ceil(Math.max(x0,x1,x2))),
+    miny=Math.max(0,Math.floor(Math.min(y0,y1,y2))),maxy=Math.min(h-1,Math.ceil(Math.max(y0,y1,y2)));
+   for(let y=miny;y<=maxy;y++){
+    const Y=y+.5-y0,row1=Y*dx2,row2=dx1*Y;
+    for(let x=minx;x<=maxx;x++){
+    const X=x+.5-x0,bary1=(X*dy2-row1)/area;
+    if(bary1<-.0001)continue;
+    const bary2=(row2-dy1*X)/area;
+    if(bary2<-.0001||bary1+bary2>1.0001)continue;
+    const z=z0+bary1*(z1-z0)+bary2*(z2-z0),idx=y*w+x;if(z>zbuf[idx]+1e-5)continue;
     const i=idx*4;if(paintColor){const b0=1-bary1-bary2,wa=b0/a[3],wb=bary1/b[3],wc=bary2/c[3],sum=wa+wb+wc,k=(wa*a[4]+wb*b[4]+wc*c[4])/sum,shine=(wa*a[5]+wb*b[5]+wc*c[5])/sum;px[i]=Math.round(clamp(paintColor[0]*k+shine,0,1)*255);px[i+1]=Math.round(clamp(paintColor[1]*k+shine*.985,0,1)*255);px[i+2]=Math.round(clamp(paintColor[2]*k+shine*.95,0,1)*255);px[i+3]=255;}else if(alpha<1&&px[i+3]){for(let k=0;k<3;k++)px[i+k]=co[k]*alpha+px[i+k]*(1-alpha);px[i+3]=255;}else{px[i]=co[0];px[i+1]=co[1];px[i+2]=co[2];px[i+3]=255;}
     if(alpha===1)zbuf[idx]=z;
+    }
    }
   }
   function drawTriangle(v,co,alpha,paintColor){let p=v;if(p.some(v=>v[3]<=near||v[2]<-v[3])){p=cut(p,v=>v[3]-near);p=cut(p,v=>v[2]+v[3]);}for(let i=1;i<p.length-1;i++)raster(p[0],p[i],p[i+1],co,alpha,paintColor);}
@@ -319,12 +331,41 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
  }catch(e){status.error="Software vehicle: "+String(e);return false;}
 }
 
+// GPU uniforms depend on a finite paint/palette combination, not on pose.
+const gpuPaletteCache=new Map(),GPU_PALETTE_LIMIT=256;let gpuGloss=null;
+function vehiclePalette(color,person){
+ const paint=/^#[0-9a-f]{6}$/i.test(color||"")?color:"";
+ const skinIndex=person%4,hairIndex=(person>>>4)%4,coatIndex=(person>>>8)%5,pantsIndex=(person>>>10)%4;
+ const key=paint+":"+skinIndex+":"+hairIndex+":"+coatIndex+":"+pantsIndex;
+ const existing=gpuPaletteCache.get(key);if(existing)return existing;
+ const skin=["#d2a181","#be8c6e","#e0b49a","#a97c60"][skinIndex],hair=["#47382c","#696059","#886543","#302f2a"][hairIndex],coat=["#777961","#806147","#4a5c75","#75464a","#a29886"][coatIndex];
+ const colors=Mesh.materials.flatMap(([key,hex])=>rgb(key==="paint"&&paint?paint:hex)).concat(...[skin,hair,coat,"#ded9d1",["#494235","#324c59","#575d43","#292a29"][pantsIndex],"#986359",["#a97c60","#94674e","#b18b71","#805c45"][skinIndex]].map(rgb));
+ if(gpuPaletteCache.size>=GPU_PALETTE_LIMIT)gpuPaletteCache.delete(gpuPaletteCache.keys().next().value);
+ gpuPaletteCache.set(key,colors);return colors;
+}
+function vehicleGloss(){return gpuGloss||(gpuGloss=Mesh.materials.map(v=>v[2]).concat([.12,.06,.08,.15,.20,.08,.08]));}
+// Avoid waiting for a GL-to-Canvas transfer every frame for unchanged
+// distant vehicles. Keep player, garage, articulated recovery and close
+// views live. The same view key as the CPU path tracks light and signals.
+const distantGpuViews=new Map();
+function distantViewKey(env,q,m,L,W,H,color,player,actor){
+ if(!actor||player||env.preview||actor.crashed||actor.onRecoveryBed||actor.loaded||
+    Math.max(q.w,q.h)>(actor.site!==undefined?90:45))return null;
+ const key=softwareSpriteKey(env,q,m,L,W,H,color,player,actor);
+ return key&&key+":"+Math.round((actor.steering||0)*12);
+}
 function draw(env,x,y,a,m,L,W,H,color,player,actor){
  if(!m?.id||!Mesh.models[m.id]||!env.oblique||!env.ctx?.drawImage)return false;
  const spec=Mesh.models[m.id].spec,boundH=spec.trackOnly?H*spec.pantographHeight/spec.height:H;
  const q=projection(env,x,y,a,L,W,boundH,actor);if(!q)return true; // known body outside the frustum, not a generic car
  if(!setup()||actor?.damage?.severity>.35||(player&&env.g?.damage?.severity>.35))return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);
  try{
+  const viewKey=distantViewKey(env,q,m,L,W,H,color,player,actor);
+  const retained=viewKey&&distantGpuViews.get(viewKey);
+  if(retained){
+   env.ctx.drawImage(retained,0,0,retained.width,retained.height,q.x,q.y,q.w,q.h);
+   status.draws[env.mirror?"mirror":"main"]++;return true;
+  }
   const extent=Math.max(q.w,q.h),close=player||env.preview,cap=env.mirror?128:close?512:env.quality===0?224:320;
   const resolution=Math.min(cap,Math.max(24,Math.ceil(extent*(close?1.75:1.15))));
   const width=Math.max(8,Math.round(resolution*q.w/Math.max(q.w,q.h))),height=Math.max(8,Math.round(resolution*q.h/Math.max(q.w,q.h)));
@@ -333,9 +374,8 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   const bottom=canvas.height-height;
   gl.viewport(0,bottom,width,height);gl.scissor(0,bottom,width,height);gl.depthMask(true);gl.disable(gl.BLEND);gl.colorMask(true,true,true,true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
   const {model,parts}=get(m.id,!env.mirror&&(env.preview||(env.quality>0&&(close||extent>150)))?"high":!env.mirror&&(close||extent>95)?"low":"traffic"),S=model.spec;
-  const id=actor?.id??(player?"player":m.id),person=occupantHash(id),skin=["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4],hair=["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4],coat=["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5];
-  const colors=Mesh.materials.flatMap(([key,hex])=>rgb(key==="paint"&&/^#[0-9a-f]{6}$/i.test(color||"")?color:hex)).concat(...[skin,hair,coat,"#ded9d1",["#494235","#324c59","#575d43","#292a29"][(person>>>10)%4],"#986359",["#a97c60","#94674e","#b18b71","#805c45"][person%4]].map(rgb));
-  gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],colors);gl.uniform1fv(uniform["uGloss[0]"],Mesh.materials.map(v=>v[2]).concat([.12,.06,.08,.15,.20,.08,.08]));
+  const id=actor?.id??(player?"player":m.id),person=occupantHash(id);
+  gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],vehiclePalette(color,person));gl.uniform1fv(uniform["uGloss[0]"],vehicleGloss());
   const eye=env.camera.eye||{},vx=(eye.x??(x-12*Math.cos(env.yaw||0)))-x,vy=(eye.y??(y-12*Math.sin(env.yaw||0)))-y,ca=Math.cos(a),sa=Math.sin(a);
   gl.uniform3fv(uniform.uView,[vx*ca+vy*sa,-vx*sa+vy*ca,eye.z||6]);
   gl.uniform3fv(uniform.uLight,[.7,-.5,.9]);gl.uniform1f(uniform.uAmbient,clamp(env.ambient??1,.1,1));
@@ -354,7 +394,23 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
    gl.uniform3fv(uniform.uCenter,part.center);gl.uniform2fv(uniform.uAngles,[delta,part.wheel?roll:0]);gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.count);
   }
   gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);
-  env.ctx.drawImage(canvas,0,0,width,height,q.x,q.y,q.w,q.h);status.draws[env.preview?"garage":env.mirror?"mirror":"main"]++;return true;
+  let source=canvas;
+  if(viewKey){
+   try{
+    let copy;
+    if(distantGpuViews.size>=96){
+     const oldest=distantGpuViews.keys().next().value;
+     copy=distantGpuViews.get(oldest);distantGpuViews.delete(oldest);
+    }else copy=document.createElement("canvas");
+    if(copy.width!==width)copy.width=width;if(copy.height!==height)copy.height=height;
+    const brush=copy.getContext("2d",{alpha:true});
+    if(brush){
+     brush.globalCompositeOperation="copy";brush.drawImage(canvas,0,0,width,height,0,0,width,height);
+     distantGpuViews.set(viewKey,copy);source=copy;
+    }
+   }catch{/* The completed GL view is still available. */}
+  }
+  env.ctx.drawImage(source,0,0,width,height,q.x,q.y,q.w,q.h);status.draws[env.preview?"garage":env.mirror?"mirror":"main"]++;return true;
  }catch(e){status.error=String(e);status.fallbacks++;try{gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);}catch{}return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);}
 }
 root.DrivingAuthoredRenderer={status,draw,projection,wheelRoll};
