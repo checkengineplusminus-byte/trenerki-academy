@@ -32,7 +32,8 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           export QUEUE_PREVIEW=1
-          node scripts/check-west.mjs "$MODE" queue
+          QUEUE_RATE=1 node scripts/check-west.mjs "$MODE" queue
+          QUEUE_RATE=6 node scripts/check-west.mjs "$MODE" queue
       - uses: actions/upload-artifact@v4
         if: always()
         with:

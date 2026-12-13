@@ -41,7 +41,7 @@ function westRoad(){
  return {version:1,bank:0,world:E.WORLD_VERSION,geometryRevision:E.ROAD_GEOMETRY_REVISION,vehicle:7,zoom:4,
     game:{x:13009,y:22119,a:-1.94,dist:0,t:70,damage:{severity:.44,side:1},npcRecovery:loads}};
 }
-const queued=process.argv[3]==='queue',west=queued||process.argv[3]==='west';
+const rate=Number(process.env.QUEUE_RATE||6),queued=process.argv[3]==='queue',west=queued||process.argv[3]==='west';
 const browser=await chromium.launch({headless:true});
 try{
  const context=await browser.newContext({viewport,deviceScaleFactor:west?(mobile?3:1.25):1,isMobile:mobile,hasTouch:mobile});
@@ -93,9 +93,14 @@ try{
    if(!queued)assert.ok(Math.hypot(savedPose.x-13009,savedPose.y-22119)<.02);
    else{
     await f.locator('#alert').filter({hasText:/Stoisz na lewym pasie/}).waitFor({timeout:15000});
-    console.log('NOTICE PASS',await f.locator('#alert').textContent());
+    const fits=await f.locator('#alert').evaluate(el=>{
+     const a=el.getBoundingClientRect(),box=el.closest('#hud-feedback').getBoundingClientRect();
+     return a.top>=box.top-1&&a.bottom<=box.bottom+1&&el.scrollWidth<=el.clientWidth+1;
+    });
+    assert.ok(fits,'warning must be fully readable');
+    console.log('NOTICE PASS',await f.locator('#alert').textContent(),rate);
     const cpu=await context.newCDPSession(page);
-    await cpu.send('Emulation.setCPUThrottlingRate',{rate:6});
+    await cpu.send('Emulation.setCPUThrottlingRate',{rate});
     await page.waitForTimeout(3500);
    }
    await page.waitForTimeout(1800);
@@ -188,14 +193,14 @@ try{
  console.log('JOURNEY DETAIL '+JSON.stringify({preset,saves,...details}));
  if(!preset&&!west)assert.ok(saves.some(r=>r[1]>10),'a drive longer than 20 seconds must save automatically');
  const displacement=Math.hypot(after.x-before.x,after.y-before.y);
- const report={queued,mode:mobile?'mobile-emulation':'desktop',profileMode,viewport,manifest,displacementMetres:displacement,...stats,pageErrors:errors};
+ const report={queued,rate:queued?rate:1,mode:mobile?'mobile-emulation':'desktop',profileMode,viewport,manifest,displacementMetres:displacement,...stats,pageErrors:errors};
  console.log('PUBLIC DRIVE '+JSON.stringify({...report,copyMode,preset,stress}));
  if(copyMode){
   assert.ok(copyRows.length>0&&copyRows.some(r=>r.calls>0&&r.sourcePixels>0),'no Canvas transfer samples');
   const totals=copyRows.reduce((out,r)=>({calls:out.calls+r.calls,sourcePixels:out.sourcePixels+r.sourcePixels,targetPixels:out.targetPixels+r.targetPixels,syncMs:out.syncMs+r.syncMs}),{calls:0,sourcePixels:0,targetPixels:0,syncMs:0});
   console.log('PUBLIC CANVAS TRANSFERS '+JSON.stringify({mode:report.mode,seconds:stats.seconds,frames:stats.completedFrames,totals,paths:copyRows.sort((a,b)=>b.syncMs-a.syncMs)}));
  }
- await page.screenshot({path:'/tmp/drive-public-'+(mobile?'mobile':'desktop')+(queued?'-oncoming':west?'-west':'')+(preset?'-motion':'')+(copyMode?'-copies':profileMode?'-profile':'')+'.png'});
+ await page.screenshot({path:'/tmp/drive-public-'+(mobile?'mobile':'desktop')+(queued?'-oncoming-'+rate:west?'-west':'')+(preset?'-motion':'')+(copyMode?'-copies':profileMode?'-profile':'')+'.png'});
  assert.ok(displacement>2,'player must actually change position');assert.ok(stats.peakKmh>=6,'acceleration');assert.equal(stats.render,'ok');assert.equal(stats.renderRetries,0);assert.ok(stats.completedFrames>0,'no completed frames');assert.deepEqual(errors,[]);assert.ok(stats.mirrors.every(([w,h])=>w>1&&h>1));
  assert.ok(['0','1','2'].includes(stats.pressure));if(preset)assert.equal(stats.pressure,'2');
  if(!profileMode&&!copyMode&&!preset){
@@ -251,6 +256,24 @@ try{
   for(const key of ['x','y','a','dist','fuel','bank','vehicle','world','geometryRevision'])assert.equal(restored[key],saved[key],key+' survives a fresh game iframe');
   assert.deepEqual(errors,[]);
   console.log('PUBLIC RESUME PASS',mobile?'mobile':'desktop',JSON.stringify(restored));
+ }
+ if(queued&&rate===1){
+   // The previous journey is already verified. Test restart only in this throwaway account.
+   await f.locator('#road-quiz-0').click();
+   await f.locator('#road-quiz').waitFor({state:'hidden'});
+   await f.locator('#restart').click();
+   await f.locator('#road-quiz-0').click({timeout:12000});
+   await f.locator('#road-quiz').waitFor({state:'hidden'});
+   const first=await pose();
+   assert.ok(Math.hypot(first.x-before.x,first.y-before.y)>100);
+   if(mobile){
+    const b=await gas.boundingBox();
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2,id:1}]});
+   }else await page.keyboard.down('ArrowUp');
+   try{await page.waitForFunction(()=>Number(document.querySelector('iframe').contentDocument.querySelector('#speed').textContent)>=6,null,{timeout:12000});}
+   finally{if(mobile)await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});else await page.keyboard.up('ArrowUp');}
+   assert.deepEqual(errors,[]);
+   console.log('RESTART PASS',JSON.stringify(first));
  }
  if(west&&!queued){
   for(const dir of ['left','right']){
