@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [desktop, fullhd, mobile]
+        mode: [fullhd, mobile, fullhd-rain, mobile-rain, mobile-traffic]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

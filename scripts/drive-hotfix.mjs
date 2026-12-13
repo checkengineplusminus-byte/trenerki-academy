@@ -16,7 +16,7 @@ assert.equal(res.status,200);
 const manifest=await res.json();
 assert.equal(manifest.sourceHash,expected);
 assert.match(manifest.path,/^\/academy\/driving-world\.[a-f0-9]{12}\.html$/);
-const fullHD=process.argv[2]==='fullhd',mobile=process.argv[2]==='mobile',profileMode=process.argv.includes('--profile'),copyMode=process.argv.includes('--copies');
+const scenario=process.argv[2],fullHD=scenario.startsWith('fullhd'),mobile=scenario.startsWith('mobile'),profileMode=process.argv.includes('--profile'),copyMode=process.argv.includes('--copies');
 const stress=process.env.QA_PREVIEW==='1';
 const viewport=fullHD?{width:1920,height:1080}:stress?(mobile?{width:390,height:844}:{width:1920,height:1080}):mobile?{width:390,height:760}:{width:1280,height:760};
 const browser=await chromium.launch({headless:true});
@@ -45,7 +45,8 @@ try{
  });
  const preset=process.argv[3]==="smooth";
  if(preset)await context.addInitScript(()=>{localStorage.setItem("trenerki-driving-smooth-v1","on");});
- if(stress)await context.addInitScript(()=>{Date.now=()=>Date.parse('2026-12-13T17:30:00Z');let seed=12;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};});
+ if(scenario.endsWith('-traffic'))await context.addInitScript(()=>{Date.now=()=>Date.parse('2026-12-13T19:15:21Z');});
+ if(stress||scenario.endsWith('-rain'))await context.addInitScript(()=>{Date.now=()=>Date.parse('2026-12-13T17:30:00Z');let seed=12;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};});
  const page=await context.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  // Only the synthetic account host is intercepted. All game resources and
@@ -164,6 +165,10 @@ try{
    return page.evaluate(()=>{const {game:{x,y,a,dist,fuel},bank,vehicle,world,geometryRevision}=lastDrivingSave;return {x,y,a,dist,fuel,bank,vehicle,world,geometryRevision};});
   };
   const saved=await checkpoint();
+  const crash=await page.evaluate(()=>window.lastDrivingSave.game.accident?.phase==='quiz');
+  const aid=crash?await f.locator('#aid-question').textContent():null;
+  console.log('EXPECTED RESUME MODE',crash?'accident':'journey');
+  if(crash)assert.ok(aid?.length);
   assert.ok(saved.dist>2);
   await page.evaluate(()=>{
    window.resumeDrivingSave=structuredClone(window.lastDrivingSave);
@@ -171,8 +176,13 @@ try{
    el.src=el.src+'&resumeCheck=1';
   });
   await page.waitForFunction(()=>window.resumeAccepted===true,null,{timeout:60000});
-  await f.locator('#road-quiz-0').waitFor({state:'visible',timeout:60000});
+  if(crash){
+   await f.locator('#aid-question').waitFor({state:'visible',timeout:60000});
+   assert.equal(await f.locator('#aid-question').textContent(),aid);
+   assert.ok(await f.locator('#aid-0').isEnabled());
+  }else await f.locator('#road-quiz-0').waitFor({state:'visible',timeout:60000});
   const restored=await checkpoint();
+  assert.equal(await page.evaluate(()=>window.lastDrivingSave.game.accident?.phase==='quiz'),crash);
   for(const key of ['x','y','a','dist','fuel','bank','vehicle','world','geometryRevision'])assert.equal(restored[key],saved[key],key+' survives a fresh game iframe');
   assert.deepEqual(errors,[]);
   console.log('PUBLIC RESUME PASS',mobile?'mobile':'desktop',JSON.stringify(restored));
