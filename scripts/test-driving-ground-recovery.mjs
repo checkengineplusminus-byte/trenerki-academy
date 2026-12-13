@@ -65,3 +65,5 @@ for(const view of [{...camera,origin:{x:0,y:0},reach:85},{...camera,x:0,y:0,radi
 assert.ok(visible({truck:{n:{kind:'tow',ramp:1},p:{x:-.1,y:0,a:0}},wreck:{n:{kind:'car',length:4,width:1.8,recoveryBody:true},p:{x:-2,y:0,a:0}}},camera),'retain partially visible pair with both centres behind near plane');
 assert.equal(tested,54);
 console.log(JSON.stringify({groundCases,recoveryFrames:tested,minimumVisibleWreckPixels:visibleSideMinimum,nearPlaneCases:1,depthTests:2}));
+
+await import("./test-driving-saved-journey.mjs");
