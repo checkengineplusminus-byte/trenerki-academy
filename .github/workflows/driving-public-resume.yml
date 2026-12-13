@@ -1,0 +1,28 @@
+name: Driving Academy isolated practical exercises
+on:
+  pull_request:
+    branches: [driving-webgl2-roads-20261213]
+permissions:
+  contents: read
+jobs:
+  entry-and-recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check all 120 route sequences and the qualification gate
+        run: node scripts/test-driving-practical-exam.mjs
+      - name: Install isolated Chromium
+        run: |
+          npm install --prefix /tmp/driving-qa --no-audit --no-fund playwright@1.56.1
+          ln -s /tmp/driving-qa/node_modules node_modules
+          node node_modules/playwright/cli.js install --with-deps chromium
+      - name: Enter and exit practice for all 16 categories on both viewports
+        run: |
+          python3 -m http.server 8787 --directory public >/tmp/driving-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          node scripts/test-driving-practical-browser.mjs
