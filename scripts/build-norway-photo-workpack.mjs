@@ -22,18 +22,21 @@ assert.match(c.revision, /^[a-z0-9-]+$/);
 assert.match(c.created, /^\d{4}-\d{2}-\d{2}$/);
 const slug = q(c.course_slug), lesson = c.lesson_no;
 const oldInput = read('old-meta.json'), old = Array.isArray(oldInput) ? oldInput[0] : oldInput;
+const preserved = Array.isArray(oldInput) ? oldInput : [oldInput];
+const firstNew = preserved.length + 1;
+assert.deepEqual(preserved.map(p => p.photo_no), Array.from({length: preserved.length}, (_, i) => i + 1));
 assert.equal(old.photo_no, 1);
-assert.equal(sha(Buffer.from(old.image_b64, 'base64')), old.served_sha256, 'Preserved photo hash');
+for (const p of preserved) assert.equal(sha(Buffer.from(p.image_b64, 'base64')), p.served_sha256, 'Preserved photo hash');
 const materials = read('materials.json');
 const tasks = read('tasks.json');
 const accepted = read('generation-results.json').sort((a, b) => a.n - b.n);
 const reviews = read('visual-review.json');
-assert.deepEqual(accepted.map(x => x.n), Array.from({length: 19}, (_, i) => i + 2));
-assert.equal(new Set(accepted.map(x => path.resolve(x.path))).size, 19, 'Each photo requires its own source');
+assert.deepEqual(accepted.map(x => x.n), Array.from({length: 20 - preserved.length}, (_, i) => i + firstNew));
+assert.equal(new Set(accepted.map(x => path.resolve(x.path))).size, accepted.length, 'Each photo requires its own source');
 assert.deepEqual(materials.map(x => x.locale).sort(), ['en', 'nb', 'pl']);
 const ready = path.join(fixture, 'ready');
 fs.mkdirSync(ready, {recursive: true});
-const labels = {}, photos = [{n: 1, width: old.width_px, height: old.height_px, labels: old.labels, image: old.image_b64.replace(/\s/g, '')}];
+const labels = {}, photos = preserved.map(p => ({n: p.photo_no, width: p.width_px, height: p.height_px, labels: p.labels, image: p.image_b64.replace(/\s/g, '')}));
 const sourceHashes = new Set();
 for (const x of accepted) {
   const review = reviews.find(r => r.n === x.n);
@@ -49,8 +52,8 @@ for (const x of accepted) {
   assert(dimensions[0] >= 1024 && dimensions[1] >= 576, 'Image too small');
   labels[x.n] = {};
   for (const lang of ['pl', 'nb', 'en']) {
-    assert.equal(tasks[lang].length, 19);
-    const [title, alt, question, answer, wrong, why] = tasks[lang][x.n - 2];
+    assert.equal(tasks[lang].length, accepted.length);
+    const [title, alt, question, answer, wrong, why] = tasks[lang][x.n - firstNew];
     for (const value of [title, alt, question, answer, why]) assert(value?.trim(), 'Missing localized task');
     if (x.n % 2 === 0) assert(wrong?.trim() && answer !== wrong, 'Choice alternatives');
     labels[x.n][lang] = {title, alt, check: x.n % 2 === 0 ? {q: question, yes: answer, no: wrong, why} : {q: question, answer, why}};
@@ -77,7 +80,7 @@ assert.deepEqual(books.map(x => x.lang).sort(), ['en', 'nb', 'pl']);
 const responses = {};
 for (const lang of ['pl', 'nb', 'en']) {
   responses[lang] = {};
-  for (const p of photos) if (p.n > 1 && p.n % 2 === 1) {
+  for (const p of photos) if (p.n >= firstNew && p.n % 2 === 1) {
     responses[lang][p.n] = 'Synthetic reader persistence check: lesson ' + lesson + ', photo ' + p.n + ', locale ' + lang + '. No learning result is claimed.';
   }
 }
@@ -88,11 +91,11 @@ write('seed.json', {labels, old, books, responses});
 // The unchanged first image acts as an optimistic concurrency guard. Existing
 // conflicting rows prevent the entire batch; retries never overwrite a photo.
 const lockName = q(c.course_slug + ':' + lesson + ':photos');
-const guard = `p.course_slug=${slug} and p.lesson_no=${lesson} and p.photo_no=1 and p.source_sha256=${q(old.source_sha256)} and encode(digest(p.image_webp,'sha256'),'hex')=${q(old.served_sha256)} and p.labels=${json(old.labels)}`;
+const guard = `p.course_slug=${slug} and p.lesson_no=${lesson} and (` + preserved.map(p => `(p.photo_no=${p.photo_no} and p.source_sha256=${q(p.source_sha256)} and encode(digest(p.image_webp,'sha256'),'hex')=${q(p.served_sha256)} and p.labels=${json(p.labels)} and p.width_px=${p.width_px} and p.height_px=${p.height_px} and p.motion_mp4 is null)`).join(' or ') + ')';
 function batchSql(batch) {
   const payload = batch.map(p => ({photo_no: p.n, source_sha256: p.labels._editorial.source_sha256, labels: p.labels, image: p.image, width_px: p.width, height_px: p.height}));
   return `with locked as materialized (select pg_advisory_xact_lock(hashtextextended(${lockName},0))),
-guard as materialized (select 1 from ta_norway_private.lesson_photos p,locked where ${guard}),
+guard as materialized (select 1 from ta_norway_private.lesson_photos p,locked where ${guard} having count(*)=${preserved.length}),
 incoming as materialized (select x.*,decode(x.image,'base64') bytes from jsonb_to_recordset(${json(payload)}) as x(photo_no int,source_sha256 text,labels jsonb,image text,width_px int,height_px int)),
 mismatch as materialized (select i.photo_no from incoming i join ta_norway_private.lesson_photos p on p.course_slug=${slug} and p.lesson_no=${lesson} and p.photo_no=i.photo_no where p.source_sha256 is distinct from i.source_sha256 or p.labels is distinct from i.labels or p.image_webp is distinct from i.bytes or p.width_px is distinct from i.width_px or p.height_px is distinct from i.height_px or p.motion_mp4 is not null),
 ins as (insert into ta_norway_private.lesson_photos(course_slug,lesson_no,photo_no,source_sha256,labels,image_webp,width_px,height_px,motion_mp4)
@@ -100,7 +103,7 @@ select ${slug},${lesson},i.photo_no,i.source_sha256,i.labels,i.bytes,i.width_px,
 select ${batch[0].n} batch_start,${batch.at(-1).n} batch_end,(select count(*) from guard)=1 guard_ok,(select count(*) from mismatch) conflicts,(select count(*) from ins) inserted;`;
 }
 const batches = []; let current = [];
-for (const photo of photos.slice(1)) {
+for (const photo of photos.slice(preserved.length)) {
   const candidate = [...current, photo];
   // Shell transport caps a single result at 1 MiB before the SQL connector.
   if (current.length && Buffer.byteLength(batchSql(candidate)) > 800000) {batches.push(current); current = [photo];}
@@ -113,7 +116,7 @@ for (let i = 0; i < batches.length; i++) {
   write('batch-' + (i + 1) + '.sql', sql);
 }
 write('batches.json', batches.map((b, i) => ({file: 'batch-' + (i + 1) + '.sql', first: b[0].n, last: b.at(-1).n, count: b.length, bytes: Buffer.byteLength(batchSql(b))})));
-const expected = photos.map(p => `(${p.n},${q(p.labels._editorial?.source_sha256 || old.source_sha256)},${q(p.labels._editorial?.served_sha256 || old.served_sha256)},${json(p.labels)},${p.width},${p.height})`).join(',');
+const expected = photos.map(p => `(${p.n},${q(p.labels._editorial?.source_sha256 || preserved.find(o => o.photo_no === p.n).source_sha256)},${q(p.labels._editorial?.served_sha256 || preserved.find(o => o.photo_no === p.n).served_sha256)},${json(p.labels)},${p.width},${p.height})`).join(',');
 write('verify.sql', `with expected(photo_no,source_sha,served_sha,labels,w,h) as (values ${expected}), actual as (select * from ta_norway_private.lesson_photos where course_slug=${slug} and lesson_no=${lesson})
 select (select count(*) from actual) photo_count,
 (select count(*) from expected e left join actual a using(photo_no) where a.photo_no is null or a.source_sha256 is distinct from e.source_sha or encode(digest(a.image_webp,'sha256'),'hex') is distinct from e.served_sha or a.labels is distinct from e.labels or a.width_px is distinct from e.w or a.height_px is distinct from e.h) mismatches,
@@ -132,13 +135,13 @@ metadata as (select l.lang,j from (values ('pl'),('nb'),('en')) l(lang) cross jo
 files as (select e.lang,e.n,encode(digest(decode(public.ta_no_library_photos(${slug},${lesson},e.lang,e.n)#>>'{}','base64'),'sha256'),'hex') hash from expected e),
 books as (select l.lang,public.ta_no_course_library(${slug},l.lang) b from (values ('pl'),('nb'),('en')) l(lang))
 select (select count(*) from metadata) metadata_count,
-(select count(*) from metadata m join expected e on e.lang=m.lang and e.n=(m.j->>'n')::int where m.j->>'title'=e.label->>'title' and m.j->>'alt'=e.label->>'alt' and m.j->'check'=e.label->'check' and (m.j->>'width')::int=e.w and (m.j->>'height')::int=e.h) matching_metadata,
+(select count(*) from metadata m join expected e on e.lang=m.lang and e.n=(m.j->>'n')::int where m.j->>'title'=e.label->>'title' and m.j->>'alt'=e.label->>'alt' and coalesce(m.j->'check','null'::jsonb)=coalesce(e.label->'check','null'::jsonb) and (m.j->>'width')::int=e.w and (m.j->>'height')::int=e.h) matching_metadata,
 (select count(*) from files f join expected e using(lang,n) where f.hash=e.hash) matching_files,
 (select count(*) from books where jsonb_array_length(b->'lessons')=30 and (jsonb_path_query_first(b,'$.lessons[*] ? (@.n == ${lesson})')->>'photoCount')::int=20) matching_books,
 has_function_privilege('anon','public.ta_no_library_photos(text,integer,text,integer)','EXECUTE') anon_photo_execute,
 has_function_privilege('anon','public.ta_no_course_library(text,text)','EXECUTE') anon_library_execute;
 rollback;`);
 write('editorial.json', {type: 'photo_editorial_record', course_slug: c.course_slug, lesson_no: lesson, revision: c.revision, created: c.created,
-  generator: 'OpenAI ChatGPT image_gen', source_refs: c.source_refs, accepted: photos.slice(1).map(p => ({photo_no: p.n, ...p.labels._editorial})),
+  generator: 'OpenAI ChatGPT image_gen', source_refs: c.source_refs, preserved: preserved.map(({image_b64, ...p}) => p), accepted: photos.slice(preserved.length).map(p => ({photo_no: p.n, ...p.labels._editorial})),
   rejected: read('rejections-input.json'), human_acceptance: 'open', physical_device_acceptance: 'open'});
-console.log(JSON.stringify({course: c.course_slug, lesson, photos: photos.length, new_photos: accepted.length, languages: 3, choice: 10, written: 9, batches: batches.length}));
+console.log(JSON.stringify({course: c.course_slug, lesson, photos: photos.length, preserved: preserved.length, new_photos: accepted.length, languages: 3, choice: accepted.filter(p => p.n % 2 === 0).length, written: accepted.filter(p => p.n % 2 === 1).length, batches: batches.length}));
