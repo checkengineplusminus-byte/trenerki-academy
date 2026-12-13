@@ -69,14 +69,15 @@ try{
   const finger=async (name,id)=>{const b=await page.locator('[data-key="'+name+'"]').boundingBox();assert.ok(b);return {x:b.x+b.width/2,y:b.y+b.height/2,id};};
   const gas=await finger('gas',1),right=await finger('right',2);
   const touch=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+  let contact=mobile;
   if(mobile)await touch('touchStart',[gas]);else await page.keyboard.down('ArrowUp');
   try{
    await page.waitForFunction(()=>window.driveFrames?.at(-1)?.[2]>=39,null,{timeout:60000});
    if(mobile)await touch('touchStart',[gas,right]);else await page.keyboard.down('ArrowRight');
    await page.waitForTimeout(200);
-   if(mobile)await touch('touchEnd',[]);else await page.keyboard.up('ArrowRight');
+   if(mobile){await touch('touchEnd',[]);contact=false;}else await page.keyboard.up('ArrowRight');
    await page.waitForTimeout(1100);
-  }finally{if(mobile)await touch('touchEnd',[]);else await page.keyboard.up('ArrowUp');}
+  }finally{if(contact)await touch('touchEnd',[]);if(!mobile)await page.keyboard.up('ArrowUp');}
   const frames=await page.evaluate(()=>window.driveFrames),times=frames.slice(1).map((f,i)=>f[1]-frames[i][1]).sort((a,b)=>a-b);
   const p=q=>Number(times[Math.floor((times.length-1)*q)].toFixed(1));
   const summary={version,width,frames:frames.length,meters:frames.at(-1)?.[2],kmh:Math.max(...frames.map(f=>f[3]))*3.6,steering:Math.max(...frames.map(f=>Math.abs(f[4]-frames[0][4]))),rain:frames[0]?.[7],fps:Math.round(10000*times.length/(frames.at(-1)[1]-frames[0][1]))/10,p50:p(.5),p95:p(.95),max:p(1),over100:times.filter(n=>n>=100).length,over250:times.filter(n=>n>=250).length,levels:[...new Set(frames.map(f=>f[5]))]};

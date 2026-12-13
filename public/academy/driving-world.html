@@ -1311,7 +1311,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    // In the canvas fallback, the same window aperture contains shaded human
    // head, shoulder and arm profiles. Never draw a figure over solid bodywork.
    function windowPeople(pt,side,lo=0,hi=1,front=true,bias=.065){
-    if(!occupied||!oblique||sc<(env.mirror||env.pressure?12:3)||hi-lo<.16||side===0&&!front)return; // No front-seat portraits painted on the rear glass.
+    if(!occupied||!oblique||sc<9||hi-lo<.16||side===0&&!front)return; // No front-seat portraits painted on the rear glass.
     const eye=camera.eye||{x:x-Math.cos(yaw)*10,y:y-Math.sin(yaw)*10},du=(eye.x-x)*c+(eye.y-y)*s,dv=-(eye.x-x)*s+(eye.y-y)*c;
     if(side===0&&(front?du<0:du>0)||side!==0&&side*dv<0)return;
     const id=String(actor?.id??(player?"player":"traffic")),n=citizenHash(id),driver=citizenProfile({id,role:"adult"}),passenger=citizenProfile({id:id+"-passenger",role:"adult"}),span=hi-lo;
