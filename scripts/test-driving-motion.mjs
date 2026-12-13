@@ -88,3 +88,44 @@ try{
   assert.deepEqual(errors,[]);await context.close();
  }
 }finally{await browser.close();}
+// Replay the parking rows where a drive used to slow down after 300 m.
+// Count real mesh refreshes, including screen edges, at a fixed 20 Hz.
+// Unlike a wall-clock FPS gate, this is deterministic on a shared runner.
+{
+ const html=readFileSync('public/academy/driving-world.html','utf8');
+ const chase=new Function(html.slice(html.indexOf(' function chaseCamera('),html.indexOf(' // Batch the road surface'))+';return chaseCamera;')();
+ const renderer=readFileSync('public/academy/driving-authored-renderer.js','utf8'),root={DrivingAuthoredMesh:{}};
+ new Function('globalThis',renderer.replace('status,draw,projection,wheelRoll};','status,draw,projection,wheelRoll,motionViewKey};'))(root);
+ const R=root.DrivingAuthoredRenderer,cars=E.parkedNear(14002.5,22110,250,{});
+ for(const [w,h] of [[1920,970],[390,700]]){
+  const mobile=w<800,dpr=Math.sqrt((mobile?123000:196000)/(w*h)),yaw=-Math.PI/2;
+  const cache=new Set();let visible=0,updates=0,edges=0;
+  for(let frame=0;frame<160;frame++){
+   const camera=chase(14002.5,22165-frame*50/3.6/20,yaw,w,h,1,E.vehicle(E.defaultVehicle),0,mobile);
+   const env={camera,ctx:{canvas:{width:w*dpr,height:h*dpr}},P:camera.project,yaw,ambient:.8,pressure:2,dpr,quality:0,indicators:[0,0]};
+   for(const actor of cars){
+    const {x,y,a,color}=actor;
+    if(Math.hypot(x-camera.x,y-camera.y)>99)continue;
+    const m=E.classicProfile(actor.model),L=E.actorLength(actor),W=E.actorWidth(actor),q=R.projection(env,x,y,a,L,W,m.height,actor);
+    if(!q)continue;
+    visible++;
+    const key=(e,car=actor,own=false)=>R.motionViewKey(e,q,x,y,a,m,L,W,m.height,color,own,car);
+    const k=key(env);
+    if(!k||!cache.has(k))updates++;
+    if(k){if(!cache.has(k)&&cache.size>=96)cache.delete(cache.values().next().value);cache.add(k);}
+    if(q.complete&&(q.x<0||q.x+q.w>w)){
+     if(!edges++){
+      assert.ok(k);
+      assert.equal(key(env,actor,true),null);
+      assert.equal(key(env,{...actor,crashed:true}),null);
+      assert.equal(key(env,{...actor,damage:{severity:.6}}),null);
+      assert.notEqual(key({...env,indicators:[1,0]}),k);
+      assert.notEqual(key({...env,mirror:true,mirrorSide:1}),k);
+     }
+    }
+   }
+  }
+  assert.ok(visible>800&&edges>0&&updates<visible*.2,JSON.stringify({w,visible,edges,updates}));
+  console.log('PASS parked model reuse and invalidation',w,visible,edges,updates);
+ }
+}
