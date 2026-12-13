@@ -203,8 +203,14 @@ function projection(env,x,y,a,L,W,H,actor){
  }
  const ps=clipped.map(p).filter(q=>q&&q.every(Number.isFinite));if(!ps.length)return null;
  const minX=Math.min(...ps.map(q=>q[0])),maxX=Math.max(...ps.map(q=>q[0])),minY=Math.min(...ps.map(q=>q[1])),maxY=Math.max(...ps.map(q=>q[1]));
- const x0=Math.max(0,Math.floor(minX)-3),y0=Math.max(0,Math.floor(minY)-3),x1=Math.min(viewWidth,Math.ceil(maxX)+3),y1=Math.min(viewHeight,Math.ceil(maxY)+3),w=x1-x0,h=y1-y0;
+ let x0=Math.max(0,Math.floor(minX)-3),y0=Math.max(0,Math.floor(minY)-3),x1=Math.min(viewWidth,Math.ceil(maxX)+3),y1=Math.min(viewHeight,Math.ceil(maxY)+3),w=x1-x0,h=y1-y0;
  if(w<2||h<2)return null;
+ // Keep the whole projected vehicle when a small parked car crosses the
+ // screen edge. Only the destination canvas should crop a reusable view.
+ const span=Math.max(maxX-minX,maxY-minY)+6;
+ const complete=!!env.pressure&&actor?.site!==undefined&&!ortho&&Math.min(...ds)>plane&&
+  span<=768&&span*(env.dpr||1)<=204;
+ if(complete){x0=minX-3;y0=minY-3;w=maxX-minX+6;h=maxY-minY+6;}
  const yaw=env.yaw||0,tilt=env.camera.tilt??.35,od=q=>q[0]*Math.cos(yaw-a)+q[1]*Math.sin(yaw-a)-q[2]*tilt;
  const min=ortho?Math.min(...corners.map(od))-.2:near,max=ortho?Math.max(...corners.map(od))+.2:Math.max(near+.1,Math.max(...ds)*1.25);
  const clip=q=>{const xy=p(q),d=depth(q);if(!xy||!xy.every(Number.isFinite)||!Number.isFinite(d)||!ortho&&d<near)throw Error("Camera sample outside frustum");
@@ -216,7 +222,7 @@ function projection(env,x,y,a,L,W,H,actor){
  let o,axes;try{o=clip(anchor);axes=[0,1,2].map(i=>{const q=anchor.slice();q[i]+=step;return clip(q);});}catch{return null;}
  const m=new Float32Array(16);for(let row=0;row<4;row++){let offset=o[row];for(let col=0;col<3;col++){const v=(axes[col][row]-o[row])/step;m[col*4+row]=v;offset-=v*anchor[col];}m[12+row]=offset;}
  if(!m.every(Number.isFinite))return null;
- return {matrix:m,x:x0,y:y0,w,h};
+ return {matrix:m,x:x0,y:y0,w,h,complete};
 }
 
 // Software depth-buffer renderer: EXACT same authored triangles, independent of
@@ -243,10 +249,57 @@ function softwareSpriteKey(env,q,m,L,W,H,color,player,actor){
  const d=q.matrix[15];if(!Number.isFinite(d)||d<=0)return null;
  return JSON.stringify([m.id,actor?.id??"",color,L,W,H,Math.round(q.w/4),Math.round(q.h/4),Array.from(q.matrix,v=>Math.round(v/d*45)),Math.round((env.ambient??1)*20),env.sunlight?.level<.65,env.weather?.rain>.05,!!actor?.braking,env.indicators||[0,0],parked,!!env.mirror]);
 }
+// Screen rounding makes a projected matrix change on every pixel boundary.
+// For small vehicles, identify the angle and elevation from the camera in
+// vehicle space instead. The original screen rectangle is still updated on
+// every frame. A steering, light, colour or occupancy change invalidates it.
+// Compare all eight projected corners against the last rendered view in
+// backing pixels. The screen rectangle and depth order are updated every
+// frame. Movement across a pixel or a quantisation boundary is not a new
+// view. Never reuse an image clipped by the near plane.
+const parkedViews=new Map();
+let parkedSerial=0;
+function sameParkedView(prev,q,L,W,H,ratio,tolerance){
+ if(prev.w<q.w*.68||prev.h<q.h*.68||prev.w>q.w*1.5||prev.h>q.h*1.5)return false;
+ const A=prev.matrix,B=q.matrix,sx=q.w*ratio*.5,sy=q.h*ratio*.5;
+ for(let i=0;i<8;i++){
+  const x=(i&1?.5:-.5)*L,y=(i&2?.5:-.5)*W,z=i&4?H:0;
+  const a=A[3]*x+A[7]*y+A[11]*z+A[15],b=B[3]*x+B[7]*y+B[11]*z+B[15];
+  if(!(a>0&&b>0))return false;
+  const dx=(A[0]*x+A[4]*y+A[8]*z+A[12])/a-(B[0]*x+B[4]*y+B[8]*z+B[12])/b;
+  const dy=(A[1]*x+A[5]*y+A[9]*z+A[13])/a-(B[1]*x+B[5]*y+B[9]*z+B[13])/b;
+  if(Math.abs(dx*sx)>tolerance||Math.abs(dy*sy)>tolerance)return false;
+ }
+ return true;
+}
+function parkedViewKey(env,q,m,L,W,H,color,actor){
+ const id=JSON.stringify([actor.id,m.id,color,L,W,H,env.mirrorSide||0,!!env.mirror,env.quality,
+  Math.round((env.ambient??1)*32),env.sunlight?.level<.65,env.weather?.rain>.05,
+  !!actor.braking,env.indicators,actor.steering||0]);
+ const old=parkedViews.get(id),ratio=env.dpr||1;
+ if(old&&sameParkedView(old.q,q,L,W,H,ratio,env.pressure===2?2.6:1.4))return old.key;
+ const key="park-"+(++parkedSerial);
+ if(parkedViews.size>=128)parkedViews.delete(parkedViews.keys().next().value);
+ parkedViews.set(id,{key,q});return key;
+}
+function motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor){
+ if(!env.pressure||!actor||player||env.preview||actor.crashed||actor.loaded||actor.damage||
+    actor.onRecoveryBed||actor.recoveryBody||actor.towZ||actor.towPitch||actor.fallRoll)return null;
+ if(q.complete&&actor.id!=null&&!actor.v)return parkedViewKey(env,q,m,L,W,H,color,actor);
+ const parked=actor.site!==undefined,extent=Math.max(q.w,q.h),c=env.camera,eye=c?.eye;
+ if(extent>(parked?150:70)||!eye||!Number.isFinite(eye.z)||q.x<4||q.y<4||q.x+q.w>c.width-4||q.y+q.h>c.height-4)return null;
+ const dx=eye.x-x,dy=eye.y-y,yaw=env.yaw-a,view=Math.atan2(dy,dx)-a;
+ if(![dx,dy,yaw,view,c.tilt].every(Number.isFinite))return null;
+ const steps=extent>85?48:extent>45?24:12,bin=t=>Math.round(Math.atan2(Math.sin(t),Math.cos(t))*steps);
+ return JSON.stringify(["drive",m.id,actor.id,color,L,W,H,parked,!!env.mirror,env.quality,extent>45,extent>95,extent>115,extent>125,
+   bin(yaw),bin(view),bin(Math.atan2(eye.z,Math.hypot(dx,dy))),Math.round(c.tilt*100),
+   Math.round(q.w/12),Math.round(q.h/12),Math.round((env.ambient??1)*32),env.sunlight?.level<.65,
+   env.weather?.rain>.05,!!actor.braking,env.indicators||[0,0],Math.round((actor.steering||0)*12)]);
+}
 function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
  try{
   const extent=Math.max(q.w,q.h),detail=env.preview&&extent>=120?"high":!env.mirror&&(player||extent>125)?"low":"traffic",key=m.id+":"+detail;
-  const spriteKey=softwareSpriteKey(env,q,m,L,W,H,color,player,actor),cached=spriteKey&&softwareSprites.get(spriteKey);
+  const spriteKey=motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor)||softwareSpriteKey(env,q,m,L,W,H,color,player,actor),cached=spriteKey&&softwareSprites.get(spriteKey);
   if(cached){softwareSprites.delete(spriteKey);softwareSprites.set(spriteKey,cached);env.ctx.drawImage(cached,0,0,cached.width,cached.height,q.x,q.y,q.w,q.h);const site=env.mirror?"mirror":"main";status.draws[site]++;status.softwareDraws[site]++;return true;}
   if(!cpuModels.has(key))cpuModels.set(key,Mesh.models[m.id].build(detail));
   const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1.35,(env.mirror?96:env.preview||player?320:extent>120?224:144)/Math.max(q.w,q.h));
@@ -360,20 +413,25 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
  const q=projection(env,x,y,a,L,W,boundH,actor);if(!q)return true; // known body outside the frustum, not a generic car
  if(!setup()||actor?.damage?.severity>.35||(player&&env.g?.damage?.severity>.35))return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);
  try{
-  const viewKey=distantViewKey(env,q,m,L,W,H,color,player,actor);
+  const viewKey=motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor)||distantViewKey(env,q,m,L,W,H,color,player,actor);
   const retained=viewKey&&distantGpuViews.get(viewKey);
   if(retained){
    env.ctx.drawImage(retained,0,0,retained.width,retained.height,q.x,q.y,q.w,q.h);
    status.draws[env.mirror?"mirror":"main"]++;return true;
   }
-  const extent=Math.max(q.w,q.h),close=player||env.preview,cap=env.mirror?128:close?512:env.quality===0?224:320;
-  const resolution=Math.min(cap,Math.max(24,Math.ceil(extent*(close?1.75:1.15))));
+  // The compositor on some devices resolves the entire WebGL surface
+  // even for a tiny source rectangle. Change buffer size only on a change
+  // of rendering mode. Main view, player and mirrors share one size.
+  const surface=env.pressure&&!env.preview?224:512;
+  if(canvas.width!==surface){canvas.width=surface;canvas.height=surface;}
+  const extent=Math.max(q.w,q.h),close=player||env.preview,cap=Math.min(surface,env.mirror?128:close?512:env.quality===0?224:320);
+  const resolution=Math.min(cap,Math.max(24,Math.ceil(extent*(q.complete?Math.min(1,(env.dpr||1)*1.35):1)*(env.pressure&&!env.preview?(close?1.15:1):close?1.75:1.15))));
   const width=Math.max(8,Math.round(resolution*q.w/Math.max(q.w,q.h))),height=Math.max(8,Math.round(resolution*q.h/Math.max(q.w,q.h)));
   // Render into the upper-left region of a fixed-size surface. Resizing a
   // WebGL drawing buffer for every actor forces expensive reallocations.
   const bottom=canvas.height-height;
   gl.viewport(0,bottom,width,height);gl.scissor(0,bottom,width,height);gl.depthMask(true);gl.disable(gl.BLEND);gl.colorMask(true,true,true,true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
-  const {model,parts}=get(m.id,!env.mirror&&(env.preview||(env.quality>0&&(close||extent>150)))?"high":!env.mirror&&(close||extent>95)?"low":"traffic"),S=model.spec;
+  const {model,parts}=get(m.id,q.complete&&extent*(env.dpr||1)<112?"traffic":!env.mirror&&(env.preview||(env.quality>0&&(close||extent>150)))?"high":!env.mirror&&(close||extent>95)?"low":"traffic"),S=model.spec;
   const id=actor?.id??(player?"player":m.id),person=occupantHash(id);
   gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],vehiclePalette(color,person));gl.uniform1fv(uniform["uGloss[0]"],vehicleGloss());
   const eye=env.camera.eye||{},vx=(eye.x??(x-12*Math.cos(env.yaw||0)))-x,vy=(eye.y??(y-12*Math.sin(env.yaw||0)))-y,ca=Math.cos(a),sa=Math.sin(a);

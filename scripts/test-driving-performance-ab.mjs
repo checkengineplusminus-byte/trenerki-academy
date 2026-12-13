@@ -93,3 +93,5 @@ try{
  }
  assert.equal(regressions,0,'repeatable gameplay performance regression versus historical revision');
 }finally{await browser.close();}
+
+await import('./test-driving-motion.mjs');

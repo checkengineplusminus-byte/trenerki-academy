@@ -330,7 +330,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div id="left-hud"><button id="driving-minimap" type="button" aria-label="Minimapa na żywo. Otwórz mapę w swojej aktualnej pozycji" title="Otwórz mapę w swojej aktualnej pozycji" hidden><span id="minimap-caption">MAPA · ⤢</span><canvas id="minimap-canvas" aria-hidden="true" width="148" height="100"></canvas><span id="minimap-road">Twoja pozycja</span><span class="small" id="distance">0,00 km</span></button><div id="hud-feedback"><div class="notice"><span id="street"></span><span id="rescue-alert" role="status" hidden></span><span id="police-request" role="status" hidden></span><span id="alert" role="status" hidden></span><span id="coach">Naciśnij gaz, aby ruszyć.</span><span id="last-fault" role="status" aria-live="polite" aria-atomic="true" hidden><small id="fault-cost"></small><strong id="fault-title"></strong><span id="fault-hint"></span></span><span id="station"></span><span id="status">Naciśnij gaz, aby ruszyć.</span></div><aside id="adr-notice" role="status" aria-live="polite" hidden><strong id="adr-title"></strong><span id="adr-description"></span><span id="adr-advice"></span></aside><div id="quiz-feedback" hidden><div id="road-quiz-result" role="status" tabindex="0" aria-label="Wynik pytania i pełne wyjaśnienie" hidden></div><button id="road-quiz-more" type="button" aria-controls="road-quiz-result" aria-expanded="false">Więcej</button></div></div></div></aside>
 <section id="overview" class="overview" aria-label="Mapa świata" hidden><div class="overview-bar"><strong>Mapa regionu</strong><button id="map-minus" aria-label="Oddal mapę">−</button><button id="map-plus" aria-label="Przybliż mapę">+</button><button id="map-local" aria-label="Przybliż moją pozycję">Moja pozycja</button><button id="map-close" aria-label="Wróć do jazdy">← WRÓĆ DO JAZDY</button></div><div class="overview-canvas"><canvas id="overview-canvas" tabindex="0" aria-label="Mapa autorskiego świata — przeciągnij palcem lub myszą; strzałki przesuwają mapę"></canvas></div><div class="overview-info"><div id="overview-position" class="overview-status"></div><div class="overview-legend"><span><i style="--road:#c76d4d"></i>Autostrada</span><span><i style="--road:#428a78"></i>Ekspresowa</span><span><i style="--road:#d9a258"></i>Krajowa</span><span><i style="--road:#c3af78"></i>Wojewódzka</span><span><i style="--road:#b46232"></i>Transport kontenerów</span><span><i style="--road:#dfaa23"></i>Autobus szkolny</span></div><div id="map-dispatch" class="overview-status" aria-label="Transport w regionie"></div><div id="gps-feedback">Wybierz cel na mapie.</div><select id="map-place" aria-label="Wybierz miejsce w mieście"><option value="">Miejsca w okolicy…</option></select><div class="gps-actions"><button id="map-fuel" title="Wybierz pobliską dostępną stację paliw">⛽ CPN</button><button id="map-practice" aria-label="Wyznacz trasę na plac manewrowy">Plac manewrowy</button><button id="map-cancel" disabled>Anuluj cel</button><button id="map-go" disabled>JEDŹ →</button></div></div></section>
 <div id="police" class="tow" role="dialog" aria-modal="true" aria-labelledby="police-title" hidden><div><h2 id="police-title">Kontrola drogowa</h2><p id="police-details"></p><button id="police-release" disabled>Kontynuuj jazdę</button></div></div><div id="accident" class="tow" role="dialog" aria-modal="true" aria-labelledby="aid-title" hidden><div><h2 id="aid-title">Wypadek · pierwsza pomoc</h2><div id="aid-body"><p id="aid-status" role="status" aria-live="polite"></p><p id="aid-question" hidden></p><button id="aid-0" hidden></button><button id="aid-1" hidden></button><button id="aid-2" hidden></button><p id="aid-feedback" role="status" hidden></p></div><div id="aid-footer"><button id="aid-next" hidden>Następne pytanie</button><small>Symulacja szkoleniowa · w rzeczywistym zdarzeniu stosuj instrukcje 112.</small></div></div></div>
-<section id="fuel-panel" role="dialog" aria-modal="true" aria-labelledby="fuel-title" hidden><div><h2 id="fuel-title">CPN · tankowanie</h2><p id="fuel-summary"></p><div id="fuel-options"><button id="fuel-free">Zatankuj za darmo · odpowiedz 3/3</button><button id="fuel-paid">Zatankuj do pełna · 10 pkt</button></div><div id="fuel-questions" hidden><p id="fuel-question"></p><button id="fuel-answer-0"></button><button id="fuel-answer-1"></button><button id="fuel-answer-2"></button><button id="fuel-skip">Nie wiem / pomiń</button></div><p id="fuel-feedback" role="status" hidden></p><button id="fuel-next" hidden>Następne pytanie</button><button id="fuel-close">Wróć do jazdy</button></div></section><section id="road-quiz" aria-label="Pytanie treningowe" hidden><div id="road-quiz-title"></div><figure id="preparation-scene" hidden><img id="preparation-image" alt=""/><figcaption id="preparation-caption"></figcaption></figure><p id="road-quiz-question"></p><details id="preparation-tutorial" hidden><summary>Wyjaśnienie zasady</summary><div id="preparation-explanation"></div><ol id="preparation-steps"></ol><button id="theory-current" type="button">Otwórz pełną lekcję teorii</button></details><p id="practice-quiz-feedback" role="status" hidden></p><button id="road-quiz-0"></button><button id="road-quiz-1"></button><button id="road-quiz-2"></button></section><section id="settings-panel" class="mission-panel" hidden aria-label="Opcje gry"><div class="mission-header"><strong>Opcje gry</strong><button id="settings-close" aria-label="Zamknij opcje">×</button></div><button id="theory-toggle">Teoria prawa jazdy · program i testy</button><label for="vehicle">Pojazd w wybranej kategorii</label><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><p id="vehicle-info"></p><button id="account-settings" hidden>Konto i zapis</button><button id="share" data-label="Udostępnij · +200 pkt" aria-label="Udostępnij · +200 pkt"></button><button id="sound" aria-pressed="true" title="Sygnał prędkości, syreny i głos instruktora">Dźwięki gry: włączone</button><button id="coach-voice" aria-pressed="true">Lektor w misjach: włączony</button><button id="turn-help" aria-pressed="true" title="Przy jednym zjeździe naciśnij skręt raz. Przy rozwidleniu wybierasz drogę ręcznie. Ponowne lub przeciwne naciśnięcie oddaje sterowanie.">Pomoc przy skręcie: włączona</button><section aria-label="Ostatnie błędy"><h3>Ostatnie błędy</h3><p id="history-empty">Brak błędów w tym przejeździe.</p><ol id="fault-history"></ol></section><section aria-label="Minięte cysterny ADR"><h3>Minięte cysterny ADR</h3><ol id="adr-history"></ol></section><footer aria-label="Pomoc"><a href="/pomoc" style="color:inherit;text-decoration:underline" target="_blank" rel="noopener">Pomoc</a></footer><small id="release-version">Wersja: lokalna</small></section><section id="mission-panel" class="mission-panel" hidden aria-label="Misje szkoleniowe"><div class="mission-header"><strong>Misje · Driving Academy</strong><button id="mission-close">×</button></div><select id="mission-select" aria-label="Wybierz misję"></select><p id="mission-task"></p><button id="mission-start" class="start">Rozpocznij misję</button><p id="mission-progress"></p><div id="mission-quiz" hidden><p id="mission-question"></p><button id="mission-a"></button><button id="mission-b"></button><button id="mission-c"></button></div><p id="mission-feedback"></p></section><section id="theory-panel" hidden aria-label="Teoria prawa jazdy"><div class="mission-header"><strong>Teoria prawa jazdy</strong><button id="theory-close" aria-label="Zamknij teorię">Wróć do jazdy ×</button></div><iframe id="theory-frame" title="Program teorii prawa jazdy"></iframe></section><div id="end" class="tow" hidden><div><div id="endart"></div><h2 id="endtitle"></h2><p id="endtext"></p><button id="endnew" class="start">Rozpocznij od nowa</button></div></div>
+<section id="fuel-panel" role="dialog" aria-modal="true" aria-labelledby="fuel-title" hidden><div><h2 id="fuel-title">CPN · tankowanie</h2><p id="fuel-summary"></p><div id="fuel-options"><button id="fuel-free">Zatankuj za darmo · odpowiedz 3/3</button><button id="fuel-paid">Zatankuj do pełna · 10 pkt</button></div><div id="fuel-questions" hidden><p id="fuel-question"></p><button id="fuel-answer-0"></button><button id="fuel-answer-1"></button><button id="fuel-answer-2"></button><button id="fuel-skip">Nie wiem / pomiń</button></div><p id="fuel-feedback" role="status" hidden></p><button id="fuel-next" hidden>Następne pytanie</button><button id="fuel-close">Wróć do jazdy</button></div></section><section id="road-quiz" aria-label="Pytanie treningowe" hidden><div id="road-quiz-title"></div><figure id="preparation-scene" hidden><img id="preparation-image" alt=""/><figcaption id="preparation-caption"></figcaption></figure><p id="road-quiz-question"></p><details id="preparation-tutorial" hidden><summary>Wyjaśnienie zasady</summary><div id="preparation-explanation"></div><ol id="preparation-steps"></ol><button id="theory-current" type="button">Otwórz pełną lekcję teorii</button></details><p id="practice-quiz-feedback" role="status" hidden></p><button id="road-quiz-0"></button><button id="road-quiz-1"></button><button id="road-quiz-2"></button></section><section id="settings-panel" class="mission-panel" hidden aria-label="Opcje gry"><div class="mission-header"><strong>Opcje gry</strong><button id="settings-close" aria-label="Zamknij opcje">×</button></div><button id="drive-performance" aria-pressed="false" title="Ogranicza liczbę detali w oddali. Zapisuje wybór na tym urządzeniu.">Grafika · automatyczna</button><button id="theory-toggle">Teoria prawa jazdy · program i testy</button><label for="vehicle">Pojazd w wybranej kategorii</label><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><p id="vehicle-info"></p><button id="account-settings" hidden>Konto i zapis</button><button id="share" data-label="Udostępnij · +200 pkt" aria-label="Udostępnij · +200 pkt"></button><button id="sound" aria-pressed="true" title="Sygnał prędkości, syreny i głos instruktora">Dźwięki gry: włączone</button><button id="coach-voice" aria-pressed="true">Lektor w misjach: włączony</button><button id="turn-help" aria-pressed="true" title="Przy jednym zjeździe naciśnij skręt raz. Przy rozwidleniu wybierasz drogę ręcznie. Ponowne lub przeciwne naciśnięcie oddaje sterowanie.">Pomoc przy skręcie: włączona</button><section aria-label="Ostatnie błędy"><h3>Ostatnie błędy</h3><p id="history-empty">Brak błędów w tym przejeździe.</p><ol id="fault-history"></ol></section><section aria-label="Minięte cysterny ADR"><h3>Minięte cysterny ADR</h3><ol id="adr-history"></ol></section><footer aria-label="Pomoc"><a href="/pomoc" style="color:inherit;text-decoration:underline" target="_blank" rel="noopener">Pomoc</a></footer><small id="release-version">Wersja: lokalna</small></section><section id="mission-panel" class="mission-panel" hidden aria-label="Misje szkoleniowe"><div class="mission-header"><strong>Misje · Driving Academy</strong><button id="mission-close">×</button></div><select id="mission-select" aria-label="Wybierz misję"></select><p id="mission-task"></p><button id="mission-start" class="start">Rozpocznij misję</button><p id="mission-progress"></p><div id="mission-quiz" hidden><p id="mission-question"></p><button id="mission-a"></button><button id="mission-b"></button><button id="mission-c"></button></div><p id="mission-feedback"></p></section><section id="theory-panel" hidden aria-label="Teoria prawa jazdy"><div class="mission-header"><strong>Teoria prawa jazdy</strong><button id="theory-close" aria-label="Zamknij teorię">Wróć do jazdy ×</button></div><iframe id="theory-frame" title="Program teorii prawa jazdy"></iframe></section><div id="end" class="tow" hidden><div><div id="endart"></div><h2 id="endtitle"></h2><p id="endtext"></p><button id="endnew" class="start">Rozpocznij od nowa</button></div></div>
 </div>
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
@@ -339,7 +339,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261207-closed-cabins-v5"></script><script src="./driving-authored-renderer.js?v=20261213-viewcache"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261213-approaches"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script>
+<script src="./driving-authored-mesh.js?v=20261207-closed-cabins-v5"></script><script src="./driving-authored-renderer.js?v=20261213-motion2"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261213-simulation2"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script>
 <script>
 (function browser(){
  const E=worldEngine(),F=E.F,$=id=>document.getElementById(id),canvas=$("map"),displayCtx=canvas.getContext("2d"),frameCanvas=document.createElement("canvas"),ctx=frameCanvas.getContext("2d"),embedded=window.parent!==window,held=new Map();
@@ -432,6 +432,28 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 
  const mobileDisplay=matchMedia("(pointer:coarse)").matches;
  let beforeStep=null,renderBlend=1,hudAt=-Infinity,quality=0,slowFrames=0,fastFrames=0,frameMs=16.7,workMs=0,fpsAt=-Infinity;
+ // Keep input and physics at their original cadence. Under sustained frame
+ // pressure reduce only the work of the camera, never the traffic simulation.
+ const motionPref="trenerki-driving-smooth-v1";
+ let lockedMotion=preference(motionPref,false),pressure=lockedMotion?2:0,overBudget=0,headroom=0;
+ const motionControl=$("drive-performance");
+ function showMotion(){
+  motionControl.setAttribute("aria-pressed",String(lockedMotion));
+  motionControl.textContent=lockedMotion?"Grafika · maksymalna płynność":"Grafika · automatyczna";
+ }
+ motionControl.onclick=()=>{
+  lockedMotion=!lockedMotion;rememberPreference(motionPref,lockedMotion);showMotion();
+  pressure=lockedMotion?2:0;quality=overBudget=headroom=fastFrames=slowFrames=0;resize();
+ };
+ showMotion();
+ function adaptDrive(frame,work){
+  if(lockedMotion||quality>0)return;
+  const slow=pressure===0?(frame>23||work>15):(frame>34||work>25);
+  overBudget=slow?overBudget+1:Math.max(0,overBudget-2);
+  headroom=pressure&&frame<19&&work<10?headroom+1:0;
+  if(pressure<2&&overBudget>=(pressure?8:4)){pressure++;overBudget=headroom=fastFrames=0;resize();}
+  else if(pressure&&headroom>=300){pressure--;headroom=overBudget=fastFrames=0;resize();}
+ }
  const furnitureCache=new Map();
  function visibleFurniture(camera,sight){
   const wanted=Math.min(450,sight+30);
@@ -1246,7 +1268,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const tipped=(v,z)=>roll?[v*cr-z*sr,Math.max(.018,v*sr+z*cr+Math.abs(sr)*Math.min(.25,W*.32))]:[v,z];
    const world=(u,v,z=0)=>{if(damage&&u>l*.55){const dent=(u-l*.55)/(l*.45)*damage.severity;u-=dent*.25;if(z>.4)z-=dent*.12;}const q=tipped(v,z),pitch=actor?.towPitch||0,X=u*Math.cos(pitch)-q[1]*Math.sin(pitch),Z=u*Math.sin(pitch)+q[1]*Math.cos(pitch);return [x+c*X-s*q[0],y+s*X+c*q[0],oblique?Z+(actor?.towZ||0):0];};
    const at=(...p)=>P(...world(...p));
-   const mesh=[],details=sc>(env.mirror?6:quality>0?3.5:5),lightState=E.vehicleLighting({model:m.id,type:["bike","heavybike","moped","scooter"].includes(m.style)?"motorcycle":m.style==="tractor"?"agricultural":"motorcar"},{...weather,level:sunlight.level},actor?.site!==undefined);
+   const mesh=[],details=sc>(env.mirror?18:quality>0?3.5:env.pressure?12:5),lightState=E.vehicleLighting({model:m.id,type:["bike","heavybike","moped","scooter"].includes(m.style)?"motorcycle":m.style==="tractor"?"agricultural":"motorcar"},{...weather,level:sunlight.level},actor?.site!==undefined);
    const depth=points=>points.reduce((sum,[u,v,z=0])=>{const q=tipped(v,z);return sum+((c*u-s*q[0])*Math.cos(yaw)+(s*u+c*q[0])*Math.sin(yaw))*(camera.depthCos??.82)-q[1]*(camera.depthSin??camera.tilt);},0)/points.length;
    const face=(points,colour,bias=0)=>mesh.push({points,colour,depth:depth(points)-bias});
    const stroke=(points,colour,size)=>mesh.push({points,colour,size,depth:depth(points)-.012});
@@ -1289,7 +1311,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    // In the canvas fallback, the same window aperture contains shaded human
    // head, shoulder and arm profiles. Never draw a figure over solid bodywork.
    function windowPeople(pt,side,lo=0,hi=1,front=true,bias=.065){
-    if(!occupied||!oblique||sc<3||hi-lo<.16||side===0&&!front)return; // No front-seat portraits painted on the rear glass.
+    if(!occupied||!oblique||sc<9||hi-lo<.16||side===0&&!front)return; // No front-seat portraits painted on the rear glass.
     const eye=camera.eye||{x:x-Math.cos(yaw)*10,y:y-Math.sin(yaw)*10},du=(eye.x-x)*c+(eye.y-y)*s,dv=-(eye.x-x)*s+(eye.y-y)*c;
     if(side===0&&(front?du<0:du>0)||side!==0&&side*dv<0)return;
     const id=String(actor?.id??(player?"player":"traffic")),n=citizenHash(id),driver=citizenProfile({id,role:"adult"}),passenger=citizenProfile({id:id+"-passenger",role:"adult"}),span=hi-lo;
@@ -1351,7 +1373,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    // Never draw a rubber-tyred bus when a rail asset has failed to load.
    if(m.style==="tram"||actor?.kind==="tram")return;
    const slab=(outline,base,top,colour,sideColour)=>{if(oblique)for(let i=0;i<outline.length;i++){const j=(i+1)%outline.length,a=outline[i],b=outline[j],dx=b[0]-a[0],dy=b[1]-a[1],normal=(dy*c+dx*s)*-.45+(dy*s-dx*c)*-.7;face([[...a,base],[...b,base],[...b,top],[...a,top]],shade(sideColour,normal>0?1.09:.88));}face(outline.map(q=>[...q,top]),colour);};
-   const wheelMesh=(u,v,r,tireHalf=.10)=>{const n=quality>0&&details?28:details?20:12;for(const side of [-1,1]){const rim=v+side*tireHalf,ring=Array.from({length:n},(_,i)=>{const t=i*Math.PI*2/n;return [u+r*Math.cos(t),rim,r+r*Math.sin(t)];});face(ring,"#202629");face(ring.map(([x,y,z])=>[u+(x-u)*.58,y+side*.003,r+(z-r)*.58]),"#a4aeb0");if(details){const spokes=m.price?7:5;for(let k=0;k<spokes;k++){const t=k*Math.PI*2/spokes;stroke([[u,rim+side*.006,r],[u+r*.49*Math.cos(t),rim+side*.006,r+r*.49*Math.sin(t)]],"#56636a",.035);}face(ring.map(([x,y,z])=>[u+(x-u)*.16,y+side*.009,r+(z-r)*.16]),"#c7d0d1");}}for(let i=0;i<n;i++){const t=i*Math.PI*2/n,q=(i+1)*Math.PI*2/n;face([[u+r*Math.cos(t),v-tireHalf,r+r*Math.sin(t)],[u+r*Math.cos(t),v+tireHalf,r+r*Math.sin(t)],[u+r*Math.cos(q),v+tireHalf,r+r*Math.sin(q)],[u+r*Math.cos(q),v-tireHalf,r+r*Math.sin(q)]],i%2?"#252c30":"#1b2226");}};
+   const wheelMesh=(u,v,r,tireHalf=.10)=>{const n=quality>0&&details?28:details?20:sc*r<3?6:12;for(const side of [-1,1]){const rim=v+side*tireHalf,ring=Array.from({length:n},(_,i)=>{const t=i*Math.PI*2/n;return [u+r*Math.cos(t),rim,r+r*Math.sin(t)];});face(ring,"#202629");face(ring.map(([x,y,z])=>[u+(x-u)*.58,y+side*.003,r+(z-r)*.58]),"#a4aeb0");if(details){const spokes=m.price?7:5;for(let k=0;k<spokes;k++){const t=k*Math.PI*2/spokes;stroke([[u,rim+side*.006,r],[u+r*.49*Math.cos(t),rim+side*.006,r+r*.49*Math.sin(t)]],"#56636a",.035);}face(ring.map(([x,y,z])=>[u+(x-u)*.16,y+side*.009,r+(z-r)*.16]),"#c7d0d1");}}for(let i=0;i<n;i++){const t=i*Math.PI*2/n,q=(i+1)*Math.PI*2/n;face([[u+r*Math.cos(t),v-tireHalf,r+r*Math.sin(t)],[u+r*Math.cos(t),v+tireHalf,r+r*Math.sin(t)],[u+r*Math.cos(q),v+tireHalf,r+r*Math.sin(q)],[u+r*Math.cos(q),v-tireHalf,r+r*Math.sin(q)]],i%2?"#252c30":"#1b2226");}};
    const rectangle=(u0,u1,half)=>[[u0,-half],[u1,-half],[u1,half],[u0,half]];
    const cab=(base,roof,bz,tz)=>{
     for(let i=0;i<base.length;i++){
@@ -2217,7 +2239,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   button.textContent="Zoom "+button.dataset.level;
   button.setAttribute("aria-label","Zmień przybliżenie jazdy, poziom "+level+" z "+driveScales.length);button.title="Kamera perspektywiczna 3D zza pojazdu";
  }
- function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=E.renderPixelRatio(w,h,devicePixelRatio||1,quality);const W=Math.round(w*dpr),H=Math.round(h*dpr);if(frameCanvas.width!==W)frameCanvas.width=W;if(frameCanvas.height!==H)frameCanvas.height=H;/* Present completed frames at native backing size; CSS scales the canvas to the viewport. */}
+ function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=E.renderPixelRatio(w,h,devicePixelRatio||1,quality);if(pressure){
+   const budget=pressure===2?(mobileDisplay?123000:196000):(mobileDisplay?175000:278000);
+   dpr=Math.min(dpr,Math.sqrt(budget/(w*h)));
+  }
+  canvas.dataset.motion=String(pressure);
+  const W=Math.max(1,Math.round(w*dpr)),H=Math.max(1,Math.round(h*dpr));if(frameCanvas.width!==W)frameCanvas.width=W;if(frameCanvas.height!==H)frameCanvas.height=H;/* Present completed frames at native backing size; CSS scales the canvas to the viewport. */}
  if(typeof ResizeObserver==="function")new ResizeObserver(resize).observe(canvas);else window.addEventListener("resize",resize);resize();
  $("repair").onclick=()=>{if(E.repairWheels(g)){hud();save();}};
 
@@ -2479,7 +2506,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const emit=(q,color,k=1)=>{const points=new Array(q.length);let total=0;
    for(let i=0;i<q.length;i++){let entry=vertexCache.get(q[i]);if(!entry){const v=world(q[i]);if(!Number.isFinite(v[0])||!Number.isFinite(v[1])||!Number.isFinite(v[2]))return;const d=depth(v[0],v[1],v[2]);entry={v,d:Number.isFinite(d)?d:0};vertexCache.set(q[i],entry);}points[i]=entry.v;total+=entry.d;}
    faces.push({points,color:shade(color,ambient*k),d:total/points.length});};
-  const facets=scale>=24?16:scale>=10?12:scale>=4?8:6,add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
+  const facets=scale*H<22?4:typeof pressure==="number"&&pressure&&scale*H<80?6:scale>=24?16:scale>=10?12:scale>=4?8:6,add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
   function tube(a,b,r1,r2,color,flat=1){
    const delta=[b[0]-a[0],b[1]-a[1],b[2]-a[2]];if(Math.hypot(...delta)<.001)return;
    const d=norm(delta),u=norm(cross(d,Math.abs(d[1])>.85?[1,0,0]:[0,1,0])),v=cross(d,u);
@@ -2648,7 +2675,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // At < 38 projected pixels use a closed articulated mesh with the same
   // gait phase, shoe contacts, proportions and palette as the near actor.
   // Retain full geometry for all gestures, equipment, injuries and riders.
-  if(scale*H<38&&!seated&&!p.falling&&!p.work&&!p.directing&&!p.gesture&&!p.gestureBlend&&!p.playing&&!p.helmet&&!p.reflective&&!p.backpack&&m.role!=="mother"&&m.role!=="drunk"){
+  if(scale*H<(typeof pressure==="number"&&pressure?68:38)&&!seated&&!p.falling&&!p.work&&!p.directing&&!p.gesture&&!p.gestureBlend&&!p.playing&&!p.helmet&&!p.reflective&&!p.backpack&&m.role!=="mother"&&m.role!=="drunk"){
    const ring=(x,y,z,rx,ry)=>[[x-rx,y-ry,z],[x+rx,y-ry,z],[x+rx,y+ry,z],[x-rx,y+ry,z]];
    const shell=(a,b,col)=>{
     for(let i=0;i<4;i++){const j=(i+1)%4;emit([a[i],a[j],b[j],b[i]],col,i===2?.78:i===1?1:.9);}
@@ -2864,14 +2891,17 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  function paintCitizen3D(ctx,p,t,camera,shade,ambient,fallback,bodies=null,occluderCache=null){
   const depth=camera.viewDepth||camera.depth,scale=camera.scaleAt(p.x,p.y),raw=[];
   if(!Number.isFinite(scale)||scale<=0||typeof depth!=="function")return;
-  citizenMesh(p,t,scale,depth,(points,color)=>raw.push({points,color}),shade,ambient,fallback);
+  // Detail follows the real pixel footprint, even on large displays
+  // with an adaptive backing store. Keep all poses and occluders live.
+  const rasterScale=typeof pressure==="number"&&pressure&&camera.width?Math.min(1,ctx.canvas.width/camera.width):1;
+  citizenMesh(p,t,scale*rasterScale,depth,(points,color)=>raw.push({points,color}),shade,ambient,fallback);
   const projectedOccluders=bodies&&occluderCache?[]:null;
   const occluders=bodies?citizenOccluderFaces(p,bodies,camera,occluderCache,projectedOccluders):[];
-  paintDepthFaces(ctx,raw,camera,scale<9?112:320,occluders,projectedOccluders);
+  paintDepthFaces(ctx,raw,camera,scale*rasterScale<9?112:320,occluders,projectedOccluders,rasterScale);
  }
  // Project and depth-test the complete combined geometry, not separate
  // transparent images of the truck and the wreck.
- function paintDepthFaces(ctx,raw,camera,limit=512,occluders=[],projectedOccluders=null){
+ function paintDepthFaces(ctx,raw,camera,limit=512,occluders=[],projectedOccluders=null,rasterScale=1){
   const faces=citizenProjectedFaces(raw,camera);if(!faces.length)return;
   const width=camera.width||ctx.canvas.width,height=camera.height||ctx.canvas.height;
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
@@ -2881,7 +2911,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    try{
     if(!citizenSurface){citizenSurface=document.createElement("canvas");citizenSurface.width=768;citizenSurface.height=768;citizenBrush=citizenSurface.getContext("2d",{alpha:true});}
     if(typeof citizenBrush?.createImageData==="function"){
-     const ratio=Math.min(1.5,limit/Math.max(w,h)),rw=Math.min(limit,Math.max(2,Math.ceil(w*ratio))),rh=Math.min(limit,Math.max(2,Math.ceil(h*ratio))),key=rw+":"+rh;
+     const ratio=Math.min(1.5*rasterScale,limit/Math.max(w,h)),rw=Math.min(limit,Math.max(2,Math.ceil(w*ratio))),rh=Math.min(limit,Math.max(2,Math.ceil(h*ratio))),key=rw+":"+rh;
      let b=citizenRasterPool.get(key);if(!b){if(citizenRasterPool.size>=12)citizenRasterPool.delete(citizenRasterPool.keys().next().value);b={image:citizenBrush.createImageData(rw,rh),depth:new Float32Array(rw*rh)};citizenRasterPool.set(key,b);}
      citizenRaster(occluders.length?[...(projectedOccluders??citizenProjectedFaces(occluders,camera)),...faces]:faces,{x,y,w,h},rw,rh,b.image.data,b.depth);citizenBrush.putImageData(b.image,0,0);ctx.drawImage(citizenSurface,0,0,rw,rh,x,y,w,h);return;
     }
@@ -2956,6 +2986,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // Small continuously sampled ground buffer, shared across frames of the
  // left mirror only. The actual roads, curbs and actors are drawn above it.
  let mirrorFrameAt=-Infinity,mirrorFrameKey="";
+ // Only the training car's own rigid rear quarter has a fixed optical
+ // position. Both mirrors still paint the live road and other actors.
+ const ownMirrorLayers=new Map(),trainingView={};
  const leftMirrorGround=document.createElement("canvas"),leftMirrorGroundCache=new Map();
  let leftMirrorGroundKey="";
  leftMirrorGround.width=40;leftMirrorGround.height=20;
@@ -3017,10 +3050,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const mirrorShadeCache=new Map();
   function shade(color,k){if(!/^#[0-9a-f]{6}$/i.test(color))return color;const key=color+":"+k;if(mirrorShadeCache.has(key))return mirrorShadeCache.get(key);const n=parseInt(color.slice(1),16),value="#"+[n>>16&255,n>>8&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*k))).toString(16).padStart(2,"0")).join("");mirrorShadeCache.set(key,value);return value;}
   for(const [id,side] of [["mirror-left",-1],["mirror-right",1]]){
-   const glass=$(id),box=glass.getBoundingClientRect(),ratio=Math.min(1.5,devicePixelRatio||1),width=Math.round(box.width*ratio),height=Math.round(box.height*ratio);
+   const glass=$(id),box=glass.getBoundingClientRect(),ratio=Math.min(pressure?1:1.5,devicePixelRatio||1),width=Math.round(box.width*ratio),height=Math.round(box.height*ratio);
    if(width<2||height<2)continue;
    if(glass.width!==width)glass.width=width;if(glass.height!==height)glass.height=height;
-   const c=glass.getContext("2d"),view=E.sideMirror(pose,side,selected.width,width,height),horizon=height*.31,occluderCache=new WeakMap();
+   let c=glass.getContext("2d");const view=E.sideMirror(pose,side,selected.width,width,height),horizon=height*.31,occluderCache=new WeakMap();
    c.fillStyle=sunlight.night?"#1c2b36":"#b3c8cf";c.fillRect(0,0,width,height);
    const land=E.landAt(view.origin.x,view.origin.y);c.fillStyle=shade(palettes[land]||palettes.town,ambient);c.fillRect(0,horizon,width,height-horizon);
    if(side<0){
@@ -3171,7 +3204,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const colour=own?(model?.color||colours[training?.type]):n.color||model?.color||colours[training?.type]||"#c6d6df";
     const profile=model||{style:generic,color:colour,modern:true};
     const H=training?.height||model?.height||n.height||(n.kind==="emergency"?E.rescueInfo(n).height:n.kind==="bus"||n.kind==="tram"?3.1:n.kind==="trailer"?1.65:n.kind==="tow"?2.5:n.kind==="farm"?n.combine?3.5:2.9:1.5);
-    const env={ctx:c,camera:{scaleAt:view.scaleAt,tilt:0,depthCos:1,depthSin:0,eye:view.origin,viewDepth:(x,y)=>view.depth(x,y),near:.35,width:c.canvas.width,height:c.canvas.height},P:view.project,ambient,shade,polygon:()=>{},clipPolygon:polygon,oblique:true,yaw:view.heading,quality:0,weather,sunlight,g,visualT:g.worldT,glow:()=>{},mirror:true,recoveryFaces:mirrorRecoveryFaces};
+    const env={ctx:c,camera:{scaleAt:view.scaleAt,tilt:0,depthCos:1,depthSin:0,eye:view.origin,viewDepth:(x,y)=>view.depth(x,y),near:.35,width:c.canvas.width,height:c.canvas.height},P:view.project,ambient,shade,polygon:()=>{},clipPolygon:polygon,oblique:true,yaw:view.heading,quality:0,weather,sunlight,g,visualT:g.worldT,glow:()=>{},mirror:true,mirrorSide:side,pressure,recoveryFaces:mirrorRecoveryFaces};
     const drawOne=(q,m,length,width,height,actor)=>{if([q.x,q.y,q.a,length,width,height].every(Number.isFinite))renderVehicleMesh(env,q.x,q.y,q.a,m,length,width,height,colour,false,actor);};
     if(training?.trailer&&!own){
      const geom=E.trailerGeometry(training),parts=E.combinationBodies(p,training,n.trailerState);
@@ -3195,7 +3228,21 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    objects.sort((a,b)=>b.depth-a.depth);for(const o of objects)o.paint();
    // The player's actual rear quarter can enter the inner edge of its mirror.
    // No artificial grey wedge or copied forward-camera rectangle.
-   vehicle({kind:"car",model:selected.model},pose,true);
+   const rearQuarter=()=>vehicle({kind:"car",model:selected.model},pose,true);
+   if(selected.type==="motorcar"&&!selected.model&&!selected.trailer&&!g.damage&&
+      !E.practiceElevation(pose.x,pose.y)&&!E.practiceGradient(pose.x,pose.y,pose.a)){
+    const stamp=[g.index,width,height,ambient,sunlight.level,weather.rain,weather.mist,g.signal,E.blink(g),E.hazardLights(g),g.braking].join("|");
+    let entry=ownMirrorLayers.get(side);
+    if(!entry||entry.stamp!==stamp){
+     const layer=entry?.layer||document.createElement("canvas");layer.width=width;layer.height=height;
+     const screen=c,brush=layer.getContext("2d");
+     if(brush){
+      try{c=brush;rearQuarter();}finally{c=screen;}
+      entry={stamp,layer};ownMirrorLayers.set(side,entry);
+     }else entry=null;
+    }
+    if(entry)c.drawImage(entry.layer,0,0);else rearQuarter();
+   }else rearQuarter();
    c.fillStyle="#f0f4ef";c.font="bold "+9*ratio+"px system-ui";c.textAlign=side<0?"left":"right";c.fillText(side<0?"LEWE":"PRAWE",side<0?4*ratio:width-4*ratio,11*ratio);
   }
  }
@@ -3315,6 +3362,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // An actual 3D chase projection at every viewport and zoom; only the separate overview is 2D.
   oblique=true;const camera=chaseCamera(pose.x,pose.y,yaw,Math.max(1,w),Math.max(1,h),zoom,E.vehicle(g.index),quality,mobileDisplay),P=camera.project;canvas.dataset.camera="3d";canvas.dataset.zoom=String(zoom);
   g.trafficRadius=Math.ceil(camera.radius+Math.hypot(camera.x-pose.x,camera.y-pose.y)+45);
+  if(pressure)camera.radius=Math.min(camera.radius,Math.max(pressure===2?84:110,Math.abs(g.v)*3.8));
   const objects=[],queueObject=(x,y,paint)=>objects.push({depth:-camera.viewDepth(x,y),paint}),add=(x,y,paint)=>{if(camera.viewDepth(x,y)<camera.near)return;queueObject(x,y,paint);};
   const actorView={x:camera.x,y:camera.y,worldT:visualT,accident:g.accident,medicalRemoved:g.medicalRemoved};
   function appendPolygon(points){if(points.length<3)return;for(let i=0;i<points.length;i++){const p=points[i];if(i)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1]);}ctx.closePath();}
@@ -3432,7 +3480,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(!oblique){box(x,y,ww,hh,roof);if(shape==="gable"||shape==="spire")line(cx,y,cx,y+hh,"#d5b9a1",.4);return;}
    const corners=[[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]];
    const wallIds=camera.boxWallOrder(x,y,ww,hh);
-   const detail=camera.scaleAt(cx,cy)>(quality===0?4.2:2.1)&&corners.every(p=>camera.viewDepth(...p,H)>camera.near+1)&&(quality>=1||Math.hypot(cx-camera.x,cy-camera.y)<sight*.42);
+   const detail=camera.scaleAt(cx,cy)>(pressure?8:quality===0?4.2:2.1)&&corners.every(p=>camera.viewDepth(...p,H)>camera.near+1)&&(quality>=1||Math.hypot(cx-camera.x,cy-camera.y)<sight*.42);
    const panels=new Map();
    const panel=(a,b,t1,t2,h1,h2,col)=>{const pt=(t,z)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,z],path=camera.groundPolygon([pt(t1,h1),pt(t2,h1),pt(t2,h2),pt(t1,h2)]);if(path.length<3)return;if(!panels.has(col))panels.set(col,[]);panels.get(col).push(path);};
    function paintPanels(){for(const [col,paths] of panels){ctx.beginPath();for(const path of paths)appendPolygon(path);ctx.fillStyle=col;ctx.fill();}panels.clear();}
@@ -3781,7 +3829,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    for(const n of roadNodes){const urban=n.edges.some(r=>r.urban);disc(n.x,n.y,Math.max(...n.edges.map(r=>r.width/2))+(urban?1.8:.7),urban?"#c5cbc2":"#b3b9a6");}
    for(const q of visibleRings)disc(q.x,q.y,E.roundaboutGeometry(q).outer+1.4,"#c5cbc2",48);
    for(const r of span){pathRoad(r,"#6f7775",r.width+.32);pathRoad(r,r.feature.raceWet?shade("#334e62",ambient):r.feature.pedestrian?"#c1b49e":r.tag.surface==="gravel"?shade("#a59879",1-wetShade*.18):r.tag.surface==="cobblestone"?shade("#86857b",1-wetShade*.20):asphalt,r.width);
-    if(r.tag.surface==="cobblestone"||r.tag.surface==="gravel"){const at=E.projection(r,camera.x,camera.y).u,lo=Math.max(8,at-sight),hi=Math.min(r.len-8,at+sight),spacing=r.tag.surface==="gravel"?7:2.6;for(let d=Math.ceil(lo/spacing)*spacing;d<hi;d+=spacing){const a=E.lane(r,1,d,-r.width*.45),b=E.lane(r,1,d,r.width*.45);if(visible((a.x+b.x)/2,(a.y+b.y)/2,8))line(a.x,a.y,b.x,b.y,r.tag.surface==="gravel"?"#b4a88a":"#686c67",r.tag.surface==="gravel"?.13:.08);}}
+    if(r.tag.surface==="cobblestone"||r.tag.surface==="gravel"){const at=E.projection(r,camera.x,camera.y).u,lo=Math.max(8,at-sight),hi=Math.min(r.len-8,at+sight),spacing=r.tag.surface==="gravel"?7:2.6;for(let d=Math.ceil(lo/spacing)*spacing;d<hi;d+=spacing){const a=E.lane(r,1,d,-r.width*.45),b=E.lane(r,1,d,r.width*.45);if((!pressure||camera.scaleAt(a.x,a.y)*dpr>10)&&visible((a.x+b.x)/2,(a.y+b.y)/2,8))line(a.x,a.y,b.x,b.y,r.tag.surface==="gravel"?"#b4a88a":"#686c67",r.tag.surface==="gravel"?.13:.08);}}
    }
    if(zoom>=driveScales.length-2&&quality>0)for(const r of span){
     const at=E.projection(r,pose.x,pose.y).u,lo=Math.max(3,at-65),hi=Math.min(r.len-3,at+85);
@@ -3805,7 +3853,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      if(f.sidewalk){
       strip(dir*(f.walkOffset-f.walkWidth/2),.20,"#f4f0e5",[],f.walkWidth+.2,dir*f.walkOffset);strip(dir*(f.walkOffset+f.walkWidth/2),.16,"#a09d94",[],f.walkWidth+.2,dir*f.walkOffset);
       // Transverse paver joints, clipped to the visible area.
-      for(const seg of clear(dir*f.walkOffset,f.walkWidth))for(let u=Math.ceil(Math.max(lo,seg.start)/2.5)*2.5;u<Math.min(hi,seg.end);u+=2.5){const a=E.lane(r,1,u,dir*(f.walkOffset-f.walkWidth/2+.13)),b=E.lane(r,1,u,dir*(f.walkOffset+f.walkWidth/2-.13));line(a.x,a.y,b.x,b.y,"#b9b5ac",.045);}
+      if(!pressure||camera.scaleAt(r.A.x+r.dx*local,r.A.y+r.dy*local)*dpr>11)for(const seg of clear(dir*f.walkOffset,f.walkWidth))for(let u=Math.ceil(Math.max(lo,seg.start)/2.5)*2.5;u<Math.min(hi,seg.end);u+=2.5){const a=E.lane(r,1,u,dir*(f.walkOffset-f.walkWidth/2+.13)),b=E.lane(r,1,u,dir*(f.walkOffset+f.walkWidth/2-.13));line(a.x,a.y,b.x,b.y,"#b9b5ac",.045);}
      }
     }
 
@@ -3816,8 +3864,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // A lost context, slow readback, a constrained device or an unsupported
   // browser uses the same geometry on Canvas in this very frame.
   let roadsPresented=false;
-  if(roadCooldown>0)roadCooldown--;
-  else if(globalThis.DrivingWorldGPU?.createRoadBatch){
+  if(roadCooldown>0){if(!running)roadCooldown--;}
+  else if(!lockedMotion&&globalThis.DrivingWorldGPU?.createRoadBatch){
    try{
     if(roadRenderer===undefined)roadRenderer=globalThis.DrivingWorldGPU.createRoadBatch(document.createElement("canvas"));
     if(roadRenderer?.begin(camera,yaw,frameCanvas.width,frameCanvas.height)){
@@ -3826,7 +3874,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      roadsPresented=roadRenderer.present(ctx,w,h);
      roadCost=roadCost*.8+Math.max(0,nowMs()-started)*.2;
      roadSlowFrames=roadCost>6?roadSlowFrames+1:0;
-     if(roadSlowFrames>=5){roadCooldown=300;roadCost=roadSlowFrames=0;}
+     if(roadSlowFrames>=5){roadCooldown=1800;roadCost=roadSlowFrames=0;}
     }
    }catch{activeRoadBatch=null;roadCooldown=300;if(roadRenderer===undefined)roadRenderer=null;}
   }
@@ -4418,7 +4466,35 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // windows, round/rectangular lights and two-wheeler construction.
   let recoveryFaces=null;
   function classicVehicle(x,y,a,m,L,W,H,col,player,actor){
-   return renderVehicleMesh({ctx,camera,P,ambient,shade,polygon,oblique,yaw,quality,weather,sunlight,g,visualT,glow,recoveryFaces},x,y,a,m,L,W,H,col,player,actor);
+   const env={ctx,camera,P,ambient,shade,polygon,oblique,yaw,quality,weather,sunlight,g,visualT,glow,recoveryFaces,pressure,dpr};
+   // The unbranded category B car has fixed body geometry. Reuse its real
+   // projected mesh only for an unchanged chase view, never during a turn,
+   // on a slope, or for models with moving wheels or articulated parts.
+   if(player&&!actor&&!recoveryFaces&&m.modern&&!m.id&&m.style==="sedan"&&
+      !g.damage&&!E.vehicle(g.index).trailer&&Math.abs(E.ang(yaw-a))<.00001&&
+      !E.practiceElevation(x,y)&&!E.practiceGradient(x,y,a)){
+    const key=[g.index,zoom,w,h,dpr,quality,L,W,H,col,ambient,sunlight.level,weather.rain,weather.mist,
+      !!g.braking,g.steering||0,...vehicleIndicatorState(env,true,null)].join("|");
+    if(trainingView.key!==key){
+     const q=globalThis.DrivingAuthoredRenderer?.projection?.(env,x,y,a,L,W,H,null);
+     if(q){
+      const layer=trainingView.layer||document.createElement("canvas");
+      const pixel=Math.max(1,Math.min(1.5,dpr)),ox=Math.floor(q.x)-10,oy=Math.floor(q.y)-16;
+      trainingView.key=null;layer.width=Math.ceil((q.w+20)*pixel);layer.height=Math.ceil((q.h+28)*pixel);
+      const brush=layer.getContext("2d");
+      if(brush){
+       brush.setTransform(pixel,0,0,pixel,-ox*pixel,-oy*pixel);
+       const fill=(points,color)=>{if(points.length<3)return;brush.beginPath();brush.moveTo(...points[0]);for(let i=1;i<points.length;i++)brush.lineTo(...points[i]);brush.closePath();brush.fillStyle=color;brush.fill();};
+       renderVehicleMesh({...env,ctx:brush,polygon:fill},x,y,a,m,L,W,H,col,true,null);
+       Object.assign(trainingView,{key,layer,ox,oy,pixel});
+      }
+     }
+    }
+    if(trainingView.key===key){
+     const {layer,ox,oy,pixel}=trainingView;ctx.drawImage(layer,ox,oy,layer.width/pixel,layer.height/pixel);return;
+    }
+   }
+   return renderVehicleMesh(env,x,y,a,m,L,W,H,col,player,actor);
   }
   function car(x,y,a,col,player=false,actor=null){
    if(actor?.kind==="tram"){const profile=E.classicProfile("konstal105na");if(profile)classicVehicle(x,y,a,profile,profile.length,profile.width,profile.height,actor.color||profile.color,false,actor);return;}
@@ -4853,8 +4929,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(!overviewOpen&&elapsed>0){
    frameMs=frameMs*.88+Math.min(250,elapsed*1000)*.12;
    if(frameMs>27||workMs>16){slowFrames++;fastFrames=0;}else if(frameMs<19&&workMs<9){fastFrames++;slowFrames=Math.max(0,slowFrames-1);}else{slowFrames=Math.max(0,slowFrames-1);fastFrames=0;}
+   adaptDrive(frameMs,workMs);
    if(quality>0&&slowFrames>=4){quality--;slowFrames=fastFrames=0;resize();}
-   else if(quality<(mobileDisplay?1:2)&&fastFrames>=360&&Math.abs(cameraState?.velocity||0)<.12&&!Array.from(held.values()).some(k=>k==='left'||k==='right')){quality++;fastFrames=slowFrames=0;resize();}
+   else if(!pressure&&!lockedMotion&&quality<(mobileDisplay?1:2)&&fastFrames>=360&&Math.abs(cameraState?.velocity||0)<.12&&!Array.from(held.values()).some(k=>k==='left'||k==='right')){quality++;fastFrames=slowFrames=0;resize();}
   }
   if(last&&running&&!fuelOpen&&!g.done&&g.roadQuiz?.kind!=="start"&&!g.practiceExam&&!E.accidentActive(g)&&!E.policeHold(g)){
    // Simulate at most eight fixed steps per frame. Never accumulate unplayable
