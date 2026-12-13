@@ -2,7 +2,7 @@
 
 Aktualizacja 13 grudnia 2026. Właściciel ustalił kolejność pracy nad każdym kursem — układ wzorowany na jego kursie Excel, opisy i ćwiczenia, fotografie, odbiór. Po każdym przebiegu zapisujemy wynik i konkretne następne zadanie. Automatyzacja ma kontynuować pracę co godzinę w strefie Europe/Oslo.
 
-Praca aktywna: bezpośrednie zlecenie Adriana z 13 grudnia 2026 około 08:40 Europe/Oslo kontynuuje lekcję 18 kursu lift. Zakres obejmuje fotografie, zadania i testy; zdjęcie 1 pozostaje zachowane. Rezerwacja do 13 grudnia 2026 około 10:00 Europe/Oslo; przed zapisem kolejny przebieg ma porównać stan.
+Praca aktywna: bezpośrednie zlecenie Adriana z 13 grudnia 2026 kontynuuje fotografie, zadania i testy lekcji 18–19 kursu lift. Zdjęcia 1 pozostają zachowane. Rezerwacja do 13 grudnia 2026 około 10:30 Europe/Oslo; kolejne uruchomienie ma sprawdzić stan i nie dublować tej partii.
 
 Bieżący kurs to `no-lift-teori`. Wzorem układu są `app/nauka.tsx` dla `excel-skroty` oraz `src/ExcelAcademyLibrary.tsx`.
 
