@@ -37,7 +37,7 @@ assert.deepEqual(materials.map(x => x.locale).sort(), ['en', 'nb', 'pl']);
 const ready = path.join(fixture, 'ready');
 fs.mkdirSync(ready, {recursive: true});
 const labels = {}, photos = preserved.map(p => ({n: p.photo_no, width: p.width_px, height: p.height_px, labels: p.labels, image: p.image_b64.replace(/\s/g, '')}));
-const sourceHashes = new Set();
+const sourceHashes = new Set(preserved.map(p => p.source_sha256));
 for (const x of accepted) {
   const review = reviews.find(r => r.n === x.n);
   assert(review && review.source_full_size_viewed === true && review.accepted === true, 'Full source review required for photo ' + x.n);
@@ -88,7 +88,7 @@ write('photos.json', photos); write('labels.json', labels); write('responses.jso
 for (const {lang, book} of books) write('book-' + lang + '.json', book);
 write('seed.json', {labels, old, books, responses});
 
-// The unchanged first image acts as an optimistic concurrency guard. Existing
+// All preserved images act as optimistic concurrency guards. Existing
 // conflicting rows prevent the entire batch; retries never overwrite a photo.
 const lockName = q(c.course_slug + ':' + lesson + ':photos');
 const guard = `p.course_slug=${slug} and p.lesson_no=${lesson} and (` + preserved.map(p => `(p.photo_no=${p.photo_no} and p.source_sha256=${q(p.source_sha256)} and encode(digest(p.image_webp,'sha256'),'hex')=${q(p.served_sha256)} and p.labels=${json(p.labels)} and p.width_px=${p.width_px} and p.height_px=${p.height_px} and p.motion_mp4 is null)`).join(' or ') + ')';
@@ -126,7 +126,7 @@ select (select count(*) from actual) photo_count,
 (select count(*) from (select course_slug,lesson_no from ta_norway_private.lesson_photos group by 1,2 having count(*)>=20) z) lessons_at_20,
 (select encode(digest(string_agg(course_slug||':'||lesson_no||':'||photo_no||':'||source_sha256||':'||encode(digest(image_webp,'sha256'),'hex'),'' order by course_slug,lesson_no,photo_no),'sha256'),'hex') from ta_norway_private.lesson_photos) global_digest;`);
 const metadataRows = [];
-for (const lang of ['pl', 'nb', 'en']) for (const p of photos) metadataRows.push(`(${q(lang)},${p.n},${json(p.labels[lang])},${p.width},${p.height},${q(p.labels._editorial?.served_sha256 || old.served_sha256)})`);
+for (const lang of ['pl', 'nb', 'en']) for (const p of photos) metadataRows.push(`(${q(lang)},${p.n},${json(p.labels[lang])},${p.width},${p.height},${q(p.labels._editorial?.served_sha256 || preserved.find(o => o.photo_no === p.n).served_sha256)})`);
 write('reader.sql', `begin;
 select set_config('request.jwt.claim.sub',(select user_id::text from public.ta_admins where role='owner' limit 1),true);
 set local role authenticated;
