@@ -205,11 +205,12 @@ function projection(env,x,y,a,L,W,H,actor){
  const minX=Math.min(...ps.map(q=>q[0])),maxX=Math.max(...ps.map(q=>q[0])),minY=Math.min(...ps.map(q=>q[1])),maxY=Math.max(...ps.map(q=>q[1]));
  let x0=Math.max(0,Math.floor(minX)-3),y0=Math.max(0,Math.floor(minY)-3),x1=Math.min(viewWidth,Math.ceil(maxX)+3),y1=Math.min(viewHeight,Math.ceil(maxY)+3),w=x1-x0,h=y1-y0;
  if(w<2||h<2)return null;
- // Keep the whole projected vehicle when a small parked car crosses the
- // screen edge. Only the destination canvas should crop a reusable view.
+ // Keep the full projection even as a vehicle crosses the screen edge.
+ // Reuse is only permitted if all eight corners clear the near plane.
  const span=Math.max(maxX-minX,maxY-minY)+6;
- const complete=!!env.pressure&&actor?.site!==undefined&&!ortho&&Math.min(...ds)>plane&&
-  span<=768&&span*(env.dpr||1)<=204;
+ const tracked=env.pressure===2&&actor?.id!=null&&!actor?.damage&&!actor?.crashed&&!actor?.recoveryBody;
+ const complete=!!env.pressure&&(actor?.site!==undefined||tracked)&&!ortho&&Math.min(...ds)>plane&&
+  span<=768&&span*(env.dpr||1)<=(tracked?240:204);
  if(complete){x0=minX-3;y0=minY-3;w=maxX-minX+6;h=maxY-minY+6;}
  const yaw=env.yaw||0,tilt=env.camera.tilt??.35,od=q=>q[0]*Math.cos(yaw-a)+q[1]*Math.sin(yaw-a)-q[2]*tilt;
  const min=ortho?Math.min(...corners.map(od))-.2:near,max=ortho?Math.max(...corners.map(od))+.2:Math.max(near+.1,Math.max(...ds)*1.25);
@@ -272,12 +273,13 @@ function sameParkedView(prev,q,L,W,H,ratio,tolerance){
  }
  return true;
 }
-function parkedViewKey(env,q,m,L,W,H,color,actor){
+function parkedViewKey(env,q,m,L,W,H,color,actor,moving=false){
  const id=JSON.stringify([actor.id,m.id,color,L,W,H,env.mirrorSide||0,!!env.mirror,env.quality,
   Math.round((env.ambient??1)*32),env.sunlight?.level<.65,env.weather?.rain>.05,
-  !!actor.braking,env.indicators,actor.steering||0]);
+  !!actor.braking,env.indicators,actor.steering||0,actor.site!==undefined,moving,
+  Math.max(q.w,q.h)*(env.dpr||1)>112]);
  const old=parkedViews.get(id),ratio=env.dpr||1;
- if(old&&sameParkedView(old.q,q,L,W,H,ratio,env.pressure===2?2.6:1.4))return old.key;
+ if(old&&sameParkedView(old.q,q,L,W,H,ratio,moving?1.25:env.pressure===2?2.6:1.4))return old.key;
  const key="park-"+(++parkedSerial);
  if(parkedViews.size>=128)parkedViews.delete(parkedViews.keys().next().value);
  parkedViews.set(id,{key,q});return key;
@@ -285,7 +287,9 @@ function parkedViewKey(env,q,m,L,W,H,color,actor){
 function motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor){
  if(!env.pressure||!actor||player||env.preview||actor.crashed||actor.loaded||actor.damage||
     actor.onRecoveryBed||actor.recoveryBody||actor.towZ||actor.towPitch||actor.fallRoll)return null;
- if(q.complete&&actor.id!=null&&!actor.v)return parkedViewKey(env,q,m,L,W,H,color,actor);
+ if(q.complete&&actor.id!=null&&(!actor.v||env.pressure===2)){
+  return parkedViewKey(env,q,m,L,W,H,color,actor,actor.site===undefined);
+ }
  const parked=actor.site!==undefined,extent=Math.max(q.w,q.h),c=env.camera,eye=c?.eye;
  if(extent>(parked?150:70)||!eye||!Number.isFinite(eye.z)||q.x<4||q.y<4||q.x+q.w>c.width-4||q.y+q.h>c.height-4)return null;
  const dx=eye.x-x,dy=eye.y-y,yaw=env.yaw-a,view=Math.atan2(dy,dx)-a;
@@ -296,13 +300,37 @@ function motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor){
    Math.round(q.w/12),Math.round(q.h/12),Math.round((env.ambient??1)*32),env.sunlight?.level<.65,
    env.weather?.rain>.05,!!actor.braking,env.indicators||[0,0],Math.round((actor.steering||0)*12)]);
 }
+// The authored meshes are triangle lists. Index identical position/normal
+// tuples once per part. Lighting stays separate across sharp edges and
+// transformations are recomputed for every new camera and wheel pose.
+const vertexTables=new WeakMap();
+function vertexTable(V){
+ let entry=vertexTables.get(V);
+ if(entry)return entry;
+ const count=V.length/7,index=new Uint32Array(count),bits=new Uint32Array(V.buffer,V.byteOffset,V.length);
+ let cap=16;while(cap<count*2)cap*=2;
+ const slots=new Uint32Array(cap);let used=0;
+ for(let i=0;i<count;i++){
+  const k=i*7;
+  let h=0;for(let j=0;j<6;j++)h=Math.imul(h^bits[k+j],16777619);
+  let s=(h^(h>>>16))&(cap-1);
+  while(slots[s]){
+   const other=slots[s]-1,t=other*7;
+   if(bits[k]===bits[t]&&bits[k+1]===bits[t+1]&&bits[k+2]===bits[t+2]&&bits[k+3]===bits[t+3]&&bits[k+4]===bits[t+4]&&bits[k+5]===bits[t+5]&&((V[k+6]===0)===(V[t+6]===0)))break;
+   s=(s+1)&(cap-1);
+  }
+  if(slots[s])index[i]=index[slots[s]-1];else{slots[s]=i+1;index[i]=used++;}
+ }
+ entry={index,used};vertexTables.set(V,entry);return entry;
+}
 function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
  try{
-  const extent=Math.max(q.w,q.h),detail=env.preview&&extent>=120?"high":!env.mirror&&(player||extent>125)?"low":"traffic",key=m.id+":"+detail;
+  const extent=Math.max(q.w,q.h),backing=env.pressure===2&&!player&&!env.preview?Math.min(extent,extent*(env.dpr||1)):extent;
+  const detail=env.preview&&extent>=120?"high":!env.mirror&&(player||backing>125)?"low":"traffic",key=m.id+":"+detail;
   const spriteKey=motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor)||softwareSpriteKey(env,q,m,L,W,H,color,player,actor),cached=spriteKey&&softwareSprites.get(spriteKey);
   if(cached){softwareSprites.delete(spriteKey);softwareSprites.set(spriteKey,cached);env.ctx.drawImage(cached,0,0,cached.width,cached.height,q.x,q.y,q.w,q.h);const site=env.mirror?"mirror":"main";status.draws[site]++;status.softwareDraws[site]++;return true;}
   if(!cpuModels.has(key))cpuModels.set(key,Mesh.models[m.id].build(detail));
-  const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1.35,(env.mirror?96:env.preview||player?320:extent>120?224:144)/Math.max(q.w,q.h));
+  const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1.35,Math.max(.4,backing/extent*1.35),(env.mirror?96:env.preview||player?320:extent>120?224:144)/extent);
   const w=Math.max(2,Math.round(q.w*ratio)),h=Math.max(2,Math.round(q.h*ratio));
   if(!cpuCanvas){cpuCanvas=document.createElement("canvas");cpuCanvas.width=320;cpuCanvas.height=320;cpuCtx=cpuCanvas.getContext("2d",{alpha:true});}
   if(!cpuCtx||typeof cpuCtx.createImageData!=="function")return false;
@@ -315,7 +343,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   const parked=!player&&actor?.site!==undefined,lightOn=!parked&&!env.preview&&(env.sunlight?.level<.65||env.weather?.rain>.05),brake=!parked&&(player?!!env.g?.braking:!!actor?.braking),amb=clamp(env.ambient??1,.1,1);
   const scale=[L/S.length,W/S.width,H/S.height],M=q.matrix,near=1e-5,steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),lim=Mesh.steeringFor(S),roll=wheelRoll(env,S,player,actor);
   const damage=actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
-  const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0,(person>>>12)%4,(!env.mirror&&(player||Math.max(q.w,q.h)>115))?"high":"low"));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,S.trackOnly?"line:"+(actor?.name||"1"):id));
+  const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0,(person>>>12)%4,(!env.mirror&&(player||backing>115))?"high":"low"));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,S.trackOnly?"line:"+(actor?.name||"1"):id));
   function clipCoord(x,y,z){return [M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14],M[3]*x+M[7]*y+M[11]*z+M[15]];}
   function cut(poly,plane){
    const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=plane(a),db=plane(b);if(da>=0)out.push(a);if((da>=0)!==(db>=0)){const k=da/(da-db);out.push(a.map((v,i)=>v+(b[i]-v)*k));}}return out;
@@ -358,6 +386,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   for(const part of parts){
    const V=part.vertices,angle=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?lim.innerAngle:lim.outerAngle):0,spin=part.wheel?roll:0,C=Math.cos(angle),D=Math.sin(angle),cr=Math.cos(spin),sr=Math.sin(spin);
    const transform=(x,y,z)=>{const X=x*cr+z*sr,Z=z*cr-x*sr;return [X*C-y*D,X*D+y*C,Z];};
+   const table=vertexTable(V),projected=new Array(table.used);
    for(let i=0;i<V.length;i+=21){
     const mat=V[i+6],norm=transform((V[i+3]+V[i+10]+V[i+17])/3,(V[i+4]+V[i+11]+V[i+18])/3,(V[i+5]+V[i+12]+V[i+19])/3),light=.52+.32*Math.max(0,norm[2])+.25*Math.max(0,norm[0]*.57-norm[1]*.36+norm[2]*.73),c=colors[mat]||colors[0],factor=light*(.58+.42*amb);
     let co=c.map(v=>Math.round(clamp(v*(mat===1?Math.max(factor,.55+.12*amb):factor),0,1)*255));
@@ -367,8 +396,11 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
     if(mat===6&&lightOn&&V[i]>0)co=co.map((v,i)=>Math.max(v,[240,227,195][i]));
     if(mat===8&&env.indicators?.[(V[i+1]+V[i+8]+V[i+15])<0?0:1])co=[255,172,35];
     if(mat===14||mat>=17)co=c.map((v,k)=>Math.max(co[k],Math.round(v*(.68+.13*amb)*255)));
-    const pts=[];for(let j=0;j<3;j++){const k=i+j*7,p=transform(V[k],V[k+1],V[k+2]);for(let n=0;n<3;n++)p[n]=(p[n]+part.center[n])*scale[n];if(damage?.severity&&p[0]>L*.275){const dent=(p[0]-L*.275)/(L*.225)*damage.severity;p[0]-=dent*.25;if(p[2]>.4)p[2]-=dent*.12;}const q=clipCoord(...p);
-     if(mat===0){const n=transform(V[k+3],V[k+4],V[k+5]).map((v,j)=>v/scale[j]);q.push(...paintLighting(n,p));}pts.push(q);}
+    const pts=[];for(let j=0;j<3;j++){
+     const k=i+j*7,index=table.index[i/7+j];
+     if(projected[index]){pts.push(projected[index]);continue;}
+     const p=transform(V[k],V[k+1],V[k+2]);for(let n=0;n<3;n++)p[n]=(p[n]+part.center[n])*scale[n];if(damage?.severity&&p[0]>L*.275){const dent=(p[0]-L*.275)/(L*.225)*damage.severity;p[0]-=dent*.25;if(p[2]>.4)p[2]-=dent*.12;}const q=clipCoord(...p);
+     if(mat===0){const n=transform(V[k+3],V[k+4],V[k+5]).map((v,j)=>v/scale[j]);q.push(...paintLighting(n,p));}projected[index]=q;pts.push(q);}
     if(mat===4&&model.transparentGlass){glass.push({pts,co,d:pts.reduce((n,v)=>n+v[2]/Math.max(near,v[3]),0)/3});continue;}
     drawTriangle(pts,co,1,mat===0?c:null);
    }
