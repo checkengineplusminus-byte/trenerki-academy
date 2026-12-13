@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import worldEngine from '../public/academy/driving-world-engine.js';
 const start=performance.now(),E=worldEngine({population:false}),B=E.defaultVehicle;
-const residential=[...E.urbanSites,...E.frontages].filter(s=>['home','farmstead','village','estate','centre'].includes(s.kind)).flatMap(s=>s.buildings.filter(b=>['gable','apartments'].includes(b.shape)));
+const residential=[...E.urbanSites,...E.frontages].filter(s=>['home','farmstead','village','estate','centre','panel-estate'].includes(s.kind)).flatMap(s=>s.buildings.filter(b=>['gable','apartments'].includes(b.shape)));
 assert.equal(E.inaccessibleHomes.length,0,'every authored residential building needs a physical approach');
 assert.equal(E.homeAccesses.length,residential.length);
 assert.ok(E.homeAccesses.length>=5000);
@@ -22,7 +22,8 @@ for(const h of E.homeAccesses){
  const r=E.roads[h.road],first=h.points[0],last=h.target;
  assert.ok(E.projection(r,first.x,first.y).dist<.001,'driveway joins an existing road');
  assert.ok(!r.motorway&&!r.expressway&&!r.ramp&&!r.feature.pedestrian);
- assert.ok(h.width>=4&&h.width<=4.5);
+ if(h.building.sourceModel==='panel-house'){assert.equal(h.width,7);assert.equal(h.parkingWidth,18);}
+ else assert.ok(h.width>=4&&h.width<=4.5);
  assert.ok(h.length<240);
  assert.ok(E.roadsNear(last.x,last.y,35).filter(r=>!r.feature.parking&&!r.station&&!r.feature.closed&&!r.feature.pedestrian).every(r=>E.projection(r,last.x,last.y).dist>=r.width/2+2.69),'stopping area must not obstruct a public road');
  assert.ok(E.gpsSiteTarget(h.site,B),'GPS can reach the property entrance');
@@ -75,23 +76,26 @@ for(let i=0;i<64;i++){
 // A steering controller presses the actual pedals and left/right keys through
 // 64 street-to-driveway turns, with the normal turning assistance enabled.
 {
-const list=E.homeAccesses.filter(h=>{const r=E.roads[h.road];return r.len>35&&h.entryU>14&&h.entryU<r.len-14&&h.length>14&&!r.feature.homeDrive});let passed=0,fail=[];
-for(let i=0;i<64;i++){
- const h=list[Math.floor(i*list.length/64)],r=E.roads[h.road],dir=i%2?1:-1,heading=E.direct(r,dir).a,d=dir===1?h.entryU:r.len-h.entryU,start=E.lane(r,dir,d-11),s=h.segments[0],end=E.lane(s,1,Math.min(9,s.len),0),points=[];
+// Keep the exact 64 original approaches and exercise the added estates separately.
+const approaches=E.homeAccesses.filter(h=>{const r=E.roads[h.road];return r.len>35&&h.entryU>14&&h.entryU<r.len-14&&h.length>14&&!r.feature.homeDrive});
+const list=approaches.filter(h=>!h.parkingBays),added=approaches.filter(h=>h.parkingBays);let passed=0,fail=[];
+for(let i=0;i<64+added.length;i++){
+ const h=i<64?list[Math.floor(i*list.length/64)]:added[i-64],r=E.roads[h.road],dir=i%2?1:-1,heading=E.direct(r,dir).a,d=dir===1?h.entryU:r.len-h.entryU,start=E.lane(r,dir,d-11),s=h.segments[0],end=E.lane(s,1,Math.min(9,s.len),0),points=[];
  const c1={x:start.x+Math.cos(heading)*6,y:start.y+Math.sin(heading)*6},c2={x:end.x-s.dx*6,y:end.y-s.dy*6};
  for(let j=0;j<=60;j++){const t=j/60,k=1-t;points.push({x:k*k*k*start.x+3*k*k*t*c1.x+3*k*t*t*c2.x+t*t*t*end.x,y:k*k*k*start.y+3*k*k*t*c1.y+3*k*t*t*c2.y+t*t*t*end.y});}
- for(let j=1;j<=Math.ceil(Math.hypot(h.target.x-end.x,h.target.y-end.y)/.3);j++){const steps=Math.ceil(Math.hypot(h.target.x-end.x,h.target.y-end.y)/.3),t=j/steps;points.push({x:end.x+(h.target.x-end.x)*t,y:end.y+(h.target.y-end.y)*t});}const g=E.fresh();Object.assign(g,start,{a:heading,v:1,turnHelp:true,roadQuiz:null});let cursor=0,reason=null;
+ const target=h.parkingBays?s.B:h.target;
+ for(let j=1;j<=Math.ceil(Math.hypot(target.x-end.x,target.y-end.y)/.3);j++){const steps=Math.ceil(Math.hypot(target.x-end.x,target.y-end.y)/.3),t=j/steps;points.push({x:end.x+(target.x-end.x)*t,y:end.y+(target.y-end.y)*t});}const g=E.fresh();Object.assign(g,start,{a:heading,v:1,turnHelp:true,roadQuiz:null});let cursor=0,reason=null;
  for(let n=0;n<1600;n++){
   let nearest=cursor,best=Infinity;for(let j=cursor;j<Math.min(points.length,cursor+16);j++){const dd=Math.hypot(points[j].x-g.x,points[j].y-g.y);if(dd<best){best=dd;nearest=j;}}cursor=nearest;
   let j=cursor;while(j<points.length-1&&Math.hypot(points[j].x-g.x,points[j].y-g.y)<2.1)j++;
   const p=points[j],err=E.ang(Math.atan2(p.y-g.y,p.x-g.x)-g.a);E.step(g,{left:err<-.025,right:err>.025,gas:g.v<2.15,brake:g.v>2.3},.05,false);
   if(g.off||g.done||g.propertyWarning){reason=g.off?'off':g.propertyWarning||'done';break;}
-  if(Math.hypot(g.x-h.target.x,g.y-h.target.y)<2.2){passed++;break;}
+  if(Math.hypot(g.x-target.x,g.y-target.y)<2.2){passed++;break;}
   if(n===1599)reason='timeout';
  }if(reason)fail.push({i,id:h.id,reason});
 }
 
-assert.deepEqual(fail,[],"normal street turns must reach the driveway");assert.equal(passed,64);report.streetTurns=passed;
+assert.deepEqual(fail,[],"normal street turns must reach the driveway");assert.equal(passed,64+added.length);report.streetTurns=passed;
 }
 // A checkpoint from the old non-solid scenery must be able to leave a building.
 {
