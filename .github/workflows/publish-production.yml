@@ -184,6 +184,7 @@ jobs:
       - name: Verify Norwegian training navigation and answer recovery before deployment
         run: |
           node --experimental-strip-types --test scripts/test-norway-practice-quiz.mjs
+          node --experimental-strip-types --test scripts/test-norway-submitted-work.mjs
           npm install --no-save --no-audit --no-fund playwright@1.56.1
           npx playwright install --with-deps chromium
           python3 -m http.server 8798 --bind 127.0.0.1 --directory dist >/tmp/trenerki-norway-publish-http.log 2>&1 &

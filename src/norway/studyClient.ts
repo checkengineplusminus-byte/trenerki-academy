@@ -40,7 +40,7 @@ export async function read(locale:Locale,course:string){
  const {lesson:l}=await api('lesson',locale,{lesson:state.nextLesson});
  const cap=l.number===30;
  return {kind:cap?'capstone':'lesson',number:l.number,stage,status:(cap?l.capstoneStatus:l.submissionStatus)||'open',feedback:cap?l.capstoneFeedback:l.feedback,
-  material:l,cases:l.assignedScenario?[l.assignedScenario]:[],question:l.question,options:l.options};
+  material:l,response:l.response,cases:l.assignedScenario?[l.assignedScenario]:[],question:l.question,options:l.options};
 }
 export async function startExam(locale:Locale,course:string){
  return course===sja?api('exam_start',locale):study('exam_start',locale,course);

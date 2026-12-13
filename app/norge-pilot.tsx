@@ -16,6 +16,7 @@ import {draftKey,loadDraft,writeDraft,clearDraft,clearAccountDrafts} from '../sr
 import {lessonChoices} from '../src/norway/lessonChoices.mjs';
 import {labels} from '../src/norway/studyLabels';
 import {finalExamLabels} from '../src/norway/finalExamLabels';
+import {submittedWork} from '../src/norway/submittedWork';
 
 import {recordCopy} from '../src/norway/pilotRecordPdf.mjs';
 import {downloadPilotRecord} from '../src/norway/pilotRecord';
@@ -75,10 +76,9 @@ export default function Pilot(){
     const [v,list]=await Promise.all([read(locale,course),courses(locale).catch(()=>[])]);
     if(alive){
      setCatalogue(list);setState(v);
-     const draft=loadDraft(key,v), response=v.response||{};
-     const previous=Object.fromEntries(['exercise','homework','answer'].filter(k=>typeof response[k]==='string').map(k=>[k,response[k]]));
-     draftForm.current=draft?.form??previous;setForm(draftForm.current);
-     if(draft){setRows(draft.rows);setDirty(true);setDraftSaved(true)}
+     const draft=loadDraft(key,v), previous=submittedWork(v);
+     draftForm.current=draft?.form??previous.form;setForm(draftForm.current);setRows(draft?.rows??previous.rows);
+     if(draft){setDirty(true);setDraftSaved(true)}
     }
    }}catch{if(alive)setError(t.error)}finally{if(alive){setLoading(false);scroller.current?.scrollTo({y:0,animated:false})}}
   }
