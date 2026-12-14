@@ -49,8 +49,8 @@ try{
  // Exact game renderer with synthetic state, no accounts or stored progress.
  const marker=' function save(){';assert.equal(html.split(marker).length,2);
  const hook=` window.__sceneQA=(night,load)=>{
-  const index=E.R.vehicles.findIndex(v=>v.cat==='B+E'),road=E.roads.find(r=>r.name.includes('Zachodnia')&&!r.oneway)||E.roads.find(r=>r.urban&&r.len>120&&!r.oneway);
-  g=E.fresh(index,false,'city');syncCategory(index);Object.assign(g,E.lane(road,1,road.len*.55),{a:road.a,v:0,t:20,worldT:Date.parse(night?'2026-12-14T22:00:00Z':'2026-12-14T11:00:00Z')/1000,roadQuiz:null});E.restoreTrailer(g,{});
+  const index=E.R.vehicles.findIndex(v=>v.cat==='B+E'),plot=E.panelEstateCatalog.find(p=>p.horizontal),road=E.roads[plot.road];
+  g=E.fresh(index,false,'city');syncCategory(index);Object.assign(g,E.lane(road,1,Math.max(8,plot.u-24)),{a:road.a,v:0,t:20,worldT:Date.parse(night?'2026-12-14T22:00:00Z':'2026-12-14T11:00:00Z')/1000,roadQuiz:null});E.restoreTrailer(g,{});
   zoom=4;pressure=load;quality=1;updateZoomLabel();resize();startQuizDue=false;running=false;clearInterpolation();hud();draw(0);
   const people=E.walkersNear(g,180,true).map(p=>({id:p.id,profile:citizenProfile(p,'#aabbcc')}));
   return {people,render:canvas.dataset.render,source:globalThis.DrivingAuthoredRenderer?.status,buildings:E.urbanSitesNear(g.x,g.y,200).reduce((n,s)=>n+s.buildings.length,0)};

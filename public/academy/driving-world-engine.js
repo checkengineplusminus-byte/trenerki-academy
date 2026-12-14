@@ -3688,11 +3688,11 @@ function worldEngine(options={}){
    if(!n||!p||n.kind==="cycle"||n.riderDetached)return;
    const a=Number.isFinite(p.a)?p.a:n.a;if(!Number.isFinite(a))return;
    const v=n.learner!==undefined?vehicle(n.trainingIndex):n.serviceType==="freight"?vehicle(truckIndex):null,profile=classicProfile(n.model);
-   if(v?.trailer){for(const [i,b] of combinationBodies({...p,a},v,n.trailerState).entries())add({...b,v:n.v||0,height:i?3.5:v.height,occluderKind:"vehicle"},n.id==null?null:n.id+":"+i);return;}
+   if(v?.trailer){for(const [i,b] of combinationBodies({...p,a},v,n.trailerState).entries())add({...b,v:n.v||0,height:i?(v.type==="hgv"?3.5:v.type==="agricultural"?1.5:1.65):v.type==="motorcar"?1.55:v.height,occluderKind:"vehicle"},n.id==null?null:n.id+":"+i);return;}
    const height=n.height||profile?.height||v?.height||(n.kind==="tow"?2.5:n.kind==="tram"?3.1:n.kind==="bus"?3.1:n.kind==="farm"?3.4:n.kind==="emergency"?rescueInfo(n).height:1.5);
    add({...p,a,v:n.v||0,length:actorLength(n),width:actorWidth(n),height,towZ:n.towZ||0,occluderKind:"vehicle"},n.id);
   };
-  for(const b of combinationBodies(playerPose,vehicle(g.index),g.trailerState))add({...b,v:g.v||0,height:vehicle(g.index).height||1.5,occluderKind:"vehicle"});
+  for(const b of combinationBodies(playerPose,vehicle(g.index),g.trailerState)){const v=vehicle(g.index),height=!v.trailer?v.height:b.part==="trailer"?(v.type==="hgv"?3.5:v.type==="agricultural"?1.5:1.65):v.type==="motorcar"?1.55:v.height;add({...b,v:g.v||0,height:height||1.5,occluderKind:"vehicle"});}
   const actorList=visualActors||[...(g.traffic||[]).filter(n=>!recoveryControls(g,n.id)).map(n=>({n,p:{...npcPoint(n),a:npcHeading(n)}})),...accidentVehicles(g),...npcRecoveryVehicles(g),...yardVehicles(g)];
   for(const item of actorList)addActor(item.n,item.p);
   for(const n of parkedNear(x,y,radius+12,g))if(!recoveryControls(g,n.id)&&g.accident?.wreck?.id!==n.id)addActor(n);

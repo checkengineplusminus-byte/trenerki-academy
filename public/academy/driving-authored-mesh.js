@@ -818,9 +818,9 @@ function buildTrainingCar(detail="low"){
  }
  for(let i=1;i<sorted.length;i++){
   const x=sorted[i-1],y=sorted[i],mid=(x+y)/2,frontGlass=mid>.49&&mid<1.13,rearGlass=mid>-1.89&&mid<-1.18,glazed=frontGlass||rearGlass;
-  const p=(x,t)=>[x,sample(x,3)*t,Math.min(S.height,sample(x,4)+.012*(1-t*t))];
-  const cuts=[-1,-.91,0,.91,1];
-  for(let j=1;j<cuts.length;j++){const a=cuts[j-1],b=cuts[j];B.quad(p(x,a),p(y,a),p(y,b),p(x,b),glazed&&j>1&&j<4?M.glass:M.paint,[frontGlass?.6:rearGlass?-.6:0,0,1]);}
+  const p=(x,t)=>[x,sample(x,3)*t,Math.min(S.height,sample(x,4)+.035*(1-t*t))];
+  const cuts=[-1,-.91,-.64,-.32,0,.32,.64,.91,1];
+  for(let j=1;j<cuts.length;j++){const a=cuts[j-1],b=cuts[j];B.quad(p(x,a),p(y,a),p(y,b),p(x,b),glazed&&j>1&&j<8?M.glass:M.paint,[frontGlass?.6:rearGlass?-.6:0,0,1]);}
  }
  for(const end of [-1,1]){
   const x=end*S.length/2,a=section(x,-1),b=section(x,1);
@@ -834,6 +834,8 @@ function buildTrainingCar(detail="low"){
   }
  }
  closeLowerHull(B,sorted,section,S,arch);
+ B.box(2.297,2.305,-.48,.48,.48,.59,M.seal);
+ for(const z of [.505,.548,.578])B.strip([2.307,-.45,z],[2.307,.45,z],.009,M.chrome,[1,0,0]);
  B.box(-1.67,1.72,-.78,.78,.16,.22,M.underbody);B.box(-1.18,.63,-.70,.70,.28,.34,M.interior);
  B.box(.57,.72,-.68,.68,.77,.91,M.interior);
  for(const side of [-1,1]){

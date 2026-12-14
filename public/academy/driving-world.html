@@ -1348,7 +1348,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    env={...env,indicators};
    const len=L,width=W,height=H;
    const c=Math.cos(a),s=Math.sin(a),sc=camera.scaleAt(x,y),l=L/2,w=W/2,paint=shade(col||m.color,ambient),lightPaint=shade(col||m.color,ambient*1.13),dark=shade(col||m.color,ambient*.69),glass=shade("#365565",ambient*.94);
-   const material=env.materials||(sc>5?vehicleMaterials(x,y,1-(sunlight?.level??1)):null);
+   const material=env.preview?null:env.materials||(sc>5?vehicleMaterials(x,y,1-(sunlight?.level??1)):null);
    env={...env,materials:material};
    const damage=actor?.damage||(player?g.damage:null);
    if(damage?.at){const age=visualT-damage.at;if(age>=0&&age<1.6){const pulse=Math.sin(age*16)*Math.exp(-age*3.5)*damage.severity;actor={...actor,towPitch:(actor?.towPitch||0)+pulse*.10*Math.cos(damage.angle||0)};}}
@@ -1473,8 +1473,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(!env.recoveryFaces&&globalThis.DrivingAuthoredRenderer?.draw(env,x,y,a,m,L,W,H,col,player,actor)){trainingBadge();return;}
    // If WebGL and its depth-buffer software fallback are unavailable, use
    // exactly the same authored triangle mesh, never a road-vehicle proxy.
-   const entry=globalThis.DrivingAuthoredMesh?.models?.[m.id];
-   if(entry&&(env.recoveryFaces||entry.spec.trackOnly||entry.spec.profileRevision)){
+   const entry=globalThis.DrivingAuthoredMesh?.models?.[m.id]||(m.id==="training-car"?{spec:globalThis.DrivingAuthoredMesh.trainingSpec,build:globalThis.DrivingAuthoredMesh.buildTrainingCar}:null);
+   if(entry&&(env.recoveryFaces||entry.spec.trackOnly||entry.spec.profileRevision||m.id==="training-car")){
     const pack=env.recoveryFaces?.loads&&actor?.recoveryBody;
     const lod=pack&&(env.mirror||sc*L*(env.dpr||1)<96)?"traffic":"low",modelKey=m.id+":"+lod;
     let model=authoredFallbackModels.get(modelKey);if(!model){model=entry.build(lod);authoredFallbackModels.set(modelKey,model);}
@@ -2038,7 +2038,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const c=document.createElement("canvas");c.className="garage-vehicle-preview";c.width=240;c.height=126;c.setAttribute("role","img");c.setAttribute("aria-label","Podgląd modelu "+v.label);
   const ctx=c.getContext("2d");if(!ctx)return c;
   const styles={motorcar:"sedan",moped:"moped",motorcycle:"heavybike",quad:"quad",hgv:"heavy",bus:"bus",agricultural:"tractor"},colors={motorcar:"#e3e7e9",moped:"#bb7138",motorcycle:"#9c3842",quad:"#987233",hgv:"#46738c",bus:"#468e89",agricultural:"#54835b"};
-  const profile=E.classicProfile(v.model)||{style:styles[v.type]||"sedan",color:colors[v.type]||"#ccd5d8",modern:true};
+  const profile=E.classicProfile(v.model)||{style:styles[v.type]||"sedan",color:colors[v.type]||"#ccd5d8",id:v.type==="motorcar"?"training-car":undefined,modern:true};
   // Front three-quarter preview uses the same camera convention as driving:
   // farther world points project upward, and faces are painted far-to-near.
   const yaw=-2.35,tilt=.36,cs=Math.cos(yaw),sn=Math.sin(yaw),scale=Math.min(216/(v.length*.74+v.width*.74),101/(v.height+(v.length+v.width)*.36));
@@ -2048,7 +2048,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const env={ctx,preview:true,camera:{scaleAt:()=>scale,tilt,eye:{x:-20*cs,y:-20*sn},x:0,y:0},P,ambient:1,shade,polygon,oblique:true,yaw,quality:1,weather:{rain:0,mist:0,cloud:0},sunlight:{level:1},g,visualT:0,glow:()=>{}};
   if(v.trailer){
    const geometry=E.trailerGeometry(v),[tow,tail]=E.combinationBodies({x:0,y:0,a:0},v,{key:geometry.key,angle:0}),offset=(tow.x+tail.x)/2;
-   const main=()=>renderVehicleMesh(env,tow.x-offset,tow.y,tow.a,{...profile,style:v.cat==="C+E"?"tractor-head":profile.style},tow.length,tow.width,v.height,profile.color,false,{site:"garage"});
+   const main=()=>renderVehicleMesh(env,tow.x-offset,tow.y,tow.a,{...profile,style:v.cat==="C+E"?"tractor-head":profile.style},tow.length,tow.width,v.type==="motorcar"?1.55:v.height,profile.color,false,{site:"garage"});
    const trailer=()=>renderVehicleMesh(env,tail.x-offset,tail.y,tail.a,{style:"trailer",color:"#a5bbc9",modern:true},tail.length,tail.width,v.type==="hgv"?3.5:v.type==="agricultural"?1.5:1.65,"#a5bbc9",false,{site:"garage",trailerHeavy:v.type==="hgv",trailerBed:v.cat==="C+E"?1.4:.45,axleU:geometry.bodyOffset-geometry.axleDistance});
    if((tow.x-tail.x)*cs+(tow.y-tail.y)*sn>0){main();trailer();}else{trailer();main();}
   }else renderVehicleMesh(env,0,0,0,profile,v.length,v.width,v.height,profile.color,false,{site:"garage"});
@@ -3051,7 +3051,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // Detail follows the real pixel footprint, even on large displays
   // with an adaptive backing store. Keep all poses and occluders live.
   const rasterScale=typeof pressure==="number"&&pressure&&camera.width?Math.min(1,ctx.canvas.width/camera.width):1;
-  citizenMesh(p,t,scale*rasterScale,depth,(points,color)=>raw.push({points,color}),shade,ambient,fallback);
+  citizenMesh(p,t,scale,depth,(points,color)=>raw.push({points,color}),shade,ambient,fallback);
   const projectedOccluders=bodies&&occluderCache?[]:null;
   const occluders=bodies?citizenOccluderFaces(p,bodies,camera,occluderCache,projectedOccluders):[];
   paintDepthFaces(ctx,raw,camera,scale*rasterScale<9?112:320,occluders,projectedOccluders,rasterScale);
@@ -3369,23 +3369,23 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const colours={motorcar:"#e3e7e9",moped:"#bb7138",motorcycle:"#9c3842",quad:"#987233",hgv:"#46738c",bus:"#468e89",agricultural:"#54835b"};
     const generic=n.kind==="trailer"?"trailer":n.kind==="cycle"?"bike":n.kind==="motorcycle"?"heavybike":n.kind==="farm"?(n.combine?"combine":"tractor"):n.kind==="tow"?"recovery":n.kind==="tram"?"tram":n.kind==="bus"?"bus":n.kind==="emergency"?(E.rescueInfo(n).height>2.1?"minivan":"sedan"):styles[training?.type]||"sedan";
     const colour=own?(model?.color||colours[training?.type]):n.color||model?.color||colours[training?.type]||"#c6d6df";
-    const profile=model||{style:generic,color:colour,modern:true};
-    const H=training?.height||model?.height||n.height||(n.kind==="emergency"?E.rescueInfo(n).height:n.kind==="bus"||n.kind==="tram"?3.1:n.kind==="trailer"?1.65:n.kind==="tow"?2.5:n.kind==="farm"?n.combine?3.5:2.9:1.5);
+    const profile=model||{style:generic,color:colour,id:training?.type==="motorcar"?"training-car":undefined,modern:true};
+    const H=(training?.trailer&&training?.type==="motorcar"?1.55:training?.height)||model?.height||n.height||(n.kind==="emergency"?E.rescueInfo(n).height:n.kind==="bus"||n.kind==="tram"?3.1:n.kind==="trailer"?1.65:n.kind==="tow"?2.5:n.kind==="farm"?n.combine?3.5:2.9:1.5);
     const env={ctx:c,camera:{scaleAt:view.scaleAt,tilt:0,depthCos:1,depthSin:0,eye:view.origin,viewDepth:(x,y)=>view.depth(x,y),near:.35,width:c.canvas.width,height:c.canvas.height},P:view.project,ambient,shade,polygon:()=>{},clipPolygon:polygon,oblique:true,yaw:view.heading,quality:0,weather,sunlight,g,visualT:g.worldT,glow:()=>{},mirror:true,mirrorSide:side,pressure,recoveryFaces:mirrorRecoveryFaces};
     const drawOne=(q,m,length,width,height,actor)=>{if([q.x,q.y,q.a,length,width,height].every(Number.isFinite))renderVehicleMesh(env,q.x,q.y,q.a,m,length,width,height,colour,false,actor);};
     if(training?.trailer&&!own){
      const geom=E.trailerGeometry(training),parts=E.combinationBodies(p,training,n.trailerState);
-     const draws=[{part:parts[0],model:{...profile,style:training.cat==="C+E"?"tractor-head":profile.style},height:training.height,actor:n},{part:parts[1],model:{style:"trailer",color:colour},height:training.type==="hgv"?3.5:training.type==="agricultural"?1.5:1.65,actor:trailerLampActor(g,n,training,geom)}];
+     const draws=[{part:parts[0],model:{...profile,style:training.cat==="C+E"?"tractor-head":profile.style},height:training.type==="motorcar"?1.55:training.height,actor:n},{part:parts[1],model:{style:"trailer",color:colour},height:training.type==="hgv"?3.5:training.type==="agricultural"?1.5:1.65,actor:trailerLampActor(g,n,training,geom)}];
      draws.sort((a,b)=>view.depth(b.part.x,b.part.y)-view.depth(a.part.x,a.part.y));for(const d of draws)drawOne(d.part,d.model,d.part.length,d.part.width,d.height,d.actor);return;
     }
-    const L=own?(training.trailer?E.trailerGeometry(training).towLength:training.length):n.riderDetached?n.length:E.actorLength(n),W=own?training.width:n.riderDetached?n.width:E.actorWidth(n);
+    const L=own?(training.trailer?E.trailerGeometry(training).towLength:training.length):n.riderDetached?n.length:E.actorLength(n),W=own?(training.trailer&&training.type==="motorcar"?1.9:training.width):n.riderDetached?n.width:E.actorWidth(n);
     drawOne(p,own&&training.cat==="C+E"?{...profile,style:"tractor-head"}:profile,L,W,H,own?{...n,braking:g.braking,signal:g.signal,playerSignals:true}:n);
    }
    const mirrorGroups=recoveryVisualGroups([...parked.map(n=>({n,p:n})),...riders.map(n=>({n,p:n})),...E.tramsNear({...world,worldT:visualT},reach+15).map(n=>({n,p:n})),...actors]);
    function mirrorActor(n,p){
     if(!constrained||n.kind!=="trailer"||!n.playerSignals||E.practiceElevation(p.x,p.y)||E.practiceGradient(p.x,p.y,p.a))return vehicle(n,p);
     const key="trailer"+side;
-    const stamp=[g.index,width,height,Math.round(E.ang(p.a-pose.a)*500),Math.round(Math.hypot(p.x-pose.x,p.y-pose.y)*500),ambient,sunlight.level,weather.rain,weather.mist,g.signal,E.blink(g),E.hazardLights(g),g.braking].join("|");
+    const stamp=[vehicleMaterials(p.x,p.y,1-sunlight.level).sampleStamp,g.index,width,height,Math.round(E.ang(p.a-pose.a)*500),Math.round(Math.hypot(p.x-pose.x,p.y-pose.y)*500),ambient,sunlight.level,weather.rain,weather.mist,g.signal,E.blink(g),E.hazardLights(g),g.braking].join("|");
     let entry=ownMirrorLayers.get(key);
     if(!entry||entry.stamp!==stamp){
      const layer=entry?.layer||document.createElement("canvas");layer.width=width;layer.height=height;
@@ -3412,7 +3412,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const rearQuarter=()=>vehicle({kind:"car",model:selected.model},pose,true);
    if(selected.type==="motorcar"&&!selected.model&&
       !E.practiceElevation(pose.x,pose.y)&&!E.practiceGradient(pose.x,pose.y,pose.a)){
-    const stamp=[g.index,width,height,pressure,g.damage?.severity,g.damage?.side,g.damage?.angle,ambient,sunlight.level,weather.rain,weather.mist,g.signal,E.blink(g),E.hazardLights(g),g.braking].join("|");
+    const stamp=[vehicleMaterials(pose.x,pose.y,1-sunlight.level).sampleStamp,g.index,width,height,pressure,g.damage?.severity,g.damage?.side,g.damage?.angle,ambient,sunlight.level,weather.rain,weather.mist,g.signal,E.blink(g),E.hazardLights(g),g.braking].join("|");
     let entry=ownMirrorLayers.get(side);
     if(!entry||entry.stamp!==stamp){
      const layer=entry?.layer||document.createElement("canvas");layer.width=width;layer.height=height;
@@ -4693,7 +4693,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const bar=(p,q,color,width)=>{ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,scale*width);ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...q);ctx.stroke();};
    for(const side of [-1,1])bar(P(tail.hitch.x,tail.hitch.y,.48),vertex(tail.length/2,side*half*.55,.48),"#788991",.11);
    const paintTail=()=>classicVehicle(tail.x,tail.y,tail.a,{style:"trailer",color:body,modern:true},tail.length,tail.width,height,body,false,trailerLampActor(g,actor,v,geometry));
-   const paintTow=()=>trainingVehicle(tow.x,tow.y,tow.a,{...v,trailer:false,articulatedTow:v.cat==="C+E",length:tow.length,width:tow.width},actor?{...actor,serviceType:undefined,towHead:true}:null);
+   const paintTow=()=>trainingVehicle(tow.x,tow.y,tow.a,{...v,trailer:false,articulatedTow:v.cat==="C+E",length:tow.length,width:tow.width,height:v.type==="motorcar"?1.55:v.height},actor?{...actor,serviceType:undefined,towHead:true}:null);
    if(P(tow.x,tow.y)[1]<P(tail.x,tail.y)[1]){paintTow();paintTail();}else{paintTail();paintTow();}
   }
   function trainingVehicle(x,y,a,v,actor=null){
