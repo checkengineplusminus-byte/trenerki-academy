@@ -842,7 +842,7 @@ function deformBody(p,L,W,H,d){
  const severity=Math.max(0,Math.min(.98,d.severity)),angle=Number.isFinite(d.angle)?d.angle:0,nx=Math.cos(angle),ny=Math.sin(angle),t=damageWeight(p,L,W,angle),weight=t*t*(3-2*t);
  const crush=severity*Math.min(1.45,Math.max(.38,(Math.abs(nx)*L+Math.abs(ny)*W)*.22))*weight;
  const z=p[2],metal=z>.32?Math.min(1,(z-.32)/.22):0;
- const fold=Math.sin(p[0]*17+p[1]*23)*.045*severity*weight*metal;
+ const fold=Math.sin(p[0]*8+p[1]*13)*.025*severity*weight*metal;
  return [p[0]-nx*crush,p[1]-ny*crush,Math.max(.055,z+metal*(Math.sin(weight*Math.PI)*severity*.21+fold)-Math.max(0,severity-.72)*weight*H*.40)];
 }
 

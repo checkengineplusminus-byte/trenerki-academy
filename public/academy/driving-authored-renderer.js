@@ -26,7 +26,7 @@ vec3 deformBody(vec3 p){
  float weight=t*t*(3.-2.*t);
  float crush=severity*clamp(dot(abs(vec2(nx,ny)),uDimensions.xy)*.22,.38,1.45)*weight;
  float metal=clamp((p.z-.32)/.22,0.,1.);
- float fold=sin(p.x*17.+p.y*23.)*.045*severity*weight*metal;
+ float fold=sin(p.x*8.+p.y*13.)*.025*severity*weight*metal;
  return vec3(p.xy-vec2(nx,ny)*crush,max(.055,p.z+metal*(sin(weight*3.14159265)*severity*.21+fold)-max(0.,severity-.72)*weight*uDimensions.z*.40));
 }
 out vec3 vNormal;
@@ -68,7 +68,7 @@ void main(){
  float severity=uDamage.x*vDeform;
  float reach=dot(abs(uDamage.yz),uDimensions.xy)*.5;
  float damageZone=clamp((dot(vPosition.xy,uDamage.yz)/max(.1,reach)+severity*.44-.15)/.85,0.,1.);
- if(severity>.58&&damageZone>.68&&vMaterial==3&&vPosition.z<.48)discard;
+ if(severity>.58&&damageZone>.68&&(vMaterial==2||vMaterial==3)&&vPosition.z<.48)discard;
  if(severity>.14&&damageZone>.15){
   vec3 folded=normalize(cross(dFdx(vPosition),dFdy(vPosition)));
   if(dot(folded,n)<0.)folded=-folded;
@@ -112,6 +112,7 @@ void main(){
   float chipped=smoothstep(.84,.98,scrape)*severity*damageZone;
   color=mix(color,vec3(.18,.19,.18),chipped*.75);
  }
+ if((vMaterial==6||vMaterial==7)&&severity>.55&&damageZone>.48)color=vec3(.07,.08,.08);
  if(vMaterial==4&&severity>.16){
   vec2 pane=vec2(vPosition.y/max(.4,uDimensions.y),vPosition.z/max(.4,uDimensions.z)-.75);
   float r=length(pane),a=atan(pane.y,pane.x);
@@ -432,17 +433,20 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
    for(let i=0;i<V.length;i+=21){
     const mat=V[i+6],norm=transform((V[i+3]+V[i+10]+V[i+17])/3,(V[i+4]+V[i+11]+V[i+18])/3,(V[i+5]+V[i+12]+V[i+19])/3),light=.52+.32*Math.max(0,norm[2])+.25*Math.max(0,norm[0]*.57-norm[1]*.36+norm[2]*.73),c=colors[mat]||colors[0],factor=light*(.58+.42*amb);
     let co=c.map(v=>Math.round(clamp(v*(mat===1?Math.max(factor,.55+.12*amb):factor),0,1)*255));
-    if(mat===4)co=[58,84,96].map(v=>Math.round(v*(.6+.4*amb)));
+    if(mat===4){
+     const sky=clamp(((V[i+2]+V[i+9]+V[i+16])/3+part.center[2])/Math.max(.4,S.height),0,1);
+     co=[39+sky*31,62+sky*39,73+sky*42].map(v=>Math.round(v*(.6+.4*amb)));
+    }
     if(mat===7&&lightOn)co=co.map((v,i)=>Math.max(v,[136,15,10][i]));
     if(mat===7&&brake)co=co.map((v,i)=>Math.max(v,[245,25,15][i]));
     if(mat===6&&lightOn&&V[i]>0)co=co.map((v,i)=>Math.max(v,[240,227,195][i]));
     if(mat===8&&env.indicators?.[(V[i+1]+V[i+8]+V[i+15])<0?0:1])co=[255,172,35];
     if(mat===14||mat>=17)co=c.map((v,k)=>Math.max(co[k],Math.round(v*(.68+.13*amb)*255)));
-    let scraped=false;
+    let scraped=false,zone=0;
     if(damage?.severity&&!part.wheel&&!part.rigid){
      const center=[(V[i]+V[i+7]+V[i+14])/3+part.center[0],(V[i+1]+V[i+8]+V[i+15])/3+part.center[1],(V[i+2]+V[i+9]+V[i+16])/3+part.center[2]].map((p,j)=>p*scale[j]);
-     const zone=Mesh.damageWeight(center,L,W,damage.angle||0);
-    if(damage?.severity>.58&&zone>.68&&mat===3&&center[2]<.48)continue;
+     zone=Mesh.damageWeight(center,L,W,damage.angle||0);
+    if(damage?.severity>.58&&zone>.68&&(mat===2||mat===3)&&center[2]<.48)continue;
     if(mat===0&&zone>.2&&damage?.severity>.14&&Math.sin(center[0]*61+center[1]*43+center[2]*83)>.8){co=co.map(v=>Math.round(v*.6));scraped=true;}
     if(mat===4&&damage?.severity>.16){
      const py=center[1]/Math.max(.4,W),pz=center[2]/Math.max(.4,H)-.75,r=Math.hypot(py,pz),a=Math.atan2(pz,py);
@@ -450,6 +454,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
      if(r<.15+damage.severity*.25&&(Math.abs(Math.sin(a*7+r*3))<.18||Math.abs(Math.sin(r*59))<.22))co=[180,199,198];
     }
     }
+    if((mat===6||mat===7)&&damage?.severity>.55&&!part.wheel&&zone>.48)co=[18,20,20];
     const pts=[];for(let j=0;j<3;j++){
      const k=i+j*7,index=table.index[i/7+j];
      if(projected[index]){pts.push(projected[index]);continue;}

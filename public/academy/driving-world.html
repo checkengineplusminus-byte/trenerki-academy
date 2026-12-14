@@ -1434,6 +1434,14 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     citizenMesh(rider,visualT,sc,()=>0,(points,colour)=>{const local=points.map(([px,py,z])=>[(px-x)*c+(py-y)*s,-(px-x)*s+(py-y)*c,z]);face(local,colour);},shade,ambient,col);
    }
 
+   // Soft contact occlusion keeps the authored car grounded on the asphalt.
+   if(!env.recoveryFaces&&!env.preview&&!env.mirror&&sc>4&&typeof camera.groundPolygon==="function"){
+    for(const [size,alpha] of [[1.08,.045],[.96,.075],[.76,.15]]){
+     const shadow=[];for(let i=0;i<12;i++){const angle=i*Math.PI/6,u=Math.cos(angle)*l*size,v=Math.sin(angle)*w*size;shadow.push([x+c*u-s*v,y+s*u+c*v,.018]);}
+     polygon(camera.groundPolygon(shadow),'rgba(10,14,17,'+alpha+')');
+    }
+   }
+
    if(!env.recoveryFaces&&globalThis.DrivingAuthoredRenderer?.draw(env,x,y,a,m,L,W,H,col,player,actor)){trainingBadge();return;}
    // If WebGL and its depth-buffer software fallback are unavailable, use
    // exactly the same authored triangle mesh, never a road-vehicle proxy.

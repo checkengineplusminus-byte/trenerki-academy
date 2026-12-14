@@ -20,11 +20,13 @@ try{
     const speed=[10,50,100][i]/3.6,impact=E.impactRecord({x:0,y:0,a:0,v:speed,length:S.length,width:S.width,massKg:1200},{x:S.length-.08,y:0,a:Math.PI,v:0,length:S.length,width:S.width,massKg:1200});
     const actor={id:'test-car-'+i,damage:impact.a,crashed:true};
     const ok=R.draw({ctx,camera,P,oblique:true,preview:true,ambient:1,yaw,quality:1,sunlight:{level:1},weather:{rain:0}},0,0,0,m,S.length,S.width,S.height,'#a73830',false,actor);
-    images.push({ok,severity:impact.a.severity});
+    const data=ctx.getImageData(left,0,366,600).data;let pixels=0,checksum=2166136261;
+    for(let j=0;j<data.length;j+=4)if(data[j+3]){pixels++;checksum=Math.imul(checksum^data[j],16777619);checksum=Math.imul(checksum^data[j+1],16777619);}
+    images.push({ok,severity:impact.a.severity,pixels,checksum:checksum>>>0});
    }
    return {images,state:R.status};
   });
-  assert.ok(report.images.every(i=>i.ok));assert.ok(report.images[2].severity>report.images[0].severity*10);
+  assert.ok(report.images.every(i=>i.ok&&i.pixels>1500));assert.equal(new Set(report.images.map(i=>i.checksum)).size,3);assert.ok(report.images[2].severity>report.images[0].severity*10);
   assert.equal(report.state.fallbacks,0);
   if(software){assert.equal(report.state.softwareDraws.garage,3);assert.match(report.state.error||'',/WebGL2 unavailable/);}else assert.equal(report.state.error,null);
   if(!software)assert.equal(report.state.state,'ready','GPU must support damaged meshes');
@@ -38,7 +40,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   const marker=' function save(){';assert.equal(html.split(marker).length,2);
   const test=html.replace(marker,` window.__impactQA=speed=>{
-   const v=E.R.vehicles.findIndex(v=>v.model==='125p'),rd=E.roads.find(r=>r.name==='ul. Główna'&&r.len>120&&!r.oneway),d=rd.len*.55;
+   const v=E.R.vehicles.findIndex(v=>v.model==='125p'),rd=E.roads.find(r=>r.name==='Droga Regionalna 1'&&r.urban&&r.len>80&&!r.oneway),d=rd.len*.55;
    g=E.fresh(v,false,'city');Object.assign(g,E.lane(rd,1,d),{a:rd.a,v:speed/3.6,worldT:Date.now()/1000,t:20,roadQuiz:null});E.restoreTrailer(g,{});
    const hit={id:'qa-impact',kind:'car',model:'polonez',road:rd.id,dir:-1,d:rd.len-d-(E.playerLength(g)+E.classicProfile('polonez').length)/2+.04,v:speed/3.6,wait:0};g.traffic=[hit];
    startQuizDue=false;E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>.3,hit);running=false;clearInterpolation();hud();return g.damage;
