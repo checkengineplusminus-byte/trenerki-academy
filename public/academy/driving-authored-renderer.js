@@ -15,6 +15,20 @@ uniform mat4 uClip;
 uniform vec3 uCenter;
 uniform vec3 uScale;
 uniform vec2 uAngles;
+uniform vec4 uDamage;
+uniform vec3 uDimensions;
+uniform float uDeform;
+out float vDeform;
+vec3 deformBody(vec3 p){
+ float severity=uDamage.x, nx=uDamage.y, ny=uDamage.z;
+ float reach=dot(abs(vec2(nx,ny)),uDimensions.xy)*.5;
+ float t=clamp((dot(p.xy,vec2(nx,ny))/max(.1,reach)-.15)/.85,0.,1.);
+ float weight=t*t*(3.-2.*t);
+ float crush=severity*clamp(dot(abs(vec2(nx,ny)),uDimensions.xy)*.22,.38,1.45)*weight;
+ float metal=clamp((p.z-.32)/.22,0.,1.);
+ float fold=sin(p.x*8.+p.y*13.)*.025*severity*weight*metal;
+ return vec3(p.xy-vec2(nx,ny)*crush,max(.055,p.z+metal*(sin(weight*3.14159265)*severity*.21+fold)-max(0.,severity-.72)*weight*uDimensions.z*.40));
+}
 out vec3 vNormal;
 out vec3 vPosition;
 flat out int vMaterial;
@@ -25,7 +39,8 @@ void main(){
  mat3 steer=mat3(c,s,0.,-s,c,0.,0.,0.,1.);
  mat3 rot=steer*roll;
  vec3 p=(rot*aPosition+uCenter)*uScale;
- vPosition=p;vNormal=normalize((rot*aNormal)/uScale);vMaterial=int(aMaterial+.5);
+ if(uDeform>.5&&uDamage.x>0.)p=deformBody(p);
+ vDeform=uDeform;vPosition=p;vNormal=normalize((rot*aNormal)/uScale);vMaterial=int(aMaterial+.5);
  gl_Position=uClip*vec4(p,1.);
 }`;
 const frag=`#version 300 es
@@ -33,6 +48,9 @@ precision highp float;
 in vec3 vNormal;
 in vec3 vPosition;
 flat in int vMaterial;
+uniform vec4 uDamage;
+uniform vec3 uDimensions;
+in float vDeform;
 uniform vec3 uColor[21];
 uniform float uGloss[21];
 uniform vec3 uView;
@@ -47,6 +65,15 @@ void main(){
  vec3 n=normalize(vNormal),v=normalize(uView-vPosition);
  vec3 light=normalize(uLight),halfway=normalize(light+v);
  vec3 base=uColor[vMaterial];
+ float severity=uDamage.x*vDeform;
+ float reach=dot(abs(uDamage.yz),uDimensions.xy)*.5;
+ float damageZone=clamp((dot(vPosition.xy,uDamage.yz)/max(.1,reach)+severity*.44-.15)/.85,0.,1.);
+ if(severity>.58&&damageZone>.68&&(vMaterial==2||vMaterial==3)&&vPosition.z<.48)discard;
+ if(severity>.14&&damageZone>.15){
+  vec3 folded=normalize(cross(dFdx(vPosition),dFdy(vPosition)));
+  if(dot(folded,n)<0.)folded=-folded;
+  n=normalize(mix(n,folded,min(.8,severity)));
+ }
  // Soft sky and reflected ground give rounded sheet metal a readable form.
  float ambient=clamp(uAmbient,0.1,1.);
  float diffuse=max(dot(n,light),0.);
@@ -80,6 +107,19 @@ void main(){
  if(vMaterial==6&&uLights>.5&&vPosition.x>0.)color=max(color,vec3(.95,.91,.77));
  if(vMaterial==8&&(vPosition.y<0.?uIndicators.x:uIndicators.y)>.5)color=vec3(1.,.675,.137);
  if(vMaterial==14||vMaterial>=17)color=max(color,base*(.61+.15*ambient));
+ if(vMaterial==0&&severity>.14&&damageZone>.2){
+  float scrape=sin(vPosition.x*61.+vPosition.y*43.+vPosition.z*83.);
+  float chipped=smoothstep(.84,.98,scrape)*severity*damageZone;
+  color=mix(color,vec3(.18,.19,.18),chipped*.75);
+ }
+ if((vMaterial==6||vMaterial==7)&&severity>.55&&damageZone>.48)color=vec3(.07,.08,.08);
+ if(vMaterial==4&&severity>.16){
+  vec2 pane=vec2(vPosition.y/max(.4,uDimensions.y),vPosition.z/max(.4,uDimensions.z)-.75);
+  float r=length(pane),a=atan(pane.y,pane.x);
+  float crack=max(1.-smoothstep(.015,.045,abs(sin(a*7.+r*3.))),1.-smoothstep(.02,.055,abs(sin(r*59.))));
+  if(severity>.73&&r<severity*.20&&sin(a*4.)>.3)discard;
+  if(r<.15+severity*.25)color=mix(color,vec3(.76,.83,.82),crack*severity*.88);
+ }
  float alpha=vMaterial==4?uGlassAlpha:1.;outColor=vec4(clamp(color,0.,1.)*alpha,alpha);
 }`;
 function setup(){
@@ -93,7 +133,7 @@ function setup(){
   const shader=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
   program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  for(const name of ["uClip","uCenter","uScale","uAngles","uColor[0]","uGloss[0]","uView","uLight","uAmbient","uBrake","uLights","uGlassAlpha","uIndicators"])uniform[name]=gl.getUniformLocation(program,name);
+  for(const name of ["uClip","uCenter","uScale","uAngles","uDamage","uDimensions","uDeform","uColor[0]","uGloss[0]","uView","uLight","uAmbient","uBrake","uLights","uGlassAlpha","uIndicators"])uniform[name]=gl.getUniformLocation(program,name);
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.SCISSOR_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(0,0,0,0);
   status.state="ready";return true;
  }catch(e){status.error=String(e);status.state="failed";lost=true;return false;}
@@ -102,7 +142,7 @@ function get(id,lod){
  const key=id+":"+lod;if(buffers.has(key))return buffers.get(key);
  const model=Mesh.models[id].build(lod);
  const upload=(part,vertices,glass)=>{const buffer=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
- for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,1,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,28,offset);}return {vao,buffer,count:vertices.length/7,center:part.center,wheel:part.wheel,glass};};
+ for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,1,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,28,offset);}return {vao,buffer,count:vertices.length/7,center:part.center,wheel:part.wheel,rigid:part.rigid,glass};};
  const parts=model.parts.flatMap(part=>{if(!model.transparentGlass||part.wheel)return [upload(part,part.vertices,false)];const opaque=[],glass=[];for(let i=0;i<part.vertices.length;i+=21){const dst=part.vertices[i+6]===4?glass:opaque;for(let j=0;j<21;j++)dst.push(part.vertices[i+j]);}return [upload(part,new Float32Array(opaque),false),...(glass.length?[upload(part,new Float32Array(glass),true)]:[])];}).sort((a,b)=>Number(a.glass)-Number(b.glass));gl.bindVertexArray(null);const entry={model,parts};buffers.set(key,entry);return entry;
 }
 
@@ -156,13 +196,13 @@ function get(id,lod){
    }
   }
   person(-1,true);if(passenger&&S.shape!=="bus")person(1,false);
-  const part={vertices:new Float32Array(vertices),center:[0,0,0],wheel:null};cpuPeople.set(key,part);return part;
+  const part={vertices:new Float32Array(vertices),center:[0,0,0],wheel:null,rigid:true};cpuPeople.set(key,part);return part;
  }
  function occupantPart(S,passenger,variant,detail){
   const key=S.id+":"+Number(passenger)+":"+variant+":"+detail;if(occupants.has(key))return occupants.get(key);
   const geom=occupantGeometry(S,passenger,variant,detail),buffer=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,geom.vertices,gl.STATIC_DRAW);
   for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,1,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,28,offset);}
-  gl.bindVertexArray(null);const part={vao,buffer,count:geom.vertices.length/7,center:geom.center,wheel:null,glass:false};occupants.set(key,part);return part;
+  gl.bindVertexArray(null);const part={vao,buffer,count:geom.vertices.length/7,center:geom.center,wheel:null,glass:false,rigid:true};occupants.set(key,part);return part;
  }
 
 
@@ -170,14 +210,14 @@ function plateKey(S,id){return S.id+":"+Mesh.registrationFor(id);}
 function plateGeometry(S,id){
  const key=plateKey(S,id);if(cpuPlates.has(key))return cpuPlates.get(key);
  if(cpuPlates.size>=120)cpuPlates.delete(cpuPlates.keys().next().value);
- const p=Mesh.registrationPart(S,id);cpuPlates.set(key,p);return p;
+ const p={...Mesh.registrationPart(S,id),rigid:true};cpuPlates.set(key,p);return p;
 }
 function platePart(S,id){
  const key=plateKey(S,id);if(gpuPlates.has(key))return gpuPlates.get(key);
  if(gpuPlates.size>=120){const first=gpuPlates.keys().next().value,p=gpuPlates.get(first);gl.deleteBuffer(p.buffer);gl.deleteVertexArray(p.vao);gpuPlates.delete(first);}
  const geom=plateGeometry(S,id),buffer=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,geom.vertices,gl.STATIC_DRAW);
  for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,1,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,28,offset);}
- gl.bindVertexArray(null);const part={vao,buffer,count:geom.vertices.length/7,center:geom.center,wheel:null,glass:false};gpuPlates.set(key,part);return part;
+ gl.bindVertexArray(null);const part={vao,buffer,count:geom.vertices.length/7,center:geom.center,wheel:null,glass:false,rigid:true};gpuPlates.set(key,part);return part;
 }
 
 // Exact projective mapping sampled from the simulator camera in world units.
@@ -300,6 +340,24 @@ function motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor){
    Math.round(q.w/12),Math.round(q.h/12),Math.round((env.ambient??1)*32),env.sunlight?.level<.65,
    env.weather?.rain>.05,!!actor.braking,env.indicators||[0,0],Math.round((actor.steering||0)*12)]);
 }
+// Settled wrecks need no new raster until their camera, light or damage changes.
+// Keep this separate from traffic reuse so a moving damaged car stays live.
+const wreckViews=new Map();let wreckSerial=0;
+function wreckViewKey(env,q,m,L,W,H,color,player,actor){
+ const d=actor?.damage||(player?env.g?.damage:null),speed=player?env.g?.v:actor?.v;
+ if(!d||env.preview||Math.abs(speed||0)>.03||actor?.recoveryBody||actor?.loaded||actor?.onRecoveryBed||actor?.towZ||actor?.towPitch||actor?.fallRoll||
+    Number.isFinite(d.at)&&(env.visualT??env.g?.worldT??0)-d.at<1.6)return null;
+ const c=env.camera;if(q.x<3||q.y<3||q.x+q.w>c.width-3||q.y+q.h>c.height-3)return null;
+ const extent=Math.max(q.w,q.h),id=JSON.stringify([player?'player':actor?.id,m.id,color,L,W,H,env.mirrorSide||0,!!env.mirror,env.quality,env.pressure,
+  d.severity,d.angle,d.side,d.at,actor?.crashed,actor?.site,env.g?.steering,actor?.steering,env.indicators,
+  !!(player?env.g?.braking:actor?.braking),Math.round((env.ambient??1)*32),env.sunlight?.level<.65,env.weather?.rain>.05,
+  extent>45,extent>115,extent>125,extent>190]);
+ const old=wreckViews.get(id);
+ if(old&&sameParkedView(old.q,q,L,W,H,env.dpr||1,.3))return old.key;
+ const key='wreck-'+(++wreckSerial);if(wreckViews.size>=64)wreckViews.delete(wreckViews.keys().next().value);
+ wreckViews.set(id,{q,key});return key;
+}
+
 // The authored meshes are triangle lists. Index identical position/normal
 // tuples once per part. Lighting stays separate across sharp edges and
 // transformations are recomputed for every new camera and wheel pose.
@@ -326,8 +384,8 @@ function vertexTable(V){
 function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
  try{
   const extent=Math.max(q.w,q.h),backing=env.pressure===2&&!player&&!env.preview?Math.min(extent,extent*(env.dpr||1)):extent;
-  const detail=env.preview&&extent>=120?"high":!env.mirror&&(player||backing>125)?"low":"traffic",key=m.id+":"+detail;
-  const spriteKey=motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor)||softwareSpriteKey(env,q,m,L,W,H,color,player,actor),cached=spriteKey&&softwareSprites.get(spriteKey);
+  const detail=(env.preview&&extent>=120||!env.pressure&&env.quality>0&&player&&extent>190)?"high":!env.mirror&&(player||backing>125)?"low":"traffic",key=m.id+":"+detail;
+  const spriteKey=wreckViewKey(env,q,m,L,W,H,color,player,actor)||motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor)||softwareSpriteKey(env,q,m,L,W,H,color,player,actor),cached=spriteKey&&softwareSprites.get(spriteKey);
   if(cached){softwareSprites.delete(spriteKey);softwareSprites.set(spriteKey,cached);env.ctx.drawImage(cached,0,0,cached.width,cached.height,q.x,q.y,q.w,q.h);const site=env.mirror?"mirror":"main";status.draws[site]++;status.softwareDraws[site]++;return true;}
   if(!cpuModels.has(key))cpuModels.set(key,Mesh.models[m.id].build(detail));
   const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1.35,Math.max(.4,backing/extent*1.35),(env.mirror?96:env.preview||player?320:extent>120?224:144)/extent);
@@ -386,23 +444,42 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   for(const part of parts){
    const V=part.vertices,angle=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?lim.innerAngle:lim.outerAngle):0,spin=part.wheel?roll:0,C=Math.cos(angle),D=Math.sin(angle),cr=Math.cos(spin),sr=Math.sin(spin);
    const transform=(x,y,z)=>{const X=x*cr+z*sr,Z=z*cr-x*sr;return [X*C-y*D,X*D+y*C,Z];};
+   const wheelCenter=part.center.map((v,i)=>v*scale[i]);
+   const displaced=part.wheel&&damage?.severity?Mesh.deformWheel(wheelCenter,L,W,H,damage):wheelCenter;
+   const wheelShift=displaced.map((v,i)=>v-wheelCenter[i]);
    const table=vertexTable(V),projected=new Array(table.used);
    for(let i=0;i<V.length;i+=21){
     const mat=V[i+6],norm=transform((V[i+3]+V[i+10]+V[i+17])/3,(V[i+4]+V[i+11]+V[i+18])/3,(V[i+5]+V[i+12]+V[i+19])/3),light=.52+.32*Math.max(0,norm[2])+.25*Math.max(0,norm[0]*.57-norm[1]*.36+norm[2]*.73),c=colors[mat]||colors[0],factor=light*(.58+.42*amb);
     let co=c.map(v=>Math.round(clamp(v*(mat===1?Math.max(factor,.55+.12*amb):factor),0,1)*255));
-    if(mat===4)co=[58,84,96].map(v=>Math.round(v*(.6+.4*amb)));
+    if(mat===4){
+     const sky=clamp(((V[i+2]+V[i+9]+V[i+16])/3+part.center[2])/Math.max(.4,S.height),0,1);
+     co=[39+sky*31,62+sky*39,73+sky*42].map(v=>Math.round(v*(.6+.4*amb)));
+    }
     if(mat===7&&lightOn)co=co.map((v,i)=>Math.max(v,[136,15,10][i]));
     if(mat===7&&brake)co=co.map((v,i)=>Math.max(v,[245,25,15][i]));
     if(mat===6&&lightOn&&V[i]>0)co=co.map((v,i)=>Math.max(v,[240,227,195][i]));
     if(mat===8&&env.indicators?.[(V[i+1]+V[i+8]+V[i+15])<0?0:1])co=[255,172,35];
     if(mat===14||mat>=17)co=c.map((v,k)=>Math.max(co[k],Math.round(v*(.68+.13*amb)*255)));
+    let scraped=false,zone=0;
+    if(damage?.severity&&!part.wheel&&!part.rigid){
+     const center=[(V[i]+V[i+7]+V[i+14])/3+part.center[0],(V[i+1]+V[i+8]+V[i+15])/3+part.center[1],(V[i+2]+V[i+9]+V[i+16])/3+part.center[2]].map((p,j)=>p*scale[j]);
+     zone=Mesh.damageWeight(center,L,W,damage.angle||0);
+    if(damage?.severity>.58&&zone>.68&&(mat===2||mat===3)&&center[2]<.48)continue;
+    if(mat===0&&zone>.2&&damage?.severity>.14&&Math.sin(center[0]*61+center[1]*43+center[2]*83)>.8){co=co.map(v=>Math.round(v*.6));scraped=true;}
+    if(mat===4&&damage?.severity>.16){
+     const py=center[1]/Math.max(.4,W),pz=center[2]/Math.max(.4,H)-.75,r=Math.hypot(py,pz),a=Math.atan2(pz,py);
+     if(damage.severity>.73&&r<damage.severity*.20&&Math.sin(a*4)>.3)continue;
+     if(r<.15+damage.severity*.25&&(Math.abs(Math.sin(a*7+r*3))<.18||Math.abs(Math.sin(r*59))<.22))co=[180,199,198];
+    }
+    }
+    if((mat===6||mat===7)&&damage?.severity>.55&&!part.wheel&&zone>.48)co=[18,20,20];
     const pts=[];for(let j=0;j<3;j++){
      const k=i+j*7,index=table.index[i/7+j];
      if(projected[index]){pts.push(projected[index]);continue;}
-     const p=transform(V[k],V[k+1],V[k+2]);for(let n=0;n<3;n++)p[n]=(p[n]+part.center[n])*scale[n];if(damage?.severity&&p[0]>L*.275){const dent=(p[0]-L*.275)/(L*.225)*damage.severity;p[0]-=dent*.25;if(p[2]>.4)p[2]-=dent*.12;}const q=clipCoord(...p);
+     let p=transform(V[k],V[k+1],V[k+2]);for(let n=0;n<3;n++)p[n]=(p[n]+part.center[n])*scale[n];if(damage?.severity&&!part.wheel&&!part.rigid)p=Mesh.deformBody(p,L,W,H,damage);else if(part.wheel&&damage?.severity)p=p.map((v,i)=>v+wheelShift[i]);const q=clipCoord(...p);
      if(mat===0){const n=transform(V[k+3],V[k+4],V[k+5]).map((v,j)=>v/scale[j]);q.push(...paintLighting(n,p));}projected[index]=q;pts.push(q);}
     if(mat===4&&model.transparentGlass){glass.push({pts,co,d:pts.reduce((n,v)=>n+v[2]/Math.max(near,v[3]),0)/3});continue;}
-    drawTriangle(pts,co,1,mat===0?c:null);
+    drawTriangle(pts,co,1,mat===0?(scraped?c.map(v=>v*.60):c):null);
    }
   }
   glass.sort((a,b)=>b.d-a.d);for(const f of glass)drawTriangle(f.pts,f.co,.32);
@@ -443,9 +520,9 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
  if(!m?.id||!Mesh.models[m.id]||!env.oblique||!env.ctx?.drawImage)return false;
  const spec=Mesh.models[m.id].spec,boundH=spec.trackOnly?H*spec.pantographHeight/spec.height:H;
  const q=projection(env,x,y,a,L,W,boundH,actor);if(!q)return true; // known body outside the frustum, not a generic car
- if(!setup()||actor?.damage?.severity>.35||(player&&env.g?.damage?.severity>.35))return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);
+ if(!setup())return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);
  try{
-  const viewKey=motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor)||distantViewKey(env,q,m,L,W,H,color,player,actor);
+  const viewKey=wreckViewKey(env,q,m,L,W,H,color,player,actor)||motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor)||distantViewKey(env,q,m,L,W,H,color,player,actor);
   const retained=viewKey&&distantGpuViews.get(viewKey);
   if(retained){
    env.ctx.drawImage(retained,0,0,retained.width,retained.height,q.x,q.y,q.w,q.h);
@@ -465,6 +542,9 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   gl.viewport(0,bottom,width,height);gl.scissor(0,bottom,width,height);gl.depthMask(true);gl.disable(gl.BLEND);gl.colorMask(true,true,true,true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
   const {model,parts}=get(m.id,q.complete&&extent*(env.dpr||1)<112?"traffic":!env.mirror&&(env.preview||(env.quality>0&&(close||extent>150)))?"high":!env.mirror&&(close||extent>95)?"low":"traffic"),S=model.spec;
   const id=actor?.id??(player?"player":m.id),person=occupantHash(id);
+  const damage=actor?.damage||(player?env.g?.damage:null),severity=clamp(damage?.severity||0,0,.98),damageAngle=Number.isFinite(damage?.angle)?damage.angle:0;
+  gl.uniform4fv(uniform.uDamage,[severity,Math.cos(damageAngle),Math.sin(damageAngle),0]);
+  gl.uniform3fv(uniform.uDimensions,[L,W,H]);
   gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],vehiclePalette(color,person));gl.uniform1fv(uniform["uGloss[0]"],vehicleGloss());
   const eye=env.camera.eye||{},vx=(eye.x??(x-12*Math.cos(env.yaw||0)))-x,vy=(eye.y??(y-12*Math.sin(env.yaw||0)))-y,ca=Math.cos(a),sa=Math.sin(a);
   gl.uniform3fv(uniform.uView,[vx*ca+vy*sa,-vx*sa+vy*ca,eye.z||6]);
@@ -481,7 +561,13 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   for(const part of drawParts){
    if(part.glass){gl.enable(gl.BLEND);gl.blendColor(0,0,0,.32);gl.blendFuncSeparate(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ONE,gl.ZERO);gl.depthMask(false);}
    const delta=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?limits.innerAngle:limits.outerAngle):0;
-   gl.uniform3fv(uniform.uCenter,part.center);gl.uniform2fv(uniform.uAngles,[delta,part.wheel?roll:0]);gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.count);
+   gl.uniform1f(uniform.uDeform,part.wheel||part.rigid?0:1);
+   let center=part.center;
+   if(part.wheel&&severity){
+    const scale=[L/S.length,W/S.width,H/S.height],p=center.map((v,i)=>v*scale[i]),d=Mesh.deformWheel(p,L,W,H,damage);
+    center=d.map((v,i)=>v/scale[i]);
+   }
+   gl.uniform3fv(uniform.uCenter,center);gl.uniform2fv(uniform.uAngles,[delta,part.wheel?roll:0]);gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.count);
   }
   gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);
   let source=canvas;
@@ -505,3 +591,4 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
 }
 root.DrivingAuthoredRenderer={status,draw,projection,wheelRoll};
 })(globalThis);
+

@@ -830,6 +830,24 @@ function registrationPart(S,id){
 
 // The measured turning diameter constrains an approximate Ackermann geometry.
 function steeringFor(s=spec){const outerCenter=s.turnCircleM/2-s.tireWidth/2,radius=Math.sqrt(Math.max(.1,outerCenter**2-s.wheelbase**2))-s.frontTrack/2;return {rearAxleRadius:radius,centerAngle:Math.atan(s.wheelbase/radius),innerAngle:Math.atan(s.wheelbase/(radius-s.frontTrack/2)),outerAngle:Math.atan(s.wheelbase/(radius+s.frontTrack/2))};}
-const api={spec,materials,build126p,steeringFor,registrationFor,registrationPart,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez},zuk:{spec:specZuk,build:buildZuk},...Object.fromEntries(Object.entries(ladaSpecs).map(([id,spec])=>[id,{spec,build:detail=>buildLada(spec,detail)}])),...Object.fromEntries(retroProfiles.map(spec=>[spec.id,{spec,build:detail=>buildRetroRoad(spec,detail)}])),konstal105na:{spec:specKonstal,build:buildKonstal105Na}}};
+
+// One local-space deformation for the live view, mirrors and recovery loads.
+// +X is the nose, +Y the driver's right. Tyres and cabin occupants stay rigid.
+function damageWeight(p,L,W,angle=0){
+ const nx=Math.cos(angle),ny=Math.sin(angle),reach=(Math.abs(nx)*L+Math.abs(ny)*W)*.5;
+ return Math.max(0,Math.min(1,((p[0]*nx+p[1]*ny)/Math.max(.1,reach)-.15)/.85));
+}
+function deformBody(p,L,W,H,d){
+ if(!d?.severity)return p;
+ const severity=Math.max(0,Math.min(.98,d.severity)),angle=Number.isFinite(d.angle)?d.angle:0,nx=Math.cos(angle),ny=Math.sin(angle),t=damageWeight(p,L,W,angle),weight=t*t*(3-2*t);
+ const crush=severity*Math.min(1.45,Math.max(.38,(Math.abs(nx)*L+Math.abs(ny)*W)*.22))*weight;
+ const z=p[2],metal=z>.32?Math.min(1,(z-.32)/.22):0;
+ const fold=Math.sin(p[0]*8+p[1]*13)*.025*severity*weight*metal;
+ return [p[0]-nx*crush,p[1]-ny*crush,Math.max(.055,z+metal*(Math.sin(weight*Math.PI)*severity*.21+fold)-Math.max(0,severity-.72)*weight*H*.40)];
+}
+
+function deformWheel(p,L,W,H,d){const q=deformBody(p,L,W,H,d);return [p[0]+(q[0]-p[0])*.55,p[1]+(q[1]-p[1])*.55,p[2]];}
+const api={spec,materials,damageWeight,deformBody,deformWheel,build126p,steeringFor,registrationFor,registrationPart,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez},zuk:{spec:specZuk,build:buildZuk},...Object.fromEntries(Object.entries(ladaSpecs).map(([id,spec])=>[id,{spec,build:detail=>buildLada(spec,detail)}])),...Object.fromEntries(retroProfiles.map(spec=>[spec.id,{spec,build:detail=>buildRetroRoad(spec,detail)}])),konstal105na:{spec:specKonstal,build:buildKonstal105Na}}};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;root.DrivingAuthoredMesh=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
+

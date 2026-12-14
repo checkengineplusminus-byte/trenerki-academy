@@ -76,6 +76,7 @@ jobs:
           node scripts/test-driving-bypass-roundabouts.mjs
           node scripts/test-driving-junction-clearance.mjs
           node scripts/test-driving-detour-traffic.mjs
+          node scripts/test-driving-impact.mjs
           node scripts/test-driving-trailers.mjs
           node scripts/test-driving-properties.mjs
           node scripts/test-driving-living-details.mjs
@@ -108,6 +109,7 @@ jobs:
             node scripts/test-driving-properties-browser.mjs
             node scripts/test-driving-living-details-browser.mjs
           elif [ "$SUITE" = vehicles ]; then
+            node scripts/test-driving-impact-browser.mjs
             node scripts/test-driving-garage-browser.mjs
             node scripts/test-driving-trailer-browser.mjs
           elif [ "$SUITE" = performance ]; then
@@ -137,3 +139,4 @@ jobs:
             /tmp/driving-vehicle-*.png
           if-no-files-found: ignore
           retention-days: 7
+
