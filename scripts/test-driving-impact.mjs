@@ -59,3 +59,14 @@ for(const speed of [5,20,50,100]){
 const bad=E.cleanDamage({severity:Infinity});assert.equal(bad,null);
 assert.deepEqual(E.cleanDamage({severity:.6,side:-1}),{severity:.6,side:-1});
 console.log('PASS impact energy, closing speed, mass, directional deformation, bounded fragments and damage persistence.');
+// A wall is not a second light car. It must absorb much less of the impact.
+{
+ const h=E.homeAccesses[0],b=h.building;
+ const wall=b.frontFace===0?{x:b.x+b.w/2,y:b.y}:b.frontFace===1?{x:b.x+b.w,y:b.y+b.h/2}:b.frontFace===2?{x:b.x+b.w/2,y:b.y+b.h}:{x:b.x,y:b.y+b.h/2};
+ const heading=Math.atan2(wall.y-h.target.y,wall.x-h.target.x),g=E.fresh(B);
+ Object.assign(g,{x:wall.x-Math.cos(heading)*2.4,y:wall.y-Math.sin(heading)*2.4,a:heading,v:70/3.6,worldT:50,t:20,roadQuiz:null});
+ for(let i=0;i<10&&!g.accident;i++)E.step(g,{gas:true},.025,false);
+ assert.ok(g.accident?.impact&&g.damage.severity>.6,'high-speed wall impact must damage the car');
+ assert.equal(g.v,0);assert.equal(g.accident.wreck,undefined,'a building cannot become a towable car');
+ console.log('PASS speed-dependent damage against a solid wall.');
+}

@@ -15,9 +15,9 @@ try{
    const images=[];
    for(let i=0;i<3;i++){
     const left=i*366,scale=60,yaw=-2.35;
-    const P=(x,y,z=0)=>[left+182+(-x*Math.sin(yaw)+y*Math.cos(yaw))*scale,440+((x*Math.cos(yaw)+y*Math.sin(yaw))*.44-z)*scale];
+    const P=(x,y,z=0)=>[left+182+(-x*Math.sin(yaw)+y*Math.cos(yaw))*scale,440-((x*Math.cos(yaw)+y*Math.sin(yaw))*.44+z)*scale];
     const camera={width:1100,height:600,eye:{x:8,y:8,z:5},project:P,scaleAt:()=>scale,tilt:.44};
-    const speed=[10,50,100][i]/3.6,impact=E.impactRecord({x:0,y:0,a:0,v:speed,length:S.length,width:S.width,massKg:1200},{x:S.length-.08,y:0,a:Math.PI,v:speed,length:S.length,width:S.width,massKg:1200});
+    const speed=[10,50,100][i]/3.6,impact=E.impactRecord({x:0,y:0,a:0,v:speed,length:S.length,width:S.width,massKg:1200},{x:S.length-.08,y:0,a:Math.PI,v:0,length:S.length,width:S.width,massKg:1200});
     const actor={id:'test-car-'+i,damage:impact.a,crashed:true};
     const ok=R.draw({ctx,camera,P,oblique:true,preview:true,ambient:1,yaw,quality:1,sunlight:{level:1},weather:{rain:0}},0,0,0,m,S.length,S.width,S.height,'#a73830',false,actor);
     images.push({ok,severity:impact.a.severity});
@@ -25,7 +25,8 @@ try{
    return {images,state:R.status};
   });
   assert.ok(report.images.every(i=>i.ok));assert.ok(report.images[2].severity>report.images[0].severity*10);
-  assert.equal(report.state.fallbacks,0);assert.equal(report.state.error,null);
+  assert.equal(report.state.fallbacks,0);
+  if(software){assert.equal(report.state.softwareDraws.garage,3);assert.match(report.state.error||'',/WebGL2 unavailable/);}else assert.equal(report.state.error,null);
   if(!software)assert.equal(report.state.state,'ready','GPU must support damaged meshes');
   await page.screenshot({path:'/tmp/driving-vehicle-impact-gallery-'+(software?'cpu':'gpu')+'.png'});
   assert.deepEqual(errors,[]);

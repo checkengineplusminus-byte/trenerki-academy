@@ -6660,12 +6660,13 @@ function worldEngine(options={}){
  function cleanDamage(raw){
   if(!raw||!Number.isFinite(raw.severity))return null;
   const d={severity:clamp(raw.severity,0,.98),side:raw.side===-1?-1:1};
-  for(const [key,lo,hi] of [['angle',-Math.PI,Math.PI],['impactKmh',0,600],['normalKmh',0,600],['deltaKmh',0,600],['energyKJ',0,200000],['at',0,1e12],['x',0,SIZE],['y',0,SIZE],['a',-Math.PI,Math.PI],['vx',-65,65],['vy',-65,65]])
+  for(const [key,lo,hi] of [['angle',-Math.PI,Math.PI],['hitAngle',-Math.PI,Math.PI],['hitSeverity',0,.98],['impactKmh',0,600],['normalKmh',0,600],['deltaKmh',0,600],['energyKJ',0,200000],['at',0,1e12],['x',0,SIZE],['y',0,SIZE],['a',-Math.PI,Math.PI],['vx',-65,65],['vy',-65,65]])
    if(Number.isFinite(raw[key]))d[key]=clamp(raw[key],lo,hi);
+  if(raw.skid===true)d.skid=true;
   return d;
  }
  function applyImpact(o,record,point,now){
-  const old=cleanDamage(o.damage),d={...record,at:now,x:point.x,y:point.y,a:point.a||0,vx:point.vx||0,vy:point.vy||0};
+  const old=cleanDamage(o.damage),d={...record,hitSeverity:record.severity,hitAngle:record.angle,...(point.braking?{skid:true}:{}),at:now,x:point.x,y:point.y,a:point.a||0,vx:point.vx||0,vy:point.vy||0};
   // Keep earlier severe body damage when a later parking bump is weaker.
   if(old&&old.severity>d.severity){d.severity=old.severity;d.angle=old.angle??0;}
   o.damage=d;return d;
@@ -6684,7 +6685,7 @@ function worldEngine(options={}){
    ...g.traffic.filter(n=>n.damage).map(n=>({id:n.id,damage:n.damage,length:actorLength(n),width:actorWidth(n)})),g.accident?.wreck].filter(Boolean);
   for(const item of items){
    const d=item.damage,age=now-(d?.at??-1e8);if(!d||seen.has(item.id)||age<0||age>25||!Number.isFinite(d.x)||!Number.isFinite(d.y))continue;seen.add(item.id);
-   const h=pedestrianIdentity(item.id+':'+d.at),theta=(d.a||0)+(d.angle||0),f=Math.cos(theta),s=Math.sin(theta),sev=d.severity;
+   const h=pedestrianIdentity(item.id+':'+d.at),theta=(d.a||0)+(d.hitAngle??d.angle??0),f=Math.cos(theta),s=Math.sin(theta),sev=d.hitSeverity??d.severity;
    const reach=(Math.abs(Math.cos(d.angle||0))*(item.length||4.5)+Math.abs(Math.sin(d.angle||0))*(item.width||1.85))*.44;
    const x=d.x+f*reach,y=d.y+s*reach,rand=i=>((Math.imul(h+i*137,1664525)+1013904223)>>>0)/4294967296;
    const count=sev<.04?0:Math.min(36,Math.floor(3+sev*34));
@@ -6696,7 +6697,7 @@ function worldEngine(options={}){
    if(sev>.48&&Math.abs(Math.cos(d.angle||0))>.5&&age<20){
     for(let i=0;i<5;i++){const t=(age*.63+i*.27)%1.9;out.steam.push({x:x+Math.sin(i*2.7+t)*.25+t*.14,y:y+Math.cos(i*1.9+t)*.25,z:.45+t*.8,size:.12+t*.25,alpha:(1-t/1.9)*.20*sev});}
    }
-   if(sev>.12){const a=d.a||0,l=Math.min(17,(d.deltaKmh||0)**2/300),f=Math.cos(a),s=Math.sin(a);if(l>.25)for(const side of [-1,1])out.skids.push({x:d.x-s*side*(item.width||1.85)*.37,y:d.y+f*side*(item.width||1.85)*.37,ex:d.x-f*l-s*side*(item.width||1.85)*.37,ey:d.y-s*l+f*side*(item.width||1.85)*.37});}
+   if(sev>.12&&d.skid){const a=d.a||0,l=Math.min(17,(d.deltaKmh||0)**2/300),f=Math.cos(a),s=Math.sin(a);if(l>.25)for(const side of [-1,1])out.skids.push({x:d.x-s*side*(item.width||1.85)*.37,y:d.y+f*side*(item.width||1.85)*.37,ex:d.x-f*l-s*side*(item.width||1.85)*.37,ey:d.y-s*l+f*side*(item.width||1.85)*.37});}
   }
   return out;
  }
@@ -7225,7 +7226,16 @@ function worldEngine(options={}){
   if(playing.length){g.propertyWarning="Dzieci grają w piłkę na parkingu — zwolnij, obserwuj i bądź gotowy do zatrzymania.";
    if(Math.abs(travel)>1e-7&&playing.some(p=>playerContact(g,p,0,.9,.9))){g.x=ox;g.y=oy;g.a=oa;g.v=0;g.braking=true;if(trailer)g.trailerState=oldTrailer;if(!g.playgroundStop)fault(g,10,"Zbyt mały odstęp od dzieci na parkingu","Zatrzymaj się i poczekaj, aż tor jazdy będzie wolny.");g.playgroundStop=true;}
   }else g.playgroundStop=false;
-  if(Math.abs(travel)>1e-7&&homeBuildingContact(g)&&!homeBuildingContact({...g,x:ox,y:oy,a:oa,trailerState:oldTrailer})){g.x=ox;g.y=oy;g.a=oa;g.v=0;g.braking=true;g.propertyWarning="Budynek · zatrzymaj się przed ścianą i wycofaj.";if(trailer)g.trailerState=oldTrailer;}
+  const wall=Math.abs(travel)>1e-7?homeBuildingContact(g):null;
+  if(wall&&!homeBuildingContact({...g,x:ox,y:oy,a:oa,trailerState:oldTrailer})){
+   if(Math.abs(g.v)>2){
+    const impact=impactRecord({...g,length:playerLength(g),width:v.width,massKg:impactMass(g)},{x:wall.x+wall.w/2,y:wall.y+wall.h/2,a:0,v:0,length:wall.w,width:wall.h,massKg:60000});
+    const point={...g,vx:impact.vx,vy:impact.vy};startAccident(g,{x:ox,y:oy,a:oa});
+    applyImpact(g,impact.a,point,g.worldT);g.accident.impact={speedKmh:Math.round(impact.relative*3.6),energyKJ:Math.round(impact.energyKJ),severity:impact.a.severity};
+   }
+   g.x=ox;g.y=oy;g.a=oa;g.v=0;g.braking=true;g.propertyWarning="Budynek · zatrzymaj się przed ścianą i wycofaj.";if(trailer)g.trailerState=oldTrailer;
+   if(accidentActive(g))return;
+  }
   let cur=turnLocation(g,drivableLocation(g));
   if(cur){const a=R.access(cur.r.tag,v,cur.r.oneway&&cur.dir===-1);if(a?.code&&(!old||old.r!==cur.r||cur.r.oneway&&cur.dir===-1)){if(g.blocked!==cur.r.id)fault(g,30,a.reason,"Wybierz dozwolony wjazd dla swojego pojazdu.");g.blocked=cur.r.id;g.x=ox;g.y=oy;g.a=oa;g.v=0;cur=old;if(trailer)g.trailerState=trailerStep({x:ox,y:oy,a:oa},{x:ox,y:oy,a:oa},v,g.trailerState);}else g.blocked=null;}
   // Do not allow off-road shortcuts through rivers, lakes or sea.
