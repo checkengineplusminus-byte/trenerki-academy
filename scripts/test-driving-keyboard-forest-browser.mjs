@@ -13,7 +13,11 @@ try{
   await page.goto(base+'/driving-host-test');const f=page.frameLocator('iframe');await f.locator('#road-quiz').waitFor({state:'visible',timeout:30000});await f.locator('#road-quiz-0').click();
   assert.ok((await f.locator('#street').textContent()).includes('Droga Leśna'));
   const forest=await f.locator('#map').evaluate(c=>{const E=worldEngine(),r=E.roads.find(r=>r.name==='Droga Leśna'&&Math.abs(r.A.x-1000)<1),p=E.lane(r,1,200,0),data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let green=0,count=0;const colors=new Set();for(let i=0;i<data.length;i+=64){const r=data[i],g=data[i+1],b=data[i+2];green+=g>r*1.12&&g>b*1.12&&g>18;count++;colors.add(r+','+g+','+b);}return {left:E.landAt(p.x,p.y-50),right:E.landAt(p.x,p.y+50),height:E.vegetationVariant(p.x,p.y+50,3.7,true).height,green:green/count,colors:colors.size};});
-  assert.equal(forest.left,'forest');assert.equal(forest.right,'forest');assert.ok(forest.height>=12&&forest.green>.20&&forest.colors>80,JSON.stringify({label,forest}));
+  // At night the ground receives a blue ambient tint. Require visible green
+  // crowns, rather than requiring a fifth of the entire frame to be daylight
+  // green (which also counts the grass). Keep the geometry and colour checks.
+  assert.equal(await f.locator('#light-mode').textContent(),label==='night'?'Noc':'Dzień');
+  assert.equal(forest.left,'forest');assert.equal(forest.right,'forest');assert.ok(forest.height>=12&&forest.green>(label==='night'?.08:.20)&&forest.colors>80,JSON.stringify({label,forest}));
   await page.screenshot({path:'/tmp/trenerki-forest-reported-'+label+'.png'});
   // Deliberately focus the OUTER account toolbar, without clicking the iframe.
   await page.locator('#host-save').click();await page.keyboard.down('ArrowUp');

@@ -789,6 +789,78 @@ function buildKonstal105Na(detail="high"){
  return {id:S.id,spec:S,parts,triangles:parts.reduce((n,p)=>n+p.triangles,0),materials,transparentGlass:false};
 }
 
+// A visual model for the category B/B+E tow car. No driving parameters change.
+const trainingSpec=Object.freeze({id:"training-car",length:4.6,width:1.9,height:1.55,wheelbase:2.7,frontOverhang:.93,rearOverhang:.97,frontTrack:1.61,rearTrack:1.60,tireWidth:.205,tireRadius:.32,clearance:.16,turnCircleM:10.8,registrationMount:true,plateZ:.33,seat:[-.10,.37,.63,1.36]});
+function buildTrainingCar(detail="low"){
+ const S=trainingSpec,B=builder("body"),R=S.tireRadius,front=S.length/2-S.frontOverhang,rear=front-S.wheelbase,arch=R+.045;
+ // The control stations, pillars and arch outline are shared by every LOD.
+ const rows=[[-2.30,.72,.79,.64,.80],[-2.21,.85,.88,.75,.89],[-1.89,.92,.94,.82,.96],[-1.65,.94,.96,.76,1.15],[-1.18,.94,.98,.70,1.48],[-.81,.94,.98,.71,1.535],[-.20,.945,.98,.72,1.55],[.39,.94,.97,.70,1.51],[.66,.93,.96,.70,1.36],[1.13,.92,.94,.79,.985],[1.74,.89,.89,.79,.925],[2.15,.81,.80,.71,.83],[2.30,.70,.73,.62,.76]];
+ const sample=(x,k)=>profileSample(rows,x,k),xs=new Set(rows.map(r=>r[0]));
+ for(const axle of [front,rear])for(let i=0;i<=12;i++)xs.add(axle+arch*Math.cos(Math.PI*i/12));
+ for(const x of [-1.16,-1.10,-.19,-.11,.39,.49])xs.add(x);
+ const sorted=[...xs].sort((a,b)=>a-b),bottom=x=>{
+  let z=.22;for(const axle of [front,rear])if(Math.abs(x-axle)<arch)z=Math.max(z,R+Math.sqrt(Math.max(0,arch*arch-(x-axle)**2)));return z;
+ };
+ const section=(x,side)=>{const w=sample(x,1),z=sample(x,2),lo=bottom(x),h=z-lo;
+  return [[x,side*w*.91,lo],[x,side*w,lo+h*.38],[x,side*w*.995,lo+h*.78],[x,side*w*.955,z],[x,side*sample(x,3),sample(x,4)]];
+ };
+ const glass=(x)=>x>-.1&&x<.49||x>-1.1&&x<-.19;
+ for(let i=1;i<sorted.length;i++)for(const side of [-1,1]){
+  const x=sorted[i-1],y=sorted[i],a=section(x,side),b=section(y,side),mid=(x+y)/2;
+  for(let j=0;j<3;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,[0,side,0]);
+  const cabin=mid>-1.65&&mid<1.13;
+  if(cabin){
+   const low0=lerp(a[3],a[4],.11),low1=lerp(b[3],b[4],.11),hi0=lerp(a[3],a[4],.90),hi1=lerp(b[3],b[4],.90);
+   B.quad(a[3],b[3],low1,low0,M.paint,[0,side,1]);
+   B.quad(low0,low1,hi1,hi0,glass(mid)?M.glass:M.seal,[0,side,.3]);
+   B.quad(hi0,hi1,b[4],a[4],M.paint,[0,side,.5]);
+  }else B.quad(a[3],b[3],b[4],a[4],M.paint,[0,side,1]);
+ }
+ for(let i=1;i<sorted.length;i++){
+  const x=sorted[i-1],y=sorted[i],mid=(x+y)/2,frontGlass=mid>.49&&mid<1.13,rearGlass=mid>-1.89&&mid<-1.18,glazed=frontGlass||rearGlass;
+  const p=(x,t)=>[x,sample(x,3)*t,Math.min(S.height,sample(x,4)+.035*(1-t*t))];
+  const cuts=[-1,-.91,-.64,-.32,0,.32,.64,.91,1];
+  for(let j=1;j<cuts.length;j++){const a=cuts[j-1],b=cuts[j];B.quad(p(x,a),p(y,a),p(y,b),p(x,b),glazed&&j>1&&j<8?M.glass:M.paint,[frontGlass?.6:rearGlass?-.6:0,0,1]);}
+ }
+ for(const end of [-1,1]){
+  const x=end*S.length/2,a=section(x,-1),b=section(x,1);
+  for(let j=1;j<a.length;j++)B.quad(a[j-1],b[j-1],b[j],a[j],M.paint,[end,0,0]);
+  B.box(x-(end<0?0:.03),x+(end>0?0:.03),-.53,.53,.31,.38,M.seal);
+  B.quad([x+end*.003,-.22,.33],[x+end*.003,.22,.33],[x+end*.003,.22,.425],[x+end*.003,-.22,.425],M.plate,[end,0,0]);
+  for(const side of [-1,1]){
+   const u=side*.42,v=side*.66,z=end>0?.65:.70;
+   B.quad([x+end*.005,u,z],[x+end*.005,v,z+.02],[x+end*.005,v,z+.105],[x+end*.005,u,z+.10],end>0?M.lamp:M.red,[end,0,0]);
+   B.quad([x+end*.006,v,z+.02],[x+end*.006,v-side*.045,z+.02],[x+end*.006,v-side*.045,z+.10],[x+end*.006,v,z+.105],M.amber,[end,0,0]);
+  }
+ }
+ closeLowerHull(B,sorted,section,S,arch);
+ B.box(2.297,2.305,-.48,.48,.48,.59,M.seal);
+ for(const z of [.505,.548,.578])B.strip([2.307,-.45,z],[2.307,.45,z],.009,M.chrome,[1,0,0]);
+ B.box(-1.67,1.72,-.78,.78,.16,.22,M.underbody);B.box(-1.18,.63,-.70,.70,.28,.34,M.interior);
+ B.box(.57,.72,-.68,.68,.77,.91,M.interior);
+ for(const side of [-1,1]){
+  B.box(-.48,.10,side>0?.20:-.52,side>0?.52:-.20,.37,.57,M.interior);
+  B.box(-.51,-.39,side>0?.20:-.52,side>0?.52:-.20,.50,1.09,M.interior);
+  B.box(.45,.60,side>0?.88:-1.02,side>0?1.02:-.88,1.02,1.105,M.seal);
+  B.quad([.446,side*.91,1.03],[.446,side*1.015,1.03],[.446,side*1.015,1.09],[.446,side*.91,1.09],M.chrome,[-1,0,0]);
+  for(const x of [-1.12,-.15,.50])B.strip([x,side*sample(x,1)*.999,.30],[x,side*sample(x,1)*.962,.96],.009,M.seal,[0,side,0]);
+  for(const x of [-.84,.14])B.box(x,x+.13,side>0?.927:-.941,side>0?.941:-.927,.87,.898,M.chrome);
+  B.strip([-1.6,side*.94,.54],[1.11,side*.92,.54],.020,M.seal,[0,side,0]);
+ }
+ const parts=[B.finish()],N=24,half=S.tireWidth/2,p=(r,y,t)=>[r*Math.cos(t),y,r*Math.sin(t)];
+ for(const [axle,track,isFront] of [[rear,S.rearTrack,false],[front,S.frontTrack,true]])for(const side of [-1,1]){
+  const W=builder(isFront?"front-wheel":"rear-wheel",[axle,side*track/2,R],{side,front:isFront}),rings=[[-half*.75,.18],[-half,.28],[-half*.56,R],[half*.56,R],[half,.28],[half*.75,.18]];
+  for(let j=1;j<rings.length;j++)for(let i=0;i<N;i++){const a=i*2*Math.PI/N,b=(i+1)*2*Math.PI/N,u=rings[j-1],v=rings[j];W.quad(p(u[1],u[0],a),p(v[1],v[0],a),p(v[1],v[0],b),p(u[1],u[0],b),M.tire,[Math.cos(a),0,Math.sin(a)]);}
+  for(const q of [-1,1])for(let i=0;i<N;i++){
+   const a=i*2*Math.PI/N,b=(i+1)*2*Math.PI/N,y=q*half*.96;
+   W.tri([0,y,0],p(.191,y,a),p(.191,y,b),M.steel,[0,q,0]);
+   if(i%4<2)W.quad(p(.055,y+q*.002,a),p(.183,y+q*.002,a),p(.183,y+q*.002,b),p(.055,y+q*.002,b),M.chrome,[0,q,0]);
+  }
+  parts.push(W.finish());
+ }
+ return {id:S.id,spec:S,parts,triangles:parts.reduce((n,p)=>n+p.triangles,0),materials,transparentGlass:true};
+}
+
 const plateGlyphs={
  A:"0E11111F111111",B:"1E11111E11111E",C:"0F10101010100F",D:"1E11111111111E",
  E:"1F10101E10101F",G:"0F10101711110F",I:"0E04040404040E",K:"11121418141211",
@@ -847,7 +919,7 @@ function deformBody(p,L,W,H,d){
 }
 
 function deformWheel(p,L,W,H,d){const q=deformBody(p,L,W,H,d);return [p[0]+(q[0]-p[0])*.55,p[1]+(q[1]-p[1])*.55,p[2]];}
-const api={spec,materials,damageWeight,deformBody,deformWheel,build126p,steeringFor,registrationFor,registrationPart,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez},zuk:{spec:specZuk,build:buildZuk},...Object.fromEntries(Object.entries(ladaSpecs).map(([id,spec])=>[id,{spec,build:detail=>buildLada(spec,detail)}])),...Object.fromEntries(retroProfiles.map(spec=>[spec.id,{spec,build:detail=>buildRetroRoad(spec,detail)}])),konstal105na:{spec:specKonstal,build:buildKonstal105Na}}};
+const api={spec,materials,trainingSpec,buildTrainingCar,damageWeight,deformBody,deformWheel,build126p,steeringFor,registrationFor,registrationPart,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez},zuk:{spec:specZuk,build:buildZuk},...Object.fromEntries(Object.entries(ladaSpecs).map(([id,spec])=>[id,{spec,build:detail=>buildLada(spec,detail)}])),...Object.fromEntries(retroProfiles.map(spec=>[spec.id,{spec,build:detail=>buildRetroRoad(spec,detail)}])),konstal105na:{spec:specKonstal,build:buildKonstal105Na}}};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;root.DrivingAuthoredMesh=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
 

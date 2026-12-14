@@ -6,6 +6,29 @@ const status={state:"idle",draws:{main:0,garage:0,mirror:0},fallbacks:0,error:nu
 let gl,canvas,program,uniform={},buffers=new Map(),occupants=new Map(),lost=false;
 const cpuModels=new Map(),cpuPeople=new Map(),cpuPlates=new Map(),gpuPlates=new Map();let cpuCanvas=null,cpuCtx=null;const cpuSurfaces=new Map();status.softwareDraws={main:0,garage:0,mirror:0};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rgb=h=>{const n=parseInt(h.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];};
+
+function reflectionSample(origin,ray,probes){
+ let nearest=80,result=null;
+ for(const b of probes||[]){
+  let near=-Infinity,far=Infinity;
+  const lo=[b.x,b.y,0],hi=[b.x+b.w,b.y+b.h,b.height];
+  for(let i=0;i<3;i++){
+   if(Math.abs(ray[i])<1e-5){if(origin[i]<lo[i]||origin[i]>hi[i]){far=-Infinity;break;}continue;}
+   const a=(lo[i]-origin[i])/ray[i],c=(hi[i]-origin[i])/ray[i];near=Math.max(near,Math.min(a,c));far=Math.min(far,Math.max(a,c));
+  }
+  if(far<Math.max(.04,near)||near<=.04||near>=nearest)continue;
+  nearest=near;const tint=rgb(b.color),z=origin[2]+ray[2]*near,unit=Math.sin(z*1.96);
+  result=tint.map((v,i)=>v*(unit>.72?.60:.82)+(unit>.72?[.08,.14,.18][i]:0));
+ }
+ return result;
+}
+function reflectionAt(env,p,n,eye,x,y,a){
+ if(!env.materials?.probes?.length)return null;
+ const d=[eye[0]-p[0],eye[1]-p[1],eye[2]-p[2]],len=Math.hypot(...d)||1,nn=Math.hypot(...n)||1,N=n.map(v=>v/nn),V=d.map(v=>v/len),dot=V.reduce((s,v,i)=>s+v*N[i],0),r=V.map((v,i)=>2*dot*N[i]-v),c=Math.cos(a),s=Math.sin(a);
+ const world=[x+c*p[0]-s*p[1],y+s*p[0]+c*p[1],p[2]],ray=[c*r[0]-s*r[1],s*r[0]+c*r[1],r[2]];
+ return reflectionSample(world,ray,env.materials?.probes);
+}
+
 const vert=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 aPosition;
@@ -54,6 +77,12 @@ in float vDeform;
 uniform vec3 uColor[21];
 uniform float uGloss[21];
 uniform vec3 uView;
+uniform vec4 uPose;
+uniform vec4 uProbeRect[2];
+uniform vec2 uProbeHeight;
+uniform vec3 uProbeColor[2];
+uniform vec3 uPoint[2];
+uniform vec2 uPointPower;
 uniform vec3 uLight;
 uniform float uAmbient;
 uniform float uBrake;
@@ -61,6 +90,22 @@ uniform float uLights;
 uniform float uGlassAlpha;
 uniform vec2 uIndicators; // left, right in vehicle-local coordinates
 out vec4 outColor;
+vec3 facadeReflection(vec3 original,vec3 ray){
+ vec3 origin=vec3(uPose.x+uPose.z*vPosition.x-uPose.w*vPosition.y,uPose.y+uPose.w*vPosition.x+uPose.z*vPosition.y,vPosition.z);
+ vec3 r=vec3(uPose.z*ray.x-uPose.w*ray.y,uPose.w*ray.x+uPose.z*ray.y,ray.z);
+ vec3 result=original;float best=78.;
+ for(int i=0;i<2;i++){
+  float h=i==0?uProbeHeight.x:uProbeHeight.y;if(h<=0.)continue;
+  vec4 b=uProbeRect[i];vec3 safeR=vec3(r.x<0.?-max(abs(r.x),.00001):max(abs(r.x),.00001),r.y<0.?-max(abs(r.y),.00001):max(abs(r.y),.00001),r.z<0.?-max(abs(r.z),.00001):max(abs(r.z),.00001));vec3 inv=1./safeR;
+  vec3 a=(vec3(b.xy,0.)-origin)*inv,c=(vec3(b.zw,h)-origin)*inv,lo=min(a,c),hi=max(a,c);
+  float start=max(max(lo.x,lo.y),lo.z),end=min(min(hi.x,hi.y),hi.z);
+  if(start>.04&&end>=start&&start<best){
+   best=start;float z=origin.z+r.z*start,glass=step(.72,sin(z*1.96));
+   result=mix(uProbeColor[i]*.82,uProbeColor[i]*.60+vec3(.08,.14,.18),glass);
+  }
+ }
+ return mix(original,result,.72);
+}
 void main(){
  vec3 n=normalize(vNormal),v=normalize(uView-vPosition);
  vec3 light=normalize(uLight),halfway=normalize(light+v);
@@ -78,19 +123,20 @@ void main(){
  float ambient=clamp(uAmbient,0.1,1.);
  float diffuse=max(dot(n,light),0.);
  float soft=max(dot(n,normalize(vec3(-.65,.45,.65))),0.);
- float gloss=uGloss[vMaterial],shine=pow(max(dot(n,halfway),0.),mix(12.,76.,gloss));
+ float gloss=vMaterial==0?min(.82,uGloss[vMaterial]+.12):uGloss[vMaterial],shine=pow(max(dot(n,halfway),0.),mix(12.,76.,gloss));
  vec3 reflected=reflect(-v,n);
  float fresnel=pow(1.-clamp(abs(dot(v,n)),0.,1.),4.);
  float sky=clamp(.5+.5*reflected.z,0.,1.);
  float horizon=exp(-pow(reflected.z*6.,2.));
  vec3 environment=mix(vec3(.15,.19,.20),vec3(.66,.78,.88),sky);
+ if(vMaterial==0||vMaterial==2||vMaterial==3||vMaterial==4)environment=facadeReflection(environment,reflected);
  float ao=mix(.73,1.,smoothstep(.12,.62,vPosition.z));
  float diffuseLight=(.38+.26*max(n.z,0.)+.34*diffuse+.14*soft)*(.55+.45*ambient);
  vec3 color=base*diffuseLight*ao;
  if(vMaterial==1)color=max(color,base*(.55+.12*ambient));
  if(vMaterial==0){
-  color=mix(color,environment*(.42+.58*ambient),(.08+.18*fresnel)*gloss);
-  color+=vec3(.98,.97,.92)*(shine*.45+horizon*.095)*(.45+.55*ambient);
+  color=mix(color,environment*(.42+.58*ambient),(.07+.20*fresnel)*gloss);
+  color+=vec3(.98,.97,.92)*(shine*.46+horizon*.075)*(.45+.55*ambient);
  }
  if(vMaterial==2||vMaterial==3){
   color=mix(color,environment*(.48+.52*ambient),vMaterial==3?.58:.28);
@@ -99,7 +145,14 @@ void main(){
  if(vMaterial==4){
   float upper=smoothstep(.78,1.42,vPosition.z);
   color=mix(vec3(.085,.14,.17),environment,.30+.35*upper+.22*fresnel)*(.58+.42*ambient);
-  color+=vec3(.12,.18,.23)*horizon;
+  color+=vec3(.12,.18,.23)*horizon*.7;
+ }
+ for(int i=0;i<2;i++){
+  float power=i==0?uPointPower.x:uPointPower.y;if(power<=0.)continue;
+  vec3 delta=uPoint[i]-vPosition;float d2=dot(delta,delta),d=sqrt(max(.01,d2));
+  vec3 L=delta/d,H=normalize(L+v);float fall=power*pow(max(0.,1.-d/32.),2.)/(1.+d2*.018);
+  color+=base*vec3(1.,.87,.68)*max(0.,dot(n,L))*fall*.36;
+  if(vMaterial==0||vMaterial==4||vMaterial==3)color+=vec3(1.,.89,.71)*pow(max(0.,dot(n,H)),64.)*fall*.55;
  }
  if(vMaterial==5||vMaterial==10)color*=.75;
  if(vMaterial==7&&uLights>.5)color=max(color,vec3(.53,.055,.035));
@@ -133,14 +186,15 @@ function setup(){
   const shader=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
   program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  for(const name of ["uClip","uCenter","uScale","uAngles","uDamage","uDimensions","uDeform","uColor[0]","uGloss[0]","uView","uLight","uAmbient","uBrake","uLights","uGlassAlpha","uIndicators"])uniform[name]=gl.getUniformLocation(program,name);
+  for(const name of ["uClip","uCenter","uScale","uAngles","uDamage","uDimensions","uDeform","uColor[0]","uGloss[0]","uView","uPose","uProbeRect[0]","uProbeHeight","uProbeColor[0]","uPoint[0]","uPointPower","uLight","uAmbient","uBrake","uLights","uGlassAlpha","uIndicators"])uniform[name]=gl.getUniformLocation(program,name);
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.SCISSOR_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(0,0,0,0);
   status.state="ready";return true;
  }catch(e){status.error=String(e);status.state="failed";lost=true;return false;}
 }
+function visualModel(id){return Mesh.models[id]||(id==="training-car"?{spec:Mesh.trainingSpec,build:Mesh.buildTrainingCar}:null);}
 function get(id,lod){
  const key=id+":"+lod;if(buffers.has(key))return buffers.get(key);
- const model=Mesh.models[id].build(lod);
+ const model=visualModel(id).build(lod);
  const upload=(part,vertices,glass)=>{const buffer=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
  for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,1,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,28,offset);}return {vao,buffer,count:vertices.length/7,center:part.center,wheel:part.wheel,rigid:part.rigid,glass};};
  const parts=model.parts.flatMap(part=>{if(!model.transparentGlass||part.wheel)return [upload(part,part.vertices,false)];const opaque=[],glass=[];for(let i=0;i<part.vertices.length;i+=21){const dst=part.vertices[i+6]===4?glass:opaque;for(let j=0;j<21;j++)dst.push(part.vertices[i+j]);}return [upload(part,new Float32Array(opaque),false),...(glass.length?[upload(part,new Float32Array(glass),true)]:[])];}).sort((a,b)=>Number(a.glass)-Number(b.glass));gl.bindVertexArray(null);const entry={model,parts};buffers.set(key,entry);return entry;
@@ -283,12 +337,13 @@ function wheelRoll(env,S,player,actor){
  return (distance/R)%tau;
 }
 const softwareSprites=new Map();
+function materialStamp(env,q){const m=env.materials;return (Math.max(q.w,q.h)>100?m?.sampleStamp:m?.stamp)||m?.stamp||"";}
 function softwareSpriteKey(env,q,m,L,W,H,color,player,actor){
  if(player||env.preview||actor?.damage||actor?.recoveryBody||actor?.towZ||actor?.towPitch||actor?.fallRoll)return null;
  const parked=actor?.site!==undefined,extent=Math.max(q.w,q.h),vw=env.camera.width||env.ctx.canvas?.width,vh=env.camera.height||env.ctx.canvas?.height;
  if(extent>(parked?150:64)||!Number.isFinite(vw)||!Number.isFinite(vh)||q.x<4||q.y<4||q.x+q.w>vw-4||q.y+q.h>vh-4)return null;
  const d=q.matrix[15];if(!Number.isFinite(d)||d<=0)return null;
- return JSON.stringify([m.id,actor?.id??"",color,L,W,H,Math.round(q.w/4),Math.round(q.h/4),Array.from(q.matrix,v=>Math.round(v/d*45)),Math.round((env.ambient??1)*20),env.sunlight?.level<.65,env.weather?.rain>.05,!!actor?.braking,env.indicators||[0,0],parked,!!env.mirror]);
+ return JSON.stringify([materialStamp(env,q),m.id,actor?.id??"",color,L,W,H,Math.round(q.w/4),Math.round(q.h/4),Array.from(q.matrix,v=>Math.round(v/d*45)),Math.round((env.ambient??1)*20),env.sunlight?.level<.65,env.weather?.rain>.05,!!actor?.braking,env.indicators||[0,0],parked,!!env.mirror]);
 }
 // Screen rounding makes a projected matrix change on every pixel boundary.
 // For small vehicles, identify the angle and elevation from the camera in
@@ -314,7 +369,7 @@ function sameParkedView(prev,q,L,W,H,ratio,tolerance){
  return true;
 }
 function parkedViewKey(env,q,m,L,W,H,color,actor,moving=false){
- const id=JSON.stringify([actor.id,m.id,color,L,W,H,env.mirrorSide||0,!!env.mirror,env.quality,
+ const id=JSON.stringify([materialStamp(env,q),actor.id,m.id,color,L,W,H,env.mirrorSide||0,!!env.mirror,env.quality,
   Math.round((env.ambient??1)*32),env.sunlight?.level<.65,env.weather?.rain>.05,
   !!actor.braking,env.indicators,actor.steering||0,actor.site!==undefined,moving,
   Math.max(q.w,q.h)*(env.dpr||1)>112]);
@@ -335,7 +390,7 @@ function motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor){
  const dx=eye.x-x,dy=eye.y-y,yaw=env.yaw-a,view=Math.atan2(dy,dx)-a;
  if(![dx,dy,yaw,view,c.tilt].every(Number.isFinite))return null;
  const steps=extent>85?48:extent>45?24:12,bin=t=>Math.round(Math.atan2(Math.sin(t),Math.cos(t))*steps);
- return JSON.stringify(["drive",m.id,actor.id,color,L,W,H,parked,!!env.mirror,env.quality,extent>45,extent>95,extent>115,extent>125,
+ return JSON.stringify([materialStamp(env,q),"drive",m.id,actor.id,color,L,W,H,parked,!!env.mirror,env.quality,extent>45,extent>95,extent>115,extent>125,
    bin(yaw),bin(view),bin(Math.atan2(eye.z,Math.hypot(dx,dy))),Math.round(c.tilt*100),
    Math.round(q.w/12),Math.round(q.h/12),Math.round((env.ambient??1)*32),env.sunlight?.level<.65,
    env.weather?.rain>.05,!!actor.braking,env.indicators||[0,0],Math.round((actor.steering||0)*12)]);
@@ -348,7 +403,7 @@ function wreckViewKey(env,q,m,L,W,H,color,player,actor){
  if(!d||env.preview||Math.abs(speed||0)>.03||actor?.recoveryBody||actor?.loaded||actor?.onRecoveryBed||actor?.towZ||actor?.towPitch||actor?.fallRoll||
     Number.isFinite(d.at)&&(env.visualT??env.g?.worldT??0)-d.at<1.6)return null;
  const c=env.camera;if(q.x<3||q.y<3||q.x+q.w>c.width-3||q.y+q.h>c.height-3)return null;
- const extent=Math.max(q.w,q.h),id=JSON.stringify([player?'player':actor?.id,m.id,color,L,W,H,env.mirrorSide||0,!!env.mirror,env.quality,env.pressure,
+ const extent=Math.max(q.w,q.h),id=JSON.stringify([materialStamp(env,q),player?'player':actor?.id,m.id,color,L,W,H,env.mirrorSide||0,!!env.mirror,env.quality,env.pressure,
   d.severity,d.angle,d.side,d.at,actor?.crashed,actor?.site,env.g?.steering,actor?.steering,env.indicators,
   !!(player?env.g?.braking:actor?.braking),Math.round((env.ambient??1)*32),env.sunlight?.level<.65,env.weather?.rain>.05,
   extent>45,extent>115,extent>125,extent>190]);
@@ -387,7 +442,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   const detail=(env.preview&&extent>=120||!env.pressure&&env.quality>0&&player&&extent>190)?"high":!env.mirror&&(player||backing>125)?"low":"traffic",key=m.id+":"+detail;
   const spriteKey=wreckViewKey(env,q,m,L,W,H,color,player,actor)||motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor)||softwareSpriteKey(env,q,m,L,W,H,color,player,actor),cached=spriteKey&&softwareSprites.get(spriteKey);
   if(cached){softwareSprites.delete(spriteKey);softwareSprites.set(spriteKey,cached);env.ctx.drawImage(cached,0,0,cached.width,cached.height,q.x,q.y,q.w,q.h);const site=env.mirror?"mirror":"main";status.draws[site]++;status.softwareDraws[site]++;return true;}
-  if(!cpuModels.has(key))cpuModels.set(key,Mesh.models[m.id].build(detail));
+  if(!cpuModels.has(key))cpuModels.set(key,visualModel(m.id).build(detail));
   const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1.35,Math.max(.4,backing/extent*1.35),(env.mirror?96:env.preview||player?320:extent>120?224:144)/extent);
   const w=Math.max(2,Math.round(q.w*ratio)),h=Math.max(2,Math.round(q.h*ratio));
   if(!cpuCanvas){cpuCanvas=document.createElement("canvas");cpuCanvas.width=320;cpuCanvas.height=320;cpuCtx=cpuCanvas.getContext("2d",{alpha:true});}
@@ -401,7 +456,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   const parked=!player&&actor?.site!==undefined,lightOn=!parked&&!env.preview&&(env.sunlight?.level<.65||env.weather?.rain>.05),brake=!parked&&(player?!!env.g?.braking:!!actor?.braking),amb=clamp(env.ambient??1,.1,1);
   const scale=[L/S.length,W/S.width,H/S.height],M=q.matrix,near=1e-5,steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),lim=Mesh.steeringFor(S),roll=wheelRoll(env,S,player,actor);
   const damage=actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
-  const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0,(person>>>12)%4,(!env.mirror&&(player||backing>115))?"high":"low"));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,S.trackOnly?"line:"+(actor?.name||"1"):id));
+  const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0,(person>>>12)%4,(!env.mirror&&!env.pressure&&(player||backing>115))?"high":"low"));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,S.trackOnly?"line:"+(actor?.name||"1"):id));
   function clipCoord(x,y,z){return [M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14],M[3]*x+M[7]*y+M[11]*z+M[15]];}
   function cut(poly,plane){
    const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=plane(a),db=plane(b);if(da>=0)out.push(a);if((da>=0)!==(db>=0)){const k=da/(da-db);out.push(a.map((v,i)=>v+(b[i]-v)*k));}}return out;
@@ -439,7 +494,10 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
    const len=Math.hypot(...n)||1,nx=n[0]/len,ny=n[1]/len,nz=n[2]/len,dx=eyeLocal[0]-p[0],dy=eyeLocal[1]-p[1],dz=eyeLocal[2]-p[2],vl=Math.hypot(dx,dy,dz)||1;
    const lx=.563,ly=-.402,lz=.724,diff=Math.max(0,nx*lx+ny*ly+nz*lz),soft=Math.max(0,-.61*nx+.42*ny+.61*nz);
    const hx=lx+dx/vl,hy=ly+dy/vl,hz=lz+dz/vl,hl=Math.hypot(hx,hy,hz)||1,spec=Math.pow(Math.max(0,(nx*hx+ny*hy+nz*hz)/hl),34),ao=.76+.24*clamp((p[2]-.12)/.50,0,1);
-   return [(.38+.26*Math.max(0,nz)+.34*diff+.14*soft)*(.55+.45*amb)*ao,spec*.22*(.45+.55*amb)];
+   let glow=0;for(const l of env.materials?.lights||[]){const dx=l.x-x,dy=l.y-y,d=Math.hypot(dx*ca+dy*sa-p[0],-dx*sa+dy*ca-p[1],l.z-p[2]);glow+=l.power*Math.max(0,1-d/32)**2/(1+d*d*.018);}
+   const reflected=env.pressure===2?null:reflectionAt(env,p,n,eyeLocal,x,y,a),fresnel=Math.pow(1-Math.abs((dx*nx+dy*ny+dz*nz)/vl),4);
+   const signal=reflected?(reflected[0]*.30+reflected[1]*.45+reflected[2]*.25)*(.025+.05*fresnel):0;
+   return [(.38+.26*Math.max(0,nz)+.34*diff+.14*soft)*(.55+.45*amb)*ao*(1+glow*.22),spec*.27*(.45+.55*amb)+signal];
   }
   for(const part of parts){
    const V=part.vertices,angle=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?lim.innerAngle:lim.outerAngle):0,spin=part.wheel?roll:0,C=Math.cos(angle),D=Math.sin(angle),cr=Math.cos(spin),sr=Math.sin(spin);
@@ -455,11 +513,20 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
      const sky=clamp(((V[i+2]+V[i+9]+V[i+16])/3+part.center[2])/Math.max(.4,S.height),0,1);
      co=[39+sky*31,62+sky*39,73+sky*42].map(v=>Math.round(v*(.6+.4*amb)));
     }
+    if(mat===4&&env.materials?.probes?.length){
+     const p=[(V[i]+V[i+7]+V[i+14])/3+part.center[0],(V[i+1]+V[i+8]+V[i+15])/3+part.center[1],(V[i+2]+V[i+9]+V[i+16])/3+part.center[2]].map((v,i)=>v*scale[i]);
+     const hit=reflectionAt(env,p,norm,eyeLocal,x,y,a);if(hit)co=co.map((v,j)=>Math.round(v*.68+hit[j]*255*.32*(.58+.42*amb)));
+    }
     if(mat===7&&lightOn)co=co.map((v,i)=>Math.max(v,[136,15,10][i]));
     if(mat===7&&brake)co=co.map((v,i)=>Math.max(v,[245,25,15][i]));
     if(mat===6&&lightOn&&V[i]>0)co=co.map((v,i)=>Math.max(v,[240,227,195][i]));
     if(mat===8&&env.indicators?.[(V[i+1]+V[i+8]+V[i+15])<0?0:1])co=[255,172,35];
     if(mat===14||mat>=17)co=c.map((v,k)=>Math.max(co[k],Math.round(v*(.68+.13*amb)*255)));
+    if(env.materials?.lights?.length){
+     const px=(V[i]+V[i+7]+V[i+14])/3+part.center[0],py=(V[i+1]+V[i+8]+V[i+15])/3+part.center[1];
+     let glow=0;for(const l of env.materials.lights){const dx=l.x-x,dy=l.y-y,d=Math.hypot(dx*ca+dy*sa-px,-dx*sa+dy*ca-py,l.z-H*.5);glow+=l.power*Math.max(0,1-d/32)**2/(1+d*d*.018);}
+     co=co.map((v,j)=>Math.min(255,Math.round(v*(1+glow*.22)+glow*[9,7,4][j])));
+    }
     let scraped=false,zone=0;
     if(damage?.severity&&!part.wheel&&!part.rigid){
      const center=[(V[i]+V[i+7]+V[i+14])/3+part.center[0],(V[i+1]+V[i+8]+V[i+15])/3+part.center[1],(V[i+2]+V[i+9]+V[i+16])/3+part.center[2]].map((p,j)=>p*scale[j]);
@@ -517,8 +584,8 @@ function distantViewKey(env,q,m,L,W,H,color,player,actor){
  return key&&key+":"+Math.round((actor.steering||0)*12);
 }
 function draw(env,x,y,a,m,L,W,H,color,player,actor){
- if(!m?.id||!Mesh.models[m.id]||!env.oblique||!env.ctx?.drawImage)return false;
- const spec=Mesh.models[m.id].spec,boundH=spec.trackOnly?H*spec.pantographHeight/spec.height:H;
+ if(!m?.id||!visualModel(m.id)||!env.oblique||!env.ctx?.drawImage)return false;
+ const spec=visualModel(m.id).spec,boundH=spec.trackOnly?H*spec.pantographHeight/spec.height:H;
  const q=projection(env,x,y,a,L,W,boundH,actor);if(!q)return true; // known body outside the frustum, not a generic car
  if(!setup())return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);
  try{
@@ -548,6 +615,13 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],vehiclePalette(color,person));gl.uniform1fv(uniform["uGloss[0]"],vehicleGloss());
   const eye=env.camera.eye||{},vx=(eye.x??(x-12*Math.cos(env.yaw||0)))-x,vy=(eye.y??(y-12*Math.sin(env.yaw||0)))-y,ca=Math.cos(a),sa=Math.sin(a);
   gl.uniform3fv(uniform.uView,[vx*ca+vy*sa,-vx*sa+vy*ca,eye.z||6]);
+  const materials=env.materials||{},probes=materials.probes||[],lights=materials.lights||[];
+  gl.uniform4fv(uniform.uPose,[x,y,ca,sa]);
+  gl.uniform4fv(uniform['uProbeRect[0]'],[0,1].flatMap(i=>{const b=probes[i];return b?[b.x,b.y,b.x+b.w,b.y+b.h]:[0,0,0,0];}));
+  gl.uniform2fv(uniform.uProbeHeight,[probes[0]?.height||0,probes[1]?.height||0]);
+  gl.uniform3fv(uniform['uProbeColor[0]'],[0,1].flatMap(i=>probes[i]?rgb(probes[i].color):[0,0,0]));
+  gl.uniform3fv(uniform['uPoint[0]'],[0,1].flatMap(i=>{const l=lights[i];if(!l)return [0,0,0];const dx=l.x-x,dy=l.y-y;return [dx*ca+dy*sa,-dx*sa+dy*ca,l.z];}));
+  gl.uniform2fv(uniform.uPointPower,[lights[0]?.power||0,lights[1]?.power||0]);
   gl.uniform3fv(uniform.uLight,[.7,-.5,.9]);gl.uniform1f(uniform.uAmbient,clamp(env.ambient??1,.1,1));
   const parked=!player&&actor?.site!==undefined;gl.uniform1f(uniform.uBrake,!parked&&(player?!!env.g?.braking:!!actor?.braking)?1:0);gl.uniform1f(uniform.uLights,!parked&&!env.preview&&(env.sunlight?.level<.65||env.weather?.rain>.05)?1:0);
   const steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),limits=Mesh.steeringFor(S);
@@ -557,7 +631,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   gl.uniform1f(uniform.uGlassAlpha,1);
   gl.uniform2fv(uniform.uIndicators,env.indicators||[0,0]);
   const occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
-  const drawParts=[...parts.filter(p=>!p.glass)];if(model.transparentGlass&&occupied)drawParts.push(occupantPart(S,person%3!==0,(person>>>12)%4,(!env.mirror&&(player||extent>115))?"high":"low"));if(Math.max(q.w,q.h)>45)drawParts.push(platePart(S,S.trackOnly?"line:"+(actor?.name||"1"):id));drawParts.push(...parts.filter(p=>p.glass));
+  const drawParts=[...parts.filter(p=>!p.glass)];if(model.transparentGlass&&occupied)drawParts.push(occupantPart(S,person%3!==0,(person>>>12)%4,(!env.mirror&&!env.pressure&&(player||extent>115))?"high":"low"));if(Math.max(q.w,q.h)>45)drawParts.push(platePart(S,S.trackOnly?"line:"+(actor?.name||"1"):id));drawParts.push(...parts.filter(p=>p.glass));
   for(const part of drawParts){
    if(part.glass){gl.enable(gl.BLEND);gl.blendColor(0,0,0,.32);gl.blendFuncSeparate(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ONE,gl.ZERO);gl.depthMask(false);}
    const delta=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?limits.innerAngle:limits.outerAngle):0;
@@ -590,5 +664,6 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
  }catch(e){status.error=String(e);status.fallbacks++;try{gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);}catch{}return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);}
 }
 root.DrivingAuthoredRenderer={status,draw,projection,wheelRoll};
+root.DrivingAuthoredRenderer.reflectionSample=reflectionSample;
 })(globalThis);
 
