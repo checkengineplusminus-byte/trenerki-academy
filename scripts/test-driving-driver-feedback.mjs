@@ -113,14 +113,14 @@ async function scenario(mobile){
   console.log('PASS '+(mobile?'touch: free drive stays silent after a fault, visual tip, history and reload':'keyboard: speeding, 4 s repeat, braking, reduced motion, history and mute'));
  }finally{await ctx.close();}
 }
-async function restart(mobile){
+async function resume(mobile){
  const ctx=await browser.newContext({viewport:mobile?{width:390,height:760}:{width:1363,height:936},isMobile:mobile,hasTouch:mobile});
  try{
   const page=await ctx.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  const s=checkpoint(false);
+  const s=checkpoint(false);s.bank=271;Object.assign(s.game,{dist:123,earned:41,gameLost:7,legalPoints:3,finesPLN:100,missionCompleted:{B:[2,3]}});assert.ok(E.startMission(s.game,1));
   Object.assign(s.game,E.lane(road,1,road.len*.35,-road.width*.25));
-  await page.addInitScript(save=>localStorage.setItem('trenerki-world-3',JSON.stringify(save)),s);
+  await page.addInitScript(save=>{if(!localStorage.getItem('trenerki-world-3'))localStorage.setItem('trenerki-world-3',JSON.stringify(save));},s);
   await page.goto(url);
   const answer=page.locator('#road-quiz-0');
   await answer.click();
@@ -130,8 +130,13 @@ async function restart(mobile){
    const a=el.getBoundingClientRect(),box=el.closest('#hud-feedback').getBoundingClientRect();
    return a.top>=box.top-1&&a.bottom<=box.bottom+1&&el.scrollWidth<=el.clientWidth+1;
   }),'full lane warning should fit below minimap');
-  await page.locator('#restart').click();
-  await answer.waitFor({state:'visible',timeout:10000});
+  assert.equal(await page.locator('#restart').count(),0,'destructive restart control must be absent');
+  const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('trenerki-world-3')));
+  await page.reload();await answer.waitFor({state:'visible',timeout:10000});
+  const after=await page.evaluate(()=>JSON.parse(localStorage.getItem('trenerki-world-3')));
+  for(const key of ['dist','earned','gameLost','mission','missionCompleted','legalPoints','finesPLN'])assert.deepEqual(after.game[key],before.game[key],key+' survives reloading');
+  assert.equal(after.bank,before.bank,'saved training points survive reloading');
+  assert.ok(Math.hypot(after.game.x-before.game.x,after.game.y-before.game.y)<.01,'same saved location');
   await answer.click();
   const gas=page.locator('[data-key="gas"]');
   if(mobile){
@@ -146,7 +151,7 @@ async function restart(mobile){
   }
   assert.equal(await page.locator('#map').getAttribute('data-render'),'ok');
   assert.deepEqual(errors,[]);
-  console.log('PASS lane warning fits, new drive starts and accelerates on '+(mobile?'touch':'keyboard'));
+  console.log('PASS lane warning fits, no destructive restart, saved progress resumes and accelerates on '+(mobile?'touch':'keyboard'));
  }finally{await ctx.close();}
 }
-try{await scenario(false);await scenario(true);await restart(false);await restart(true);}finally{await browser.close();}
+try{await scenario(false);await scenario(true);await resume(false);await resume(true);}finally{await browser.close();}
