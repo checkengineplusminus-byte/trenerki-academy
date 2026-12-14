@@ -323,7 +323,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 }
 #impact-summary{position:absolute;z-index:24;top:72px;left:50%;transform:translateX(-50%);max-width:80%;padding:8px 13px;border-radius:6px;border:1px solid #cd8c5e;background:#221d19ed;color:#fff0db;font-weight:700;text-align:center;pointer-events:none}#impact-summary[hidden]{display:none!important}
 </style></head><body><div id="game">
-<div class="bar"><button id="restart" title="Nowy przejazd" aria-label="Nowy przejazd">↻</button><button id="zoom" aria-label="Zmień przybliżenie jazdy, poziom 2 z 5" title="Zoom jazdy: rozsuń lub zsuń dwa palce na drodze" data-level="2/5">Zoom 2/5</button><button id="drive-zoom-minus" type="button" aria-label="Oddal widok jazdy" title="Oddal (−)">−</button><button id="drive-zoom-plus" type="button" aria-label="Przybliż widok jazdy" title="Przybliż (+)">+</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="repair" hidden>Serwis kół</button><button id="tank" disabled title="CPN: tankuj za 10 pkt lub bezpłatnie po 3 poprawnych odpowiedziach">⛽ Tankuj</button><select id="category" aria-label="Kategoria prawa jazdy" title="Zmień kategorię prawa jazdy"></select><button id="garage-toggle" title="Otwórz swój garaż">Garaż</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div>
+<div class="bar"><button id="zoom" aria-label="Zmień przybliżenie jazdy, poziom 2 z 5" title="Zoom jazdy: rozsuń lub zsuń dwa palce na drodze" data-level="2/5">Zoom 2/5</button><button id="drive-zoom-minus" type="button" aria-label="Oddal widok jazdy" title="Oddal (−)">−</button><button id="drive-zoom-plus" type="button" aria-label="Przybliż widok jazdy" title="Przybliż (+)">+</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="repair" hidden>Serwis kół</button><button id="tank" disabled title="CPN: tankuj za 10 pkt lub bezpłatnie po 3 poprawnych odpowiedziach">⛽ Tankuj</button><select id="category" aria-label="Kategoria prawa jazdy" title="Zmień kategorię prawa jazdy"></select><button id="garage-toggle" title="Otwórz swój garaż">Garaż</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div>
 <div class="stage"><div id="impact-summary" role="status" hidden></div><div class="map-surface"><canvas id="map" tabindex="0" aria-label="Perspektywiczna jazda 3D; przybliżaj i oddalaj dwoma palcami"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
 
 <div id="gps-hud" class="gps-hud" aria-label="Nawigacja GPS" hidden><span id="gps-arrow" class="gps-arrow" aria-hidden="true"></span><div class="gps-text"><strong id="gps-instruction"></strong><small id="gps-distance"></small><span id="mission-step-hint" hidden></span><button id="mission-interact" hidden></button></div></div>
@@ -1136,7 +1136,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   $("fuel-question").textContent=q?.text||"";
   for(let i=0;i<3;i++){const b=$("fuel-answer-"+i);b.textContent=q?["A. ","B. ","C. "][i]+q.options[i]:"";b.disabled=!q||!!result;}
   $("fuel-skip").disabled=!q||!!result;
-  setControls(true);for(const id of ["restart","vehicle","category","map-toggle","tank","garage-toggle","settings-toggle","missions-toggle"])$(id).disabled=true;
+  setControls(true);for(const id of ["vehicle","category","map-toggle","tank","garage-toggle","settings-toggle","missions-toggle"])$(id).disabled=true;
  }
  function closeFuel(){E.fuelQuizCancel(g);fuelOpen=false;fuelResult=null;$("fuel-panel").hidden=true;for(const id of ["garage-toggle","settings-toggle","missions-toggle"])$(id).disabled=false;hud();save();focusDriving();}
  function openFuel(){if(!ready||fuelOpen||!E.fuelQuizAvailable(g)||overviewOpen||garageMode)return;pause();fuelOpen=true;fuelResult=null;fuelHud();}
@@ -1165,7 +1165,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(lesson&&figure.dataset.scene!==lesson.art){figure.dataset.scene=lesson.art;$("preparation-image").src=preparationImage(lesson);$("preparation-image").alt="Fotografia do lekcji: "+lesson.title;$("preparation-caption").textContent=lesson.title+" · ";const credit=document.createElement("a");credit.href="./driving-theory.html?credits=1";credit.target="_blank";credit.rel="noopener";credit.textContent="Zdjęcia i licencje";$("preparation-caption").append(credit);$("preparation-explanation").replaceChildren(...(lesson.body||[]).map(t=>{const p=document.createElement("p");p.textContent=t;return p;}));$("preparation-steps").replaceChildren(...lesson.steps.map(text=>{const li=document.createElement("li");li.textContent=text;return li;}));tutorial.open=false;}
    $("road-quiz-question").textContent=active.text;
    for(let i=0;i<3;i++)$("road-quiz-"+i).textContent=["A. ","B. ","C. "][i]+active.options[i];
-   if(active.kind==="start"||active.kind==="practice"){if(active.kind==="practice"){running=false;g.v=0;clearHeld();}setControls(true);$("restart").disabled=$("vehicle").disabled=$("category").disabled=$("map-toggle").disabled=true;}
+   if(active.kind==="start"||active.kind==="practice"){if(active.kind==="practice"){running=false;g.v=0;clearHeld();}setControls(true);$("vehicle").disabled=$("category").disabled=$("map-toggle").disabled=true;}
   }
   const show=!!roadQuizResult&&g.worldT<roadQuizResult.until&&!active&&!blocked;
   quizFeedback.hidden=quizResultEl.hidden=!show;
@@ -1213,7 +1213,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const result=m?.phase==="failed"?m.category+":"+m.id+":"+m.start+":"+m.phase:"";
   if(result&&result!==lastMissionResult&&!E.accidentActive(g)&&!E.policeHold(g)&&!g.done){lastMissionResult=result;gpsClear();pause();missionMenu();return;}
   if(m?.phase==="drive")lastMissionResult="";
-  if(q&&!E.accidentActive(g)&&!E.policeHold(g)){if(overviewOpen)setOverview(false);$("mission-panel").hidden=false;running=false;clearHeld();setControls(true);$("vehicle").disabled=$("category").disabled=$("restart").disabled=true;$("mission-question").textContent="Kat. "+q.category+" · "+q.text;for(const [i,id] of ["mission-a","mission-b","mission-c"].entries())$(id).textContent=["A. ","B. ","C. "][i]+q.options[i];}
+  if(q&&!E.accidentActive(g)&&!E.policeHold(g)){if(overviewOpen)setOverview(false);$("mission-panel").hidden=false;running=false;clearHeld();setControls(true);$("vehicle").disabled=$("category").disabled=$("mission-question").textContent="Kat. "+q.category+" · "+q.text;for(const [i,id] of ["mission-a","mission-b","mission-c"].entries())$(id).textContent=["A. ","B. ","C. "][i]+q.options[i];}
  }
  function missionMenu(){const select=$("mission-select"),next=E.nextMission(g);select.replaceChildren();select.hidden=!next;if(next){const opt=document.createElement("option");opt.value=String(next.id);opt.textContent=next.id+". "+next.title+" · "+(next.stages?next.stages.length+" etapy":next.km+" km")+" · "+next.id+" pkt";select.append(opt);select.value=String(next.id);}else select.value="";missionTask();$("mission-panel").hidden=false;missionHud();}
  function missionTask(){const spec=E.missions.find(m=>m.id===Number($("mission-select").value));$("mission-task").textContent=spec?.goal||"Wszystkie dostępne misje zaliczone.";$("mission-start").disabled=!spec||spec.id!==E.nextMission(g)?.id;$("mission-start").textContent=g.mission?.phase==="drive"&&g.mission.id===spec?.id?"Wznów misję":g.mission?.phase==="failed"&&g.mission.id===spec?.id?"Spróbuj ponownie":"Rozpocznij misję";}
@@ -1249,10 +1249,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     status("Wczytano zapisaną jazdę.");
    }else status("Nowa mapa autorska. Zachowano poprzednio zdobyte punkty treningowe.");
   }
-  g.weather=weather;ready=true;resetFeedback();setControls(false);$("vehicle").disabled=$("category").disabled=false;$("restart").disabled=false;lastSignLoc=E.locate(g.x,g.y,g.a);signAt=-Infinity;
+  g.weather=weather;ready=true;resetFeedback();setControls(false);$("vehicle").disabled=$("category").disabled=false;lastSignLoc=E.locate(g.x,g.y,g.a);signAt=-Infinity;
   syncCategory(g.index);updateZoomLabel();shareLabel();startQuizDue=!E.roadQuizQuestion(g)&&!E.accidentActive(g);hud();
  }
- function reset(ask=false){if(fuelOpen||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}const previousAid=g.aidPrevious,legal={ownedModels:g.ownedModels||[],yardStock:g.yardStock||[],yardSales:g.yardSales||0,npcRecovery:g.npcRecovery||[],turnHelp:g.turnHelp!==false,practiceExamSeen:g.practiceExamSeen||[],roadQuizSeen:g.roadQuizSeen||[],fuelQuizSeen:g.fuelQuizSeen||[],missionCompleted:g.missionCompleted||{},legalPoints:g.legalPoints||0,finesPLN:g.finesPLN||0,tickets:g.tickets||[]};gpsClear();clearInterpolation();setOverview(false);cameraState=null;furnitureCache.clear();running=false;clearHeld();const selected=Number($("vehicle").value),index=Number.isInteger(selected)&&E.R.vehicles[selected]?selected:g.index;g=E.fresh(index,false,"city",g.bank+(g.gameWon?0:F.points(g)));resetFeedback();silence();syncCategory(index);g.aidPrevious=previousAid;Object.assign(g,legal);g.weather=weather;g.worldT=Date.now()/1000;g.mode=mode;hidePassedSign();signAhead=[];signAt=-Infinity;lastSignLoc=E.locate(g.x,g.y,g.a);$("end").hidden=true;roadQuizResult=null;if(ask)startQuizDue=true;status("Naciśnij gaz, aby ruszyć.");hud();save();}
+ function reset(ask=false){if(!g.done||fuelOpen||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}const previousAid=g.aidPrevious,legal={ownedModels:g.ownedModels||[],yardStock:g.yardStock||[],yardSales:g.yardSales||0,npcRecovery:g.npcRecovery||[],turnHelp:g.turnHelp!==false,practiceExamSeen:g.practiceExamSeen||[],roadQuizSeen:g.roadQuizSeen||[],fuelQuizSeen:g.fuelQuizSeen||[],missionCompleted:g.missionCompleted||{},legalPoints:g.legalPoints||0,finesPLN:g.finesPLN||0,tickets:g.tickets||[]};gpsClear();clearInterpolation();setOverview(false);cameraState=null;furnitureCache.clear();running=false;clearHeld();const selected=Number($("vehicle").value),index=Number.isInteger(selected)&&E.R.vehicles[selected]?selected:g.index;g=E.fresh(index,false,"city",g.bank+(g.gameWon?0:F.points(g)));resetFeedback();silence();syncCategory(index);g.aidPrevious=previousAid;Object.assign(g,legal);g.weather=weather;g.worldT=Date.now()/1000;g.mode=mode;hidePassedSign();signAhead=[];signAt=-Infinity;lastSignLoc=E.locate(g.x,g.y,g.a);$("end").hidden=true;roadQuizResult=null;if(ask)startQuizDue=true;status("Naciśnij gaz, aby ruszyć.");hud();save();}
   // +X is forward and +Z up; a forward wheel/crank turns clockwise in X/Z.
   function bicycleMotion(actor,t){
    const tau=Math.PI*2,r=.34,gear=2.5,speed=Math.max(0,Number.isFinite(actor?.v)?actor.v:0);
@@ -2133,7 +2133,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const active=E.accidentActive(g),a=g.accident,q=E.accidentQuestion(g),showImpact=active&&a.impact&&a.phase==="quiz"&&(a.arrivalElapsed||0)<1.6,showFall=active&&!!a.victim&&a.phase==="quiz"&&(a.arrivalElapsed||0)<(a.victim.riderSeparation?1.20:.85);$("accident").hidden=!active||showFall||showImpact;
   const impactInfo=$("impact-summary");impactInfo.hidden=!showImpact;
   if(showImpact)writeLabel(impactInfo,(a.impact.severity>.65?"Silne zderzenie":a.impact.severity>.16?"Zderzenie":"Stłuczka")+" · prędkość względna "+a.impact.speedKmh+" km/h");$("accident").dataset.phase=active?a.phase:"";$("accident").dataset.answered=String(!!q?.result);$("accident").setAttribute("aria-modal",String(active&&a.phase!=="departure"));
-  $("restart").disabled=!ready||active;$("vehicle").disabled=$("category").disabled=!ready||active;$("map-toggle").disabled=active;
+  $("vehicle").disabled=$("category").disabled=!ready||active;$("map-toggle").disabled=active;
   if(active){if(overviewOpen)setOverview(false);setControls(true);$("aid-status").textContent=a.phase==="arrival"?(a.victim?"Zabezpieczono miejsce · karetka w drodze…":"Zabezpieczono miejsce · policja, straż i karetka w drodze…"):a.phase==="departure"?"Służby kończą działania.":(a.victim?"Awaryjne włączone · karetka w drodze · pytanie ":"Awaryjne włączone · służby w drodze · pytanie ")+q.number+" z 3";
    if(a.phase==="quiz")$("aid-status").textContent=(a.victim?(a.victim.kind==="cyclist"?"Kolizja z rowerzystą. ":a.victim.kind==="motorcyclist"?"Kolizja z motocyklistą. ":"Kolizja z pieszym. "):a.wreck?.parked?"Kolizja z zaparkowanym pojazdem. ":a.wreck?"Zderzenie z pojazdem. ":"Wypadek. ")+$("aid-status").textContent;
    if(a.phase==="departure"){const remaining=Math.max(0,Math.ceil(E.rescueDepartureSeconds-a.elapsed));$("aid-status").textContent=remaining>0?"3/3 odpowiedzi · "+(a.victim?"karetka zabiera poszkodowanego":a.wreck?"pomoc drogowa zabezpiecza uszkodzony pojazd":"służby kończą działania")+" · "+remaining+" s":"3/3 odpowiedzi · wznawianie jazdy…";}
@@ -2149,7 +2149,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   $("police").hidden=!hold||acc||g.done;$("police-request").hidden=p?.phase!=="requested"||acc||g.done;
   $("police-request").textContent=p?.phase==="requested"?"POLICJA · Zatrzymaj się w bezpiecznym miejscu.":"";
   if(hold&&!acc&&!g.done){$("police-details").textContent="Pomiar: "+p.entry.measured+" km/h · limit "+p.entry.limit+" km/h · mandat "+p.entry.pln+" zł · "+p.entry.points+" pkt karnych. "+(p.elapsed<3?"Trwa kontrola…":"Kontrola zakończona.");$("police-release").disabled=p.elapsed<3;setControls(true);}
-  if(p&&!g.done){$("restart").disabled=true;$("vehicle").disabled=$("category").disabled=true;}if(hold)$("map-toggle").disabled=true;
+  if(p&&!g.done){$("vehicle").disabled=$("category").disabled=true;}if(hold)$("map-toggle").disabled=true;
  }
  // A parked save can still be on the opposing lane. Warn before the
  // accelerator is pressed and keep a single continuous offence across reload.
@@ -5150,7 +5150,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    window.addEventListener("mouseup",()=>releaseContact("mouse"));
   }
  }
- $("restart").onclick=()=>reset(true);$("endnew").onclick=()=>reset(true);$("vehicle").onchange=()=>{$("vehicle").blur();changeVehicle();focusDriving();};$("category").onchange=()=>{$("category").blur();const i=E.R.vehicles.findIndex(v=>v.cat===$("category").value);if(i<0||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}syncCategory(i);changeVehicle();focusDriving();};$("zoom").onclick=()=>{setDriveZoom((zoom+1)%driveScales.length);save();focusDriving();};
+ $("endnew").onclick=()=>reset(true);$("vehicle").onchange=()=>{$("vehicle").blur();changeVehicle();focusDriving();};$("category").onchange=()=>{$("category").blur();const i=E.R.vehicles.findIndex(v=>v.cat===$("category").value);if(i<0||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}syncCategory(i);changeVehicle();focusDriving();};$("zoom").onclick=()=>{setDriveZoom((zoom+1)%driveScales.length);save();focusDriving();};
  function zoomDrivingBy(delta){if(drivingInputBlocked())return false;if(setDriveZoom(zoom+delta))save();focusDriving();return true;}
  $("drive-zoom-minus").onclick=()=>zoomDrivingBy(-1);$("drive-zoom-plus").onclick=()=>zoomDrivingBy(1);
  let wheelAt=-Infinity;
@@ -5184,7 +5184,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(document.hidden){hiddenWorldAt=Date.now();pause();}
   else if(hiddenWorldAt!==null){g.worldT+=Math.max(0,(Date.now()-hiddenWorldAt)/1000);hiddenWorldAt=null;last=0;carry=0;clearInterpolation();}
  });
- if(embedded){setControls(true);for(const id of ["vehicle","restart"])$(id).disabled=true;status("Wczytuję zapis konta…");window.addEventListener("message",e=>{if(e.origin!==location.origin||e.source!==window.parent||e.data?.mode!=="journey")return;if(e.data.type==="trenerki-driving-key"){
+ if(embedded){setControls(true);for(const id of ["vehicle"])$(id).disabled=true;status("Wczytuję zapis konta…");window.addEventListener("message",e=>{if(e.origin!==location.origin||e.source!==window.parent||e.data?.mode!=="journey")return;if(e.data.type==="trenerki-driving-key"){
  if(e.data.action==="clear"){clearHeld();return;}
  if(!Object.hasOwn(keymap,e.data.code)&&!["KeyM","Escape"].includes(e.data.code))return;
  if(e.data.action==="up"){releaseHeld(e.data.code);return;}
