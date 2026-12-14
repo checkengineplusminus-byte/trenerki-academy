@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {readFileSync} from 'node:fs';
+const host='http://127.0.0.1:8787',html=readFileSync('public/academy/driving-world.html','utf8');
+const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try{
+ for(const software of [false,true]){
+  const ctx=await browser.newContext({viewport:{width:1100,height:600}}),page=await ctx.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  if(software)await page.addInitScript(()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,...a){return k==='webgl2'?null:get.call(this,k,...a);};});
+  await page.route(host+'/academy/impact-gallery',r=>r.fulfill({contentType:'text/html',body:`<!doctype html><style>body{margin:0;background:#c9d2d5;font:18px system-ui;color:#1d2a30}canvas{display:block}p{position:absolute;top:0;width:33%;text-align:center}</style><p>10 km/h</p><p style="left:33%">50 km/h</p><p style="left:66%">100 km/h</p><canvas id="gallery" width="1100" height="600"></canvas><script src="/academy/driving-authored-mesh.js"></script><script src="/academy/driving-authored-renderer.js"></script><script src="/academy/driving-world-engine.js"></script>`}));
+  await page.goto(host+'/academy/impact-gallery');
+  const report=await page.evaluate(()=>{
+   const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),Mesh=DrivingAuthoredMesh,R=DrivingAuthoredRenderer,E=worldEngine({population:false}),S=Mesh.models['125p'].spec,m={id:'125p'};
+   const images=[];
+   for(let i=0;i<3;i++){
+    const left=i*366,scale=60,yaw=-2.35;
+    const P=(x,y,z=0)=>[left+182+(-x*Math.sin(yaw)+y*Math.cos(yaw))*scale,440+((x*Math.cos(yaw)+y*Math.sin(yaw))*.44-z)*scale];
+    const camera={width:1100,height:600,eye:{x:8,y:8,z:5},project:P,scaleAt:()=>scale,tilt:.44};
+    const speed=[10,50,100][i]/3.6,impact=E.impactRecord({x:0,y:0,a:0,v:speed,length:S.length,width:S.width,massKg:1200},{x:S.length-.08,y:0,a:Math.PI,v:speed,length:S.length,width:S.width,massKg:1200});
+    const actor={id:'test-car-'+i,damage:impact.a,crashed:true};
+    const ok=R.draw({ctx,camera,P,oblique:true,preview:true,ambient:1,yaw,quality:1,sunlight:{level:1},weather:{rain:0}},0,0,0,m,S.length,S.width,S.height,'#a73830',false,actor);
+    images.push({ok,severity:impact.a.severity});
+   }
+   return {images,state:R.status};
+  });
+  assert.ok(report.images.every(i=>i.ok));assert.ok(report.images[2].severity>report.images[0].severity*10);
+  assert.equal(report.state.fallbacks,0);assert.equal(report.state.error,null);
+  if(!software)assert.equal(report.state.state,'ready','GPU must support damaged meshes');
+  await page.screenshot({path:'/tmp/driving-vehicle-impact-gallery-'+(software?'cpu':'gpu')+'.png'});
+  assert.deepEqual(errors,[]);
+  console.log('IMPACT GALLERY',software?'CPU':'GPU',JSON.stringify(report));await ctx.close();
+ }
+ for(const mobile of [false,true]){
+  const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:800},isMobile:mobile,hasTouch:mobile}),page=await context.newPage(),errors=[];
+  await context.addInitScript(()=>{Date.now=()=>Date.parse('2026-12-14T11:00:00Z');});
+  page.on('pageerror',e=>errors.push(e.message));
+  const marker=' function save(){';assert.equal(html.split(marker).length,2);
+  const test=html.replace(marker,` window.__impactQA=speed=>{
+   const v=E.R.vehicles.findIndex(v=>v.model==='125p'),rd=E.roads.find(r=>r.name==='ul. Główna'&&r.len>120&&!r.oneway),d=rd.len*.55;
+   g=E.fresh(v,false,'city');Object.assign(g,E.lane(rd,1,d),{a:rd.a,v:speed/3.6,worldT:Date.now()/1000,t:20,roadQuiz:null});E.restoreTrailer(g,{});
+   const hit={id:'qa-impact',kind:'car',model:'polonez',road:rd.id,dir:-1,d:rd.len-d-(E.playerLength(g)+E.classicProfile('polonez').length)/2+.04,v:speed/3.6,wait:0};g.traffic=[hit];
+   startQuizDue=false;E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>.3,hit);running=false;clearInterpolation();hud();return g.damage;
+  };`+marker);
+  await page.route(host+'/academy/driving-impact-qa',r=>r.fulfill({contentType:'text/html',body:test}));
+  await page.goto(host+'/academy/driving-impact-qa',{waitUntil:'domcontentloaded'});
+  await page.locator('#road-quiz-0').click({timeout:90000});
+  for(const speed of [10,50,100]){
+   const damage=await page.evaluate(speed=>window.__impactQA(speed),speed);
+   await page.locator('#impact-summary').waitFor({state:'visible'});
+   assert.match(await page.locator('#impact-summary').textContent(),new RegExp(String(speed*2)+' km/h'));
+   await page.waitForTimeout(750);
+   assert.equal(await page.locator('#map').getAttribute('data-render'),'ok');
+   await page.screenshot({path:'/tmp/driving-vehicle-impact-'+speed+'-'+(mobile?'phone':'desktop')+'.png'});
+   await page.locator('#aid-0').waitFor({state:'visible',timeout:8000});
+   assert.ok(damage.severity>0);
+   assert.deepEqual(errors,[]);
+  }
+  console.log('PASS speed-scaled crash, visible impact, finite camera and first-aid handover',mobile?'mobile':'desktop');await context.close();
+ }
+}finally{await browser.close();}

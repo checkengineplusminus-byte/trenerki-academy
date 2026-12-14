@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {readFileSync} from 'node:fs';
+const require=createRequire(import.meta.url);
+const src=readFileSync(new URL('../public/academy/driving-world-engine.js',import.meta.url),'utf8');
+const E=new Function(src+';return worldEngine({population:false});')();
+const Mesh=require('../public/academy/driving-authored-mesh.js');
+const actor={x:100,y:100,a:0,length:4.5,width:1.8,massKg:1200};
+for(const angle of [0,Math.PI/2,Math.PI]){
+ const n={...actor,x:angle===Math.PI/2?100:104.4,y:angle===Math.PI/2?101.7:100,a:angle,v:0};
+ let prior=-1;
+ for(const speed of [5,15,30,50,90,130]){
+  const collision=E.impactRecord({...actor,v:speed/3.6},n);
+  assert.ok(collision.a.severity>=prior);prior=collision.a.severity;
+  assert.ok(collision.energyKJ>=0&&Number.isFinite(collision.energyKJ));
+ }
+}
+const rear=E.impactRecord({...actor,v:50/3.6},{...actor,x:104.4,v:0});
+const frontal=E.impactRecord({...actor,v:50/3.6},{...actor,x:104.4,a:Math.PI,v:50/3.6});
+const convoy=E.impactRecord({...actor,v:50/3.6},{...actor,x:104.4,v:50/3.6});
+assert.ok(frontal.energyKJ>rear.energyKJ*3.99);
+assert.ok(frontal.a.severity>rear.a.severity);
+assert.equal(convoy.energyKJ,0);
+assert.ok(Math.abs(rear.b.angle)>3.1,'rear impact must deform the back');
+const lorry=E.impactRecord({...actor,v:50/3.6},{...actor,x:104.4,massKg:18000});
+assert.ok(lorry.a.severity>lorry.b.severity*5,'mass-dependent crush');
+for(const angle of [0,Math.PI/2,-Math.PI/2,Math.PI]){
+ const contact=[Math.cos(angle)*2,Math.sin(angle)*.8,.7];
+ const d={angle,severity:.9},damaged=Mesh.deformBody(contact,4.5,1.8,1.5,d);
+ assert.ok(damaged.every(Number.isFinite));
+ assert.ok((damaged[0]-contact[0])*Math.cos(angle)+(damaged[1]-contact[1])*Math.sin(angle)<-.2);
+ const other=[-contact[0],-contact[1],.7];
+ assert.deepEqual(Mesh.deformBody(other,4.5,1.8,1.5,d),other,'opposite end remains unchanged');
+}
+const B=E.defaultVehicle,road=E.roads.find(r=>r.len>700&&!r.oneway&&!r.station&&!r.feature.closed);
+let priorSeverity=-1,priorDebris=-1;
+for(const speed of [5,20,50,100]){
+ const g=E.fresh(B);Object.assign(g,E.lane(road,1,250),{a:road.a,v:speed/3.6,worldT:50,t:20,roadQuiz:null});
+ const hit={id:'impact-target',kind:'car',model:'125p',road:road.id,dir:1,d:254.4,v:0,wait:0};g.traffic=[hit];
+ E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>.3,hit);
+ assert.ok(g.damage.severity>priorSeverity);priorSeverity=g.damage.severity;
+ assert.ok(g.damage.at===50&&Number.isFinite(g.damage.angle));
+ assert.ok(hit.damage&&Math.abs(hit.damage.angle)>3);
+ assert.equal(g.v,0);assert.ok(g.accident.impact&&E.accidentQuestion(g));
+ const effect=E.impactEffects(g,50.25);
+ assert.ok(effect.debris.length>=priorDebris);priorDebris=effect.debris.length;
+ assert.ok(effect.debris.length<=90);
+ assert.deepEqual(E.impactEffects(g,50.25),effect,'repeatable debris positions');
+ for(const p of effect.debris)assert.ok([p.x,p.y,p.z,p.size].every(Number.isFinite)&&p.z>=0);
+ assert.equal(E.impactEffects(g,90).debris.length,0);
+ const saved=JSON.parse(JSON.stringify(g)),restored=E.fresh(B);
+ Object.assign(restored,{x:g.x,y:g.y,a:g.a,worldT:50});E.restoreRecoveryState(restored,saved);
+ assert.deepEqual(restored.damage,g.damage);
+ const traffic=E.fresh(B);Object.assign(traffic,{x:g.x,y:g.y,a:g.a,worldT:50});
+ E.restoreNearbyTraffic(traffic,{worldT:50,nearTraffic:E.nearbyTrafficSave(g)});
+ assert.deepEqual(traffic.traffic[0].damage,hit.damage);
+ console.log(JSON.stringify({speed,severity:g.damage.severity,relativeKmh:g.accident.impact.speedKmh,debris:effect.debris.length,energyKJ:g.accident.impact.energyKJ}));
+}
+const bad=E.cleanDamage({severity:Infinity});assert.equal(bad,null);
+assert.deepEqual(E.cleanDamage({severity:.6,side:-1}),{severity:.6,side:-1});
+console.log('PASS impact energy, closing speed, mass, directional deformation, bounded fragments and damage persistence.');
