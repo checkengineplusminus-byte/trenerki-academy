@@ -39,12 +39,12 @@ try{
   await context.addInitScript(()=>{Date.now=()=>Date.parse('2026-12-14T11:00:00Z');});
   page.on('pageerror',e=>errors.push(e.message));
   const marker=' function save(){';assert.equal(html.split(marker).length,2);
-  const test=html.replace(marker,` window.__impactQA=speed=>{
-   const v=E.R.vehicles.findIndex(v=>v.model==='125p'),rd=E.roads.find(r=>r.name==='Droga Regionalna 1'&&r.urban&&r.len>80&&!r.oneway),d=rd.len*.55;
-   g=E.fresh(v,false,'city');Object.assign(g,E.lane(rd,1,d),{a:rd.a,v:speed/3.6,worldT:Date.now()/1000,t:20,roadQuiz:null});E.restoreTrailer(g,{});
+  const test=html.replace(marker,` window.__impactQA=(speed,trailer=false)=>{
+   const v=E.R.vehicles.findIndex(v=>trailer?v.cat==='B+E':v.model==='125p'),rd=E.roads.find(r=>r.name==='Droga Regionalna 1'&&r.urban&&r.len>80&&!r.oneway),d=rd.len*.55;
+   g=E.fresh(v,false,'city');syncCategory(v);Object.assign(g,E.lane(rd,1,d),{a:rd.a,v:speed/3.6,worldT:Date.now()/1000,t:20,roadQuiz:null});E.restoreTrailer(g,{});
    const hit={id:'qa-impact',kind:'car',model:'polonez',road:rd.id,dir:-1,d:rd.len-d-(E.playerLength(g)+E.classicProfile('polonez').length)/2+.04,v:speed/3.6,lateral:-rd.width*.25,wait:0};g.traffic=[hit];
    if(!E.playerContact(g,E.npcPoint(hit),E.npcHeading(hit),E.actorLength(hit),E.actorWidth(hit)))throw Error('Crash test must start at real same-lane contact');
-   startQuizDue=false;E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>.3,hit);running=false;clearInterpolation();hud();return g.damage;
+   zoom=4;updateZoomLabel();resize();startQuizDue=false;E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>.3,hit);running=false;clearInterpolation();hud();return g.damage;
   };`+marker);
   await page.route(host+'/academy/driving-impact-qa',r=>r.fulfill({contentType:'text/html',body:test}));
   await page.goto(host+'/academy/driving-impact-qa',{waitUntil:'domcontentloaded'});
@@ -60,6 +60,12 @@ try{
    assert.ok(damage.severity>(speed===100?.8:speed===50?.5:0));
    assert.deepEqual(errors,[]);
   }
-  console.log('PASS speed-scaled crash, visible impact, finite camera and first-aid handover',mobile?'mobile':'desktop');await context.close();
+  const trailerDamage=await page.evaluate(()=>window.__impactQA(100,true));
+  await page.locator('#impact-summary').waitFor({state:'visible'});
+  await page.waitForTimeout(750);
+  assert.ok(trailerDamage.severity>.6);assert.equal(await page.locator('#map').getAttribute('data-render'),'ok');
+  await page.screenshot({path:'/tmp/driving-vehicle-impact-trailer-'+(mobile?'phone':'desktop')+'.png'});
+  await page.locator('#aid-0').waitFor({state:'visible',timeout:8000});assert.deepEqual(errors,[]);
+  console.log('PASS speed-scaled crash at zoom 5, trailer collision, visible impact, finite camera and first-aid handover',mobile?'mobile':'desktop');await context.close();
  }
 }finally{await browser.close();}
