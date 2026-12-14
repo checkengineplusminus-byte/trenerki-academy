@@ -70,3 +70,24 @@ console.log('PASS impact energy, closing speed, mass, directional deformation, b
  assert.equal(g.v,0);assert.equal(g.accident.wreck,undefined,'a building cannot become a towable car');
  console.log('PASS speed-dependent damage against a solid wall.');
 }
+// A settled damaged vehicle should retain its finished CPU image, while a
+// changed light, impact side or moving vehicle must repaint immediately.
+{
+ const html=readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8');
+ const from=html.indexOf(' function chaseCamera('),to=html.indexOf(' // Batch the road surface',from);
+ const chase=new Function(html.slice(from,to)+';return chaseCamera;')(),root={DrivingAuthoredMesh:Mesh};
+ let uploads=0;
+ const doc={createElement(){return {getContext(k){if(k==='webgl2')return null;return {createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}},putImageData(){uploads++}};}};}};
+ const src=readFileSync(new URL('../public/academy/driving-authored-renderer.js',import.meta.url),'utf8');
+ new Function('document','globalThis',src)(doc,root);
+ const R=root.DrivingAuthoredRenderer,m=E.classicProfile('125p'),camera=chase(0,0,0,1363,795,4,E.vehicle(B),0,false);
+ const env={ctx:{drawImage(){}},camera,P:camera.project,oblique:true,ambient:1,yaw:0,sunlight:{level:1},weather:{rain:0},quality:0,pressure:2,dpr:.36,indicators:[0,0],visualT:100};
+ const n={kind:'car',model:'125p',id:'retained-wreck',v:0,crashed:true,damage:{severity:.8,angle:0,at:1}};
+ const draw=()=>assert.ok(R.draw(env,18,1,0,m,m.length,m.width,m.height,'#376143',false,n));
+ draw();const first=uploads;draw();assert.equal(uploads,first);
+ for(const change of [()=>n.damage.angle=Math.PI,()=>n.damage.severity=.6,()=>n.braking=true,()=>env.indicators=[0,1]]){
+  const before=uploads;change();draw();assert.equal(uploads,before+1);
+ }
+ n.v=2;const before=uploads;draw();draw();assert.equal(uploads,before+2);
+ console.log('PASS settled damaged raster reuse and live invalidation.');
+}

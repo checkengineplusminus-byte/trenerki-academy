@@ -340,6 +340,24 @@ function motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor){
    Math.round(q.w/12),Math.round(q.h/12),Math.round((env.ambient??1)*32),env.sunlight?.level<.65,
    env.weather?.rain>.05,!!actor.braking,env.indicators||[0,0],Math.round((actor.steering||0)*12)]);
 }
+// Settled wrecks need no new raster until their camera, light or damage changes.
+// Keep this separate from traffic reuse so a moving damaged car stays live.
+const wreckViews=new Map();let wreckSerial=0;
+function wreckViewKey(env,q,m,L,W,H,color,player,actor){
+ const d=actor?.damage||(player?env.g?.damage:null),speed=player?env.g?.v:actor?.v;
+ if(!d||env.preview||Math.abs(speed||0)>.03||actor?.recoveryBody||actor?.loaded||actor?.onRecoveryBed||actor?.towZ||actor?.towPitch||actor?.fallRoll||
+    Number.isFinite(d.at)&&(env.visualT??env.g?.worldT??0)-d.at<1.6)return null;
+ const c=env.camera;if(q.x<3||q.y<3||q.x+q.w>c.width-3||q.y+q.h>c.height-3)return null;
+ const extent=Math.max(q.w,q.h),id=JSON.stringify([player?'player':actor?.id,m.id,color,L,W,H,env.mirrorSide||0,!!env.mirror,env.quality,env.pressure,
+  d.severity,d.angle,d.side,d.at,actor?.crashed,actor?.site,env.g?.steering,actor?.steering,env.indicators,
+  !!(player?env.g?.braking:actor?.braking),Math.round((env.ambient??1)*32),env.sunlight?.level<.65,env.weather?.rain>.05,
+  extent>45,extent>115,extent>125,extent>190]);
+ const old=wreckViews.get(id);
+ if(old&&sameParkedView(old.q,q,L,W,H,env.dpr||1,.3))return old.key;
+ const key='wreck-'+(++wreckSerial);if(wreckViews.size>=64)wreckViews.delete(wreckViews.keys().next().value);
+ wreckViews.set(id,{q,key});return key;
+}
+
 // The authored meshes are triangle lists. Index identical position/normal
 // tuples once per part. Lighting stays separate across sharp edges and
 // transformations are recomputed for every new camera and wheel pose.
@@ -367,7 +385,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
  try{
   const extent=Math.max(q.w,q.h),backing=env.pressure===2&&!player&&!env.preview?Math.min(extent,extent*(env.dpr||1)):extent;
   const detail=(env.preview&&extent>=120||!env.pressure&&env.quality>0&&player&&extent>190)?"high":!env.mirror&&(player||backing>125)?"low":"traffic",key=m.id+":"+detail;
-  const spriteKey=motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor)||softwareSpriteKey(env,q,m,L,W,H,color,player,actor),cached=spriteKey&&softwareSprites.get(spriteKey);
+  const spriteKey=wreckViewKey(env,q,m,L,W,H,color,player,actor)||motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor)||softwareSpriteKey(env,q,m,L,W,H,color,player,actor),cached=spriteKey&&softwareSprites.get(spriteKey);
   if(cached){softwareSprites.delete(spriteKey);softwareSprites.set(spriteKey,cached);env.ctx.drawImage(cached,0,0,cached.width,cached.height,q.x,q.y,q.w,q.h);const site=env.mirror?"mirror":"main";status.draws[site]++;status.softwareDraws[site]++;return true;}
   if(!cpuModels.has(key))cpuModels.set(key,Mesh.models[m.id].build(detail));
   const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1.35,Math.max(.4,backing/extent*1.35),(env.mirror?96:env.preview||player?320:extent>120?224:144)/extent);
@@ -504,7 +522,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
  const q=projection(env,x,y,a,L,W,boundH,actor);if(!q)return true; // known body outside the frustum, not a generic car
  if(!setup())return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);
  try{
-  const viewKey=motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor)||distantViewKey(env,q,m,L,W,H,color,player,actor);
+  const viewKey=wreckViewKey(env,q,m,L,W,H,color,player,actor)||motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor)||distantViewKey(env,q,m,L,W,H,color,player,actor);
   const retained=viewKey&&distantGpuViews.get(viewKey);
   if(retained){
    env.ctx.drawImage(retained,0,0,retained.width,retained.height,q.x,q.y,q.w,q.h);
