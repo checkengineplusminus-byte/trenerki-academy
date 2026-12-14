@@ -96,7 +96,7 @@ console.log('PASS living map, ADR and persistent vehicle recovery',JSON.stringif
    assert.equal(JSON.stringify(actor),before,'rendering must not mutate actors');
   }
   assert.notEqual(cached({id:'person-1',role:'adult'}),cached({id:'person-1',role:'child'}));
-  assert.notEqual(cached({id:'worker-1',role:'service'},'#222222'),cached({id:'worker-1',role:'service'},'#333333'));
+  assert.equal(cached({id:'worker-1',role:'service'},'#222222'),cached({id:'worker-1',role:'service'},'#333333'),'a projection fallback tint cannot change the uniform');
   // A changing outfit must replace the same actor entry rather than allocate
   // hundreds of variant keys. Typed IDs remain independent.
   cache.clear();

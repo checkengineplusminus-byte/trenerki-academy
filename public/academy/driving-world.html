@@ -1348,7 +1348,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    env={...env,indicators};
    const len=L,width=W,height=H;
    const c=Math.cos(a),s=Math.sin(a),sc=camera.scaleAt(x,y),l=L/2,w=W/2,paint=shade(col||m.color,ambient),lightPaint=shade(col||m.color,ambient*1.13),dark=shade(col||m.color,ambient*.69),glass=shade("#365565",ambient*.94);
-   const material=env.preview?null:env.materials||(sc>5?vehicleMaterials(x,y,1-(sunlight?.level??1)):null);
+   const material=env.preview?null:env.materials||null;
    env={...env,materials:material};
    const damage=actor?.damage||(player?g.damage:null);
    if(damage?.at){const age=visualT-damage.at;if(age>=0&&age<1.6){const pulse=Math.sin(age*16)*Math.exp(-age*3.5)*damage.severity;actor={...actor,towPitch:(actor?.towPitch||0)+pulse*.10*Math.cos(damage.angle||0)};}}
@@ -2406,7 +2406,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // every projection (main view, mirrors, distant silhouettes). An outfit
   // change replaces that actor's entry instead of consuming another slot.
   const id=p.id,role=p.role,child=!!p.child,riding=p.riding,work=!!p.work,color=p.color;
-  if(id==null||typeof id!=="string"&&typeof id!=="number")return buildCitizenProfile(p,fallback);
+  if(id!=null&&typeof id!=="string"&&typeof id!=="number")return buildCitizenProfile(p,fallback);
   const existing=citizenProfileCache.get(id);
   if(existing&&existing.role===role&&existing.child===child&&existing.work===work&&existing.color===color)return existing.profile;
   const profile=buildCitizenProfile(p,fallback);
@@ -3372,7 +3372,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const profile=model||{style:generic,color:colour,id:training?.type==="motorcar"?"training-car":undefined,modern:true};
     const H=(training?.trailer&&training?.type==="motorcar"?1.55:training?.height)||model?.height||n.height||(n.kind==="emergency"?E.rescueInfo(n).height:n.kind==="bus"||n.kind==="tram"?3.1:n.kind==="trailer"?1.65:n.kind==="tow"?2.5:n.kind==="farm"?n.combine?3.5:2.9:1.5);
     const env={ctx:c,camera:{scaleAt:view.scaleAt,tilt:0,depthCos:1,depthSin:0,eye:view.origin,viewDepth:(x,y)=>view.depth(x,y),near:.35,width:c.canvas.width,height:c.canvas.height},P:view.project,ambient,shade,polygon:()=>{},clipPolygon:polygon,oblique:true,yaw:view.heading,quality:0,weather,sunlight,g,visualT:g.worldT,glow:()=>{},mirror:true,mirrorSide:side,pressure,recoveryFaces:mirrorRecoveryFaces};
-    const drawOne=(q,m,length,width,height,actor)=>{if([q.x,q.y,q.a,length,width,height].every(Number.isFinite))renderVehicleMesh(env,q.x,q.y,q.a,m,length,width,height,colour,false,actor);};
+    const drawOne=(q,m,length,width,height,actor)=>{if([q.x,q.y,q.a,length,width,height].every(Number.isFinite))renderVehicleMesh({...env,materials:view.scaleAt(q.x,q.y)>5?vehicleMaterials(q.x,q.y,1-sunlight.level):null},q.x,q.y,q.a,m,length,width,height,colour,false,actor);};
     if(training?.trailer&&!own){
      const geom=E.trailerGeometry(training),parts=E.combinationBodies(p,training,n.trailerState);
      const draws=[{part:parts[0],model:{...profile,style:training.cat==="C+E"?"tractor-head":profile.style},height:training.type==="motorcar"?1.55:training.height,actor:n},{part:parts[1],model:{style:"trailer",color:colour},height:training.type==="hgv"?3.5:training.type==="agricultural"?1.5:1.65,actor:trailerLampActor(g,n,training,geom)}];
@@ -4709,7 +4709,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // windows, round/rectangular lights and two-wheeler construction.
   let recoveryFaces=null;
   function classicVehicle(x,y,a,m,L,W,H,col,player,actor){
-   const env={ctx,camera,P,ambient,shade,polygon,oblique,yaw,quality,weather,sunlight,g,visualT,glow,recoveryFaces,pressure,dpr,materials:oblique?vehicleMaterials(x,y,1-sunlight.level):null};
+   const env={ctx,camera,P,ambient,shade,polygon,oblique,yaw,quality,weather,sunlight,g,visualT,glow,recoveryFaces,pressure,dpr,materials:oblique&&camera.scaleAt(x,y)>5?vehicleMaterials(x,y,1-sunlight.level):null};
    // The tow car and its trailer are separate rigid bodies. Keep their
    // native geometry and depth order. During turns re-render each changed
    // view; quantise only subpixel changes in hitch angle on straight roads.
