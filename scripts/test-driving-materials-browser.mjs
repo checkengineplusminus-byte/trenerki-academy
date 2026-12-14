@@ -54,7 +54,17 @@ try{
   g=E.fresh(index,false,'city');syncCategory(index);Object.assign(g,E.lane(road,1,Math.max(8,plot.u-24)),{a:road.a,v:0,t:20,worldT:Date.parse(night?'2026-12-14T22:00:00Z':'2026-12-14T11:00:00Z')/1000,roadQuiz:null});E.restoreTrailer(g,{});roadQuizResult=null;
   zoom=4;pressure=load;quality=1;cameraState=null;sunlight=E.daylight(new Date(g.worldT*1000));weather=E.weatherAt(new Date(g.worldT*1000));lightAt=0;updateZoomLabel();resize();startQuizDue=false;running=false;clearInterpolation();hud();draw(0);
   const people=E.walkersNear(g,180,true).map(p=>({id:p.id,profile:citizenProfile(p,'#aabbcc')}));
-  return {people,level:sunlight.level,render:canvas.dataset.render,source:globalThis.DrivingAuthoredRenderer?.status,buildings:E.urbanSitesNear(g.x,g.y,200).reduce((n,s)=>n+s.buildings.length,0)};
+  return {sky:!!streetMaterials.sky,grain:!!streetMaterials.grain,crowns:streetMaterials.trees.size,people,level:sunlight.level,render:canvas.dataset.render,source:globalThis.DrivingAuthoredRenderer?.status,buildings:E.urbanSitesNear(g.x,g.y,200).reduce((n,s)=>n+s.buildings.length,0)};
+ };
+ window.__slopeQA=(fraction)=>{
+  const profile=E.roads.map(E.roadTerrain).find(p=>p&&p.grade>.044&&p.r.len>900);
+  const road=profile.r,u=profile.buffer+profile.period*fraction;
+  const index=E.defaultVehicle;g=E.fresh(index,false,'city');syncCategory(index);
+  Object.assign(g,E.lane(road,1,u),{a:road.a,v:0,t:20,worldT:Date.parse('2026-12-14T11:00:00Z')/1000,roadQuiz:null});
+  sunlight=E.daylight(new Date(g.worldT*1000));weather=E.weatherAt(new Date(g.worldT*1000));
+  clearInterpolation();cameraState=null;resize();hud();draw(0);
+  const cam=terrainCamera(chaseCamera(g.x,g.y,g.a,w,h,zoom,E.vehicle(index),quality,mobileDisplay),g,g.a);
+  return {grade:cam.grade,expected:E.roadSlope(road,u,g.a),horizon:cam.horizon/h,road:road.name};
  };`;
  for(const mobile of [false,true]){
   const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:800},hasTouch:mobile,isMobile:mobile}),page=await context.newPage(),errors=[];
@@ -65,11 +75,20 @@ try{
   for(const [name,night,load] of [['day',false,0],['night',true,0],['night-load',true,2]]){
    const report=await page.evaluate(([night,load])=>window.__sceneQA(night,load),[night,load]);
    await page.waitForTimeout(250);assert.equal(report.render,'ok');assert.ok(night?report.level<.05:report.level>.95);assert.ok(report.buildings>0);assert.deepEqual(errors,[]);
+   assert.ok(report.sky&&report.grain&&report.crowns>0&&report.crowns<=24);
    if(name==='day')day=report;else if(name==='night-load'){
     const prev=new Map(day.people.map(p=>[String(p.id),p.profile]));for(const p of report.people)if(prev.has(String(p.id)))assert.deepEqual(p.profile,prev.get(String(p.id)),'same wardrobe across lighting and adaptive load');
    }
    await page.screenshot({path:'/tmp/driving-vehicle-scene-'+name+'-'+(mobile?'phone':'desktop')+'.png'});
    console.log('PASS SCENE MATERIALS',mobile?'phone':'desktop',name,JSON.stringify({render:report.render,people:report.people.length,buildings:report.buildings,state:report.source}));
+  }
+  for(const fraction of [.25,.50,.75]){
+   const hill=await page.evaluate(f=>window.__slopeQA(f),fraction);
+   assert.ok(Math.abs(hill.grade-hill.expected)<.0002);
+   assert.ok(fraction===.5?Math.abs(hill.horizon-.3)<.0002:fraction<.5?hill.horizon>.3:hill.horizon<.3);
+   await page.waitForTimeout(250);
+   await page.screenshot({path:'/tmp/driving-vehicle-slope-'+fraction+'-'+(mobile?'phone':'desktop')+'.png'});
+   assert.deepEqual(errors,[]);
   }
   await context.close();
  }

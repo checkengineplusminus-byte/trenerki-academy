@@ -66,3 +66,41 @@ assert.ok(min[2]>-.001&&max[2]<=1.551);for(const material of [0,1,2,3,4,5,6,7,8,
 assert.equal(Mesh.models['training-car'],undefined,'visual upgrade cannot create a new purchasable vehicle or change physics');
 for(const script of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))new Function(script[1]);
 console.log('PASS restrained scene materials',JSON.stringify({shadowCases:shadows,wardrobeCases:profiles,trainingTriangles:near.triangles,existingModels:Object.keys(Mesh.models).length}));
+
+// Geometry and lettering must agree. The light glyphs were previously
+// hidden by a light panel closer to the camera.
+const glyphs=Mesh.registrationPart(near.spec,'player').vertices;
+for(let i=0;i<glyphs.length;i+=7){
+ assert.ok(Math.abs(glyphs[i])>near.spec.length/2+.008);
+ assert.ok(Math.abs(glyphs[i+1])<.252);
+ assert.ok(glyphs[i+2]>=near.spec.plateZ&&glyphs[i+2]<near.spec.plateZ+.10);
+}
+const travel=new Function(html.slice(html.indexOf(' function distanceOpacity('),html.indexOf(' function softenDistance('))+';return distanceOpacity')();
+for(const mist of [0,.22,.65]){
+ let opacity=1;
+ for(let d=0;d<=170;d+=.25){
+  const alpha=travel(d,165,mist);
+  assert.ok(alpha>=0&&alpha<=opacity&&opacity-alpha<.012);opacity=alpha;
+ }
+ assert.equal(opacity,0);assert.equal(travel(30,165,mist),1);
+}
+const hills=E.roads.map(E.roadTerrain).filter(Boolean);assert.ok(hills.length>100);
+for(const h of hills){
+ const r=h.r;assert.ok(!r.urban&&!r.station&&!r.waterCrossings?.length);
+ for(const u of [0,h.buffer,h.end,r.len]){assert.equal(E.roadHeight(h,u),0);assert.equal(E.roadSlope(r,u,r.a),0);}
+ for(let i=1;i<11;i++){
+  const u=h.buffer+h.period*i/12,actual=(E.roadHeight(h,u+.01)-E.roadHeight(h,u-.01))/.02;
+  const slope=E.roadSlope(r,u,r.a);
+  assert.ok(Math.abs(actual-slope)<1e-6&&Math.abs(slope)<.048);
+  assert.ok(Math.abs(E.roadSlope(r,u,r.a+Math.PI)+slope)<1e-8);
+ }
+}
+const renderer=read('driving-authored-renderer.js');
+const shift=new Function(renderer.slice(renderer.indexOf('function groundAnchorShift('),renderer.indexOf('function parkedViewKey('))+';return groundAnchorShift;')();
+const m=[2,0,0,0,0,2,0,0,0,0,1,0,0,0,0,1],prev={matrix:m};
+for(let i=-8;i<=8;i++){
+ const matrix=m.slice();matrix[12]=i*.001;matrix[13]=i*.003;
+ const move=shift(prev,{matrix,w:180,h:140},4.6,1.9);
+ assert.ok(Math.abs(move.dx-i*.09)<1e-6&&Math.abs(move.dy+i*.21)<1e-6&&move.error<1e-6);
+}
+console.log('PASS plate depth, continuous mist, grade in both directions and parking contact anchors',hills.length);

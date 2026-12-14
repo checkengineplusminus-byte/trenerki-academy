@@ -39,7 +39,7 @@ try{
   await context.addInitScript(()=>{Date.now=()=>Date.parse('2026-12-14T11:00:00Z');});
   page.on('pageerror',e=>errors.push(e.message));
   const marker=' function save(){';assert.equal(html.split(marker).length,2);
-  const test=html.replace(marker,` window.__impactQA=(speed,trailer=false)=>{
+  const test=html.replace(marker,` window.__workshopQA=()=>({wreck:g.accident?.wreck?.damage?.severity,service:E.needsWorkshop(g),active:!!g.accident,cat:E.vehicle(g.index).cat,exit:E.locate(g.x,g.y,g.a)?.r.feature.siteId===E.salvageYard.id,aligned:g.trailerState?.angle===g.a});window.__impactQA=(speed,trailer=false)=>{
    const v=E.R.vehicles.findIndex(v=>trailer?v.cat==='B+E':v.model==='125p'),rd=E.roads.find(r=>r.name==='Droga Regionalna 1'&&r.urban&&r.len>80&&!r.oneway),d=rd.len*.55;
    g=E.fresh(v,false,'city');syncCategory(v);Object.assign(g,E.lane(rd,1,d),{a:rd.a,v:speed/3.6,worldT:Date.now()/1000,t:20,roadQuiz:null});E.restoreTrailer(g,{});
    const hit={id:'qa-impact',kind:'car',model:'polonez',road:rd.id,dir:-1,d:rd.len-d-(E.playerLength(g)+E.classicProfile('polonez').length)/2+.04,v:speed/3.6,lateral:-rd.width*.25,wait:0};g.traffic=[hit];
@@ -66,6 +66,21 @@ try{
   assert.ok(trailerDamage.severity>.6);assert.equal(await page.locator('#map').getAttribute('data-render'),'ok');
   await page.screenshot({path:'/tmp/driving-vehicle-impact-trailer-'+(mobile?'phone':'desktop')+'.png'});
   await page.locator('#aid-0').waitFor({state:'visible',timeout:8000});assert.deepEqual(errors,[]);
+  const wreck=await page.evaluate(()=>window.__workshopQA());
+  assert.ok(wreck.wreck>.3&&wreck.service,'the second car is damaged too');
+  assert.match(await page.locator('#aid-status').textContent(),/warsztat/);
+  for(let i=0;i<3;i++){
+   await page.locator('#aid-0').click();
+   await page.locator('#aid-next').click();
+  }
+  await page.waitForFunction(()=>!window.__workshopQA().active,null,{timeout:25000});
+  const after=await page.evaluate(()=>window.__workshopQA());
+  assert.ok(after.exit&&after.aligned&&!after.service&&after.cat==='B+E');
+  await page.locator('#map[data-render="ok"]').waitFor();
+  const save=await page.evaluate(()=>JSON.parse(localStorage.getItem('trenerki-world-3')));
+  assert.equal(save.game.accident,null);assert.equal(save.game.damage,null);
+  await page.screenshot({path:'/tmp/driving-vehicle-workshop-'+(mobile?'phone':'desktop')+'.png'});
+  assert.deepEqual(errors,[]);
   console.log('PASS speed-scaled crash at zoom 5, trailer collision, visible impact, finite camera and first-aid handover',mobile?'mobile':'desktop');await context.close();
  }
 }finally{await browser.close();}

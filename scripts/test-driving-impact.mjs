@@ -97,3 +97,42 @@ for(const entry of Object.values(Mesh.models))for(const part of entry.build('low
  assert.equal(moved[2],part.center[2],'a crushed axle must leave its tyre on the ground');
 }
 console.log('PASS damaged axle heights across all authored vehicles.');
+
+// Start from real contact, save in the first-aid flow, and finish at an
+// unobstructed exit in the same vehicle. An ordinary bump stays in place.
+for(const category of ['B','B+E','C+E'])for(const speed of [8,115]){
+ const index=E.R.vehicles.findIndex(v=>v.cat===category&&!v.model),g=E.fresh(index);
+ Object.assign(g,E.lane(road,1,240),{a:road.a,v:speed/3.6,worldT:200,t:20,dist:1217,legalPoints:8,earned:65,fuel:21,roadQuiz:null});
+ E.restoreTrailer(g,{});E.startMission(g,1);
+ const pose={x:g.x,y:g.y,a:g.a},target={id:'bridge-impact',kind:'car',model:'125p',road:road.id,dir:1,d:240+E.playerLength(g)/2+2,v:0};
+ g.traffic=[target];E.startAccident(g,pose,()=>.3,target);
+ assert.ok(g.accident.wreck.damage&&target.damage.severity>0);
+ assert.ok(Math.cos(g.damage.angle)*Math.cos(target.damage.angle)<0);
+ const service=E.needsWorkshop(g);
+ if(category==='B'&&speed>100)assert.equal(service,true);
+ if(speed<10)assert.equal(service,false);
+ const state=JSON.parse(JSON.stringify(g)),restored=E.fresh(index);
+ Object.assign(restored,state);E.restoreAccidentQuiz(restored);E.restoreTrailer(restored,state);
+ assert.equal(E.needsWorkshop(restored),service);
+ for(let i=0;i<3;i++){E.answerAccident(restored,restored.accident.orders[i].indexOf(0));E.nextAccidentQuestion(restored);}
+ const bank=restored.bank,mission=JSON.stringify(restored.mission);
+ E.tickAccident(restored,5);
+ assert.equal(restored.accident,null);assert.equal(restored.index,index);assert.equal(restored.v,0);
+ assert.deepEqual([restored.dist,restored.legalPoints,restored.earned,restored.fuel,restored.bank],[1217,8,65,21,bank]);
+ assert.equal(JSON.stringify(restored.mission),mission);
+ if(service){
+  const loc=E.locate(restored.x,restored.y,restored.a);
+  assert.equal(loc.r.feature.siteId,E.salvageYard.id);
+  assert.equal(E.playerContacts(restored,[]).length,0);assert.equal(restored.damage,null);
+  if(E.vehicle(index).trailer)assert.equal(restored.trailerState.angle,restored.a);
+ }else{
+  assert.ok(restored.damage.severity>0);
+  assert.ok(Math.hypot(restored.x-pose.x,restored.y-pose.y)<.01);
+ }
+}
+for(const [index] of E.R.vehicles.entries()){
+ const g=E.fresh(index,false,'city'),exit=E.workshopExit(g);
+ assert.ok(exit);Object.assign(g,exit);E.restoreTrailer(g,{});
+ assert.ok(E.playerContacts(g,[]).length===0);
+}
+console.log('PASS workshop exit clear for all vehicle models, in-place minor damage and saved progress after severe collision');
