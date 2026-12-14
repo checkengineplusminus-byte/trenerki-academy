@@ -1369,7 +1369,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const eye=camera.eye||{x:x-12*c,y:y-12*s,z:6},dx=eye.x-x,dy=eye.y-y,V=[dx*c+dy*s-p[0],-dx*s+dy*c-p[1],eye.z-p[2]],vl=Math.hypot(...V)||1;
     const direction=V.map(v=>v/vl);let dot=direction.reduce((sum,v,i)=>sum+v*n[i],0);if(dot<0){n=n.map(v=>-v);dot=-dot;}
     const reflected=direction.map((v,i)=>2*dot*n[i]-v),origin=[x+c*p[0]-s*p[1],y+s*p[0]+c*p[1],p[2]],ray=[c*reflected[0]-s*reflected[1],s*reflected[0]+c*reflected[1],reflected[2]];
-    const hit=globalThis.DrivingAuthoredRenderer?.reflectionSample(origin,ray,material?.probes),sky=Math.max(0,Math.min(1,.5+.5*ray[2])),environment=hit||[.19+.43*sky,.23+.49*sky,.24+.60*sky];
+    const hit=globalThis.DrivingAuthoredRenderer?.reflectionSample?.(origin,ray,material?.probes),sky=Math.max(0,Math.min(1,.5+.5*ray[2])),environment=hit||[.19+.43*sky,.23+.49*sky,.24+.60*sky];
     let glow=0,highlight=0;
     for(const l of material?.lights||[]){const dx=l.x-x,dy=l.y-y,delta=[dx*c+dy*s-p[0],-dx*s+dy*c-p[1],l.z-p[2]],distance=Math.hypot(...delta)||1,L=delta.map(v=>v/distance),half=L.map((v,i)=>v+direction[i]),hl=Math.hypot(...half)||1,fall=l.power*Math.max(0,1-distance/32)**2/(1+distance*distance*.018);glow+=Math.max(0,n.reduce((sum,v,i)=>sum+v*L[i],0))*fall;highlight+=Math.max(0,n.reduce((sum,v,i)=>sum+v*half[i]/hl,0))**52*fall;}
     const fresnel=(1-dot)**4,amount=glazed?.17+.18*fresnel:.035+.065*fresnel,base=parseInt(color.slice(1),16),value=[base>>16&255,base>>8&255,base&255],illum=.55+.45*ambient;
@@ -1473,7 +1473,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(!env.recoveryFaces&&globalThis.DrivingAuthoredRenderer?.draw(env,x,y,a,m,L,W,H,col,player,actor)){trainingBadge();return;}
    // If WebGL and its depth-buffer software fallback are unavailable, use
    // exactly the same authored triangle mesh, never a road-vehicle proxy.
-   const entry=globalThis.DrivingAuthoredMesh?.models?.[m.id]||(m.id==="training-car"?{spec:globalThis.DrivingAuthoredMesh.trainingSpec,build:globalThis.DrivingAuthoredMesh.buildTrainingCar}:null);
+   const entry=globalThis.DrivingAuthoredMesh?.models?.[m.id]||(m.id==="training-car"&&globalThis.DrivingAuthoredMesh?.buildTrainingCar?{spec:globalThis.DrivingAuthoredMesh.trainingSpec,build:globalThis.DrivingAuthoredMesh.buildTrainingCar}:null);
    if(entry&&(env.recoveryFaces||entry.spec.trackOnly||entry.spec.profileRevision||m.id==="training-car")){
     const pack=env.recoveryFaces?.loads&&actor?.recoveryBody;
     const lod=pack&&(env.mirror||sc*L*(env.dpr||1)<96)?"traffic":"low",modelKey=m.id+":"+lod;
