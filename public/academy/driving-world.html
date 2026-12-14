@@ -151,7 +151,9 @@ html,body,#game,#game *{-webkit-user-select:none!important;user-select:none!impo
 .stage>.gps-hud{z-index:3}
 @media(pointer:coarse),(max-width:759px){.stage>.gps-hud{top:48px;left:50%;right:auto;max-width:88%;min-width:min(190px,65%);background:#102b39f5;box-shadow:0 2px 8px #0007}.gps-arrow{font-size:30px}}
 .stage>.gps-hud{align-items:center;gap:8px;z-index:4;min-width:0;width:max-content;max-width:80%;padding:5px 10px;background:#102b39f5;color:#fff}.gps-arrow{display:grid;place-items:center;width:48px;height:48px;flex:0 0 48px;color:#7eeaff}.gps-arrow svg{display:block;width:100%;height:100%;overflow:visible}.gps-text strong{font-size:21px;line-height:1.12;white-space:nowrap}.gps-text small{font-size:11px;line-height:1.25}
-@media(pointer:coarse),(max-width:759px){.stage>.gps-hud{top:25px;left:50%;transform:translateX(-50%);min-width:0;max-width:75%;padding:3px 6px;gap:4px;border-radius:7px}.gps-arrow{width:28px;height:28px;flex-basis:28px}.gps-text strong{font-size:15px;line-height:1.1}.gps-text small{font-size:9px;line-height:1.15}.gps-hud[data-kind="straight"] .gps-text small{display:none}}
+@media(pointer:coarse),(max-width:759px){.stage>.gps-hud{top:54px;left:calc(var(--left-hud-width,90px) + 12px);right:6px;transform:none;min-width:0;width:auto;max-width:calc(100% - var(--left-hud-width,90px) - 18px);padding:3px 6px;gap:4px;border-radius:7px}.gps-arrow{width:28px;height:28px;flex-basis:28px}.gps-text strong{font-size:15px;line-height:1.1}.gps-text small{font-size:9px;line-height:1.15}.gps-hud[data-kind="straight"] .gps-text small{display:none}}
+/* Navigation has its own space beside the instruments and below nearby signs. */
+@media(pointer:coarse) and (orientation:landscape) and (min-width:600px),(max-width:759px) and (orientation:landscape) and (min-width:600px){.stage>.gps-hud{top:5px;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:min(48%,calc(100% - 400px))}}
 /* Keep the driving controls clear of Safari's bottom toolbar and the home indicator.
    Reserve space inside the iframe too, where the safe-area inset may be zero. */
 @media(pointer:coarse), (max-width:759px){

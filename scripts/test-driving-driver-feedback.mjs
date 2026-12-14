@@ -130,6 +130,23 @@ async function resume(mobile){
    const a=el.getBoundingClientRect(),box=el.closest('#hud-feedback').getBoundingClientRect();
    return a.top>=box.top-1&&a.bottom<=box.bottom+1&&el.scrollWidth<=el.clientWidth+1;
   }),'full lane warning should fit below minimap');
+  if(mobile){
+   for(const viewport of [{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1024,height:768}]){
+    await page.setViewportSize(viewport);await page.waitForTimeout(150);
+    await page.locator('#gps-hud').waitFor({state:'visible'});
+    const navigation=await page.locator('.stage').evaluate(stage=>{
+     const rect=selector=>{const r=stage.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
+     return {stage:rect('#map'),gps:rect('#gps-hud'),limit:rect('#limit'),sign:rect('#sign-ahead')};
+    });
+    const overlaps=(a,b)=>a.left<b.right-.5&&b.left<a.right-.5&&a.top<b.bottom-.5&&b.top<a.bottom-.5;
+    assert.ok(!overlaps(navigation.gps,navigation.limit),'GPS must leave the speed limit visible '+JSON.stringify({viewport,navigation}));
+    assert.ok(!overlaps(navigation.gps,navigation.sign),'GPS must leave the upcoming sign visible '+JSON.stringify({viewport,navigation}));
+    assert.ok(navigation.gps.left>=navigation.stage.left&&navigation.gps.right<=navigation.stage.right&&navigation.gps.bottom<=navigation.stage.bottom,'navigation fits on the road viewport');
+    await page.screenshot({path:'/tmp/trenerki-driving-navigation-'+viewport.width+'x'+viewport.height+'.png'});
+   }
+   await page.setViewportSize({width:390,height:760});
+   console.log('PASS navigation, speed limit and upcoming sign have separate space on phone portrait/landscape and tablet');
+  }
   assert.equal(await page.locator('#restart').count(),0,'destructive restart control must be absent');
   const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('trenerki-world-3')));
   await page.reload();await answer.waitFor({state:'visible',timeout:10000});
