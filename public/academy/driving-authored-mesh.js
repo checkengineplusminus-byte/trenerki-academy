@@ -846,7 +846,8 @@ function deformBody(p,L,W,H,d){
  return [p[0]-nx*crush,p[1]-ny*crush,Math.max(.055,z+metal*(Math.sin(weight*Math.PI)*severity*.21+fold)-Math.max(0,severity-.72)*weight*H*.40)];
 }
 
-const api={spec,materials,damageWeight,deformBody,build126p,steeringFor,registrationFor,registrationPart,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez},zuk:{spec:specZuk,build:buildZuk},...Object.fromEntries(Object.entries(ladaSpecs).map(([id,spec])=>[id,{spec,build:detail=>buildLada(spec,detail)}])),...Object.fromEntries(retroProfiles.map(spec=>[spec.id,{spec,build:detail=>buildRetroRoad(spec,detail)}])),konstal105na:{spec:specKonstal,build:buildKonstal105Na}}};
+function deformWheel(p,L,W,H,d){const q=deformBody(p,L,W,H,d);return [p[0]+(q[0]-p[0])*.55,p[1]+(q[1]-p[1])*.55,p[2]];}
+const api={spec,materials,damageWeight,deformBody,deformWheel,build126p,steeringFor,registrationFor,registrationPart,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez},zuk:{spec:specZuk,build:buildZuk},...Object.fromEntries(Object.entries(ladaSpecs).map(([id,spec])=>[id,{spec,build:detail=>buildLada(spec,detail)}])),...Object.fromEntries(retroProfiles.map(spec=>[spec.id,{spec,build:detail=>buildRetroRoad(spec,detail)}])),konstal105na:{spec:specKonstal,build:buildKonstal105Na}}};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;root.DrivingAuthoredMesh=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
 

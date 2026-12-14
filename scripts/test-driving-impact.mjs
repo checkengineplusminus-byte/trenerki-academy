@@ -91,3 +91,9 @@ console.log('PASS impact energy, closing speed, mass, directional deformation, b
  n.v=2;const before=uploads;draw();draw();assert.equal(uploads,before+2);
  console.log('PASS settled damaged raster reuse and live invalidation.');
 }
+
+for(const entry of Object.values(Mesh.models))for(const part of entry.build('low').parts.filter(p=>p.wheel)){
+ const S=entry.spec,moved=Mesh.deformWheel(part.center,S.length,S.width,S.height,{severity:.98,angle:0});
+ assert.equal(moved[2],part.center[2],'a crushed axle must leave its tyre on the ground');
+}
+console.log('PASS damaged axle heights across all authored vehicles.');

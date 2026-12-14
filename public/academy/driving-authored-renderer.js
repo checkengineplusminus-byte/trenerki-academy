@@ -445,8 +445,8 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
    const V=part.vertices,angle=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?lim.innerAngle:lim.outerAngle):0,spin=part.wheel?roll:0,C=Math.cos(angle),D=Math.sin(angle),cr=Math.cos(spin),sr=Math.sin(spin);
    const transform=(x,y,z)=>{const X=x*cr+z*sr,Z=z*cr-x*sr;return [X*C-y*D,X*D+y*C,Z];};
    const wheelCenter=part.center.map((v,i)=>v*scale[i]);
-   const displaced=part.wheel&&damage?.severity?Mesh.deformBody(wheelCenter,L,W,H,damage):wheelCenter;
-   const wheelShift=displaced.map((v,i)=>(v-wheelCenter[i])*.55);
+   const displaced=part.wheel&&damage?.severity?Mesh.deformWheel(wheelCenter,L,W,H,damage):wheelCenter;
+   const wheelShift=displaced.map((v,i)=>v-wheelCenter[i]);
    const table=vertexTable(V),projected=new Array(table.used);
    for(let i=0;i<V.length;i+=21){
     const mat=V[i+6],norm=transform((V[i+3]+V[i+10]+V[i+17])/3,(V[i+4]+V[i+11]+V[i+18])/3,(V[i+5]+V[i+12]+V[i+19])/3),light=.52+.32*Math.max(0,norm[2])+.25*Math.max(0,norm[0]*.57-norm[1]*.36+norm[2]*.73),c=colors[mat]||colors[0],factor=light*(.58+.42*amb);
@@ -564,8 +564,8 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
    gl.uniform1f(uniform.uDeform,part.wheel||part.rigid?0:1);
    let center=part.center;
    if(part.wheel&&severity){
-    const scale=[L/S.length,W/S.width,H/S.height],p=center.map((v,i)=>v*scale[i]),d=Mesh.deformBody(p,L,W,H,damage);
-    center=center.map((v,i)=>v+(d[i]-p[i])*.55/scale[i]);
+    const scale=[L/S.length,W/S.width,H/S.height],p=center.map((v,i)=>v*scale[i]),d=Mesh.deformWheel(p,L,W,H,damage);
+    center=d.map((v,i)=>v/scale[i]);
    }
    gl.uniform3fv(uniform.uCenter,center);gl.uniform2fv(uniform.uAngles,[delta,part.wheel?roll:0]);gl.bindVertexArray(part.vao);gl.drawArrays(gl.TRIANGLES,0,part.count);
   }
