@@ -1363,7 +1363,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    // fixed; view direction and nearby luminaires only modulate the material.
    function surfaceMaterial(points,color){
     const glazed=color===glass,coated=color===paint||color===lightPaint||color===dark;
-    if(!oblique||sc<5||(!glazed&&!coated)||points.length<3)return color;
+    if(env.recoveryFaces||!oblique||sc<5||(!glazed&&!coated)||points.length<3)return color;
     const p=points.reduce((sum,q)=>sum.map((v,i)=>v+(q[i]||0)/points.length),[0,0,0]),A=points[0],B=points[1],C=points[2],u=B.map((v,i)=>v-(A[i]||0)),v=C.map((v,i)=>v-(A[i]||0));
     let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],len=Math.hypot(...n);if(len<1e-8)return color;n=n.map(v=>v/len);
     const eye=camera.eye||{x:x-12*c,y:y-12*s,z:6},dx=eye.x-x,dy=eye.y-y,V=[dx*c+dy*s-p[0],-dx*s+dy*c-p[1],eye.z-p[2]],vl=Math.hypot(...V)||1;
@@ -3412,7 +3412,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const rearQuarter=()=>vehicle({kind:"car",model:selected.model},pose,true);
    if(selected.type==="motorcar"&&!selected.model&&
       !E.practiceElevation(pose.x,pose.y)&&!E.practiceGradient(pose.x,pose.y,pose.a)){
-    const stamp=[vehicleMaterials(pose.x,pose.y,1-sunlight.level).sampleStamp,g.index,width,height,pressure,g.damage?.severity,g.damage?.side,g.damage?.angle,ambient,sunlight.level,weather.rain,weather.mist,g.signal,E.blink(g),E.hazardLights(g),g.braking].join("|");
+    const stamp=[vehicleMaterials(pose.x,pose.y,1-sunlight.level).sampleStamp,g.index,width,height,pressure,g.damage?.severity,g.damage?.side,g.damage?.angle,Math.floor(((g.dist||0)/.32)%(Math.PI*2)*8/(Math.PI*2)),ambient,sunlight.level,weather.rain,weather.mist,g.signal,E.blink(g),E.hazardLights(g),g.braking].join("|");
     let entry=ownMirrorLayers.get(side);
     if(!entry||entry.stamp!==stamp){
      const layer=entry?.layer||document.createElement("canvas");layer.width=width;layer.height=height;
@@ -4719,7 +4719,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
       !E.practiceElevation(x,y)&&!E.practiceGradient(x,y,a)){
     const layerView=isTail?trailerView:trainingView;
     const key=[env.materials?.sampleStamp,g.index,zoom,w,h,dpr,quality,pressure,L,W,H,col,ambient,sunlight.level,weather.rain,weather.mist,
-      g.damage?.severity,g.damage?.side,g.damage?.angle,!!g.braking,g.steering||0,isTail?Math.round(E.ang(a-pose.a)*1000):0,
+      g.damage?.severity,g.damage?.side,g.damage?.angle,Math.floor(((g.dist||0)/.32)%(Math.PI*2)*8/(Math.PI*2)),!!g.braking,g.steering||0,isTail?Math.round(E.ang(a-pose.a)*1000):0,
       ...vehicleIndicatorState(env,player,actor)].join("|");
     if(layerView.key!==key){
      const q=globalThis.DrivingAuthoredRenderer?.projection?.(env,x,y,a,L,W,H,actor);
