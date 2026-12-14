@@ -5,7 +5,7 @@ on:
     paths:
       - 'app/driving.tsx'
       - 'src/drivingKeyboardBridge.mjs'
-      - 'public/academy/driving-world*'
+      - 'public/academy/driving-*'
       - 'public/academy/driving-theory*'
       - 'public/academy/assets/driving-theory/**'
       - 'scripts/test-driving-theory*.mjs'
@@ -35,7 +35,7 @@ on:
     paths:
       - 'app/driving.tsx'
       - 'src/drivingKeyboardBridge.mjs'
-      - 'public/academy/driving-world*'
+      - 'public/academy/driving-*'
       - 'public/academy/driving-authored-*'
       - 'public/academy/driving-theory*'
       - 'public/academy/assets/driving-theory/**'
@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [controls, scenery, vehicles, education, performance]
+        suite: [controls, scenery, vehicles, education, performance, life]
     # Independent suites avoid a single 15-minute scenery job cancelling
     # the still-unexecuted photo/theory regression at the end of the queue.
     timeout-minutes: 30
@@ -117,6 +117,14 @@ jobs:
           elif [ "$SUITE" = performance ]; then
             node scripts/test-driving-performance-ab.mjs
             node scripts/test-driving-road-batch-browser.mjs
+          elif [ "$SUITE" = life ]; then
+            node scripts/test-driving-player.mjs
+            node scripts/test-driving-careers.mjs
+            node scripts/test-driving-residents.mjs
+            node scripts/test-driving-online.mjs
+            node scripts/test-driving-practical-exam.mjs
+            node scripts/test-driving-practical-browser.mjs
+            node scripts/test-driving-life-browser.mjs
           elif [ "$SUITE" = education ]; then
             node scripts/test-driving-visual-preparation-browser.mjs
             node scripts/test-driving-theory-browser.mjs

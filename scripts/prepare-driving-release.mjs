@@ -58,7 +58,7 @@ function addHelpLinks(dir){
  }
 }
 // Source fingerprint is independent of minification and can be compared against GitHub.
-const authoredFiles=['driving-authored-mesh.js','driving-authored-renderer.js','driving-world-gpu.js'];
+const authoredFiles=['driving-authored-mesh.js','driving-authored-renderer.js','driving-world-gpu.js','driving-practical-exam.js','driving-practical-routes.js','driving-practical-visuals.js','driving-player.js','driving-careers.js','driving-residents.js','driving-life-ui.js'];
 const sourceDigest=createHash('sha256').update(fs.readFileSync(path.join(academy,'driving-world.html'))).update('\0').update(fs.readFileSync(path.join(academy,'driving-world-engine.js')));
 for(const name of authoredFiles)sourceDigest.update('\0').update(fs.readFileSync(path.join(academy,name)));
 const sourceHash=sourceDigest.digest('hex');

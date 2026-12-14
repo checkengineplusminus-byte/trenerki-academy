@@ -1,0 +1,96 @@
+/* Drive Academy: player, virtual work and nearby real-player presentation. */
+(function(root){
+ 'use strict';
+ function create(o){
+  const {E,getGame,save,pause,status,navigate}=o;
+  const Player=root.TrenerkiDrivingPlayer?.create(E);
+  const Careers=root.drivingCareers;
+  let registry=null,registryPending=false,open=false,online={state:'offline',peers:[]},lastPose=-Infinity,lastJobTarget='',repairQuote=null,lastWalkNotice='';
+  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+  const style=el('style');style.textContent='#drive-life[hidden]{display:none}#drive-life{position:fixed;inset:0;z-index:35;background:#101d2aee;display:flex;align-items:center;justify-content:center;padding:12px}#drive-life>div{width:min(100%,620px);max-height:100%;overflow:auto;background:#182f40;color:#f3ead9;border:1px solid #bda272;border-radius:10px;padding:16px}#drive-life button{min-height:42px;margin:4px;padding:7px 12px}#drive-life h2{margin:0 0 8px}#drive-life p{line-height:1.45}#drive-life-jobs{display:grid;gap:6px}#drive-life-jobs button{display:block;width:100%;text-align:left;margin:0}#drive-life-online{font-size:12px;color:#bddee5}#drive-life-result{color:#ffe0a1}#drive-life-balance{font-weight:bold}';document.head.append(style);
+  const panel=el('section');panel.id='drive-life';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','drive-life-title');
+  const box=el('div'),title=el('h2','Postać, świat i praca');title.id='drive-life-title';box.append(title);
+  const close=el('button','Wróć do gry ×');close.id='drive-life-close';box.append(close);
+  const result=el('p');result.id='drive-life-result';result.setAttribute('role','status');box.append(result);
+  const walk=el('button','Wysiądź z pojazdu');walk.id='drive-life-walk';box.append(walk);
+  const brake=el('button','Zaciągnij hamulec postojowy');brake.id='drive-life-brake';box.append(brake);brake.onclick=()=>{const g=getGame();if(Math.abs(g.v)>.05){tell('Najpierw zatrzymaj pojazd.');return;}g.handbrake=true;tell('Hamulec postojowy włączony.');save();};
+  const hint=el('p','Po wyjściu: gaz / W / ↑ — idź do przodu, cofanie / S / ↓ — do tyłu, strzałki — obrót. Podejdź do swojego auta, aby wsiąść.');box.append(hint);
+  const balance=el('p');balance.id='drive-life-balance';box.append(balance);
+  const licence=el('p');licence.id='drive-life-licence';box.append(licence);
+  box.append(el('h3','Zlecenia kierowcy'));const jobs=el('div');jobs.id='drive-life-jobs';box.append(jobs);
+  const repair=el('button','Warsztat · sprawdź naprawę');repair.id='drive-life-repair';box.append(repair);
+  const world=el('p');world.id='drive-life-world';box.append(world);
+  const peers=el('p');peers.id='drive-life-online';box.append(peers);
+  panel.append(box);document.body.append(panel);
+  const button=el('button','Postać, świat i praca');button.id='drive-life-toggle';document.querySelector('#settings-panel')?.insertBefore(button,document.querySelector('#theory-toggle'));
+  function foot(){return !!Player?.active(getGame());}
+  function tell(value){result.textContent=typeof value==='string'?value:value?.reason||value?.message||(value?.ok?'Gotowe.':'Nie można wykonać tej czynności.');}
+  function closePanel(){open=false;panel.hidden=true;o.focus?.();}
+  function loadRegistry(){
+   if(registry||registryPending)return;registryPending=true;world.textContent='Wczytuję rejestr mieszkańców…';
+   // Construct the large deterministic population off the rendering thread.
+   // Resolve the module from this exact HTML release, including its content hash.
+   setTimeout(()=>{
+    let worker=null,url=null;
+    try{
+     const source=[...document.scripts].find(s=>/\/driving-residents(?:\.[a-f0-9]{12})?\.js(?:\?|$)/.test(s.src))?.src;
+     if(!source||typeof Worker!=='function')throw Error('worker unavailable');
+     url=URL.createObjectURL(new Blob(['importScripts('+JSON.stringify(source)+');onmessage=e=>{try{const r=TrenerkiDrivingResidents.create(e.data);postMessage({counts:r.metadata.counts});}catch{postMessage({error:true});}}'],{type:'text/javascript'}));
+     worker=new Worker(url);
+     const cleanup=()=>{worker.terminate();URL.revokeObjectURL(url);};
+     worker.onmessage=e=>{cleanup();if(e.data?.counts){registry=e.data.counts;if(open)refresh();}else world.textContent='Rejestr mieszkańców jest chwilowo niedostępny.';};
+     worker.onerror=()=>{cleanup();world.textContent='Rejestr mieszkańców jest chwilowo niedostępny.';};
+     worker.postMessage(E.worldRegistry());
+    }catch{worker?.terminate();if(url)URL.revokeObjectURL(url);world.textContent='Rejestr mieszkańców jest chwilowo niedostępny.';}
+   },0);
+  }
+  function show(){if(getGame().practicalExamActive)return;pause();o.hideSettings?.();open=true;panel.hidden=false;result.textContent='';refresh();close.focus();}
+  function refresh(){
+   const g=getGame(),cat=E.vehicle(g.index).cat;
+   walk.textContent=foot()?'Wsiądź do swojego pojazdu':'Wysiądź z pojazdu';walk.disabled=!Player;
+   const licensed=E.hasDrivingLicence?.(g,cat)===true;
+   licence.textContent='Wirtualne prawo jazdy · kat. '+cat+': '+(licensed?'zdane':'nauka / wymagany egzamin w grze');
+   balance.textContent='Pieniądze w grze: '+Math.round(g.career?.balance||0)+' zł · osobno od punktów treningowych i nagród za kursy.';
+   jobs.replaceChildren();
+   if(Careers){
+    if(g.career?.active){
+     const active=g.career.active,summary=el('p',active.title||active.label||'Aktywne zlecenie');jobs.append(summary);
+     const target=Careers.target(E,g);if(target)jobs.append(el('p','Cel: '+(target.label||'punkt na mapie')));
+     const gps=el('button','Prowadź do celu');gps.id='drive-life-job-gps';gps.onclick=()=>{const t=Careers.target(E,g);if(t){navigate(t);closePanel();}};jobs.append(gps);
+     const settle=el('button','Rozlicz wykonane zlecenie');settle.id='drive-life-job-settle';settle.onclick=()=>{tell(Careers.settle(E,g));save();refresh();};jobs.append(settle);
+    }else{
+     const offers=Careers.offers(E,g)||[];
+     if(!offers.length)jobs.append(el('p',licensed?'W tym miejscu nie ma dostępnych zleceń.':'Zdaj egzamin w grze dla wybranej kategorii, aby przyjmować zlecenia.'));
+     for(const offer of offers.slice(0,6)){
+      const b=el('button',(offer.title||offer.label||'Zlecenie')+' · '+(offer.pay??offer.reward??offer.wage??0)+' zł');b.dataset.offer=String(offer.id);
+      b.onclick=()=>{const r=Careers.accept(E,g,offer.id);tell(r);if(r?.ok){const t=Careers.target(E,g);if(t)navigate(t);}save();refresh();};jobs.append(b);
+     }
+    }
+   }
+   peers.textContent=online.state==='online'?'Wspólna mapa · '+online.peers.length+' innych graczy w pobliżu.':online.state==='another-session'?'Wspólna mapa jest aktywna w innej Twojej karcie.':online.state==='unavailable'?'Połączenie wspólnej mapy jest chwilowo niedostępne. Jazda i zapis pozostają dostępne.':'Zaloguj się przez konto Drive, aby zobaczyć innych graczy.';
+   loadRegistry();
+   if(registry){const counts=registry.metadata?.counts||registry;world.textContent='Stały rejestr świata: '+counts.units+' lokali, '+counts.residents+' mieszkańców. Każdy lokal ma przypisane gospodarstwo domowe.';}
+  }
+  button.onclick=show;close.onclick=closePanel;
+  panel.addEventListener('keydown',e=>{
+   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closePanel();}
+   if(e.key==='Tab'){const buttons=[...panel.querySelectorAll('button:not([disabled])')];const first=buttons[0],last=buttons[buttons.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
+  });
+  walk.onclick=()=>{if(getGame().practicalExamActive)return;const r=foot()?Player.enter(getGame()):Player.exit(getGame());tell(r);if(r?.ok){for(const id of ['category','vehicle']){const n=document.getElementById(id);if(n)n.disabled=foot();}o.resetCamera?.();save();closePanel();status(foot()?'Idziesz pieszo. Pojazd pozostaje zaparkowany.':'Jesteś w swoim pojeździe.');}refresh();};
+  repair.onclick=()=>{if(!Careers)return;const g=getGame(),quote=Careers.quoteRepair(E,g);if(!quote?.ok){repairQuote=null;repair.textContent='Warsztat · sprawdź naprawę';tell(quote);return;}if(!repairQuote||quote.id!==repairQuote.id){repairQuote=quote;repair.textContent='Napraw ten pojazd · '+quote.amount+' zł';tell('Wycena naprawy: '+quote.amount+' zł z pieniędzy w grze.');return;}tell(Careers.repair(E,g,quote.id));repairQuote=null;repair.textContent='Warsztat · sprawdź naprawę';save();refresh();};
+  function restore(data){const g=getGame();Player?.restore(g,data?.playerAvatar);Careers?.restore(E,g,data?.career);lastJobTarget='';}
+  function tick(dt,keys={}){
+   const g=getGame();if(g.practicalExamActive)return;if(foot()){Player.step(g,keys,dt);const note=Player.notice?.(g)||'';if(note&&note!==lastWalkNotice)status(note);lastWalkNotice=note;}
+   if(Careers){const r=Careers.tick(E,g,dt);if(r?.changed){save();if(open)refresh();}const t=Careers.target(E,g),id=t?JSON.stringify([t.road,t.u,t.label]):'';if(id&&id!==lastJobTarget){lastJobTarget=id;if(!g.mission||g.mission.phase!=='drive')navigate(t);}}
+  }
+  function receive(data){
+   const peers=Array.isArray(data?.peers)?data.peers:[];
+   online={state:String(data?.state||'offline'),peers:peers.filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&[p.x,p.y,p.a,p.v].every(Number.isFinite)&&p.x>=0&&p.x<=E.SIZE&&p.y>=0&&p.y<=E.SIZE&&Number.isInteger(p.vehicle)&&E.R.vehicles[p.vehicle]).slice(0,32),at:performance.now()};
+   if(open)refresh();
+  }
+  function nearby(){return !getGame().practicalExamActive&&performance.now()-(online.at||0)<6000?online.peers:[];}
+  function heartbeat(t,embedded){if(t-lastPose<1000)return;lastPose=t;const g=getGame();if(g.practicalExamActive)return;if(foot())for(const id of ['category','vehicle']){const n=document.getElementById(id);if(n)n.disabled=true;}if(!embedded)return;const p=foot()?Player.pose(g):g;window.parent.postMessage({type:'trenerki-driving-online-pose',mode:'journey',pose:{world:String(E.WORLD_VERSION)+'-'+E.ROAD_GEOMETRY_REVISION,x:p.x,y:p.y,a:p.a,v:foot()?(p.v||0):g.v,vehicle:g.index,onFoot:foot()}},location.origin);}
+  return {open:()=>open,foot,pose:()=>foot()?Player.pose(getGame()):null,restore,tick,receive,nearby,heartbeat,show,refresh};
+ }
+ root.TrenerkiDrivingLife={create};
+})(typeof globalThis!=='undefined'?globalThis:this);

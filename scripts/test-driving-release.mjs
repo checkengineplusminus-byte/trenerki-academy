@@ -36,6 +36,15 @@ try{
  writeFileSync(page,html(secondEngine,'<script src="./driving-world-gpu.js?v=old"></script>'));assert.throws(()=>publishDrivingPage(root,manifest),/Missing versioned world GPU module/);
  writeFileSync(page,html(secondEngine));
  console.log('PASS: GPU-only release version change, old immutable page, rejection of corrupted and unversioned GPU assets.');
+ for(const stem of ['driving-player','driving-careers','driving-residents','driving-life-ui','driving-practical-exam','driving-practical-routes','driving-practical-visuals']){
+  const content='module '+stem,name=stem+'.'+createHash('sha256').update(content).digest('hex').slice(0,12)+'.js';
+  writeFileSync(join(root,name),content);writeFileSync(page,html(secondEngine,'<script src="./'+name+'"></script>'));
+  const released=publishDrivingPage(root,manifest);assert.ok(readFileSync(join(root,released.path.split('/').at(-1)),'utf8').includes(name));
+  writeFileSync(join(root,name),content+' corrupted');assert.throws(()=>publishDrivingPage(root,manifest),/Progression module fingerprint mismatch/);
+  writeFileSync(page,html(secondEngine,'<script src="./'+stem+'.js"></script>'));assert.throws(()=>publishDrivingPage(root,manifest),/Missing versioned progression module/);
+ }
+ console.log('PASS: seven progression modules reject stale, mutable and corrupt release assets.');
+ writeFileSync(page,html(secondEngine));
  writeFileSync(join(root,secondEngine),'corrupted');assert.throws(()=>publishDrivingPage(root,manifest),/fingerprint mismatch/);
  console.log('PASS: immutable driving HTML, manifest, visible release, engine and UI changes, idempotence, integrity (9 assertions).');
 }finally{rmSync(root,{recursive:true,force:true});}
