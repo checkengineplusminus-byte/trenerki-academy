@@ -42,7 +42,8 @@ try{
   const test=html.replace(marker,` window.__impactQA=speed=>{
    const v=E.R.vehicles.findIndex(v=>v.model==='125p'),rd=E.roads.find(r=>r.name==='Droga Regionalna 1'&&r.urban&&r.len>80&&!r.oneway),d=rd.len*.55;
    g=E.fresh(v,false,'city');Object.assign(g,E.lane(rd,1,d),{a:rd.a,v:speed/3.6,worldT:Date.now()/1000,t:20,roadQuiz:null});E.restoreTrailer(g,{});
-   const hit={id:'qa-impact',kind:'car',model:'polonez',road:rd.id,dir:-1,d:rd.len-d-(E.playerLength(g)+E.classicProfile('polonez').length)/2+.04,v:speed/3.6,wait:0};g.traffic=[hit];
+   const hit={id:'qa-impact',kind:'car',model:'polonez',road:rd.id,dir:-1,d:rd.len-d-(E.playerLength(g)+E.classicProfile('polonez').length)/2+.04,v:speed/3.6,lateral:-rd.width*.25,wait:0};g.traffic=[hit];
+   if(!E.playerContact(g,E.npcPoint(hit),E.npcHeading(hit),E.actorLength(hit),E.actorWidth(hit)))throw Error('Crash test must start at real same-lane contact');
    startQuizDue=false;E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>.3,hit);running=false;clearInterpolation();hud();return g.damage;
   };`+marker);
   await page.route(host+'/academy/driving-impact-qa',r=>r.fulfill({contentType:'text/html',body:test}));
@@ -56,7 +57,7 @@ try{
    assert.equal(await page.locator('#map').getAttribute('data-render'),'ok');
    await page.screenshot({path:'/tmp/driving-vehicle-impact-'+speed+'-'+(mobile?'phone':'desktop')+'.png'});
    await page.locator('#aid-0').waitFor({state:'visible',timeout:8000});
-   assert.ok(damage.severity>0);
+   assert.ok(damage.severity>(speed===100?.8:speed===50?.5:0));
    assert.deepEqual(errors,[]);
   }
   console.log('PASS speed-scaled crash, visible impact, finite camera and first-aid handover',mobile?'mobile':'desktop');await context.close();
