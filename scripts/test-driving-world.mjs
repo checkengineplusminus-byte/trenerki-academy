@@ -1280,7 +1280,8 @@ console.log("PASS: document-level contact release, cancellation, map input isola
   assert.ok(g.dist>=550,"straight regression must cross three junctions");
   assert.ok(!g.events.some(z=>z.msg?.includes("kierunkowskazu")),"false signal fault on straight path x="+x);
  }
- assert.ok(html.includes("top:25px;left:50%")&&html.includes(".gps-arrow{width:28px;height:28px;flex-basis:28px}"));
+ // Navigation clearance is measured in Chromium at four sizes in test-driving-driver-feedback.mjs.
+ assert.ok(html.includes(".gps-arrow{width:28px;height:28px;flex-basis:28px}"));
 }
 console.log("PASS: reproduced straight-drive complaint at the real spawn and adjacent lane offsets; compact mobile GPS.");
 
@@ -3324,3 +3325,4 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
 
 // Run the dedicated full-model recovery and rail regression in the release gate.
 await import("./test-driving-recovery-rail.mjs");
+
