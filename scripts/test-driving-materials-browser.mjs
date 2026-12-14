@@ -49,8 +49,9 @@ try{
  // Exact game renderer with synthetic state, no accounts or stored progress.
  const marker=' function save(){';assert.equal(html.split(marker).length,2);
  const hook=` window.__sceneQA=(night,load)=>{
+  const stamp=Date.parse(night?'2026-12-14T22:00:00Z':'2026-12-14T11:00:00Z');Date.now=()=>stamp;
   const index=E.R.vehicles.findIndex(v=>v.cat==='B+E'),plot=E.panelEstateCatalog.find(p=>p.horizontal),road=E.roads[plot.road];
-  g=E.fresh(index,false,'city');syncCategory(index);Object.assign(g,E.lane(road,1,Math.max(8,plot.u-24)),{a:road.a,v:0,t:20,worldT:Date.parse(night?'2026-12-14T22:00:00Z':'2026-12-14T11:00:00Z')/1000,roadQuiz:null});E.restoreTrailer(g,{});
+  g=E.fresh(index,false,'city');syncCategory(index);Object.assign(g,E.lane(road,1,Math.max(8,plot.u-24)),{a:road.a,v:0,t:20,worldT:Date.parse(night?'2026-12-14T22:00:00Z':'2026-12-14T11:00:00Z')/1000,roadQuiz:null});E.restoreTrailer(g,{});roadQuizResult=null;
   zoom=4;pressure=load;quality=1;cameraState=null;sunlight=E.daylight(new Date(g.worldT*1000));weather=E.weatherAt(new Date(g.worldT*1000));lightAt=0;updateZoomLabel();resize();startQuizDue=false;running=false;clearInterpolation();hud();draw(0);
   const people=E.walkersNear(g,180,true).map(p=>({id:p.id,profile:citizenProfile(p,'#aabbcc')}));
   return {people,level:sunlight.level,render:canvas.dataset.render,source:globalThis.DrivingAuthoredRenderer?.status,buildings:E.urbanSitesNear(g.x,g.y,200).reduce((n,s)=>n+s.buildings.length,0)};
@@ -59,7 +60,7 @@ try{
   const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:800},hasTouch:mobile,isMobile:mobile}),page=await context.newPage(),errors=[];
   await context.addInitScript(()=>{Date.now=()=>Date.parse('2026-12-14T11:00:00Z');});page.on('pageerror',e=>errors.push(e.stack));
   await page.route(host+'/academy/scene-materials-test',r=>r.fulfill({contentType:'text/html',body:html.replace(marker,hook+marker)}));
-  await page.goto(host+'/academy/scene-materials-test',{waitUntil:'domcontentloaded'});await page.locator('#road-quiz-0').click({timeout:90000});await page.locator('#road-quiz-result').waitFor({state:'hidden',timeout:15000});
+  await page.goto(host+'/academy/scene-materials-test',{waitUntil:'domcontentloaded'});await page.locator('#road-quiz-0').click({timeout:90000});await page.locator('#road-quiz').waitFor({state:'hidden',timeout:15000});
   let day;
   for(const [name,night,load] of [['day',false,0],['night',true,0],['night-load',true,2]]){
    const report=await page.evaluate(([night,load])=>window.__sceneQA(night,load),[night,load]);
