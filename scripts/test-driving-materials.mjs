@@ -104,3 +104,36 @@ for(let i=-8;i<=8;i++){
  assert.ok(Math.abs(move.dx-i*.09)<1e-6&&Math.abs(move.dy+i*.21)<1e-6&&move.error<1e-6);
 }
 console.log('PASS plate depth, continuous mist, grade in both directions and parking contact anchors',hills.length);
+
+// Drive past the same car on both sides and check the four contact patches
+// against the current pinhole projection whenever a cached view is reused.
+{
+ const chase=new Function(html.slice(html.indexOf(' function chaseCamera('),html.indexOf(' function draw(elapsed='))+';return chaseCamera')();
+ const scope={DrivingAuthoredMesh:Mesh};
+ const injection='root.DrivingAuthoredRenderer={';
+ new Function('globalThis',renderer.replace(injection,'root.parkingKey=parkedViewKey;'+injection))(scope);
+ let reused=0,worst=0,attempts=0;
+ for(const [width,height,ratio] of [[390,700,.7],[1280,720,.45],[1280,720,1]])for(const side of [-1,1])for(const angle of [0,.28,1.57]){
+  const car={id:'park-'+side+'-'+angle+'-'+width+'-'+ratio,site:27,v:0},saved=new Map();
+  for(let frame=0;frame<200;frame++){
+   const yaw=.035*Math.sin(frame*.012);
+   const camera=chase(frame*.26,0,yaw,width,height,4,{length:4.6,width:1.9,height:1.55},0,width<600);
+   const env={camera,P:camera.project,pressure:2,dpr:ratio,yaw,quality:0,ambient:1};
+   const q=scope.DrivingAuthoredRenderer.projection(env,46,side*6.7,angle,4.6,1.9,1.55,car);
+   if(!q?.complete)continue;
+   attempts++;
+   const k=scope.parkingKey(env,q,{id:'125p'},4.6,1.9,1.55,'#789888',car);
+   if(!saved.has(k)){saved.set(k,q.matrix);continue;}
+   reused++;
+   const A=saved.get(k);
+   for(const x of [-.31*4.6,.31*4.6])for(const y of [-.42*1.9,.42*1.9]){
+    const d=A[3]*x+A[7]*y+A[15],u=(A[0]*x+A[4]*y+A[12])/d,v=(A[1]*x+A[5]*y+A[13])/d;
+    const px=q.x+(q.anchorX||0)+(1+u)*q.w/2,py=q.y+(q.anchorY||0)+(1-v)*q.h/2;
+    const expected=camera.project(46+x*Math.cos(angle)-y*Math.sin(angle),side*6.7+x*Math.sin(angle)+y*Math.cos(angle));
+    worst=Math.max(worst,Math.max(Math.abs(px-expected[0]),Math.abs(py-expected[1]))*ratio);
+   }
+  }
+ }
+ console.log('PARKING CONTACT',JSON.stringify({attempts,reused,worst}));
+ assert.ok(reused>300&&worst<.48);
+}

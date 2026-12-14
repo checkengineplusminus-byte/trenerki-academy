@@ -7313,10 +7313,9 @@ function worldEngine(options={}){
    if(Math.abs(g.v)<1e-8&&k.reverse&&!k.gas&&beforeSlopeSpeed>0)g.v=-1.1*dt;
    g.v=clamp(g.v-9.81*practiceSlope*dt,-3.8,v.top/3.6);
   }if(old?.r.feature.raceTrack||Number.isInteger(old?.r.feature.practicePad)){g.turnAssist=null;g.turnHeld=0;g.bendAssist=null;g.laneAssist=false;}else if(!assistJunctionTurn(g,k,old,dt,oa)){assistRoadBend(g,k,old,dt);assistStraightLane(g,k,old,dt);}
-  const travel=Math.min(Math.abs(g.v)*dt,F.available(g))*Math.sign(g.v),travelA=raceTravelHeading(g,old,k,dt,oa);g.x+=Math.cos(travelA)*travel;g.y+=Math.sin(travelA)*travel;
-  // Integrate metres at the current speed. Gravity changes the velocity
-  // carried into the next fixed step, never the distance already driven.
-  if(!practiceSlope&&old?.r&&!old.propertyAccess&&!k.brake&&!k.handbrake&&Math.abs(g.v)>.08){
+  // The driving aid brakes at a set deceleration on pedal release.
+  // Under power, include gravity before computing the distance travelled.
+  if((k.gas||k.reverse)&&!practiceSlope&&old?.r&&!old.propertyAccess&&!k.brake&&!k.handbrake&&Math.abs(g.v)>.08){
    const slope=roadSlope(old.r,old.u,g.a);
    if(slope){
     const cap=k.gas&&!g.gasManual&&g.gasLimit>0?Math.min(v.top,g.gasLimit)/3.6:null;
@@ -7328,6 +7327,7 @@ function worldEngine(options={}){
     }
    }
   }
+  const travel=Math.min(Math.abs(g.v)*dt,F.available(g))*Math.sign(g.v),travelA=raceTravelHeading(g,old,k,dt,oa);g.x+=Math.cos(travelA)*travel;g.y+=Math.sin(travelA)*travel;
   let trailer=trailerStep({x:ox,y:oy,a:oa},g,v,g.trailerState);
   if(trailer?.blocked&&g.v>0&&g.turnAssist){
    // A late steering assist must not force the tow vehicle through its trailer.
