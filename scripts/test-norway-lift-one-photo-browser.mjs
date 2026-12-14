@@ -12,6 +12,7 @@ const course=process.env.NORWAY_PHOTO_COURSE||'no-lift-teori';
 assert.match(course, /^no-[a-z0-9-]+$/);
 const lesson=Number(process.env.NORWAY_PHOTO_LESSON||1),firstNew=Number(process.env.NORWAY_PHOTO_FIRST_NEW||8);
 assert(Number.isInteger(lesson)&&lesson>=1&&lesson<=30);assert(Number.isInteger(firstNew)&&firstNew>=1&&firstNew<=20);
+const selected=(process.env.NORWAY_PHOTO_SELECTED||'').split(',').filter(Boolean).map(Number);assert(selected.every(n=>Number.isInteger(n)&&n>=1&&n<=20));
 const origin=new URL(process.argv[2]||'http://127.0.0.1:8796').origin;
 assert.match(origin,/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/);
 const screenRoot=path.join(fixtureRoot,'screens');
@@ -42,7 +43,7 @@ try{for(const width of [390,1365])for(const lang of ['pl','nb','en']){
  await page.goto(origin+'/norge-pilot?kurs='+course+'&lang='+lang+'&lekcja='+lesson+'&biblioteka=1');
  const reject=page.getByRole('button',{name:'Odrzuć',exact:true});
  await reject.click({timeout:2000}).catch(()=>{});
- for(const p of photos){await pick(p);const frame=page.getByTestId('lesson-photo-frame');await frame.scrollIntoViewIfNeeded();const box=await frame.boundingBox();assert(Math.abs(box.width/box.height-p.width/p.height)<0.04);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));checked++;
+ for(const p of photos.filter(p=>!selected.length||selected.includes(p.n))){await pick(p);const frame=page.getByTestId('lesson-photo-frame');await frame.scrollIntoViewIfNeeded();const box=await frame.boundingBox();assert(Math.abs(box.width/box.height-p.width/p.height)<0.04);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));checked++;
  if(p.n<firstNew)continue;
  if(lang==='pl')await frame.screenshot({path:path.join(screenRoot,width+'-'+p.n+'.png')});
  const check=p.labels[lang].check;
@@ -57,4 +58,4 @@ try{for(const width of [390,1365])for(const lang of ['pl','nb','en']){
  }
  assert.equal(writes,0);await context.close();
 }}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
-console.log(JSON.stringify({imageCases:checked,choiceAttempts:attempts,feedbackReloads:attempts,writtenCases:written,writtenDraftReloads:written,writtenFeedbackReloads:written,widths:[390,1365],languages:3,screenshots:photos.filter(p=>p.n>=firstNew).length*2,source:'private fixture transported to the real reader; verify protected metadata and file hashes separately'}));
+console.log(JSON.stringify({imageCases:checked,choiceAttempts:attempts,feedbackReloads:attempts,writtenCases:written,writtenDraftReloads:written,writtenFeedbackReloads:written,widths:[390,1365],languages:3,screenshots:photos.filter(p=>p.n>=firstNew&&(!selected.length||selected.includes(p.n))).length*2,source:'private fixture transported to the real reader; verify protected metadata and file hashes separately'}));
