@@ -161,7 +161,7 @@ console.log('PASS individual fuel, refuel cost, switching, migration and wheel c
   assert.deepEqual(vehicleIndicatorState({g,visualT:.12},false,tail),expected);
   for(const mirror of [false,true]){
    const polygons=[],ctx={beginPath(){},moveTo(){},lineTo(){},stroke(){}},project=(x,y,z)=>[150+y*30,120-z*30-x*5];
-   const env={ctx,camera:{scaleAt:()=>30,tilt:.36,eye:{x:-12,y:0,z:4},depthCos:.94,depthSin:.36},P:project,ambient:.85,shade:x=>x,polygon:(pts,col)=>polygons.push({pts,col}),clipPolygon:mirror?(pts,col)=>polygons.push({pts:pts.map(p=>project(...p)),col}):undefined,mirror,oblique:true,yaw:0,quality:1,weather:{},sunlight:{level:1},g,visualT:.7,glow(){}};
+   const env={materials:{lights:[],probes:[],stamp:"isolated-no-lamps"},ctx,camera:{scaleAt:()=>30,tilt:.36,eye:{x:-12,y:0,z:4},depthCos:.94,depthSin:.36},P:project,ambient:.85,shade:x=>x,polygon:(pts,col)=>polygons.push({pts,col}),clipPolygon:mirror?(pts,col)=>polygons.push({pts:pts.map(p=>project(...p)),col}):undefined,mirror,oblique:true,yaw:0,quality:1,weather:{},sunlight:{level:1},g,visualT:.7,glow(){}};
    renderVehicleMesh(env,0,0,0,{style:"trailer",color:"#a5bbc9"},geo.bodyLength,v.width,tail.height,"#a5bbc9",false,tail);
    assert.equal(polygons.filter(p=>p.col==="#ffac23").length,expected.reduce((x,y)=>x+y,0)*(v.type==="hgv"?4:3),v.cat+" "+scenario+" "+dir+" "+active+" "+mirror);
   }

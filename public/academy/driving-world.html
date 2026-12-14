@@ -476,6 +476,14 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(pressure<2&&overBudget>=(pressure?8:4)){pressure++;overBudget=headroom=fastFrames=0;resize();}
   else if(pressure&&headroom>=300){pressure--;headroom=overBudget=fastFrames=0;resize();}
  }
+ function blendMaterial(a,b,t){const n=parseInt(a.slice(1),16),m=parseInt(b.slice(1),16),k=Math.max(0,Math.min(1,t));return '#'+[16,8,0].map(s=>Math.round(((n>>s)&255)*(1-k)+((m>>s)&255)*k).toString(16).padStart(2,'0')).join('');}
+ const vehicleMaterialCache=new Map();let materialEpoch=-1;
+ function vehicleMaterials(x,y,light){
+  const epoch=Math.floor((g.worldT||0)*10);if(epoch!==materialEpoch){vehicleMaterialCache.clear();materialEpoch=epoch;}
+  const key=Math.round(x*2)+':'+Math.round(y*2)+':'+Math.round(light*32);
+  if(!vehicleMaterialCache.has(key))vehicleMaterialCache.set(key,E.visualMaterials(x,y,visibleFurniture({x,y},35).lamps,light));
+  return vehicleMaterialCache.get(key);
+ }
  const furnitureCache=new Map();
  function visibleFurniture(camera,sight){
   const wanted=Math.min(450,sight+30);
@@ -1340,6 +1348,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    env={...env,indicators};
    const len=L,width=W,height=H;
    const c=Math.cos(a),s=Math.sin(a),sc=camera.scaleAt(x,y),l=L/2,w=W/2,paint=shade(col||m.color,ambient),lightPaint=shade(col||m.color,ambient*1.13),dark=shade(col||m.color,ambient*.69),glass=shade("#365565",ambient*.94);
+   const material=env.materials||(sc>5?vehicleMaterials(x,y,1-(sunlight?.level??1)):null);
+   env={...env,materials:material};
    const damage=actor?.damage||(player?g.damage:null);
    if(damage?.at){const age=visualT-damage.at;if(age>=0&&age<1.6){const pulse=Math.sin(age*16)*Math.exp(-age*3.5)*damage.severity;actor={...actor,towPitch:(actor?.towPitch||0)+pulse*.10*Math.cos(damage.angle||0)};}}
    const roll=Number.isFinite(actor?.fallRoll)?actor.fallRoll:0,cr=Math.cos(roll),sr=Math.sin(roll);
@@ -1348,7 +1358,25 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const at=(...p)=>P(...world(...p));
    const mesh=[],details=sc>(env.mirror?18:quality>0?3.5:env.pressure?12:5),lightState=E.vehicleLighting({model:m.id,type:["bike","heavybike","moped","scooter"].includes(m.style)?"motorcycle":m.style==="tractor"?"agricultural":"motorcar"},{...weather,level:sunlight.level},actor?.site!==undefined);
    const depth=points=>points.reduce((sum,[u,v,z=0])=>{const q=tipped(v,z);return sum+((c*u-s*q[0])*Math.cos(yaw)+(s*u+c*q[0])*Math.sin(yaw))*(camera.depthCos??.82)-q[1]*(camera.depthSin??camera.tilt);},0)/points.length;
-   const face=(points,colour,bias=0)=>mesh.push({points,colour,depth:depth(points)-bias});
+   // A restrained clear coat for the shared Canvas bodies (including two-
+   // wheelers, trailers and service vehicles). Geometry and base colour stay
+   // fixed; view direction and nearby luminaires only modulate the material.
+   function surfaceMaterial(points,color){
+    const glazed=color===glass,coated=color===paint||color===lightPaint||color===dark;
+    if(!oblique||sc<5||(!glazed&&!coated)||points.length<3)return color;
+    const p=points.reduce((sum,q)=>sum.map((v,i)=>v+(q[i]||0)/points.length),[0,0,0]),A=points[0],B=points[1],C=points[2],u=B.map((v,i)=>v-(A[i]||0)),v=C.map((v,i)=>v-(A[i]||0));
+    let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],len=Math.hypot(...n);if(len<1e-8)return color;n=n.map(v=>v/len);
+    const eye=camera.eye||{x:x-12*c,y:y-12*s,z:6},dx=eye.x-x,dy=eye.y-y,V=[dx*c+dy*s-p[0],-dx*s+dy*c-p[1],eye.z-p[2]],vl=Math.hypot(...V)||1;
+    const direction=V.map(v=>v/vl);let dot=direction.reduce((sum,v,i)=>sum+v*n[i],0);if(dot<0){n=n.map(v=>-v);dot=-dot;}
+    const reflected=direction.map((v,i)=>2*dot*n[i]-v),origin=[x+c*p[0]-s*p[1],y+s*p[0]+c*p[1],p[2]],ray=[c*reflected[0]-s*reflected[1],s*reflected[0]+c*reflected[1],reflected[2]];
+    const hit=globalThis.DrivingAuthoredRenderer?.reflectionSample(origin,ray,material?.probes),sky=Math.max(0,Math.min(1,.5+.5*ray[2])),environment=hit||[.19+.43*sky,.23+.49*sky,.24+.60*sky];
+    let glow=0,highlight=0;
+    for(const l of material?.lights||[]){const dx=l.x-x,dy=l.y-y,delta=[dx*c+dy*s-p[0],-dx*s+dy*c-p[1],l.z-p[2]],distance=Math.hypot(...delta)||1,L=delta.map(v=>v/distance),half=L.map((v,i)=>v+direction[i]),hl=Math.hypot(...half)||1,fall=l.power*Math.max(0,1-distance/32)**2/(1+distance*distance*.018);glow+=Math.max(0,n.reduce((sum,v,i)=>sum+v*L[i],0))*fall;highlight+=Math.max(0,n.reduce((sum,v,i)=>sum+v*half[i]/hl,0))**52*fall;}
+    const fresnel=(1-dot)**4,amount=glazed?.17+.18*fresnel:.035+.065*fresnel,base=parseInt(color.slice(1),16),value=[base>>16&255,base>>8&255,base&255],illum=.55+.45*ambient;
+    return '#'+value.map((v,i)=>Math.max(0,Math.min(255,Math.round(v*(1-amount+glow*.21)+environment[i]*255*amount*illum+highlight*[39,35,28][i]))).toString(16).padStart(2,'0')).join('');
+   }
+
+   const face=(points,colour,bias=0)=>mesh.push({points,colour:surfaceMaterial(points,colour),depth:depth(points)-bias});
    const stroke=(points,colour,size)=>mesh.push({points,colour,size,depth:depth(points)-.012});
    const ellipse=(u,v,z,rx,ry,colour)=>{const points=Array.from({length:12},(_,i)=>{const t=i*Math.PI/6;return [u+rx*Math.cos(t),v+ry*Math.sin(t),z];});face(points,colour);};
    const indicatorLamp=(end,u,v,z,halfWidth,halfHeight,side)=>{if(actor?.kind==="tram")return;const x=u+end*.02,pts=[[x,v-halfWidth,z-halfHeight],[x,v+halfWidth,z-halfHeight],[x,v+halfWidth,z+halfHeight],[x,v-halfWidth,z+halfHeight]];face(pts,indicatorColour(side),.09);};
@@ -2378,9 +2406,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // every projection (main view, mirrors, distant silhouettes). An outfit
   // change replaces that actor's entry instead of consuming another slot.
   const id=p.id,role=p.role,child=!!p.child,riding=p.riding,work=!!p.work,color=p.color;
-  if(id!=null&&typeof id!=="string"&&typeof id!=="number")return buildCitizenProfile(p,fallback);
+  if(id==null||typeof id!=="string"&&typeof id!=="number")return buildCitizenProfile(p,fallback);
   const existing=citizenProfileCache.get(id);
-  if(existing&&existing.role===role&&existing.child===child&&existing.riding===riding&&existing.work===work&&existing.color===color&&existing.fallback===fallback)return existing.profile;
+  if(existing&&existing.role===role&&existing.child===child&&existing.work===work&&existing.color===color)return existing.profile;
   const profile=buildCitizenProfile(p,fallback);
   if(!existing&&citizenProfileCache.size>=CITIZEN_PROFILE_LIMIT)citizenProfileCache.delete(citizenProfileCache.keys().next().value);
   citizenProfileCache.set(id,{role,child,riding,work,color,fallback,profile});
@@ -2394,11 +2422,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const trousers=["#474d51","#494e67","#6c5744","#6b6e65","#3a4451","#7b6a59"];
   const denimColors=["#426385","#344d72","#6688a0","#526c8a","#29445f","#849aa6"];
   const femaleStyles=old?["coat","skirt","dress","sweater","skirt","shirt"]:["dress","miniskirt","shirt","denim","skirt","dress","jacket","tracksuit","sweater","miniskirt","shirt","coat"];
-  const style=!civilian?"uniform":woman&&!young&&!riding?femaleStyles[look%femaleStyles.length]:old||look%5===0?"coat":look%6===0?"jacket":look%6===1?"tracksuit":look%6===2?"denim":look%6===3?"shirt":"sweater";
+  const style=!civilian?"uniform":woman&&!young?femaleStyles[look%femaleStyles.length]:old||look%5===0?"coat":look%6===0?"jacket":look%6===1?"tracksuit":look%6===2?"denim":look%6===3?"shirt":"sweater";
   const skirted=["skirt","dress","miniskirt"].includes(style),denim=civilian&&!skirted&&(style==="denim"||(!old&&style!=="tracksuit"&&(look>>>8)%3===0));
   const skirtColor=["#6e4763","#854a41","#565d80","#877b51","#3f6460","#996d77","#353d50","#826b52"][(look>>>5)%8];
-  const cloth=role==="service"?(p.work?p.color||"#c88942":p.color||fallback||"#646d66"):young?(p.color||coats[n%coats.length]):style==="denim"?denimColors[(look>>>10)%6]:style==="dress"?skirtColor:style==="shirt"?["#e1d9bd","#b6c7cd","#b67e78","#8bafad","#cfb0c5","#d3c4a4","#788a9b"][(look>>>5)%7]:coats[n%coats.length];
-  const shoeKinds=!civilian?["workboot"]:riding&&!p.riding.includes("cycle")?["boot","workboot"]:young||style==="tracksuit"?["trainer","canvas","trainer","sandal"]:woman&&skirted?["flat","heel","boot","sandal","loafer"]:["leather","loafer","trainer","canvas","boot","flat","sandal"];
+  const cloth=role==="service"?(p.work?p.color||"#c88942":p.color||"#646d66"):young?(p.color||coats[n%coats.length]):style==="denim"?denimColors[(look>>>10)%6]:style==="dress"?skirtColor:style==="shirt"?["#e1d9bd","#b6c7cd","#b67e78","#8bafad","#cfb0c5","#d3c4a4","#788a9b"][(look>>>5)%7]:coats[n%coats.length];
+  const shoeKinds=!civilian?["workboot"]:young||style==="tracksuit"?["trainer","canvas","trainer","sandal"]:woman&&skirted?["flat","heel","boot","sandal","loafer"]:["leather","loafer","trainer","canvas","boot","flat","sandal"];
   const shoeKind=shoeKinds[(detail>>>3)%shoeKinds.length],shoeColor=shoeKind==="trainer"?["#ddd8c8","#8b3441","#355782","#cfb68f"][(detail>>>8)%4]:shoeKind==="canvas"?["#6b3b45","#435a75","#d5cbb5","#445745"][(detail>>>8)%4]:["#302d2b","#694632","#4b3830","#544a42","#764b42"][(detail>>>9)%5];
   const facial=civilian&&adult&&!woman?["clean","moustache","clean","full","sideburns","stubble","moustache","goatee"][(detail>>>13)%8]:"clean";
   const hairStyle=young?["short","parted","curly"][(look>>>12)%3]:woman?["bob","permed","long","parted","curly","bob"][(look>>>12)%6]:["short","parted","curly","mullet","short"][(look>>>12)%5];
@@ -2623,7 +2651,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const emit=(q,color,k=1)=>{const points=new Array(q.length);let total=0;
    for(let i=0;i<q.length;i++){let entry=vertexCache.get(q[i]);if(!entry){const v=world(q[i]);if(!Number.isFinite(v[0])||!Number.isFinite(v[1])||!Number.isFinite(v[2]))return;const d=depth(v[0],v[1],v[2]);entry={v,d:Number.isFinite(d)?d:0};vertexCache.set(q[i],entry);}points[i]=entry.v;total+=entry.d;}
    faces.push({points,color:shade(color,ambient*k),d:total/points.length});};
-  const facets=scale*H<22?4:typeof pressure==="number"&&pressure&&scale*H<80?6:scale>=24?16:scale>=10?12:scale>=4?8:6,add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
+  const facets=scale*H<24?4:scale*H<110?6:12,add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
   function tube(a,b,r1,r2,color,flat=1){
    const delta=[b[0]-a[0],b[1]-a[1],b[2]-a[2]];if(Math.hypot(...delta)<.001)return;
    const d=norm(delta),u=norm(cross(d,Math.abs(d[1])>.85?[1,0,0]:[0,1,0])),v=cross(d,u);
@@ -2789,10 +2817,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const coat=m.style==="coat",skirt=["skirt","miniskirt","dress"].includes(m.style),dress=m.style==="dress",mini=m.style==="miniskirt",jacket=m.style==="jacket",width=H*.22*B,breath=.0035*H*Math.sin(clock*2+m.n%17),hipTwist=.018*H*stepStrength*Math.cos(wave),shoulderTwist=-hipTwist*1.3;
   const drift=H*.018*stepStrength*Math.sin(wave-.9),flutter=H*.007*Math.sin(clock*2.7+m.n%19),clothWeight=coat?1.18:jacket?1.1:1;
   function finish(){faces.sort((a,b)=>b.d-a.d);for(const f of faces)paint(f.points,f.color);}
-  // At < 38 projected pixels use a closed articulated mesh with the same
+  // Below 24 projected pixels use a closed articulated mesh with the same
   // gait phase, shoe contacts, proportions and palette as the near actor.
   // Retain full geometry for all gestures, equipment, injuries and riders.
-  if(scale*H<(typeof pressure==="number"&&pressure?68:38)&&!seated&&!p.falling&&!p.work&&!p.directing&&!p.gesture&&!p.gestureBlend&&!p.playing&&!p.helmet&&!p.reflective&&!p.backpack&&m.role!=="mother"&&m.role!=="drunk"){
+  if(scale*H<24&&!seated&&!p.falling&&!p.work&&!p.directing&&!p.gesture&&!p.gestureBlend&&!p.playing&&!p.helmet&&!p.reflective&&!p.backpack&&m.role!=="mother"&&m.role!=="drunk"){
    const ring=(x,y,z,rx,ry)=>[[x-rx,y-ry,z],[x+rx,y-ry,z],[x+rx,y+ry,z],[x-rx,y+ry,z]];
    const shell=(a,b,col)=>{
     for(let i=0;i<4;i++){const j=(i+1)%4;emit([a[i],a[j],b[j],b[i]],col,i===2?.78:i===1?1:.9);}
@@ -3602,7 +3630,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   function visibleVolume(x,y,hx,hy,z0,z1){
    // The distance budget remains spatially bounded. Frustum rejection is based on
    // the projected whole volume, not a point whose projection has been clamped.
-   if(Math.hypot(x-camera.x,y-camera.y)>sight+Math.hypot(hx,hy)+Math.max(0,z1))return false;
+   if(Math.hypot(x-camera.x,y-camera.y)>Math.max(165,sight)+Math.hypot(hx,hy)+Math.max(0,z1))return false;
    return camera.boundsVisible(x,y,hx,hy,z0,z1);
   }
   function visibleBuilding(b){
@@ -3651,7 +3679,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(!oblique){box(x,y,ww,hh,roof);if(shape==="gable"||shape==="spire")line(cx,y,cx,y+hh,"#d5b9a1",.4);return;}
    const corners=[[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]];
    const wallIds=camera.boxWallOrder(x,y,ww,hh);
-   const detail=camera.scaleAt(cx,cy)>(pressure?8:quality===0?4.2:2.1)&&corners.every(p=>camera.viewDepth(...p,H)>camera.near+1)&&(quality>=1||Math.hypot(cx-camera.x,cy-camera.y)<sight*.42);
+   const nearX=Math.max(x,Math.min(x+ww,camera.eye.x)),nearY=Math.max(y,Math.min(y+hh,camera.eye.y));
+   const facadeScale=camera.scaleAt(nearX,nearY),detail=facadeScale>3.6;
    const panels=new Map();
    const panel=(a,b,t1,t2,h1,h2,col)=>{const pt=(t,z)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,z],path=camera.groundPolygon([pt(t1,h1),pt(t2,h1),pt(t2,h2),pt(t1,h2)]);if(path.length<3)return;if(!panels.has(col))panels.set(col,[]);panels.get(col).push(path);};
    function paintPanels(){for(const [col,paths] of panels){ctx.beginPath();for(const path of paths)appendPolygon(path);ctx.fillStyle=col;ctx.fill();}panels.clear();}
@@ -3668,7 +3697,6 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
       if(i===frontFace){const half=.48/len;panel(a,b,.5-half,.5+half,0,2.1,shade("#665643",ambient));panel(a,b,.5-half+.07/len,.5+half-.07/len,1.15,1.85,shade("#749298",ambient));}
      }
     }
-    if(!detail&&i!==wallIds.at(-1)&&shape!=="apartments"&&shape!=="gable"){if(houseNumber&&i===frontFace)paintHouseAddress(ctx,houseNumber,a,b,H,camera,ambient,shade);continue;}
     const longWall=prefab&&len>40;
     const count=prefab?(longWall?36:3):Math.max(2,Math.min(10,Math.floor(len/(shape==="gable"?4:5))));
     if(prefab){
@@ -3694,18 +3722,18 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      const unit=(materialSeed^Math.imul(i+1,73856093)^Math.imul(f+1,19349663)^Math.imul(n+1,83492791))>>>0;
      const occupied=(shape==="apartments"||shape==="gable")&&unit%7<3;
      const light=occupied?Math.max(0,1-sunlight.level*2):0;
-     const glass=light>0?shade(unit%2?"#ffce88":"#ffe2af",.29+.60*light):shade("#355368",ambient);
+     const glass=blendMaterial(shade("#355368",ambient),shade(unit%2?"#ffce88":"#ffe2af",.29+.60*light),light);
      panel(a,b,t-windowHalf,t+windowHalf,z,Math.min(H-.1,z+(shape==="store"||shape==="mall"?3.2:1.4)),glass);
      if(longWall&&f>0&&n%3===0){
       const half=1.12/len;
       panel(a,b,t-half,t+half,z-.36,z+.22,shade("#697b73",ambient));
       panel(a,b,t-half,t+half,z-.53,z-.36,shade("#b5b7b0",ambient));
      }
-     if(detail&&(!prefab||camera.scaleAt(cx,cy)>6)){
+     if(facadeScale>4.5){
       const half=windowHalf,edge=Math.min(.035,.09/len),top=Math.min(H-.1,z+(shape==="store"||shape==="mall"?3.2:1.4));
       for(const t0 of [t-half-edge,t+half])panel(a,b,t0,t0+edge,z-.06,top+.06,shade("#c9cec6",ambient));
       panel(a,b,t-half-edge,t+half+edge,top,top+.07,shade("#d5d9cf",ambient));
-      panel(a,b,t-half,t-half*.45,z+.14,top-.12,light>.35?shade("#ffe2ac",.39+.55*light):shade("#6f8d97",ambient));
+      panel(a,b,t-half,t-half*.45,z+.14,top-.12,blendMaterial(glass,blendMaterial(shade("#6f8d97",ambient),shade("#ffe2ac",.39+.55*light),light),Math.max(0,Math.min(1,(facadeScale-4.5)/4))));
       panel(a,b,t-half-.05/len,t+half+.05/len,z-.12,z,shade("#e0d9c8",ambient));
       panel(a,b,t-.025/len,t+.025/len,z,z+1.35,shade("#d3d9d0",ambient));
       panel(a,b,t-half,t+half,z+.65,z+.73,shade("#d3d9d0",ambient));
@@ -3719,7 +3747,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 
     }
     if(settlementAppearance&&detail&&(shape==="store"||shape==="mall")&&i===(flip?0:2)){const high=Math.min(H-.25,3.8),low=Math.max(.3,high-.42);if(high>low){const color=["#9d674d","#6e8c84","#c1a576","#8d7e99","#9d8061","#587c89"][settlementAppearance.variant];panel(a,b,.06,.94,low,high,shade(color,ambient));for(let n=.07;n<.94;n+=.08)panel(a,b,n,Math.min(.94,n+.025),low,high,shade("#e6deca",ambient));}}
-     if(shape==="apartments"&&(detail||camera.scaleAt(cx,cy)>3))for(let floor=1;floor<floors;floor++){const z=floor*(prefab?2.96:3.15)-.35;panel(a,b,.015,.985,z,z+.16,shade("#aeb5b4",ambient));}
+     if(shape==="apartments")for(let floor=1;floor<floors;floor++){const z=floor*(prefab?2.96:3.15)-.35;panel(a,b,.015,.985,z,z+.16,shade("#aeb5b4",ambient));}
     if(detail&&shape==="gable"&&i===frontFace){
      const half=.48/len,frame=.07/len;
      panel(a,b,.5-half-frame,.5-half,.05,2.18,shade("#e2d5be",ambient));panel(a,b,.5+half,.5+half+frame,.05,2.18,shade("#e2d5be",ambient));panel(a,b,.5-half-frame,.5+half+frame,2.08,2.18,shade("#e2d5be",ambient));
@@ -3743,13 +3771,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
       if(camera.scaleAt(cx,cy)>3.4)for(let col=1;col<cols;col++)draw(lerp(a,b,col/cols),lerp(d,c,col/cols),"#9a816d",.018);
      }
     }
-   if(detail){
+   if(facadeScale>1.2){
      solid(x+ww*.68,y+hh*.42,Math.min(.65,ww*.07),Math.min(.7,hh*.07),H+raise+.65,"#8c7967",H+raise*.35);
      const gutter=(a,b)=>{const edge=camera.groundSegment(a,b);if(!edge)return;ctx.strokeStyle=shade("#6f756e",ambient);ctx.lineWidth=Math.max(.6,camera.scaleAt(cx,cy)*.09);ctx.beginPath();ctx.moveTo(...edge[0]);ctx.lineTo(...edge[1]);ctx.stroke();};
      for(let i=0;i<4;i++)gutter([...corners[i],H],[...corners[(i+1)%4],H]);
     }
    }else if(shape==="apartments"&&detail&&camera.eye.z>H){
-    for(let i=0;i<4;i++){const j=(i+1)%4;const a=P(...corners[i],H+.26),b=P(...corners[j],H+.26);ctx.strokeStyle=shade("#babcb0",ambient);ctx.lineWidth=Math.max(.8,camera.scaleAt(cx,cy)*.18);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();}
+    for(let i=0;i<4;i++){const j=(i+1)%4;const segment=camera.groundSegment([...corners[i],H+.26],[...corners[j],H+.26]);if(!segment)continue;const [a,b]=segment;ctx.strokeStyle=shade("#babcb0",ambient);ctx.lineWidth=Math.max(.8,camera.scaleAt(cx,cy)*.18);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();}
     solid(x+ww*.2,y+hh*.25,1.0,1.0,H+.7,"#949e98",H);solid(x+ww*.63,y+hh*.53,1.2,1.7,H+.55,"#aeb6af",H);
    }else if(shape==="spire"){
     if(b.oakFrame){
@@ -3958,7 +3986,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const seg=path.segments[Math.floor(path.segments.length/2)],p=E.lane(seg,1,seg.len*.5,path.width/2+1.1),a=Math.atan2(seg.dy,seg.dx);
    if(visible(p.x,p.y,5)){const paint=()=>{const at=(u,v,z)=>{const q=E.orientedPoint(p.x,p.y,a,u,v);return P(q.x,q.y,z);};polygon([at(-.9,-.22,.46),at(.9,-.22,.46),at(.9,.22,.46),at(-.9,.22,.46)],"#9e805a");polygon([at(-.9,.22,.46),at(.9,.22,.46),at(.9,.28,.88),at(-.9,.28,.88)],"#806948");for(const u of [-.62,.62]){ctx.strokeStyle="#46524d";ctx.lineWidth=Math.max(.6,camera.scaleAt(p.x,p.y)*.06);ctx.beginPath();ctx.moveTo(...at(u,0,0));ctx.lineTo(...at(u,0,.46));ctx.stroke();}};if(oblique)add(p.x,p.y,paint);else paint();}
   }
-  const siteView=E.urbanSitesNear(camera.x,camera.y,sight+35);
+  const siteView=E.urbanSitesNear(camera.x,camera.y,Math.max(165,sight)+35);
   for(const s of siteView){
    if(s.kind!=="airport"&&s.kind!=="beach"&&s.kind!=="maneuver")box(s.x+6,s.y+6,s.w-12,s.h-12,s.kind==="warehouse"?"#aeb3ad":s.kind==="centre"?"#c4b9a3":"#a8b79a");
    if(s.kind==="dealer"||s.kind==="salvage"){
@@ -4672,7 +4700,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(v.trailer){articulatedVehicle(x,y,a,v,actor);return;}
    const styles={motorcar:"sedan",moped:"moped",motorcycle:"heavybike",quad:"quad",hgv:"heavy",bus:"bus",agricultural:"tractor"};
    const colours={motorcar:"#e3e7e9",moped:"#bb7138",motorcycle:"#9c3842",quad:"#987233",hgv:"#46738c",bus:"#468e89",agricultural:"#54835b"};
-   const profile=E.classicProfile(v.model)||{style:v.articulatedTow?"tractor-head":styles[v.type]||"sedan",color:colours[v.type]||"#ccd5d8",modern:true};
+   const profile=E.classicProfile(v.model)||{style:v.articulatedTow?"tractor-head":styles[v.type]||"sedan",color:colours[v.type]||"#ccd5d8",id:v.type==="motorcar"?"training-car":undefined,modern:true};
    classicVehicle(x,y,a,profile,v.length,v.width,v.height,actor?.color||profile.color,!actor,actor);
   }
 
@@ -4681,16 +4709,16 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // windows, round/rectangular lights and two-wheeler construction.
   let recoveryFaces=null;
   function classicVehicle(x,y,a,m,L,W,H,col,player,actor){
-   const env={ctx,camera,P,ambient,shade,polygon,oblique,yaw,quality,weather,sunlight,g,visualT,glow,recoveryFaces,pressure,dpr};
+   const env={ctx,camera,P,ambient,shade,polygon,oblique,yaw,quality,weather,sunlight,g,visualT,glow,recoveryFaces,pressure,dpr,materials:oblique?vehicleMaterials(x,y,1-sunlight.level):null};
    // The tow car and its trailer are separate rigid bodies. Keep their
    // native geometry and depth order. During turns re-render each changed
    // view; quantise only subpixel changes in hitch angle on straight roads.
    const isTail=m.style==="trailer"&&actor?.playerSignals===true&&E.vehicle(g.index).cat==="B+E";
-   const isTow=player&&!actor&&m.modern&&!m.id&&m.style==="sedan";
+   const isTow=player&&!actor&&m.modern&&m.style==="sedan";
    if((isTow||isTail)&&!recoveryFaces&&Math.abs(E.ang(yaw-pose.a))<.00001&&
       !E.practiceElevation(x,y)&&!E.practiceGradient(x,y,a)){
     const layerView=isTail?trailerView:trainingView;
-    const key=[g.index,zoom,w,h,dpr,quality,pressure,L,W,H,col,ambient,sunlight.level,weather.rain,weather.mist,
+    const key=[env.materials?.sampleStamp,g.index,zoom,w,h,dpr,quality,pressure,L,W,H,col,ambient,sunlight.level,weather.rain,weather.mist,
       g.damage?.severity,g.damage?.side,g.damage?.angle,!!g.braking,g.steering||0,isTail?Math.round(E.ang(a-pose.a)*1000):0,
       ...vehicleIndicatorState(env,player,actor)].join("|");
     if(layerView.key!==key){
@@ -4789,14 +4817,15 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   for(const n of E.tramsNear(actorView,sight+20))if(visibleVehicle(n)){const paint=()=>car(n.x,n.y,n.a,n.color,false,n);if(oblique)queueObject(n.x,n.y,paint);else paint();}
   const paintedCitizens=new Set(),occluderCache=new WeakMap(),citizenBodies=E.pedestrianSceneBodies(g,pose.x,pose.y,Math.max(sight+Math.hypot(camera.x-pose.x,camera.y-pose.y)+22,110),visualTraffic,pose);
+  const lightCasters=citizenBodies.filter(b=>b.occluderKind==="vehicle");
   function pedestrian(p,color){
    if(E.casualtyUnavailable(g,p.id)||!visiblePedestrian(p,3.25)||p.id!=null&&paintedCitizens.has(p.id))return;p=E.pedestrianGroundPose(E.pedestrianVisualPose(g,p,visualT),citizenBodies);if(!p)return;p=visualCitizen(p,visualT);
    if(!visiblePedestrian(p)||p.id!=null&&paintedCitizens.has(p.id))return;if(p.id!=null)paintedCitizens.add(p.id);
-   if(oblique){queueObject(p.x,p.y,()=>paintCitizen3D(ctx,p,visualT,camera,shade,ambient,p.color||"#646d66",citizenBodies,occluderCache));return;}
+   if(oblique){lightCasters.push({...p,length:.38,width:.43,height:citizenProfile(p,color).height,person:true});queueObject(p.x,p.y,()=>paintCitizen3D(ctx,p,visualT,camera,shade,ambient,p.color||"#646d66",citizenBodies,occluderCache));return;}
    const m=citizenProfile(p,color),q=P(p.x,p.y);ctx.fillStyle=shade(m.cloth,ambient);ctx.beginPath();ctx.ellipse(q[0],q[1],Math.max(.65,z*m.height*.15),Math.max(.65,z*m.height*.11),citizenHeading(p,visualT),0,Math.PI*2);ctx.fill();
   }
   for(const p of E.cyclePathRidersNear(actorView,sight+15)){if(!visibleVehicle(p))continue;const paint=()=>car(p.x,p.y,p.a,"#74a9bc",false,p);if(oblique)queueObject(p.x,p.y,paint);else paint();}
-  for(const p of E.schoolChildrenNear(g,camera.x,camera.y,sight+15))pedestrian(p,p.color);
+  for(const p of E.schoolChildrenNear(g,camera.x,camera.y,Math.max(165,sight)+15))pedestrian(p,p.color);
   const beachLife=E.beachPopulationNear(actorView,sight+25,visualT);
   for(const p of beachLife.people){
    if(!p.sunbathing){pedestrian(p,p.color);continue;}
@@ -4874,13 +4903,37 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     if(b.lid){const q=P(b.x,b.y,z0+1.02);ctx.fillStyle="#303633";ctx.beginPath();ctx.arc(...q,Math.max(1,camera.scaleAt(b.x,b.y)*.18),0,Math.PI*2);ctx.fill();}
    };if(oblique)add(b.x,b.y,paint);else paint();
   }
-  for(const p of E.walkersNear(actorView,sight+15))pedestrian(p,p.reflective?"#d9e944":p.color||"#7896ba");
-  for(const p of E.crossingPeopleNear(actorView,sight+15))pedestrian(p,"#e7a15c");
+  for(const p of E.walkersNear(actorView,Math.max(165,sight)+15))pedestrian(p,p.reflective?"#d9e944":p.color||"#7896ba");
+  for(const p of E.crossingPeopleNear(actorView,Math.max(165,sight)+15))pedestrian(p,"#e7a15c");
   const casualty=E.medicalCasualty(g);
   for(const victim of E.fallenRiders(g)){if(!visible(victim.x,victim.y,4))continue;const casualty=victim;
    const paint=()=>{const p={...casualty,a:Number.isFinite(casualty.fallA)?casualty.fallA:casualty.a??g.a,falling:true,walking:false,v:0,role:"adult"};paintCitizen3D(ctx,p,visualT,camera,shade,ambient,"#75818a");};
    if(oblique)add(casualty.x,casualty.y,paint);else paint();
   }
+
+  // Ground-only shadow pass runs before walls, vehicles and pedestrians.
+  // The same fixed lamps that illuminate the road determine the direction.
+  const shadowCandidates=lightCasters.filter(c=>Math.hypot(c.x-camera.x,c.y-camera.y)<75&&camera.boundsVisible(c.x,c.y,6,6,0,c.height||2))
+   .sort((a,b)=>Math.hypot(a.x-pose.x,a.y-pose.y)-Math.hypot(b.x-pose.x,b.y-pose.y)).slice(0,48);
+  for(const caster of shadowCandidates){
+   if(caster.person){
+    const foot=[];for(let i=0;i<10;i++){const a=i*Math.PI/5;foot.push([caster.x+Math.cos(a)*.24,caster.y+Math.sin(a)*.16,.018]);}
+    polygon(camera.groundPolygon(foot),'rgba(10,15,18,.10)');
+   }
+   if(night<.02)continue;
+   const lamps=furniture.lamps.filter(l=>Math.hypot(l.hx-caster.x,l.hy-caster.y)<28)
+    .sort((a,b)=>Math.hypot(a.hx-caster.x,a.hy-caster.y)-Math.hypot(b.hx-caster.x,b.hy-caster.y)).slice(0,2);
+   for(const lamp of lamps){
+    const shadow=E.lampShadow(caster,{...lamp,power:night});if(!shadow)continue;
+    const center=shadow.points.reduce((a,p)=>[a[0]+p[0]/shadow.points.length,a[1]+p[1]/shadow.points.length],[0,0]);
+    const alpha=shadow.alpha*(lamps.length>1?.6:1);
+    for(const [size,opacity] of [[1.07,alpha*.32],[1,alpha*.68]]){
+     const points=shadow.points.map(p=>[center[0]+(p[0]-center[0])*size,center[1]+(p[1]-center[1])*size,p[2]]);
+     polygon(camera.groundPolygon(points),'rgba(8,12,17,'+opacity+')');
+    }
+   }
+  }
+
   if(oblique){add(pose.x,pose.y,()=>{const body=g.suspension||{heave:0,roll:0},p=P(pose.x,pose.y),k=camera.scaleAt(pose.x,pose.y);ctx.save();ctx.translate(p[0]+body.roll*k*1.5,p[1]-body.heave*k);ctx.rotate(body.roll*.35);ctx.translate(-p[0],-p[1]);car(pose.x,pose.y,pose.a,"#f5f6f5",true);ctx.restore();});objects.sort((a,b)=>a.depth-b.depth);for(const o of objects)o.paint();}else car(pose.x,pose.y,pose.a,"#f5f6f5",true);
   if(Number.isFinite(camera.horizon)&&typeof ctx.createLinearGradient==="function"&&sunlight.level>.20){
    const top=camera.horizon-h*.045,bottom=camera.horizon+h*.115,haze=ctx.createLinearGradient(0,top,0,bottom);
