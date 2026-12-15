@@ -28,6 +28,29 @@ const fixture=`
    const category=E.vehicle(g.index).cat;
    E.restoreDrivingLicences(g,{licences:{[category]:{status:'licensed',testVersion:1,routeId:'QA-001',awardedAt:g.worldT,penaltyBaseline:0}}});
   },
+  nightInspection(){
+   const Player=TrenerkiDrivingPlayer.create(E);
+   const probe=TrenerkiDrivingLife.createAssistance(E);
+   g.worldT=new Date(2026,11,15,1,0,0).getTime()/1000;
+   delete g.assistedDay;
+   g.roadQuiz=null;
+   g.v=0;
+   for(const car of E.parkedCars.slice(0,500)){
+    if(!Number.isInteger(car.site))continue;
+    // Find a real parking lot with a clear inspection path. Only this disposable test sets positions.
+    const a=car.a;
+    Object.assign(g,{x:car.x+Math.cos(a)*12,y:car.y+Math.sin(a)*12,a,playerAvatar:{version:1,outside:true,x:car.x,y:car.y,a,walkDistance:0,parked:{index:g.index,x:car.x+Math.cos(a)*12,y:car.y+Math.sin(a)*12,a}}});
+    const event=probe.scan(g,0,true);
+    if(!event?.check||event.id!==car.id)continue;
+    const [front,rear]=event.check.points;
+    Object.assign(g.playerAvatar,{x:front.x,y:front.y,a:Math.atan2(rear.y-front.y,rear.x-front.x),walking:false,v:0});
+    // Ensure the nearest eligible car doesn't change at the first checkpoint.
+    const at=probe.scan(g,0,true);
+    if(at?.id!==car.id||!at.check?.near)continue;
+    return {front,rear,id:car.id,site:event.place};
+   }
+   throw Error('No accessible real night inspection site');
+  },
   workshop(){
    Object.assign(g,{x:E.salvageYard.x+48,y:E.salvageYard.y+76,v:0,handbrake:false,damage:{severity:.04,angle:.2,side:-1}});
    g.career.balance=300;
@@ -175,6 +198,50 @@ try{
   assert.equal(repaired.balance,300-amount);
   assert.equal(repaired.history.filter(h=>h.type==='repair').length,1);
   assert.equal(repaired.parked.at(-1),before.parked.at(-1),'training bank unchanged');
+  await tap('#drive-life-close');
+  const inspection=await page.evaluate(()=>window.__lifeTest.nightInspection());
+  await step();
+  await tap('#world-actions');
+  assert.match(await page.locator('#drive-life-assistance').innerText(),/Nocna kontrola świateł/);
+  await tap('#drive-light-check');
+  assert.match(await page.locator('#drive-life-result').innerText(),/Przód sprawny/);
+  assert.equal(await page.locator('#drive-light-check').count(),0,'rear inspection cannot be skipped from front');
+  await tap('#drive-life-close');
+  const beforeWalk=await state();
+  if(mobile){
+   const cdp=await page.context().newCDPSession(page);
+   const {x,y,width,height}=await page.locator('[data-key="gas"]').boundingBox();
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+width/2,y:y+height/2}]});
+   for(let i=0;i<40;i++){
+    await step();
+    const a=(await state()).avatar;
+    if(Math.hypot(a.x-inspection.rear.x,a.y-inspection.rear.y)<.75)break;
+   }
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();
+  }else{
+   await page.keyboard.down('w');
+   for(let i=0;i<40;i++){
+    await step();
+    const a=(await state()).avatar;
+    if(Math.hypot(a.x-inspection.rear.x,a.y-inspection.rear.y)<.75)break;
+   }
+   await page.keyboard.up('w');
+  }
+  const afterWalk=await state();
+  assert.ok(afterWalk.avatar.walkDistance>beforeWalk.avatar.walkDistance,'walk between real light checkpoints');
+  assert.deepEqual(afterWalk.parked,beforeWalk.parked);
+  await tap('#world-actions');
+  await tap('#drive-light-check');
+  await tap('#drive-light-drive');
+  assert.match(await page.locator('#drive-life-result').innerText(),/Nie: po zmroku/);
+  assert.ok(await page.locator('#drive-light-repair').isVisible(),'incorrect choice does not complete event');
+  await tap('#drive-light-repair');
+  assert.match(await page.locator('#drive-life-result').innerText(),/Zadanie zakończone/);
+  assert.ok(await page.locator('#drive-life-assistance').isHidden());
+  await tap('#drive-life-close');
+  assert.ok((await state()).avatar,'back to free walking');
+  assert.equal((await state()).balance,repaired.balance,'no virtual pay for inspection');
+  console.log('NIGHT LIGHT EVENT PASS',viewport.width,inspection.site);
   assert.deepEqual(errors,[]);
   console.log('LIFE UI PASS',viewport.width,'registry, exit, walk, 3D, restore, reentry, job, GPS, cancellation, workshop');
   await page.close();
