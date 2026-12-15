@@ -64,6 +64,34 @@ const journey=g=>JSON.stringify(Object.fromEntries(Object.entries(g).filter(([k]
  const g2=fresh();check(P.exit(g2).ok);const s=P.serialize(g2);extras.push({x:s.x,y:s.y,a:0,length:100,width:100});const back=fresh();eq(P.restore(back,s).code,'occupied-save');check(!P.active(back));extras.length=0;
 }
 
+{
+ // A diagonal target can stay inside the walking circle while its
+ // longer axis-only collision slide escapes it. Fall back to the legal axis.
+ const axisOnly={...fake,propertySegmentClear:(a,b)=>a.x===b.x||a.y===b.y};
+ const S=create(axisOnly),g=fresh();check(S.exit(g).ok);
+ const r=S.walkRadius-.01;
+ Object.assign(g.playerAvatar,{x:g.x+r*.5,y:g.y+r*Math.sqrt(.75),walkDistance:120});
+ const p=S.pose(g);check(S.step(g,{moveX:.8,moveY:-.6},.1));
+ eq(S.pose(g).x,p.x,'outside-circle x slide is rejected');
+ check(S.pose(g).y<p.y,'legal y slide remains available');
+ check(Math.hypot(S.pose(g).x-g.x,S.pose(g).y-g.y)<=S.walkRadius,'slide respects walking circle');
+ check(S.restore(fresh(),S.serialize(g)).ok,'boundary slide remains reloadable');
+}
+{
+ // A moving obstruction may occupy a saved position near the limit.
+ // A recovery point beyond that limit must not strand the player there.
+ const g=fresh();check(P.exit(g).ok);
+ Object.assign(g.playerAvatar,{x:g.x+P.walkRadius-.01,y:g.y,walkDistance:120});
+ const saved=P.serialize(g);
+ const obstruction={x:saved.x,y:saved.y,a:0,length:.02,width:.02};
+ const ground={...fake,pedestrianSceneBodies:()=>[obstruction],pedestrianGroundPose:raw=>({...raw,x:raw.x+.6})};
+ const S=create(ground),copy=fresh(),before=journey(copy);
+ eq(S.restore(copy,saved).code,'occupied-save','recovery may not cross walking radius');
+ check(!S.active(copy));eq(journey(copy),before,'rejected recovery preserves car and journey');
+ const inward=create({...ground,pedestrianGroundPose:raw=>({...raw,x:raw.x-.6})});
+ check(inward.restore(fresh(),saved).ok,'nearby safe inward recovery remains available');
+}
+
 // Use the actual authored map and its shared building/vehicle collision
 // index, not hand-written fixtures, for category, trailer and terrain checks.
 const engineOptions={population:false},testSource=read('driving-world-engine.js').replace('return {panelHouseSpec,','return {localActors,turnSpeed,syncServices,avatarOccupies,panelHouseSpec,');
