@@ -217,6 +217,13 @@ Staging 19/19; ROLLBACK 19, COMMIT 19, powtórzenie 0; 60/60 odczytów API etyki
 - Licznik: Verneombud 201/600 fotografii, 9/30 pełnych galerii (1–8,23); globalnie 1552/4800 i 69/240. To odbiór techniczny partii, nie zamknięcie kursu; pozostałe rzeczywiste dowody nauki, urządzeń i niezależnej kontroli eksperckiej nadal otwarte.
 - Następne konkretne zadanie: lekcja 9 Verneombud „Udział pracowników przed podjęciem decyzji” – zachować zdjęcie 1, uzupełnić 2–20 z ćwiczeniami NB/PL/EN, test i wdrożenie atomowe bez ingerencji w sprzedaż.
 
+### 15.12.2026 – Verneombud i AMU: lekcja 9, udział pracowników przed podjęciem decyzji
+- Wdrożono `verne9-gallery-20261215-v1`: 20 zdjęć (zachowane zdjęcie 1, 19 nowych ChatGPT image_gen z kontrolą rzeczywistych WebP, bez widocznych twarzy) oraz 57 nowych powiązanych ćwiczeń i omówień NB/PL/EN. Tematy: wpływ przed decyzją, różne zmiany i role, język, próby rozwiązań, informacja zwrotna; oficjalne źródła Arbeidstilsynet, AML §§3-1,4-2,6-2, Internkontroll §§4–5, pochodzenie prywatne.
+- Test z kontrolą aktualnej wersji: rollback 19, commit 19, powtórzenie 0; chronione API 60/60 lokalizacji, 220/220 unikalnych skrótów plików i źródeł. Bez zmian materiałów podstawowych, programu, zamówień i danych uczestników.
+- Sprzedaż: **8/8** ofert RPC niezmienione, **24/24** formularze na żywo NB/PL/EN potwierdzone (ceny NOK, 12 miesięcy); brak zgłoszeń klientów i prawdziwej płatności.
+- Licznik: Verneombud 220/600 fotografii, 10/30 pełnych galerii (1–9,23); globalnie 1571/4800 i 70/240. To odbiór techniczny partii, rzeczywiste dowody pomiaru nauki, urządzeń i niezależnej kontroli eksperckiej nadal otwarte.
+- Następne konkretne zadanie: lekcja 10 Verneombud „Niezgodność od zgłoszenia do potwierdzonego zamknięcia” – zachować zdjęcie 1, uzupełnić 2–20, ćwiczenia NB/PL/EN, test i wdrożenie atomowe bez ingerencji w sprzedaż.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.
