@@ -154,6 +154,16 @@ Staging 19/19, kontrola wersji programu, trzech materiałów, pierwszego zdjęci
 
 Galerie: SJA 600 (30/30), lift 600 (30/30), Verneombud 68 (2/30), rusztowania 30, fallsikring 30, podstawy HMS 31, HMS kierownicy 30, internkontroll 30; 1419/4800 zdjęć, 62/240 pełnych zestawów. **Następne zadanie: Verneombud i AMU — lekcja 2 „Obszary reprezentacji i wybory” (1/20 zdjęć).** Zachować nr 1, przygotować odrębne zdjęcia 2–20, zadania i omówienia PL/NB/EN, zweryfikować oficjalne źródła dotyczące wyboru i obszaru reprezentacji, sprawdzić staging, wersję programu/materiałów i zdjęcia, ROLLBACK/COMMIT/ponowienie oraz API i ciągłą sprzedaż; kontynuować kolejne niepełne lekcje.
 
+## 15 grudnia 2026 · Verneombud i AMU · galeria lekcji 2
+
+Wdrożono prywatnie lekcję 2 „Obszary reprezentacji i wybory”: zachowano nr 1, pobrano i obejrzano oryginalne bajty (SHA-256 a403d0980caa21b9ce423bd536667f334c5ffc23eb17a6f3ceeacfdf91ac1a4a), dodano 19 odrębnych fotografii ChatGPT image_gen; obejrzano wszystkie rzeczywiste pliki, bez widocznych twarzy. 57 wersji językowych zadań i uzasadnień PL/NB/EN, 10 pisemnych i 9 wyboru. Scenariusze oparte o [forskrift om organisering, ledelse og medvirkning §§ 3-1, 3-2](https://www.arbeidstilsynet.no/regelverk/forskrifter/forskrift-om-organisering-ledelse-og-medvirkning/) rozróżniają m.in. obszary reprezentacji, wybory, udział pracowników zmianowych i dokumentację. Nie traktują fotografii jako dowodu realnych wyborów czy wyniku. Prywatne wersje `verne2-gallery-20261215-v1-2`–`-20` z promptami, pochodzeniem i SHA-256; kopia `before-verne2-gallery-20261215-v1`.
+
+19/19 staging i kontrola wersji, próbne wycofanie 19, zapis atomowy 19, ponowienie 0. Chronione API zwróciło 60/60 właściwych etykiet i dokładnych bajtów; bez animacji. Kurs zawiera 87 odrębnych obrazów i 3/30 pełnych galerii (1, 2, 23). Nie wykonano ponownie pełnej ścieżki nauki w ramach samego wydania galerii. Otwarte pozostają rzeczywisty pomiar nauki, pięć rund, fizyczne urządzenia, niezależna kontrola specjalisty i pełna weryfikacja ścieżki kursu.
+
+**Sprzedaż:** 8/8 released przed i po, identyczne stawki NOK. Na żywo 24/24 linki i formularze PL/NB/EN przed i po; kwoty, 12 miesięcy, niezaakceptowane zgody i nieaktywny przycisk płatności przed zgodą. Nie wykonywano płatności, wiadomości, zmian cen, zamówień, uprawnień, odpowiedzi i ocen. Status draft/published=false zachowany. Bez zmiany WWW i dodatkowych kosztów.
+
+Łącznie 1438/4800 zdjęć i 63/240 pełnych galerii (SJA 600, lift 600, Verneombud 87, rusztowania 30, fallsikring 30, podstawy HMS 31, HMS kierownicy 30, internkontroll 30). **Następne zadanie: Verneombud i AMU — lekcja 3 „Czas i warunki wykonywania funkcji” (1/20).** Zachować pierwszą fotografię, przygotować 19 odrębnych obrazów, zadania z omówieniami PL/NB/EN, zweryfikować aktualne źródła, testować wersje, atomowy zapis, wycofanie, powtórzenie i API oraz sprzedaż; przed kolejnymi wydaniami wykonać pełną próbę ścieżki syntetycznej Verneombud bez zapisu danych uczestników.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.
