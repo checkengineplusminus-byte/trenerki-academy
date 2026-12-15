@@ -49,6 +49,7 @@ try {
   let index = 0, capstone = 'open', final = 'ready', submits = 0, rejectedChoices = 0, stageFailures = 0, pdfReads = 0;
   let fatal;
   let checkedPrompts = 0, restoredChoices = 0;
+  let checkedScenarios = 0, checkedFeedback = 0;
   let interrupted = 0;
   const lost = [];
   const seenPhotos = new Set();
@@ -232,6 +233,13 @@ try {
     if (fatal) throw fatal;
     if (step.kind === 'lesson') {
      await page.getByRole('heading',{name:step.task.lesson.title,exact:true}).waitFor();
+     const scenarioText = step.task.lesson.scenario;
+     assert(scenarioText?.trim(), 'Missing lesson scenario');
+     for (const paragraph of scenarioText.trim().split(/\n\s*\n/)) {
+      const content = page.getByTestId('lesson-reading').getByText(paragraph.trim(),{exact:true});
+      assert(await content.first().isVisible(), 'Incomplete lesson scenario');
+     }
+     checkedScenarios++;
      for (const prompt of [step.task.lesson.exercise, step.task.lesson.homework]) {
       assert(prompt?.trim(), 'Missing assignment text');
       assert(await page.getByText(prompt,{exact:true}).first().isVisible(), 'Incomplete assignment text');
@@ -257,7 +265,7 @@ try {
       }
       await button(step.task.lesson.options[step.payload.answer]).click();
      } else await page.getByRole('textbox',{name:t.answer,exact:true}).fill(step.payload.answer);
-     if (step.task.lesson.options?.length || step.number === 2) {
+     if (step.task.lesson.options?.length || [2,5].includes(step.number)) {
       await reloadWithDraft();assert.equal(await page.getByRole('textbox',{name:t.exercise,exact:true}).inputValue(),step.payload.exercise);
       assert.equal(await page.getByRole('textbox',{name:t.homework,exact:true}).inputValue(),step.payload.homework);
       if (step.task.lesson.options?.length) {
@@ -268,6 +276,19 @@ try {
      }
      await button(t.send).click();
      if(step.number===1)await recoverReceipt('lesson');
+     // A lost acknowledgement cannot supply the explanation from its response.
+     if (!lostReply || step.number!==1) {
+      const hint = step.reply.selfCheckFeedback;
+      assert(hint?.trim(), 'Missing explanation in lesson response');
+      const explanation = page.getByText(hint,{exact:true}).first();
+      await explanation.waitFor({state:'visible'});
+      assert(await explanation.evaluate(el => {
+       const r = el.getBoundingClientRect();
+       return r.left>=-1 && r.right<=window.innerWidth+1 &&
+        el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1;
+      }), 'Clipped lesson explanation');
+      checkedFeedback++;
+     }
     } else if (step.kind === 'checkpoint') {
      await button(t.stage).waitFor();assert(await button(t.stage).isDisabled());
      await page.getByRole('textbox',{name:t.answer,exact:true}).fill(step.payload.answer);
@@ -323,7 +344,9 @@ try {
    const report={lang,width,lessons:30,stages:8,stageFailures,rejectedChoices,submits,retainedCapstoneRows:7,pdfBytes:pdf.length,actualPrimaryPhotographs:seenPhotos.size,realGradedWrites:0};
    assert.equal(checkedPrompts,58);
    assert.equal(restoredChoices,24);
-   Object.assign(report,{checkedPrompts,restoredChoices});
+   assert.equal(checkedScenarios,29);
+   assert.equal(checkedFeedback,lostReply?28:29);
+   Object.assign(report,{checkedPrompts,restoredChoices,checkedScenarios,checkedFeedback});
    if(lostReply){
     assert.equal(lost.length,13);
     assert.equal(submits,41);
