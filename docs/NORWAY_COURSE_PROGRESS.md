@@ -2,7 +2,7 @@
 
 Aktualizacja 15 grudnia 2026. Najnowsza decyzja właściciela: kończyć jeden kurs od początku do pełnego odbioru, uruchomić jego sprzedaż dopiero po spełnieniu wszystkich wymaganych bram i dopiero wtedy przejść do następnego. Bieżącym jedynym priorytetem jest `no-sja-risikovurdering`. Układ nadal ma być wzorowany na kursie Excel. Po każdym przebiegu zapisujemy wynik i jedno konkretne następne zadanie. Automatyzacja ma kontynuować pracę co godzinę w strefie Europe/Oslo.
 
-SJA ma pełne zestawy fotografii w lekcjach 1–30. Sprzedaż zamknięta. Następne konkretne zadanie — Lekcja 3 — dodać i sprawdzić zadania do 20 istniejących zdjęć w PL/NB/EN.
+SJA ma pełne zestawy fotografii w lekcjach 1–30. Sprzedaż zamknięta. Następne konkretne zadanie — Lekcja 4 — uzupełnić zadania przy zdjęciach 1–3 w PL/NB/EN i przetestować galerię.
 
 Bieżący kurs to `no-sja-risikovurdering`. Kurs `no-lift-teori` został bezpiecznie zatrzymany po ukończeniu sprawdzalnego zestawu lekcji 22. Wzorem układu są `app/nauka.tsx` dla `excel-skroty` oraz `src/ExcelAcademyLibrary.tsx`.
 
@@ -13,7 +13,7 @@ Plan całego kursu jest stały po lewej na komputerze. Telefon korzysta ze zwija
 | Kolejność | Kurs | Układ | Treść | Fotografie w bazie | Testy | Blokady odbioru | Następna praca |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Podesty ruchome · `no-lift-teori` | 30 lekcji w PL/NB/EN, pamięć lekcji i wznowienie treningu wdrożone oraz potwierdzone live | 30 odrębnych celów, główne opisy 30 lekcji rozbudowane w PL/NB/EN; pełny odbiór treści otwarty | 448, lekcje 1–22 mają po 20 | 48 przejść działów + 6 treningów całości, 84 próby pamięci; backend: 30 lekcji + 8 działów + finał w PL/NB/EN, wycofane QA; lekcje 1–22 mają kontrolę galerii; lekcja 22: 120 przypadków zdjęć, 120 prób wyboru, 54 pisemne i wszystkie odświeżenia z pamięcią; 60/60 metadanych i 60/60 plików zgodnych; pełna regresja: 720 wersji lekcji, 192 pytania banku, 64 egzaminy działów | Dalsze fotografie, pięć pełnych rund bez klucza, urządzenia, ekspert i pomiar rzeczywistej nauki otwarte | Wstrzymany zgodnie z nowym priorytetem; wrócić dopiero po pełnym odbiorze i uruchomieniu sprzedaży SJA |
-| 2 | SJA · `no-sja-risikovurdering` | Ścieżka ucznia w Chromium przy 320, 390, 820, 1365 i 1920 px, pamięć galerii i poprawionych wierszy | 30 lekcji PL/NB/EN. Odbiór treści otwarty | 600/600, po 20 w każdej z 30 lekcji | 21 przejść QA w trzech seriach, po 64 testy negatywne na język. Każda z galerii 20–30 ma 60 zgodnych odczytów i 120 prób wyświetlenia | Brakujące zadania przy zdjęciach (24), 19 powtórzeń odpowiedzi w uzasadnieniu na język, pełne rundy dydaktyczne, urządzenia, czas nauki i niezależny odbiór | Lekcja 3 — dodać i sprawdzić zadania do 20 istniejących zdjęć w PL/NB/EN. |
+| 2 | SJA · `no-sja-risikovurdering` | Ścieżka ucznia w Chromium przy 320, 390, 820, 1365 i 1920 px, pamięć galerii i poprawionych wierszy | 30 lekcji PL/NB/EN. Odbiór treści otwarty | 600/600, po 20 w każdej z 30 lekcji | 21 przejść QA w trzech seriach, po 64 testy negatywne na język. Każda z galerii 20–30 ma 60 zgodnych odczytów i 120 prób wyświetlenia | Brakujące zadania przy zdjęciach (4), 19 powtórzeń odpowiedzi w uzasadnieniu na język, pełne rundy dydaktyczne, urządzenia, czas nauki i niezależny odbiór | Lekcja 4 — uzupełnić zadania przy zdjęciach 1–3 w PL/NB/EN i przetestować galerię. |
 | 3 | Verneombud i AMU · `no-verneombud-40` | Wspólny czytnik, odbiór kursu otwarty | Dalsza redakcja | 49 | Ścieżka serwerowa PL/NB/EN z wycofaniem danych QA. Odbiór treści i testy użytkowe otwarte | Treści, fotografie, rundy, urządzenia, ekspert i pomiar czasu otwarte | Po SJA przejść cały kurs i poprawić jego materiały |
 | 4 | Rusztowania i drabiny · `no-stillas-stiger-bruker` | Wspólny czytnik, odbiór kursu otwarty | Dalsza redakcja | 30 | Ścieżka serwerowa PL/NB/EN z wycofaniem danych QA. Odbiór treści i testy użytkowe otwarte | Treści, fotografie, rundy, urządzenia, ekspert i pomiar czasu otwarte | Po Verneombud przejść cały kurs i poprawić jego materiały |
 | 5 | Ochrona przed upadkiem · `no-fallsikring-teori` | Wspólny czytnik, odbiór kursu otwarty | Dalsza redakcja | 30 | Ścieżka serwerowa PL/NB/EN z wycofaniem danych QA. Odbiór treści i testy użytkowe otwarte | Treści, fotografie, rundy, urządzenia, ekspert i pomiar czasu otwarte | Po rusztowaniach przejść cały kurs i poprawić jego materiały |
@@ -729,3 +729,11 @@ Zadania w trzech językach rozdzielają obserwację, zdarzenie i skutek oraz pyt
 Chromium na Linuksie, transport izolowany, 390 i 1365 px, PL/NB/EN. W 120 próbach wyświetlenia i po 12 przeładowaniach odtworzono 60 szkiców wraz z przykładami oraz 120 wyników wyboru. To nie jest badanie czasu nauki ani odbiór urządzeń. Sprzedaż zamknięta.
 
 Następne konkretne zadanie — Lekcja 3 — dodać i sprawdzić zadania do 20 istniejących zdjęć w PL/NB/EN.
+
+## 15.12.2026 — SJA, weryfikacja ćwiczeń galerii 3
+
+Dodano 10 zadań wyboru i 10 pisemnych o zakresie oceny firmowej, obiektowej i zadaniowej. Osobno sprawdzono tło zdjęcia 11. Sprawdzono 20 plików, 40 kadrów i 60 chronionych odczytów. Zachowano zdjęcia, istniejące odpowiedzi oraz wersje lekcji. Zapisano 20 zmian metadanych, ponowienie 0. Odrzucono błędne źródło pozycji 20. Prywatna wersja `sja-gallery-review-3-20261215-v1`, dowód `sja-gallery-review-3-20261215-v1-qa`, zestaw SHA-256 `f155712072ee59f8c30ca4b5b98fbc58c79c330c1914cdad4b65132647965ae8`.
+
+Chromium na Linuksie, transport izolowany, 390 i 1365 px, PL/NB/EN. W 120 próbach wyświetlenia i po 12 przeładowaniach odtworzono 60 szkiców wraz z przykładami oraz 120 wyników wyboru. To nie jest badanie czasu nauki ani odbiór urządzeń. Sprzedaż zamknięta.
+
+Następne konkretne zadanie — Lekcja 4 — uzupełnić zadania przy zdjęciach 1–3 w PL/NB/EN i przetestować galerię.
