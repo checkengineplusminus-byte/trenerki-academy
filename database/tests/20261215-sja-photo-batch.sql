@@ -1,7 +1,7 @@
 -- Test a previously inspected private batch. Keep this file rollback-only.
 -- The release operator may commit the identical transaction after checking the test digest.
 begin;
--- Use 20, 21 or 22. Each lesson pins its own reviewed private revision.
+-- Use 20 through 23. Each lesson pins its own reviewed private revision.
 set local test.sja_lesson = '20';
 set local search_path = pg_catalog, ta_norway_private, pg_temp;
 do $test$
@@ -12,8 +12,9 @@ declare
   when 20 then 'sja20-photos-2-20-20261214-v1'
   when 21 then 'sja21-photos-2-20-20261215-v1'
   when 22 then 'sja22-photos-2-20-20261215-v1'
+  when 23 then 'sja23-photos-2-20-20261215-v1'
  end;
- manifest jsonb; data jsonb; n int; delta int; added int := 0;
+ manifest jsonb; data jsonb; input_ref text; n int; delta int; added int := 0;
  lc text; b jsonb; ls jsonb; x jsonb; p record;
 begin
  perform pg_advisory_xact_lock(hashtext(c), l);
@@ -36,8 +37,17 @@ begin
   raise exception 'Stale material or primary photograph';
  end if;
  for n in 2..20 loop
+  -- Newer manifests pin the complete reviewed input, including every translation.
+  input_ref := rev||'-input-'||lpad(n::text,2,'0');
+  if l >= 23 then
+   if coalesce(manifest->'inputs'->n::text->>'revision','') not in (input_ref,input_ref||'-review2') then
+    raise exception 'Unexpected editorial revision for photo %',n;
+   end if;
+   input_ref := manifest->'inputs'->n::text->>'revision';
+  end if;
   select material into strict data from lesson_editorial_versions
-   where course_slug=c and lesson_no=l and locale='pl' and revision=rev||'-input-'||lpad(n::text,2,'0')
+   where course_slug=c and lesson_no=l and locale='pl' and revision=input_ref
+   and (l < 23 or material_md5=manifest->'inputs'->n::text->>'md5')
    and md5(material::text)=material_md5 for share;
   if (data->>'n')::int is distinct from n or (data#>>'{labels,_editorial,lesson}')::int is distinct from l
    or not coalesce((data->'labels') ?& array['pl','nb','en','_editorial'],false)
