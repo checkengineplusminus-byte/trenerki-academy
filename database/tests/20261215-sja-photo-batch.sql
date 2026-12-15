@@ -1,0 +1,79 @@
+-- Test a previously inspected private batch. Keep this file rollback-only.
+-- The release operator may commit the identical transaction after checking the test digest.
+begin;
+set local search_path = pg_catalog, ta_norway_private, pg_temp;
+do $test$
+declare
+ c constant text := 'no-sja-risikovurdering';
+ l constant int := 20;
+ rev constant text := 'sja20-photos-2-20-20261214-v1';
+ manifest jsonb; data jsonb; n int; delta int; added int := 0;
+ lc text; b jsonb; ls jsonb; x jsonb; p record;
+begin
+ perform pg_advisory_xact_lock(hashtext(c), l);
+ perform 1 from course_drafts where slug=c and status='draft' for share;
+ if not found then raise exception 'Expected draft'; end if;
+ perform 1 from sale_offers where slug=c and sale_mode='closed' for share;
+ if not found then raise exception 'Expected closed sale'; end if;
+ perform 1 from lesson_drafts where course_slug=c and lesson_no=l order by locale for share;
+ perform 1 from lesson_photos where course_slug=c and lesson_no=l order by photo_no for update;
+ select material into strict manifest from lesson_editorial_versions
+ where course_slug=c and lesson_no=l and locale='pl' and revision='before-'||rev
+ and material_md5=md5(material::text) for share;
+ if jsonb_array_length(manifest->'planned') is distinct from 19
+ or not coalesce((manifest->'materials') ?& array['pl','nb','en'],false)
+ or manifest->'materials' is distinct from (select jsonb_object_agg(locale,md5(material::text))
+   from lesson_drafts where course_slug=c and lesson_no=l)
+ or not exists(select from lesson_photos where course_slug=c and lesson_no=l and photo_no=1
+   and source_sha256=manifest->>'primary' and encode(sha256(image_webp),'hex')=manifest->>'primary_webp'
+   and md5(labels::text)=manifest->>'primary_labels') then
+  raise exception 'Stale material or primary photograph';
+ end if;
+ for n in 2..20 loop
+  select material into strict data from lesson_editorial_versions
+   where course_slug=c and lesson_no=l and locale='pl' and revision=rev||'-input-'||lpad(n::text,2,'0')
+   and md5(material::text)=material_md5 for share;
+  if (data->>'n')::int is distinct from n or (data#>>'{labels,_editorial,lesson}')::int is distinct from l
+   or not coalesce((data->'labels') ?& array['pl','nb','en','_editorial'],false)
+   or encode(sha256(decode(data->>'image','base64')),'hex') is distinct from data->>'servedSha'
+   or manifest->'planned'->(n-2) is distinct from jsonb_build_array(n,data->>'sourceSha',data->>'servedSha')
+   then raise exception 'Invalid staged photo %',n; end if;
+  insert into lesson_photos(course_slug,lesson_no,photo_no,source_sha256,labels,image_webp,width_px,height_px)
+   values(c,l,n,data->>'sourceSha',data->'labels',decode(data->>'image','base64'),(data->>'width')::int,(data->>'height')::int)
+   on conflict (course_slug,lesson_no,photo_no) do nothing;
+  get diagnostics delta=row_count;
+  added:=added+delta;
+  if not exists(select from lesson_photos where course_slug=c and lesson_no=l and photo_no=n
+    and labels=data->'labels' and source_sha256=data->>'sourceSha'
+    and width_px=(data->>'width')::int and height_px=(data->>'height')::int
+    and image_webp=decode(data->>'image','base64')) then
+   raise exception 'Conflicting existing record %',n;
+  end if;
+ end loop;
+ if not (select count(*)=20 and count(distinct source_sha256)=20 and count(distinct sha256(image_webp))=20
+        and count(motion_mp4)=0 from lesson_photos where course_slug=c and lesson_no=l)
+ or has_function_privilege('anon','public.ta_no_lesson_photos(text,integer,text,integer)','execute') then
+  raise exception 'Uniqueness, motion or access violation';
+ end if;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',(select a.user_id from public.ta_admins a
+  join sja_pilot_reviewers r using(user_id) where a.role='owner' and r.active),'role','authenticated')::text,true);
+ foreach lc in array array['pl','nb','en'] loop
+  b:=public.ta_no_course_library(c,lc);
+  ls:=public.ta_no_lesson_photos(c,l,lc,null);
+  if jsonb_array_length(b->'lessons') is distinct from 30 or jsonb_array_length(b->'stages') is distinct from 8
+   or (b->'lessons'->(l-1)->>'photoCount')::int is distinct from 20 or jsonb_array_length(ls) is distinct from 20
+   then raise exception 'Library mismatch %',lc; end if;
+  for p in select * from lesson_photos where course_slug=c and lesson_no=l loop
+   x:=ls->(p.photo_no-1);
+   if (x-'n'-'width'-'height'-'motion') is distinct from (p.labels->lc) or x->>'motion' is not null
+    or x ? '_editorial' or (x->>'n')::int is distinct from p.photo_no
+    or decode(public.ta_no_lesson_photos(c,l,lc,p.photo_no)#>>'{}','base64') is distinct from p.image_webp
+    then raise exception 'Readback mismatch % %',lc,p.photo_no; end if;
+  end loop;
+ end loop;
+ perform set_config('test.sja_added',added::text,true);
+end $test$;
+select current_setting('test.sja_added')::int as inserted, count(*) as photos,
+ encode(sha256(convert_to(string_agg(photo_no||':'||source_sha256||':'||encode(sha256(image_webp),'hex'),'|' order by photo_no),'UTF8')),'hex') as digest
+ from ta_norway_private.lesson_photos where course_slug='no-sja-risikovurdering' and lesson_no=20;
+rollback;
