@@ -40,6 +40,7 @@ try {
   await context.addInitScript(user => localStorage.setItem('sb-kcvvixcjuwglfvdpypzs-auth-token', JSON.stringify({user,access_token:'local-sja-test',refresh_token:'local-sja-refresh',expires_at:Math.floor(Date.now()/1000)+3600,token_type:'bearer'})), actor);
   let index = 0, capstone = 'open', final = 'ready', submits = 0, rejectedChoices = 0, stageFailures = 0, pdfReads = 0;
   let fatal;
+  let checkedPrompts = 0, restoredChoices = 0;
   const seenPhotos = new Set();
   await context.route('**/*', async route => {
    try {
@@ -119,9 +120,24 @@ try {
     if (fatal) throw fatal;
     if (step.kind === 'lesson') {
      await page.getByRole('heading',{name:step.task.lesson.title,exact:true}).waitFor();
+     for (const prompt of [step.task.lesson.exercise, step.task.lesson.homework]) {
+      assert(prompt?.trim(), 'Missing assignment text');
+      assert(await page.getByText(prompt,{exact:true}).first().isVisible(), 'Incomplete assignment text');
+      checkedPrompts++;
+     }
      await page.getByRole('textbox',{name:t.exercise,exact:true}).fill(step.payload.exercise);
      await page.getByRole('textbox',{name:t.homework,exact:true}).fill(step.payload.homework);
      if (step.task.lesson.options?.length) {
+      for (const label of step.task.lesson.options) {
+       const option = button(label);
+       assert(await option.isVisible(), 'Missing lesson option');
+       assert.equal(await option.getAttribute('aria-pressed'),'false','Unexpected preselected answer');
+       assert(await option.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return rect.left >= -1 && rect.right <= window.innerWidth + 1 && rect.height >= 44
+         && el.scrollWidth <= el.clientWidth + 1;
+       }), 'Option outside viewport, clipped or too short');
+      }
       if (step.wrong) {
        await button(step.task.lesson.options[step.wrong.payload.answer]).click();await button(t.send).click();
        await page.getByRole('alert').waitFor();
@@ -129,9 +145,14 @@ try {
       }
       await button(step.task.lesson.options[step.payload.answer]).click();
      } else await page.getByRole('textbox',{name:t.answer,exact:true}).fill(step.payload.answer);
-     if ([1,8,16,25,29].includes(step.number)) {
+     if (step.task.lesson.options?.length || step.number === 2) {
       await reloadWithDraft();assert.equal(await page.getByRole('textbox',{name:t.exercise,exact:true}).inputValue(),step.payload.exercise);
       assert.equal(await page.getByRole('textbox',{name:t.homework,exact:true}).inputValue(),step.payload.homework);
+      if (step.task.lesson.options?.length) {
+       const chosen = button(step.task.lesson.options[step.payload.answer]);
+       assert.equal(await chosen.getAttribute('aria-pressed'),'true','Saved choice missing after reload');
+       restoredChoices++;
+      } else assert.equal(await page.getByRole('textbox',{name:t.answer,exact:true}).inputValue(),step.payload.answer);
      }
      await button(t.send).click();
     } else if (step.kind === 'checkpoint') {
@@ -183,6 +204,9 @@ try {
    await noErrors();assert.equal(index,38);assert.equal(seenPhotos.size,30);assert.equal(stageFailures,8);
    await page.screenshot({path:path.join(directory,'completed-'+lang+'-'+width+'.png'),fullPage:true});
    const report={lang,width,lessons:30,stages:8,stageFailures,rejectedChoices,submits,retainedCapstoneRows:7,pdfBytes:pdf.length,actualPrimaryPhotographs:seenPhotos.size,realGradedWrites:0};
+   assert.equal(checkedPrompts,58);
+   assert.equal(restoredChoices,24);
+   Object.assign(report,{checkedPrompts,restoredChoices});
    reports.push(report);console.log(JSON.stringify(report));
   } catch(error) {
    await page.screenshot({path:path.join(directory,'failure-'+lang+'-'+width+'.png'),fullPage:true}).catch(()=>{});
