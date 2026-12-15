@@ -18,7 +18,8 @@ const recovery = process.env.SJA_PATH_RECOVERY === '1';
 // Model a lost response separately. Advance the simulated server first,
 // then check the learner can recover through Refresh without another write.
 const lostReply = process.env.SJA_PATH_LOST_REPLY === '1';
-assert(!(lostReply && recovery), 'Run the two network scenarios separately');
+const library = process.env.SJA_PATH_LIBRARY === '1';
+assert([library,lostReply,recovery].filter(Boolean).length<=1, 'Run optional scenarios separately');
 const actor = {id:'00000000-0000-4000-a000-000000004613',email:'sja-path@example.test',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
 const copy = {
  pl:{send:'Oddaj pracę',exercise:'Ćwiczenie',homework:'Praca domowa',answer:'Odpowiedź',stage:'Zakończ egzamin działu',start:'Rozpocznij podejście',finish:'Zakończ egzamin końcowy',refresh:'Odśwież',pending:'Praca czeka na ocenę.',pdf:'Pobierz potwierdzenie wyniku (PDF)',plan:['Zakres pracy','Uczestnicy','Niewiadome','Warunki zatrzymania','Plan awaryjny'],row:['Etap pracy','Zagrożenie','Osoby narażone','Ryzyko przed','Zabezpieczenie','Odpowiedzialny','Weryfikacja','Ryzyko po'],add:'Dodaj zagrożenie',hold:'Wstrzymać do wyjaśnienia'},
@@ -163,6 +164,39 @@ try {
    await page.goto(url);
    await page.getByRole('heading',{name:fixture.steps[0].task.lesson.title,exact:true}).waitFor();
    const consent = page.getByRole('region',{name:'Zgoda na pomiary reklamowe'});if(await consent.isVisible())await consent.getByRole('button',{name:'Odrzuć',exact:true}).click();
+   if(library){
+    const nav={pl:['Następna lekcja','Poprzednia lekcja'],nb:['Neste leksjon','Forrige leksjon'],en:['Next lesson','Previous lesson']}[lang];
+    const units=fixture.steps.filter(s=>s.kind!=='checkpoint');
+    assert.equal(units.length,30);
+    for(const step of units){
+     const lesson=step.task.lesson;
+     const unit=fixture.book.lessons.find(x=>x.n===step.number);
+     assert.equal(unit.title,lesson.title);
+     if(step.number===3)await button(nav[0]).click();
+     else await page.goto(url+'&biblioteka=1&lekcja='+step.number);
+     await page.getByRole('heading',{name:lesson.title,exact:true}).first().waitFor();
+     for(const field of ['exercise','homework']){
+      assert.equal(unit[field],lesson[field]);
+      const prompt=page.getByText(lesson[field],{exact:true}).first();
+      await prompt.waitFor();
+      await prompt.scrollIntoViewIfNeeded();
+      assert(await prompt.evaluate(el=>{
+       const rect=el.getBoundingClientRect();
+       return rect.left>=-1 && rect.right<=innerWidth+1 && el.scrollWidth<=el.clientWidth+1;
+      }),'Library assignment overflows at '+step.number);
+      checkedPrompts++;
+     }
+     if(step.number===3){
+      await page.screenshot({path:path.join(directory,'library-'+lang+'-'+width+'.png')});
+      await button(nav[1]).click();
+      await page.getByRole('heading',{name:units[1].task.lesson.title,exact:true}).first().waitFor();
+     }
+     await noErrors();
+    }
+    assert.equal(submits,0);assert.equal(checkedPrompts,60);
+    reports.push({lang,width,checkedPrompts,libraryLessons:units.length,forwardBack:true,submits});
+    return;
+   }
    if (recovery) {
     const step=fixture.steps[0], {exercise,homework,answer}=step.payload;
     const first=page.getByRole('textbox',{name:t.exercise,exact:true});
@@ -305,5 +339,6 @@ try {
  const widths=process.env.SJA_PATH_WIDTHS?process.env.SJA_PATH_WIDTHS.split(',').map(Number):[390,1365];
  const languages=process.env.SJA_PATH_LANGS?process.env.SJA_PATH_LANGS.split(','):['pl','nb','en'];
  await Promise.all(widths.flatMap(width=>languages.map(lang=>scenario(width,lang))));
- fs.writeFileSync(path.join(directory,recovery?'recovery-results.json':lostReply?'lost-reply-results.json':'browser-results.json'),JSON.stringify({evidence:'Linux Chromium; simulated widths; live RPC fixtures with synthetic rolled-back grades; no human acceptance or learning measurement',reports},null,2));
+ const out=library?'library-results.json':recovery?'recovery-results.json':lostReply?'lost-reply-results.json':'browser-results.json';
+ fs.writeFileSync(path.join(directory,out),JSON.stringify({evidence:'Linux Chromium; simulated widths; live RPC fixtures with synthetic rolled-back grades; no human acceptance or learning measurement',reports},null,2));
 } finally {await browser.close();if(server)await new Promise(resolve=>server.close(resolve));}
