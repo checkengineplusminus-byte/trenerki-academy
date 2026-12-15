@@ -38,8 +38,17 @@ exam as (
  having count(distinct o)=3 and count(*)=3
  and count(*) filter(where length(o)=length(a->>'answer'))=1
  and count(*) filter(where o=a->>'answer' and i-1=(a->>'correctOption')::int)=1
+), starters as (
+ select l.locale,l.lesson_no
+ from ta_norway_private.lesson_drafts l
+ cross join lateral jsonb_array_elements_text(case when jsonb_typeof(l.material#>'{assessment,options}')='array'
+   then l.material#>'{assessment,options}' else '[]'::jsonb end) opt(o)
+ where l.course_slug='no-sja-risikovurdering'
+ group by l.locale,l.lesson_no
+ having count(*)=3 and bool_and(trim(o) !~* '^(tak|nie|ja|nei|yes|no)([[:punct:]]|[[:space:]]|$)')
 )
 select
+ (select count(*)=72 from starters) as descriptive_lesson_options,
  (select count(*)=72 from aligned) as unique_choices_across_languages,
  (select count(*)=24 from balanced) as balanced_in_each_stage,
  (select count(*)=9 from (select locale,shorter from lesson_ranks group by locale,shorter having count(*)=8) r) as balanced_lesson_options;
