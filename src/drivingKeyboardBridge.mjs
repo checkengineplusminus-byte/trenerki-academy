@@ -1,7 +1,7 @@
 // The account toolbar lives outside the game's iframe. Native key events do
 // not bubble across that boundary, so relay only driving keys from the host.
 export function installDrivingKeyboardBridge({host,document,getFrame,origin}){
- const codes=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyB','Space','KeyH','KeyZ','KeyX','KeyM','Escape']),pressed=new Set();
+ const codes=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyB','Space','KeyH','KeyZ','KeyX','KeyE','KeyM','Escape']),pressed=new Set();
  const send=(action,code='',repeat=false)=>getFrame()?.contentWindow?.postMessage({type:'trenerki-driving-key',mode:'journey',action,code,repeat},origin);
  const editable=target=>target?.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(target?.tagName)||!!target?.closest?.('[contenteditable="true"]');
  const down=e=>{
