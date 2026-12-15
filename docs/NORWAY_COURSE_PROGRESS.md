@@ -294,6 +294,13 @@ Staging 19/19; ROLLBACK 19, COMMIT 19, powtórzenie 0; 60/60 odczytów API etyki
 - Verneombud 410/600 zdjęć, 20/30 pełnych galerii; osiem kursów 1761/4800, 80/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
 - Następne konkretne zadanie: lekcja 20 „Nękanie i właściwe postępowanie po zgłoszeniu” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
 
+### 15.12.2026 – Verneombud i AMU: lekcja 20, nękanie i właściwe postępowanie po zgłoszeniu
+- Wdrożono `verne20-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: rozróżnianie sygnału i ustaleń, poufność, ochrona przed odwetem, rozmowy i działania organizacyjne. Źródła: Arbeidstilsynet Trakassering; Slik bør arbeidsgiver håndtere varsling; arbeidsmiljøloven §§ 2 A-3, 2 A-4 i 4-3. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 429/429 różnych skrótów WebP i 429/429 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 429/600 zdjęć, 21/30 pełnych galerii; osiem kursów 1780/4800, 81/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 21 „Przemoc, groźby i samotna praca” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.
