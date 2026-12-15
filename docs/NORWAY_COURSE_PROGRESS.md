@@ -231,6 +231,13 @@ Staging 19/19; ROLLBACK 19, COMMIT 19, powtórzenie 0; 60/60 odczytów API etyki
 - Licznik: Verneombud 239/600 fotografii, 11/30 pełnych galerii (1–10,23); globalnie 1590/4800 i 71/240. Odbiór techniczny tej partii, bez przypisywania rzeczywistych niewykonanych testów nauki, urządzeń i niezależnego eksperta.
 - Następne konkretne zadanie: lekcja 11 Verneombud „Przegląd HMS z doborem próbki i dowodami” – zachować zdjęcie 1, dodać 2–20 z zadaniami NB/PL/EN, test i wdrożenie atomowe z ciągłą sprzedażą.
 
+### 15.12.2026 – Verneombud i AMU: lekcja 11, przegląd HMS z doborem próbki i dowodami
+- Wdrożono `verne11-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez twarzy), 57 zadań i omówień NB/PL/EN: dobór ryzyka i zmian, dokumenty, obserwacje, rozmowy, ograniczenia próbki, rejestr dowodów i skuteczność. Źródła: Arbeidstilsynet Internkontroll oraz Avvik, Internkontrollforskriften §5 pkt 8; metadane prywatne.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 258/258 różnych skrótów WebP oraz źródeł. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Licznik: Verneombud 258/600 fotografii, 12/30 pełnych galerii (1–11,23); globalnie 1609/4800 i 72/240. To odbiór techniczny partii, pozostałe rzeczywiste dowody nauki, urządzeń i niezależnego eksperta otwarte.
+- Następne konkretne zadanie: lekcja 12 Verneombud „Obciążenie ergonomiczne i projektowanie pracy” – zachować zdjęcie 1, uzupełnić 2–20, zadania NB/PL/EN, test i wdrożenie atomowe bez wpływu na sprzedaż.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.
