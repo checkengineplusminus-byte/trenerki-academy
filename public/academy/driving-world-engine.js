@@ -1250,7 +1250,7 @@ function worldEngine(options={}){
   const street=roads.find(r=>Math.abs(r.A.y-y)<.01&&Math.abs(r.B.y-y)<.01&&Math.abs(Math.min(r.A.x,r.B.x)-x)<.01&&Math.abs(r.len-200)<.01);
   const site=newSite("warehouse","Hurtownia "+name+" · "+town.name,"Hurtownia "+name,"H","#eead69",x+5,y-124,190,118,[x+100,y-48],{depotTown:townId,depot:warehouses.length});
   building(site,x+34,y-117,124,39,9,"#c4cdce","#6b7c84","HURTOWNIA "+name.toUpperCase(),"warehouse");
-  building(site,x+154,y-25,16,12,4,"#d8cbac","#747b78","BRAMA","store");
+  building(site,x+144,y-25,16,12,4,"#d8cbac","#747b78","BRAMA","store");
   const gates=[street.A,street.B].sort((a,b)=>a.x-b.x);
   const corners=[gates[0],node(x+42,y-48),node(x+158,y-48),gates[1]];
   for(let i=0;i<3;i++){
@@ -1418,7 +1418,7 @@ function worldEngine(options={}){
   const link=(name,a,b,site,aisle=false)=>residentialRoad(name,a,b,{parking:true,siteAisle:aisle,siteId:site.id,width:8});
   link("Wjazd · "+lot.label,north,innerA,lot);link(lot.label,innerA,innerB,lot,true);link("Wyjazd · "+lot.label,innerB,south,lot);
   building(lot,x+6,y+9,24,18,5,"#becace","#566b78","KOMIS","store");
-  building(lot,x+6,y+65,21,15,4,"#d7cebc","#667880","BIURO","store");
+  building(lot,x+6,y+(salvageYard?65:62),21,salvageYard?15:11,4,"#d7cebc","#667880","BIURO","store");
   for(let j=0;j<10;j++){
    const model=shopModels[j],p={id:"showroom-"+townId+"-"+j,site:lot.id,model:model.id,color:model.color,kind:"car",x:x+10+(j%5)*5.4,y:y+(j<5?36:56),a:Math.PI/2};
    parkedCars.push(p);lot.spaces.push({x:p.x-1.45,y:p.y-2.8,w:2.9,h:5.6,occupied:true});
@@ -7364,6 +7364,13 @@ function worldEngine(options={}){
    if(Math.abs(g.v)<1e-8&&k.reverse&&!k.gas&&beforeSlopeSpeed>0)g.v=-1.1*dt;
    g.v=clamp(g.v-9.81*practiceSlope*dt,-3.8,v.top/3.6);
   }if(old?.r.feature.raceTrack||Number.isInteger(old?.r.feature.practicePad)){g.turnAssist=null;g.turnHeld=0;g.bendAssist=null;g.laneAssist=false;}else if(!assistJunctionTurn(g,k,old,dt,oa)){assistRoadBend(g,k,old,dt);assistStraightLane(g,k,old,dt);}
+  // Bank from actual lateral acceleration, including bend and lane assistance.
+  if(v.type==="motorcycle"||v.type==="moped"){
+   const lateral=g.v*ang(g.a-oa)/Math.max(.001,dt);
+   const target=g.v>.5?clamp(Math.atan2(lateral,9.81),-.72,.72):0;
+   const bank=g.bikeBank||0;
+   g.bikeBank=bank+(target-bank)*(-Math.expm1(-dt*(target?7:10)));
+  }else g.bikeBank=0;
   // The driving aid brakes at a set deceleration on pedal release.
   // Under power, include gravity before computing the distance travelled.
   if((k.gas||k.reverse)&&!practiceSlope&&old?.r&&!old.propertyAccess&&!k.brake&&!k.handbrake&&Math.abs(g.v)>.08){

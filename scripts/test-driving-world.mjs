@@ -4,6 +4,20 @@ const source=fs.readFileSync(new URL("../public/academy/driving-world-engine.js"
 const html=fs.readFileSync(new URL("../public/academy/driving-world.html",import.meta.url),"utf8");
 
 const E=new Function(source+"\nreturn worldEngine({population:false});")(),F=E.F;
+// Balance tracks signed curvature, even when a turn crosses the angle wrap.
+for(const cat of ["A","A1","A2","AM"])for(const dir of [-1,1])for(const speed of [0,1,3,5,8,12,16,20]){
+ const bike=E.fresh(E.R.vehicles.findIndex(v=>v.cat===cat));
+ bike.v=speed;bike.a=dir*(Math.PI-.001);bike.turnHelp=false;
+ for(let i=0;i<6;i++)E.step(bike,{gas:speed>0,[dir>0?"right":"left"]:true},.025,false);
+ const bank=bike.bikeBank;
+ assert.ok(Number.isFinite(bank)&&Math.abs(bank)<=.72);
+ if(!speed)assert.equal(bank,0);
+ else assert.ok(dir*bank>0,JSON.stringify({cat,speed,dir,bank}));
+ bike.v=0;
+ for(let i=0;i<20;i++)E.step(bike,{},.025,false);
+ assert.ok(Math.abs(bike.bikeBank)<.006);
+}
+console.log("PASS: 64 motorcycle banking, steering and stop scenarios.");
 const B=E.defaultVehicle,AM=E.R.vehicles.findIndex(v=>v.cat==="AM"),C=E.R.vehicles.findIndex(v=>v.cat==="C");
 assert.equal(E.SIZE,100000);
 assert.equal(E.SIZE*E.SIZE/1e6,10000);

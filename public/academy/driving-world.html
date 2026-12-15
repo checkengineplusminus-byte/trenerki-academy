@@ -1384,8 +1384,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     }
    }
    if(damage?.at){const age=visualT-damage.at;if(age>=0&&age<1.6){const pulse=Math.sin(age*16)*Math.exp(-age*3.5)*damage.severity;actor={...actor,towPitch:(actor?.towPitch||0)+pulse*.10*Math.cos(damage.angle||0)};}}
-   const roll=Number.isFinite(actor?.fallRoll)?actor.fallRoll:0,cr=Math.cos(roll),sr=Math.sin(roll);
-   const tipped=(v,z)=>roll?[v*cr-z*sr,Math.max(.018,v*sr+z*cr+Math.abs(sr)*Math.min(.25,W*.32))]:[v,z];
+   const poweredBike=["bike","heavybike","moped","scooter"].includes(m.style);
+   const banking=player&&poweredBike&&!env.preview&&oblique&&!Number.isFinite(actor?.fallRoll);
+   const roll=banking?-(g.bikeBank||0)*Math.min(1,Math.abs(g.v)/1.2):Number.isFinite(actor?.fallRoll)?actor.fallRoll:0,cr=Math.cos(roll),sr=Math.sin(roll);
+   const tipped=(v,z)=>roll?[v*cr-z*sr,Math.max(.018,v*sr+z*cr+Math.abs(sr)*(banking?.045:Math.min(.25,W*.32)))]:[v,z];
    const world=(u,v,z=0)=>{if(damage&&globalThis.DrivingAuthoredMesh?.deformBody)[u,v,z]=globalThis.DrivingAuthoredMesh.deformBody([u,v,z],L,W,H,damage);const q=tipped(v,z),pitch=actor?.towPitch||0,X=u*Math.cos(pitch)-q[1]*Math.sin(pitch),Z=u*Math.sin(pitch)+q[1]*Math.cos(pitch);return [x+c*X-s*q[0],y+s*X+c*q[0],oblique?Z+(actor?.towZ||0):0];};
    const at=(...p)=>P(...world(...p));
    const mesh=[],details=sc>(env.mirror?18:quality>0?3.5:env.pressure?12:5),lightState=E.vehicleLighting({model:m.id,type:["bike","heavybike","moped","scooter"].includes(m.style)?"motorcycle":m.style==="tractor"?"agricultural":"motorcar"},{...weather,level:sunlight.level},actor?.site!==undefined);
@@ -1495,7 +1497,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
 
    // Soft contact occlusion keeps the authored car grounded on the asphalt.
-   if(!env.recoveryFaces&&!env.preview&&!env.mirror&&sc>4&&typeof camera.groundPolygon==="function"){
+   if(!poweredBike&&!env.recoveryFaces&&!env.preview&&!env.mirror&&sc>4&&typeof camera.groundPolygon==="function"){
     for(const [size,alpha] of [[1.08,.045],[.96,.075],[.76,.15]]){
      const shadow=[];for(let i=0;i<12;i++){const angle=i*Math.PI/6,u=Math.cos(angle)*l*size,v=Math.sin(angle)*w*size;shadow.push([x+c*u-s*v,y+s*u+c*v,.018]);}
      polygon(camera.groundPolygon(shadow),'rgba(10,14,17,'+alpha+')');
@@ -4002,7 +4004,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   oblique=true;const camera=terrainCamera(chaseCamera(focus.x,focus.y,yaw,Math.max(1,w),Math.max(1,h),zoom,life?.foot()?{length:1,width:.6,height:1.75}:framing,quality,mobileDisplay),pose,yaw),P=camera.project;canvas.dataset.camera="3d";canvas.dataset.zoom=String(zoom);canvas.dataset.onFoot=String(!!life?.foot());
   g.trafficRadius=Math.ceil(camera.radius+Math.hypot(camera.x-pose.x,camera.y-pose.y)+45);
   if(pressure)camera.radius=Math.min(camera.radius,Math.max(pressure===2?84:110,Math.abs(g.v)*3.8));
-  const objects=[],queueObject=(x,y,paint,range=0,distance=0)=>{
+  const objects=[],walls=[],queueObject=(x,y,paint,range=0,distance=0,building=null)=>{
    const depth=camera.viewDepth(x,y);
    let opacity=1;
    if(range){
@@ -4010,7 +4012,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     opacity=distanceOpacity(d,range,weather.mist);
     if(opacity<=0)return;
    }
-   objects.push({depth:-depth,paint,opacity});
+   const item={x,y,depth:-depth,paint,opacity,building};
+   objects.push(item);
+   if(building)walls.push(item);
   },add=(x,y,paint,range=0)=>{if(camera.viewDepth(x,y)<camera.near)return;queueObject(x,y,paint,range);};
   const actorView={x:camera.x,y:camera.y,worldT:visualT,accident:g.accident,medicalRemoved:g.medicalRemoved};
   function appendPolygon(points){if(points.length<3)return;for(let i=0;i<points.length;i++){const p=points[i];if(i)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1]);}ctx.closePath();}
@@ -4168,7 +4172,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    for(const i of wallIds){
     const j=(i+1)%4,a=corners[i],b=corners[j],len=Math.hypot(b[0]-a[0],b[1]-a[1]);const wallPlane=camera.groundPolygon([[...a,0],[...b,0],[...b,H],[...a,H]]);if(wallPlane.length<3)continue;
     const exposure=Math.max(0,[-sunY,sunX,sunY,-sunX][i]);
-    const intensity=ambient*(.87+direct*(.19*exposure-.075));
+    const intensity=ambient*((i%2?.80:.92)+direct*(.25*exposure-.075));
     let finish=shade(wall,intensity);
     const floor=Math.max(...wallPlane.map(p=>p[1])),eave=Math.min(...wallPlane.map(p=>p[1]));
     if(floor-eave>3){
@@ -4239,6 +4243,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      }
      if(facadeScale>4.5){
       const half=windowHalf,edge=Math.min(.035,.09/len),top=Math.min(H-.1,z+(shape==="store"||shape==="mall"?3.2:1.4));
+      // Recessed reveals and the cast shadow under each projecting sill.
+      panel(a,b,t-half-edge,t+half+edge,z-.22,z-.12,shade(wall,intensity*.67));
+      panel(a,b,t-half,t-half+.075/len,z,top,blendMaterial(glass,"#131d27",.52));
       panel(a,b,t-half,t+half,top-.15,top,blendMaterial(glass,"#111822",.36));
       if(unit%5===2&&shape!=="mall")panel(a,b,t-half,t+half,top-(.24+unit%4*.12),top-.09,shade("#998f7b",ambient));
       for(const t0 of [t-half-edge,t+half])panel(a,b,t0,t0+edge,z-.06,top+.06,shade("#c9cec6",ambient));
@@ -4542,7 +4549,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    for(const c of s.courts)if(visible(c.x+c.w/2,c.y+c.h/2,Math.max(c.w,c.h)/2+5))urbanCourt(c);
    for(const b of s.buildings){
     if(b.shape==="apartments")continue;
-    if(!visibleBuilding(b))continue;if(oblique)queueObject(b.x+b.w/2,b.y+b.h/2,()=>urbanBuilding(b),165,Math.hypot(Math.max(0,b.x-camera.x,camera.x-b.x-b.w),Math.max(0,b.y-camera.y,camera.y-b.y-b.h)));else urbanBuilding(b);
+    if(!visibleBuilding(b))continue;if(oblique)queueObject(b.x+b.w/2,b.y+b.h/2,()=>urbanBuilding(b),165,Math.hypot(Math.max(0,b.x-camera.x,camera.x-b.x-b.w),Math.max(0,b.y-camera.y,camera.y-b.y-b.h)),b);else urbanBuilding(b);
     structureShadows.push(b);
    }
   }
@@ -4559,7 +4566,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const fx=camera.viewDepth(b.x+b.w,b.y)>camera.viewDepth(b.x,b.y)?b.x+b.w:b.x;
     const fy=camera.viewDepth(b.x,b.y+b.h)>camera.viewDepth(b.x,b.y)?b.y+b.h:b.y;
     // Distance to the nearest wall, not the centroid of a 108 m block.
-    queueObject(fx,fy,()=>urbanBuilding(b),191,Math.hypot(dx,dy));
+    queueObject(fx,fy,()=>urbanBuilding(b),191,Math.hypot(dx,dy),b);
    }
   }
   for(const d of E.settlementDetailsNear(camera.x,camera.y,sight+12)){if(visibleVolume(d.x+d.w/2,d.y+d.h/2,d.w/2+.4,d.h/2+.4,0,d.height+.4))settlementFixture(d);}
@@ -5526,6 +5533,17 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const shadeBody=(du,dv,scale,alpha)=>{
     const L=caster.length*.5*scale,W=caster.width*.5*scale;
     const at=(u,v)=>[caster.x+du+ca*u*L-sa*v*W,caster.y+dv+sa*u*L+ca*v*W,.012];
+    if(caster.width<=1.05&&!caster.person){
+     const oval=(u,rx,ry,opacity)=>{
+      const ring=Array.from({length:16},(_,i)=>at(u+rx*Math.cos(i*Math.PI/8),ry*Math.sin(i*Math.PI/8)));
+      polygon(camera.groundPolygon(ring),"rgba(11,19,28,"+opacity+")");
+     };
+     if(!du&&!dv){
+      oval(0,.88,.48,alpha*.24);
+      for(const axle of [-.72,.72])oval(axle,.15,.22,alpha*.53);
+     }else oval(0,.77,.55,alpha*.39);
+     return;
+    }
     polygon(camera.groundPolygon([at(-1,-.74),at(-.9,-1),at(.9,-1),at(1,-.74),at(1,.74),at(.9,1),at(-.9,1),at(-1,.74)]),"rgba(11,19,28,"+alpha+")");
    };
    if(!caster.person){
@@ -5555,7 +5573,22 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
   }
 
-  if(oblique){add(vehiclePose.x,vehiclePose.y,()=>{const body=g.suspension||{heave:0,roll:0},p=P(vehiclePose.x,vehiclePose.y),k=camera.scaleAt(vehiclePose.x,vehiclePose.y);ctx.save();ctx.translate(p[0]+body.roll*k*1.5,p[1]-body.heave*k);ctx.rotate(body.roll*.35);ctx.translate(-p[0],-p[1]);car(vehiclePose.x,vehiclePose.y,vehiclePose.a,"#f5f6f5",true);ctx.restore();});objects.sort((a,b)=>a.depth-b.depth);
+  if(oblique){add(vehiclePose.x,vehiclePose.y,()=>{const body=g.suspension||{heave:0,roll:0},p=P(vehiclePose.x,vehiclePose.y),k=camera.scaleAt(vehiclePose.x,vehiclePose.y);ctx.save();ctx.translate(p[0]+body.roll*k*1.5,p[1]-body.heave*k);ctx.rotate(body.roll*.35);ctx.translate(-p[0],-p[1]);car(vehiclePose.x,vehiclePose.y,vehiclePose.a,"#f5f6f5",true);ctx.restore();});
+   // A long facade spans many depths. Move only objects whose sight line
+   // crosses its footprint behind it, leaving kerbside objects in front.
+   for(const wall of walls){
+    const b=wall.building,eye=camera.eye;
+    const span=Math.hypot(b.w,b.h)+2;
+    for(const o of objects){
+     if(o.building||o.depth<wall.depth||o.depth>wall.depth+span)continue;
+     const dx=o.x-eye.x,dy=o.y-eye.y;
+     const ax=(b.x-eye.x)/(dx||1e-9),bx=(b.x+b.w-eye.x)/(dx||1e-9);
+     const ay=(b.y-eye.y)/(dy||1e-9),by=(b.y+b.h-eye.y)/(dy||1e-9);
+     const enter=Math.max(0,Math.min(ax,bx),Math.min(ay,by)),exit=Math.min(1,Math.max(ax,bx),Math.max(ay,by));
+     if(enter>0&&enter<exit)o.depth=wall.depth-.001;
+    }
+   }
+   objects.sort((a,b)=>a.depth-b.depth);
    let distant=true,drawnFar=false;
    for(const o of objects){
     if(distant&&o.depth> -60){
