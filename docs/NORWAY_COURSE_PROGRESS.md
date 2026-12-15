@@ -54,7 +54,17 @@ Po SJA wdrożono aktualizację wszystkich 24 pytań w ośmiu działach kursu pod
 
 We wszystkich językach przetestowano transakcyjnie nadanie dostępu po symulacji płatności, 30 lekcji, 8 sprawdzianów z błędną próbą i poprawą, egzamin z wynikiem 0/16, poprawę 16/16 i zapis ukończenia teorii. Osobny test aktualizacji w trakcie otwartej próby potwierdził zachowanie zestawu pytań aż do oddania odpowiedzi i nowy zestaw na poprawie. Po wdrożeniu powtórzono ścieżkę zakupu i nauki na kontach tymczasowych w wycofanych transakcjach. Oferty 8/8, ceny bez zmian. Testy nie obejmowały rzeczywistego obciążenia karty, zaliczenia praktyki ani niezależnego odbioru treści.
 
-Kontynuować kurs podestów ruchomych od lekcji 25 „Omówienie ćwiczenia ratunkowego”. Zachować istniejące zdjęcie nr 1 i dodać zdjęcia 2–20, powiązane zadania i omówienia PL/NB/EN, wykonać próbę transakcyjną, kontrolę ścieżki i sprzedaży przed i po, idempotentny zapis. Najpierw sprawdzić aktualny main i bazę.
+## 15 grudnia 2026 · Podesty ruchome · galeria lekcji 25
+
+Wdrożono do chronionego czytnika lekcję 25 „Omówienie ćwiczenia ratunkowego”: zachowano zdjęcie nr 1, dodano 19 nowych fotografii bez widocznych twarzy, z 57 wersjami językowymi zadań i omówień (PL/NB/EN). Zestaw ćwiczy m.in. kolejność obserwacji, jakość dowodów, zgłaszanie odchyleń i weryfikowanie działań naprawczych po fikcyjnej próbie. Obejrzano faktyczne obrazy; pochodzenie, SHA-256, prompt, wersje oraz źródła zapisano prywatnie jako `lift25-gallery-20261215-v1-2` do `-20`. Zachowano trzy poprzednie wersje materiałów bez modyfikacji i stan początkowy w `before-lift25-gallery-20261215-v1`. 
+
+Kontrola wersji i transakcyjna próba ROLLBACK: 19; zapis: 19; ponowienie: 0. Chronione API: 60/60 odczytów etykiet i bajtów, zgodność z manifestem, brak animacji w galerii i metadanych redakcyjnych w odpowiedzi. Kurs ma 505 różnych źródeł i 505 różnych obrazów WebP. Po zmianie test `database/tests/20261212-norway-lift-study-path.sql` (77afbfd0) przeszedł w każdym języku: 30 lekcji, 8 etapów, 8 błędnych prób etapowych, finał 0/16 i poprawa 16/16, zapis wyniku. Test syntetyczny z wycofaniem, nie jest dowodem pomiaru nauki, fizycznego urządzenia, całości pięciu rund ani oceny niezależnego specjalisty; te kryteria pozostają otwarte.
+
+Sprzedaż: 8/8 released, ceny NOK zgodne z katalogiem i identyczne przed/po. Na żywo 24/24 odnośniki katalogu i formularze przed zakupem w PL/NB/EN przed i po, 12 miesięcy dostępu i właściwe kwoty; bez wprowadzania płatności, akceptacji regulaminów, zmiany zamówień, postępów, odpowiedzi czy ocen. Stan draft i programme.published=false zachowany. Wdrożenie samych treści prywatnych, bez zmiany kodu WWW lub dodatkowych usług.
+
+Galerie: SJA 600 (30/30 kompletnych lekcji), lift 505 (25/30), Verneombud 49 (1/30), rusztowania 30, fallsikring 30, podstawy HMS 31, HMS kierownicy 30, internkontroll 30. Łącznie 1305/4800, 56/240 pełnych zestawów. W SJA pozostały dwa rekordy ze starszym polem motion_mp4; nie modyfikowano ich przy redakcji lift. Zweryfikować ich niewidoczność i w razie potrzeby wycofać pola animacji w osobnej chronionej poprawce SJA, nie ingerując w sprzedaż.
+
+Kontynuować kurs podestów ruchomych od lekcji 26 „Co wpisuje instruktor?”. Zachować zdjęcie nr 1, uzupełnić zdjęcia 2–20 oraz zadania i omówienia PL/NB/EN, wykonać próbę transakcyjną, kontrolę ścieżki i sprzedaży przed i po, idempotentny zapis. Najpierw sprawdzić aktualny main i bazę.
 
 ## Archiwum wcześniejszych ustaleń i testów
 
