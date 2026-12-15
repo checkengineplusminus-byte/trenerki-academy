@@ -201,12 +201,17 @@ try{
   await tap('#drive-life-close');
   const inspection=await page.evaluate(()=>window.__lifeTest.nightInspection());
   await step();
+  assert.ok(await page.locator('#inspection-bearing').isVisible(),'front guidance visible');
+  assert.match(await page.locator('#inspection-bearing').innerText(),/PRZÓD/);
   await tap('#world-actions');
   assert.match(await page.locator('#drive-life-assistance').innerText(),/Nocna kontrola świateł/);
   await tap('#drive-light-check');
   assert.match(await page.locator('#drive-life-result').innerText(),/Przód sprawny/);
   assert.equal(await page.locator('#drive-light-check').count(),0,'rear inspection cannot be skipped from front');
   await tap('#drive-life-close');
+  await step();
+  assert.ok(await page.locator('#inspection-bearing').isVisible(),'rear guidance visible');
+  assert.match(await page.locator('#inspection-bearing').innerText(),/TYŁ/);
   const beforeWalk=await state();
   if(mobile){
    const cdp=await page.context().newCDPSession(page);
@@ -239,6 +244,8 @@ try{
   assert.match(await page.locator('#drive-life-result').innerText(),/Zadanie zakończone/);
   assert.ok(await page.locator('#drive-life-assistance').isHidden());
   await tap('#drive-life-close');
+  await step();
+  assert.ok(await page.locator('#inspection-bearing').isHidden(),'guidance removed after completion');
   assert.ok((await state()).avatar,'back to free walking');
   assert.equal((await state()).balance,repaired.balance,'no virtual pay for inspection');
   console.log('NIGHT LIGHT EVENT PASS',viewport.width,inspection.site);
