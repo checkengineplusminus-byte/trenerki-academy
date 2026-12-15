@@ -8,6 +8,16 @@ Próby techniczne w transakcjach z wycofaniem danych obejmowały cenę, ponowien
 
 Nadal otwarte są niezależna ocena treści, próby na urządzeniach fizycznych, pomiar czasu nauki, pełne rundy redakcyjne i uzupełnienie zdjęć. Na dzień otwarcia było 1 248 zdjęć dla 240 lekcji. Testy funkcjonalne nie zastępują tych odbiorów. Zachować dotychczasowe zakupy i postępy przy dalszych zmianach.
 
+## 15 grudnia 2026 · SJA · omówienia zadań pisemnych
+
+Sprzedaż ciągła również podczas redakcji. Przed i po aktualizacji 8/8 aktywnych ofert zgodnych z katalogiem NOK, 24 przyciski i 24 formularze na stronie w NB, PL i EN, bez transakcji. W PL nazwa ochrony przed upadkiem ma różne dopiski w katalogu i formularzu, identyfikator, 552 NOK i 12 miesięcy zgodne. Zachowano draft i programme.published=false.
+
+Wdrożono prywatnie 52 omówienia w 16 lekcjach, 156 wersji językowych. Porównano zdjęcia z zadaniami. Dwie transakcje po próbach z wycofaniem, kontrola wersji i obrazu, kopie przed/po, odczyt z funkcji czytnika, ponowienia 0 + 0 zmian. Test 20261215-sja-written-debrief.sql potwierdził 0 błędów. Bez zmian pytań, kluczy i rekordów uczestników. SHA-256 materiału `57bb99bb6a6f754ab9635f695a09b7b89f600459f754821950ec748fbe5b5c12`. Galerie 600 różnych zdjęć i 1800 zadań językowych, bez braków i powtórzonych pytań w lekcji. Historia pytań wyboru 564 wersje, 0 błędów. Sprawdzono zgodność 450 wcześniejszych przypadków modelowych, bez doliczania nowych rund.
+
+Przed zmianą omówień sprawdzono lokalny eksport z aktualnym czytnikiem w 6 konfiguracjach (320 i 1365 px × PL/NB/EN), 30 lekcji, 8 działów, błędne próby i poprawki, finał, 6 jednostronicowych PDF. Symulowany transport i ocena. Osobny test SQL ścieżki w transakcjach wycofanych, także 64 niedozwolone próby i 48 błędnych wariantów na język. Nie jest to pełny odbiór. Pozostają rzeczywiste urządzenia, pięć pełnych rund, pomiar nauki, niezależna weryfikacja specjalisty i rzeczywisty odbiór dokumentu po ocenie. Nie ograniczać sprzedaży.
+
+Następny krok: podesty ruchome, uzupełnić zadania przy zdjęciach w lekcjach 23–30, rozpoczynając od brakującego sprawdzenia w lekcji 23.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Aktualizacja 15 grudnia 2026. Najnowsza decyzja właściciela: kończyć jeden kurs od początku do pełnego odbioru, uruchomić jego sprzedaż dopiero po spełnieniu wszystkich wymaganych bram i dopiero wtedy przejść do następnego. Bieżącym jedynym priorytetem jest `no-sja-risikovurdering`. Układ nadal ma być wzorowany na kursie Excel. Po każdym przebiegu zapisujemy wynik i jedno konkretne następne zadanie. Automatyzacja ma kontynuować pracę co godzinę w strefie Europe/Oslo.
