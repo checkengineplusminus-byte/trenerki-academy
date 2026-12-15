@@ -21,13 +21,19 @@ with reviews as (
  and lesson_no in (select lesson_no from reviews) group by lesson_no
 ), current_reviews as (
  select r.lesson_no,r.locale from reviews r join gallery g using(lesson_no)
- where proof->'photos'=g.photos and not exists (
+ where proof->'photos'=g.photos
+ and coalesce(proof->>'reader','') ~ '^[a-f0-9]{40}$'
+ and (select count(distinct x->>'id') filter(where x->>'id'<>'0')=4
+       and count(distinct trim(x->>'learner'))=5 and count(distinct trim(x->>'retry'))=5
+      from jsonb_array_elements(proof->'rounds') x)
+ and not exists (
  select 1 from jsonb_array_elements(proof->'rounds') with ordinality as a(item,pos)
  left join ta_norway_private.lesson_photos p on p.course_slug='no-sja-risikovurdering'
  and p.lesson_no=r.lesson_no and p.photo_no=(item->>'id')::int
  where (item->>'r')::int is distinct from pos or item->>'result' is distinct from 'model-recheck'
  or item->>'task' is distinct from case when pos=5 then lesson->>'homework'
  else p.labels->r.locale->'check'->>'q' end
+ or (pos<5 and p.photo_no is null)
  or (pos=5 and item->>'id' is distinct from '0')
  or item#>>'{teacher,reference}' is distinct from case when pos=5 then lesson->>'homework'
  else coalesce(p.labels->r.locale->'check'->>'answer',p.labels->r.locale->'check'->>'yes') end
