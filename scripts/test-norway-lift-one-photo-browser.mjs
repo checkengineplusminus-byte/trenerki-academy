@@ -82,9 +82,9 @@ try{for(const width of widths)for(const lang of langs){
     const input=media.getByRole('textbox',{name:words.write,exact:true});
     const compare=media.getByRole('button',{name:words.compare,exact:true});
     if(!phase){
-     assert(await compare.isDisabled());await input.fill(responses[lang][p.n]);assert.equal(await compare.isEnabled(),true);continue;
+     assert(await compare.isDisabled());await input.click();await input.pressSequentially(responses[lang][p.n]);assert.equal(await input.inputValue(),responses[lang][p.n]);await compare.click({trial:true});continue;
     }
-    await input.waitFor(); assert.equal(await input.inputValue(),responses[lang][p.n],JSON.stringify([lang,width,phase,p.n,await input.inputValue()]));
+    await input.waitFor();
     assert.equal(await input.inputValue(),responses[lang][p.n]);
     if(phase===1)await compare.click();
     await media.getByText(check.answer,{exact:true}).waitFor();
