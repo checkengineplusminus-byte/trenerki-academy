@@ -19,6 +19,14 @@ export function publishDrivingPage(academy,manifestPath,sourceHash){
   if(!gpu||!existsSync(join(academy,gpuRefs[0][1])))throw Error('Missing versioned world GPU module');
   if(hash(readFileSync(join(academy,gpuRefs[0][1])))!==gpu[1])throw Error('World GPU fingerprint mismatch');
  }
+ // Progression modules belong to the immutable release just like the engine.
+ for(const stem of ['driving-player','driving-careers','driving-residents','driving-life-ui','driving-practical-exam','driving-practical-routes','driving-practical-visuals']){
+  const refs=[...html.matchAll(new RegExp('src="\\./('+stem+'[^"/]*\\.js(?:\\?[^\"]*)?)"','g'))];
+  if(!refs.length)continue; // Allow verification of historical releases.
+  const version=refs[0][1].match(new RegExp('^'+stem+'\\.([a-f0-9]{12})\\.js$'));
+  if(refs.length!==1||!version||!existsSync(join(academy,refs[0][1])))throw Error('Missing versioned progression module '+stem);
+  if(hash(readFileSync(join(academy,refs[0][1])))!==version[1])throw Error('Progression module fingerprint mismatch '+stem);
+ }
  const marker=/<small id="release-version">Wersja: [^<]*<\/small>/g;
  if([...html.matchAll(marker)].length!==1)throw Error('Missing driving release marker');
  const normalized=html.replace(marker,'<small id="release-version">Wersja: lokalna</small>');

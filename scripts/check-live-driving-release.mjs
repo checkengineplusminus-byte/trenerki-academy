@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 const hash=content=>createHash('sha256').update(content).digest('hex');
-const authoredFiles=['driving-authored-mesh','driving-authored-renderer','driving-world-gpu'];
+const authoredFiles=['driving-authored-mesh','driving-authored-renderer','driving-world-gpu','driving-practical-exam','driving-practical-routes','driving-practical-visuals','driving-player','driving-careers','driving-residents','driving-life-ui'];
 const digest=createHash('sha256').update(readFileSync(new URL('../public/academy/driving-world.html',import.meta.url))).update('\0').update(readFileSync(new URL('../public/academy/driving-world-engine.js',import.meta.url)));
 for(const name of authoredFiles)digest.update('\0').update(readFileSync(new URL('../public/academy/'+name+'.js',import.meta.url)));
 const expected=digest.digest('hex');

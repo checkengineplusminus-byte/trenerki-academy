@@ -4,7 +4,10 @@ import {useLocalSearchParams} from 'expo-router';
 import {supabase} from '../src/supabase';
 import drivingRelease from '../src/drivingRelease.json';
 import {installDrivingKeyboardBridge} from '../src/drivingKeyboardBridge.mjs';
+import {installDrivingOnlineBridge} from '../src/drivingOnline.mjs';
 
+// Keep production single-player until the optional presence backend is provisioned.
+const nearbyAvailable=process.env.EXPO_PUBLIC_DRIVE_NEARBY==='1';
 type Mode='journey'|'exercises';
 type Course={slug:string;title_pl:string;price_grosze:number};
 const ink='#173228';
@@ -22,6 +25,8 @@ export default function DrivingAccount(){
  const [uid,setUid]=useState<string|null>(null),[loadedUid,setLoadedUid]=useState<string|null>(null),[ready,setReady]=useState(false),[loading,setLoading]=useState(true);
  const [saved,setSaved]=useState<Record<Mode,any>>({journey:null,exercises:null}),[balance,setBalance]=useState(0),[status,setStatus]=useState(''),[courses,setCourses]=useState<Course[]>([]),[course,setCourse]=useState(''),[busy,setBusy]=useState(false);
  const [accountOpen,setAccountOpen]=useState(false);
+ const [onlineEnabled,setOnlineEnabled]=useState(()=>{try{return nearbyAvailable&&Platform.OS==='web'&&window.localStorage.getItem('trenerki-drive-online')==='on';}catch{return false;}});
+ const [online,setOnline]=useState({state:'offline',count:0});
  const [release,setRelease]=useState<DrivingRelease>(drivingRelease),[releaseReady,setReleaseReady]=useState(Platform.OS!=='web');
  // Resolve the deployed game independently of the cached application bundle.
  // Before first iframe mount only; never interrupt an active journey.
@@ -99,6 +104,11 @@ export default function DrivingAccount(){
   if(Platform.OS!=='web'||!uid||loading||loadedUid!==uid||mode!=='journey'||accountOpen)return;
   return installDrivingKeyboardBridge({host:window,document,getFrame:()=>frame.current,origin:window.location.origin});
  },[uid,mode,loading,loadedUid,accountOpen]);
+ useEffect(()=>{
+  if(Platform.OS!=='web'||!uid||loading||loadedUid!==uid||mode!=='journey'||!releaseReady||!onlineEnabled){setOnline({state:'offline',count:0});return;}
+  return installDrivingOnlineBridge({client:supabase,host:window,document,getFrame:()=>frame.current,origin:window.location.origin,onStatus:setOnline});
+ },[uid,mode,loading,loadedUid,releaseReady,onlineEnabled]);
+ function changeOnline(enabled:boolean){setOnlineEnabled(enabled);try{window.localStorage.setItem('trenerki-drive-online',enabled?'on':'off');}catch{}}
  function restoreFrame(){if(Platform.OS==='web'&&uid&&!loading&&loadedUid===uid)frame.current?.contentWindow?.postMessage({type:'trenerki-driving-restore',mode,snapshot:savedRef.current[mode]},window.location.origin);}
  function save(){if(Platform.OS==='web')frame.current?.contentWindow?.postMessage({type:'trenerki-driving-save-now',mode},window.location.origin);}
  async function changeMode(next:Mode){if(next===mode)return;save();await new Promise(r=>setTimeout(r,250));await pending.current;setMode(next);}
@@ -134,6 +144,7 @@ export default function DrivingAccount(){
   <dialog id="driving-account-dialog" ref={accountDialog} aria-labelledby="driving-account-title" onCancel={()=>setAccountOpen(false)} onClose={()=>{setAccountOpen(false);frame.current?.focus();}} style={{width:'min(460px,calc(100vw - 24px))',maxHeight:'calc(100dvh - 24px)',boxSizing:'border-box',overflowY:'auto',padding:14,border:'1px solid #708b9b',borderRadius:10,background:'#14212d',color:'#edf3f7',fontFamily:'system-ui,sans-serif'}}>
    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,marginBottom:10}}><strong id="driving-account-title">Konto i zapis</strong><button onClick={()=>setAccountOpen(false)} aria-label="Zamknij konto i zapis">×</button></div>
    {accountControls}
+   {nearbyAvailable&&mode==='journey'&&<div style={{padding:'9px 7px',fontSize:13,borderTop:'1px solid #40596b'}}><label style={{display:'flex',gap:8,alignItems:'center'}}><input type="checkbox" checked={onlineEnabled} onChange={e=>changeOnline(e.target.checked)}/>Pokazuj moją postać na wspólnej mapie</label><p role="status" style={{fontSize:12,margin:'8px 0 0',color:'#c2d3df'}}>{!onlineEnabled?'Jazda samodzielna.':online.state==='online'?'Wspólna mapa · gracze w pobliżu: '+online.count:online.state==='another-session'?'Wspólna mapa jest otwarta w innej karcie.':online.state==='unavailable'?'Wspólna mapa jest chwilowo niedostępna. Twoja jazda nadal się zapisuje.':online.state==='paused'?'Udostępnianie pozycji wstrzymane.':'Łączenie ze wspólną mapą…'}</p></div>}
   </dialog>
   <iframe key={uid+'-'+mode} ref={frame} onLoad={restoreFrame} title="Symulator Driving Academy" src={modePath(mode,release)+'?account=1'+(mode==='journey'?'&v='+encodeURIComponent(release.version):'')} style={{flex:1,minHeight:0,width:'100%',border:0,background:'#14212d'}} allow="fullscreen; web-share; clipboard-write"/>
  </div>;
