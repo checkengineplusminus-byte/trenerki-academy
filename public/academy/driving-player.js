@@ -14,6 +14,7 @@
     const point = (p, forward, side) => E.orientedPoint ? E.orientedPoint(p.x,p.y,p.a,forward,side) : ({x:p.x+forward*Math.cos(p.a)-side*Math.sin(p.a),y:p.y+forward*Math.sin(p.a)+side*Math.cos(p.a)});
     const inWorld = p => finitePose({...p,a:p.a??0}) && p.x >= RADIUS && p.y >= RADIUS && p.x <= E.SIZE-RADIUS && p.y <= E.SIZE-RADIUS;
     const landSafe = p => inWorld(p) && !["water","boundary","airport"].includes(E.landAt(p.x,p.y)) && !E.railCorridor?.(p.x,p.y);
+    const withinWalkRadius = (p, parked) => Math.hypot(p.x-parked.x,p.y-parked.y)<=WALK_RADIUS;
     const bodiesAt = (g,p,radius=12) => E.pedestrianSceneBodies(g,p.x,p.y,radius);
     const clear = (p,bodies) => landSafe(p) && bodies.every(b => E.pedestrianClearance(p,b) >= RADIUS-.00001);
     const carUnchanged = g => {
@@ -82,13 +83,13 @@
       if(!magnitude||input.brake||input.handbrake)return false;
       dx/=Math.max(1,magnitude);dy/=Math.max(1,magnitude);
       const target={x:p.x+dx*SPEED*seconds,y:p.y+dy*SPEED*seconds};
-      if(Math.hypot(target.x-p.parked.x,target.y-p.parked.y)>WALK_RADIUS){p.notice="Pieszo możesz oddalić się do 120 m od zaparkowanego pojazdu. Dalej pojedź samochodem.";return false;}
+      if(!withinWalkRadius(target,p.parked)){p.notice="Pieszo możesz oddalić się do 120 m od zaparkowanego pojazdu. Dalej pojedź samochodem.";return false;}
       const bodies=bodiesAt(g,p,12);
       let q=target;
       if(!segmentClear(g,p,q,bodies)){
         // Sliding is allowed only along a collision-free swept segment.
         const slides=[{x:target.x,y:p.y},{x:p.x,y:target.y}].sort((a,b)=>Math.hypot(b.x-p.x,b.y-p.y)-Math.hypot(a.x-p.x,a.y-p.y));
-        q=slides.find(v=>Math.hypot(v.x-p.x,v.y-p.y)>.00001&&segmentClear(g,p,v,bodies));
+        q=slides.find(v=>withinWalkRadius(v,p.parked)&&Math.hypot(v.x-p.x,v.y-p.y)>.00001&&segmentClear(g,p,v,bodies));
         if(!q)return false;
       }
       const distance=Math.hypot(q.x-p.x,q.y-p.y);
@@ -115,7 +116,7 @@
       let at=clear(raw,bodies)?raw:E.pedestrianGroundPose?.(raw,bodies,RADIUS);
       // Traffic may have moved while logged out. Search only the immediate
       // clear ground; reject rather than relocating to another street or roof.
-      if(!at||!clear(at,bodies)||Math.hypot(at.x-raw.x,at.y-raw.y)>3.15)return fail("occupied-save","Miejsce zapisanej postaci jest zajęte. Pozostajesz w swoim pojeździe.");
+      if(!at||!clear(at,bodies)||!withinWalkRadius(at,saved.parked)||Math.hypot(at.x-raw.x,at.y-raw.y)>3.15)return fail("occupied-save","Miejsce zapisanej postaci jest zajęte. Pozostajesz w swoim pojeździe.");
       g.playerAvatar={version:VERSION,outside:true,id:playerId,x:at.x,y:at.y,a:angle(at.a),walkDistance:saved.walkDistance,walking:false,v:0,parked:{index:g.index,x:g.x,y:g.y,a:g.a}};
       g.v=0;g.handbrake=true;g.braking=true;
       return {ok:true,code:"outside"};
