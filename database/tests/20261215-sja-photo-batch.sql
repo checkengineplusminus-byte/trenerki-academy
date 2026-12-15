@@ -1,7 +1,7 @@
 -- Test a previously inspected private batch. Keep this file rollback-only.
 -- The release operator may commit the identical transaction after checking the test digest.
 begin;
--- Use 20 through 24. Each lesson pins its own reviewed private revision.
+-- Use 20 through 25. Each lesson pins its own reviewed private revision.
 set local test.sja_lesson = '20';
 set local search_path = pg_catalog, ta_norway_private, pg_temp;
 do $test$
@@ -14,8 +14,9 @@ declare
   when 22 then 'sja22-photos-2-20-20261215-v1'
   when 23 then 'sja23-photos-2-20-20261215-v1'
   when 24 then 'sja24-photos-2-20-20261215-v1'
+  when 25 then 'sja25-photos-2-20-20261215-v1'
  end;
- manifest jsonb; data jsonb; input_ref text; n int; delta int; added int := 0;
+ first_check jsonb; manifest jsonb; data jsonb; input_ref text; n int; delta int; added int := 0;
  lc text; b jsonb; ls jsonb; x jsonb; p record;
 begin
  perform pg_advisory_xact_lock(hashtext(c), l);
@@ -28,13 +29,29 @@ begin
  select material into strict manifest from lesson_editorial_versions
  where course_slug=c and lesson_no=l and locale='pl' and revision='before-'||rev
  and material_md5=md5(material::text) for share;
+ -- One existing photo had a caption only. Pin both versions and permit only
+ -- the addition of a written exercise in each locale. Replays do no updates.
+ if l=25 then
+  select material into strict first_check from lesson_editorial_versions
+   where course_slug=c and lesson_no=l and locale='pl'
+   and revision='sja25-primary-check-20261215-v2'
+   and material_md5='c560222feba1e1bc604549005f98f07d' and md5(material::text)=material_md5 for share;
+  if md5((first_check->'before')::text) is distinct from manifest->>'primary_labels'
+    or (first_check->'after' #- '{pl,check}' #- '{nb,check}' #- '{en,check}') is distinct from first_check->'before'
+    or first_check->>'source' is distinct from manifest->>'primary'
+    or first_check->>'webp' is distinct from manifest->>'primary_webp' then
+   raise exception 'Unexpected change to first photo';
+  end if;
+  update lesson_photos set labels=first_check->'after'
+   where course_slug=c and lesson_no=l and photo_no=1 and labels=first_check->'before';
+ end if;
  if jsonb_array_length(manifest->'planned') is distinct from 19
  or not coalesce((manifest->'materials') ?& array['pl','nb','en'],false)
  or manifest->'materials' is distinct from (select jsonb_object_agg(locale,md5(material::text))
    from lesson_drafts where course_slug=c and lesson_no=l)
  or not exists(select from lesson_photos where course_slug=c and lesson_no=l and photo_no=1
    and source_sha256=manifest->>'primary' and encode(sha256(image_webp),'hex')=manifest->>'primary_webp'
-   and md5(labels::text)=manifest->>'primary_labels') then
+   and md5(labels::text)=coalesce(md5((first_check->'after')::text),manifest->>'primary_labels')) then
   raise exception 'Stale material or primary photograph';
  end if;
  for n in 2..20 loop
