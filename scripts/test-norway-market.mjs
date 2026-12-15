@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 const base=new URL('../public/academy/',import.meta.url);const read=f=>fs.readFileSync(new URL(f,base),'utf8');
 const sandbox={window:{}};vm.runInNewContext(read('norge-catalog.js'),sandbox);const courses=sandbox.window.TA_NORWAY_CATALOG;
 test('market isolation and language coverage',()=>{assert.equal(courses.length,8);assert.equal(new Set(courses.map(c=>c.slug)).size,8);for(const c of courses){assert.equal(c.market,'NO');assert.equal(c.currency,'NOK');assert.equal(c.publicProgramme,true);assert.equal(c.published,false);assert.match(c.slug,/^no-/);for(const l of ['nb','pl','en']){assert.ok(c.title[l]);assert.ok(c.description[l]);assert.equal(c.stages[l].length,8);assert.equal(new Set(c.stages[l]).size,8)}assert.match(c.source,/^https:\/\/www\.arbeidstilsynet\.no\//)}});
-test('no sale, 40-hour Verneombud target, theory distinctions',()=>{assert.equal(courses.find(c=>c.slug==='no-verneombud-40').targetHours,40);assert.equal(courses.find(c=>c.slug==='no-lift-teori').type,'practice');assert.equal(courses.find(c=>c.slug==='no-fallsikring-teori').type,'practice');assert.equal(courses.find(c=>c.slug==='no-stillas-stiger-bruker').type,'site');const page=read('norge.html');assert.doesNotMatch(page,/stripe|\/kup\?|checkout/i);assert.match(page,/\/academy\/covers\/norge\//);assert.doesNotMatch(page,/norge-media\/|Planlagt kursbevis|Planned course certificates/);assert.match(read('index.html'),/href="\/academy\/wybierz-kraj\.html"/);new vm.Script(page.match(/<script type="module">\nimport [^\n]+\n([\s\S]*?)<\/script>/)[1])});
+test('catalogue delegates checkout, 40-hour Verneombud target, theory distinctions',()=>{assert.equal(courses.find(c=>c.slug==='no-verneombud-40').targetHours,40);assert.equal(courses.find(c=>c.slug==='no-lift-teori').type,'practice');assert.equal(courses.find(c=>c.slug==='no-fallsikring-teori').type,'practice');assert.equal(courses.find(c=>c.slug==='no-stillas-stiger-bruker').type,'site');const page=read('norge.html');assert.doesNotMatch(page,/stripe|\/kup\?|checkout/i);assert.match(page,/\/academy\/covers\/norge\//);assert.doesNotMatch(page,/norge-media\/|Planlagt kursbevis|Planned course certificates/);assert.match(read('index.html'),/href="\/academy\/wybierz-kraj\.html"/);new vm.Script(page.match(/<script type="module">\nimport [^\n]+\n([\s\S]*?)<\/script>/)[1])});
 
 test('Norway header survives the Polish shared-header export pass',()=>{const page=read('norge.html');assert.doesNotMatch(page,/<header\b/i);assert.match(page,/role="banner" class="no-market-header"/);assert.match(page,/norge-catalog\.js\?v=/)});
 
@@ -24,7 +24,23 @@ test('every Norwegian course has its own native photographic cover and mobile re
  assert.equal(distinct.size,courses.length);
 });
 
-test('all public programmes carry the approved NOK price, 30 lessons and the correct practice form',()=>{
+const previewCopy={
+ nb:{resume:'Jeg har allerede tilgang – gå til kurset',excerpt:'Utdrag fra første leksjon',preview:'Se kursplanen og et utdrag fra en leksjon',loading:'Sjekker påmelding …',exam:'Obligatorisk trinnprøve',final:'Slutteksamen'},
+ pl:{resume:'Mam już dostęp – przejdź do nauki',excerpt:'Fragment pierwszej lekcji',preview:'Zobacz program i fragment lekcji',loading:'Sprawdzamy dostępność…',exam:'Obowiązkowy egzamin z działu',final:'Egzamin końcowy'},
+ en:{resume:'I already have access – go to the course',excerpt:'First lesson excerpt',preview:'View the programme and a lesson excerpt',loading:'Checking availability…',exam:'Required exam for stage',final:'The final exam'}
+};
+
+test('catalogue separates purchase from previews and returning learners',()=>{
+ const page=read('norge.html');
+ for(const t of Object.values(previewCopy)){
+  for(const key of ['resume','preview','loading'])assert.ok(page.includes(t[key]));
+ }
+ assert.ok(page.includes("const buy=elem('div',cardCopy[lang].loading"));
+ assert.ok(page.includes('article.append(buy,page,resume)'));
+ assert.doesNotMatch(page,/lekcja=/);
+});
+
+test('public programmes show prices, 30 titles without lesson links, 8 exams, final and correct practice form',()=>{
  const amounts={'no-lift-teori':632,'no-stillas-stiger-bruker':552,'no-fallsikring-teori':552,'no-sja-risikovurdering':392,'no-grunnleggende-hms':392,'no-internkontroll':632,'no-hms-for-ledere':792,'no-verneombud-40':3192};
  const forms={'no-lift-teori':'lift','no-stillas-stiger-bruker':'stillas','no-fallsikring-teori':'fallsikring'};
  for(const c of courses) for(const lang of ['nb','pl','en']){
@@ -33,8 +49,24 @@ test('all public programmes carry the approved NOK price, 30 lessons and the cor
   assert.ok(page.includes(new Intl.NumberFormat(lang).format(c.priceNok)+' NOK'));
   assert.equal((page.match(/<details\b/g)||[]).length,8);
   assert.equal((page.match(/<li>/g)||[]).length,30);
-  const lessonLinks=Array.from(page.matchAll(/<li><a href="([^"]+)"/g),match=>match[1]);
-  assert.deepEqual(lessonLinks,Array.from({length:30},(_,i)=>'/norge-pilot?kurs='+c.slug+'&amp;lang='+lang+'&amp;lekcja='+(i+1)));
+  const t=previewCopy[lang];
+  const resume='<a class="course-start" href="/norge-pilot?kurs='+c.slug+'&amp;lang='+lang+'">'+t.resume+'</a>';
+  assert.ok(page.indexOf(resume)>page.indexOf('data-no-offer='));
+  assert.ok(page.includes('>'+t.loading+'</p>'));
+  assert.ok(page.includes('<h2>'+t.excerpt+'</h2>'));
+  assert.doesNotMatch(page,/lekcja=|<li>\s*<a\b/);
+  let lesson=1;
+  const blocks=Array.from(page.matchAll(/<details[^>]*>([\s\S]*?)<\/details>/g),m=>m[1]);
+  assert.equal(blocks.length,8);
+  for(const [i,block] of blocks.entries()){
+   assert.ok(block.includes('<ol start="'+lesson+'">'));
+   const titles=Array.from(block.matchAll(/<li>([^<]+)<\/li>/g),m=>m[1]);
+   assert.ok(titles.length>0&&titles.every(title=>title.trim().length>0));
+   lesson+=titles.length;
+   assert.ok(block.endsWith('</ol><p class="stage-exam">'+t.exam+' '+(i+1)+'</p>'));
+  }
+  assert.equal(lesson,31);
+  assert.ok(page.includes('</details><p class="final-exam">'+t.final));
   assert.doesNotMatch(page,/modelAnswer|correctOptionId|protectedAssessmentDraft/);
   if(forms[c.slug]){
    for(const formLang of ['nb','pl','en']){const form=forms[c.slug]+'-praksis-'+formLang+'.pdf';
@@ -47,7 +79,25 @@ test('all public programmes carry the approved NOK price, 30 lessons and the cor
 
 import {showOffers} from '../public/academy/norge-sale.mjs';
 
-test('one approved course at a time with the matching language and price, then close it',()=>{
+test('all eight matching offers replace loading labels with the correct checkout link',()=>{
+ for(const [lang,t] of Object.entries(previewCopy)){
+  const slots=courses.map(c=>({
+   dataset:{noOffer:c.slug,noAmount:String(c.priceNok*100),noClosed:'closed'},
+   textContent:t.loading,replaceChildren(a){this.textContent=a.textContent;this.link=a.href;}
+  }));
+  const doc={documentElement:{lang},getElementById:()=>null,querySelectorAll:()=>slots,createElement:()=>({})};
+  const rows=courses.map(c=>({slug:c.slug,amount:c.priceNok*100,currency:'NOK',mode:'released'}));
+  assert.equal(showOffers(rows,doc),8);
+  for(const [i,c] of courses.entries()){
+   assert.equal(slots[i].link,'/norge-kjop?kurs='+c.slug+'&lang='+lang);
+   assert.ok(slots[i].textContent.includes(new Intl.NumberFormat(lang).format(c.priceNok)+' NOK'));
+  }
+  assert.equal(showOffers([],doc),0);
+  assert.ok(slots.every(o=>o.textContent==='closed'));
+ }
+});
+
+test('only a matching released offer shows checkout and invalid responses remove stale links',()=>{
  for(const lang of ['nb','pl','en']){
   const status={textContent:'initial'};
   const slots=courses.map(c=>({

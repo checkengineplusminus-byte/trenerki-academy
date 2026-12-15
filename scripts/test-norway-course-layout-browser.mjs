@@ -191,7 +191,11 @@ try {
         if (api === 'ta-sja-pilot') return reply({ ok: true, passedStage: 8 });
         if (api === 'ta_no_study' && input.p_action === 'courses')
           return reply([{ slug: course, title: book.title }]);
-        if (api === 'ta_no_study' && input.p_action === 'read')
+        // A learner at the final can freely review all 30 lessons. Keep a new
+        // learner for the delayed-library case, which tests the assigned work.
+        if (api === 'ta_no_study' && input.p_action === 'read') {
+          if (libraryMode !== 'delayed')
+            return reply({ kind: 'exam', status: 'ready', revision: 'local-layout' });
           return reply({
             kind: 'lesson',
             number: 1,
@@ -204,6 +208,7 @@ try {
             },
             question: 'Local check',
           });
+        }
         writes++;
         throw Error(
           'Unexpected request from the course layout: ' +
@@ -234,32 +239,27 @@ try {
           .getByRole('button', { name: 'Odrzuć', exact: true })
           .click();
       const main = page.getByTestId('norway-course-scroll');
+      const desktop = width >= 1100;
       const outline = page.getByTestId('norway-course-outline');
-      if (width >= 1100) {
-        await outline.waitFor();
-        assert.equal(await outline.getByRole('button').count(), 30);
-      } else {
+      const mobileOutline = page.getByTestId('norway-mobile-outline');
+      const contents = page.getByRole('button', { name: t.contents, exact: true });
+      if (!desktop) {
         assert.equal(await outline.count(), 0);
+        assert.equal(await mobileOutline.count(), 0);
+        await contents.click();
       }
+      const plan = desktop ? outline : mobileOutline;
+      await plan.waitFor();
+      assert.equal(await plan.getByRole('button').count(), 39);
+      assert.equal(await plan.getByTestId(/^norway-lesson-\d+$/).count(), 30);
+      assert.equal(await plan.getByTestId(/^norway-stage-exam-\d+$/).count(), 8);
+      assert.equal(await plan.getByTestId('norway-final-exam').count(), 1);
+      assert(await plan.getByTestId('norway-final-exam').isEnabled());
       for (const unit of book.lessons) {
-        if (width >= 1100) {
-          await outline
-            .getByRole('button', {
-              name: t.lesson + ' ' + unit.n + '. ' + unit.title,
-              exact: true,
-            })
-            .click();
-        } else if (unit.n !== 1) {
-          await page
-            .getByRole('button', { name: t.contents, exact: true })
-            .click();
-          await page
-            .getByRole('button', {
-              name: unit.n + '. ' + unit.title,
-              exact: true,
-            })
-            .click();
-        }
+        if (!desktop && unit.n !== 1) await contents.click();
+        const step = plan.getByTestId('norway-lesson-' + unit.n);
+        await step.click();
+        if (!desktop) await mobileOutline.waitFor({ state: 'detached' });
         await main
           .getByRole('heading', { name: unit.title, exact: true })
           .first()
@@ -307,16 +307,7 @@ try {
           [],
           'Reading controls fit the content column',
         );
-        if (width >= 1100)
-          assert.equal(
-            await outline
-              .getByRole('button', {
-                name: t.lesson + ' ' + unit.n + '. ' + unit.title,
-                exact: true,
-              })
-              .getAttribute('aria-current'),
-            'page',
-          );
+        if (desktop) assert.equal(await step.getAttribute('aria-current'), 'page');
         const gallery = photographs.filter((item) => item.lesson === unit.n);
         if (unit.n === 7 && gallery.length > 1) {
           const nextPhoto = page.getByRole('button', {
@@ -381,20 +372,12 @@ try {
           .getByRole('button', { name: t.mock, exact: true })
           .first()
           .click();
-        await outline
-          .getByRole('button', {
-            name: t.lesson + ' 7. ' + book.lessons[6].title,
-            exact: true,
-          })
-          .click();
+        await outline.getByTestId('norway-lesson-7').click();
         await main
           .getByRole('heading', { name: book.lessons[6].title, exact: true })
           .first()
           .waitFor();
-        const next = outline.getByRole('button', {
-          name: t.lesson + ' 8. ' + book.lessons[7].title,
-          exact: true,
-        });
+        const next = outline.getByTestId('norway-lesson-8');
         await next.focus();
         await page.keyboard.press('Enter');
         await main
@@ -473,7 +456,7 @@ try {
         lang,
         width,
         book.lessons.length,
-        'lessons, images, plan, keyboard, reload and no graded writes',
+        'lessons, eight stage exams and a final in the plan, reload and no graded writes',
       );
       await context.close();
     }

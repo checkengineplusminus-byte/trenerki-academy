@@ -1,5 +1,6 @@
 import React, {useEffect,useState} from 'react';
 import {ActivityIndicator,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
+import CourseOutline,{type AssessmentProgress} from './CourseOutline';
 import LessonWorkspace from './LessonWorkspace';
 import WrittenReview from './WrittenReview';
 import type {LearningActivity} from './LessonActivities';
@@ -69,7 +70,7 @@ function Quiz({lessons,mock,lang,exit,assessmentLabel,openAssessment,onPass}:{le
  {done?<>{choices.length>0&&<Text accessibilityLiveRegion="polite" style={s.title}>{t.score} {score} / {choices.length}</Text>}{onPass&&(choices.length===0||score===choices.length)&&<Button label={t.next} click={()=>onPass(report())}/>}<Button label={assessmentLabel} click={openAssessment}/><Button label={t.again} click={retry}/><Button label={t.lessons} click={exit}/></>:<><Text accessibilityLiveRegion="polite">{missing.length?flow[lang].remaining+' '+missing.join(', '):t.choose}</Text><Button label={t.finish} disabled={!questions.length||missing.length>0} click={finish}/></>}
  </View>;
 }
-export default function StudyLibrary({course,lang,start,test:requestedTest=null,onTest,onLesson,onChooseLesson,onRead,onExit,onMove,assessment,finalUnlocked,assessedStage,activeLesson,openContents,book,failed,onRetry,coursePlanVisible=false}:{course:string;lang:Locale;start:number;test?:'stage'|'course'|null;onTest:(mode:'stage'|'course'|null)=>void;onLesson:(n:number)=>void;onChooseLesson:(n:number)=>void;onRead:(n:number)=>void;onExit:()=>void;onMove:()=>void;assessment:'exam'|'result'|'status';finalUnlocked:boolean;assessedStage?:number;activeLesson?:number;openContents?:boolean;book:Book|null;failed:boolean;onRetry:()=>void;coursePlanVisible?:boolean}){
+export default function StudyLibrary({progress,course,lang,start,test:requestedTest=null,onTest,onLesson,onChooseLesson,onRead,onExit,onMove,assessment,finalUnlocked,assessedStage,activeLesson,openContents,book,failed,onRetry,coursePlanVisible=false}:{progress:AssessmentProgress;course:string;lang:Locale;start:number;test?:'stage'|'course'|null;onTest:(mode:'stage'|'course'|null)=>void;onLesson:(n:number)=>void;onChooseLesson:(n:number)=>void;onRead:(n:number)=>void;onExit:()=>void;onMove:()=>void;assessment:'exam'|'result'|'status';finalUnlocked:boolean;assessedStage?:number;activeLesson?:number;openContents?:boolean;book:Book|null;failed:boolean;onRetry:()=>void;coursePlanVisible?:boolean}){
  const t=copy[lang];
  const [test,setTest]=useState(requestedTest);
  useEffect(()=>{setTest(requestedTest)},[requestedTest,start]);
@@ -113,7 +114,8 @@ export default function StudyLibrary({course,lang,start,test:requestedTest=null,
  {course==='no-verneombud-40'&&<Text style={s.prose}>{t.duration}</Text>}
  <View style={s.row}>{!coursePlanVisible&&<Button label={t.lessons} selected={toc} click={()=>{setToc(!toc);changeTest(null)}}/>}<Button label={t.mock} selected={test==='course'} disabled={!mockAvailable} click={()=>{changeTest('course');setToc(false);onMove()}}/><Button label={resume} click={onExit}/></View>
  {(test||toc)&&<Button label={back} click={()=>{changeTest(null);setToc(false);onMove()}}/>}
- {toc?<View style={s.card}>{book.stages.map((name,i)=><View key={i} style={s.group}><Text style={s.subtitle}>{t.stage} {i+1} · {name}</Text>{book.lessons.filter(x=>x.stage===i+1).map(x=><Button key={x.n} label={(x.locked?'🔒 ':'')+x.n+'. '+x.title} disabled={x.locked} selected={x.n===n} click={()=>{setToc(false);onChooseLesson(x.n)}}/>)}</View>)}</View>:visibleTest?<><Text style={s.subtitle}>{test==='stage'?flow[lang].practice+' '+l.stage:t.mock}</Text><Quiz assessmentLabel={assessedStage===l.stage&&test==='stage'?stageExam:assessmentLabel} openAssessment={onExit} onPass={test==='stage'&&(nextStage||assessedStage===l.stage||assessment==='exam')?finishPractice:undefined} key={test+'-'+l.stage+quizRevision(test==='stage'?group:allUnlocked,test==='course')} lessons={test==='stage'?group:allUnlocked} mock={test==='course'} lang={lang} exit={()=>{changeTest(null);setToc(true);onMove()}}/></>:<>
+ {toc?<CourseOutline inline book={book} locale={lang} progress={progress} lesson={openContents?activeLesson:n}
+   onLesson={num=>{setToc(false);onChooseLesson(num)}} onAssessment={onExit}/>:visibleTest?<><Text style={s.subtitle}>{test==='stage'?flow[lang].practice+' '+l.stage:t.mock}</Text><Quiz assessmentLabel={assessedStage===l.stage&&test==='stage'?stageExam:assessmentLabel} openAssessment={onExit} onPass={test==='stage'&&(nextStage||assessedStage===l.stage||assessment==='exam')?finishPractice:undefined} key={test+'-'+l.stage+quizRevision(test==='stage'?group:allUnlocked,test==='course')} lessons={test==='stage'?group:allUnlocked} mock={test==='course'} lang={lang} exit={()=>{changeTest(null);setToc(true);onMove()}}/></>:<>
  <Text>{t.stage} {l.stage} / 8 · {t.lesson} {l.n} / {book.lessons.length}</Text><Text accessibilityRole="header" style={s.title}>{l.title}</Text>
  <LessonWorkspace key={l.n} course={course} lesson={l.n} locale={lang} library coursePlanVisible={coursePlanVisible}
   material={{...l,curiosity:l.facts,commonMistakes:l.mistakes,studyChecks:l.checks,

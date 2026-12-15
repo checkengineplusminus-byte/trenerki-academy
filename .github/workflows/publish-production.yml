@@ -198,6 +198,7 @@ jobs:
           node scripts/test-norway-quiz-resume-browser.mjs http://127.0.0.1:8798
           node scripts/test-norway-practice-memory-browser.mjs http://127.0.0.1:8798
           node scripts/test-norway-access-browser.mjs http://127.0.0.1:8798
+          node scripts/test-norway-checkout-browser.mjs http://127.0.0.1:8798
       - name: Direct Expo Hosting deployment (no paid EAS Workflows)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

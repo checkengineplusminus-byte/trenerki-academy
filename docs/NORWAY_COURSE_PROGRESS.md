@@ -371,6 +371,14 @@ Staging 19/19; ROLLBACK 19, COMMIT 19, powtórzenie 0; 60/60 odczytów API etyki
 - Verneombud 600/600 zdjęć, 30/30 pełnych galerii; osiem kursów 1951/4800, 90/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
 - Następne konkretne zadanie: Verneombud – odbiór techniczny wszystkich 30 galerii i egzamin końcowy – sprawdzić pełną ścieżkę z dokładnie 20 fotografiami na lekcję; potem dopracować pulę 24 pytań końcowych do trzech odpowiedzi z omówieniem bez zmiany identyfikatorów i kluczy; kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
 
+### 15.12.2026 – osiem kursów, płatność i plan jak w AutoCAD
+
+- Wersja serwera i czytnika `f266ee54` przeszła publikację i kontrolę na żywo w GitHub Actions 49661069173. Osiem ofert NOK ma tryb released. Nie zmieniano cen ani przydziałów. Automatyzacja redakcyjna pozostaje wstrzymana na polecenie Adriana.
+- Kolejna wersja WWW oddziela zakup od wcześniej nadanego dostępu. Powrót ze Stripe bez potwierdzenia nie otwiera kursu. Spis w czytniku ma 30 numerowanych lekcji, 8 egzaminów i finał, zaznaczenia zaliczeń, złoty wybór i blokady. Po zdaniu egzaminu uczeń widzi wynik i sam wybiera „Dalej”. Po błędzie może poprawić odpowiedzi. Publiczne programy nie prowadzą już bezpośrednio do poszczególnych lekcji.
+- Próba w bazie z wycofaniem zmian na koncie QA przeszła 24/24 ścieżki (8 kursów × NB/PL/EN), po 30 lekcji, 8 niezdanych i 8 poprawionych egzaminów działowych i finał 0/16 następnie 16/16. Sprawdzone bajty 1951 WebP i ich opisy w 3 językach, w tym 30 × 20 zdjęć w Verneombud. Oceny przypadków SJA i HMS kierowników symulowano. Test nie wystawił dyplomu.
+- Lokalny Chromium z atrapami usług przeszedł 24 warianty koszyka, 48 widoków planu i po jednej pełnej ścieżce PL dla wszystkich ośmiu kursów, 64 ekranów kontynuacji i 8 plików PDF. 46 testów Node oraz lokalna kontrola wszystkich 24 publicznych programów przeszły. Bez płatności i wiadomości. Wynik publikacji WWW sprawdzić w Actions dla tego commita oraz na stronie.
+- Nie zastępuje odbioru eksperckiego, fizycznych urządzeń, pięciu rund ani pomiaru czasu. Pozostało 2849 zdjęć. Następny krok po kontroli WWW to wdrożenie sprawdzonej aktualizacji 24 pytań finałowych Verneombud i AMU w trzech językach, z zachowaniem kluczy i dotychczasowych prób.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.

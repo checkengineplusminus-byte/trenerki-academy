@@ -1,10 +1,15 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {lessonAllowed} from '../src/norway/sequentialAccess.mjs';
-const courses=['SJA','lift','verneombud','stillas','fallsikring','HMS','HMS-ledere','internkontroll'];
-for(const course of courses)test(course+' sequential navigation',()=>{
- const ends=course==='SJA'?[3,5,8,11,15,20,25,30]:[3,6,10,14,18,22,26,30];
- const lessons=Array.from({length:30},(_,i)=>({n:i+1,stage:ends.findIndex(n=>i<n)+1}));
+import {readFileSync} from 'node:fs';
+const programmes=JSON.parse(readFileSync(new URL('../content/norway-public-programmes.json',import.meta.url),'utf8'));
+assert.equal(programmes.length,24);
+assert.equal(new Set(programmes.map(p=>p.slug)).size,8);
+for(const {slug,locale,lessons:units} of programmes)test(slug+' '+locale+' sequential navigation',()=>{
+ const lessons=units.map(([stage],i)=>({n:i+1,stage}));
+ const ends=lessons.filter((l,i)=>l.stage!==lessons[i+1]?.stage).map(l=>l.n);
+ assert.equal(lessons.length,30);
+ assert.deepEqual(ends.map(n=>lessons[n-1].stage),[1,2,3,4,5,6,7,8]);
  assert(!lessonAllowed(null,lessons[0]));
  for(let n=1;n<=30;n++){
   let state={kind:'lesson',number:n,stage:lessons[n-1].stage};
