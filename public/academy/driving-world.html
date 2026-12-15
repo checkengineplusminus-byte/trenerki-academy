@@ -2538,17 +2538,20 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   button.textContent="Zoom "+button.dataset.level;
   button.setAttribute("aria-label","Zmień przybliżenie jazdy, poziom "+level+" z "+driveScales.length);button.title="Kamera perspektywiczna 3D zza pojazdu";
  }
+ function detailPixelRatio(w,h,device,compact,pressure,constrained){
+  const budget=compact?(constrained?150000:pressure===2?195000:pressure===1?420000:1400000):(constrained?300000:pressure===2?380000:pressure===1?1200000:5400000);
+  const target=compact?Math.min(2.5,Math.max(1.65,device)):Math.min(2,Math.max(1.45,device));
+  return Math.min(target,Math.sqrt(budget/Math.max(1,w*h)));
+ }
  function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=E.renderPixelRatio(w,h,devicePixelRatio||1,quality);if(pressure){
    const budget=constrained?(mobileDisplay?101000:142000):pressure===2?(mobileDisplay?123000:196000):(mobileDisplay?175000:278000);
    dpr=Math.min(dpr,Math.sqrt(budget/(w*h)));
   }
-  // Supersample fine edges even on 1x monitors. Bound total fill independently
-  // of scene LOD and retain the opt-in low resolution performance mode.
+  // Preserve supersampling when there is headroom, but do not override the
+  // sustained-load fallback. Keep the full-resolution models and textures.
   if(!lockedMotion){
    const compact=w<760||mobileDisplay&&w<1000;
-   const budget=compact?(constrained?620000:pressure?920000:1400000):(constrained?2600000:pressure?3700000:5400000);
-   const target=compact?Math.min(2.5,Math.max(1.65,devicePixelRatio||1)):Math.min(2,Math.max(1.45,devicePixelRatio||1));
-   dpr=Math.min(target,Math.sqrt(budget/(w*h)));
+   dpr=detailPixelRatio(w,h,devicePixelRatio||1,compact,pressure,constrained);
   }
   canvas.dataset.motion=String(pressure);
   const W=Math.max(1,Math.round(w*dpr)),H=Math.max(1,Math.round(h*dpr));if(frameCanvas.width!==W)frameCanvas.width=W;if(frameCanvas.height!==H)frameCanvas.height=H;/* Present completed frames at native backing size; CSS scales the canvas to the viewport. */}
@@ -3558,7 +3561,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const colour=own?(model?.color||colours[training?.type]):n.color||model?.color||colours[training?.type]||"#c6d6df";
     const profile=model||{style:generic,color:colour,id:training?.type==="motorcar"?"training-car":undefined,modern:true};
     const H=(training?.trailer&&training?.type==="motorcar"?1.55:training?.height)||model?.height||n.height||(n.kind==="emergency"?E.rescueInfo(n).height:n.kind==="bus"||n.kind==="tram"?3.1:n.kind==="trailer"?1.65:n.kind==="tow"?2.5:n.kind==="farm"?n.combine?3.5:2.9:1.5);
-    const env={ctx:c,camera:{scaleAt:view.scaleAt,tilt:0,depthCos:1,depthSin:0,eye:view.origin,viewDepth:(x,y)=>view.depth(x,y),near:.35,width:c.canvas.width,height:c.canvas.height},P:view.project,ambient,shade,polygon:()=>{},clipPolygon:polygon,oblique:true,yaw:view.heading,quality:0,weather,sunlight,g,visualT:g.worldT,glow:()=>{},mirror:true,mirrorSide:side,pressure,recoveryFaces:mirrorRecoveryFaces};
+    const env={ctx:c,camera:{scaleAt:view.scaleAt,tilt:0,depthCos:1,depthSin:0,eye:view.origin,viewDepth:(x,y)=>view.depth(x,y),near:.35,width:c.canvas.width,height:c.canvas.height},P:view.project,ambient,shade,polygon:()=>{},clipPolygon:polygon,oblique:true,yaw:view.heading,quality:0,weather,sunlight,g,visualT:g.worldT,glow:()=>{},mirror:true,mirrorSide:side,pressure,surfaceDpr:dpr,recoveryFaces:mirrorRecoveryFaces};
     const drawOne=(q,m,length,width,height,actor)=>{if([q.x,q.y,q.a,length,width,height].every(Number.isFinite))renderVehicleMesh({...env,materials:view.scaleAt(q.x,q.y)>5?vehicleMaterials(q.x,q.y,1-sunlight.level):null},q.x,q.y,q.a,m,length,width,height,colour,false,actor);};
     if(training?.trailer&&!own){
      const geom=E.trailerGeometry(training),parts=E.combinationBodies(p,training,n.trailerState);
@@ -4078,6 +4081,18 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // CI explicitly substitutes this gate in its intercepted local test fixture.
  const worldGpuEnabled=false;
  let worldSolidPainter=null,worldSolidPainterAttempted=false;
+ // Preserve exact nearest-lamp identity and source order for ties.
+ function nearestShadowLamps(lamps,x,y){
+  let first=null,second=null,d1=28,d2=28;
+  for(const lamp of lamps){
+   const dx=lamp.hx-x,dy=lamp.hy-y;
+   if(Math.abs(dx)>=28||Math.abs(dy)>=28)continue;
+   const d=Math.hypot(dx,dy);
+   if(d<d1){second=first;d2=d1;first=lamp;d1=d;}
+   else if(d<d2){second=lamp;d2=d;}
+  }
+  return second?[first,second]:first?[first]:[];
+ }
  function draw(elapsed=1/60){
   const vehiclePose=E.impactPose(mixPose(beforeStep,{x:g.x,y:g.y,a:g.a}),g.damage,g.worldT),pose=life?.pose()||vehiclePose,visualT=beforeStep?beforeStep.worldT+(g.worldT-beforeStep.worldT)*renderBlend:g.worldT;
   const responders=E.accidentVehicles(g);
@@ -4626,7 +4641,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(free||tile.trees.length)tiles.push({x,y,tile});
   }
   for(const [color,items] of ground){ctx.fillStyle=color;if(oblique){ctx.beginPath();for(const [x,y] of items)appendPolygon(camera.groundPolygon([[x,y],[x+25.25,y],[x+25.25,y+25.25],[x,y+25.25]]));ctx.fill();}else for(const [x,y] of items){const p=P(x,y);ctx.fillRect(p[0],p[1],25.25*z,25.25*z);}}
-  if(!lockedMotion&&ctx.createPattern&&Number.isFinite(ctx.canvas?.width)&&!["water","boundary","beach"].includes(base)){
+  if(!lockedMotion&&!(mobileDisplay&&constrained)&&ctx.createPattern&&Number.isFinite(ctx.canvas?.width)&&!["water","boundary","beach"].includes(base)){
    const lawn=streetMaterials.lawn||(streetMaterials.lawn=lawnGrain(ctx));
    if(lawn){ctx.save();groundGrain(ctx,camera,yaw,w,h,dpr,lawn,28);ctx.restore();}
   }
@@ -5844,8 +5859,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     }
    }
    if(night<.02)continue;
-   const lamps=furniture.lamps.filter(l=>Math.hypot(l.hx-caster.x,l.hy-caster.y)<28)
-    .sort((a,b)=>Math.hypot(a.hx-caster.x,a.hy-caster.y)-Math.hypot(b.hx-caster.x,b.hy-caster.y)).slice(0,2);
+   const lamps=nearestShadowLamps(furniture.lamps,caster.x,caster.y);
    for(const lamp of lamps){
     const shadow=E.lampShadow(caster,{...lamp,power:night});if(!shadow)continue;
     const center=shadow.points.reduce((a,p)=>[a[0]+p[0]/shadow.points.length,a[1]+p[1]/shadow.points.length],[0,0]);
