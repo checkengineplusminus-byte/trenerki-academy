@@ -3888,7 +3888,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // A single small, reduced image of the distant pass. Nearby people, signs,
  // road markings, mirrors and the player are painted at full backing resolution.
  function softenDistance(ctx,frame,camera,dpr,light){
-  if(!Number.isFinite(ctx.canvas?.width)||!(light>.15))return;
+  // In direct rendering mode the detached frame is not being painted.
+  // Sampling it would blend stale road/building pixels into the live view.
+  // The atmospheric haze pass below still runs at native backing resolution.
+  if(ctx.canvas!==frame||!Number.isFinite(ctx.canvas?.width)||!(light>.15))return;
   const y=Math.floor(camera.horizon*dpr*.44),height=Math.min(frame.height-y,Math.ceil(frame.height*.26));
   if(y<0||height<4)return;
   const W=Math.max(1,Math.round(frame.width*.59)),H=Math.max(1,Math.round(height*.59));
