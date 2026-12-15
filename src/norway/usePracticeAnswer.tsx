@@ -4,6 +4,45 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // Formative work stays on this device and never writes assessed course records.
 const Scope=createContext<string|null>(null);
 const pending=new Map<string,Promise<void>>();
+// Only editorial corrections with unchanged meaning and scoring may reuse a
+// local answer. These are SHA-256 pairs for SJA lesson 13 photos 6 and 14.
+// No course text, answer keys or learner data in the bundle.
+const compatibleChoices = new Map<string,string>([
+ ['7b916c2cf19ba7a231732ac008906312d29a2050fe0d1936df5ee7be494bfd99','e39461b2141fe62e878e4226785134c959c0716878a141c87f44a5e49d14919e'],
+ ['4570bf23dfc5b7b454d8fea34859fef99f479018864a1992f2af704963f1875c','1181392417ad0807d3d4f4a9669b108ab6e322eca35b74d8a401eac842081c66'],
+ ['f9bf867872a9601bbed8c62aa31c3eb8f7ea37193bb1febb204bc612d6558948','5566140d434e747beb5745a950c8bcc9862fe070ec0bb563106753009c45bcc8'],
+ ['b04caa24e3bcdb73deec2ecd4886767ce2e03226bc766c635354b77ec3f85f2c','5566140d434e747beb5745a950c8bcc9862fe070ec0bb563106753009c45bcc8'],
+ ['251bb92462ab806c239f033ee576095fe4e934e088b1ba48b8586f47b6e5166e','56f047fc3ab3bef09a0b23b6b7dd13dd747d4e7d31e53a81d7083bcd316275d9'],
+ ['93e888079800f169f05c69e17d619207e586d7eaf2c1e0a593aa009ef8a677bd','56f047fc3ab3bef09a0b23b6b7dd13dd747d4e7d31e53a81d7083bcd316275d9']
+]);
+async function fingerprint(text:string){
+ const bytes=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+ return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+}
+async function compatiblePhoto(scope:string,id:string,revision:string,saved:any){
+ if(!scope.includes(',"no-sja-risikovurdering",'))return;
+ if(id.startsWith('written:')&&scope.endsWith('|"photo:1"')&&typeof saved?.revision==='string'){
+  const old=JSON.parse(saved.revision),current=JSON.parse(revision);
+  if(old.q===current.q&&old.answer===current.answer&&typeof old.answer==='string'&&old.why===old.answer)
+   return saved.value;
+ }
+ if(!id.startsWith('activity:')||!/(?:^|\|)"lesson:13"\|"photo:(6|14)"$/.test(scope)||!globalThis.crypto?.subtle)return;
+ const target=await fingerprint(revision);
+ if(!Array.from(compatibleChoices.values()).includes(target))return;
+ if(saved)return typeof saved.revision==='string'&&compatibleChoices.get(await fingerprint(saved.revision))===target?saved.value:undefined;
+ // The old prompt was also part of the key. Only read this exact account,
+ // language, lesson and photo. Never move or delete an earlier entry.
+ const prefix='ta:norway-practice:v1:'+scope+'|"activity:';
+ for(const key of await AsyncStorage.getAllKeys()){
+  if(!key.startsWith(prefix))continue;
+  await pending.get(key);
+  const raw=await AsyncStorage.getItem(key);
+  if(!raw)continue;
+  const prior=JSON.parse(raw);
+  if(typeof prior?.revision==='string'&&compatibleChoices.get(await fingerprint(prior.revision))===target)return prior.value;
+ }
+}
+
 export function PracticeAccount({user,course,locale,children}:{user?:string|null;course:string;locale:string;children:React.ReactNode}){
  const scope=user&&course?JSON.stringify([user,course,locale]):null;
  return <Scope.Provider value={scope}>{children}</Scope.Provider>;
@@ -30,7 +69,8 @@ export function usePracticeAnswer<T>(id:string,revision:string,initial:T,validat
     await pending.get(key);
     const raw=await AsyncStorage.getItem(key);
     const saved=raw?JSON.parse(raw):null;
-    if(saved?.revision===revision&&validator.current(saved.value))value=saved.value;
+    const candidate=saved?.revision===revision?saved.value:await compatiblePhoto(scope!,id,revision,saved);
+    if(validator.current(candidate))value=candidate;
    }catch{/* Restricted or full storage must not prevent practising. */}
    if(active&&current.current.identity===identity&&changed.current===before){
     const restored={identity,value,ready:true};current.current=restored;setEntry(restored);
