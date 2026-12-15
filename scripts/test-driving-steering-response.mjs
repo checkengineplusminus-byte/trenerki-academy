@@ -39,7 +39,10 @@ for(const cat of ['B','A','A1','A2','AM']){
   for(let i=0;i<10;i++){
    const steer=tick(-sign,!i);
    assert.ok(steer<last&&last-steer<.24,'bounded reversal');
-   if(steer===0)centered=true;
+   if(last>=0&&steer<=0){
+    assert.ok(last/8+Math.abs(steer)/9.4<=dt+1e-9,'unwind time plus opposite motion fits in one tick');
+    centered=true;
+   }
    if(steer<0)assert.ok(centered,'cross neutral before taking opposite lock');
    last=steer;
   }

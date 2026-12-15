@@ -5764,7 +5764,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const selected=E.vehicle(g.index),profile=E.classicProfile(player?selected.model:actor?.model);
    if(player&&g.accident?.playerFall){
     const fall=E.fallenPlayerBike(g);
-    if(fall){trainingVehicle(fall.p.x,fall.p.y,fall.p.a,selected,{...fall.n,damage:g.damage});return;}
+    if(fall){trainingVehicle(fall.p.x,fall.p.y,fall.p.a,selected,{...fall.n,color:profile?.color,damage:g.damage});return;}
    }
    // A named tow-car model must not short circuit drawing the combination.
    if(player&&selected.trailer){trainingVehicle(x,y,a,selected);return;}

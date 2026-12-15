@@ -4306,16 +4306,23 @@ function worldEngine(options={}){
   const compact=!v.trailer&&(v.type==="motorcar"||v.type==="quad"||bike),boost=compact?slow:slow*.40;
   if(speed<=.04){g.steering=0;g.touchTurn=0;return;}
   if(k.touchSteerStart||turn!==g.touchTurn)g.touchTurn=k.touchSteerStart?turn:0;
-  if(!turn||turn*prev<0){
-   // Unwind through neutral first, with a finite return time near centre.
-   const rate=turn?8:Math.max(1.6,Math.min(7,Math.abs(prev)*12));
+  if(!turn){
+   const rate=Math.max(1.6,Math.min(7,Math.abs(prev)*12));
    g.steering=prev-clamp(prev,-rate*dt,rate*dt);
   }else{
    // A 125 ms touch remains perceptible at road speed. At parking speed
    // there is no longer an initial 38% lock followed by a rapid ramp.
    const touchGain=g.touchTurn?7.2*clamp((speed-6)/7,0,1)*clamp((23-speed)/7,0,1):0;
    const gain=3+boost*(bike?1.15:1.65)+touchGain;
-   g.steering=prev+(turn-prev)*(-Math.expm1(-dt*gain));
+   // At 20 Hz the rack can reach centre partway through a tick. Apply
+   // only the unused time to the new lock, with the same slew limit.
+   const reverseLock=prev*turn<0,remain=reverseLock?dt-Math.abs(prev)/8:dt;
+   if(remain<=0)g.steering=prev+turn*8*dt;
+   else{
+    const from=reverseLock?0:prev;
+    const change=(turn-from)*(-Math.expm1(-remain*gain));
+    g.steering=from+clamp(change,-9.4*remain,9.4*remain);
+   }
    if(Math.abs(g.steering-turn)<.002)g.steering=turn;
   }
   // Keep the vehicle-specific turning circle, with less lateral acceleration
