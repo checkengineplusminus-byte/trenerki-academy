@@ -22,6 +22,9 @@ begin
    r:=public.ta_no_study('read','no-lift-teori',lang);
    if(r->>'position')::int<>pos then raise exception 'Wrong position %, %',lang,pos;end if;
    if r->>'kind'='lesson'then
+    if exists(select from jsonb_array_elements(public.ta_no_lesson_photos('no-lift-teori',expected_lesson+1,lang,null)) z where z->>'motion' is not null or z ? '_editorial' or nullif(z#>>'{check,why}','') is null)
+      or jsonb_array_length(public.ta_no_lesson_photos('no-lift-teori',expected_lesson+1,lang,null)) not between 1 and 20
+      then raise exception 'Gallery inaccessible or incomplete'; end if;
     expected_lesson:=expected_lesson+1;
     if(r->>'number')::int<>expected_lesson then raise exception 'Lesson order';end if;
     if pos=1 then
