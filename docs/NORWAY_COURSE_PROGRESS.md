@@ -80,7 +80,17 @@ Po zmianie test SQL `database/tests/20261212-norway-lift-study-path.sql` (77afbf
 
 Galerie: Lift 524 (26/30 pełnych zestawów), SJA 600 (30/30), Verneombud 49 (1/30), rusztowania 30, fallsikring 30, podstawy HMS 31, HMS kierownicy 30, internkontroll 30. Łącznie 1324/4800 zdjęć, 57/240 pełnych lekcji.
 
-Następne zadanie: **Lift, lekcja 27 „Zmiana modelu po szkoleniu”** — odczytać bieżące trzy materiały, zachować zdjęcie 1, przygotować i obejrzeć 19 nowych fotografii ChatGPT image_gen oraz zadania i omówienia PL/NB/EN dostosowane do granic szkolenia na konkretnym sprzęcie; wersjonowany staging, próba ROLLBACK, zapis atomowy, ponowienie, czytnik, test ścieżki i kontrola wszystkich 8 ofert przed/po. Kontynuować lekcje 28–30, następnie kolejne możliwe prace.
+## 15 grudnia 2026 · Podesty ruchome · galeria lekcji 27
+
+Wdrożono lekcję „Zmiana modelu po szkoleniu”. Zachowano niezmienione zdjęcie nr 1; dodano 19 nowych, różnych fotografii ChatGPT image_gen, 57 wersji językowych zadań z omówieniami (8 wyboru, 11 pisemnych), PL/NB/EN. Obejrzano rzeczywiste obrazy, bez widocznych twarzy. Ćwiczenia rozróżniają wygląd od potwierdzonej funkcjonalności, nieczytelne dane od zgodności, zakres kompetencji, plan od dokumentacji przeprowadzonego szkolenia i decyzję pracodawcy. Nie uczą prób na nieznanym sprzęcie ani samowolnych napraw. Zweryfikowano komentarz [Arbeidstilsynet do § 10-4](https://www.arbeidstilsynet.no/regelverk/forskrifter/forskrift-om-utforelse-av-arbeid/): odmienne sterowanie lub stabilizacja podestu zwykle wymagają nowego przygotowania, a decyzja o braku dodatkowego szkolenia wymaga oceny i pisemnego uzasadnienia. Źródła, prompty, SHA-256 i wersje zachowano prywatnie w `lift27-gallery-20261215-v1-2`–`-20`; lokalna partia `lift27-private-20261215`.
+
+Kontrola wersji trzech materiałów i zdjęcia nr 1, prywatny stan początkowy `before-lift27-gallery-20261215-v1`. Staging 19, próba ROLLBACK 19, zapis atomowy 19, powtórzenie 0. Chronione API 60/60 odczytów etykiet i rzeczywistych bajtów, bez animacji i metadanych. 543 odrębne pliki WebP i 543 odrębne źródła w kursie. Test `database/tests/20261212-norway-lift-study-path.sql` (77afbfd0) po zmianie: w każdym języku 30 lekcji, 8 sprawdzianów, 8 nieudanych prób działów, finał 0/16 i poprawa 16/16, potwierdzony zapis wyniku pilotażowego, transakcja wycofana. Brak nowych dowodów fizycznych urządzeń, rzeczywistego czasu nauki, niezależnego odbioru specjalisty, praktyki i pełnych pięciu rund.
+
+**Sprzedaż:** 8/8 aktywnych ofert, identyczne ceny i tryby przed/po, 24/24 odnośniki oraz formularze zakupu na żywo w PL/NB/EN, właściwe kwoty NOK i imienny dostęp 12 miesięcy. Nie zmieniano zamówień, płatności, postępów, ocen, odpowiedzi ani konfiguracji handlowej. Zachowano draft i programme.published=false. Brak realnych płatności, nowych kosztów i zmian kodu WWW.
+
+Galerie: SJA 600 (30/30), lift 543 (27/30), Verneombud 49 (1/30), rusztowania 30, fallsikring 30, podstawy HMS 31, HMS kierownicy 30, internkontroll 30. Łącznie 1343/4800 zdjęć, 58/240 pełnych zestawów.
+
+Następne zadanie: **Lift, lekcja 28 „Przekazanie maszyny drugiej zmianie”**. Odczytać aktualną bazę i wersje trzech materiałów; zachować istniejące zdjęcie, uzupełnić do 20 różnymi fotografiami ChatGPT image_gen i zadaniami z omówieniami PL/NB/EN. Zweryfikować obrazy, źródła, wersje, staging, próbę ROLLBACK, zapis atomowy, ponowienie, czytnik i ścieżkę oraz wszystkie 8 ofert przed/po. Kontynuować lekcje 29–30.
 
 ## Archiwum wcześniejszych ustaleń i testów
 
