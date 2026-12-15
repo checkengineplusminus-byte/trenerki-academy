@@ -1,7 +1,7 @@
 -- Test a previously inspected private batch. Keep this file rollback-only.
 -- The release operator may commit the identical transaction after checking the test digest.
 begin;
--- Use 20 through 25. Each lesson pins its own reviewed private revision.
+-- Use 20 through 26. Each lesson pins its own reviewed private revision.
 set local test.sja_lesson = '20';
 set local search_path = pg_catalog, ta_norway_private, pg_temp;
 do $test$
@@ -15,6 +15,7 @@ declare
   when 23 then 'sja23-photos-2-20-20261215-v1'
   when 24 then 'sja24-photos-2-20-20261215-v1'
   when 25 then 'sja25-photos-2-20-20261215-v1'
+  when 26 then 'sja26-photos-2-20-20261215-v1'
  end;
  first_check jsonb; manifest jsonb; data jsonb; input_ref text; n int; delta int; added int := 0;
  lc text; b jsonb; ls jsonb; x jsonb; p record;
@@ -29,8 +30,8 @@ begin
  select material into strict manifest from lesson_editorial_versions
  where course_slug=c and lesson_no=l and locale='pl' and revision='before-'||rev
  and material_md5=md5(material::text) for share;
- -- One existing photo had a caption only. Pin both versions and permit only
- -- the addition of a written exercise in each locale. Replays do no updates.
+ -- Lesson 25 lacked a task. Later corrections affect only repeated feedback.
+ -- Compare both versions and leave all responses and original images untouched.
  if l=25 then
   select material into strict first_check from lesson_editorial_versions
    where course_slug=c and lesson_no=l and locale='pl'
@@ -42,6 +43,26 @@ begin
     or first_check->>'webp' is distinct from manifest->>'primary_webp' then
    raise exception 'Unexpected change to first photo';
   end if;
+ elsif l>=26 then
+  select material into strict first_check from lesson_editorial_versions
+   where course_slug=c and lesson_no=l and locale='pl'
+   and revision='sja'||l||'-primary-feedback-20261215-v1'
+   and material_md5=manifest->>'feedback' and md5(material::text)=material_md5 for share;
+  if md5((first_check->'before')::text) is distinct from manifest->>'primary_labels'
+    or first_check->>'source' is distinct from manifest->>'primary'
+    or first_check->>'webp' is distinct from manifest->>'primary_webp'
+    or (first_check->'after' #- '{pl,check,why}' #- '{nb,check,why}' #- '{en,check,why}')
+     is distinct from (first_check->'before' #- '{pl,check,why}' #- '{nb,check,why}' #- '{en,check,why}') then
+   raise exception 'Unexpected change outside feedback';
+  end if;
+  foreach lc in array array['pl','nb','en'] loop
+   x:=first_check->'after'->lc->'check';
+   if nullif(btrim(x->>'why'),'') is null or x->>'why'=x->>'answer' then
+    raise exception 'Missing feedback %',lc;
+   end if;
+  end loop;
+ end if;
+ if first_check is not null then
   update lesson_photos set labels=first_check->'after'
    where course_slug=c and lesson_no=l and photo_no=1 and labels=first_check->'before';
  end if;
@@ -99,6 +120,17 @@ begin
    then raise exception 'Library mismatch %',lc; end if;
   for p in select * from lesson_photos where course_slug=c and lesson_no=l loop
    x:=ls->(p.photo_no-1);
+   -- Counts alone miss photos without an interactive exercise. Check the actual reader payload.
+   if l>=25 and (
+     nullif(btrim(x#>>'{check,q}'),'') is null
+     or nullif(btrim(x#>>'{check,why}'),'') is null
+     or lower(btrim(x#>>'{check,why}')) in (
+        lower(btrim(x#>>'{check,answer}')),lower(btrim(x#>>'{check,yes}')))
+     or case when (x->'check') ? 'answer' then nullif(btrim(x#>>'{check,answer}'),'') is null
+        else nullif(btrim(x#>>'{check,yes}'),'') is null
+          or nullif(btrim(x#>>'{check,no}'),'') is null
+          or lower(btrim(x#>>'{check,yes}'))=lower(btrim(x#>>'{check,no}')) end
+   ) then raise exception 'Missing task or feedback for % %',lc,p.photo_no; end if;
    if (x-'n'-'width'-'height'-'motion') is distinct from (p.labels->lc) or x->>'motion' is not null
     or x ? '_editorial' or (x->>'n')::int is distinct from p.photo_no
     or decode(public.ta_no_lesson_photos(c,l,lc,p.photo_no)#>>'{}','base64') is distinct from p.image_webp
