@@ -16,6 +16,9 @@ assert(Number.isInteger(lesson)&&lesson>=1&&lesson<=30);
 const selected=(process.env.NORWAY_PHOTO_SELECTED||'1,3,7,11').split(',').map(Number);
 assert(selected.length&&selected.every(n=>Number.isInteger(n)&&n>=1&&n<=20));
 const last=selected.at(-1);
+// For a second rewrite, exercise the complete local history with three
+// actual versions of each selected prompt. Never seed real user storage.
+const threeVersions=process.env.SJA_PHOTO_THREE_VERSIONS==='1';
 assert(last>1&&last<20,'Finish with a middle photo for the arrow checks');
 const origin=new URL(process.argv[2]||'http://127.0.0.1:8796').origin;
 assert.match(origin,/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/);
@@ -60,6 +63,7 @@ try{for(const width of widths)for(const lang of langs){
  const openOld={pl:'Twoje odpowiedzi na wcześniejsze wersje pytania',nb:'Svarene dine på tidligere versjoner av spørsmålet',en:'Your answers to earlier versions of this question'}[lang];
  const show=p=>media.getByRole('img',{name:p.labels[lang].alt,exact:true}).waitFor({timeout:8000});
  const old=photos;
+ const earliest=threeVersions?read('earliest.json'):null;
  const choose=async(check,key)=>{
   const card=media.getByTestId('learning-activity-'+check.q);
   await card.getByRole('radio',{name:check[key],exact:true}).click();
@@ -67,6 +71,31 @@ try{for(const width of widths)for(const lang of langs){
   await card.getByText(check.why,{exact:true}).waitFor();
  };
  const key=width<600?'no':'yes';
+ const earlierKey=key==='yes'?'no':'yes';
+ if(earliest){
+  photos=earliest;
+  await page.reload();
+  for(const n of selected){
+   const first=photos[n-1];
+   assert.equal(first.n,n);
+   assert.notEqual(first.labels[lang].check.q,old[n-1].labels[lang].check.q);
+   await pick(first);
+   await choose(first.labels[lang].check,earlierKey);
+  }
+  photos=old;
+  await page.reload();
+  await show(old[last-1]);
+ }
+ async function checkHistory(n){
+  const previous=old[n-1].labels[lang].check;
+  const entry=check=>media.getByText(check.q,{exact:true}).locator('..');
+  await entry(previous).getByText(previous[key],{exact:true}).waitFor();
+  if(earliest){
+   const first=earliest[n-1].labels[lang].check;
+   assert.notEqual(first.q,photos[n-1].labels[lang].check.q);
+   await entry(first).getByText(first[earlierKey],{exact:true}).waitFor();
+  }
+ }
  for(const n of selected){
   await pick(old[n-1]);
   await choose(old[n-1].labels[lang].check,key);
@@ -80,8 +109,7 @@ try{for(const width of widths)for(const lang of langs){
   assert.notEqual(prev.q,now.q);
   await pick(p);
   await history.click();
-  await media.getByText(prev.q,{exact:true}).waitFor();
-  await media.getByText(prev.q,{exact:true}).locator('..').getByText(prev[key],{exact:true}).waitFor();
+  await checkHistory(n);
   assert.equal(await media.getByRole('radio',{checked:true}).count(),0);
   await history.click();
   await choose(now,'yes');
@@ -90,11 +118,11 @@ try{for(const width of widths)for(const lang of langs){
  await page.reload();
  await show(photos[last-1]);
  for(const n of selected){
-  const p=photos[n-1],prev=old[n-1].labels[lang].check;
+  const p=photos[n-1];
   await pick(p);
   await media.getByText(p.labels[lang].check.why,{exact:true}).waitFor();
   await history.click();
-  await media.getByText(prev.q,{exact:true}).locator('..').getByText(prev[key],{exact:true}).waitFor();
+  await checkHistory(n);
   verified++;
  }
  await page.goto(base+'&foto=1');
@@ -120,4 +148,4 @@ try{for(const width of widths)for(const lang of langs){
  await context.close();
 }}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 assert.equal(verified,selected.length*widths.length*langs.length);
-console.log(JSON.stringify({verified,widths,langs,chromium:browser.version()}));
+console.log(JSON.stringify({verified,widths,langs,versions:threeVersions?3:2,chromium:browser.version()}));
