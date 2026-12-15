@@ -172,6 +172,16 @@ Nowy test `database/tests/20261215-norway-verneombud-study-path.sql` (24b56e7e) 
 
 **Sprzedaż:** 8/8 released przed i po, kwoty NOK identyczne z katalogiem; ponownie 24/24 na żywo formularze z właściwą ceną i 12 miesiącami, zgody niezaznaczone, przycisk płatności nieaktywny przed zgodą. Bez płatności ani ingerencji w klientów. Następne zadanie pozostaje **Verneombud lekcja 3 „Czas i warunki wykonywania funkcji”**: uzupełnić 19 obrazów z ćwiczeniami PL/NB/EN do istniejącego nr 1, zweryfikować i wydać atomowo, nie powtarzać całej ścieżki bez zmian w jej mechanice.
 
+## 15 grudnia 2026 · Verneombud i AMU · galeria lekcji 3
+
+Wydano prywatnie lekcję 3 „Czas i warunki wykonywania funkcji”. Zachowano pierwszą fotografię (pobrano i obejrzano, sprawdzony SHA-256 10bb5cc0dafe0f8833c6a406dd803b191ac00b2b12788cd3ed0de93e3bbfdee1). Dodano 19 odrębnych fotografii ChatGPT image_gen, 57 zadań i uzasadnień PL/NB/EN (10 pisemnych, 9 wyboru); obejrzano wszystkie rzeczywiste WebP, bez widocznych twarzy. Ćwiczenia dotyczą m.in. wyliczania potrzebnego czasu, dostępu obu zmian, reakcji pilnej, ochrony dochodu, szkolenia na koszt pracodawcy i weryfikacji skuteczności warunków. Aktualne źródła: [arbeidsmiljøloven §§ 6-3, 6-5](https://www.arbeidstilsynet.no/regelverk/lover/arbeidsmiljoloven--aml/), [Verneombud](https://www.arbeidstilsynet.no/hms/roller-i-hms-arbeidet/verneombud/), [forskrift om organisering, ledelse og medvirkning](https://www.arbeidstilsynet.no/regelverk/forskrifter/forskrift-om-organisering-ledelse-og-medvirkning/). Prywatne wersje `verne3-gallery-20261215-v1-2`–`-20`, kopia `before-verne3-gallery-20261215-v1`; źródła PNG, prompty, hasze plików źródłowych i wydanych oraz kontrola obrazu zapisane. Bez animacji.
+
+Staging 19/19, test porównania wersji programu/lekcji i zdjęcia nr 1, ROLLBACK 19, COMMIT 19 i ponowienie 0. API chronione 60/60 dokładnych etykiet i bajtów; 106 różnych plików i 106 różnych źródeł, 4/30 pełnych galerii (1, 2, 3, 23). Nie powtarzano zakończonego przed chwilą testu całej ścieżki 30/8/finału (mechanika niezmieniona); nie jest to odbiór specjalisty, test fizycznych urządzeń ani pomiar nauki.
+
+**Sprzedaż:** 8/8 released przed i po, identyczna konfiguracja i zgodność NOK z katalogiem; 24/24 odnośniki i formularze na żywo PL/NB/EN po aktualizacji, ceny, 12 miesięcy dostępu oraz brak zgód i nieaktywny przycisk przed zgodą. Bez wpływu na zakupy, cenę, dane uczestników, zamówienia, wyniki, status draft i programme.published=false. Bez płatności, zmian WWW i dodatkowych kosztów.
+
+Łącznie 1457/4800 zdjęć i 64/240 pełnych galerii. **Następne zadanie: Verneombud i AMU — lekcja 4 „Szkolenie, kompetencje i dokumentacja” (1/20)**. Zachować oryginał nr 1, uzupełnić do 20 ilustracji i zadań PL/NB/EN, zweryfikować źródła §§ 3-18–3-21, zapisać atomowo po kontroli wersji i testach API/sprzedaży; kontynuować lekcję 5.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.
