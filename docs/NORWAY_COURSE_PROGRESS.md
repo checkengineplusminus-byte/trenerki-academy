@@ -200,6 +200,16 @@ Test staging 19/19; ROLLBACK 19, COMMIT 19, idempotentne powtórzenie 0; chronio
 
 **Następne zadanie:** Verneombud i AMU — lekcja 7 „Kontrola wewnętrzna jako żywy system” (1/20). Zachować istniejące zdjęcie nr 1 z poprawionym wcześniej zadaniem, przygotować zdjęcia 2–20 i zadania PL/NB/EN, przetestować wersję i idempotencję, chronione API oraz działanie sprzedaży; następnie lekcja 8.
 
+## 15 grudnia 2026 · Verneombud i AMU · lekcja 7, komplet galerii internkontroll
+
+Wdrożono prywatną wersję `verne7-gallery-20261215-v1`: zachowano istniejące zdjęcie 1 i jego poprawione zadanie; dodano 19 odrębnych fotografii ChatGPT image_gen oraz 57 zadań z omówieniem PL/NB/EN (działający system, zgłoszenie i trwałe usunięcie odchyleń, udokumentowanie kontroli, uczestnictwo, odpowiedzialność oraz przegląd). Obejrzano rzeczywiste pliki, bez widocznych twarzy; zapisano prywatnie pochodzenie, dopasowanie do scen i kolejności generacji, prompty, SHA-256 plików oraz kopię `before-verne7-gallery-20261215-v1`. Źródła: [Internkontroll](https://www.arbeidstilsynet.no/hms/internkontroll/), internkontrollforskriften §§ 4–5 i arbeidsmiljøloven § 3-1. Ilustracje nie są dowodem zgodności faktycznych stanowisk.
+
+Staging 19/19; ROLLBACK 19, COMMIT 19, powtórzenie 0; 60/60 odczytów API etykiet, uzasadnień i dokładnych bajtów, bez animacji. Verneombud: 182/600 różnych zdjęć, 8/30 pełnych galerii (1–7,23). Łącznie 1533/4800 zdjęć, 68/240 pełnych galerii. Nie wykonano nowych testów fizycznych urządzeń, pomiaru uczenia się, pięciu pełnych rund ani niezależnego odbioru specjalisty; nie zmieniano mechaniki pełnej ścieżki 30/8/finału.
+
+**Stan handlowy:** 8/8 released przed i po; konfiguracja i ceny NOK identyczne i zgodne z katalogiem. 24/24 formularze PL/NB/EN na żywo przed i po: linki, ceny, 12 miesięcy, niezaznaczone zgody i nieaktywny przycisk płatności. Bez transakcji, zamówień, zmian cen, postępów, ocen, uprawnień klientów i odpowiedzi. Nie zmieniano WWW, draft/published=false ani kosztów.
+
+**Następne zadanie:** Verneombud i AMU — lekcja 8 „Cele HMS i jasna odpowiedzialność” (1/20). Zachować pierwszą fotografię i zadanie, opracować 19 fotografii i powiązanych ćwiczeń PL/NB/EN, zweryfikować źródła § 5 internkontrollforskriften, testować i wdrożyć atomowo; potem lekcja 9.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.
