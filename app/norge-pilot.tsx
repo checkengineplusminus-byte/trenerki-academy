@@ -102,7 +102,8 @@ export default function Pilot(){
   }
   void load();return()=>{alive=false};
  },[user,course,locale,refresh]);
- const currentLessonLink=libraryLesson>0&&params.biblioteka!=='1'&&['lesson','capstone'].includes(state?.kind)&&state.number===libraryLesson;
+ const activeLesson:number|undefined=['lesson','capstone'].includes(state?.kind)?state.number:undefined;
+ const currentLessonLink=libraryLesson>0&&params.biblioteka!=='1'&&activeLesson===libraryLesson;
  useEffect(()=>{if(currentLessonLink)router.setParams({lekcja:undefined})},[currentLessonLink,router]);
  useEffect(()=>{
   if(!user||!course||state?.status!=='pending')return;
@@ -170,6 +171,17 @@ export default function Pilot(){
   if(Platform.OS==='web')window.location.assign(path);else void Linking.openURL('https://trenerki.com'+path);
  }
  function exitLibrary(){router.setParams({lekcja:undefined,biblioteka:undefined,spis:undefined,trening:undefined});setRefresh(x=>x+1);moveTop()}
+ function openPractice(n:number){
+  if(busy||lock.current)return;
+  change(()=>{router.setParams({lekcja:String(n),biblioteka:'1',spis:undefined,trening:undefined});moveTop()});
+ }
+ function chooseLesson(n:number){
+  if(loading||busy||lock.current)return;
+  if(n!==activeLesson){openPractice(n);return}
+  // Only a deliberate selection in the course outline opens assessed work.
+  // Moving through the reading library or taking a practice test stays ungraded.
+  if(libraryLesson)change(exitLibrary);else moveTop();
+ }
  const goBack=()=>change(()=>{
   if(!course)publicPage('/academy/norge.html?lang='+locale);
   else if(!user)publicPage('/academy/norge/'+course+'/'+locale+'.html');
@@ -191,9 +203,9 @@ export default function Pilot(){
    })[locale] : error}/> : null;
  return <PracticeAccount user={user} course={course} locale={locale}><View style={{flex:1,minHeight:0,flexDirection:'row',backgroundColor:'#f7f9fc'}}>
   {coursePlanVisible&&book&&<CourseOutline book={book} locale={locale}
-   lesson={libraryLesson||(['lesson','capstone'].includes(state?.kind)?state.number:undefined)}
+   lesson={libraryLesson||activeLesson}
    stage={libraryLesson?book.lessons.find(item=>item.n===libraryLesson)?.stage:state?.stage}
-   onLesson={n=>change(()=>{router.setParams({lekcja:String(n),biblioteka:'1',spis:undefined,trening:undefined});moveTop()})}/>}
+   onLesson={chooseLesson}/>}
   <ScrollView ref={scroller} testID="norway-course-scroll" style={{flex:1,minHeight:0,minWidth:0}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:wide?24:14,paddingVertical:wide?24:12,paddingBottom:90,alignItems:'center',backgroundColor:'#f7f9fc',flexGrow:1}}><View style={{width:'100%',maxWidth:1540,gap:14,paddingVertical:12}}>
   <View style={{flexDirection:'row',gap:12,flexWrap:'wrap',alignItems:'center',justifyContent:'space-between'}}>
    <Action label={'‹ '+backLabel} disabled={busy} fn={goBack}/>
@@ -217,10 +229,11 @@ export default function Pilot(){
     <Action label={accessText.programme} fn={()=>publicPage('/academy/norge/'+course+'/'+locale+'.html')}/>
     <Action label={accessText.price} fn={()=>router.push({pathname:'/norge-kjop',params:{kurs:course,lang:locale}})}/>
    </View>
-  </View>:libraryLesson&&!currentLessonLink?<StudyLibrary key={[user,course,locale].join('/')} course={course} lang={locale} start={libraryLesson} test={params.trening==='stage'||params.trening==='course'?params.trening:null} onTest={mode=>router.setParams({trening:mode??undefined,biblioteka:'1',spis:undefined})} onRead={reading.remember} activeLesson={['lesson','capstone'].includes(state?.kind)?state.number:undefined} openContents={params.spis==='1'} onLesson={n=>router.setParams({lekcja:String(n),biblioteka:'1',spis:undefined,trening:undefined})} assessedStage={state?.kind==='checkpoint'&&!state.caseForm&&['open','revise'].includes(state.status)?state.stage:undefined} assessment={state?.kind==='exam'?(state.status==='passed'?'result':state.status==='pending'?'status':'exam'):'status'} onMove={moveTop} onExit={exitLibrary} book={book} failed={libraryFailed} onRetry={()=>setRefresh(x=>x+1)} coursePlanVisible={coursePlanVisible}/>:state&&<View style={{gap:14}}>
+  </View>:libraryLesson&&!currentLessonLink?<StudyLibrary key={[user,course,locale].join('/')} course={course} lang={locale} start={libraryLesson} test={params.trening==='stage'||params.trening==='course'?params.trening:null} onTest={mode=>router.setParams({trening:mode??undefined,biblioteka:'1',spis:undefined})} onRead={reading.remember} activeLesson={activeLesson} onChooseLesson={chooseLesson} openContents={params.spis==='1'} onLesson={n=>router.setParams({lekcja:String(n),biblioteka:'1',spis:undefined,trening:undefined})} assessedStage={state?.kind==='checkpoint'&&!state.caseForm&&['open','revise'].includes(state.status)?state.stage:undefined} assessment={state?.kind==='exam'?(state.status==='passed'?'result':state.status==='pending'?'status':'exam'):'status'} onMove={moveTop} onExit={exitLibrary} book={book} failed={libraryFailed} onRetry={()=>setRefresh(x=>x+1)} coursePlanVisible={coursePlanVisible}/>:state&&<View style={{gap:14}}>
    <Text style={{fontSize:wide?22:18,fontWeight:'700',color:'#294f45'}}>{courseTitle}</Text>
    <Text style={{fontWeight:'700'}}>{state.stage?t.stage+' '+state.stage+' / 8 · ':''}{({lesson:t.lesson,checkpoint:state.caseForm?({pl:'Studium przypadku do oceny',nb:'Caseoppgave til vurdering',en:'Assessed case study'})[locale]:t.checkpoint,capstone:t.capstone,exam:t.exam} as Record<string,string>)[state.kind]} {state.number??''}{['lesson','capstone'].includes(state.kind)?' / 30':''}</Text>
    {!coursePlanVisible&&<Action label={({pl:'Spis 30 lekcji',nb:'Oversikt over 30 leksjoner',en:'Contents of all 30 lessons'})[locale]} fn={()=>change(()=>{router.setParams({biblioteka:'1',spis:'1',trening:undefined,lekcja:String(['lesson','capstone'].includes(state.kind)?state.number:1)});moveTop()})}/>}
+   {activeLesson!==undefined&&<Action label={({pl:'Powtórka i ćwiczenia z tej lekcji',nb:'Repetisjon og øvelser for denne leksjonen',en:'Review and practise this lesson'})[locale]} disabled={busy} fn={()=>openPractice(activeLesson)}/>}
    {!!workplaceCourse(course)&&<FallPractice course={course} key={[user,locale,course].join('/')} locale={locale} initiallyOpen={params.praktyka==='1'}/>}
    {inLesson&&<Text accessibilityRole="header" style={{fontSize:wide?38:28,lineHeight:wide?46:35,fontWeight:'800',color:'#15372f'}}>{m.title}</Text>}
    {inLesson?<LessonWorkspace key={[course,state.number,locale].join('/')} course={course} lesson={state.number} locale={locale} material={m} cases={state.cases}
