@@ -15,6 +15,10 @@ const course = 'no-sja-risikovurdering';
 // Optional first-lesson test. Abort in the mock transport before accepting
 // a write. This does not simulate a lost acknowledgement after a commit.
 const recovery = process.env.SJA_PATH_RECOVERY === '1';
+// Model a lost response separately. Advance the simulated server first,
+// then check the learner can recover through Refresh without another write.
+const lostReply = process.env.SJA_PATH_LOST_REPLY === '1';
+assert(!(lostReply && recovery), 'Run the two network scenarios separately');
 const actor = {id:'00000000-0000-4000-a000-000000004613',email:'sja-path@example.test',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
 const copy = {
  pl:{send:'Oddaj pracę',exercise:'Ćwiczenie',homework:'Praca domowa',answer:'Odpowiedź',stage:'Zakończ egzamin działu',start:'Rozpocznij podejście',finish:'Zakończ egzamin końcowy',refresh:'Odśwież',pending:'Praca czeka na ocenę.',pdf:'Pobierz potwierdzenie wyniku (PDF)',plan:['Zakres pracy','Uczestnicy','Niewiadome','Warunki zatrzymania','Plan awaryjny'],row:['Etap pracy','Zagrożenie','Osoby narażone','Ryzyko przed','Zabezpieczenie','Odpowiedzialny','Weryfikacja','Ryzyko po'],add:'Dodaj zagrożenie',hold:'Wstrzymać do wyjaśnienia'},
@@ -45,6 +49,7 @@ try {
   let fatal;
   let checkedPrompts = 0, restoredChoices = 0;
   let interrupted = 0;
+  const lost = [];
   const seenPhotos = new Set();
   await context.route('**/*', async route => {
    try {
@@ -56,6 +61,12 @@ try {
     if (url.hostname !== 'kcvvixcjuwglfvdpypzs.supabase.co') return route.abort();
     const headers = {'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'};
     const reply = (json,status=200) => route.fulfill({json,status,headers});
+    const accepted = (label,json) => {
+     if(!lostReply)return reply(json);
+     assert(!lost.includes(label),'Repeated submission after losing a response');
+     lost.push(label);
+     return route.abort('connectionreset');
+    };
     if (request.method() === 'OPTIONS') return route.fulfill({status:204,headers});
     const endpoint = url.pathname.split('/').at(-1), input = request.postDataJSON() || {};
     if (endpoint === 'user') return reply(actor);
@@ -89,19 +100,21 @@ try {
      }
      assert.equal(payload.exercise,step.payload.exercise);assert.equal(payload.homework,step.payload.homework);
      if (step.wrong && payload.answer === step.wrong.payload.answer) {rejectedChoices++;return reply({error:step.wrong.reply.error},409);}
-     assert.deepEqual(payload,step.payload);index++;submits++;return reply(step.reply);
+     assert.deepEqual(payload,step.payload);index++;submits++;
+     return step.number===1 ? accepted('lesson',step.reply) : reply(step.reply);
     }
     if (action === 'submit_checkpoint') {
      assert.equal(step.kind,'checkpoint');assert.equal(payload.stage,step.stage);assert.equal(payload.answer,step.payload.answer);
      if (!step.task.stageQuestions.every(q => payload.stageAnswers[q.id] === step.payload.stageAnswers[q.id])) {
       assert(step.task.stageQuestions.every(q => payload.stageAnswers[q.id] && payload.stageAnswers[q.id] !== step.payload.stageAnswers[q.id]));stageFailures++;return reply(step.wrong.reply);
      }
-     assert.deepEqual(payload,step.payload);index++;submits++;return reply(step.reply);
+     assert.deepEqual(payload,step.payload);index++;submits++;return accepted('stage-'+step.stage,step.reply);
     }
     if (action === 'submit_capstone') {
      assert.equal(step.kind,'capstone');assert.equal(payload.rows.length,7);assert.deepEqual(payload.rows,step.payload.rows);
      assert.deepEqual(payload.general,step.payload.general);assert.equal(payload.decision,'hold');
-     capstone = 'pending';submits++;return reply(step.reply);
+     const label='capstone-'+capstone;
+     capstone = 'pending';submits++;return accepted(label,step.reply);
     }
     if (action === 'exam_start') {
      assert.equal(index,38);final = final === 'failed' ? 'second' : 'first';return reply(fixture.final[final].task);
@@ -112,7 +125,7 @@ try {
     }
     if (action === 'exam_submit') {
      const attempt = fixture.final[final];assert.equal(payload.attempt,attempt.task.attempt);assert.deepEqual(payload.answers,attempt.answers);
-     final = final === 'first' ? 'failed' : 'passed';submits++;return reply(attempt.result);
+     final = final === 'first' ? 'failed' : 'passed';submits++;return accepted('exam-'+final,attempt.result);
     }
     throw Error('Unexpected SJA action '+action);
    } catch (error) {fatal=error;await route.abort();}
@@ -134,6 +147,17 @@ try {
     const r=el.getBoundingClientRect();
     return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
    }),'Submission error is covered by another element');
+  }
+  async function recoverReceipt(label) {
+   if(!lostReply)return;
+   await expectVisibleError();
+   assert.equal(lost.at(-1),label);
+   const writes=submits;
+   await button(t.refresh).click();
+   await page.getByRole('alert').waitFor({state:'detached'});
+   await page.waitForFunction(() => !Object.keys(sessionStorage).some(k=>k.startsWith('ta:norge-pilot:draft:')));
+   assert.equal(submits,writes);
+   if(fatal)throw fatal;
   }
   try {
    await page.goto(url);
@@ -209,6 +233,7 @@ try {
       } else assert.equal(await page.getByRole('textbox',{name:t.answer,exact:true}).inputValue(),step.payload.answer);
      }
      await button(t.send).click();
+     if(step.number===1)await recoverReceipt('lesson');
     } else if (step.kind === 'checkpoint') {
      await button(t.stage).waitFor();assert(await button(t.stage).isDisabled());
      await page.getByRole('textbox',{name:t.answer,exact:true}).fill(step.payload.answer);
@@ -219,6 +244,7 @@ try {
      await page.reload();await button(t.stage).waitFor();assert.equal(await page.getByRole('textbox',{name:t.answer,exact:true}).inputValue(),step.payload.answer);
      assert(!(await button(t.stage).isDisabled()),'Stage choices and reasoning must survive reload');
      await button(t.stage).click();
+     await recoverReceipt('stage-'+step.stage);
     } else {
      await button(t.send).waitFor();
      for (let i=0;i<plan.length;i++) await page.getByRole('textbox',{name:t.plan[i],exact:true}).fill(step.payload.general[plan[i]]);
@@ -226,7 +252,8 @@ try {
      for (let row=0;row<7;row++) for (let k=0;k<risk.length;k++) await page.getByRole('textbox',{name:t.row[k],exact:true}).nth(row).fill(step.payload.rows[row][risk[k]]);
      await button(t.hold).click();await reloadWithDraft();
      for (let k=0;k<risk.length;k++) assert.equal(await page.getByRole('textbox',{name:t.row[k],exact:true}).nth(6).inputValue(),step.payload.rows[6][risk[k]]);
-     await button(t.send).click();await page.getByText(t.pending,{exact:false}).waitFor();assert.equal(index,step.position-1);
+     await button(t.send).click();await recoverReceipt('capstone-open');
+     await page.getByText(t.pending,{exact:false}).waitFor();assert.equal(index,step.position-1);
      // A synthetic reviewer return is delivered through the same service contract, never a real acceptance.
      capstone='revise';await button(t.refresh).click();await button(t.send).waitFor();
      await page.reload();await button(t.send).waitFor();
@@ -234,7 +261,8 @@ try {
      for (let row=0;row<7;row++) for (let k=0;k<risk.length;k++) assert.equal(await page.getByRole('textbox',{name:t.row[k],exact:true}).nth(row).inputValue(),step.payload.rows[row][risk[k]]);
      // A fresh change is required before resubmission; the saved fields remain intact.
      const scope=page.getByRole('textbox',{name:t.plan[0],exact:true});await scope.fill(step.payload.general.scope+' ');await scope.fill(step.payload.general.scope);
-     await button(t.send).click();await page.getByText(t.pending,{exact:false}).waitFor();
+     await button(t.send).click();await recoverReceipt('capstone-revise');
+     await page.getByText(t.pending,{exact:false}).waitFor();
      index++;await button(t.refresh).click();
     }
     if (step.position<38) {
@@ -249,7 +277,8 @@ try {
     const finish=button(t.finish);await finish.waitFor();assert(await finish.isDisabled());
     for(const question of attempt.task.questions)await button(question.options.find(o=>o.id===attempt.answers[question.id]).text).click();
     await page.reload();await finish.waitFor();assert(!(await finish.isDisabled()),'Exam draw and choices survive reload');
-    await finish.click();await button(name==='first'?t.start:t.pdf).waitFor();
+    await finish.click();await recoverReceipt(name==='first'?'exam-failed':'exam-passed');
+    await button(name==='first'?t.start:t.pdf).waitFor();
     await page.reload();await button(name==='first'?t.start:t.pdf).waitFor();
    }
    const downloading=page.waitForEvent('download');await button(t.pdf).click();const download=await downloading;
@@ -261,6 +290,11 @@ try {
    assert.equal(checkedPrompts,58);
    assert.equal(restoredChoices,24);
    Object.assign(report,{checkedPrompts,restoredChoices});
+   if(lostReply){
+    assert.equal(lost.length,13);
+    assert.equal(submits,41);
+    report.recoveredAfterCommit=lost;
+   }
    reports.push(report);console.log(JSON.stringify(report));
   } catch(error) {
    await page.screenshot({path:path.join(directory,'failure-'+lang+'-'+width+'.png'),fullPage:true}).catch(()=>{});
@@ -271,5 +305,5 @@ try {
  const widths=process.env.SJA_PATH_WIDTHS?process.env.SJA_PATH_WIDTHS.split(',').map(Number):[390,1365];
  const languages=process.env.SJA_PATH_LANGS?process.env.SJA_PATH_LANGS.split(','):['pl','nb','en'];
  await Promise.all(widths.flatMap(width=>languages.map(lang=>scenario(width,lang))));
- fs.writeFileSync(path.join(directory,recovery?'recovery-results.json':'browser-results.json'),JSON.stringify({evidence:'Linux Chromium; simulated widths; live RPC fixtures with synthetic rolled-back grades; no human acceptance or learning measurement',reports},null,2));
+ fs.writeFileSync(path.join(directory,recovery?'recovery-results.json':lostReply?'lost-reply-results.json':'browser-results.json'),JSON.stringify({evidence:'Linux Chromium; simulated widths; live RPC fixtures with synthetic rolled-back grades; no human acceptance or learning measurement',reports},null,2));
 } finally {await browser.close();if(server)await new Promise(resolve=>server.close(resolve));}
