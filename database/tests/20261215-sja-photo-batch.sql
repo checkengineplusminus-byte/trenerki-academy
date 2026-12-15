@@ -1,12 +1,17 @@
 -- Test a previously inspected private batch. Keep this file rollback-only.
 -- The release operator may commit the identical transaction after checking the test digest.
 begin;
+-- Use 20 or 21. Each lesson pins its own reviewed private revision.
+set local test.sja_lesson = '20';
 set local search_path = pg_catalog, ta_norway_private, pg_temp;
 do $test$
 declare
  c constant text := 'no-sja-risikovurdering';
- l constant int := 20;
- rev constant text := 'sja20-photos-2-20-20261214-v1';
+ l constant int := current_setting('test.sja_lesson')::int;
+ rev constant text := case l
+  when 20 then 'sja20-photos-2-20-20261214-v1'
+  when 21 then 'sja21-photos-2-20-20261215-v1'
+ end;
  manifest jsonb; data jsonb; n int; delta int; added int := 0;
  lc text; b jsonb; ls jsonb; x jsonb; p record;
 begin
@@ -75,5 +80,5 @@ begin
 end $test$;
 select current_setting('test.sja_added')::int as inserted, count(*) as photos,
  encode(sha256(convert_to(string_agg(photo_no||':'||source_sha256||':'||encode(sha256(image_webp),'hex'),'|' order by photo_no),'UTF8')),'hex') as digest
- from ta_norway_private.lesson_photos where course_slug='no-sja-risikovurdering' and lesson_no=20;
+ from ta_norway_private.lesson_photos where course_slug='no-sja-risikovurdering' and lesson_no=current_setting('test.sja_lesson')::int;
 rollback;
