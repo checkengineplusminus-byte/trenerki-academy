@@ -4,7 +4,7 @@ import {supabase} from '../supabase';
 import type {Locale} from './studyClient';
 import WorkplaceDecisions,{type WorkplaceCheck} from './WorkplaceDecisions';
 import WrittenReview,{type Observation} from './WrittenReview';
-import {PracticeArea} from './usePracticeAnswer';
+import {PracticeArea,usePracticeScope,usePracticeAnswer,useEarlierPhotoChoices} from './usePracticeAnswer';
 
 type Props = {course:string; lesson:number; locale:Locale; fallback?:React.ReactNode; initialPhoto?:number; library?:boolean};
 type Photo = {n:number; title:string; alt:string; width:number; height:number; motion?:string; check?:WorkplaceCheck|Observation};
@@ -18,7 +18,20 @@ function Button({label,onPress,disabled=false}:{label:string;onPress:()=>void;di
   <Text style={styles.buttonText}>{label}</Text>
  </Pressable>;
 }
-function Gallery({course,lesson,locale,fallback,initialPhoto=1,library=false}:Props){
+function EarlierChoices({prompt,locale}:{prompt:string;locale:Locale}){
+ const rows=useEarlierPhotoChoices(prompt);
+ const [open,setOpen]=useState(false);
+ if(!rows.length)return null;
+ const label={pl:'Twoje odpowiedzi na wcześniejsze wersje pytania',nb:'Svarene dine på tidligere versjoner av spørsmålet',en:'Your answers to earlier versions of this question'}[locale];
+ return <View style={styles.block}>
+  <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} style={styles.button} onPress={()=>setOpen(!open)}>
+   <Text style={styles.buttonText}>{label} {open?'▴':'▾'}</Text>
+  </Pressable>
+  {open&&rows.map(row=><View key={row.question}><Text style={styles.alt}>{row.question}</Text>
+   <Text style={styles.alt} selectable>{row.choice}</Text></View>)}
+ </View>;
+}
+function Gallery({course,lesson,locale,fallback,initialPhoto=1,library=false,remember}:Props&{remember?:(n:number)=>void}){
  const t=labels[locale];
  const [picking,setPicking]=useState(false),[listed,setListed]=useState(false);
  const [photos,setPhotos]=useState<Photo[]>([]),[index,setIndex]=useState(0);
@@ -26,10 +39,13 @@ function Gallery({course,lesson,locale,fallback,initialPhoto=1,library=false}:Pr
  const [failure,setFailure]=useState(false),[retry,setRetry]=useState(0),[listRetry,setListRetry]=useState(0);
  const touch=useRef<{x:number;y:number}|null>(null);
  const current=photos[index];
- function move(delta:number){
-  setIndex(i=>Math.max(0,Math.min(photos.length-1,i+delta)));
+ function select(i:number){
+  if(!photos[i])return;
+  setIndex(i);
+  remember?.(photos[i].n);
   setPicking(false);
  }
+ function move(delta:number){select(index+delta)}
  const photoRpc=library?'ta_no_library_photos':'ta_no_lesson_photos';
  useEffect(()=>{
   let active=true;
@@ -65,13 +81,28 @@ function Gallery({course,lesson,locale,fallback,initialPhoto=1,library=false}:Pr
   {current.alt.trim().replace(/\.$/,'')!==current.title.trim().replace(/\.$/,'')&&<Text selectable style={styles.alt}>{current.alt}</Text>}
   {photos.length>1&&<View style={styles.row}><Button label={t.before} disabled={!index} onPress={()=>move(-1)}/>
    <Pressable accessibilityRole="button" accessibilityLabel={({pl:'Wybierz zdjęcie',nb:'Velg bilde',en:'Choose a photo'})[locale]} accessibilityState={{expanded:picking}} onPress={()=>setPicking(!picking)} style={styles.button}><Text style={styles.buttonText}>{index+1} / {photos.length} ▾</Text></Pressable><Button label={t.after} disabled={index===photos.length-1} onPress={()=>move(1)}/></View>}
-  {picking&&<View style={{gap:5}}>{photos.map((p,i)=><Pressable key={p.n} accessibilityRole="button" accessibilityState={{selected:i===index}} style={styles.button} onPress={()=>{setIndex(i);setPicking(false)}}><Text style={styles.buttonText}>{p.n}. {p.title}</Text></Pressable>)}</View>}
+  {picking&&<View style={{gap:5}}>{photos.map((p,i)=><Pressable key={p.n} accessibilityRole="button" accessibilityState={{selected:i===index}} style={styles.button} onPress={()=>select(i)}><Text style={styles.buttonText}>{p.n}. {p.title}</Text></Pressable>)}</View>}
   {current.check&&<PracticeArea key={current.n} id={'photo:'+current.n}>{'answer' in current.check
    ?<WrittenReview key={current.n} question={current.check} lang={locale}/>
-   :<WorkplaceDecisions key={current.n} checks={[current.check]} locale={locale}/>}</PracticeArea>}
+   :<WorkplaceDecisions key={current.n} checks={[current.check]} locale={locale}/>}
+   {course==='no-sja-risikovurdering'&&'yes' in current.check&&<EarlierChoices key={current.check.q} prompt={current.check.q} locale={locale}/>}
+  </PracticeArea>}
  </View>;
 }
+function ResumeGallery(props:Props){
+ const [position,save,ready]=usePracticeAnswer('gallery:'+props.lesson,'position-v1',1,
+  (n):n is number=>typeof n==='number'&&Number.isInteger(n)&&n>0&&n<=20);
+ // Capture the entry point once. Subsequent clicks must not refetch the list.
+ const entry=useRef<number|undefined>(undefined);
+ if(!ready)return <ActivityIndicator accessibilityLabel={labels[props.locale].loading}/>;
+ if(entry.current===undefined)entry.current=props.initialPhoto??position;
+ return <Gallery {...props} initialPhoto={entry.current} remember={save}/>;
+}
 export default function LessonPhotos(props:Props){
+ const scope=usePracticeScope();
+ if(scope&&props.course==='no-sja-risikovurdering'){
+  return <ResumeGallery key={JSON.stringify([scope,props.lesson,props.initialPhoto])} {...props}/>;
+ }
  return <Gallery key={[props.course,props.lesson,props.locale,props.initialPhoto].join('/')} {...props}/>;
 }
 const styles=StyleSheet.create({
