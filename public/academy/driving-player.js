@@ -26,13 +26,18 @@
       const width=Number.isFinite(tow.width)?tow.width:v.width,length=Number.isFinite(tow.length)?tow.length:v.length;
       // The driver's left door is preferred; the passenger side is available
       // when a wall, a parked vehicle or moving traffic blocks that door.
-      return [-1,1].flatMap(side => [length*.12,0,-length*.18].map(forward => ({...point(tow,forward,side*(width/2+RADIUS+.16)),a:g.a,side})));
+      // Try normal spacing on both sides before a closer stance in a narrow bay.
+      return [.16,.035].flatMap(gap => [-1,1].flatMap(side => [length*.12,0,-length*.18].map(forward =>
+        ({...point(tow,forward,side*(width/2+RADIUS+gap)),a:g.a,side}))));
     };
     const soonOccupied = (p,bodies) => bodies.some(b => {
       if (!(Math.abs(b.v||0)>.5)) return false;
-      const speed=clamp(b.v,-40,40);
-      for (const t of [.2,.4,.6]) if(E.pedestrianClearance(p,{...b,x:b.x+Math.cos(b.a)*speed*t,y:b.y+Math.sin(b.a)*speed*t})<RADIUS+.2) return true;
-      return false;
+      // Sweep the whole next 600 ms. A passing motorcycle can cross the
+      // door between samples even if neither endpoint touches the avatar.
+      const dx=p.x-b.x,dy=p.y-b.y,c=Math.cos(b.a),s=Math.sin(b.a);
+      const forward=(dx*c+dy*s)*Math.sign(b.v);
+      return forward>=0 && forward<=Math.abs(b.v)*.6+b.length/2+RADIUS+.2 &&
+        Math.abs(-dx*s+dy*c)<b.width/2+RADIUS+.2;
     });
     function blocked(g) {
       if (!finitePose(g) || !E.R?.vehicles?.[g.index]) return fail("vehicle","Nie można teraz wysiąść z pojazdu.");
@@ -43,13 +48,13 @@
     function exit(g) {
       if(active(g))return fail("outside","Jesteś już poza pojazdem.");
       const why=blocked(g);if(why)return why;
-      const bodies=bodiesAt(g,g,24),candidates=doors(g);
+      const bodies=bodiesAt(g,g,40),candidates=doors(g);
       // Never move the avatar through a vehicle or building to find an exit.
-      const at=candidates.find(p=>clear(p,bodies)&&!soonOccupied(p,bodies));
+      const at=candidates.find(p=>clear(p,bodies)&&!soonOccupied(p,bodies)&&E.propertySegmentClear?.(p,p,null,RADIUS,false)!==false);
       if(!at)return fail("blocked","Brak wolnego miejsca przy drzwiach. Zaparkuj w bezpiecznym miejscu.");
       g.playerAvatar={version:VERSION,outside:true,id:playerId,x:at.x,y:at.y,a:g.a,walkDistance:0,walking:false,v:0,parked:{index:g.index,x:g.x,y:g.y,a:g.a}};
       g.v=0;g.handbrake=true;g.braking=true;
-      return {ok:true,code:"outside",reason:"Poza pojazdem. Podejdź do samochodu, aby wrócić za kierownicę."};
+      return {ok:true,code:"outside",reason:"Jesteś na zewnątrz. Podejdź do pojazdu, żeby ponownie wsiąść."};
     }
     function segmentClear(g,a,b,bodies) {
       if(E.propertySegmentClear && !E.propertySegmentClear(a,b,null,RADIUS,false))return false;
@@ -61,8 +66,12 @@
       if(!active(g))return fail("inside","Jesteś już w pojeździe.");
       if(!carUnchanged(g))return fail("vehicle-moved","Pojazd zmienił pozycję. Podejdź do jego aktualnego miejsca postoju.");
       const p=g.playerAvatar,bodies=bodiesAt(g,p,12);
-      const door=doors(g).find(d=>Math.hypot(d.x-p.x,d.y-p.y)<=1.8&&segmentClear(g,p,d,bodies));
-      if(!door)return fail("far","Podejdź do wolnych drzwi swojego pojazdu.");
+      const candidates=doors(g),distance=d=>Math.hypot(d.x-p.x,d.y-p.y);
+      const door=candidates.find(d=>distance(d)<=1.8&&segmentClear(g,p,d,bodies));
+      if(!door){
+        const nearest=Math.min(...candidates.map(distance));
+        return fail("far",nearest>1.8?"Podejdź bliżej pojazdu. Do miejsca wsiadania zostało "+Math.ceil(nearest)+" m.":"Przejście jest zajęte. Spróbuj podejść z drugiej strony.");
+      }
       // g.x/y/a, the trailer, mission, scores and fuel have never left the car.
       g.playerAvatar=null;g.v=0;g.handbrake=false;g.braking=false;
       return {ok:true,code:"inside",reason:"Jesteś w pojeździe. Możesz kontynuować jazdę."};
@@ -76,13 +85,14 @@
       if(!seconds)return false;
       const turn=(input.right?1:0)-(input.left?1:0);
       p.a=angle(p.a+turn*TURN_SPEED*seconds);
-      const forward=(input.forward||input.gas?1:0)-(input.backward||input.reverse?1:0);
+      const forward=(input.forward||input.gas||input.run?1:0)-(input.backward||input.reverse?1:0);
       let dx=Math.cos(p.a)*forward,dy=Math.sin(p.a)*forward;
       if(Number.isFinite(input.moveX)&&Number.isFinite(input.moveY)){dx=input.moveX;dy=input.moveY;}
       const magnitude=Math.hypot(dx,dy);
       if(!magnitude||input.brake||input.handbrake)return false;
       dx/=Math.max(1,magnitude);dy/=Math.max(1,magnitude);
-      const target={x:p.x+dx*SPEED*seconds,y:p.y+dy*SPEED*seconds};
+      const speed=input.run?SPEED*2:SPEED;
+      const target={x:p.x+dx*speed*seconds,y:p.y+dy*speed*seconds};
       if(!withinWalkRadius(target,p.parked)){p.notice="Pieszo możesz oddalić się do 120 m od zaparkowanego pojazdu. Dalej pojedź samochodem.";return false;}
       const bodies=bodiesAt(g,p,12);
       let q=target;
@@ -116,7 +126,8 @@
       let at=clear(raw,bodies)?raw:E.pedestrianGroundPose?.(raw,bodies,RADIUS);
       // Traffic may have moved while logged out. Search only the immediate
       // clear ground; reject rather than relocating to another street or roof.
-      if(!at||!clear(at,bodies)||!withinWalkRadius(at,saved.parked)||Math.hypot(at.x-raw.x,at.y-raw.y)>3.15)return fail("occupied-save","Miejsce zapisanej postaci jest zajęte. Pozostajesz w swoim pojeździe.");
+      if(!at||!clear(at,bodies)||!withinWalkRadius(at,g)||Math.hypot(at.x-raw.x,at.y-raw.y)>3.15||
+         E.propertySegmentClear?.(raw,at,null,RADIUS,false)===false)return fail("occupied-save","Miejsce zapisanej postaci jest zajęte. Pozostajesz w swoim pojeździe.");
       g.playerAvatar={version:VERSION,outside:true,id:playerId,x:at.x,y:at.y,a:angle(at.a),walkDistance:saved.walkDistance,walking:false,v:0,parked:{index:g.index,x:g.x,y:g.y,a:g.a}};
       g.v=0;g.handbrake=true;g.braking=true;
       return {ok:true,code:"outside"};

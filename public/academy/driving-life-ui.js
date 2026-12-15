@@ -81,7 +81,7 @@
   }
   const walk=el('button','Wysiądź z pojazdu');walk.id='drive-life-walk';box.append(walk);
   const brake=el('button','Zaciągnij hamulec postojowy');brake.id='drive-life-brake';box.append(brake);brake.onclick=()=>{const g=getGame();if(Math.abs(g.v)>.05){tell('Najpierw zatrzymaj pojazd.');return;}g.handbrake=true;tell('Hamulec postojowy włączony.');save();};
-  const hint=el('p','Po wyjściu: gaz / W / ↑ — idź do przodu, cofanie / S / ↓ — do tyłu, strzałki — obrót. Podejdź do swojego auta, aby wsiąść.');box.append(hint);
+  const hint=el('p','Wysiądź lub wsiądź klawiszem E. Pieszo użyj W i S do chodzenia, A i D do obrotu. Przytrzymaj BIEG lub Z, aby biec. DO AUTA lub spacja obraca postać w stronę pojazdu. Podejdź do drzwi, aby wsiąść.');box.append(hint);
   const balance=el('p');balance.id='drive-life-balance';box.append(balance);
   const licence=el('p');licence.id='drive-life-licence';box.append(licence);
   box.append(el('h3','Zlecenia kierowcy'));const jobs=el('div');jobs.id='drive-life-jobs';box.append(jobs);
@@ -146,7 +146,7 @@
      };
     }else{
      const offers=Careers.offers(E,g)||[];
-     if(!offers.length)jobs.append(el('p',licensed?'W tym miejscu nie ma dostępnych zleceń.':'Zdaj egzamin w grze dla wybranej kategorii, aby przyjmować zlecenia.'));
+     if(!offers.length)jobs.append(el('p',foot()?'Wsiądź do pojazdu, aby wybrać zlecenie.':licensed?'W tym miejscu nie ma dostępnych zleceń.':'Zdaj egzamin w grze dla wybranej kategorii, aby przyjmować zlecenia.'));
      for(const offer of offers.slice(0,6)){
       const b=el('button',(offer.title||offer.label||'Zlecenie')+(offer.pickup?.label?' · Odbiór: '+offer.pickup.label:'')+' · '+(offer.pay??offer.reward??offer.wage??0)+' zł');b.dataset.offer=String(offer.id);
       b.onclick=()=>{const r=Careers.accept(E,g,offer.id);tell(r);if(r?.ok){const t=Careers.target(E,g);if(t)navigate(t);}save();refresh();};jobs.append(b);
@@ -166,7 +166,19 @@
    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closePanel();}
    if(e.key==='Tab'){const buttons=[...panel.querySelectorAll('button:not([disabled])')];const first=buttons[0],last=buttons[buttons.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
   });
-  walk.onclick=()=>{if(getGame().practicalExamActive)return;const r=foot()?Player.enter(getGame()):Player.exit(getGame());tell(r);if(r?.ok){for(const id of ['category','vehicle']){const n=document.getElementById(id);if(n)n.disabled=foot();}o.resetCamera?.();save();closePanel();status(foot()?'Idziesz pieszo. Pojazd pozostaje zaparkowany.':'Jesteś w swoim pojeździe.');}refresh();};
+  function changeSeat(){
+   if(!Player||getGame().practicalExamActive)return;
+   // Check speed and door clearance before pause clears the driving input.
+   const r=foot()?Player.enter(getGame()):Player.exit(getGame());
+   if(!r?.ok){if(open)tell(r);else o.notice?.(r?.reason);return r;}
+   pause();
+   for(const id of ['category','vehicle']){const n=document.getElementById(id);if(n)n.disabled=foot();}
+   o.resetCamera?.();closePanel();
+   const message=foot()?'Idziesz pieszo. Pojazd pozostaje zaparkowany.':'Jesteś w swoim pojeździe.';
+   status(message);o.notice?.(message);
+   return r;
+  }
+  walk.onclick=changeSeat;
   repair.onclick=()=>{if(!Careers)return;const g=getGame(),quote=Careers.quoteRepair(E,g);if(!quote?.ok){repairQuote=null;repair.textContent='Warsztat · sprawdź naprawę';tell(quote);return;}if(!repairQuote||quote.id!==repairQuote.id){repairQuote=quote;repair.textContent='Napraw ten pojazd · '+quote.amount+' zł';tell('Wycena naprawy: '+quote.amount+' zł z pieniędzy w grze.');return;}tell(Careers.repair(E,g,quote.id));repairQuote=null;repair.textContent='Warsztat · sprawdź naprawę';save();refresh();};
   function restore(data){const g=getGame();assistance.restore(g,data);seenCall=null;Player?.restore(g,data?.playerAvatar);Careers?.restore(E,g,data?.career);lastJobTarget='';}
   function tick(dt,keys={}){
@@ -175,7 +187,7 @@
    if(g.practicalExamActive)return;
    if(event&&foot()&&event.distance<=20){
     const key=event.id+(event.near?'-near':'-far');
-    if(key!==seenCall){seenCall=key;status(event.near?'Kierowca prosi o pomoc. Otwórz ustawienia i wybierz „Postać, świat i praca”.':'Auto na światłach awaryjnych. Podejdź, żeby pomóc.');}
+    if(key!==seenCall){seenCall=key;status(event.near?'Kierowca prosi o pomoc. Wybierz POMÓŻ.':'Auto na światłach awaryjnych. Podejdź, żeby pomóc.');}
    }else seenCall=null;
    if(foot()){Player.step(g,keys,dt);const note=Player.notice?.(g)||'';if(note&&note!==lastWalkNotice)status(note);lastWalkNotice=note;}
    if(Careers){const r=Careers.tick(E,g,dt);if(r?.changed){status(r.ready?'Dostawa gotowa. Rozlicz zlecenie w menu Postać, świat i praca.':'Odbiór potwierdzony. Jedź do odbiorcy.');save();if(open)refresh();}const t=Careers.target(E,g),id=t?JSON.stringify([t.road,t.u,t.label]):'';if(id!==lastJobTarget){lastJobTarget=id;if(id&&(!g.mission||g.mission.phase!=='drive'))navigate(t);}}
@@ -187,7 +199,7 @@
   }
   function nearby(){return !getGame().practicalExamActive&&performance.now()-(online.at||0)<6000?online.peers:[];}
   function heartbeat(t,embedded){if(t-lastPose<1000)return;lastPose=t;const g=getGame();if(g.practicalExamActive)return;if(foot())for(const id of ['category','vehicle']){const n=document.getElementById(id);if(n)n.disabled=true;}if(!embedded)return;const p=foot()?Player.pose(g):g;window.parent.postMessage({type:'trenerki-driving-online-pose',mode:'journey',pose:{world:String(E.WORLD_VERSION)+'-'+E.ROAD_GEOMETRY_REVISION,x:p.x,y:p.y,a:p.a,v:foot()?(p.v||0):g.v,vehicle:g.index,onFoot:foot()}},location.origin);}
-  return {helpLabel:assistance.helpLabel,parkedActor:n=>getGame().practicalExamActive?n:assistance.actor(n),open:()=>open,foot,pose:()=>foot()?Player.pose(getGame()):null,restore,tick,receive,nearby,heartbeat,show,refresh};
+  return {changeSeat,helpLabel:assistance.helpLabel,parkedActor:n=>getGame().practicalExamActive?n:assistance.actor(n),open:()=>open,foot,pose:()=>foot()?Player.pose(getGame()):null,restore,tick,receive,nearby,heartbeat,show,refresh};
  }
  root.TrenerkiDrivingLife={create,createAssistance};
 })(typeof globalThis!=='undefined'?globalThis:this);
