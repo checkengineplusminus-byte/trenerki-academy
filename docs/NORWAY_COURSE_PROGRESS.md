@@ -266,6 +266,13 @@ Staging 19/19; ROLLBACK 19, COMMIT 19, powtórzenie 0; 60/60 odczytów API etyki
 - Verneombud 334/600 zdjęć, 16/30 pełnych galerii (1–15,23); osiem kursów 1685/4800, 76/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
 - Następne konkretne zadanie: lekcja 16 „Czynniki biologiczne i nieoczekiwane narażenie” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży.
 
+### 15.12.2026 – Verneombud i AMU: lekcja 16, czynniki biologiczne i nieoczekiwane narażenie
+- Wdrożono `verne16-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez twarzy), 57 ćwiczeń i omówień NB/PL/EN: drogi narażenia, prace porządkowe, odpady, higiena, nieoczekiwane zdarzenia, dokumentacja, udział pracowników i poufność. Źródła: Arbeidstilsynet Biologiske faktorer, Helseundersøkelse, forskrift om utførelse av arbeid rozdz. 6 oraz arbeidsplassforskriften rozdz. 8. Pochodzenie prywatne; ilustracje nie są identyfikacją czynnika ani pomiarem.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 353/353 różnych skrótów WebP i pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 353/600 zdjęć, 17/30 pełnych galerii (1–16,23); osiem kursów 1704/4800, 77/240 pełnych galerii. Bieżący przebieg wdrożył lekcje 6–16: 209 nowych fotografii i 627 ćwiczeń/omówień w trzech lokalizacjach. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 17 „Jasność ról i sprzeczne wymagania” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.
