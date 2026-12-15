@@ -3717,7 +3717,15 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   t.putImageData(img,0,0);return ctx.createPattern(t.canvas,"repeat");
  }
- function groundGrain(ctx,camera,yaw,w,h,dpr,pattern,texels){
+ // Skip only texture bands entirely outside the already-applied polygon clip.
+ // The two backing-pixel margin preserves antialiasing at fractional edges.
+ function grainClipRows(poly,dpr){
+  if(poly.length<3)return null;
+  let lo=Infinity,hi=-Infinity;
+  for(const p of poly){if(!Number.isFinite(p[1]))return null;lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1]);}
+  return [Math.floor(lo*dpr)-2,Math.ceil(hi*dpr)+2];
+ }
+ function groundGrain(ctx,camera,yaw,w,h,dpr,pattern,texels,rows=null){
   // Invert the pinhole camera at screen-row centres. One affine span per
   // band for the whole ground plane, regardless of the number of roads.
   const focal=Math.max(w*.58,h*.86),cos=camera.depthCos,sin=camera.depthSin,top=h*.30;
@@ -3725,6 +3733,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   ctx.fillStyle=pattern;
   for(let row=Math.ceil((top+focal*eye.z/(cos*33))*dpr);row<h*dpr;){
    const next=Math.min(Math.ceil(h*dpr),row+Math.max(4,Math.floor((row-top*dpr)*(dpr<.8?.062:.042))));
+   if(rows&&(next<rows[0]||row>rows[1])){row=next;continue;}
    const center=(row+next)*.5/dpr,D=eye.z*focal/((center-top)*cos),u=(D-eye.z*sin)/cos,meters=D/focal;
    const atX=(eye.x+c*u)*texels,atY=(eye.y+s*u)*texels;
    const sx=dpr/(meters*texels),sy=dpr*(center-top)*cos/(D*texels);
@@ -4568,8 +4577,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
        Math.hypot(Math.max(x-camera.eye.x,0,camera.eye.x-x-ww),Math.max(y-camera.eye.y,0,camera.eye.y-y-hh))>33)return;
     const grain=streetMaterials.stone||(streetMaterials.stone=stoneGrain(ctx));
     if(!grain)return;
-    ctx.save();ctx.beginPath();appendPolygon(camera.groundPolygon([[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]]));ctx.clip();
-    groundGrain(ctx,camera,yaw,w,h,dpr,grain,80);ctx.restore();
+    const poly=camera.groundPolygon([[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]]);
+    if(poly.length<3)return;
+    ctx.save();ctx.beginPath();appendPolygon(poly);ctx.clip();
+    groundGrain(ctx,camera,yaw,w,h,dpr,grain,80,grainClipRows(poly,dpr));ctx.restore();
    };
    if(kind==="panel-parking"||kind==="panel-paving"){
     box(x,y,ww,hh,kind==="panel-parking"?"#737c7d":"#c8c4b8");if(kind==="panel-paving")pave();return;
@@ -5092,7 +5103,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const bay=(u,v)=>[(a.x+b.x)*.5+((b.x-a.x)*u-(b.y-a.y)*v)/(2*half),(a.y+b.y)*.5+((b.y-a.y)*u+(b.x-a.x)*v)/(2*half)];
     if(half>1){
      const grain=streetMaterials.grain;
-     if(grain){ctx.save();ctx.beginPath();appendPolygon(camera.groundPolygon([bay(-half,-1.54),bay(half,-1.54),bay(half,1.54),bay(-half,1.54)]));ctx.clip();groundGrain(ctx,camera,yaw,w,h,dpr,grain,80);ctx.restore();}
+     if(grain){const poly=camera.groundPolygon([bay(-half,-1.54),bay(half,-1.54),bay(half,1.54),bay(-half,1.54)]);
+      if(poly.length>=3){ctx.save();ctx.beginPath();appendPolygon(poly);ctx.clip();groundGrain(ctx,camera,yaw,w,h,dpr,grain,80,grainClipRows(poly,dpr));ctx.restore();}}
      for(let u=-half+.9;u<half;u+=.9)for(const side of [-1,1]){
       const v=side*1.56,t=side*2.08;
       polygon(camera.groundPolygon([bay(u,v),bay(u+.025,v),bay(u+.025,t),bay(u,t)]),"rgba(19,30,37,.32)");
