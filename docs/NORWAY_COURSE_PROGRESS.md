@@ -224,6 +224,13 @@ Staging 19/19; ROLLBACK 19, COMMIT 19, powtórzenie 0; 60/60 odczytów API etyki
 - Licznik: Verneombud 220/600 fotografii, 10/30 pełnych galerii (1–9,23); globalnie 1571/4800 i 70/240. To odbiór techniczny partii, rzeczywiste dowody pomiaru nauki, urządzeń i niezależnej kontroli eksperckiej nadal otwarte.
 - Następne konkretne zadanie: lekcja 10 Verneombud „Niezgodność od zgłoszenia do potwierdzonego zamknięcia” – zachować zdjęcie 1, uzupełnić 2–20, ćwiczenia NB/PL/EN, test i wdrożenie atomowe bez ingerencji w sprzedaż.
 
+### 15.12.2026 – Verneombud i AMU: lekcja 10, niezgodność od zgłoszenia do potwierdzonego zamknięcia
+- Wdrożono `verne10-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen, wszystkie obejrzane po konwersji bez twarzy), 57 nowych zadań i omówień NB/PL/EN. Tematy: obserwacja, zabezpieczenie doraźne, analiza przyczyny, właściciel i termin, weryfikacja i powtórki; źródła Arbeidstilsynet Avvik og avvikshandtering oraz Internkontroll §5 pkt 7–8, pochodzenie i wersja prywatne.
+- Test atomowy: rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 239/239 unikalnych skrótów plików oraz źródeł, niezmienność programu i ofert. Nie zmieniano danych uczestników ani zamówień.
+- Sprzedaż **8/8** ofert RPC niezmienione, **24/24** formularzy NB/PL/EN na żywo potwierdziło zgodność NOK i 12 miesięcy; żadnych płatności i wysyłek.
+- Licznik: Verneombud 239/600 fotografii, 11/30 pełnych galerii (1–10,23); globalnie 1590/4800 i 71/240. Odbiór techniczny tej partii, bez przypisywania rzeczywistych niewykonanych testów nauki, urządzeń i niezależnego eksperta.
+- Następne konkretne zadanie: lekcja 11 Verneombud „Przegląd HMS z doborem próbki i dowodami” – zachować zdjęcie 1, dodać 2–20 z zadaniami NB/PL/EN, test i wdrożenie atomowe z ciągłą sprzedażą.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.
