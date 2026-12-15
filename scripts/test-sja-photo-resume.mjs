@@ -10,9 +10,13 @@ assert(process.env.NORWAY_TEST_EXPORT_DIR,'Set NORWAY_TEST_EXPORT_DIR to the cur
 const fixtureRoot=path.resolve(fixture),root=path.resolve(process.env.NORWAY_TEST_EXPORT_DIR);
 const course='no-sja-risikovurdering';
 assert.match(course, /^no-[a-z0-9-]+$/);
-const lesson=1;
+const lesson=Number(process.env.NORWAY_PHOTO_LESSON||1);
+assert(Number.isInteger(lesson)&&lesson>=1&&lesson<=30);
 
-const selected=[1,3,7,11];
+const selected=(process.env.NORWAY_PHOTO_SELECTED||'1,3,7,11').split(',').map(Number);
+assert(selected.length&&selected.every(n=>Number.isInteger(n)&&n>=1&&n<=20));
+const last=selected.at(-1);
+assert(last>1&&last<20,'Finish with a middle photo for the arrow checks');
 const origin=new URL(process.argv[2]||'http://127.0.0.1:8796').origin;
 assert.match(origin,/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/);
 const widths=(process.env.NORWAY_PHOTO_WIDTHS??'320,1365').split(',').map(Number);
@@ -69,7 +73,7 @@ try{for(const width of widths)for(const lang of langs){
  }
  photos=read('photos.json');
  await page.reload();
- await show(photos[10]); // No picker or manual selection after reload.
+ await show(photos[last-1]); // No picker or manual selection after reload.
  const history=media.getByRole('button',{name:openOld,exact:false});
  for(const n of selected){
   const p=photos[n-1],prev=old[n-1].labels[lang].check,now=p.labels[lang].check;
@@ -84,7 +88,7 @@ try{for(const width of widths)for(const lang of langs){
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  }
  await page.reload();
- await show(photos[10]);
+ await show(photos[last-1]);
  for(const n of selected){
   const p=photos[n-1],prev=old[n-1].labels[lang].check;
   await pick(p);
@@ -96,18 +100,19 @@ try{for(const width of widths)for(const lang of langs){
  await page.goto(base+'&foto=1');
  await show(photos[0]);
  await page.goto(base);
- await show(photos[10]);
+ await show(photos[last-1]);
  await media.getByRole('button',{name:{pl:'Następne zdjęcie',nb:'Neste bilde',en:'Next photo'}[lang],exact:true}).click();
- await show(photos[11]);
+ await show(photos[last]);
  await page.reload();
- await show(photos[11]);
+ await show(photos[last]);
  await media.getByRole('button',{name:{pl:'Poprzednie zdjęcie',nb:'Forrige bilde',en:'Previous photo'}[lang],exact:true}).click();
  await page.reload();
- await show(photos[10]);
+ await show(photos[last-1]);
  actor.id='00000000-0000-4000-a000-000000004712';
  await page.evaluate(id=>localStorage.setItem('qa-user',id),actor.id);
  await page.reload();
  await show(photos[0]);
+ await pick(photos[last-1]);
  await media.getByRole('radio').first().waitFor();
  assert.equal(await history.count(),0);
  assert.equal(await media.getByRole('radio',{checked:true}).count(),0);
