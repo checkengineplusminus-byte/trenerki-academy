@@ -6,7 +6,9 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {chromium} from 'playwright';
 
-const baseline='fd3696a7f25d5f47b7c8279580b05448a21eb20f'; // PR #124, 2026-12-08, previously reported playable release
+const historical='fd3696a7f25d5f47b7c8279580b05448a21eb20f'; // PR #124, 2026-12-08
+const previousRelease='7cbc3e5233b42415bf700af4ad695dca152e1916'; // PR #162, verified live 2026-12-15
+const baseline=process.env.DRIVE_AB_PREVIOUS==='1'?previousRelease:historical;
 const candidate=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const git=(args)=>execFileSync('git',args,{maxBuffer:32*1024*1024});
 try{git(['cat-file','-e',baseline+'^{commit}']);}catch{git(['fetch','--no-tags','--depth=1','origin',baseline]);}
@@ -76,7 +78,9 @@ try{
    const fps=1000*gaps.length/gaps.reduce((a,b)=>a+b,0),sim=last.sim-q.start.sim,distance=last.dist-q.start.dist;
    assert.ok(Number.isFinite(fps)&&fps>0&&sim>=6&&distance>0,'measured moving 3D gameplay');
    const report={variant,sha:variants[variant],width,height,repeat,start:q.start,frames:q.frames.length,fps:round(fps),p50FrameMs:round(percentile(gaps,.5)),p95FrameMs:round(percentile(gaps,.95)),p95WorkMs:round(percentile(q.frames.map(f=>f.work),.95)),simSeconds:round(sim),distanceM:round(distance),simToWall:round((last.sim-first.sim)/((last.t-first.t)/1000)),quality:q.frames.reduce((a,f)=>(a[f.quality]=(a[f.quality]||0)+1,a),{}),pixels:median(q.frames.map(f=>f.pixels))};
-   console.log('DRIVE AB SAMPLE '+JSON.stringify(report));return report;
+   console.log('DRIVE AB SAMPLE '+JSON.stringify(report));
+   await page.screenshot({path:'/tmp/trenerki-driving-ab-'+baseline.slice(0,12)+'-'+variant+'-'+width+'-'+repeat+'.png'});
+   return report;
   }finally{await context.close();}
  }
  let regressions=0;
@@ -91,7 +95,12 @@ try{
   if(regression)regressions++;
   console.log('DRIVE AB RESULT '+JSON.stringify({width,height,baselineFps:round(oldFps),candidateFps:round(newFps),fpsRatio:round(newFps/oldFps),baselineP95FrameMs:median(old.map(r=>r.p95FrameMs)),candidateP95FrameMs:median(next.map(r=>r.p95FrameMs)),regression,threshold:'both paired runs >15% FPS loss and >15% p95 frame slowdown',note:'headless runner, not physical-device certification'}));
  }
- assert.equal(regressions,0,'repeatable gameplay performance regression versus historical revision');
+ assert.equal(regressions,0,'repeatable gameplay performance regression versus '+baseline);
 }finally{await browser.close();}
 
-await import('./test-driving-motion.mjs');
+// Keep the historical gate and original motion suite. Also run a matched
+// A/B against the actual immediately preceding public graphics release.
+if(process.env.DRIVE_AB_PREVIOUS!=='1'){
+ await import('./test-driving-motion.mjs');
+ execFileSync(process.execPath,[new URL(import.meta.url).pathname],{stdio:'inherit',env:{...process.env,DRIVE_AB_PREVIOUS:'1'}});
+}
