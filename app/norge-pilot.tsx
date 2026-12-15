@@ -26,6 +26,18 @@ function Action({label,fn,disabled=false,selected}:{label:string;fn:()=>void;dis
  const webChoice=Platform.OS==='web' && selected!==undefined ? {'aria-pressed':selected} : {};
  return <Pressable accessibilityRole="button" {...webChoice} accessibilityState={{disabled,selected}} disabled={disabled} onPress={fn} style={[box,{opacity:disabled?.55:1,backgroundColor:selected?'#154a45':'white'}]}><Text style={{flexShrink:1,fontWeight:'600',color:selected?'white':'#163a3b'}}>{label}</Text></Pressable>;
 }
+function SubmissionAlert({message}:{message:string}){
+ const ref=useRef<React.ComponentRef<typeof Text>>(null);
+ useEffect(()=>{
+  if(Platform.OS!=='web')return;
+  const frame=requestAnimationFrame(()=>{
+   const node=ref.current as unknown as HTMLElement|null;
+   node?.scrollIntoView?.({block:'center',inline:'nearest'});
+  });
+  return ()=>cancelAnimationFrame(frame);
+ },[message]);
+ return <Text ref={ref} accessibilityRole="alert" style={{color:'#802523',backgroundColor:'#fff1ed',borderRadius:8,padding:12,fontSize:16,lineHeight:24}}>{message}</Text>;
+}
 function Block({label,value}:{label?:string;value:unknown}){
  const content=typeof value==='string'?value:Array.isArray(value)?value.filter(v=>typeof v==='string').join('\n'):null;
  if(!content)return null;
@@ -160,6 +172,12 @@ export default function Pilot(){
   else {setCourse('');moveTop()}
  });
  const backLabel=!course?nav.catalog:!user?nav.program:libraryLesson?nav.work:nav.courses;
+ const inlineError=error && course===sja && writing && user && !loading && (!libraryLesson || currentLessonLink)
+  ? <SubmissionAlert message={error===t.error ? ({
+    pl:'Nie udało się potwierdzić wysłania. Twoje odpowiedzi są nadal w formularzu. Sprawdź połączenie i spróbuj ponownie.',
+    nb:'Vi kunne ikke bekrefte innsendingen. Svarene dine står fortsatt i skjemaet. Sjekk forbindelsen og prøv igjen.',
+    en:'We could not confirm submission. Your answers are still in the form. Check your connection and try again.'
+   })[locale] : error}/> : null;
  return <PracticeAccount user={user} course={course} locale={locale}><View style={{flex:1,minHeight:0,flexDirection:'row',backgroundColor:'#f7f9fc'}}>
   {coursePlanVisible&&book&&<CourseOutline book={book} locale={locale}
    lesson={libraryLesson||(['lesson','capstone'].includes(state?.kind)?state.number:undefined)}
@@ -172,7 +190,7 @@ export default function Pilot(){
    <View style={{flexDirection:'row',gap:6,flexWrap:'wrap'}}>{(['nb','pl','en'] as const).map((l,i)=><Action key={l} label={['Norsk','Polski','English'][i]} selected={l===locale} disabled={busy} fn={()=>change(()=>{setLocale(l);router.setParams({lang:l})})}/>)}</View>
   </View>
   {!course&&<Text>{t.intro}</Text>}
-  {!!error&&<Text accessibilityRole="alert" style={{color:'#802523'}}>{error}</Text>}
+  {!!error&&!inlineError&&<Text accessibilityRole="alert" style={{color:'#802523'}}>{error}</Text>}
   {success&&(state?.kind!=='exam'||lastStage?.key===key)&&<Text accessibilityLiveRegion="polite">{lastStage?.key===key?({pl:'Zdany egzamin działu',nb:'Bestått trinnprøve',en:'Stage exam passed'})[locale]+' '+lastStage.stage+' · '+lastStage.score+' / '+lastStage.total:t.saved}</Text>}
   {success&&lastStage?.key===key&&state&&<Text accessibilityLiveRegion="polite" style={{fontWeight:'700'}}>{missingCopy.next} · {state.kind==='exam'?examText.title:t.lesson+' '+state.number+' / 30 · '+(m.title||'')}</Text>}
   {success&&!!key&&lessonFeedback?.key===key&&<View accessibilityLiveRegion="polite" style={box}>
@@ -195,6 +213,7 @@ export default function Pilot(){
    {writing&&<><Block label={t.exercise} value={m.exercise}/>{input('exercise',t.exercise,course===sja?5000:6000,false)}<Block label={t.homework} value={m.homework}/>{input('homework',t.homework,course===sja?5000:6000,false)}
     <Block value={state.question}/>{course===sja&&state.options?.length?choices('answer',lessonChoices(state.options,user||'',state.number)):<><Block value={state.options}/>{input('answer',t.answer,course===sja?2500:6000)}</>}</>}
 
+    {inlineError}
     {writing&&<Action label={t.send} disabled={busy||!dirty||(course===sja&&state.options?.length&&form.answer===undefined)} fn={()=>void save()}/>}
    </LessonWorkspace>:<>
    {state.kind==='exam'&&<View style={box}><Text accessibilityRole="header" style={{fontSize:27,fontWeight:'800',color:'#15372f'}}>{examText.title}</Text><Block value={examText.intro}/></View>}
@@ -224,6 +243,7 @@ export default function Pilot(){
     {!!missingStageQuestions.length&&<Text>{missingCopy.questions} {missingStageQuestions.join(', ')}</Text>}
     {Array.from((form.answer||'').trim()).length<stageMinimum&&<Text>{missingCopy.reason} · {t.minimum} {stageMinimum}</Text>}
    </View>}
+   {inlineError}
    {writing&&<Action label={state.kind==='exam'?examText.finish:state.kind==='checkpoint'&&state.stageQuestions?.length?({pl:'Zakończ egzamin działu',nb:'Fullfør trinnprøven',en:'Finish stage exam'})[locale]:t.send} disabled={busy||!dirty||incompleteStage||incompleteExam} fn={()=>void save()}/>}
    {writing&&incompleteExam&&<Text>{examText.remaining}</Text>}
    {state.kind==='exam'&&['passed','failed'].includes(state.status)&&<View accessibilityLiveRegion="polite" style={[box,{gap:8}]}>
