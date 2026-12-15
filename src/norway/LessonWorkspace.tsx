@@ -97,7 +97,7 @@ export default function LessonWorkspace({course,lesson,locale,material:m,initial
       selected===t.tips?<Paragraphs value={m.tips}/>:<>{children}{!!m.commonMistakes?.length&&<Disclosure title={t.errors}><Paragraphs value={m.commonMistakes}/></Disclosure>}
        <LessonSupport locale={locale} material={m}/></>}
     </View>
-    {hasMedia&&<View testID="lesson-media" style={[styles.media,sideBySide&&styles.mediaWide]}>{m.photoCount===0?fallback:<LessonPhotos course={course} lesson={lesson} locale={locale} fallback={fallback} initialPhoto={linkedPhoto>0?linkedPhoto:1} library={library}/>}</View>}
+    {hasMedia&&<View testID="lesson-media" style={[styles.media,sideBySide&&styles.mediaWide]}>{m.photoCount===0?fallback:<LessonPhotos course={course} lesson={lesson} locale={locale} fallback={fallback} initialPhoto={linkedPhoto>0?linkedPhoto:undefined} library={library}/>}</View>}
    </View>;
    })}
    {!continuous&&<View style={styles.pager}>{page>0&&<Button title={'‹  '+t.back} onPress={()=>go(page-1)}/>}
