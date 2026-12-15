@@ -90,7 +90,17 @@ Kontrola wersji trzech materiałów i zdjęcia nr 1, prywatny stan początkowy `
 
 Galerie: SJA 600 (30/30), lift 543 (27/30), Verneombud 49 (1/30), rusztowania 30, fallsikring 30, podstawy HMS 31, HMS kierownicy 30, internkontroll 30. Łącznie 1343/4800 zdjęć, 58/240 pełnych zestawów.
 
-Następne zadanie: **Lift, lekcja 28 „Przekazanie maszyny drugiej zmianie”**. Odczytać aktualną bazę i wersje trzech materiałów; zachować istniejące zdjęcie, uzupełnić do 20 różnymi fotografiami ChatGPT image_gen i zadaniami z omówieniami PL/NB/EN. Zweryfikować obrazy, źródła, wersje, staging, próbę ROLLBACK, zapis atomowy, ponowienie, czytnik i ścieżkę oraz wszystkie 8 ofert przed/po. Kontynuować lekcje 29–30.
+## 15 grudnia 2026 · Podesty ruchome · galeria lekcji 28
+
+Wdrożono prywatnie lekcję „Przekazanie maszyny drugiej zmianie”. Zachowano niezmienione zdjęcie nr 1, dodano 19 różnych fotografii ChatGPT image_gen oraz 57 wersji językowych powiązanych z nimi zadań i omówień PL/NB/EN (9 wyboru, 10 pisemnych). Obejrzano rzeczywiste fotografie, brak widocznych twarzy. Zadania dotyczą aktualności planu, zmiany trasy, odpowiedzialności, komunikacji, stanu otwartych niezgodności, potwierdzenia zrozumienia i rozdzielenia wykonanego zakresu od planu. Zweryfikowano oficjalne źródła Arbeidstilsynet: [podesty](https://www.arbeidstilsynet.no/risikofylt-arbeid/arbeid-i-hoyden/bruk-av-personlofter/), [ocena ryzyka](https://www.arbeidstilsynet.no/hms/risikovurdering/) i [niezgodności](https://www.arbeidstilsynet.no/hms/avvik-og-avvikshandtering/). Prywatne wersje, prompty i SHA-256: `lift28-gallery-20261215-v1-2`–`-20`; stan początkowy `before-lift28-gallery-20261215-v1`.
+
+Staging 19/19, kontrola wersji trzech materiałów oraz zdjęcia nr 1, próba ROLLBACK 19, zapis atomowy 19, ponowienie 0; 60/60 odczytów etykiet i rzeczywistych bajtów przez chronione API, bez animacji i metadanych. 562 różne pliki WebP i 562 różne źródła. Po zmianie test SQL `database/tests/20261212-norway-lift-study-path.sql` (77afbfd0) w każdym języku przeszedł 30 lekcji, 8 działów, 8 błędnych prób działowych, finał 0/16 i poprawa 16/16, odczyt wyniku pilotażowego. Transakcja wycofana. Nie wykonano odrębnych prób fizycznych urządzeń, rzeczywistego pomiaru nauki, praktyki, pięciu pełnych rund ani niezależnego odbioru specjalisty.
+
+**Sprzedaż:** przed i po 8/8 released, identyczne ceny i tryby NOK zgodne z katalogiem, 24/24 odnośniki i formularze przedzakupowe na żywo PL/NB/EN, cena i 12 miesięcy dostępu prawidłowe. Bez rzeczywistej płatności, akceptowania regulaminów, zmian stawek, zamówień, postępów, ocen i odpowiedzi. Zachowano draft i programme.published=false. Nie zmieniano WWW.
+
+Galerie: SJA 600 (30/30), lift 562 (28/30), Verneombud 49 (1/30), rusztowania 30, fallsikring 30, podstawy HMS 31, HMS kierownicy 30, internkontroll 30. Łącznie 1362/4800 zdjęć, 59/240 pełnych zestawów.
+
+Następne zadanie: **Lift, lekcja 29 „Pakiet dokumentów przed przydziałem”**. Odczytać aktualne trzy materiały i zdjęcie nr 1, dodać 19 nowych fotografii, zadania i omówienia PL/NB/EN; sprawdzić źródła i zdjęcia, zapisać prywatnie w trybie atomowym z kontrolą wersji, testem ROLLBACK, odczytem API i bezpiecznym ponowieniem, sprawdzić pełną ścieżkę i wszystkie oferty przed/po. Następnie lekcja 30.
 
 ## Archiwum wcześniejszych ustaleń i testów
 
