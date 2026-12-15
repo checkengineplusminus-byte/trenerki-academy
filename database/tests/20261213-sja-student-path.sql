@@ -4,11 +4,30 @@ begin;
 create temp table sja_path_capture(fixture jsonb) on commit drop;
 -- Also verify 64 independent rejection conditions during the path. Return names and codes only for these checks.
 create temp table rejection_cases(id int primary key,name text unique,expected text,actual text) on commit drop;
+-- Compare the QA learner's entire row, including stored answers, not just
+-- the next lesson. Refresh the baseline before each uninterrupted batch of
+-- rejections. Never print a row, an answer key or an account identifier.
+create temp table sja_baseline(actor uuid primary key, saved jsonb not null) on commit drop;
+create function pg_temp.remember_progress(learner_id uuid) returns void language plpgsql as $capture$
+begin
+ insert into pg_temp.sja_baseline(actor,saved)
+ select p.user_id,to_jsonb(p) from ta_norway_private.sja_pilot_progress p where p.user_id=learner_id
+ on conflict(actor) do update set saved=excluded.saved;
+ if not found then raise exception 'Missing learner state before rejection test'; end if;
+end $capture$;
+create function pg_temp.check_progress(label text) returns void language plpgsql as $compare$
+declare unchanged boolean;
+begin
+ select b.saved=to_jsonb(p) into strict unchanged from pg_temp.sja_baseline b
+ left join ta_norway_private.sja_pilot_progress p on p.user_id=b.actor;
+ if unchanged is not true then raise exception 'Learner progress changed during %',label; end if;
+end $compare$;
 create function pg_temp.verify_case(i int,label text,r jsonb,expect text) returns void language plpgsql as $check$
 begin
  if r->>'error' is distinct from expect then
   raise exception 'SJA case % failed (%) expected %',i,label,expect;
  end if;
+ perform pg_temp.check_progress(label);
  insert into rejection_cases values(i,label,expect,r->>'error');
 end $check$;
 do $test$
@@ -36,6 +55,7 @@ begin
  if jsonb_array_length(book->'lessons')<>30 or jsonb_array_length(book->'stages')<>8 then raise exception 'Course outline incomplete';end if;
  reply:=public.ta_sja_pilot_v1(learner,'exam_start',lang,'{}');
  if reply->>'error' is distinct from 'exam_locked' then raise exception 'Early final unlocked';end if;
+  perform pg_temp.remember_progress(learner);
   perform pg_temp.verify_case(1,'unknown action',public.ta_sja_pilot_v1(learner,'invalid',lang,'{}'),'invalid_action');
   perform pg_temp.verify_case(2,'invalid language',public.ta_sja_pilot_v1(learner,'state','xx','{}'),'invalid_input');
   perform pg_temp.verify_case(3,'missing identity',public.ta_sja_pilot_v1(null,'state',lang,'{}'),'invalid_input');
@@ -92,12 +112,14 @@ begin
    if jsonb_array_length(material#>'{assessment,options}')<>3
      or (material#>>'{assessment,correctOption}')::int not between 0 and 2
      or material#>>'{assessment,correctOption}' is null then raise exception 'Invalid choice set';end if;
+   perform pg_temp.remember_progress(learner);
    for offset_no in 1..2 loop
     wrong:=jsonb_set(send,'{answer}',to_jsonb(mod((material#>>'{assessment,correctOption}')::int+offset_no,3)));
     reply:=public.ta_sja_pilot_v1(learner,'submit_lesson',lang,wrong);
     if reply->>'error' is distinct from 'self_check_incorrect' then raise exception 'Wrong lesson choice accepted';end if;
     if public.ta_sja_pilot_v1(learner,'state',lang,'{}')->>'nextLesson' is distinct from state->>'nextLesson'
       then raise exception 'Wrong lesson choice advanced';end if;
+    perform pg_temp.check_progress('incorrect self-check');
     if offset_no=1 then entry:=entry||jsonb_build_object('wrong',jsonb_build_object('payload',wrong,'reply',reply));end if;
    end loop;
    entry:=entry||jsonb_build_object('rejectedOptions',2);
@@ -111,6 +133,7 @@ begin
     where l.course_slug='no-sja-risikovurdering' and l.locale=lang and exists(select from jsonb_array_elements(task->'stageQuestions')shown where shown->>'id'=l.lesson_no::text||'.'||c.i::text)));
   end if;
  if kind='lesson' and number=1 then
+  perform pg_temp.remember_progress(learner);
   perform pg_temp.verify_case(26,'blank exercise',public.ta_sja_pilot_v1(learner,'submit_lesson',lang,send-'exercise'),'written_work_required');
   perform pg_temp.verify_case(27,'blank homework',public.ta_sja_pilot_v1(learner,'submit_lesson',lang,send-'homework'),'written_work_required');
   perform pg_temp.verify_case(28,'object exercise',public.ta_sja_pilot_v1(learner,'submit_lesson',lang,send||'{"exercise":{}}'::jsonb),'written_work_required');
@@ -122,6 +145,7 @@ begin
   perform pg_temp.verify_case(34,'choice out of range',public.ta_sja_pilot_v1(learner,'submit_lesson',lang,send||'{"answer":98}'::jsonb),'self_check_incorrect');
  end if;
  if kind='lesson' and number=2 then
+  perform pg_temp.remember_progress(learner);
   perform pg_temp.verify_case(35,'skipped free text',public.ta_sja_pilot_v1(learner,'submit_lesson',lang,send-'answer'),'answer_required');
   perform pg_temp.verify_case(36,'short free text',public.ta_sja_pilot_v1(learner,'submit_lesson',lang,send||jsonb_build_object('answer',repeat('a',14))),'answer_required');
   perform pg_temp.verify_case(37,'long free text',public.ta_sja_pilot_v1(learner,'submit_lesson',lang,send||jsonb_build_object('answer',repeat('a',2501))),'answer_required');
@@ -129,6 +153,7 @@ begin
   perform pg_temp.verify_case(39,'resubmit lesson one',public.ta_sja_pilot_v1(learner,'submit_lesson',lang,send||'{"lesson":1}'::jsonb),'lesson_locked');
  end if;
  if kind='checkpoint' and stage=1 then
+  perform pg_temp.remember_progress(learner);
   perform pg_temp.verify_case(40,'open next stage without exam',public.ta_sja_pilot_v1(learner,'lesson',lang,'{"lesson":4}'),'checkpoint_required');
   perform pg_temp.verify_case(41,'skip checkpoint text',public.ta_sja_pilot_v1(learner,'submit_checkpoint',lang,send-'answer'),'written_work_required');
   perform pg_temp.verify_case(42,'short checkpoint text',public.ta_sja_pilot_v1(learner,'submit_checkpoint',lang,send||jsonb_build_object('answer',repeat('x',39))),'written_work_required');
@@ -136,6 +161,7 @@ begin
   perform pg_temp.verify_case(44,'skip to checkpoint two',public.ta_sja_pilot_v1(learner,'submit_checkpoint',lang,send||'{"stage":2}'::jsonb),'checkpoint_locked');
  end if;
  if kind='capstone' then
+  perform pg_temp.remember_progress(learner);
   perform pg_temp.verify_case(45,'ordinary homework instead of project',public.ta_sja_pilot_v1(learner,'submit_lesson',lang,'{"lesson":30}'),'capstone_required');
   perform pg_temp.verify_case(46,'different scenario',public.ta_sja_pilot_v1(learner,'submit_capstone',lang,send-'scenario'),'scenario_or_decision_invalid');
   perform pg_temp.verify_case(47,'premature start decision',public.ta_sja_pilot_v1(learner,'submit_capstone',lang,send||'{"decision":"start"}'::jsonb),'scenario_or_decision_invalid');
@@ -152,6 +178,7 @@ begin
   entry:=entry||jsonb_build_object('payload',send,'reply',reply);
   if kind='capstone' then
    if reply->>'status' is distinct from 'pending' then raise exception 'Capstone submission failed';end if;
+  perform pg_temp.remember_progress(learner);
   perform pg_temp.verify_case(56,'send twice while pending',public.ta_sja_pilot_v1(learner,'submit_capstone',lang,send),'already_submitted');
   perform pg_temp.verify_case(57,'exam while review pending',public.ta_sja_pilot_v1(learner,'exam_start',lang,'{}'),'exam_locked');
    entry:=entry||jsonb_build_object('pendingTask',public.ta_sja_pilot_v1(learner,'lesson',lang,'{"lesson":30}'));
@@ -180,11 +207,13 @@ begin
   entry:=entry||jsonb_build_object('afterState',public.ta_sja_pilot_v1(learner,'state',lang,'{}'));
   steps:=steps||jsonb_build_array(entry);
  end loop;
+  perform pg_temp.remember_progress(learner);
   perform pg_temp.verify_case(58,'read unstarted exam',public.ta_sja_pilot_v1(learner,'exam_read',lang,'{}'),'exam_not_started');
  first_draw:=public.ta_sja_pilot_v1(learner,'exam_start',lang,'{}');
  if jsonb_array_length(first_draw->'questions')<>16 or first_draw::text ~ 'correctOptionId|technicalReference|rubric' or first_draw?'review' then raise exception 'Invalid final draw';end if;
  if public.ta_sja_pilot_v1(learner,'exam_read',lang,'{}')->>'attempt' is distinct from first_draw->>'attempt' then raise exception 'Open final draw changed';end if;
  select jsonb_object_agg(q->>'id',q->'localized'->lang->'correctOptionId') into answers from ta_norway_private.sja_pilot_progress p cross join lateral jsonb_array_elements(p.exam->'items')q where p.user_id=learner;
+  perform pg_temp.remember_progress(learner);
   perform pg_temp.verify_case(59,'wrong attempt',public.ta_sja_pilot_v1(learner,'exam_submit',lang,jsonb_build_object('attempt','old','answers',answers)),'attempt_closed');
   perform pg_temp.verify_case(60,'blank exam',public.ta_sja_pilot_v1(learner,'exam_submit',lang,jsonb_build_object('attempt',first_draw->'attempt')),'all_answers_required');
   perform pg_temp.verify_case(61,'15 exam answers',public.ta_sja_pilot_v1(learner,'exam_submit',lang,jsonb_build_object('attempt',first_draw->'attempt','answers',answers-(first_draw#>>'{questions,0,id}'))),'all_answers_required');
@@ -207,6 +236,7 @@ begin
  end loop;
  passed:=public.ta_sja_pilot_v1(learner,'exam_submit',lang,jsonb_build_object('attempt',second_draw->'attempt','answers',answers));
  if passed->>'status' is distinct from 'passed' or (passed->>'score')::int<>13 then raise exception 'Final 13/16 threshold';end if;
+  perform pg_temp.remember_progress(learner);
   perform pg_temp.verify_case(64,'replay successful exam',public.ta_sja_pilot_v1(learner,'exam_submit',lang,jsonb_build_object('attempt',second_draw->'attempt','answers',answers)),'attempt_closed');
  passed_read:=public.ta_sja_pilot_v1(learner,'exam_read',lang,'{}');
  record:=public.ta_no_study_result('no-sja-risikovurdering',lang);pilot:=public.ta_no_pilot_record('no-sja-risikovurdering',lang);
