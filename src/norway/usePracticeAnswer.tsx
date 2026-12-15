@@ -21,6 +21,17 @@ async function fingerprint(text:string){
 }
 async function compatiblePhoto(scope:string,id:string,revision:string,saved:any){
  if(!scope.includes(',"no-sja-risikovurdering",'))return;
+ // Preserve the ungraded response to the same question across one reviewed
+ // Polish terminology correction. Hash a tuple independent of JSON key order.
+ if(scope.endsWith(',"no-sja-risikovurdering","pl"]|"lesson:13"|"photo:9"')&&
+    id.startsWith('written:')&&typeof saved?.revision==='string'&&globalThis.crypto?.subtle){
+  const old=JSON.parse(saved.revision),current=JSON.parse(revision);
+  const digest=(item:{q:string;answer:string;why:string})=>fingerprint(JSON.stringify([item.q,item.answer,item.why]));
+  if(old.q===current.q&&id==='written:'+current.q&&
+     Object.keys(old).sort().join(',')==='answer,q,why'&&Object.keys(current).sort().join(',')==='answer,q,why'&&
+     await digest(old)==='56ca2aa9ca3a2063f11c9694bbdb0f254064edce05c10ba1a2713af12c3f22be'&&
+     await digest(current)==='f08ed34a9acea1731f1812cdbc97d74d2e971c589914c950f0f6cfc2d0d4cd4f')return saved.value;
+ }
  // An explanation is shown after the attempt. Keep the same local answer
  // only when the prompt, key, options and every other field still match.
  if(/\|"lesson:8"\|"photo:(?:[2-9]|1\d|20)"$/.test(scope)&&typeof saved?.revision==='string'){
