@@ -40,7 +40,7 @@
    if(delay>0&&!force)return current;
    delay=.5;
    const pos=g.playerAvatar?.outside?g.playerAvatar:g,day=dayOf(g);
-   let found=null;
+   let found=null,selectedCar=null,selectedSeed=0;
    for(const car of E.parkedNear(pos.x,pos.y,32,g)){
     if(!Number.isInteger(car.site)||car.crashed||car.damage?.severity>0||E.recoveryControls?.(g,car.id))continue;
     const d=Math.hypot(car.x-pos.x,car.y-pos.y);
@@ -52,12 +52,15 @@
     if(found&&d>=found.distance)continue;
     const near=!!g.playerAvatar?.outside&&d<=4.5&&E.propertySegmentClear?.(pos,car,null,.1,false)!==false;
     found={id:car.id,day,distance:d,near,place:E.urbanSites?.[car.site]?.label||'Parking',call:calls[(seed>>>2)%calls.length]};
-    if(seed%8===0||inspection){
-     const points=inspection?.points||(current?.id===car.id&&current.day===day&&current.check?.points)||inspectionPoints(g,car);
-     if(points){
-      const stage=inspection?.stage||0,target=points[Math.min(stage,1)],distance=Math.hypot(pos.x-target.x,pos.y-target.y);
-      found.check={stage,points,distance,near:!!g.playerAvatar?.outside&&distance<=1.15&&E.propertySegmentClear?.(pos,target,null,.34,false)!==false};
-     }
+    selectedCar=car;selectedSeed=seed;
+   }
+   if(found&&(selectedSeed%8===0||inspection)){
+    const same=current?.id===found.id&&current.day===day;
+    // Check geometry only on arrival or an explicit panel action, never per rendered frame.
+    const points=inspection?.points||(same&&!force?current.check?.points:inspectionPoints(g,selectedCar));
+    if(points){
+     const stage=inspection?.stage||0,target=points[Math.min(stage,1)],distance=Math.hypot(pos.x-target.x,pos.y-target.y);
+     found.check={stage,points,distance,near:!!g.playerAvatar?.outside&&distance<=1.15&&E.propertySegmentClear?.(pos,target,null,.34,false)!==false};
     }
    }
    if(!found)inspection=null;
@@ -72,6 +75,8 @@
   function inspect(g,shown,action){
    const now=scan(g,0,true),check=now?.check;
    if(!check?.near||now.id!==shown?.id||now.day!==shown.day||check.stage!==shown.check?.stage)return null;
+   const target=check.points[Math.min(check.stage,1)];
+   if(!E.pedestrianSceneBodies(g,target.x,target.y,8).every(b=>E.pedestrianClearance(target,b)>=.34))return null;
    if(check.stage<2){
     if(action!=='check')return null;
     inspection={id:now.id,day:now.day,points:check.points,stage:check.stage+1};current=null;
