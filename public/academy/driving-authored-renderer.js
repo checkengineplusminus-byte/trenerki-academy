@@ -652,8 +652,11 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   // The compositor on some devices resolves the entire WebGL surface
   // even for a tiny source rectangle. Change buffer size only on a change
   // of rendering mode. Main view, player and mirrors share one size.
-  const surface=env.pressure&&!env.preview&&env.dpr<=1?224:512;
-  if(canvas.width!==surface){canvas.width=surface;canvas.height=surface;}
+  // Mirrors use backing-pixel projection coordinates, but their shared GL
+  // surface must follow the same gameplay buffer policy as the main view.
+  // Otherwise every main/mirror transition reallocates and clears the GL buffer.
+  const surface=env.pressure&&!env.preview&&(env.surfaceDpr??env.dpr??1)<=1?224:512;
+  if(canvas.width!==surface||canvas.height!==surface){canvas.width=surface;canvas.height=surface;}
   const extent=Math.max(q.w,q.h),close=player||env.preview,cap=Math.min(surface,env.mirror?128:close?512:env.quality===0?224:320);
   const resolution=Math.min(cap,Math.max(24,Math.ceil(extent*(q.complete?Math.min(1,(env.dpr||1)*1.35):1)*(env.pressure&&!env.preview?(close?Math.min(2,Math.max(1.15,env.dpr||1)):1):close?1.75:1.15))));
   const width=Math.max(8,Math.round(resolution*q.w/Math.max(q.w,q.h))),height=Math.max(8,Math.round(resolution*q.h/Math.max(q.w,q.h)));
