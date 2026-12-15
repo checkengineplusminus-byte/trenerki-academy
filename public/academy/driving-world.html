@@ -1208,6 +1208,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  quizMore.onclick=()=>expandQuizFeedback(quizMore.getAttribute("aria-expanded")!=="true");
  function preparationImage(lesson){return "./assets/driving-theory/"+(lesson.photo||"road-4")+".webp";}
  function openTheory(lesson){pause();$("theory-panel").hidden=false;$("theory-frame").src="./driving-theory.html?v=20261203-3"+(lesson?"&lesson="+encodeURIComponent(lesson):"");}
+ // Transient HUD feedback follows elapsed UI time, not the slowed physics clock.
+ // This does not change questions, points, answers, or practical exam state.
+ function roadQuizFeedbackVisible(result,active,blocked,t){return !!result&&t<result.untilMs&&!active&&!blocked;}
  function roadQuizHud(){
   const q=E.roadQuizQuestion(g),blocked=fuelOpen||!ready||g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz";
   if(startQuizDue&&!blocked&&!q&&!g.practiceExam&&E.offerRoadQuiz(g,"start")){startQuizDue=false;save();}
@@ -1222,13 +1225,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    for(let i=0;i<3;i++)$("road-quiz-"+i).textContent=["A. ","B. ","C. "][i]+active.options[i];
    if(active.kind==="start"||active.kind==="practice"){if(active.kind==="practice"){running=false;g.v=0;clearHeld();}setControls(true);$("vehicle").disabled=$("category").disabled=$("map-toggle").disabled=true;}
   }
-  const show=!!roadQuizResult&&g.worldT<roadQuizResult.until&&!active&&!blocked;
+  const show=roadQuizFeedbackVisible(roadQuizResult,active,blocked,nowMs());
   quizFeedback.hidden=quizResultEl.hidden=!show;
   if(show){const message=(roadQuizResult.complete?"Plac manewrowy: "+roadQuizResult.correct+"/5. ":"")+(roadQuizResult.ok?"✓ +5 pkt. ":"Błędna odpowiedź · −1 pkt. Poprawna odpowiedź: ")+roadQuizResult.explanation+" ("+roadQuizResult.law+")";if(quizResultEl.textContent!==message){quizResultEl.textContent=message;expandQuizFeedback(false);}quizResultEl.dataset.wrong=String(!roadQuizResult.ok);quizResultEl.style.background=roadQuizResult.ok?"#17643c":"#9d3334";}
   else if(quizResultEl.dataset.expanded==="true")expandQuizFeedback(false);
  }
  for(let i=0;i<3;i++)$("road-quiz-"+i).onclick=()=>{
-  const result=E.answerRoadQuiz(g,i);if(result){roadQuizResult={...result,until:g.worldT+(result.ok?5:8)};hud();save();focusDriving();}else roadQuizHud();
+  const result=E.answerRoadQuiz(g,i);if(result){roadQuizResult={...result,untilMs:nowMs()+(result.ok?5000:8000)};hud();save();focusDriving();}else roadQuizHud();
  };
 
  function missionNavigate(){
@@ -3200,6 +3203,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   function triangle(a,b,d,red,green,blue,occluder){
    const bx=b[0]-a[0],by=b[1]-a[1],dx=d[0]-a[0],dy=d[1]-a[1],det=bx*dy-by*dx;if(Math.abs(det)<1e-8)return;
     const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],d[0]))),x1=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],d[0]))),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],d[1]))),y1=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],d[1]))),bz=b[2]-a[2],dz=d[2]-a[2];
+    // Fully clipped occluder triangles must not scan empty pixel rows.
+    if(x0>x1||y0>y1)return;
     // Hoist row-invariant terms, reject the first barycentric coordinate
     // before calculating the second. Keep original floating-point order,
     // division, edge tolerance, z-buffer precision and face order.

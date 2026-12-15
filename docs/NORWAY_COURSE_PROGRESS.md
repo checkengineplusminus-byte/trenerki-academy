@@ -182,6 +182,188 @@ Staging 19/19, test porównania wersji programu/lekcji i zdjęcia nr 1, ROLLBACK
 
 Łącznie 1457/4800 zdjęć i 64/240 pełnych galerii. **Następne zadanie: Verneombud i AMU — lekcja 4 „Szkolenie, kompetencje i dokumentacja” (1/20)**. Zachować oryginał nr 1, uzupełnić do 20 ilustracji i zadań PL/NB/EN, zweryfikować źródła §§ 3-18–3-21, zapisać atomowo po kontroli wersji i testach API/sprzedaży; kontynuować lekcję 5.
 
+## 15 grudnia 2026 · Verneombud i AMU · lekcja 4, komplet galerii
+
+Wdrożono do prywatnego materiału wersję `verne4-gallery-20261215-v1`. Zachowano oryginalne zdjęcie 1; dodano 19 odrębnych fotografii ChatGPT image_gen, 57 zadań PL/NB/EN (pisemne i wybór z omówieniem), powiązanych z ćwiczeniami o szkoleniu i weryfikacji umiejętności. Obejrzano wszystkie faktyczne WebP, odrzucono kandydat z manekinem i zastąpiono bezosobowym zdjęciem sali. Metadane, odciski źródeł, kopie i treści wyłącznie w chronionej bazie. Źródła oficjalne: forskrift om organisering, ledelse og medvirkning §§ 3-18–3-21, arbeidsmiljøloven § 6-5, Arbeidstilsynet – verneombud. Test atomowy: ROLLBACK 19 / COMMIT 19 / powtórzenie 0, 20 zdjęć / 60 zgodnych odczytów językowych. Verneombud: 125/600 zdjęć (5/30 pełnych galerii: 1–4 i 23); razem 1476/4800, 65/240 galerii. Stan handlowy: 8/8 ofert niezmienionych w SQL i 24/24 formularze PL/NB/EN na żywo po zmianie, ceny NOK, 12 miesięcy, niezaznaczone warunki i zablokowane płacenie przed zgodą; bez płatności, zamówień i ingerencji w dane uczniów. Otwarte rzeczywiste testy urządzeń, pomiary nauki, niezależny ekspert i rundy jakościowe. Następne zadanie: lekcja 5 AMU, zachować obraz 1, uzupełnić 2–20 i powiązane zadania; zastosować tylko po oględzinach i transakcyjnym teście.
+
+## 15 grudnia 2026 · Verneombud i AMU · lekcja 5, komplet galerii
+
+Wdrożono prywatną wersję `verne5-gallery-20261215-v1`: zachowano zdjęcie 1, dodano 19 indywidualnych fotografii ChatGPT image_gen i 57 nowych zadań oraz omówień PL/NB/EN dotyczących działania AMU. Wszystkie faktyczne pliki obejrzane; brak widocznych rysów twarzy; źródłowe PNG, skróty i opisy pochodzenia w chronionym rejestrze. Oficjalne źródła: arbeidsmiljøloven §§ 7-1, 7-2, 6-3, forskrift om organisering, ledelse og medvirkning §§ 3-16–3-17. Test ROLLBACK 19, COMMIT 19, powtórzenie 0; 20 zdjęć, 60 dokładnych odczytów językowych i bajtów przez funkcję chronioną, bez animacji. Verneombud: 144/600 zdjęć, 6/30 kompletnych galerii (1–5,23). Razem 1495/4800 zdjęć, 66/240 galerii. Stan handlowy oddzielnie: wszystkie 8/8 ofert SQL niezmienione, 24/24 formularze na żywo poprawne w PL/NB/EN – NOK zgodne, 12 miesięcy, zgody niezaznaczone i płatność przed zgodą nieaktywna. Nie wykonano rzeczywistej płatności; żadnych zmian zakupów, postępów ani ocen. Wymagane niezależne odbiory, rzeczywiste urządzenia, pomiar nauki i pełne rundy pozostają otwarte. Następne zadanie: Verneombud lekcja 6, zachować zdjęcie 1, przygotować komplet 2–20 i zadania w trzech językach; przetestować i atomowo wdrożyć, pilnując bieżącego rejestru i równoległych prac.
+
+## 15 grudnia 2026 · Verneombud i AMU · lekcja 6, komplet galerii BHT
+
+Wdrożono prywatną wersję `verne6-gallery-20261215-v2`: zachowano zdjęcie 1, dodano 19 odrębnych fotografii ChatGPT image_gen i 57 nowych zadań z omówieniem PL/NB/EN (ocena narażenia, współpraca z BHT, konsultowanie zmian, poufność, dobór środków oraz weryfikacja efektu). Obejrzano rzeczywiste pliki obrazów; brak widocznych twarzy. Odciski źródeł i gotowych WebP, pochodzenie, prompty oraz kopia `before-verne6-gallery-20261215-v2` zapisane w chronionej bazie. Wersja staging v1 zachowana; przed publikacją poprawiono adres źródła i informację o zgodzie pracodawcy na dodatkowe koszty BHT. Źródła: [BHT](https://www.arbeidstilsynet.no/hms/roller-i-hms-arbeidet/bht/), [Verneombud](https://www.arbeidstilsynet.no/hms/roller-i-hms-arbeidet/verneombud/), arbeidsmiljøloven § 3-3, forskrift om organisering, ledelse og medvirkning § 13-2.
+
+Test staging 19/19; ROLLBACK 19, COMMIT 19, idempotentne powtórzenie 0; chronione API 60/60 zgodnych etykiet, odpowiedzi, uzasadnień i dokładnych bajtów. Bez animacji. Verneombud: 163/600 zdjęć, 7/30 pełnych galerii (1–6,23); razem 1514/4800 zdjęć, 67/240 galerii. Nie jest to pomiar nauki, niezależny odbiór specjalisty ani test fizycznych urządzeń; pięć pełnych rund pozostaje otwarte. Mechaniki ścieżki nie zmieniano, nie powtarzano zakończonego testu syntetycznego.
+
+**Stan handlowy:** 8/8 ofert released, identyczne stawki NOK z katalogiem przed i po. 24/24 rzeczywiste linki i formularze PL/NB/EN zweryfikowane na żywo przed i po – właściwa kwota, 12 miesięcy, obie zgody niezaznaczone, przycisk płatności nieaktywny. Żadnych rzeczywistych płatności, zmian stawek, zamówień, uprawnień, postępów, ocen ani odpowiedzi. Status draft i programme.published=false zachowany. Bez zmian WWW i dodatkowych kosztów.
+
+**Następne zadanie:** Verneombud i AMU — lekcja 7 „Kontrola wewnętrzna jako żywy system” (1/20). Zachować istniejące zdjęcie nr 1 z poprawionym wcześniej zadaniem, przygotować zdjęcia 2–20 i zadania PL/NB/EN, przetestować wersję i idempotencję, chronione API oraz działanie sprzedaży; następnie lekcja 8.
+
+## 15 grudnia 2026 · Verneombud i AMU · lekcja 7, komplet galerii internkontroll
+
+Wdrożono prywatną wersję `verne7-gallery-20261215-v1`: zachowano istniejące zdjęcie 1 i jego poprawione zadanie; dodano 19 odrębnych fotografii ChatGPT image_gen oraz 57 zadań z omówieniem PL/NB/EN (działający system, zgłoszenie i trwałe usunięcie odchyleń, udokumentowanie kontroli, uczestnictwo, odpowiedzialność oraz przegląd). Obejrzano rzeczywiste pliki, bez widocznych twarzy; zapisano prywatnie pochodzenie, dopasowanie do scen i kolejności generacji, prompty, SHA-256 plików oraz kopię `before-verne7-gallery-20261215-v1`. Źródła: [Internkontroll](https://www.arbeidstilsynet.no/hms/internkontroll/), internkontrollforskriften §§ 4–5 i arbeidsmiljøloven § 3-1. Ilustracje nie są dowodem zgodności faktycznych stanowisk.
+
+Staging 19/19; ROLLBACK 19, COMMIT 19, powtórzenie 0; 60/60 odczytów API etykiet, uzasadnień i dokładnych bajtów, bez animacji. Verneombud: 182/600 różnych zdjęć, 8/30 pełnych galerii (1–7,23). Łącznie 1533/4800 zdjęć, 68/240 pełnych galerii. Nie wykonano nowych testów fizycznych urządzeń, pomiaru uczenia się, pięciu pełnych rund ani niezależnego odbioru specjalisty; nie zmieniano mechaniki pełnej ścieżki 30/8/finału.
+
+**Stan handlowy:** 8/8 released przed i po; konfiguracja i ceny NOK identyczne i zgodne z katalogiem. 24/24 formularze PL/NB/EN na żywo przed i po: linki, ceny, 12 miesięcy, niezaznaczone zgody i nieaktywny przycisk płatności. Bez transakcji, zamówień, zmian cen, postępów, ocen, uprawnień klientów i odpowiedzi. Nie zmieniano WWW, draft/published=false ani kosztów.
+
+**Następne zadanie:** Verneombud i AMU — lekcja 8 „Cele HMS i jasna odpowiedzialność” (1/20). Zachować pierwszą fotografię i zadanie, opracować 19 fotografii i powiązanych ćwiczeń PL/NB/EN, zweryfikować źródła § 5 internkontrollforskriften, testować i wdrożyć atomowo; potem lekcja 9.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 8, cele HMS i jasna odpowiedzialność
+- Wdrożono prywatną wersję `verne8-gallery-20261215-v1` w działającym czytniku: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen, obejrzane rzeczywiste WebP bez widocznych twarzy), 57 nowych ćwiczeń i omówień NB/PL/EN. Tematy: mierzalne cele, odpowiedzialność, zasoby, wskaźniki, kontrola skuteczności. Źródła: Arbeidstilsynet/Internkontrollforskriften §5, AML §3-1; metadane i pochodzenie w chronionej bazie.
+- Test atomowy z kontrolą wersji i niezmienności ofert: rollback 19, commit 19, ponowienie 0; dokładnie 60/60 lokalizacji z chronionego API, 201/201 różnych skrótów WebP i źródeł. Nie zmieniano programu, materiałów podstawowych, odpowiedzi, zakupów ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian oraz **24/24** formularzy na żywo (NB/PL/EN, zgodność cen i NOK, 12 miesięcy, brak wysyłki formularzy i płatności). Stan redakcyjny draft i programme.published=false zachowany.
+- Licznik: Verneombud 201/600 fotografii, 9/30 pełnych galerii (1–8,23); globalnie 1552/4800 i 69/240. To odbiór techniczny partii, nie zamknięcie kursu; pozostałe rzeczywiste dowody nauki, urządzeń i niezależnej kontroli eksperckiej nadal otwarte.
+- Następne konkretne zadanie: lekcja 9 Verneombud „Udział pracowników przed podjęciem decyzji” – zachować zdjęcie 1, uzupełnić 2–20 z ćwiczeniami NB/PL/EN, test i wdrożenie atomowe bez ingerencji w sprzedaż.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 9, udział pracowników przed podjęciem decyzji
+- Wdrożono `verne9-gallery-20261215-v1`: 20 zdjęć (zachowane zdjęcie 1, 19 nowych ChatGPT image_gen z kontrolą rzeczywistych WebP, bez widocznych twarzy) oraz 57 nowych powiązanych ćwiczeń i omówień NB/PL/EN. Tematy: wpływ przed decyzją, różne zmiany i role, język, próby rozwiązań, informacja zwrotna; oficjalne źródła Arbeidstilsynet, AML §§3-1,4-2,6-2, Internkontroll §§4–5, pochodzenie prywatne.
+- Test z kontrolą aktualnej wersji: rollback 19, commit 19, powtórzenie 0; chronione API 60/60 lokalizacji, 220/220 unikalnych skrótów plików i źródeł. Bez zmian materiałów podstawowych, programu, zamówień i danych uczestników.
+- Sprzedaż: **8/8** ofert RPC niezmienione, **24/24** formularze na żywo NB/PL/EN potwierdzone (ceny NOK, 12 miesięcy); brak zgłoszeń klientów i prawdziwej płatności.
+- Licznik: Verneombud 220/600 fotografii, 10/30 pełnych galerii (1–9,23); globalnie 1571/4800 i 70/240. To odbiór techniczny partii, rzeczywiste dowody pomiaru nauki, urządzeń i niezależnej kontroli eksperckiej nadal otwarte.
+- Następne konkretne zadanie: lekcja 10 Verneombud „Niezgodność od zgłoszenia do potwierdzonego zamknięcia” – zachować zdjęcie 1, uzupełnić 2–20, ćwiczenia NB/PL/EN, test i wdrożenie atomowe bez ingerencji w sprzedaż.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 10, niezgodność od zgłoszenia do potwierdzonego zamknięcia
+- Wdrożono `verne10-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen, wszystkie obejrzane po konwersji bez twarzy), 57 nowych zadań i omówień NB/PL/EN. Tematy: obserwacja, zabezpieczenie doraźne, analiza przyczyny, właściciel i termin, weryfikacja i powtórki; źródła Arbeidstilsynet Avvik og avvikshandtering oraz Internkontroll §5 pkt 7–8, pochodzenie i wersja prywatne.
+- Test atomowy: rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 239/239 unikalnych skrótów plików oraz źródeł, niezmienność programu i ofert. Nie zmieniano danych uczestników ani zamówień.
+- Sprzedaż **8/8** ofert RPC niezmienione, **24/24** formularzy NB/PL/EN na żywo potwierdziło zgodność NOK i 12 miesięcy; żadnych płatności i wysyłek.
+- Licznik: Verneombud 239/600 fotografii, 11/30 pełnych galerii (1–10,23); globalnie 1590/4800 i 71/240. Odbiór techniczny tej partii, bez przypisywania rzeczywistych niewykonanych testów nauki, urządzeń i niezależnego eksperta.
+- Następne konkretne zadanie: lekcja 11 Verneombud „Przegląd HMS z doborem próbki i dowodami” – zachować zdjęcie 1, dodać 2–20 z zadaniami NB/PL/EN, test i wdrożenie atomowe z ciągłą sprzedażą.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 11, przegląd HMS z doborem próbki i dowodami
+- Wdrożono `verne11-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez twarzy), 57 zadań i omówień NB/PL/EN: dobór ryzyka i zmian, dokumenty, obserwacje, rozmowy, ograniczenia próbki, rejestr dowodów i skuteczność. Źródła: Arbeidstilsynet Internkontroll oraz Avvik, Internkontrollforskriften §5 pkt 8; metadane prywatne.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 258/258 różnych skrótów WebP oraz źródeł. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Licznik: Verneombud 258/600 fotografii, 12/30 pełnych galerii (1–11,23); globalnie 1609/4800 i 72/240. To odbiór techniczny partii, pozostałe rzeczywiste dowody nauki, urządzeń i niezależnego eksperta otwarte.
+- Następne konkretne zadanie: lekcja 12 Verneombud „Obciążenie ergonomiczne i projektowanie pracy” – zachować zdjęcie 1, uzupełnić 2–20, zadania NB/PL/EN, test i wdrożenie atomowe bez wpływu na sprzedaż.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 12, obciążenie ergonomiczne i projektowanie pracy
+- Wdrożono `verne12-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez twarzy), 57 ćwiczeń i omówień NB/PL/EN: wysokość i zasięg stanowiska, transport, powtarzalność, zmiana zadań, udział pracowników i kontrola skuteczności. Źródła Arbeidstilsynet: ergonomi, manuelt arbeid, kartleggingsverktøy oraz forskrift om organisering, ledelse og medvirkning §§ 2-1, 7-1. Metadane i materiały prywatne.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 277/277 różnych skrótów WebP i pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 277/600 zdjęć, 13/30 pełnych galerii (1–12,23); osiem kursów 1628/4800, 73/240 pełnych galerii. To odbiór techniczny partii, nie zastępuje dowodów rzeczywistej nauki, urządzeń, pełnych rund i niezależnego eksperta.
+- Następne konkretne zadanie: lekcja 13 „Hałas: narażenie, pomiary i udział pracowników” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 13, hałas i narażenie
+- Wdrożono `verne13-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez twarzy), 57 ćwiczeń i omówień NB/PL/EN dotyczących źródeł hałasu, reprezentatywności pomiaru, kontroli u źródła, ochrony słuchu i udziału pracowników. Źródła: Arbeidstilsynet Støy, Måling av støy og målerapporter, Hørselskontroll oraz forskrift om utførelse av arbeid rozdz. 14. Pochodzenie prywatne; zdjęcia nie są dowodem pomiarów.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 296/296 różnych skrótów WebP i pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 296/600 zdjęć, 14/30 pełnych galerii (1–13,23); osiem kursów 1647/4800, 74/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 14 „Drgania narzędzi i pojazdów” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 14, drgania narzędzi i pojazdów
+- Wdrożono `verne14-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez twarzy), 57 ćwiczeń i omówień NB/PL/EN dotyczących drgań ręka–ramię, całego ciała, danych i czasu ekspozycji, utrzymania oraz kontroli skuteczności. Źródła: Arbeidstilsynet Vibrasjoner, Helseundersøkelse i forskrift om utførelse av arbeid rozdz. 14. Pochodzenie prywatne; zdjęcia ilustracyjne.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 315/315 różnych skrótów WebP i pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 315/600 zdjęć, 15/30 pełnych galerii (1–14,23); osiem kursów 1666/4800, 75/240 pełnych galerii. Odbiór techniczny partii, nie pełny odbiór jakościowy; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta pozostają otwarte.
+- Następne konkretne zadanie: lekcja 15 „Zagrożenia chemiczne i rejestr substancji” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 15, zagrożenia chemiczne i rejestr substancji
+- Wdrożono `verne15-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez twarzy), 57 ćwiczeń i omówień NB/PL/EN: stoffkartotek, SDS, substytucja, odciąg, magazynowanie, higiena, szkolenie, awarie i odpady. Źródła: Arbeidstilsynet Kjemikalier, Stoffkartotek, Sikkerhetsdatablad, Ventilasjon ved forurensninger og bruk av kjemikalier oraz forskrift om utførelse av arbeid. Zdjęcia ilustracyjne, nie dane produktów lub dowód zgodności; pochodzenie prywatne.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 334/334 różnych skrótów WebP i pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 334/600 zdjęć, 16/30 pełnych galerii (1–15,23); osiem kursów 1685/4800, 76/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 16 „Czynniki biologiczne i nieoczekiwane narażenie” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 16, czynniki biologiczne i nieoczekiwane narażenie
+- Wdrożono `verne16-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez twarzy), 57 ćwiczeń i omówień NB/PL/EN: drogi narażenia, prace porządkowe, odpady, higiena, nieoczekiwane zdarzenia, dokumentacja, udział pracowników i poufność. Źródła: Arbeidstilsynet Biologiske faktorer, Helseundersøkelse, forskrift om utførelse av arbeid rozdz. 6 oraz arbeidsplassforskriften rozdz. 8. Pochodzenie prywatne; ilustracje nie są identyfikacją czynnika ani pomiarem.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 353/353 różnych skrótów WebP i pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 353/600 zdjęć, 17/30 pełnych galerii (1–16,23); osiem kursów 1704/4800, 77/240 pełnych galerii. Bieżący przebieg wdrożył lekcje 6–16: 209 nowych fotografii i 627 ćwiczeń/omówień w trzech lokalizacjach. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 17 „Jasność ról i sprzeczne wymagania” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 17, jasność ról i sprzeczne wymagania
+- Wdrożono `verne17-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: sprzeczne priorytety, odpowiedzialność, koordynacja, eskalacja, udział pracowników i sprawdzenie zrozumienia. Źródła: Arbeidstilsynet Psykososialt arbeidsmiljø, arbeidsmiljøloven § 4-3 i forskrift om utførelse av arbeid rozdz. 1A. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 372/372 różnych skrótów WebP i 372/372 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 372/600 zdjęć, 18/30 pełnych galerii; osiem kursów 1723/4800, 78/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 18 „Wymagania emocjonalne, wsparcie i regeneracja” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 18, wymagania emocjonalne, wsparcie i regeneracja
+- Wdrożono `verne18-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: obsługa klienta, wsparcie praktyczne i emocjonalne, regeneracja, poufność, zmiany, ocena organizacji i działania. Źródła: Arbeidstilsynet Psykososialt arbeidsmiljø, arbeidsmiljøloven § 4-3 i forskrift om utførelse av arbeid rozdz. 1A. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 391/391 różnych skrótów WebP i 391/391 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 391/600 zdjęć, 19/30 pełnych galerii; osiem kursów 1742/4800, 79/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 19 „Obciążenie pracą, presja czasu i dostępne zasoby” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 19, obciążenie pracą, presja czasu i dostępne zasoby
+- Wdrożono `verne19-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: realny czas i zasoby, priorytety, przerwy, planowanie, pomiar, działania organizacyjne i udział pracowników. Źródła: Arbeidstilsynet Psykososialt arbeidsmiljø, arbeidsmiljøloven § 4-3 i forskrift om utførelse av arbeid rozdz. 1A. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 410/410 różnych skrótów WebP i 410/410 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 410/600 zdjęć, 20/30 pełnych galerii; osiem kursów 1761/4800, 80/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 20 „Nękanie i właściwe postępowanie po zgłoszeniu” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 20, nękanie i właściwe postępowanie po zgłoszeniu
+- Wdrożono `verne20-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: rozróżnianie sygnału i ustaleń, poufność, ochrona przed odwetem, rozmowy i działania organizacyjne. Źródła: Arbeidstilsynet Trakassering; Slik bør arbeidsgiver håndtere varsling; arbeidsmiljøloven §§ 2 A-3, 2 A-4 i 4-3. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 429/429 różnych skrótów WebP i 429/429 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 429/600 zdjęć, 21/30 pełnych galerii; osiem kursów 1780/4800, 81/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 21 „Przemoc, groźby i samotna praca” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 21, przemoc, groźby i samotna praca
+- Wdrożono `verne21-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: warunki samotnej pracy, dostęp do pomocy, zapobieganie przemocy, komunikacja, szkolenie, organizacja i działania po incydencie. Źródła: forskrift om utførelse av arbeid rozdz. 3A; arbeidsmiljøloven §§ 4-1 i 4-3. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 448/448 różnych skrótów WebP i 448/448 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 448/600 zdjęć, 22/30 pełnych galerii; osiem kursów 1799/4800, 82/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 22 „Ocena ryzyka z rzeczywistym udziałem pracowników” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 22, ocena ryzyka z rzeczywistym udziałem pracowników
+- Wdrożono `verne22-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: zagrożenie, narażenie, konsekwencja, niepewność, priorytety, dane, głos pracowników, kontrola i ponowna ocena. Źródła: Arbeidstilsynet Risikovurdering; forskrift om organisering, ledelse og medvirkning §7-1. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 467/467 różnych skrótów WebP i 467/467 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 467/600 zdjęć, 23/30 pełnych galerii; osiem kursów 1818/4800, 83/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 24 „Kontrola zmian i aktualizacja oceny ryzyka” (23 kompletna wcześniej) – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 24, kontrola zmian i aktualizacja oceny ryzyka
+- Wdrożono `verne24-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: nowa maszyna, trasa, pogoda, substancja, organizacja, udział, ryzyko resztkowe i sprawdzenie po zmianie. Źródła: Arbeidstilsynet Risikovurdering; forskrift om organisering, ledelse og medvirkning §7-1. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 486/486 różnych skrótów WebP i 486/486 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 486/600 zdjęć, 24/30 pełnych galerii; osiem kursów 1837/4800, 84/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 25 „Prawo wstrzymania pracy i bezpieczne wznowienie” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 25, prawo wstrzymania pracy i bezpieczne wznowienie
+- Wdrożono `verne25-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: bezpośrednie zagrożenie, proporcjonalny zakres, pilne powiadomienie, uzgodnienie rozwiązań, spór z Arbeidstilsynet, dowód usunięcia przyczyny. Źródła: arbeidsmiljøloven §6-3; Arbeidstilsynet Verneombud – stansingsrett. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 505/505 różnych skrótów WebP i 505/505 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 505/600 zdjęć, 25/30 pełnych galerii; osiem kursów 1856/4800, 85/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 26 „Wypadki przy pracy, zgłoszenie i wnioski” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 26, wypadki przy pracy, zgłoszenie i wnioski
+- Wdrożono `verne26-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: pierwsza pomoc, zgłoszenie ciężkich zdarzeń, dokumentacja, hipotezy systemowe, środki techniczne, kontrola skuteczności. Źródła: arbeidsmiljøloven §§5-1,5-2; Arbeidstilsynet Varsle om arbeidsulykke. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 524/524 różnych skrótów WebP i 524/524 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 524/600 zdjęć, 26/30 pełnych galerii; osiem kursów 1875/4800, 86/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 27 „Zgłaszanie nieprawidłowości i ochrona przed odwetem” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 27, zgłaszanie nieprawidłowości i ochrona przed odwetem
+- Wdrożono `verne27-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: kanały, bezstronność, ochrona informacji, prawa stron, ocena ryzyka odwetu, kontakt oraz działania organizacyjne. Źródła: arbeidsmiljøloven rozdz. 2 A; Arbeidstilsynet Slik bør arbeidsgiver håndtere varsling. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 543/543 różnych skrótów WebP i 543/543 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 543/600 zdjęć, 27/30 pełnych galerii; osiem kursów 1894/4800, 87/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 28 „Kontrola urzędowa, nakaz i sprawdzalne działania” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 28, kontrola urzędowa, nakaz i sprawdzalne działania
+- Wdrożono `verne28-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: zakres, zabezpieczenie, zawiadomienie i decyzja, termin, dokumentacja i sprawdzenie skuteczności; fikcyjne dokumenty i pomiary wyraźnie odróżnione od urzędowych. Źródła: Arbeidstilsynet Tilsyn; arbeidsmiljøloven rozdz. 18. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 562/562 różnych skrótów WebP i 562/562 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 562/600 zdjęć, 28/30 pełnych galerii; osiem kursów 1913/4800, 88/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 29 „Raport roczny AMU i program doskonalenia” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 29, raport roczny AMU i program doskonalenia
+- Wdrożono `verne29-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: skład, równa reprezentacja i BHT, raportowanie, spotkania, odbiorcy, status działań, mierzalne cele, bez fikcyjnych dowodów. Źródła: arbeidsmiljøloven §7-2 ust.6; forskrift om organisering, ledelse og medvirkning §3-7; Arbeidstilsynet Arbeidsmiljøutvalg. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 581/581 różnych skrótów WebP i 581/581 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 581/600 zdjęć, 29/30 pełnych galerii; osiem kursów 1932/4800, 89/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 30 „Zintegrowany projekt zakładu: od sygnału do poprawy” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
+### 15.12.2026 – Verneombud i AMU: lekcja 30, zintegrowany projekt zakładu od sygnału do poprawy
+- Wdrożono `verne30-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: sygnał, udział, ocena ryzyka, warianty techniczne, projekt, działania doraźne i trwałe, udział AMU, weryfikacja, ryzyko resztkowe oraz dokumentowanie. Źródła: Arbeidstilsynet Risikovurdering i Arbeidsmiljøutvalg; arbeidsmiljøloven §7-2. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 600/600 różnych skrótów WebP i 600/600 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 600/600 zdjęć, 30/30 pełnych galerii; osiem kursów 1951/4800, 90/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: Verneombud – odbiór techniczny wszystkich 30 galerii i egzamin końcowy – sprawdzić pełną ścieżkę z dokładnie 20 fotografiami na lekcję; potem dopracować pulę 24 pytań końcowych do trzech odpowiedzi z omówieniem bez zmiany identyfikatorów i kluczy; kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.

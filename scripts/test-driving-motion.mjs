@@ -107,6 +107,55 @@ try{
   for(const result of results){assert.equal(result.differences,0,JSON.stringify(result));assert.ok(result.after<result.before,JSON.stringify(result));}
   console.log('PASS clipped paving pixel equivalence on desktop and touch '+JSON.stringify(results));
  }
+
+ // Compare the production raster with the previous empty-row traversal.
+ // Run the same clipped pedestrian and occluder geometry at both viewports.
+ {
+  const html=readFileSync('public/academy/driving-world.html','utf8');
+  const a=html.indexOf(' function citizenRaster('),b=html.indexOf(' let citizenSurface=',a);
+  assert.ok(a>=0&&b>a);
+  const source=html.slice(a,b),guard='    if(x0>x1||y0>y1)return;';
+  assert.ok(source.includes(guard));
+  for(const mobile of [false,true]){
+   const context=await browser.newContext({viewport:mobile?{width:390,height:700}:{width:1280,height:720},isMobile:mobile,hasTouch:mobile});
+   try{
+    const page=await context.newPage();
+    const result=await page.evaluate(({source,guard,mobile})=>{
+     const old=new Function(source.replace(guard,'')+';return citizenRaster;')(),next=new Function(source+';return citizenRaster;')();
+     let seed=20261215;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+     const [w,h]=mobile?[80,112]:[192,320];
+     let tests=0,triangles=0,differences=0,depthDifferences=0;
+     for(let n=0;n<24;n++){
+      const rect={x:200,y:180,w:100,h:160},faces=[];
+      for(let i=0;i<220;i++){
+       const cx=i%3===0?-800:i%3===1?1200:rect.x+rnd()*rect.w,cy=rect.y+rnd()*rect.h;
+       faces.push({points:Array.from({length:3},()=>[cx+(rnd()-.5)*300,cy+(rnd()-.5)*400,.02+rnd()*.3]),color:i%2?'#a47b5c':'#263a4c',occluder:i%4===0});
+      }
+      const p=new Uint8ClampedArray(w*h*4),q=new Uint8ClampedArray(w*h*4),d=new Float32Array(w*h),e=new Float32Array(w*h);
+      old(faces,rect,w,h,p,d);next(faces,rect,w,h,q,e);
+      for(let i=0;i<p.length;i++)if(p[i]!==q[i])differences++;
+      for(let i=0;i<d.length;i++)if(d[i]!==e[i])depthDifferences++;
+      tests++;triangles+=faces.length;
+     }
+     return {mobile,tests,triangles,differences,depthDifferences};
+    },{source,guard,mobile});
+    assert.equal(result.differences,0,JSON.stringify(result));assert.equal(result.depthDifferences,0,JSON.stringify(result));
+    console.log('PASS clipped pedestrian raster equivalence '+JSON.stringify(result));
+   }finally{await context.close();}
+  }
+  const aClock=html.indexOf(' function roadQuizFeedbackVisible('),bClock=html.indexOf(' function roadQuizHud(){',aClock);
+  assert.ok(aClock>=0&&bClock>aClock);
+  const visible=new Function(html.slice(aClock,bClock)+';return roadQuizFeedbackVisible;')();
+  for(const duration of [5000,8000]){
+   const result={untilMs:100+duration};
+   assert.equal(visible(result,null,false,100+duration-1),true);
+   assert.equal(visible(result,null,false,100+duration),false);
+   assert.equal(visible(result,{},false,100),false);
+   assert.equal(visible(result,null,true,100),false);
+  }
+  assert.equal(visible(null,null,false,100),false);
+  console.log('PASS transient road feedback uses monotonic UI time');
+ }
  for(const width of [1280,390])for(const version of ['reported','fixed']){
   const mobile=width===390;
   const context=await browser.newContext({viewport:{width,height:760},deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile,timezoneId:'Europe/Warsaw',serviceWorkers:'block'});
