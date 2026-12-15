@@ -31,6 +31,25 @@ for(const [i,r] of E.roads.entries())if(i%137===0){
  assert.deepEqual(E.crossingPeopleNear(g,170,true),marked);
 }
 console.log('PASS depot legs and separate pedestrian streams',legs,people);
+// Compare exact selected lamp identities, including ties and radius boundaries.
+{
+ const html=readFileSync('public/academy/driving-world.html','utf8');
+ const start=html.indexOf(' function nearestShadowLamps('),end=html.indexOf(' function draw(elapsed=1/60){',start);
+ assert.ok(start>=0&&end>start);
+ const nearest=new Function(html.slice(start,end)+';return nearestShadowLamps;')();
+ const reference=(lamps,x,y)=>lamps.filter(l=>Math.hypot(l.hx-x,l.hy-y)<28).sort((a,b)=>Math.hypot(a.hx-x,a.hy-y)-Math.hypot(b.hx-x,b.hy-y)).slice(0,2);
+ let seed=72931;
+ const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const edges=[{hx:28,hy:0},{hx:0,hy:0},{hx:0,hy:1},{hx:0,hy:-1},{hx:0,hy:0},{hx:27.9999,hy:0}];
+ for(let n=0;n<1000;n++){
+  const lamps=Array.from({length:n%97},()=>({hx:(rnd()-.5)*120,hy:(rnd()-.5)*120}));if(n%2===0)lamps.push(...edges);
+  const x=n%2===0?0:(rnd()-.5)*60,y=n%2===0?0:(rnd()-.5)*60;
+  const actual=nearest(lamps,x,y),expected=reference(lamps,x,y);
+  assert.equal(actual.length,expected.length);actual.forEach((l,i)=>assert.strictEqual(l,expected[i]));
+ }
+ console.log('PASS 1000 exact lamp selection fixtures');
+}
+await import('./test-driving-body-dynamics.mjs');
 const browser=await chromium.launch({headless:true});
 try{
  for(const width of [1280,390])for(const version of ['reported','fixed']){
