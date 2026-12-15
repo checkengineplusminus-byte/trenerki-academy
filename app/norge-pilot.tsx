@@ -2,6 +2,7 @@ import {workplaceCourse} from '../public/academy/norge-practice.mjs';
 import FallPractice from '../src/norway/FallPractice';
 import StudyLibrary,{libraryLabel,type Book} from '../src/norway/StudyLibrary';
 import CourseOutline from '../src/norway/CourseOutline';
+import {lessonAllowed} from '../src/norway/sequentialAccess.mjs';
 import useReadingPosition from '../src/norway/useReadingPosition';
 import {PracticeAccount} from '../src/norway/usePracticeAnswer';
 import LessonWorkspace from '../src/norway/LessonWorkspace';
@@ -70,7 +71,7 @@ export default function Pilot(){
  const reading=useReadingPosition(user,course);
  const {width:screenWidth}=useWindowDimensions();
  const wide=screenWidth>=960;
- const coursePlanVisible=screenWidth>=1100&&!!book;
+ const coursePlanVisible=screenWidth>=1100&&!!book&&!!state&&!loading;
  useEffect(()=>{const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
   const id=session?.user.id??null;
   if(signedAccount.current&&signedAccount.current!==id)clearAccountDrafts(signedAccount.current);
@@ -82,12 +83,15 @@ export default function Pilot(){
   if(!user){setCatalogue([]);setLoading(false);return}
   async function load(){
    try{if(!course){const list=await courses(locale);if(alive)setCatalogue(list)}else{
+    const [v,list]=await Promise.all([read(locale,course),courses(locale).catch(()=>[])]);
+    if(!alive)return;
     void supabase.rpc('ta_no_course_library',{p_course:course,p_lang:locale}).then(({data,error})=>{
      if(!alive)return;
      const library=!error&&Array.isArray(data?.lessons)&&data.lessons.length?data as Book:null;
+     // Do not trust the presence of a library or a deep-link as evidence of progress.
+     if(library)library.lessons=library.lessons.map(item=>({...item,locked:item.locked===true||!lessonAllowed(v,item)}));
      setBook(library);setLibraryFailed(!library);
     },()=>{if(alive)setLibraryFailed(true)});
-    const [v,list]=await Promise.all([read(locale,course),courses(locale).catch(()=>[])]);
     if(alive){
      setCatalogue(list);setState(v);
      const draft=loadDraft(key,v), previous=submittedWork(v);
@@ -96,13 +100,15 @@ export default function Pilot(){
     }
    }}catch(failure){
     if(!alive)return;
-    if(key&&failure instanceof Error&&['seat_required','preview_only'].includes(failure.message))setLockedAssignment(key);
+    if(key&&failure instanceof Error&&['seat_required','preview_only','course_unavailable','access_denied'].includes(failure.message))setLockedAssignment(key);
     else setError(t.error);
    }finally{if(alive){setLoading(false);scroller.current?.scrollTo({y:0,animated:false})}}
   }
   void load();return()=>{alive=false};
  },[user,course,locale,refresh]);
  const activeLesson:number|undefined=['lesson','capstone'].includes(state?.kind)?state.number:undefined;
+ const allowedLesson=(n:number)=>!!state&&!!book?.lessons.some(item=>item.n===n&&!item.locked);
+ const rememberedLesson=reading.lesson&&allowedLesson(reading.lesson)?reading.lesson:undefined;
  const currentLessonLink=libraryLesson>0&&params.biblioteka!=='1'&&activeLesson===libraryLesson;
  useEffect(()=>{if(currentLessonLink)router.setParams({lekcja:undefined})},[currentLessonLink,router]);
  useEffect(()=>{
@@ -172,11 +178,11 @@ export default function Pilot(){
  }
  function exitLibrary(){router.setParams({lekcja:undefined,biblioteka:undefined,spis:undefined,trening:undefined});setRefresh(x=>x+1);moveTop()}
  function openPractice(n:number){
-  if(busy||lock.current)return;
+  if(busy||lock.current||!allowedLesson(n))return;
   change(()=>{router.setParams({lekcja:String(n),biblioteka:'1',spis:undefined,trening:undefined});moveTop()});
  }
  function chooseLesson(n:number){
-  if(loading||busy||lock.current)return;
+  if(loading||busy||lock.current||!allowedLesson(n))return;
   if(n!==activeLesson){openPractice(n);return}
   // Only a deliberate selection in the course outline opens assessed work.
   // Moving through the reading library or taking a practice test stays ungraded.
@@ -194,7 +200,7 @@ export default function Pilot(){
   nb:{info:'Denne kontoen har ikke tilgang til kurset ennå. Hvis du nettopp har betalt, kan du oppdatere siden om litt.',programme:'Se kursprogrammet',price:'Se pris og tilgjengelighet'},
   en:{info:'This account does not have access to the course yet. If you just paid, refresh the page in a moment.',programme:'View course programme',price:'Check price and availability'}
  }[locale];
- const needsAccess=!!key&&lockedAssignment===key&&!(libraryLesson&&book);
+ const needsAccess=!!key&&lockedAssignment===key;
  const inlineError=error && course===sja && writing && user && !loading && (!libraryLesson || currentLessonLink)
   ? <SubmissionAlert message={error===t.error ? ({
     pl:'Nie udało się potwierdzić wysłania. Twoje odpowiedzi są nadal w formularzu. Sprawdź połączenie i spróbuj ponownie.',
@@ -229,7 +235,7 @@ export default function Pilot(){
     <Action label={accessText.programme} fn={()=>publicPage('/academy/norge/'+course+'/'+locale+'.html')}/>
     <Action label={accessText.price} fn={()=>router.push({pathname:'/norge-kjop',params:{kurs:course,lang:locale}})}/>
    </View>
-  </View>:libraryLesson&&!currentLessonLink?<StudyLibrary key={[user,course,locale].join('/')} course={course} lang={locale} start={libraryLesson} test={params.trening==='stage'||params.trening==='course'?params.trening:null} onTest={mode=>router.setParams({trening:mode??undefined,biblioteka:'1',spis:undefined})} onRead={reading.remember} activeLesson={activeLesson} onChooseLesson={chooseLesson} openContents={params.spis==='1'} onLesson={n=>router.setParams({lekcja:String(n),biblioteka:'1',spis:undefined,trening:undefined})} assessedStage={state?.kind==='checkpoint'&&!state.caseForm&&['open','revise'].includes(state.status)?state.stage:undefined} assessment={state?.kind==='exam'?(state.status==='passed'?'result':state.status==='pending'?'status':'exam'):'status'} onMove={moveTop} onExit={exitLibrary} book={book} failed={libraryFailed} onRetry={()=>setRefresh(x=>x+1)} coursePlanVisible={coursePlanVisible}/>:state&&<View style={{gap:14}}>
+  </View>:state&&libraryLesson&&!currentLessonLink?<StudyLibrary key={[user,course,locale].join('/')} course={course} lang={locale} start={libraryLesson} test={params.trening==='stage'||params.trening==='course'?params.trening:null} onTest={mode=>router.setParams({trening:mode??undefined,biblioteka:'1',spis:undefined})} onRead={reading.remember} activeLesson={activeLesson} onChooseLesson={chooseLesson} openContents={params.spis==='1'} onLesson={n=>{if(allowedLesson(n))router.setParams({lekcja:String(n),biblioteka:'1',spis:undefined,trening:undefined})}} assessedStage={state?.kind==='checkpoint'&&!state.caseForm&&['open','revise'].includes(state.status)?state.stage:undefined} finalUnlocked={state?.kind==='exam'} assessment={state?.kind==='exam'?(state.status==='passed'?'result':state.status==='pending'?'status':'exam'):'status'} onMove={moveTop} onExit={exitLibrary} book={book} failed={libraryFailed} onRetry={()=>setRefresh(x=>x+1)} coursePlanVisible={coursePlanVisible}/>:state&&<View style={{gap:14}}>
    <Text style={{fontSize:wide?22:18,fontWeight:'700',color:'#294f45'}}>{courseTitle}</Text>
    <Text style={{fontWeight:'700'}}>{state.stage?t.stage+' '+state.stage+' / 8 · ':''}{({lesson:t.lesson,checkpoint:state.caseForm?({pl:'Studium przypadku do oceny',nb:'Caseoppgave til vurdering',en:'Assessed case study'})[locale]:t.checkpoint,capstone:t.capstone,exam:t.exam} as Record<string,string>)[state.kind]} {state.number??''}{['lesson','capstone'].includes(state.kind)?' / 30':''}</Text>
    {!coursePlanVisible&&<Action label={({pl:'Spis 30 lekcji',nb:'Oversikt over 30 leksjoner',en:'Contents of all 30 lessons'})[locale]} fn={()=>change(()=>{router.setParams({biblioteka:'1',spis:'1',trening:undefined,lekcja:String(['lesson','capstone'].includes(state.kind)?state.number:1)});moveTop()})}/>}
@@ -239,7 +245,7 @@ export default function Pilot(){
    {inLesson?<LessonWorkspace key={[course,state.number,locale].join('/')} course={course} lesson={state.number} locale={locale} material={m} cases={state.cases}
     initialWork={dirty||state.status==='revise'} coursePlanVisible={coursePlanVisible} onMove={()=>scroller.current?.scrollTo({y:0,animated:false})}>
    <Block label={t.feedback} value={state.feedback}/>
-   {state.status==='pending'&&<Text style={{fontWeight:'700'}}>{t.pending} {({pl:'Możesz już czytać dalsze lekcje i rozwiązywać testy w bazie wiedzy.',nb:'Du kan lese videre og ta øvingstester i kunnskapsbanken.',en:'You can read ahead and take practice tests in the knowledge base.'})[locale]}</Text>}
+   {state.status==='pending'&&<Text style={{fontWeight:'700'}}>{t.pending} {({pl:'Możesz powtarzać odblokowane lekcje. Kolejne otworzą się po zaliczeniu.',nb:'Du kan repetere åpne leksjoner. Neste åpnes når du har bestått.',en:'You can review unlocked lessons. Further lessons open after passing.'})[locale]}</Text>}
    {writing&&<><Block label={t.exercise} value={m.exercise}/>{input('exercise',t.exercise,course===sja?5000:6000,false)}<Block label={t.homework} value={m.homework}/>{input('homework',t.homework,course===sja?5000:6000,false)}
     <Block value={state.question}/>{course===sja&&state.options?.length?choices('answer',lessonChoices(state.options,user||'',state.number)):<><Block value={state.options}/>{input('answer',t.answer,course===sja?2500:6000)}</>}</>}
 
@@ -254,7 +260,7 @@ export default function Pilot(){
    {(state.cases||[]).map((v:any,i:number)=><Block key={i} label={v.title} value={v.brief??v.description}/>)}
    <Block label={t.steps} value={m.steps}/><Block label={t.tips} value={m.tips}/><Block label={t.fact} value={m.curiosity}/><Block label={t.mistakes} value={m.commonMistakes}/><Block label={t.fields} value={m.fields}/>
    <Block label={t.feedback} value={state.feedback}/>
-   {state.status==='pending'&&<Text style={{fontWeight:'700'}}>{t.pending} {({pl:'Możesz już czytać dalsze lekcje i rozwiązywać testy w bazie wiedzy.',nb:'Du kan lese videre og ta øvingstester i kunnskapsbanken.',en:'You can read ahead and take practice tests in the knowledge base.'})[locale]}</Text>}
+   {state.status==='pending'&&<Text style={{fontWeight:'700'}}>{t.pending} {({pl:'Możesz powtarzać odblokowane lekcje. Kolejne otworzą się po zaliczeniu.',nb:'Du kan repetere åpne leksjoner. Neste åpnes når du har bestått.',en:'You can review unlocked lessons. Further lessons open after passing.'})[locale]}</Text>}
    {state.kind==='checkpoint'&&<>
     {!!(stageRetry||state.stageResult)&&<Text accessibilityLiveRegion="polite" style={{fontWeight:'700'}}>{t.feedbackScore} {(stageRetry||state.stageResult).score} / {(stageRetry||state.stageResult).total}</Text>}
     {writing&&state.stageQuestions?.length>0&&<><Text>{({pl:'Odpowiedz na pytania sytuacyjne z tego działu i powtórek. Zapisz swoje uzasadnienie. Komplet poprawnych decyzji otwiera kolejny dział lub egzamin końcowy.',nb:'Svar på situasjonsoppgavene fra dette trinnet og repetisjonen. Begrunn valget skriftlig. Riktige svar åpner neste trinn eller sluttprøven.',en:'Answer the stage and revision scenarios, then explain your decision in writing. All correct choices unlock the next stage or final exam.'})[locale]}</Text>
@@ -291,7 +297,7 @@ export default function Pilot(){
    {state.kind!=='exam'&&typeof state.score==='number'&&state.total>0&&<Text>{t.feedbackScore} {state.score}/{state.total}</Text>}
    {state.kind==='exam'&&['ready','failed'].includes(state.status)&&<Action label={t.ready} disabled={busy} fn={()=>void save(true)}/>}
    </>}
-   <Action label={reading.lesson?({pl:'Kontynuuj czytanie',nb:'Fortsett å lese',en:'Continue reading'})[locale]+' · '+t.lesson+' '+reading.lesson+' / 30':libraryLabel(locale)} fn={()=>change(()=>{router.setParams({biblioteka:'1',trening:undefined,lekcja:String(reading.lesson??(['lesson','capstone'].includes(state.kind)?state.number:1))});moveTop()})}/>
+   <Action label={rememberedLesson?({pl:'Kontynuuj czytanie',nb:'Fortsett å lese',en:'Continue reading'})[locale]+' · '+t.lesson+' '+rememberedLesson+' / 30':libraryLabel(locale)} fn={()=>change(()=>{router.setParams({biblioteka:'1',trening:undefined,lekcja:String(rememberedLesson??(['lesson','capstone'].includes(state.kind)?state.number:1))});moveTop()})}/>
   </View>}
   {!!user&&!loading&&<Action label={t.refresh} disabled={busy} fn={()=>change(()=>setRefresh(x=>x+1))}/>}
  </View></ScrollView></View></PracticeAccount>;

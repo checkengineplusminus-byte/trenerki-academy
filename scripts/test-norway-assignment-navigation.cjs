@@ -57,7 +57,7 @@ function screen(width,lang,work,initial={},storageEnabled=true){
   '../src/norway/studyClient':{sja:route.kurs,read:async()=>work,courses:async()=>[],riskKeys:[],planKeys:[]},
   '../src/norway/finalExamLabels':{finalExamLabels:{[lang]:{}}},'../src/norway/studyLabels':{labels:{[lang]:{send:'SUBMIT',draft:'UNSAVED'}}},
   '../src/norway/useReadingPosition':{default:()=>({remember:()=>{}})},'../src/norway/CourseOutline':courseOutline,
-  '../src/norway/StudyLibrary':library,'../src/norway/submittedWork':{submittedWork:()=>({form:{},rows:5})},
+  '../src/norway/StudyLibrary':library,'../src/norway/sequentialAccess.mjs':require('../src/norway/sequentialAccess.mjs'),'../src/norway/submittedWork':{submittedWork:()=>({form:{},rows:5})},
   '../src/norway/pilotDraft':load('src/norway/pilotDraft.ts')
  });
  const collect=v=>Array.isArray(v)?v.flatMap(collect):v&&typeof v==='object'?[v,...collect(v.children)]:[v];

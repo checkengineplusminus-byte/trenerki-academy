@@ -46,7 +46,7 @@ try{for(const width of [390,1365])for(const [lang,t]of Object.entries(labels)){
   if(endpoint==='ta_no_study'){
    const body=request.postDataJSON();
    if(body.p_action==='courses')return reply([{slug:'no-lift-teori',title:'Memory fixture'},{slug:'no-stillas-stiger-bruker',title:'Other fixture'}]);
-   if(body.p_action==='read')return reply({kind:'lesson',number:1,stage:1,status:'open',revision:'fixture',material:{title:'Fixture assignment',body:'Fixture assignment reading'}});
+   if(body.p_action==='read')return reply({kind:'lesson',number:2,stage:1,status:'open',revision:'fixture',material:{title:'Fixture assignment',body:'Fixture assignment reading'}});
    writes++;throw Error('Formative practice attempted an assessed write');
   }
   return reply([]);

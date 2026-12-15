@@ -2,6 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {ActivityIndicator,Linking,Platform,Pressable,ScrollView,Text,View} from 'react-native';
 import {useLocalSearchParams,useRouter} from 'expo-router';
 import {supabase} from '../src/supabase';
+import {courses} from '../src/norway/studyClient';
 import {noTerms,offerText,practicalSlugs,type NoLang} from '../supabase/functions/_shared/norway-order';
 
 const text={
@@ -23,20 +24,23 @@ export default function NorwayPurchase(){
  const lang:NoLang=route.lang==='pl'||route.lang==='en'?route.lang:'nb',t=text[lang],terms=offerText[lang];
  const [offer,setOffer]=useState<Offer|null>(null),[session,setSession]=useState(false),[owned,setOwned]=useState(false),[loading,setLoading]=useState(true);
  const [delayed,setDelayed]=useState(false);
+ const [granted,setGranted]=useState(false);
+ const grantLabel={pl:'Masz już wcześniej przyznany dostęp (nie jest to nowa płatność).',nb:'Du har allerede fått tilgang (ingen ny betaling).',en:'You already have granted access (not a new payment).'}[lang];
  const [catalogue,setCatalogue]=useState<Quote|null>(null);
  const [accepted,setAccepted]=useState(false),[immediate,setImmediate]=useState(false),[error,setError]=useState(''),[paying,setPaying]=useState(false),[reload,setReload]=useState(0);
  const courseURL='/academy/norge/'+encodeURIComponent(slug)+'/'+lang+'.html';
  const open=()=>router.replace({pathname:'/norge-pilot',params:{kurs:slug,lang}});
  useEffect(()=>{
   let alive=true;
-  setDelayed(false);setOffer(null);setCatalogue(null);setLoading(true);setError('');setAccepted(false);setImmediate(false);setOwned(false);
+  setDelayed(false);setGranted(false);setOffer(null);setCatalogue(null);setLoading(true);setError('');setAccepted(false);setImmediate(false);setOwned(false);
   async function load(){
    const [{data:offers,error:offerError},{data:{session:s},error:sessionError},{data:quote,error:quoteError}]=await Promise.all([supabase.rpc('ta_no_sale_offers'),supabase.auth.getSession(),supabase.rpc('ta_no_catalogue_quote',{p_slug:slug})]);
    if(offerError||sessionError||quoteError)throw Error();
    let has=false;
    if(s){const {data:p,error:e}=await supabase.rpc('ta_no_my_purchases');if(e)throw Error();has=(p||[]).some((row:{slug:string})=>row.slug===slug)}
-   if(alive){setCatalogue(quote);setOffer((offers||[]).find((o:Offer)=>o.slug===slug)||null);setSession(!!s);setOwned(has);setLoading(false)}
-   return has;
+   const assigned=!!s&&!has&&(await courses(lang).catch(()=>[])).some(row=>row.slug===slug);
+   if(alive){setGranted(assigned);setCatalogue(quote);setOffer((offers||[]).find((o:Offer)=>o.slug===slug)||null);setSession(!!s);setOwned(has);setLoading(false)}
+   return has||assigned;
   }
   let timer:ReturnType<typeof setTimeout>;let tries=0;
   async function refresh(){try{const has=await load();if(alive&&route.paid==='1'&&!has){if(tries++<25)timer=setTimeout(refresh,2400);else setDelayed(true)}}catch{if(alive){setError(t.error);setLoading(false)}}}
@@ -48,7 +52,7 @@ export default function NorwayPurchase(){
   try{
    const {data,error:e}=await supabase.functions.invoke('ta-no-checkout',{body:{slug,lang,amount:offer.amount,mode:offer.mode,accepted,immediate,terms:noTerms}});
    if(e){let code='';try{code=(await e.context.json()).error}catch{}
-    if(code==='already_owned'){setOwned(true);return}
+    if(code==='already_owned'){setReload(x=>x+1);return}
     if(code==='sales_closed'){setOffer(null);return}
     throw Error(code==='quote_changed'?t.change:t.error)}
    if(typeof data?.url!=='string'||new URL(data.url).origin!=='https://checkout.stripe.com')throw Error(t.error);
@@ -63,7 +67,7 @@ export default function NorwayPurchase(){
  {slug&&btn('‹ '+t.back,()=>void Linking.openURL('https://trenerki.com'+courseURL))}
  <Text style={{fontSize:30,fontWeight:'800'}}>{t.title}</Text>
  {!loading&&quoted&&<><Text style={{fontSize:21,fontWeight:'700'}}>{quoted.title[lang]}</Text><Text style={{fontSize:20,fontWeight:'700'}}>{t.total} · {price}</Text></>}
- {loading?<ActivityIndicator/>:owned?btn(t.already,open):route.paid==='1'?<>
+ {loading?<ActivityIndicator/>:owned?btn(t.already,open):granted?<><Text>{grantLabel}</Text>{btn(t.already,open)}</>:route.paid==='1'?<>
  <Text accessibilityLiveRegion="polite">{delayed?details[lang].expires:t.waiting}</Text>
  {btn(details[lang].access,()=>router.push({pathname:'/moje-kursy',params:{market:'no',lang}}))}
  </>:offer?<>

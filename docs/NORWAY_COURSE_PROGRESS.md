@@ -2,6 +2,13 @@
 
 **Decyzja właściciela z 15.12.2026 — sprzedaż ciągła.** Wszystkie osiem istniejących ofert ma pozostać aktywnych przez cały czas dalszych prac. Adrian upoważnił asystenta do samodzielnych poprawek i publikacji po testach, bez ponownego pytania o zgodę. Braki odbioru redakcyjnego dokumentować oddzielnie od sprzedaży. Przy kolejnej kontroli potwierdzono 8/8 ofert released, zgodność wszystkich cen NOK z katalogiem, 24/24 odnośniki na żywo oraz formularz SJA 392 NOK, bez transakcji. Zasada obowiązuje także w AGENTS.md i aktywnej automatyzacji.
 
+
+## 15 grudnia 2026 · wszystkie osiem kursów · płatny dostęp i obowiązkowa kolejność
+
+Naprawiono wspólną lukę: biblioteka zwracała pełne 30 lekcji i pozwalała przeskakiwać działy niezależnie od ocenianego postępu. Wdrożona migracja Supabase `norway_sequential_paid_learning_access` ogranicza treść, galerie i czytnik do ważnej opłaconej oferty lub wcześniej jawnie przyznanego dostępu oraz bieżącej lub wcześniejszej lekcji. Samo otwarcie zamówienia, parametr powrotu z płatności i rola właściciela nie stanowią zakupu. Zachowano istniejące ręczne nadania, zamówienia i wszystkie odpowiedzi; nie dodano płatności. Przyszłe lekcje zwracają jedynie tytuł, etap, numer, blokadę i puste pola zgodności ze starszym czytnikiem. Ćwiczenia treningowe nie zaliczają egzaminów działów. W aplikacji blokady, przyciski powrotu do zadania, zakaz próbnego finału przed zaliczeniem ósmego działu oraz osobny komunikat o wcześniej przyznanym dostępie w NB/PL/EN.
+
+Test produkcyjnej bazy `20261215-norway-sequential-access.sql` w transakcji ROLLBACK zakończony: 8 × 3 × 39 = 936 kombinacji pozycji i języków, anonimowy dostęp do funkcji biblioteki zabroniony, brak dostępu przy braku zamówienia, otwartym i wygasłym zamówieniu, dostęp po symulowanej zapłacie, blokady przyszłej treści/zdjęć, wcześniejsze lekcje dostępne. Symulowane pozycje, nie pomiar nauki. Testy jednostkowe 20/20, testy nawigacji i szkicu 30/30. Rozszerzono testy przeglądarkowe w istniejącym darmowym GitHub Actions; publikacja WWW wymaga ich zaliczenia. Wszystkie 8/8 ofert released po migracji, ceny NOK identyczne z katalogiem; brak zmian sprzedaży i danych uczestników. Następny krok: potwierdzić wynik automatycznego wdrożenia i widoczne blokady na żywo, potem kontynuować bieżącą redakcję kursów.
+
 ## 15 grudnia 2026 · uruchomienie sprzedaży
 
 Właściciel zlecił jednoczesne otwarcie wszystkich ośmiu ofert na Trenerki.com. Włączono sprzedaż w istniejącym katalogu po zatwierdzonych cenach. Na stronie działają 24 odnośniki do zakupu i 24 formularze z ceną zgodną z katalogiem w NB, PL i EN. Dostęp jest imienny na 12 miesięcy. Stany redakcyjne materiałów pozostają niezależne od dostępności handlowej.

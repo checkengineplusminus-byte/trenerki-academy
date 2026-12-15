@@ -185,6 +185,7 @@ jobs:
         run: |
           node --experimental-strip-types --test scripts/test-norway-practice-quiz.mjs
           node --experimental-strip-types --test scripts/test-norway-submitted-work.mjs
+          node --test scripts/test-norway-sequential-access.mjs
           npm install --no-save --no-audit --no-fund playwright@1.56.1
           # The Ubuntu runner already includes Chromium runtime libraries.
           # Install only the pinned browser; unrelated apt feeds must not block publication.
@@ -196,6 +197,7 @@ jobs:
           node scripts/test-norway-stage-eight-browser.mjs http://127.0.0.1:8798
           node scripts/test-norway-quiz-resume-browser.mjs http://127.0.0.1:8798
           node scripts/test-norway-practice-memory-browser.mjs http://127.0.0.1:8798
+          node scripts/test-norway-access-browser.mjs http://127.0.0.1:8798
       - name: Direct Expo Hosting deployment (no paid EAS Workflows)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

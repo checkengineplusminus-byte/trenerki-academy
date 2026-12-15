@@ -39,7 +39,7 @@ try{for(const width of [390,1365])for(const [lang,t]of Object.entries(copy)){
   if(endpoint==='ta_no_study'){
    const body=request.postDataJSON();
    if(body.p_action==='courses')return reply([{slug:'no-lift-teori',title:book.title}]);
-   if(body.p_action==='read')return reply({kind:'lesson',number:1,stage:1,status:'open',revision:'fixture',material:{title:'Fixture assessed assignment',body:'Fixture assessed reading'}});
+   if(body.p_action==='read')return reply({kind:'exam',status:'passed',revision:'fixture',material:{title:'Fixture assessed assignment',body:'Fixture assessed reading'}});
    writes++;throw Error('Practice attempted an assessed write');
   }return reply([]);
  });

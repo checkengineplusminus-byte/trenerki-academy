@@ -12,9 +12,9 @@ type Props = {
 };
 
 const copy = {
-  pl: { plan: 'Plan kursu', stage: 'Etap', lesson: 'Lekcja' },
-  nb: { plan: 'Kursoversikt', stage: 'Trinn', lesson: 'Leksjon' },
-  en: { plan: 'Course outline', stage: 'Stage', lesson: 'Lesson' },
+  pl: { plan: 'Plan kursu', stage: 'Etap', lesson: 'Lekcja', locked:'Zablokowana' },
+  nb: { plan: 'Kursoversikt', stage: 'Trinn', lesson: 'Leksjon', locked:'Låst' },
+  en: { plan: 'Course outline', stage: 'Stage', lesson: 'Lesson', locked:'Locked' },
 };
 
 export default function CourseOutline({
@@ -59,23 +59,25 @@ export default function CourseOutline({
           {book.lessons
             .filter((item) => item.stage === index + 1)
             .map((item) => {
-              const selected = item.n === lesson;
+              const locked = item.locked===true;
+              const selected = item.n === lesson&&!locked;
               return (
                 <View key={item.n} ref={selected ? active : undefined}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityState={{ selected }}
+                    accessibilityState={{ selected, disabled:locked }}
+                    disabled={locked}
                     aria-current={selected ? 'page' : undefined}
                     accessibilityLabel={
-                      t.lesson + ' ' + item.n + '. ' + item.title
+                      t.lesson + ' ' + item.n + '. ' + item.title+(locked?' · '+t.locked:'')
                     }
                     onPress={() => onLesson(item.n)}
-                    style={[styles.button, selected && styles.selected]}
+                    style={[styles.button, selected && styles.selected, locked&&{opacity:.55}]}
                   >
                     <Text
                       style={[styles.number, selected && styles.selectedText]}
                     >
-                      {item.n}
+                      {locked?'🔒':item.n}
                     </Text>
                     <Text
                       style={[styles.title, selected && styles.selectedText]}
