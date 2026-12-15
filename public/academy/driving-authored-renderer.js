@@ -493,9 +493,9 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   const spriteKey=wreckViewKey(env,q,m,L,W,H,color,player,actor)||motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor)||softwareSpriteKey(env,q,m,L,W,H,color,player,actor),cached=spriteKey&&softwareSprites.get(spriteKey);
   if(cached){softwareSprites.delete(spriteKey);softwareSprites.set(spriteKey,cached);env.ctx.drawImage(cached,0,0,cached.width,cached.height,q.x+(q.anchorX||0),q.y+(q.anchorY||0),q.w,q.h);const site=env.mirror?"mirror":"main";status.draws[site]++;status.softwareDraws[site]++;return true;}
   if(!cpuModels.has(key))cpuModels.set(key,visualModel(m.id).build(detail));
-  const model=cpuModels.get(key),S=model.spec,ratio=Math.min(1.35,Math.max(.4,backing/extent*1.35),(env.mirror?96:env.preview||player?320:extent>120?224:144)/extent);
+  const model=cpuModels.get(key),S=model.spec,ratio=Math.min(player?2:1.35,Math.max(.4,backing/extent*(player?Math.max(1.35,env.dpr||1):1.35)),(env.mirror?96:env.preview||player?512:extent>120?224:144)/extent);
   const w=Math.max(2,Math.round(q.w*ratio)),h=Math.max(2,Math.round(q.h*ratio));
-  if(!cpuCanvas){cpuCanvas=document.createElement("canvas");cpuCanvas.width=320;cpuCanvas.height=320;cpuCtx=cpuCanvas.getContext("2d",{alpha:true});}
+  if(!cpuCanvas){cpuCanvas=document.createElement("canvas");cpuCanvas.width=512;cpuCanvas.height=512;cpuCtx=cpuCanvas.getContext("2d",{alpha:true});}
   if(!cpuCtx||typeof cpuCtx.createImageData!=="function")return false;
   // Reuse a small pool of CPU raster buffers. Never resize a canvas per car.
   const surfaceKey=w+":"+h;let surface=cpuSurfaces.get(surfaceKey);
@@ -652,10 +652,10 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   // The compositor on some devices resolves the entire WebGL surface
   // even for a tiny source rectangle. Change buffer size only on a change
   // of rendering mode. Main view, player and mirrors share one size.
-  const surface=env.pressure&&!env.preview?224:512;
+  const surface=env.pressure&&!env.preview&&env.dpr<=1?224:512;
   if(canvas.width!==surface){canvas.width=surface;canvas.height=surface;}
   const extent=Math.max(q.w,q.h),close=player||env.preview,cap=Math.min(surface,env.mirror?128:close?512:env.quality===0?224:320);
-  const resolution=Math.min(cap,Math.max(24,Math.ceil(extent*(q.complete?Math.min(1,(env.dpr||1)*1.35):1)*(env.pressure&&!env.preview?(close?1.15:1):close?1.75:1.15))));
+  const resolution=Math.min(cap,Math.max(24,Math.ceil(extent*(q.complete?Math.min(1,(env.dpr||1)*1.35):1)*(env.pressure&&!env.preview?(close?Math.min(2,Math.max(1.15,env.dpr||1)):1):close?1.75:1.15))));
   const width=Math.max(8,Math.round(resolution*q.w/Math.max(q.w,q.h))),height=Math.max(8,Math.round(resolution*q.h/Math.max(q.w,q.h)));
   // Render into the upper-left region of a fixed-size surface. Resizing a
   // WebGL drawing buffer for every actor forces expensive reallocations.
