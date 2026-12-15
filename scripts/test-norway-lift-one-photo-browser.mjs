@@ -20,7 +20,7 @@ const langs=(process.env.NORWAY_PHOTO_LANGS??'pl,nb,en').split(',');
 assert(widths.every(n=>Number.isInteger(n)&&n>=320&&n<=3840)&&new Set(widths).size===widths.length);
 assert(langs.every(n=>['pl','nb','en'].includes(n))&&new Set(langs).size===langs.length);
 assert.equal(new Set(selected).size,selected.length);
-let screenshots=0, reloads=0;
+let screenshots=0, reloads=0, keyboardChecks=0;
 const screenRoot=path.join(fixtureRoot,'screens');
 const server=createServer((req,res)=>{const f=path.resolve(root,'.'+new URL(req.url,origin).pathname);if(!f.startsWith(root+'/')||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);res.end();return;}res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'})[path.extname(f)]||'application/octet-stream');fs.createReadStream(f).pipe(res);});
 await new Promise(resolve=>server.listen(Number(new URL(origin).port),'127.0.0.1',resolve));
@@ -90,8 +90,19 @@ try{for(const width of widths)for(const lang of langs){
      await input.evaluate(el=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
      assert(await input.isEditable());
      assert(await input.evaluate(el=>el===document.activeElement));
-     await input.pressSequentially(draft,{delay:15});
-     assert.equal(await input.inputValue(),draft);
+     // A focused textarea can still miss the first key. Check before sending
+     // spaces, which may otherwise page the exercise out of view.
+     const [first,...rest]=Array.from(draft);
+     const where=`lesson ${lesson}, photo ${p.n}, ${lang}, ${width}px, Chromium ${browser.version()}`;
+     await input.pressSequentially(first);
+     assert.equal(await input.inputValue(),first,'First character missing: '+where);
+     await input.pressSequentially(rest.join(''),{delay:15});
+     assert.equal(await input.inputValue(),draft,'Draft mismatch: '+where);
+     assert(await input.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return el===document.activeElement && r.bottom>0 && r.top<innerHeight;
+     }),'Focus or viewport lost while typing: '+where);
+     keyboardChecks++;
      await compare.click({trial:true});
      continue;
     }
@@ -128,5 +139,6 @@ const count=widths.length*langs.length;
 const tested=photos.filter(p=>(!selected.length||selected.includes(p.n))&&p.n>=firstNew);
 assert.equal(checked,(selected.length||photos.length)*count);
 assert.equal(written+attempts/2,tested.length*count);
+assert.equal(keyboardChecks,written);
 assert.equal(screenshots,langs.includes('pl')?tested.length*widths.length:0);
-console.log(JSON.stringify({imageCases:checked,choiceAttempts:attempts,restoredChoiceResults:attempts,writtenCases:written,restoredDrafts:written,restoredExamples:written,reloads,widths,langs,screenshots,source:'Reader with private fixtures and isolated transport. Gallery state checked across two full page reloads per language and viewport. Protected RPCs tested separately.'}));
+console.log(JSON.stringify({chromium:browser.version(),keyboardChecks,imageCases:checked,choiceAttempts:attempts,restoredChoiceResults:attempts,writtenCases:written,restoredDrafts:written,restoredExamples:written,reloads,widths,langs,screenshots,source:'Reader with private fixtures and isolated transport. Gallery state checked across two full page reloads per language and viewport. Protected RPCs tested separately.'}));
