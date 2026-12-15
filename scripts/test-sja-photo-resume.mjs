@@ -81,7 +81,7 @@ try{for(const width of widths)for(const lang of langs){
   await pick(p);
   await history.click();
   await media.getByText(prev.q,{exact:true}).waitFor();
-  await media.getByText(prev[key],{exact:true}).waitFor();
+  await media.getByText(prev.q,{exact:true}).locator('..').getByText(prev[key],{exact:true}).waitFor();
   assert.equal(await media.getByRole('radio',{checked:true}).count(),0);
   await history.click();
   await choose(now,'yes');
@@ -94,7 +94,7 @@ try{for(const width of widths)for(const lang of langs){
   await pick(p);
   await media.getByText(p.labels[lang].check.why,{exact:true}).waitFor();
   await history.click();
-  await media.getByText(prev[key],{exact:true}).waitFor();
+  await media.getByText(prev.q,{exact:true}).locator('..').getByText(prev[key],{exact:true}).waitFor();
   verified++;
  }
  await page.goto(base+'&foto=1');
