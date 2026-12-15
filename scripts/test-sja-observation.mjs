@@ -1,5 +1,7 @@
 // Synthetic intervals test arithmetic only. They are never saved as human evidence.
 import assert from 'node:assert/strict'
+import {spawnSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
 import {summarize,observationBuild} from './check-sja-observation.mjs'
 const t=Date.UTC(2025,0,1)
 const iso=ms=>new Date(t+ms).toISOString()
@@ -37,4 +39,23 @@ for(const invalid of [observationBuild('3'.repeat(40),content),observationBuild(
 }
 assert.throws(()=>observationBuild('main',content))
 assert.throws(()=>observationBuild(web,''))
+assert.equal(test([first,last]).unitMs.L1,120000)
+assert.deepEqual(test(all).missingActivities,['reading','practice','review'])
+// Same build, 39 units, 480 minutes in both cases. Only the second
+// synthetic input covers all of the specified activities.
+const long=all.map((r,i)=>({...r,build,end:i===38?iso(480*60000):r.end}))
+function verify(rows){
+  const script=fileURLToPath(new URL('./check-sja-observation.mjs',import.meta.url))
+  const result=spawnSync(process.execPath,[script,'--verify',web,content],{
+    input:rows.map(r=>JSON.stringify(r)).join('\n'),encoding:'utf8'
+  })
+  const report=JSON.parse(result.stdout)
+  assert(report.requiresIndependentVerification && report.buildMatched && report.meetsDuration)
+  assert.deepEqual(report.missing,[])
+  assert.equal(Object.values(report.unitMs).reduce((a,b)=>a+b),report.activeMs)
+  return result.status
+}
+assert.equal(verify(long),1)
+const types=['reading','practice','review']
+assert.equal(verify(long.map((r,i)=>i<30?{...r,activity:types[i%3]}:r)),0)
 console.log('SJA observation arithmetic and rejection checks passed (synthetic).')
