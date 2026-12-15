@@ -21,6 +21,16 @@ async function fingerprint(text:string){
 }
 async function compatiblePhoto(scope:string,id:string,revision:string,saved:any){
  if(!scope.includes(',"no-sja-risikovurdering",'))return;
+ // An explanation is shown after the attempt. Keep the same local answer
+ // only when the prompt, key, options and every other field still match.
+ if(/\|"lesson:8"\|"photo:(?:[2-9]|1\d|20)"$/.test(scope)&&typeof saved?.revision==='string'){
+  const old=JSON.parse(saved.revision),current=JSON.parse(revision);
+  const field=id.startsWith('written:')?'why':id.startsWith('activity:')?'explanation':null;
+  if(field&&typeof old?.[field]==='string'&&typeof current?.[field]==='string'){
+   delete old[field];delete current[field];
+   if(JSON.stringify(old)===JSON.stringify(current))return saved.value;
+  }
+ }
  if(id.startsWith('written:')&&scope.endsWith('|"photo:1"')&&typeof saved?.revision==='string'){
   const old=JSON.parse(saved.revision),current=JSON.parse(revision);
   if(old.q===current.q&&old.answer===current.answer&&typeof old.answer==='string'&&old.why===old.answer)
