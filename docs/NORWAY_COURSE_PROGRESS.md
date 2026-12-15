@@ -238,6 +238,13 @@ Staging 19/19; ROLLBACK 19, COMMIT 19, powtórzenie 0; 60/60 odczytów API etyki
 - Licznik: Verneombud 258/600 fotografii, 12/30 pełnych galerii (1–11,23); globalnie 1609/4800 i 72/240. To odbiór techniczny partii, pozostałe rzeczywiste dowody nauki, urządzeń i niezależnego eksperta otwarte.
 - Następne konkretne zadanie: lekcja 12 Verneombud „Obciążenie ergonomiczne i projektowanie pracy” – zachować zdjęcie 1, uzupełnić 2–20, zadania NB/PL/EN, test i wdrożenie atomowe bez wpływu na sprzedaż.
 
+### 15.12.2026 – Verneombud i AMU: lekcja 12, obciążenie ergonomiczne i projektowanie pracy
+- Wdrożono `verne12-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez twarzy), 57 ćwiczeń i omówień NB/PL/EN: wysokość i zasięg stanowiska, transport, powtarzalność, zmiana zadań, udział pracowników i kontrola skuteczności. Źródła Arbeidstilsynet: ergonomi, manuelt arbeid, kartleggingsverktøy oraz forskrift om organisering, ledelse og medvirkning §§ 2-1, 7-1. Metadane i materiały prywatne.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 277/277 różnych skrótów WebP i pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 277/600 zdjęć, 13/30 pełnych galerii (1–12,23); osiem kursów 1628/4800, 73/240 pełnych galerii. To odbiór techniczny partii, nie zastępuje dowodów rzeczywistej nauki, urządzeń, pełnych rund i niezależnego eksperta.
+- Następne konkretne zadanie: lekcja 13 „Hałas: narażenie, pomiary i udział pracowników” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.
