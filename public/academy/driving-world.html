@@ -3983,6 +3983,17 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // CI explicitly substitutes this gate in its intercepted local test fixture.
  const worldGpuEnabled=false;
  let worldSolidPainter=null,worldSolidPainterAttempted=false;
+ function nearestShadowLamps(lamps,x,y){
+  // Exactly the two nearest lights within 28 m; stable source order for ties.
+  // One distance per lamp, no intermediate filtered array or repeated sort distances.
+  let first=null,second=null,d1=28,d2=28;
+  for(const lamp of lamps){
+   const d=Math.hypot(lamp.hx-x,lamp.hy-y);
+   if(d<d1){second=first;d2=d1;first=lamp;d1=d;}
+   else if(d<d2){second=lamp;d2=d;}
+  }
+  return second?[first,second]:first?[first]:[];
+ }
  function draw(elapsed=1/60){
   const vehiclePose=E.impactPose(mixPose(beforeStep,{x:g.x,y:g.y,a:g.a}),g.damage,g.worldT),pose=life?.pose()||vehiclePose,visualT=beforeStep?beforeStep.worldT+(g.worldT-beforeStep.worldT)*renderBlend:g.worldT;
   const responders=E.accidentVehicles(g);
@@ -5542,8 +5553,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     }
    }
    if(night<.02)continue;
-   const lamps=furniture.lamps.filter(l=>Math.hypot(l.hx-caster.x,l.hy-caster.y)<28)
-    .sort((a,b)=>Math.hypot(a.hx-caster.x,a.hy-caster.y)-Math.hypot(b.hx-caster.x,b.hy-caster.y)).slice(0,2);
+   const lamps=nearestShadowLamps(furniture.lamps,caster.x,caster.y);
    for(const lamp of lamps){
     const shadow=E.lampShadow(caster,{...lamp,power:night});if(!shadow)continue;
     const center=shadow.points.reduce((a,p)=>[a[0]+p[0]/shadow.points.length,a[1]+p[1]/shadow.points.length],[0,0]);
