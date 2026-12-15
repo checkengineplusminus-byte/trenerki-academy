@@ -2,7 +2,7 @@
 
 Aktualizacja 15 grudnia 2026. Najnowsza decyzja właściciela: kończyć jeden kurs od początku do pełnego odbioru, uruchomić jego sprzedaż dopiero po spełnieniu wszystkich wymaganych bram i dopiero wtedy przejść do następnego. Bieżącym jedynym priorytetem jest `no-sja-risikovurdering`. Układ nadal ma być wzorowany na kursie Excel. Po każdym przebiegu zapisujemy wynik i jedno konkretne następne zadanie. Automatyzacja ma kontynuować pracę co godzinę w strefie Europe/Oslo.
 
-SJA ma pełne zestawy fotografii w lekcjach 1–26. Sprzedaż zamknięta. Następne konkretne zadanie — Lekcja 27 „Studium: ryzyko organizacyjne i psychospołeczne”. Zachować zdjęcie 1, treść i oceniany bank. Przygotować fotografie 2–20 z zadaniami i omówieniami PL/NB/EN, sprawdzić kadry i pamięć czytnika, zapisać bez duplikatów i zweryfikować chroniony odczyt.
+SJA ma pełne zestawy fotografii w lekcjach 1–26. Sprzedaż zamknięta. Następne konkretne zadanie — Lekcja 27 „Studium: ryzyko organizacyjne i psychospołeczne”. Dokończyć rozpoczętą galerię 2–20 z prywatnych wersji po sprawdzeniu aktywnej pracy. Zachować zdjęcie 1, treść i oceniany bank, przetestować i zweryfikować zapis.
 
 Bieżący kurs to `no-sja-risikovurdering`. Kurs `no-lift-teori` został bezpiecznie zatrzymany po ukończeniu sprawdzalnego zestawu lekcji 22. Wzorem układu są `app/nauka.tsx` dla `excel-skroty` oraz `src/ExcelAcademyLibrary.tsx`.
 
@@ -661,3 +661,7 @@ Zachowano pierwsze zdjęcie i wszystkie trzy wersje lekcji. Sprawdzono 19 nowych
 Chromium 158 w Linuksie z izolowanym transportem, 390 i 1365 px, PL/NB/EN. W 6 przejściach galerii 120 wyświetleń, 120 odtworzonych wyników wyboru oraz 60 odtworzonych szkiców z przykładami po 12 przeładowaniach. Nadal otwarte rundy, pomiar nauki, urządzenia, kontrola ekspercka i końcowa regresja. Sprzedaż zamknięta.
 
 Następne konkretne zadanie — Lekcja 27 „Studium: ryzyko organizacyjne i psychospołeczne”. Zachować zdjęcie 1, treść i oceniany bank. Przygotować fotografie 2–20 z zadaniami i omówieniami PL/NB/EN, sprawdzić kadry i pamięć czytnika, zapisać bez duplikatów i zweryfikować chroniony odczyt.
+
+## 15.12.2026 — SJA, punkt wznowienia w trakcie lekcji 27
+
+W czasie kontroli istniało 7 roboczych wersji zdjęć i zadań, tylko w prywatnym archiwum. Przed wznowieniem sprawdzić aktualną liczbę i dostępność materiałów z tej samej partii. Projekt 19 ćwiczeń w PL/NB/EN zachowano jako `sja27-task-drafts-20261215-v1`. Wersje `sja27-brief-20261215-v1` i `sja27-primary-feedback-20261215-v1` zawierają stan wejściowy i propozycję uzupełnienia omówienia. Zapis próbny SQL dla 27 przygotowany. Na tym etapie brak odbioru galerii. Weryfikacja merytoryczna oparta o § 4-3 arbeidsmiljøloven i przepisy o wykonywaniu pracy nie zastępuje niezależnego odbioru. Nie zmieniono ocenianych odpowiedzi.
