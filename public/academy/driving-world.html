@@ -2283,8 +2283,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const onFoot=!!life?.foot();
   if(canvas.dataset.walkControls!==String(onFoot)){
    canvas.dataset.walkControls=String(onFoot);
-   writeLabel(document.querySelector('[data-key="gas"]'),onFoot?"▲ IDŹ":"▲ GAZ");
-   writeLabel(document.querySelector('[data-key="reverse"]'),onFoot?"↓ TYŁ":"↓ R");
+   for(const control of controlButtons){
+    if(control.dataset.key==="gas")writeLabel(control,onFoot?"▲ IDŹ":"▲ GAZ");
+    if(control.dataset.key==="reverse")writeLabel(control,onFoot?"↓ TYŁ":"↓ R");
+   }
    writeLabel($("sl"),onFoot?"POSTAĆ":"◀ Z");
    if(!onFoot)writeLabel($("sr"),"X ▶");
   }
