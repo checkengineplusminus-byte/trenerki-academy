@@ -87,10 +87,20 @@ begin
   end if;
   entry:=jsonb_build_object('position',position,'kind',kind,'number',number,'stage',stage,'state',state,'task',task);
   if kind='lesson' and jsonb_typeof(material#>'{assessment,options}')='array' then
-   wrong:=jsonb_set(send,'{answer}',to_jsonb(mod((material#>>'{assessment,correctOption}')::int+1,jsonb_array_length(material#>'{assessment,options}'))));
-   reply:=public.ta_sja_pilot_v1(learner,'submit_lesson',lang,wrong);
-   if reply->>'error' is distinct from 'self_check_incorrect' then raise exception 'Wrong lesson choice accepted';end if;
-   entry:=entry||jsonb_build_object('wrong',jsonb_build_object('payload',wrong,'reply',reply));
+   -- Exercise every distractor before the correct retry. Keep the first
+   -- rejection as the existing browser fixture and expose only a count.
+   if jsonb_array_length(material#>'{assessment,options}')<>3
+     or (material#>>'{assessment,correctOption}')::int not between 0 and 2
+     or material#>>'{assessment,correctOption}' is null then raise exception 'Invalid choice set';end if;
+   for offset_no in 1..2 loop
+    wrong:=jsonb_set(send,'{answer}',to_jsonb(mod((material#>>'{assessment,correctOption}')::int+offset_no,3)));
+    reply:=public.ta_sja_pilot_v1(learner,'submit_lesson',lang,wrong);
+    if reply->>'error' is distinct from 'self_check_incorrect' then raise exception 'Wrong lesson choice accepted';end if;
+    if public.ta_sja_pilot_v1(learner,'state',lang,'{}')->>'nextLesson' is distinct from state->>'nextLesson'
+      then raise exception 'Wrong lesson choice advanced';end if;
+    if offset_no=1 then entry:=entry||jsonb_build_object('wrong',jsonb_build_object('payload',wrong,'reply',reply));end if;
+   end loop;
+   entry:=entry||jsonb_build_object('rejectedOptions',2);
   elsif kind='checkpoint' then
    reply:=public.ta_sja_pilot_v1(learner,'submit_checkpoint',lang,send||jsonb_build_object('stageAnswers','{}'::jsonb));
    if reply#>>'{stageResult,passed}' is distinct from 'false' then raise exception 'Stage advanced without choices';end if;
