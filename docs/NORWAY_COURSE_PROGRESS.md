@@ -16,7 +16,17 @@ Wdrożono prywatnie 52 omówienia w 16 lekcjach, 156 wersji językowych. Porówn
 
 Przed zmianą omówień sprawdzono lokalny eksport z aktualnym czytnikiem w 6 konfiguracjach (320 i 1365 px × PL/NB/EN), 30 lekcji, 8 działów, błędne próby i poprawki, finał, 6 jednostronicowych PDF. Symulowany transport i ocena. Osobny test SQL ścieżki w transakcjach wycofanych, także 64 niedozwolone próby i 48 błędnych wariantów na język. Nie jest to pełny odbiór. Pozostają rzeczywiste urządzenia, pięć pełnych rund, pomiar nauki, niezależna weryfikacja specjalisty i rzeczywisty odbiór dokumentu po ocenie. Nie ograniczać sprzedaży.
 
-Następny krok: podesty ruchome, uzupełnić zadania przy zdjęciach w lekcjach 23–30, rozpoczynając od brakującego sprawdzenia w lekcji 23.
+## 15 grudnia 2026 · Podesty ruchome · zadania i galeria lekcji 23
+
+Wdrożenie w prywatnej bazie, bez zmiany aplikacji. Wersja `lift-photo-debrief-20261215-v1` uzupełnia brakujące zadania przy pierwszych zdjęciach lekcji 10 i 23 oraz poprawia opisy i omówienia w lekcjach 24–30. Zweryfikowano 9 zdjęć i 27 wersji językowych. Zachowano poprzednie wersje. Próba wycofana 9, zapis 9, ponowienie 0.
+
+Lekcja 23 „Dojazd pomocy” zachowuje pierwsze zdjęcie. Dodano zdjęcia 2–20 z zadaniami i omówieniami w PL, NB i EN. Zestaw ma 11 zadań pisemnych i 9 wyboru. Obejrzano obrazy WebP, bez widocznych twarzy. Pochodzenie ChatGPT image_gen, sumy SHA-256, źródła, pliki i wersje prywatne `lift23-gallery-20261215-v1-2` do `-20`, stan początkowy i manifest `before-lift23-gallery-20261215-v1`. Kontrola wersji trzech materiałów i zdjęcia nr 1, próba wycofana 19, zapis atomowy 19, ponowienie 0. Zweryfikowano treść i bajty przez chronioną funkcję czytnika dla 20 × 3, bez animacji i bez ujawnienia metadanych. Łącznie 467 różnych plików WebP i 467 różnych źródeł w kursie.
+
+Test techniczny SQL `database/tests/20261212-norway-lift-study-path.sql` (d9785280) po zmianach, transakcja wycofana. Każdy język przeszedł 30 lekcji, 8 etapów, 8 nieudanych prób etapów, egzamin 0/16 i poprawę 16/16, ponowny odczyt wyniku pilotażowego. Otwarte pozostają m.in. urządzenia fizyczne, rzeczywisty pomiar nauki, pełne rundy, praktyka, odbiór PDF po rzeczywistej ocenie i niezależna ocena specjalisty.
+
+Przed i po zmianach 8/8 aktywnych ofert zgodnych z katalogiem i 24/24 przyciski oraz formularze w PL, NB, EN. Sprawdzono kwoty NOK i dostęp 12 miesięcy, bez płatności. Bez edycji stawek, trybu sprzedaży, zamówień ani danych uczestników. Pozostawiono draft i programme.published=false.
+
+Następny krok: podesty ruchome, lekcja 24 „Usterka w trakcie zadania”. Zachować zdjęcie nr 1 i dodać zdjęcia 2–20 z ćwiczeniami i omówieniami PL/NB/EN. Sprawdzić aktualny stan przed zapisem.
 
 ## Archiwum wcześniejszych ustaleń i testów
 
