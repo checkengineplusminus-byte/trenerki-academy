@@ -357,6 +357,13 @@ Staging 19/19; ROLLBACK 19, COMMIT 19, powtórzenie 0; 60/60 odczytów API etyki
 - Verneombud 581/600 zdjęć, 29/30 pełnych galerii; osiem kursów 1932/4800, 89/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
 - Następne konkretne zadanie: lekcja 30 „Zintegrowany projekt zakładu: od sygnału do poprawy” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
 
+### 15.12.2026 – Verneombud i AMU: lekcja 30, zintegrowany projekt zakładu od sygnału do poprawy
+- Wdrożono `verne30-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: sygnał, udział, ocena ryzyka, warianty techniczne, projekt, działania doraźne i trwałe, udział AMU, weryfikacja, ryzyko resztkowe oraz dokumentowanie. Źródła: Arbeidstilsynet Risikovurdering i Arbeidsmiljøutvalg; arbeidsmiljøloven §7-2. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 600/600 różnych skrótów WebP i 600/600 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 600/600 zdjęć, 30/30 pełnych galerii; osiem kursów 1951/4800, 90/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: Verneombud – odbiór techniczny wszystkich 30 galerii i egzamin końcowy – sprawdzić pełną ścieżkę z dokładnie 20 fotografiami na lekcję; potem dopracować pulę 24 pytań końcowych do trzech odpowiedzi z omówieniem bez zmiany identyfikatorów i kluczy; kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.
