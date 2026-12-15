@@ -280,6 +280,20 @@ function platePart(S,id){
 
 // Exact projective mapping sampled from the simulator camera in world units.
 // Orthographic garage and reflected mirror use the same model, with depth testing.
+// Compose roll and pitch in vehicle coordinates about the axle plane.
+ // Keep the unsprung wheel meshes on their original projection.
+function chassisMatrix(M,body){
+ if(!body)return M;
+ const r=clamp(body.cornerRoll||0,-.09,.09),p=clamp(body.loadPitch||0,-.04,.04);
+ if(!r&&!p)return M;
+ const cr=Math.cos(r),sr=Math.sin(r),cp=Math.cos(p),sp=Math.sin(p),out=new Float32Array(16);
+ for(let i=0;i<4;i++){
+  const x=M[i],y=M[4+i],z=M[8+i],up=z*cp-x*sp;
+  out[i]=x*cp+z*sp;out[i+4]=y*cr+up*sr;out[i+8]=up*cr-y*sr;
+  out[i+12]=M[i+12]+.38*(z-out[i+8]);
+ }
+ return out;
+}
 function projection(env,x,y,a,L,W,H,actor){
  if(![x,y,a,L,W,H].every(Number.isFinite)||Math.min(L,W,H)<=0)return null;
  const ca=Math.cos(a),sa=Math.sin(a),world=q=>[x+q[0]*ca-q[1]*sa,y+q[0]*sa+q[1]*ca,q[2]+(actor?.towZ||0)+q[0]*Math.sin(actor?.towPitch||0)],p=q=>env.P(...world(q));
@@ -493,7 +507,8 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   const scale=[L/S.length,W/S.width,H/S.height],M=q.matrix,near=1e-5,steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),lim=Mesh.steeringFor(S),roll=wheelRoll(env,S,player,actor);
   const damage=actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&!(player&&env.g?.playerAvatar?.outside)&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
   const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0,(person>>>12)%4,(!env.mirror&&!env.pressure&&(player||backing>115))?"high":"low"));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,S.trackOnly?"line:"+(actor?.name||"1"):id));
-  function clipCoord(x,y,z){return [M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14],M[3]*x+M[7]*y+M[11]*z+M[15]];}
+  const sprung=q.sprung||M;
+  function clipCoord(x,y,z,M){return [M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14],M[3]*x+M[7]*y+M[11]*z+M[15]];}
   function cut(poly,plane){
    const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=plane(a),db=plane(b);if(da>=0)out.push(a);if((da>=0)!==(db>=0)){const k=da/(da-db);out.push(a.map((v,i)=>v+(b[i]-v)*k));}}return out;
   }
@@ -580,7 +595,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
     const pts=[];for(let j=0;j<3;j++){
      const k=i+j*7,index=table.index[i/7+j];
      if(projected[index]){pts.push(projected[index]);continue;}
-     let p=transform(V[k],V[k+1],V[k+2]);for(let n=0;n<3;n++)p[n]=(p[n]+part.center[n])*scale[n];if(damage?.severity&&!part.wheel&&!part.rigid)p=Mesh.deformBody(p,L,W,H,damage);else if(part.wheel&&damage?.severity)p=p.map((v,i)=>v+wheelShift[i]);const q=clipCoord(...p);
+     let p=transform(V[k],V[k+1],V[k+2]);for(let n=0;n<3;n++)p[n]=(p[n]+part.center[n])*scale[n];if(damage?.severity&&!part.wheel&&!part.rigid)p=Mesh.deformBody(p,L,W,H,damage);else if(part.wheel&&damage?.severity)p=p.map((v,i)=>v+wheelShift[i]);const q=clipCoord(...p,part.wheel?M:sprung);
      if(mat===0){const n=transform(V[k+3],V[k+4],V[k+5]).map((v,j)=>v/scale[j]);q.push(...paintLighting(n,p));}projected[index]=q;pts.push(q);}
     if(mat===4&&model.transparentGlass){glass.push({pts,co,d:pts.reduce((n,v)=>n+v[2]/Math.max(near,v[3]),0)/3});continue;}
     drawTriangle(pts,co,1,mat===0?(scraped?c.map(v=>v*.60):c):null);
@@ -625,6 +640,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
  env={...env,sunVector:localSun(env.sunlight,a)};
  const spec=visualModel(m.id).spec,boundH=spec.trackOnly?H*spec.pantographHeight/spec.height:H;
  const q=projection(env,x,y,a,L,W,boundH,actor);if(!q)return true; // known body outside the frustum, not a generic car
+ if(player&&!env.preview&&!env.mirror)q.sprung=chassisMatrix(q.matrix,env.g?.suspension);
  if(!setup())return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);
  try{
   const viewKey=wreckViewKey(env,q,m,L,W,H,color,player,actor)||motionViewKey(env,q,x,y,a,m,L,W,H,color,player,actor)||distantViewKey(env,q,m,L,W,H,color,player,actor);
@@ -670,7 +686,10 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   gl.uniform2fv(uniform.uIndicators,env.indicators||[0,0]);
   const occupied=!env.preview&&!(player&&env.g?.playerAvatar?.outside)&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
   const drawParts=[...parts.filter(p=>!p.glass)];if(model.transparentGlass&&occupied)drawParts.push(occupantPart(S,person%3!==0,(person>>>12)%4,(!env.mirror&&!env.pressure&&(player||extent>115))?"high":"low"));if(Math.max(q.w,q.h)>45)drawParts.push(platePart(S,S.trackOnly?"line:"+(actor?.name||"1"):id));drawParts.push(...parts.filter(p=>p.glass));
+  let currentProjection=q.matrix;
   for(const part of drawParts){
+   const matrix=part.wheel?q.matrix:q.sprung||q.matrix;
+   if(matrix!==currentProjection){gl.uniformMatrix4fv(uniform.uClip,false,matrix);currentProjection=matrix;}
    if(part.glass){gl.enable(gl.BLEND);gl.blendColor(0,0,0,.32);gl.blendFuncSeparate(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ONE,gl.ZERO);gl.depthMask(false);}
    const delta=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?limits.innerAngle:limits.outerAngle):0;
    gl.uniform1f(uniform.uDeform,part.wheel||part.rigid?0:1);
