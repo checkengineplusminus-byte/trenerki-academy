@@ -2,7 +2,7 @@
 
 Aktualizacja 15 grudnia 2026. Najnowsza decyzja właściciela: kończyć jeden kurs od początku do pełnego odbioru, uruchomić jego sprzedaż dopiero po spełnieniu wszystkich wymaganych bram i dopiero wtedy przejść do następnego. Bieżącym jedynym priorytetem jest `no-sja-risikovurdering`. Układ nadal ma być wzorowany na kursie Excel. Po każdym przebiegu zapisujemy wynik i jedno konkretne następne zadanie. Automatyzacja ma kontynuować pracę co godzinę w strefie Europe/Oslo.
 
-SJA ma pełne zestawy fotografii w lekcjach 1–30. Sprzedaż zamknięta. Następne konkretne zadanie — Lekcja 1 — powiązać 20 istniejących zdjęć z interaktywnymi zadaniami i uzasadnieniami PL/NB/EN, sprawdzić na dwóch szerokościach i potwierdzić bezpieczny zapis.
+SJA ma pełne zestawy fotografii w lekcjach 1–30. Sprzedaż zamknięta. Następne konkretne zadanie — Lekcja 2 — dodać i sprawdzić zadania do 20 istniejących zdjęć w PL/NB/EN.
 
 Bieżący kurs to `no-sja-risikovurdering`. Kurs `no-lift-teori` został bezpiecznie zatrzymany po ukończeniu sprawdzalnego zestawu lekcji 22. Wzorem układu są `app/nauka.tsx` dla `excel-skroty` oraz `src/ExcelAcademyLibrary.tsx`.
 
@@ -13,7 +13,7 @@ Plan całego kursu jest stały po lewej na komputerze. Telefon korzysta ze zwija
 | Kolejność | Kurs | Układ | Treść | Fotografie w bazie | Testy | Blokady odbioru | Następna praca |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Podesty ruchome · `no-lift-teori` | 30 lekcji w PL/NB/EN, pamięć lekcji i wznowienie treningu wdrożone oraz potwierdzone live | 30 odrębnych celów, główne opisy 30 lekcji rozbudowane w PL/NB/EN; pełny odbiór treści otwarty | 448, lekcje 1–22 mają po 20 | 48 przejść działów + 6 treningów całości, 84 próby pamięci; backend: 30 lekcji + 8 działów + finał w PL/NB/EN, wycofane QA; lekcje 1–22 mają kontrolę galerii; lekcja 22: 120 przypadków zdjęć, 120 prób wyboru, 54 pisemne i wszystkie odświeżenia z pamięcią; 60/60 metadanych i 60/60 plików zgodnych; pełna regresja: 720 wersji lekcji, 192 pytania banku, 64 egzaminy działów | Dalsze fotografie, pięć pełnych rund bez klucza, urządzenia, ekspert i pomiar rzeczywistej nauki otwarte | Wstrzymany zgodnie z nowym priorytetem; wrócić dopiero po pełnym odbiorze i uruchomieniu sprzedaży SJA |
-| 2 | SJA · `no-sja-risikovurdering` | Ścieżka ucznia w Chromium przy 320, 390, 820, 1365 i 1920 px, pamięć galerii i poprawionych wierszy | 30 lekcji PL/NB/EN. Odbiór treści otwarty | 600/600, po 20 w każdej z 30 lekcji | 15 przejść QA w dwóch seriach, po 64 testy negatywne na język. Każda z galerii 20–30 ma 60 zgodnych odczytów i 120 prób wyświetlenia | 64 zadania bezpośrednio przy starszych zdjęciach, pełne rundy dydaktyczne, urządzenia, czas nauki i niezależny odbiór | Lekcja 1 — dodać 20 zadań do zdjęć |
+| 2 | SJA · `no-sja-risikovurdering` | Ścieżka ucznia w Chromium przy 320, 390, 820, 1365 i 1920 px, pamięć galerii i poprawionych wierszy | 30 lekcji PL/NB/EN. Odbiór treści otwarty | 600/600, po 20 w każdej z 30 lekcji | 21 przejść QA w trzech seriach, po 64 testy negatywne na język. Każda z galerii 20–30 ma 60 zgodnych odczytów i 120 prób wyświetlenia | 44 zdjęć bez zadania, 19 powtórzeń odpowiedzi w uzasadnieniu na język, pełne rundy dydaktyczne, urządzenia, czas nauki i niezależny odbiór | Lekcja 2 — dodać i sprawdzić zadania do 20 istniejących zdjęć w PL/NB/EN. |
 | 3 | Verneombud i AMU · `no-verneombud-40` | Wspólny czytnik, odbiór kursu otwarty | Dalsza redakcja | 49 | Ścieżka serwerowa PL/NB/EN z wycofaniem danych QA. Odbiór treści i testy użytkowe otwarte | Treści, fotografie, rundy, urządzenia, ekspert i pomiar czasu otwarte | Po SJA przejść cały kurs i poprawić jego materiały |
 | 4 | Rusztowania i drabiny · `no-stillas-stiger-bruker` | Wspólny czytnik, odbiór kursu otwarty | Dalsza redakcja | 30 | Ścieżka serwerowa PL/NB/EN z wycofaniem danych QA. Odbiór treści i testy użytkowe otwarte | Treści, fotografie, rundy, urządzenia, ekspert i pomiar czasu otwarte | Po Verneombud przejść cały kurs i poprawić jego materiały |
 | 5 | Ochrona przed upadkiem · `no-fallsikring-teori` | Wspólny czytnik, odbiór kursu otwarty | Dalsza redakcja | 30 | Ścieżka serwerowa PL/NB/EN z wycofaniem danych QA. Odbiór treści i testy użytkowe otwarte | Treści, fotografie, rundy, urządzenia, ekspert i pomiar czasu otwarte | Po rusztowaniach przejść cały kurs i poprawić jego materiały |
@@ -711,3 +711,13 @@ Zachowano pierwsze zdjęcie i wszystkie trzy wersje lekcji. Sprawdzono 19 nowych
 Chromium 158 w Linuksie z izolowanym transportem, 390 i 1365 px, PL/NB/EN. W 6 przejściach galerii 120 wyświetleń, 120 odtworzonych wyników wyboru oraz 60 odtworzonych szkiców z przykładami po 12 przeładowaniach. Nadal otwarte rundy, pomiar nauki, urządzenia, kontrola ekspercka i końcowa regresja. Sprzedaż zamknięta.
 
 Następne konkretne zadanie — Lekcja 1 — powiązać 20 istniejących zdjęć z interaktywnymi zadaniami i uzasadnieniami PL/NB/EN, sprawdzić na dwóch szerokościach i potwierdzić bezpieczny zapis.
+
+## 15.12.2026 — SJA, weryfikacja ćwiczeń galerii 1
+
+Po komplecie 600 plików, przed korektą galerii 1, porównano metadane 600 zdjęć w trzech językach. Wykonano 6 pełnych przejść na szerokościach 390 i 1365 px, PL/NB/EN. Każde obejmowało 30 lekcji i ich zdjęcia główne, poprawy 8 egzaminów, 7 zachowanych wierszy pracy, finał 12/16 i ponowienie 13/16. Potwierdzono 6 jednostronicowych PDF z 30 lekcjami i 8 etapami. Próby serwerowe po 64 przypadki na język w transakcji wycofanej. Dowód `sja-path-after30-20261215-v1`.
+
+Do lekcji 1 dodano 10 ćwiczeń pisemnych i 10 z wyborem w PL/NB/EN. Sprawdzono 20 plików, 40 kadrów i 60 chronionych odczytów. Zachowano zdjęcia, istniejące odpowiedzi oraz wersje lekcji. Zapisano 20 zmian metadanych, ponowienie 0. Odrzucono błędne źródło pozycji 20. Prywatna wersja `sja-gallery-review-1-20261215-v1`, dowód `sja-gallery-review-1-20261215-v1-qa`, zestaw SHA-256 `e572cfab94119c6c679020fd7492169312a8763270d1ee0b0858e3ba07b90725`.
+
+Chromium na Linuksie, transport izolowany, 390 i 1365 px, PL/NB/EN. W 120 próbach wyświetlenia i po 12 przeładowaniach odtworzono 60 szkiców wraz z przykładami oraz 120 wyników wyboru. To nie jest badanie czasu nauki ani odbiór urządzeń. Sprzedaż zamknięta.
+
+Następne konkretne zadanie — Lekcja 2 — dodać i sprawdzić zadania do 20 istniejących zdjęć w PL/NB/EN.
