@@ -28,7 +28,7 @@ export function observationBuild(reader,content) {
 export function summarize(input, now = Date.now(), expectedBuild = undefined) {
   const rows = input.trim().split(/\r?\n/).map(line => JSON.parse(line))
   const totals = { reading: 0, practice: 0, review: 0, assessment: 0 }
-  const units = new Set()
+  const unitMs = {}
   let finish = 0
   for (const row of rows) {
     assert(Object.keys(row).sort().join(',') === fields)
@@ -45,12 +45,16 @@ export function summarize(input, now = Date.now(), expectedBuild = undefined) {
     assert(start >= finish && end > start && end <= now)
     totals[row.activity] += end-start
     finish = end
-    units.add(row.unit)
+    unitMs[row.unit] = (unitMs[row.unit] ?? 0) + end-start
   }
   const activeMs = Object.values(totals).reduce((a,b)=>a+b,0)
   const missing = [...Array.from({length:30},(_,i)=>'L'+(i+1)),
-    ...Array.from({length:8},(_,i)=>'S'+(i+1)), 'final'].filter(u=>!units.has(u))
+    ...Array.from({length:8},(_,i)=>'S'+(i+1)), 'final'].filter(u=>!Object.hasOwn(unitMs,u))
+  // A long assessment-only log does not document reading, practice or review.
+  // Keep the duration result separate so incomplete observations are diagnosable.
+  const missingActivities = Object.keys(totals).filter(activity=>totals[activity]===0)
   return {course, build:rows[0].build,locale:rows[0].locale,intervals:rows.length,
+    unitMs,missingActivities,
     digest:createHash('sha256').update(input).digest('hex'),missing,totalsMs:totals,activeMs,
     minutes:Math.floor(activeMs/60000), meetsDuration:activeMs>=480*60000,
     buildMatched:expectedBuild!==undefined, requiresIndependentVerification:true}
@@ -64,7 +68,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
     else {
       const result=summarize(readFileSync(0,'utf8'),Date.now(),expected)
       console.log(JSON.stringify(result))
-      if (result.missing.length || !result.meetsDuration) process.exitCode=1
+      if (result.missing.length || result.missingActivities.length || !result.meetsDuration) process.exitCode=1
     }
   } catch {
     console.error('Invalid SJA observation. Check format, version, source and interval ordering.')
