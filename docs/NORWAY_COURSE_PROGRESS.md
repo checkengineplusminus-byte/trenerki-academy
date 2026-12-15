@@ -70,7 +70,17 @@ Przygotowano 19 nowych fotografii ChatGPT image_gen do lekcji 26 „Co wpisuje i
 
 Prywatna, lokalna partia robocza `lift26-private-20261215` poza repozytorium zawiera manifest wersji, 19 WebP, źródła, trzy wersje materiału początkowego, prywatne SQL staging i szablon zweryfikowanej w poprzedniej lekcji transakcji. Nie kopiować do publicznego repozytorium. Dane staging nie są potwierdzone w bazie, nie liczyć galerii jako wdrożonej. Stan ostatni potwierdzony: Lift 505 zdjęć (25/30 pełnych zestawów), SJA 600, pozostałe bez zadeklarowanej zmiany. Nie potwierdzono odbioru ludzkiego, urządzeń ani pełnej ścieżki po tej aktualizacji.
 
-Następne zadanie: kontynuować **lekcję 26**, najpierw odczytać aktualny main, oferty i bieżącą bazę. Jeśli partycja lokalna `lift26-private-20261215` jest dostępna, nie generować ponownie zdjęć. Zweryfikować zgodność wersji i ewentualne istniejące wpisy `lift26-gallery-20261215-v1-*`, zapisać prywatnie pozycje 2–20 z lokalnego manifestu i staging, przeprowadzić atomową próbę ROLLBACK, zapis, idempotentne ponowienie i test czytnika oraz sprzedaży. Po potwierdzeniu dopiero przejść do lekcji 27. Jeśli wersja treści się zmieniła, najpierw dopasować i przetestować bez nadpisywania.
+## 15 grudnia 2026 · Podesty ruchome · galeria lekcji 26 wdrożona
+
+Przywrócono połączenie administracyjne. Zachowano poprzednio przygotowaną partię, bez ponownego generowania. Prywatny staging 19/19 zgodny z manifestem `lift26-gallery-20261215-v1-2`–`-20`: ChatGPT image_gen, osobne zdjęcia, obejrzane bez widocznych twarzy, źródła oraz sumy SHA-256, 57 zadań i omówień PL/NB/EN. Lekcja 26 „Co wpisuje instruktor?” ma 20 zdjęć, w tym niezmienione zdjęcie nr 1. Kontrola wersji trzech materiałów i pierwszego zdjęcia, kopia poprzedniego stanu, próba ROLLBACK 19, atomowy zapis 19, ponowienie 0, chroniony interfejs czytnika 60/60 odczytów etykiet i bajtów. Bez animacji ani ujawnienia metadanych. 524 różne pliki WebP i 524 różne źródła. Nie zmieniano kodu WWW.
+
+Po zmianie test SQL `database/tests/20261212-norway-lift-study-path.sql` (77afbfd0) w PL/NB/EN: 30 lekcji, 8 działów, 8 błędnych prób działów, finał 0/16 i poprawa 16/16, zapis wyniku pilotażowego. Transakcja wycofana, żadnego rzeczywistego zamówienia, płatności, odpowiedzi ani oceny. Nie jest to niezależny odbiór specjalisty, praktyka, pomiar nauki ani test rzeczywistych urządzeń i pięciu pełnych rund.
+
+**Sprzedaż:** 8/8 ofert released, identyczny odczyt `ta_no_sale_offers()` przed/po, zgodność kwot NOK z katalogiem. Przed i po wdrożeniu 24/24 odnośniki i 24/24 formularze zakupu na żywo w PL/NB/EN, cena i 12 miesięcy dostępu zgodne. Bez akceptowania regulaminów, płatności, zmian handlowych lub dodatkowych kosztów. Zachowano draft i programme.published=false.
+
+Galerie: Lift 524 (26/30 pełnych zestawów), SJA 600 (30/30), Verneombud 49 (1/30), rusztowania 30, fallsikring 30, podstawy HMS 31, HMS kierownicy 30, internkontroll 30. Łącznie 1324/4800 zdjęć, 57/240 pełnych lekcji.
+
+Następne zadanie: **Lift, lekcja 27 „Zmiana modelu po szkoleniu”** — odczytać bieżące trzy materiały, zachować zdjęcie 1, przygotować i obejrzeć 19 nowych fotografii ChatGPT image_gen oraz zadania i omówienia PL/NB/EN dostosowane do granic szkolenia na konkretnym sprzęcie; wersjonowany staging, próba ROLLBACK, zapis atomowy, ponowienie, czytnik, test ścieżki i kontrola wszystkich 8 ofert przed/po. Kontynuować lekcje 28–30, następnie kolejne możliwe prace.
 
 ## Archiwum wcześniejszych ustaleń i testów
 
