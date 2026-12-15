@@ -491,7 +491,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   colors.push(rgb(["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4]),rgb(["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4]),rgb(["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5]),rgb("#ded9d1"),rgb(["#494235","#324c59","#575d43","#292a29"][(person>>>10)%4]),rgb("#986359"),rgb(["#a97c60","#94674e","#b18b71","#805c45"][person%4]));
   const parked=!player&&actor?.site!==undefined,lightOn=!parked&&!env.preview&&(env.sunlight?.level<.65||env.weather?.rain>.05),brake=!parked&&(player?!!env.g?.braking:!!actor?.braking),amb=clamp(env.ambient??1,.1,1);
   const scale=[L/S.length,W/S.width,H/S.height],M=q.matrix,near=1e-5,steering=clamp(player?env.g?.steering||0:actor?.steering||0,-1,1),lim=Mesh.steeringFor(S),roll=wheelRoll(env,S,player,actor);
-  const damage=actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
+  const damage=actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&!(player&&env.g?.playerAvatar?.outside)&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
   const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0,(person>>>12)%4,(!env.mirror&&!env.pressure&&(player||backing>115))?"high":"low"));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,S.trackOnly?"line:"+(actor?.name||"1"):id));
   function clipCoord(x,y,z){return [M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14],M[3]*x+M[7]*y+M[11]*z+M[15]];}
   function cut(poly,plane){
@@ -668,7 +668,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   // Final glazing alpha is always one: an empty cabin ray cannot expose asphalt.
   gl.uniform1f(uniform.uGlassAlpha,1);
   gl.uniform2fv(uniform.uIndicators,env.indicators||[0,0]);
-  const occupied=!env.preview&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
+  const occupied=!env.preview&&!(player&&env.g?.playerAvatar?.outside)&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
   const drawParts=[...parts.filter(p=>!p.glass)];if(model.transparentGlass&&occupied)drawParts.push(occupantPart(S,person%3!==0,(person>>>12)%4,(!env.mirror&&!env.pressure&&(player||extent>115))?"high":"low"));if(Math.max(q.w,q.h)>45)drawParts.push(platePart(S,S.trackOnly?"line:"+(actor?.name||"1"):id));drawParts.push(...parts.filter(p=>p.glass));
   for(const part of drawParts){
    if(part.glass){gl.enable(gl.BLEND);gl.blendColor(0,0,0,.32);gl.blendFuncSeparate(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ONE,gl.ZERO);gl.depthMask(false);}

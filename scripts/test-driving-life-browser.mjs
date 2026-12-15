@@ -12,7 +12,14 @@ assert.equal(html.split(marker).length,2,'expected one driving fixture anchor');
 // Step the real frame handler at fixed intervals while a key/finger is held.
 // Keep Playwright's own animation frames untouched for pointer hit testing.
 const fixture=`
+ const sceneBodies=E.pedestrianSceneBodies;
+ let parkedOccluder=null;
+ E.pedestrianSceneBodies=function(...args){
+  if(life?.foot()&&args[4]&&args[5])parkedOccluder=[args[5].x,args[5].y];
+  return sceneBodies.apply(this,args);
+ };
  window.__lifeTest={
+  parkedOccluder:()=>parkedOccluder,
   step(){frame(last?last+100:1000);},
   state(){return {parked:[g.index,g.x,g.y,g.a,g.dist,g.fuel,g.bank],brake:g.handbrake,
    avatar:life.pose(),held:held.size,job:g.career?.active,balance:g.career?.balance,
@@ -67,6 +74,11 @@ try{
   assert.ok(await page.locator('#vehicle').isDisabled());
   await step();
   assert.equal(await page.locator('#map').getAttribute('data-on-foot'),'true');
+  assert.ok(await page.locator('#mirrors').isHidden(),'no dashboard mirrors while walking');
+  const expectedDistance=Math.round(Math.hypot(outside.avatar.x-before.parked[1],outside.avatar.y-before.parked[2]));
+  const label=await page.locator('#sr').innerText();
+  if(label.startsWith('AUTO'))assert.equal(label,'AUTO '+expectedDistance+' m','distance relative to the parked car');
+  assert.deepEqual(await page.evaluate(()=>window.__lifeTest.parkedOccluder()),before.parked.slice(1,3),'parked car occluder stays at the vehicle pose');
   assert.equal(await page.locator('#map').getAttribute('data-render'),'ok');
   if(mobile){
    const cdp=await page.context().newCDPSession(page);
