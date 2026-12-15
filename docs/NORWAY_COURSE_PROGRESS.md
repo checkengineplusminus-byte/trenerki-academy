@@ -182,6 +182,10 @@ Staging 19/19, test porównania wersji programu/lekcji i zdjęcia nr 1, ROLLBACK
 
 Łącznie 1457/4800 zdjęć i 64/240 pełnych galerii. **Następne zadanie: Verneombud i AMU — lekcja 4 „Szkolenie, kompetencje i dokumentacja” (1/20)**. Zachować oryginał nr 1, uzupełnić do 20 ilustracji i zadań PL/NB/EN, zweryfikować źródła §§ 3-18–3-21, zapisać atomowo po kontroli wersji i testach API/sprzedaży; kontynuować lekcję 5.
 
+## 15 grudnia 2026 · Verneombud i AMU · lekcja 4, komplet galerii
+
+Wdrożono do prywatnego materiału wersję `verne4-gallery-20261215-v1`. Zachowano oryginalne zdjęcie 1; dodano 19 odrębnych fotografii ChatGPT image_gen, 57 zadań PL/NB/EN (pisemne i wybór z omówieniem), powiązanych z ćwiczeniami o szkoleniu i weryfikacji umiejętności. Obejrzano wszystkie faktyczne WebP, odrzucono kandydat z manekinem i zastąpiono bezosobowym zdjęciem sali. Metadane, odciski źródeł, kopie i treści wyłącznie w chronionej bazie. Źródła oficjalne: forskrift om organisering, ledelse og medvirkning §§ 3-18–3-21, arbeidsmiljøloven § 6-5, Arbeidstilsynet – verneombud. Test atomowy: ROLLBACK 19 / COMMIT 19 / powtórzenie 0, 20 zdjęć / 60 zgodnych odczytów językowych. Verneombud: 125/600 zdjęć (5/30 pełnych galerii: 1–4 i 23); razem 1476/4800, 65/240 galerii. Stan handlowy: 8/8 ofert niezmienionych w SQL i 24/24 formularze PL/NB/EN na żywo po zmianie, ceny NOK, 12 miesięcy, niezaznaczone warunki i zablokowane płacenie przed zgodą; bez płatności, zamówień i ingerencji w dane uczniów. Otwarte rzeczywiste testy urządzeń, pomiary nauki, niezależny ekspert i rundy jakościowe. Następne zadanie: lekcja 5 AMU, zachować obraz 1, uzupełnić 2–20 i powiązane zadania; zastosować tylko po oględzinach i transakcyjnym teście.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.
