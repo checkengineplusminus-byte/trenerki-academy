@@ -2052,7 +2052,7 @@ function worldEngine(options={}){
  function parkedCollision(g,bodyPose=g){return parkedNear(g.x,g.y,vehicle(bodyPose.index).trailer?playerLength(bodyPose)+4:7,g).find(p=>playerContact(bodyPose,p,p.a,actorLength(p),actorWidth(p)))||null;}
  function direct(r,dir){return {r,dir,from:dir===1?r.A:r.B,to:dir===1?r.B:r.A,a:ang(r.a+(dir===1?0:Math.PI))};}
  function lane(r,dir,d,offset){const u=dir===1?d:r.len-d,o=offset===undefined?(r.ramp||r.feature.roundabout||r.feature.homeDrive?0:r.feature.siteAisle?1.8:r.width*.25):offset;return {x:r.A.x+r.dx*u-r.dy*o*dir,y:r.A.y+r.dy*u+r.dx*o*dir};}
- function rule(r,dir){const n=direct(r,dir).to;if(rampControl(r,n)==="rampYield")return "yield";if(!n.type||r.station||r.motorway||r.expressway||r.ramp||r.feature.roundabout)return null;if(n.type==="roundabout")return "yield";if(n.type==="light"||n.type==="equal")return n.type;if(n.priorityRoute)return (r.chain?.key||r.name)===n.priorityRoute?null:n.type;if(Math.abs(r.dy)>.7)return n.type;return null;}
+ function rule(r,dir){const n=dir===1?r.B:r.A;if(rampControl(r,n)==="rampYield")return "yield";if(!n.type||r.station||r.motorway||r.expressway||r.ramp||r.feature.roundabout)return null;if(n.type==="roundabout")return "yield";if(n.type==="light"||n.type==="equal")return n.type;if(n.priorityRoute)return (r.chain?.key||r.name)===n.priorityRoute?null:n.type;if(Math.abs(r.dy)>.7)return n.type;return null;}
  function addSign(r,dir,d,code,value){const p=lane(r,dir,clamp(d,0,r.len),r.width/2+1.7);signs.push({...p,code,value,r,dir,heading:direct(r,dir).a,distance:clamp(d,0,r.len)});}
  function sideStreetYield(r,dir,n){
   let road=r,direction=dir,after=0;
@@ -2582,11 +2582,11 @@ function worldEngine(options={}){
    const along=dir===1?start+age:end-age,p=lane(r,1,along,-dir*roadsideProfile(r).walkOffset);
    return {...p,id:"pedestrian-"+r.id+"-"+dir,road:r.id,d:along,dir,kind:"pedestrian",a:direct(r,dir).a,v:speed,walkDistance:(t+phase)*speed,walking:true,crossing:false,entering:false,turning:false};
   }
-  const group=urbanStreamParents.get(r.id),pieces=group?group.pieces.map(p=>p.r):[r],root=group?.old.id??r.id;
-  const cityWalk=kind==="sidewalk",key=[root,group?"street":f.start,group?"":f.end,kind,cityWalk?dir:0].join(":");
-  const speed=cityWalk?civilianWalkSpeed(kind+"-"+root+"-"+dir,1.15+(root%3)*.1):1.15+(root%3)*.1;
+  const group=urbanStreamParents.get(r.id),root=group?.old.id??r.id;
+  const cityWalk=kind==="sidewalk",key=root+":"+(group?"street:":f.start+":"+f.end)+":"+kind+":"+(cityWalk?dir:0);
   let path=roadsideLoopCache.get(key);
   if(!path){
+   const pieces=group?group.pieces.map(p=>p.r):[r];
    const first=pieces[0],last=pieces.at(-1),start=group?clamp(roadsideProfile(first)?.start??0,0,first.len-.2):f.start,end=group?clamp(roadsideProfile(last)?.end??last.len,.2,last.len):f.end;
    const centre=cityWalk?dir*f.walkOffset:0,side=kind==="pedestrian"?-1:1;
    const radius=cityWalk?.32:roadsideProfile(r).walkOffset;
@@ -2607,11 +2607,13 @@ function worldEngine(options={}){
     for(let j=1;j<=steps;j++){const d=hi+(lo-hi)*j/steps;points.push({...lane(road,1,d,centre-side*radius),road:road.id,dir:-1,d,turning:i>0&&j===1});}
    }
    for(let i=1;i<=16;i++){const a=-Math.PI/2-i*Math.PI/16,d=atStart+turnRadius*Math.cos(a);points.push({...lane(first,1,d,centre+side*radius*Math.sin(a)),road:first.id,dir:-1,d,turning:true});}
-   path=travelPath(points);roadsideLoopCache.set(key,path);
+   path=travelPath(points);
+   path.speed=cityWalk?civilianWalkSpeed(kind+"-"+root+"-"+dir,1.15+(root%3)*.1):1.15+(root%3)*.1;
+   roadsideLoopCache.set(key,path);
   }
-  const walkDistance=(t+phase)*speed+root*13+(dir<0&&!cityWalk?path.length/2:0),distance=mod(walkDistance,path.length),p=travelPose(path,distance),road=roads[p.road],projectionPoint=projection(road,p.x,p.y);
-  const actualDir=Math.cos(p.a-road.a)>=0?1:-1,crossing=kind==="pedestrian"&&Math.abs(projectionPoint.side)<road.width/2+1;
-  let index=1;while(index<path.arc.length-1&&path.arc[index]<distance)index++;
+  const speed=path.speed,walkDistance=(t+phase)*speed+root*13+(dir<0&&!cityWalk?path.length/2:0),distance=mod(walkDistance,path.length);
+  const index=travelSegment(path,distance),p=travelPoseAt(path,distance,index),road=roads[p.road];
+  const actualDir=Math.cos(p.a-road.a)>=0?1:-1,crossing=false; // Dedicated pedestrian roads returned above.
   const turning=!!(path.points[index].turning||path.points[index-1].turning);
   return {...p,id:kind+"-"+root+"-"+dir,kind:kind==="sidewalk"?"pedestrian":kind,dir:actualDir,v:speed,walkDistance,walking:true,crossing,entering:crossing,turning};
  }
@@ -3204,10 +3206,17 @@ function worldEngine(options={}){
    addSign(r,dir,at+length/2+100,"B-34",30);
   }
  }
+ // Roadworks are fixed at map creation. Preserve source order for roads
+ // with multiple worksites; their lights and occupancy remain live.
+ const worksByRoad=new Map();
+ for(const z of workZones){
+  if(!worksByRoad.has(z.r))worksByRoad.set(z.r,[]);
+  worksByRoad.get(z.r).push(z);
+ }
  function workPhase(zone,t){const phase=mod(t+zone.id*11,72);return phase<26?1:phase>=36&&phase<62?-1:0;}
  function workControl(r,dir,d,t,actors=[],ignore=null,length=4.6){
   const u=dir===1?d:r.len-d;
-  const zone=workZones.find(z=>z.r===r&&u>z.d-z.length/2-100&&u<z.d+z.length/2+100);if(!zone)return null;
+  const zone=worksByRoad.get(r)?.find(z=>u>z.d-z.length/2-100&&u<z.d+z.length/2+100);if(!zone)return null;
   const entry=zone.d-dir*(zone.length/2+47),gap=(entry-u)*dir-length/2;
   const inside=Math.abs(u-zone.d)<zone.length/2+40;
   const occupied=actors.some(o=>o.id!==ignore&&o.road===r.id&&o.dir!==dir&&Math.abs(projection(r,o.x??npcPoint(o).x,o.y??npcPoint(o).y).u-zone.d)<zone.length/2+actorLength(o.n||o)/2+38);
@@ -4579,24 +4588,32 @@ function worldEngine(options={}){
  function followingContinuation(r,dir){
   const q=direct(r,dir);if(q.to.type==="roundabout")return null;
   const next=straightExit(r,dir);if(next)return next;
-  const candidates=q.to.edges.flatMap(e=>e===r?[]:e.A===q.to?[direct(e,1)]:!e.oneway?[direct(e,-1)]:[]).filter(e=>!e.r.station&&!e.r.feature.closed&&!e.r.feature.parking&&!e.r.feature.roundabout);
-  if(q.to.edges.length!==2||candidates.length!==1)return null;
-  const b=candidates[0],same=r.chain?.key&&r.chain.key===b.r.chain?.key||r.name===b.r.name;
+  if(q.to.edges.length!==2)return null;
+  const e=q.to.edges[0]===r?q.to.edges[1]:q.to.edges[0];
+  if(e===r||e.A!==q.to&&e.oneway||e.station||e.feature.closed||e.feature.parking||e.feature.roundabout)return null;
+  const b=direct(e,e.A===q.to?1:-1),same=r.chain?.key&&r.chain.key===b.r.chain?.key||r.name===b.r.name;
   return same&&Math.abs(ang(b.a-q.a))<=.9?b:null;
+ }
+ // Internal road IDs are non-negative integer indices. A signed key
+ // separates the two directions without allocating strings for every pair.
+ function directedKey(id,dir){
+  if(typeof id==="string"&&String(+id)===id)id=+id;
+  if(dir==="1"||dir==="-1")dir=+dir;
+  return Number.isInteger(id)&&id>=0&&(dir===1||dir===-1)?(dir===1?id:-1-id):id+":"+dir;
  }
  function followingLeader(r,dir,p,actors,id,length=4.5,range=180,rider=null){
   if(r.feature.roundabout&&dir===1)return ringLeader(r,p,actors,id,length);
   const pr=projection(r,p.x,p.y),ownSide=pr.side*dir,highway=r.motorway||r.expressway,ownAlong=dir===1?pr.u:r.len-pr.u;
-  const segments=new Map([[r.id+":"+dir,{r,dir,base:-ownAlong}]]);let q={r,dir},base=r.len-ownAlong;
+  const segments=new Map([[directedKey(r.id,dir),{r,dir,base:-ownAlong}]]);let q={r,dir},base=r.len-ownAlong;
   for(let i=0;i<12&&base<range;i++){
    const next=followingContinuation(q.r,q.dir);if(!next)break;
-   const k=next.r.id+":"+next.dir;if(segments.has(k)||!!(next.r.motorway||next.r.expressway)!==!!highway||next.r.feature.roundabout)break;
+   const k=directedKey(next.r.id,next.dir);if(segments.has(k)||!!(next.r.motorway||next.r.expressway)!==!!highway||next.r.feature.roundabout)break;
    segments.set(k,{r:next.r,dir:next.dir,base});base+=next.r.len;q=next;
   }
   let best=null;
   for(const o of actors){
    if(o.id===id||!Number.isFinite(o.x)||!Number.isFinite(o.y)||!Number.isFinite(o.v)||o.v<0||o.n?.turn)continue;
-   const seg=segments.get(o.road+":"+o.dir);if(!seg)continue;
+   const seg=segments.get(directedKey(o.road,o.dir));if(!seg)continue;
    const p=projection(seg.r,o.x,o.y),side=p.side*seg.dir,along=seg.dir===1?p.u:seg.r.len-p.u,ahead=seg.base+along;
    if(highway&&(ownSide<0)!==(side<0))continue;
    const expected=ownSide+(ownSide<0?-1:1)*(seg.r.width-r.width)*.25;
@@ -4627,10 +4644,10 @@ function worldEngine(options={}){
   const braking=Math.sqrt(Math.max(0,lead.v*lead.v+2*brake*usable));
   return Math.max(0,Math.min(adjust,braking));
  }
- function playerFollowing(g,cur,dt,actors=localActors(g)){
+ function playerFollowing(g,cur,dt,actors){
   const r=cur.r,dir=cur.dir,d=dir===1?cur.u:r.len-cur.u;
   if(!(r.motorway||r.expressway)||g.v<=0||r.oneway&&dir!==1){g.follow=null;g.followWarning="";return;}
-  const lead=followingLeader(r,dir,g,actors,"player",playerLength(g),180);
+  const lead=followingLeader(r,dir,g,actors??localActors(g),"player",playerLength(g),180);
   const overtaking=g.pass&&g.pass.road===r.id&&cur.side*dir<-.45&&passZone(r,dir,d);
   const min=legalGap(g.v);
   if(!lead||overtaking||lead.gap>=min){g.follow=null;g.followWarning="";return;}
@@ -4641,7 +4658,24 @@ function worldEngine(options={}){
   if(g.follow.time>=2&&!g.follow.charged){fault(g,15,"Za mały odstęp na A/S (art. 19 ust. 3a PoRD)","Odpuść gaz i zwiększ odległość od pojazdu przed Tobą.");g.follow.charged=true;}
  }
  // Keep the student visible on authorised detours and during off-road recovery.
- function localActors(g){const l=drivableLocation(g),avatar=playerAvatarBody(g);return [...yardVehicles(g).map(({n,p})=>({...p,id:n.id,kind:n.kind,v:0,length:n.length,width:n.width})),...recoveryActors(g),...g.traffic.filter(n=>!recoveryControls(g,n.id)).map(n=>({...npcPoint(n),n,id:n.id,kind:n.kind||"car",road:n.road,dir:n.dir,v:n.v,a:npcHeading(n),length:actorLength(n),width:actorWidth(n),signal:n.signal||n.junctionSignal||0,passTarget:n.pass?.id,passReturning:!!n.pass?.returning})),...(avatar?[avatar]:[]),{x:g.x,y:g.y,id:"player",kind:"player",...(vehicle(g.index).trailer?{bodies:playerBodies(g)}:{}),road:l?.propertyAccess?-1:l?.r.id??-1,dir:l?.dir??1,v:Math.max(0,g.v),a:g.a,length:playerLength(g),width:vehicle(g.index).width||1.85,signal:g.signal,passTarget:g.pass?.id,passReturning:!!(g.pass?.cleared||g.pass?.aborting)}];}
+ function localActors(g){
+  const l=drivableLocation(g),avatar=playerAvatarBody(g);
+  const actors=yardVehicles(g).map(({n,p})=>({...p,id:n.id,kind:n.kind,v:0,length:n.length,width:n.width}));
+  for(const a of recoveryActors(g))actors.push(a);
+  for(const n of g.traffic){
+   if(recoveryControls(g,n.id))continue;
+   // Turns, roundabouts and parking paths already projected an exact heading.
+   const p=npcPoint(n);
+   actors.push({...p,n,id:n.id,kind:n.kind||"car",road:n.road,dir:n.dir,v:n.v,a:p.a??npcHeading(n),
+    length:actorLength(n),width:actorWidth(n),signal:n.signal||n.junctionSignal||0,
+    passTarget:n.pass?.id,passReturning:!!n.pass?.returning});
+  }
+  if(avatar)actors.push(avatar);
+  actors.push({x:g.x,y:g.y,id:"player",kind:"player",...(vehicle(g.index).trailer?{bodies:playerBodies(g)}:{}),
+   road:l?.propertyAccess?-1:l?.r.id??-1,dir:l?.dir??1,v:Math.max(0,g.v),a:g.a,length:playerLength(g),
+   width:vehicle(g.index).width||1.85,signal:g.signal,passTarget:g.pass?.id,passReturning:!!(g.pass?.cleared||g.pass?.aborting)});
+  return actors;
+ }
  function relative(r,dir,p,q){const dx=q.x-p.x,dy=q.y-p.y;return {ahead:(dx*r.dx+dy*r.dy)*dir,side:(-dx*r.dy+dy*r.dx)*dir};}
  // Following leaders only cover the same direction. A stopped player can
  // face the traffic in its own lane, including while answering a question.
@@ -4672,9 +4706,14 @@ function worldEngine(options={}){
  }
  function straightExit(r,dir){
   const q=direct(r,dir);
-  return q.to.edges.flatMap(x=>x===r?[]:x.A===q.to?[direct(x,1)]:!x.oneway?[direct(x,-1)]:[])
-   .filter(x=>!x.r.feature.closed&&!x.r.station&&!x.r.feature.parking&&Math.abs(ang(x.a-q.a))<.30)
-   .sort((a,b)=>Math.abs(ang(a.a-q.a))-Math.abs(ang(b.a-q.a)))[0]||null;
+  // A strict minimum keeps the same first candidate on equal angles.
+  let best=null,angle=.30;
+  for(const x of q.to.edges){
+   if(x===r||x.A!==q.to&&x.oneway||x.feature.closed||x.station||x.feature.parking)continue;
+   const exit=direct(x,x.A===q.to?1:-1),delta=Math.abs(ang(exit.a-q.a));
+   if(delta<angle){best=exit;angle=delta;}
+  }
+  return best;
  }
  // Intent selects only a connected, legal branch. A signal is a hint,
  // not proof that the player actually turned.
@@ -4711,12 +4750,12 @@ function worldEngine(options={}){
   if(!exit)return false;
   const needed=5+length,segments=new Map();let current=exit,base=0;
   for(let i=0;i<16&&current&&base<needed+30;i++){
-   const key=current.r.id+":"+current.dir;if(segments.has(key))break;
+   const key=directedKey(current.r.id,current.dir);if(segments.has(key))break;
    segments.set(key,{...current,base});base+=current.r.len;current=followingContinuation(current.r,current.dir);
   }
   for(const o of actors){
    if(o.id===id||!Number.isFinite(o.x)||!Number.isFinite(o.y))continue;
-   const segment=segments.get(o.road+":"+o.dir);if(!segment)continue;
+   const segment=segments.get(directedKey(o.road,o.dir));if(!segment)continue;
    const {r,dir,base}=segment,offset=defaultOffset(r,{kind});
    const p=projection(r,o.x,o.y),along=base+(dir===1?p.t:r.len-p.t),otherLength=Number.isFinite(o.length)?o.length:actorLength(o.n||o),otherWidth=Number.isFinite(o.width)?o.width:actorWidth(o.n||o);
    if(along+otherLength/2<0||Math.abs(p.side*dir-offset)>=(width+otherWidth)/2+.25)continue;
@@ -4736,12 +4775,12 @@ function worldEngine(options={}){
   if(!exit)return {blocked:false,moving:false,rear:Infinity,forecast:Infinity};
   const needed=5+length,segments=new Map(),cars=[];let current=exit,base=0;
   for(let i=0;i<16&&current&&base<needed+45;i++){
-   const key=current.r.id+":"+current.dir;if(segments.has(key))break;
+   const key=directedKey(current.r.id,current.dir);if(segments.has(key))break;
    segments.set(key,{...current,base});base+=current.r.len;current=followingContinuation(current.r,current.dir);
   }
   for(const o of actors){
    if(o.id==="player"||!Number.isFinite(o.x)||!Number.isFinite(o.y))continue;
-   const seg=segments.get(o.road+":"+o.dir);if(!seg)continue;
+   const seg=segments.get(directedKey(o.road,o.dir));if(!seg)continue;
    const {r,dir,base}=seg,p=projection(r,o.x,o.y),offset=defaultOffset(r,{kind:"car"});
    const L=Number.isFinite(o.length)?o.length:actorLength(o.n||o),W=Number.isFinite(o.width)?o.width:actorWidth(o.n||o);
    if(Math.abs(p.side*dir-offset)>=(width+W)/2+.25)continue;
@@ -6126,8 +6165,16 @@ function worldEngine(options={}){
   const arc=[0];for(let i=1;i<points.length;i++)arc.push(arc.at(-1)+Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y));
   return {points,arc,length:arc.at(-1)};
  }
+ function travelSegment(path,d){
+  let lo=1,hi=path.arc.length-1;
+  while(lo<hi){const mid=(lo+hi)>>1;if(path.arc[mid]<d)lo=mid+1;else hi=mid;}
+  return lo;
+ }
  function travelPose(path,metres){
-  const d=clamp(metres,0,path.length);let lo=1,hi=path.arc.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(path.arc[mid]<d)lo=mid+1;else hi=mid;}const i=lo;
+  const d=clamp(metres,0,path.length);
+  return travelPoseAt(path,d,travelSegment(path,d));
+ }
+ function travelPoseAt(path,d,i){
   const a=path.points[i-1],b=path.points[i],t=(d-path.arc[i-1])/Math.max(.001,path.arc[i]-path.arc[i-1]);
   return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,a:ang(Math.atan2(b.y-a.y,b.x-a.x)+(b.reverse?Math.PI:0)),reverse:!!b.reverse,road:b.road??a.road,dir:b.dir??a.dir,d:Number.isFinite(a.d)&&a.road===b.road?a.d+(b.d-a.d)*t:b.d};
  }
@@ -6351,8 +6398,10 @@ function worldEngine(options={}){
   if(mustStop&&!red&&left<stopAt+.5&&n.v<.2)trip.waited=(trip.waited||0)+dt;
   const lead=followingLeader(currentRoad,dir,previous,traffic,n.id,actorLength(n));target=Math.min(target,followingCap(n.v,lead));
   const speed=target<n.v?Math.max(target,n.v-3*dt):Math.min(target,n.v+1.2*dt),next=travelPose(trip.path,Math.min(trip.path.length,trip.s+speed*dt));
-  const actors=[...localActors(g),...parkedNear(next.x,next.y,9,g).map(p=>({...p,length:actorLength(p),width:actorWidth(p)}))];
-  const blocked=actors.some(o=>o.id!==n.id&&npcContact({...next,length:4.7,width:2.0},o));
+  // No actor moves between followingLeader and this parking sweep.
+  const body={...next,length:4.7,width:2.0};
+  const blocked=traffic.some(o=>o.id!==n.id&&npcContact(body,o))||
+   parkedNear(next.x,next.y,9,g).some(p=>p.id!==n.id&&npcContact(body,{...p,length:actorLength(p),width:actorWidth(p)}));
   n.braking=blocked;n.v=blocked?0:speed;n.reversing=reverse;if(blocked)return;
   trip.s=Math.min(trip.path.length,trip.s+n.v*dt);const at=travelPose(trip.path,trip.s);n.road=at.road;n.dir=at.dir;n.d=at.d;
   if(trip.s<trip.path.length-.015)return;
@@ -6727,7 +6776,7 @@ function worldEngine(options={}){
  }
  function assessP4(g,previous,old,cur){
   if(cur?.propertyAccess){g.markingWarning="";g.markingContact=null;return;}
-  if(cur&&workZones.some(z=>z.r===cur.r&&z.kind!=="shoulder"&&Math.abs(cur.u-z.d)<z.length/2+35)){g.markingWarning="";g.markingContact=null;return;}
+  if(cur&&worksByRoad.get(cur.r)?.some(z=>z.kind!=="shoulder"&&Math.abs(cur.u-z.d)<z.length/2+35)){g.markingWarning="";g.markingContact=null;return;}
   const moved=Math.hypot(g.x-previous.x,g.y-previous.y);
   g.markingWarning="";
   const candidates=[...new Set([old?.r,cur?.r].filter(r=>r?.crest))];
@@ -7564,7 +7613,7 @@ function worldEngine(options={}){
   recordTerrainTracks(g,{x:ox,y:oy,a:oa,trailerState:oldTrailer},dt,old,cur);
   g.raceWarning=cur?.r.feature.raceWet?(g.raceSlip>.08?"POŚLIZG · zmniejsz gaz i skoryguj tor jazdy":"Mokry sektor toru · przyczepność 1/3 · bez limitu prędkości"):cur?.r.feature.raceTrack?"Tor zamknięty · sektor suchy · bez limitu prędkości":"";
   g.workWarning="";
-  if(cur){const wc=workControl(cur.r,cur.dir,cur.dir===1?cur.u:cur.r.len-cur.u,g.worldT,localActors(g),"player",playerLength(g));if(wc){g.workWarning=wc.zone.kind==="shoulder"?"Roboty na poboczu · zwolnij i zachowaj odstęp":wc.green?"Roboty drogowe · zielone · jedź żółtym torem do 30 km/h":"Roboty drogowe · czerwone · czekaj przed sygnalizatorem";if(old?.r===cur.r&&wc.zone.kind!=="shoulder"&&!wc.green){const entry=wc.zone.d-cur.dir*(wc.zone.length/2+47),before=(entry-old.u)*cur.dir-playerLength(g)/2;if(before>=0&&wc.gap<0&&g.workViolation!==wc.zone.id){fault(g,15,"Wjazd na czerwonym świetle przed robotami","Poczekaj przed sygnalizatorem tymczasowym.");g.workViolation=wc.zone.id;}}}}
+  if(cur&&worksByRoad.has(cur.r)){const wc=workControl(cur.r,cur.dir,cur.dir===1?cur.u:cur.r.len-cur.u,g.worldT,localActors(g),"player",playerLength(g));if(wc){g.workWarning=wc.zone.kind==="shoulder"?"Roboty na poboczu · zwolnij i zachowaj odstęp":wc.green?"Roboty drogowe · zielone · jedź żółtym torem do 30 km/h":"Roboty drogowe · czerwone · czekaj przed sygnalizatorem";if(old?.r===cur.r&&wc.zone.kind!=="shoulder"&&!wc.green){const entry=wc.zone.d-cur.dir*(wc.zone.length/2+47),before=(entry-old.u)*cur.dir-playerLength(g)/2;if(before>=0&&wc.gap<0&&g.workViolation!==wc.zone.id){fault(g,15,"Wjazd na czerwonym świetle przed robotami","Poczekaj przed sygnalizatorem tymczasowym.");g.workViolation=wc.zone.id;}}}}
   assessP4(g,{x:ox,y:oy,a:oa,trailerState:oldTrailer},old,cur);
   if(!cur){g.pendingTurn=null;g.turnApproach=null;g.follow=null;g.followWarning="";g.passDanger="";}
   g.roughWarning="";g.animalWarning="";
@@ -7672,7 +7721,15 @@ function worldEngine(options={}){
   const eligible=learnerRoads.filter(r=>r.width>=v.width+1&&!R.access(r.tag,v,false));
   return Array.from({length:10},(_,i)=>{const r=eligible[Math.floor((i+.15+c*.037)%10/10*eligible.length)];return {id:"learner-"+c+"-"+i,learner:c*10+i,trainingIndex,kind:"learner",road:r.id,dir:1,d:r.len*(.25+(c%5)*.12),v:0,wait:0,color:["#e3cd67","#77accb","#d4dfdf","#c78b76"][c%4]};});
  });
- function initLearners(g){if(!Array.isArray(g.learners)||g.learners.length!==learnerCatalog.length)g.learners=learnerCatalog.map(n=>({...n}));return g.learners;}
+ function initLearners(g){
+  // All distant learners begin with one compact object layout. Additional
+  // fields are still free to change when they join local traffic.
+  if(!Array.isArray(g.learners)||g.learners.length!==learnerCatalog.length)g.learners=learnerCatalog.map(n=>({
+   id:n.id,learner:n.learner,trainingIndex:n.trainingIndex,kind:n.kind,road:n.road,
+   dir:n.dir,d:n.d,v:n.v,wait:n.wait,color:n.color
+  }));
+  return g.learners;
+ }
  function worldPopulationSave(g){return initLearners(g).map(n=>[n.road,n.dir,Math.round(n.d*100)/100,Math.round(n.v*100)/100,n.nextRoad??null,n.crashed?1:0]);}
  function restoreWorldPopulation(g,data){const list=initLearners(g);if(!Array.isArray(data)||data.length!==list.length)return;for(let i=0;i<list.length;i++){const z=data[i],n=list[i],r=Array.isArray(z)&&roads[z[0]];if(!r||![-1,1].includes(z[1])||!Number.isFinite(z[2])||z[2]<0||z[2]>r.len+.011||!npcModelAllowed(n,r,z[1]))continue;Object.assign(n,{road:r.id,dir:z[1],d:clamp(z[2],0,r.len),v:clamp(Number(z[3])||0,0,25),nextRoad:roads[z[4]]?z[4]:null,crashed:z[5]===1,...(z[5]===1?{repairAt:g.worldT||0}:{})});}}
  function garageBalance(g){return g.bank+(g.gameWon?0:F.points(g));}

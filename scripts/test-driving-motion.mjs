@@ -69,6 +69,9 @@ console.log('PASS depot legs and separate pedestrian streams',legs,people);
  }
  console.log('PASS: adaptive pixel budgets and 1000 exact night lamp selections');
 }
+await import('./test-driving-view-reuse.mjs');
+await import('./test-driving-vehicle-coverage.mjs');
+await import('./test-driving-night-lighting.mjs');
 await import('./test-driving-body-dynamics.mjs');
 await import('./test-driving-steering-response.mjs');
 await import('./test-driving-rider-pose.mjs');

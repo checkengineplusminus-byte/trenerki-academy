@@ -8,7 +8,8 @@ import {chromium} from 'playwright';
 
 const historical='fd3696a7f25d5f47b7c8279580b05448a21eb20f'; // PR #124, 2026-12-08
 const previousRelease='7cbc3e5233b42415bf700af4ad695dca152e1916'; // PR #162, verified live 2026-12-15
-const baseline=process.env.DRIVE_AB_PREVIOUS==='1'?previousRelease:historical;
+const liveAuto='a8ea6ef2c6ab8466275d523f77fcfd188dbf9bcd'; // #166 production automatic mode
+const baseline=process.env.DRIVE_AB_LIVE==='1'?liveAuto:process.env.DRIVE_AB_PREVIOUS==='1'?previousRelease:historical;
 const candidate=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const git=(args)=>execFileSync('git',args,{maxBuffer:32*1024*1024});
 try{git(['cat-file','-e',baseline+'^{commit}']);}catch{git(['fetch','--no-tags','--depth=1','origin',baseline]);}
@@ -101,6 +102,7 @@ try{
   if(process.env.DRIVE_AB_AUTO==='1'){
    const floor=width<500?208000:410000;
    assert.ok(next.every(r=>r.pixels>=floor*.99),'automatic mode respects detail floor');
+   if(baseline===liveAuto)assert.ok(median(next.map(r=>r.pixels))>=median(old.map(r=>r.pixels))*.99,'same automatic-mode detail as the live release');
    console.log('DRIVE AUTO PIXELS '+JSON.stringify({width,height,auto:median(next.map(r=>r.pixels)),previous:median(old.map(r=>r.pixels))}));
   }else if(process.env.DRIVE_AB_PREVIOUS==='1'){
    const oldPixels=median(old.map(r=>r.pixels)),newPixels=median(next.map(r=>r.pixels));
@@ -122,5 +124,6 @@ if(process.env.DRIVE_AB_PREVIOUS!=='1'){
  try{await import('./test-driving-motion.mjs');}catch(error){failures.push(error);}
  try{execFileSync(process.execPath,[new URL(import.meta.url).pathname],{stdio:'inherit',env:{...process.env,DRIVE_AB_PREVIOUS:'1'}});}catch(error){failures.push(error);}
  try{execFileSync(process.execPath,[new URL(import.meta.url).pathname],{stdio:'inherit',env:{...process.env,DRIVE_AB_PREVIOUS:'1',DRIVE_AB_AUTO:'1'}});}catch(error){failures.push(error);}
+ try{execFileSync(process.execPath,[new URL(import.meta.url).pathname],{stdio:'inherit',env:{...process.env,DRIVE_AB_PREVIOUS:'1',DRIVE_AB_AUTO:'1',DRIVE_AB_LIVE:'1'}});}catch(error){failures.push(error);}
  if(failures.length)throw new AggregateError(failures,'Drive performance or motion gate failed');
 }else if(benchmarkFailure){throw benchmarkFailure;}

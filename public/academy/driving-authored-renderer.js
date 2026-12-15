@@ -484,7 +484,56 @@ function vertexTable(V){
   }
   if(slots[s])index[i]=index[slots[s]-1];else{slots[s]=i+1;index[i]=used++;}
  }
- entry={index,used};vertexTables.set(V,entry);return entry;
+ // Normals and colours split many vertices sharing the exact same body
+ // position. Only the second index can be used for geometric visibility.
+ slots.fill(0);
+ const positions=new Uint32Array(count),first=new Uint32Array(used);
+ let unique=0;
+ for(let i=0;i<count;i++){
+  const k=i*7;
+  const h=Math.imul(Math.imul(bits[k],16777619)^bits[k+1],16777619)^bits[k+2];
+  let s=(h^(h>>>16))&(cap-1);
+  while(slots[s]){
+   const t=(slots[s]-1)*7;
+   if(bits[k]===bits[t]&&bits[k+1]===bits[t+1]&&bits[k+2]===bits[t+2])break;
+   s=(s+1)&(cap-1);
+  }
+  if(slots[s])positions[i]=positions[slots[s]-1];
+  else{slots[s]=i+1;first[unique]=k;positions[i]=unique++;}
+ }
+ entry={index,used,positions,first:first.slice(0,unique)};vertexTables.set(V,entry);return entry;
+}
+// One synchronous CPU draw uses this scratch space at a time. No vehicle,
+// plate, occupant or previous pose is retained between projection passes.
+let projectedBody=new Float64Array(0);
+function projectBody(V,table,center,scale,M,C,D,cr,sr,w,h,near){
+ const first=table.first;
+ if(projectedBody.length<first.length*9)projectedBody=new Float64Array(first.length*9);
+ const data=projectedBody;
+ for(let j=0,t=0;j<first.length;j++,t+=9){
+  const k=first[j],X=V[k]*cr+V[k+2]*sr,Y=V[k+1],Z=V[k+2]*cr-V[k]*sr;
+  const x=(X*C-Y*D+center[0])*scale[0],y=(X*D+Y*C+center[1])*scale[1],z=(Z+center[2])*scale[2];
+  data[t]=x;data[t+1]=y;data[t+2]=z;
+  const u=M[0]*x+M[4]*y+M[8]*z+M[12],v=M[1]*x+M[5]*y+M[9]*z+M[13],
+   depth=M[2]*x+M[6]*y+M[10]*z+M[14],d=M[3]*x+M[7]*y+M[11]*z+M[15];
+  data[t+3]=u;data[t+4]=v;data[t+5]=depth;data[t+6]=d;
+  // Triangles crossing the near plane must still be clipped in 4D.
+  data[t+7]=d<=near||depth< -d?NaN:(u/d+1)*w*.5;
+  data[t+8]=(1-v/d)*h*.5;
+ }
+ return data;
+}
+function triangleMayCover(data,a,b,c,w,h){
+ const x0=data[a+7],x1=data[b+7],x2=data[c+7];
+ if(!Number.isFinite(x0+x1+x2))return true;
+ const y0=data[a+8],y1=data[b+8],y2=data[c+8];
+ if(Math.abs((x1-x0)*(y2-y0)-(y1-y0)*(x2-x0))<.015)return false;
+ // Sample locations are at pixel centres. Two barycentrics can both
+ // reach -0.0001, so conservatively expand each axis by 0.0002 of its span.
+ const l=Math.min(x0,x1,x2),r=Math.max(x0,x1,x2),u=(r-l)*.00021+.00001;
+ if(r+u<.5||l-u>w-.5||Math.ceil(l-.5-u)>Math.floor(r-.5+u))return false;
+ const t=Math.min(y0,y1,y2),bott=Math.max(y0,y1,y2),v=(bott-t)*.00021+.00001;
+ return !(bott+v<.5||t-v>h-.5||Math.ceil(t-.5-v)>Math.floor(bott-.5+v));
 }
 function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
  try{
@@ -557,34 +606,44 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
    const displaced=part.wheel&&damage?.severity?Mesh.deformWheel(wheelCenter,L,W,H,damage):wheelCenter;
    const wheelShift=displaced.map((v,i)=>v-wheelCenter[i]);
    const table=vertexTable(V),projected=new Array(table.used);
-   for(let i=0;i<V.length;i+=21){
-    const mat=V[i+6],norm=transform((V[i+3]+V[i+10]+V[i+17])/3,(V[i+4]+V[i+11]+V[i+18])/3,(V[i+5]+V[i+12]+V[i+19])/3),light=.52+.32*Math.max(0,norm[2])+.25*Math.max(0,norm[0]*.57-norm[1]*.36+norm[2]*.73),c=colors[mat]||colors[0],factor=light*(.58+.42*amb);
-    let co=c.map(v=>Math.round(clamp(v*(mat===1?Math.max(factor,.55+.12*amb):factor),0,1)*255));
-    if(mat===4){
-     const sky=clamp(((V[i+2]+V[i+9]+V[i+16])/3+part.center[2])/Math.max(.4,S.height),0,1);
-     co=[39+sky*31,62+sky*39,73+sky*42].map(v=>Math.round(v*(.6+.4*amb)));
+   const indices=table.positions;
+   const points=damage?.severity?null:projectBody(V,table,part.center,scale,part.wheel?M:sprung,C,D,cr,sr,w,h,near);
+   for(let i=0,tri=0;i<V.length;i+=21,tri+=3){
+    if(points&&!triangleMayCover(points,indices[tri]*9,indices[tri+1]*9,indices[tri+2]*9,w,h))continue;
+    // Paint uses perspective-correct, per-vertex lighting. Computing
+    // flat face colour too would repeat the same lamp work needlessly.
+    const mat=V[i+6],c=colors[mat]||colors[0];
+    let flat=null;
+    if(mat!==0){
+     const norm=transform((V[i+3]+V[i+10]+V[i+17])/3,(V[i+4]+V[i+11]+V[i+18])/3,(V[i+5]+V[i+12]+V[i+19])/3),light=.52+.32*Math.max(0,norm[2])+.25*Math.max(0,norm[0]*.57-norm[1]*.36+norm[2]*.73),factor=light*(.58+.42*amb);
+     let co=c.map(v=>Math.round(clamp(v*(mat===1?Math.max(factor,.55+.12*amb):factor),0,1)*255));
+     if(mat===4){
+      const sky=clamp(((V[i+2]+V[i+9]+V[i+16])/3+part.center[2])/Math.max(.4,S.height),0,1);
+      co=[39+sky*31,62+sky*39,73+sky*42].map(v=>Math.round(v*(.6+.4*amb)));
+     }
+     if(mat===4&&env.materials?.probes?.length){
+      const p=[(V[i]+V[i+7]+V[i+14])/3+part.center[0],(V[i+1]+V[i+8]+V[i+15])/3+part.center[1],(V[i+2]+V[i+9]+V[i+16])/3+part.center[2]].map((v,i)=>v*scale[i]);
+      const hit=reflectionAt(env,p,norm,eyeLocal,x,y,a);if(hit)co=co.map((v,j)=>Math.round(v*.68+hit[j]*255*.32*(.58+.42*amb)));
+     }
+     if(mat===9||mat===7||mat===8)co=c.map((v,k)=>Math.max(co[k],Math.round(v*255*(mat===9?.73+.2*amb:.56+.26*amb))));
+     if(mat===7&&lightOn)co=co.map((v,i)=>Math.max(v,[136,15,10][i]));
+     if(mat===7&&brake)co=co.map((v,i)=>Math.max(v,[245,25,15][i]));
+     if(mat===6&&lightOn&&V[i]>0)co=co.map((v,i)=>Math.max(v,[240,227,195][i]));
+     if(mat===8&&env.indicators?.[(V[i+1]+V[i+8]+V[i+15])<0?0:1])co=[255,172,35];
+     if(mat===14||mat>=17)co=c.map((v,k)=>Math.max(co[k],Math.round(v*(.68+.13*amb)*255)));
+     if(env.materials?.lights?.length){
+      const px=(V[i]+V[i+7]+V[i+14])/3+part.center[0],py=(V[i+1]+V[i+8]+V[i+15])/3+part.center[1];
+      let glow=0;for(const l of env.materials.lights){const dx=l.x-x,dy=l.y-y,d=Math.hypot(dx*ca+dy*sa-px,-dx*sa+dy*ca-py,l.z-H*.5);glow+=l.power*Math.max(0,1-d/32)**2/(1+d*d*.018);}
+      co=co.map((v,j)=>Math.min(255,Math.round(v*(1+glow*.22)+glow*[9,7,4][j])));
+     }
+     flat=co;
     }
-    if(mat===4&&env.materials?.probes?.length){
-     const p=[(V[i]+V[i+7]+V[i+14])/3+part.center[0],(V[i+1]+V[i+8]+V[i+15])/3+part.center[1],(V[i+2]+V[i+9]+V[i+16])/3+part.center[2]].map((v,i)=>v*scale[i]);
-     const hit=reflectionAt(env,p,norm,eyeLocal,x,y,a);if(hit)co=co.map((v,j)=>Math.round(v*.68+hit[j]*255*.32*(.58+.42*amb)));
-    }
-    if(mat===9||mat===7||mat===8)co=c.map((v,k)=>Math.max(co[k],Math.round(v*255*(mat===9?.73+.2*amb:.56+.26*amb))));
-    if(mat===7&&lightOn)co=co.map((v,i)=>Math.max(v,[136,15,10][i]));
-    if(mat===7&&brake)co=co.map((v,i)=>Math.max(v,[245,25,15][i]));
-    if(mat===6&&lightOn&&V[i]>0)co=co.map((v,i)=>Math.max(v,[240,227,195][i]));
-    if(mat===8&&env.indicators?.[(V[i+1]+V[i+8]+V[i+15])<0?0:1])co=[255,172,35];
-    if(mat===14||mat>=17)co=c.map((v,k)=>Math.max(co[k],Math.round(v*(.68+.13*amb)*255)));
-    if(env.materials?.lights?.length){
-     const px=(V[i]+V[i+7]+V[i+14])/3+part.center[0],py=(V[i+1]+V[i+8]+V[i+15])/3+part.center[1];
-     let glow=0;for(const l of env.materials.lights){const dx=l.x-x,dy=l.y-y,d=Math.hypot(dx*ca+dy*sa-px,-dx*sa+dy*ca-py,l.z-H*.5);glow+=l.power*Math.max(0,1-d/32)**2/(1+d*d*.018);}
-     co=co.map((v,j)=>Math.min(255,Math.round(v*(1+glow*.22)+glow*[9,7,4][j])));
-    }
-    let scraped=false,zone=0;
+    let co=flat,scraped=false,zone=0;
     if(damage?.severity&&!part.wheel&&!part.rigid){
      const center=[(V[i]+V[i+7]+V[i+14])/3+part.center[0],(V[i+1]+V[i+8]+V[i+15])/3+part.center[1],(V[i+2]+V[i+9]+V[i+16])/3+part.center[2]].map((p,j)=>p*scale[j]);
      zone=Mesh.damageWeight(center,L,W,damage.angle||0);
     if(damage?.severity>.58&&zone>.68&&(mat===2||mat===3)&&center[2]<.48)continue;
-    if(mat===0&&zone>.2&&damage?.severity>.14&&Math.sin(center[0]*61+center[1]*43+center[2]*83)>.8){co=co.map(v=>Math.round(v*.6));scraped=true;}
+    if(mat===0&&zone>.2&&damage?.severity>.14&&Math.sin(center[0]*61+center[1]*43+center[2]*83)>.8)scraped=true;
     if(mat===4&&damage?.severity>.16){
      const py=center[1]/Math.max(.4,W),pz=center[2]/Math.max(.4,H)-.75,r=Math.hypot(py,pz),a=Math.atan2(pz,py);
      if(damage.severity>.73&&r<damage.severity*.20&&Math.sin(a*4)>.3)continue;
@@ -595,7 +654,17 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
     const pts=[];for(let j=0;j<3;j++){
      const k=i+j*7,index=table.index[i/7+j];
      if(projected[index]){pts.push(projected[index]);continue;}
-     let p=transform(V[k],V[k+1],V[k+2]);for(let n=0;n<3;n++)p[n]=(p[n]+part.center[n])*scale[n];if(damage?.severity&&!part.wheel&&!part.rigid)p=Mesh.deformBody(p,L,W,H,damage);else if(part.wheel&&damage?.severity)p=p.map((v,i)=>v+wheelShift[i]);const q=clipCoord(...p,part.wheel?M:sprung);
+     let p,q;
+     if(points){
+      const t=indices[tri+j]*9;
+      q=[points[t+3],points[t+4],points[t+5],points[t+6]];
+      if(mat===0)p=[points[t],points[t+1],points[t+2]];
+     }else{
+      p=transform(V[k],V[k+1],V[k+2]);for(let n=0;n<3;n++)p[n]=(p[n]+part.center[n])*scale[n];
+      if(!part.wheel&&!part.rigid)p=Mesh.deformBody(p,L,W,H,damage);
+      else if(part.wheel)p=p.map((v,i)=>v+wheelShift[i]);
+      q=clipCoord(...p,part.wheel?M:sprung);
+     }
      if(mat===0){const n=transform(V[k+3],V[k+4],V[k+5]).map((v,j)=>v/scale[j]);q.push(...paintLighting(n,p));}projected[index]=q;pts.push(q);}
     if(mat===4&&model.transparentGlass){glass.push({pts,co,d:pts.reduce((n,v)=>n+v[2]/Math.max(near,v[3]),0)/3});continue;}
     drawTriangle(pts,co,1,mat===0?(scraped?c.map(v=>v*.60):c):null);
