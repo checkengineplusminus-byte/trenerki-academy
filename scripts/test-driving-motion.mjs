@@ -182,3 +182,21 @@ try{
  }
  console.log('PASS shared GL buffer policy: main, mirrors and garage');
 }
+
+
+ // A high-load direct frame must never composite a detached stale buffer.
+ {
+  const html=readFileSync('public/academy/driving-world.html','utf8');
+  const a=html.indexOf(' function softenDistance('),b=html.indexOf(' function terrainRelief(',a);
+  assert.ok(a>=0&&b>a);
+  const calls=[],brush={canvas:{width:59,height:15},drawImage:(...args)=>calls.push(['sample',...args])};
+  const soften=new Function('streetMaterials','streetSurface',html.slice(a,b)+';return softenDistance;')({},()=>brush);
+  const frame={width:100,height:100},ctx={canvas:{width:100,height:100},save(){},restore(){},setTransform(){},drawImage:(...args)=>calls.push(['paint',...args])};
+  soften(ctx,frame,{horizon:30},1,1);
+  assert.equal(calls.length,0,'direct renderer cannot sample stale detached buffer');
+  ctx.canvas=frame;
+  soften(ctx,frame,{horizon:30},1,1);
+  assert.equal(calls.length,2,'buffered renderer retains its distant atmospheric sampling');
+  assert.equal(calls[0][1],frame);
+  console.log('PASS direct frame avoids stale distant pixels; buffered atmosphere retained');
+ }
