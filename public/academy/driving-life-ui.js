@@ -9,10 +9,10 @@
    ['Przebita opona','Kierowca nie ma koła zapasowego. Na którym parkingu ma go szukać pomoc drogowa?','Przekaż lokalizację pomocy drogowej','Pomoc drogowa zna już miejsce postoju. Kierowca dziękuje.'],
    ['Awaria chłodzenia','Kierowca czeka na transport auta. Dyspozytor prosi o dokładne miejsce odbioru.','Potwierdź odbiór auta z parkingu','Dyspozytor potwierdził wysłanie lawety.']
   ];
-  let current=null,delay=0,inspection=null;
+  let current=null,delay=0,inspection=null,lastScan=null;
   const dayOf=g=>Math.floor((g.worldT||0)/86400);
   function restore(g,data){
-   current=null;delay=0;inspection=null;
+   current=null;delay=0;inspection=null;lastScan=null;
    const day=data?.assistedDay;
    if(Number.isSafeInteger(day)&&day>=0&&day<=dayOf(g))g.assistedDay=day;
    else delete g.assistedDay;
@@ -35,11 +35,14 @@
    return null;
   }
   function scan(g,dt=0,force=false){
-   if(blocked(g)||!E.parkedNear||!Number.isFinite(g.worldT)||Math.abs(g.v)>6){current=null;delay=0;inspection=null;return null;}
+   if(blocked(g)||!E.parkedNear||!Number.isFinite(g.worldT)||Math.abs(g.v)>6){current=null;delay=0;inspection=null;lastScan=null;return null;}
+   const outside=!!g.playerAvatar?.outside,pos=outside?g.playerAvatar:g,day=dayOf(g);
+   // Do not reuse an event after changing day, leaving a vehicle or moving
+   // into a different interaction area. Ordinary idle scans remain throttled.
    delay-=dt;
-   if(delay>0&&!force)return current;
+   if(delay>0&&!force&&lastScan?.day===day&&lastScan.outside===outside&&Math.hypot(pos.x-lastScan.x,pos.y-lastScan.y)<1.5)return current;
    delay=.5;
-   const pos=g.playerAvatar?.outside?g.playerAvatar:g,day=dayOf(g);
+   lastScan={x:pos.x,y:pos.y,day,outside};
    let found=null,selectedCar=null,selectedSeed=0;
    for(const car of E.parkedNear(pos.x,pos.y,32,g)){
     if(!Number.isInteger(car.site)||car.crashed||car.damage?.severity>0||E.recoveryControls?.(g,car.id))continue;
@@ -79,7 +82,7 @@
    if(!E.pedestrianSceneBodies(g,target.x,target.y,8).every(b=>E.pedestrianClearance(target,b)>=.34))return null;
    if(check.stage<2){
     if(action!=='check')return null;
-    inspection={id:now.id,day:now.day,points:check.points,stage:check.stage+1};current=null;
+    inspection={id:now.id,day:now.day,points:check.points,stage:check.stage+1};current=null;delay=0;
     return check.stage===0?'Przód sprawny. Obejdź auto i sprawdź tył.':'Tylne światło pozycyjne nie działa. Wybierz bezpieczne rozwiązanie.';
    }
    if(action==='drive')return 'Nie: po zmroku niesprawne światło ogranicza widoczność pojazdu. Zostaw auto na parkingu i zorganizuj naprawę.';
@@ -91,7 +94,7 @@
    if(current?.check&&current.distance<20){const q=current.check;return q.near?'ŚWIATŁA':(q.stage===0?'PRZÓD ': 'TYŁ ')+Math.ceil(q.distance)+' m';}
    return current?.near?'POMÓŻ':current?.distance<20?'SOS '+Math.ceil(current.distance)+' m':'';
   }
-  return {restore,scan,assist,inspect,helpLabel,actor:n=>current&&current.id===n.id?{...n,hazardLights:true}:n};
+  return {restore,scan,assist,inspect,helpLabel,checkTarget:()=>current?.check&&current.distance<20?{...current.check.points[Math.min(current.check.stage,1)],stage:current.check.stage}:null,actor:n=>current&&current.id===n.id?{...n,hazardLights:true}:n};
  }
  function create(o){
   const {E,getGame,save,pause,status,navigate}=o;
@@ -257,7 +260,7 @@
   }
   function nearby(){return !getGame().practicalExamActive&&performance.now()-(online.at||0)<6000?online.peers:[];}
   function heartbeat(t,embedded){if(t-lastPose<1000)return;lastPose=t;const g=getGame();if(g.practicalExamActive)return;if(foot())for(const id of ['category','vehicle']){const n=document.getElementById(id);if(n)n.disabled=true;}if(!embedded)return;const p=foot()?Player.pose(g):g;window.parent.postMessage({type:'trenerki-driving-online-pose',mode:'journey',pose:{world:String(E.WORLD_VERSION)+'-'+E.ROAD_GEOMETRY_REVISION,x:p.x,y:p.y,a:p.a,v:foot()?(p.v||0):g.v,vehicle:g.index,onFoot:foot()}},location.origin);}
-  return {changeSeat,helpLabel:assistance.helpLabel,parkedActor:n=>getGame().practicalExamActive?n:assistance.actor(n),open:()=>open,foot,pose:()=>foot()?Player.pose(getGame()):null,restore,tick,receive,nearby,heartbeat,show,refresh};
+  return {changeSeat,helpLabel:assistance.helpLabel,checkTarget:assistance.checkTarget,parkedActor:n=>getGame().practicalExamActive?n:assistance.actor(n),open:()=>open,foot,pose:()=>foot()?Player.pose(getGame()):null,restore,tick,receive,nearby,heartbeat,show,refresh};
  }
  root.TrenerkiDrivingLife={create,createAssistance};
 })(typeof globalThis!=='undefined'?globalThis:this);
