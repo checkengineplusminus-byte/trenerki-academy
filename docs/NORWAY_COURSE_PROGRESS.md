@@ -1,5 +1,7 @@
 # Ukończenie ośmiu kursów norweskich
 
+**Decyzja właściciela z 15.12.2026 — sprzedaż ciągła.** Wszystkie osiem istniejących ofert ma pozostać aktywnych przez cały czas dalszych prac. Adrian upoważnił asystenta do samodzielnych poprawek i publikacji po testach, bez ponownego pytania o zgodę. Braki odbioru redakcyjnego dokumentować oddzielnie od sprzedaży. Przy kolejnej kontroli potwierdzono 8/8 ofert released, zgodność wszystkich cen NOK z katalogiem, 24/24 odnośniki na żywo oraz formularz SJA 392 NOK, bez transakcji. Zasada obowiązuje także w AGENTS.md i aktywnej automatyzacji.
+
 ## 15 grudnia 2026 · uruchomienie sprzedaży
 
 Właściciel zlecił jednoczesne otwarcie wszystkich ośmiu ofert na Trenerki.com. Włączono sprzedaż w istniejącym katalogu po zatwierdzonych cenach. Na stronie działają 24 odnośniki do zakupu i 24 formularze z ceną zgodną z katalogiem w NB, PL i EN. Dostęp jest imienny na 12 miesięcy. Stany redakcyjne materiałów pozostają niezależne od dostępności handlowej.
@@ -29,6 +31,8 @@ Przed i po zmianach 8/8 aktywnych ofert zgodnych z katalogiem i 24/24 przyciski 
 Następny krok: podesty ruchome, lekcja 24 „Usterka w trakcie zadania”. Zachować zdjęcie nr 1 i dodać zdjęcia 2–20 z ćwiczeniami i omówieniami PL/NB/EN. Sprawdzić aktualny stan przed zapisem.
 
 ## Archiwum wcześniejszych ustaleń i testów
+
+Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.
 
 Aktualizacja 15 grudnia 2026. Najnowsza decyzja właściciela: kończyć jeden kurs od początku do pełnego odbioru, uruchomić jego sprzedaż dopiero po spełnieniu wszystkich wymaganych bram i dopiero wtedy przejść do następnego. Bieżącym jedynym priorytetem jest `no-sja-risikovurdering`. Układ nadal ma być wzorowany na kursie Excel. Po każdym przebiegu zapisujemy wynik i jedno konkretne następne zadanie. Automatyzacja ma kontynuować pracę co godzinę w strefie Europe/Oslo.
 
