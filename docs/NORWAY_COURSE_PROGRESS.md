@@ -100,7 +100,17 @@ Staging 19/19, kontrola wersji trzech materiałów oraz zdjęcia nr 1, próba RO
 
 Galerie: SJA 600 (30/30), lift 562 (28/30), Verneombud 49 (1/30), rusztowania 30, fallsikring 30, podstawy HMS 31, HMS kierownicy 30, internkontroll 30. Łącznie 1362/4800 zdjęć, 59/240 pełnych zestawów.
 
-Następne zadanie: **Lift, lekcja 29 „Pakiet dokumentów przed przydziałem”**. Odczytać aktualne trzy materiały i zdjęcie nr 1, dodać 19 nowych fotografii, zadania i omówienia PL/NB/EN; sprawdzić źródła i zdjęcia, zapisać prywatnie w trybie atomowym z kontrolą wersji, testem ROLLBACK, odczytem API i bezpiecznym ponowieniem, sprawdzić pełną ścieżkę i wszystkie oferty przed/po. Następnie lekcja 30.
+## 15 grudnia 2026 · Podesty ruchome · galeria lekcji 29
+
+Wdrożono prywatnie lekcję „Pakiet dokumentów przed przydziałem”. Zachowano zdjęcie nr 1, dodano 19 różnych fotografii ChatGPT image_gen oraz 57 wersji językowych powiązanych z nimi zadań i omówień PL/NB/EN (8 wyboru i 11 pisemnych). Obejrzano obrazy, bez widocznych twarzy; jeden obraz odrzucono i zastąpiono z powodu nienaturalnej geometrii maszyny. Ćwiczenia rozdzielają identyfikację dokumentów, dowody kontroli i szkolenia, bilans ładunku i jego zmiany, otwarte punkty oraz warunki miejsca pracy. Rachunek przykładów 231 i 197 kg zweryfikowany, granica 230 kg jest fikcyjna, a fotografie nie potwierdzają dopuszczenia sprzętu. Źródła oficjalne: [podesty](https://www.arbeidstilsynet.no/risikofylt-arbeid/arbeid-i-hoyden/bruk-av-personlofter/), [ocena ryzyka](https://www.arbeidstilsynet.no/hms/risikovurdering/) i [przepisy o wykonywaniu pracy](https://www.arbeidstilsynet.no/regelverk/forskrifter/forskrift-om-utforelse-av-arbeid/). Prywatne wersje, prompty i SHA-256 `lift29-gallery-20261215-v1-2`–`-20`, stan początkowy `before-lift29-gallery-20261215-v1`.
+
+Staging 19/19, próba ROLLBACK 19, zapis atomowy 19, ponowienie 0. Kontrola aktualności trzech materiałów i zdjęcia nr 1. Chroniony interfejs czytnika 60/60 odczytów etykiet i bajtów bez animacji/metadanych. W lift 581 różnych plików i 581 różnych źródeł. Test SQL `database/tests/20261212-norway-lift-study-path.sql` (77afbfd0) wersja po zmianie przeszedł w każdym języku 30 lekcji, 8 działów, 8 błędnych prób działów, finał 0/16 i poprawę 16/16, zapis i odczyt wyniku pilotażowego. Transakcja wycofana. Nie wykonano fizycznych testów urządzeń, rzeczywistego pomiaru nauki, pełnych pięciu rund, praktyki i niezależnego odbioru specjalisty.
+
+**Sprzedaż**: przed/po 8/8 released, dokładnie identyczne ceny NOK i tryby sprzedaży, 24/24 odnośniki i formularze zakupu sprawdzone na żywo PL/NB/EN (kwota i 12 miesięcy dostępu). Bez rzeczywistej płatności, akceptowania regulaminów, zmian w zamówieniach, postępach, ocenach, odpowiedziach ani cenach. Draft i programme.published=false zachowane. Bez zmian kodu WWW.
+
+Galerie: SJA 600 (30/30), lift 581 (29/30), Verneombud 49 (1/30), rusztowania 30, fallsikring 30, podstawy HMS 31, HMS kierownicy 30, internkontroll 30. Łącznie 1381/4800 zdjęć, 60/240 pełnych zestawów.
+
+Następne zadanie: **Lift, lekcja 30 „Decyzja końcowa przed pracą”**. Zachować istniejące zdjęcie nr 1 i trzy aktualne materiały wyjściowe, uzupełnić galerię do 20 zdjęć z zadaniami i omówieniami PL/NB/EN. Próba ROLLBACK, atomowy zapis, idempotentne ponowienie, kontrola czytnika i wszystkich ofert przed/po. Następnie przeprowadzić niezależną redakcyjną kontrolę wszystkich galerii lift i przejść do pierwszego wykonalnego zadania Verneombud, pozostawiając udokumentowane kryteria wymagające rzeczywistego człowieka bez zamknięcia sprzedaży.
 
 ## Archiwum wcześniejszych ustaleń i testów
 
