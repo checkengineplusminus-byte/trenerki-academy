@@ -1,11 +1,11 @@
-// Compare the reported night-time release with the candidate. Intercept only
+// Compare the immediately preceding main release with the candidate. Intercept only
 // local test pages, using the same seed, device and driving controls.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {chromium} from 'playwright';
 
-const before='f9c4fa8734124f9a4aa1bed6db2c1e714ec02f4a',host='http://127.0.0.1:8787';
+const before='a07713a6ba94ee74a54a86c228fd236ecca76ca1',host='http://127.0.0.1:8787';
 const git=(...args)=>execFileSync('git',args,{maxBuffer:8*1024*1024});
 try{git('cat-file','-e',before+'^{commit}');}catch{git('fetch','--no-tags','--depth=1','origin',before);}
 const source=readFileSync('public/academy/driving-world-engine.js','utf8');
@@ -31,9 +31,29 @@ for(const [i,r] of E.roads.entries())if(i%137===0){
  assert.deepEqual(E.crossingPeopleNear(g,170,true),marked);
 }
 console.log('PASS depot legs and separate pedestrian streams',legs,people);
+// Exact light selection must match the former stable filter/sort for all fixtures.
+const html=readFileSync('public/academy/driving-world.html','utf8');
+const start=html.indexOf(' function nearestShadowLamps('),end=html.indexOf(' function draw(elapsed=1/60){',start);
+assert.ok(start>=0&&end>start);
+const nearest=new Function(html.slice(start,end)+';return nearestShadowLamps;')();
+const reference=(lamps,x,y)=>lamps.filter(l=>Math.hypot(l.hx-x,l.hy-y)<28)
+ .sort((a,b)=>Math.hypot(a.hx-x,a.hy-y)-Math.hypot(b.hx-x,b.hy-y)).slice(0,2);
+let seed=72931;
+const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+const edges=[{hx:28,hy:0},{hx:0,hy:0},{hx:0,hy:1},{hx:0,hy:-1},{hx:0,hy:0},{hx:27.9999,hy:0}];
+for(let n=0;n<1000;n++){
+ const lamps=Array.from({length:n%97},()=>({hx:(rnd()-.5)*120,hy:(rnd()-.5)*120}));
+ if(n%2===0)lamps.push(...edges);
+ const x=n%2===0?0:(rnd()-.5)*60,y=n%2===0?0:(rnd()-.5)*60;
+ const actual=nearest(lamps,x,y),expected=reference(lamps,x,y);
+ assert.equal(actual.length,expected.length);
+ actual.forEach((l,i)=>assert.strictEqual(l,expected[i]));
+}
+console.log('PASS 1000 exact night shadow lamp selection fixtures');
 const browser=await chromium.launch({headless:true});
+const nightReports=[];
 try{
- for(const width of [1280,390])for(const version of ['reported','fixed']){
+ for(const width of [1280,390])for(let repeat=0;repeat<2;repeat++)for(const version of (repeat===0?['reported','fixed']:['fixed','reported'])){
   const mobile=width===390;
   const context=await browser.newContext({viewport:{width,height:760},deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile,timezoneId:'Europe/Warsaw',serviceWorkers:'block'});
   const page=await context.newPage(),errors=[];
@@ -55,7 +75,7 @@ try{
   });
   await page.goto(host+'/academy/driving-world.html',{waitUntil:'domcontentloaded',timeout:100000});
   await page.locator('#road-quiz-0').click({timeout:90000});
-  if(version==='fixed'){
+  { // Both adjacent releases support the same settings; exercise identical controls.
    await page.locator('#settings-toggle').click();
    const button=page.locator('#drive-performance');
    await button.click();assert.equal(await button.getAttribute('aria-pressed'),'true');
@@ -82,14 +102,24 @@ try{
   }finally{if(contact)await touch('touchEnd',[]);if(!mobile)await page.keyboard.up('ArrowUp');}
   const frames=await page.evaluate(()=>window.driveFrames),times=frames.slice(1).map((f,i)=>f[1]-frames[i][1]).sort((a,b)=>a-b);
   const p=q=>Number(times[Math.floor((times.length-1)*q)].toFixed(1));
-  const summary={version,width,frames:frames.length,meters:frames.at(-1)?.[2],kmh:Math.max(...frames.map(f=>f[3]))*3.6,steering:Math.max(...frames.map(f=>Math.abs(f[4]-frames[0][4]))),rain:frames[0]?.[7],fps:Math.round(10000*times.length/(frames.at(-1)[1]-frames[0][1]))/10,p50:p(.5),p95:p(.95),max:p(1),over100:times.filter(n=>n>=100).length,over250:times.filter(n=>n>=250).length,levels:[...new Set(frames.map(f=>f[5]))]};
-  console.log('NIGHT MOTION '+JSON.stringify(summary));
+  const summary={version,width,repeat,frames:frames.length,meters:frames.at(-1)?.[2],kmh:Math.max(...frames.map(f=>f[3]))*3.6,steering:Math.max(...frames.map(f=>Math.abs(f[4]-frames[0][4]))),rain:frames[0]?.[7],fps:Math.round(10000*times.length/(frames.at(-1)[1]-frames[0][1]))/10,p50:p(.5),p95:p(.95),max:p(1),over100:times.filter(n=>n>=100).length,over250:times.filter(n=>n>=250).length,levels:[...new Set(frames.map(f=>f[5]))]};
+  nightReports.push(summary);console.log('NIGHT MOTION '+JSON.stringify(summary));
   assert.ok(summary.meters>=39&&summary.kmh>20&&summary.steering>.0001);
   assert.ok(frames.every(f=>f[8]==='ok'));
-  await page.screenshot({path:'/tmp/trenerki-driving-motion-'+version+'-'+width+'.png'});
+  await page.screenshot({path:'/tmp/trenerki-driving-motion-'+version+'-'+width+'-'+repeat+'.png'});
   assert.deepEqual(errors,[]);await context.close();
  }
 }finally{await browser.close();}
+for(const width of [1280,390]){
+ const old=nightReports.filter(r=>r.width===width&&r.version==='reported');
+ const next=nightReports.filter(r=>r.width===width&&r.version==='fixed');
+ const mean=(rows,key)=>rows.reduce((a,r)=>a+r[key],0)/rows.length;
+ const baselineFps=mean(old,'fps'),candidateFps=mean(next,'fps');
+ const baselineP95=mean(old,'p95'),candidateP95=mean(next,'p95');
+ const baselinePauses=mean(old,'over100'),candidatePauses=mean(next,'over100');
+ console.log('NIGHT MAIN AB '+JSON.stringify({before,width,baselineFps,candidateFps,baselineP95,candidateP95,baselinePauses,candidatePauses,scope:'paired Chromium, not physical hardware'}));
+ assert.ok(candidateFps>=baselineFps&&candidateP95<=baselineP95&&candidatePauses<=baselinePauses,'night rendering worsened or measurement inconclusive at '+width+' px; hold release');
+}
 // Replay the parking rows where a drive used to slow down after 300 m.
 // Count real mesh refreshes, including screen edges, at a fixed 20 Hz.
 // Unlike a wall-clock FPS gate, this is deterministic on a shared runner.
