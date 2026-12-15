@@ -31,6 +31,35 @@ for(const [i,r] of E.roads.entries())if(i%137===0){
  assert.deepEqual(E.crossingPeopleNear(g,170,true),marked);
 }
 console.log('PASS depot legs and separate pedestrian streams',legs,people);
+// Keep supersampling on a capable device and verify that heavy load really
+// reduces the backing buffer. Test the production helper, not a copy.
+{
+ const html=readFileSync('public/academy/driving-world.html','utf8');
+ const start=html.indexOf(' function detailPixelRatio('),end=html.indexOf(' function resize(){',start);
+ assert.ok(start>=0&&end>start);
+ const ratio=new Function(html.slice(start,end)+';return detailPixelRatio;')();
+ for(const [w,h,compact] of [[390,700,true],[1280,720,false],[1920,1080,false]]){
+  for(const device of [1,2,3]){
+   const idle=ratio(w,h,device,compact,0,false),medium=ratio(w,h,device,compact,1,false),high=ratio(w,h,device,compact,2,false),severe=ratio(w,h,device,compact,2,true);
+   assert.ok(idle>=medium&&medium>=high&&high>=severe);
+   assert.ok(severe*severe*w*h<=(compact?150000:300000)+1);
+   assert.ok(idle>=1,'healthy display retains native pixel density');
+  }
+ }
+ const a=html.indexOf(' function nearestShadowLamps('),b=html.indexOf(' function draw(elapsed=1/60){',a);
+ assert.ok(a>=0&&b>a);
+ const nearest=new Function(html.slice(a,b)+';return nearestShadowLamps;')();
+ let seed=72931;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const edges=[{hx:28,hy:0},{hx:0,hy:0},{hx:0,hy:1},{hx:0,hy:-1},{hx:0,hy:0},{hx:27.9999,hy:0}];
+ for(let n=0;n<1000;n++){
+  const lamps=Array.from({length:n%97},()=>({hx:(rnd()-.5)*120,hy:(rnd()-.5)*120}));if(n%2===0)lamps.push(...edges);
+  const x=n%2===0?0:(rnd()-.5)*60,y=n%2===0?0:(rnd()-.5)*60;
+  const expected=lamps.filter(l=>Math.hypot(l.hx-x,l.hy-y)<28).sort((a,b)=>Math.hypot(a.hx-x,a.hy-y)-Math.hypot(b.hx-x,b.hy-y)).slice(0,2);
+  const actual=nearest(lamps,x,y);assert.equal(actual.length,expected.length);actual.forEach((l,i)=>assert.strictEqual(l,expected[i]));
+ }
+ console.log('PASS: adaptive pixel budgets and 1000 exact night lamp selections');
+}
+await import('./test-driving-body-dynamics.mjs');
 const browser=await chromium.launch({headless:true});
 try{
  for(const width of [1280,390])for(const version of ['reported','fixed']){
