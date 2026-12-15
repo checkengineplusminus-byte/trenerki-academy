@@ -160,3 +160,20 @@ try{
   console.log('PASS parked model reuse and invalidation',w,visible,edges,updates);
  }
 }
+
+// The actual shared surface policy must not alternate between main and mirrors.
+// Projection coordinates remain local to the mirror; surfaceDpr is only the
+// main scene's backing ratio, not a second scale applied to mirror pixels.
+{
+ const renderer=readFileSync('public/academy/driving-authored-renderer.js','utf8');
+ const expression=renderer.match(/const surface=(env\.pressure[^;]+);/);
+ assert.ok(expression,'shared vehicle buffer policy');
+ const side=new Function('env','return '+expression[1]);
+ for(const pressure of [0,1,2])for(const dpr of [.55,1,1.45,2]){
+  const main={pressure,dpr},mirror={pressure,mirror:true,surfaceDpr:dpr};
+  assert.equal(side(main),side(mirror),'no GL surface reallocation at mirror transition');
+  assert.equal(side(main),pressure&&dpr<=1?224:512);
+  assert.equal(side({...main,preview:true}),512,'garage keeps high resolution');
+ }
+ console.log('PASS shared GL buffer policy: main, mirrors and garage');
+}
