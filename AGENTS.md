@@ -17,6 +17,10 @@ Nie wolno opublikować nowego płatnego kursu bez minimum 8 godzin faktycznej na
 Chroń dotychczasowe postępy i zakupy, nie uruchamiaj automatycznych migracji niszczących dane, nie wynoś płatnych materiałów do publicznego repozytorium. W sprawach AI, prawnych, podatkowych i innych dynamicznych sprawdzaj aktualne źródła, unikaj obietnic „uprawnień”. Polska i PLN są rynkiem startowym.
 
 
+## Norwegia — ciągła sprzedaż (decyzja właściciela z 15.12.2026)
+
+Wszystkie osiem istniejących kursów norweskich pozostaje w sprzedaży podczas dopracowywania treści. Decyzja ta zastępuje wcześniejsze polecenia zamykania ofert do czasu odbioru i dotyczy wyłącznie tych istniejących ofert. Stan redakcyjny `draft` oraz `programme.published=false` pozostaje wymagany przez obecny czytnik i nie oznacza zamknięcia sprzedaży. Sprawdzać `public.ta_no_sale_offers()` oraz 24 ścieżki zakupu w NB/PL/EN przed i po zmianach. Nie zmieniać zatwierdzonych stawek, dostępu klientów ani rekordów uczestników. W razie regresji przywrócić ostatnią potwierdzoną działającą ofertę przy zgodnej cenie, o ile właściciel nie nakazał jej wstrzymania. Oddzielnie dokumentować rzeczywisty stan odbioru i ograniczenia zaświadczeń. Wdrażać sprawdzone poprawki samodzielnie, bez ponownej zgody właściciela, z zachowaniem bezpieczeństwa danych i zakazu dodatkowych wydatków.
+
 ## Koszty publikacji — decyzja Adriana 10.12.2026
 
 Expo Starter 19 USD/miesiąc. Nie uruchamiać płatnych Expo Workflows (`eas workflow:run`, `.eas/workflows`), dodatkowo płatnych runnerów, buildów poza limitem ani innych płatnych usług bez uprzedniej zgody Adriana. Publikacja web wyłącznie bezpośrednim `eas deploy` po lokalnym eksporcie na standardowym, bezpłatnym runnerze GitHub Actions publicznego repozytorium. Nie omijać testów ani braku EXPO_TOKEN płatnym mechanizmem. Nie umieszczać tokenów w kodzie lub logach. Brak autoryzacji, niezaliczone testy lub ryzyko opłat zatrzymują publikację; zgłosić konkretną blokadę i nie raportować wydania bez weryfikacji live.
