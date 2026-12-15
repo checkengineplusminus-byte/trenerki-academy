@@ -97,3 +97,120 @@ for(const entry of Object.values(Mesh.models))for(const part of entry.build('low
  assert.equal(moved[2],part.center[2],'a crushed axle must leave its tyre on the ground');
 }
 console.log('PASS damaged axle heights across all authored vehicles.');
+
+// Start from real contact, save in the first-aid flow, and finish at an
+// unobstructed exit in the same vehicle. An ordinary bump stays in place.
+for(const category of ['B','B+E','C+E'])for(const speed of [8,115]){
+ const index=E.R.vehicles.findIndex(v=>v.cat===category&&!v.model),g=E.fresh(index);
+ Object.assign(g,E.lane(road,1,240),{a:road.a,v:speed/3.6,worldT:200,t:20,dist:1217,legalPoints:8,earned:65,fuel:21,roadQuiz:null});
+ E.restoreTrailer(g,{});E.startMission(g,1);
+ const pose={x:g.x,y:g.y,a:g.a},target={id:'bridge-impact',kind:'car',model:'125p',road:road.id,dir:1,d:240+E.playerLength(g)/2+2,v:0};
+ g.traffic=[target];E.startAccident(g,pose,()=>.3,target);
+ assert.ok(g.accident.wreck.damage&&target.damage.severity>0);
+ assert.ok(Math.cos(g.damage.angle)*Math.cos(target.damage.angle)<0);
+ const service=E.needsWorkshop(g);
+ if(category==='B'&&speed>100)assert.equal(service,true);
+ if(speed<10)assert.equal(service,false);
+ const state=JSON.parse(JSON.stringify(g)),restored=E.fresh(index);
+ Object.assign(restored,state);E.restoreAccidentQuiz(restored);E.restoreTrailer(restored,state);
+ restored.suspension={heave:-.15,roll:.12,pitch:.08};restored.surfaceContacts=['old-pothole:0'];restored.surfaceWarning='Uszkodzone koło';
+ assert.equal(E.needsWorkshop(restored),service);
+ for(let i=0;i<3;i++){E.answerAccident(restored,restored.accident.orders[i].indexOf(0));E.nextAccidentQuestion(restored);}
+ const bank=restored.bank,mission=JSON.stringify(restored.mission);
+ E.tickAccident(restored,5);
+ assert.equal(restored.accident,null);assert.equal(restored.index,index);assert.equal(restored.v,0);
+ assert.deepEqual([restored.dist,restored.legalPoints,restored.earned,restored.fuel,restored.bank],[1217,8,65,21,bank]);
+ assert.equal(JSON.stringify(restored.mission),mission);
+ if(service){
+  const loc=E.locate(restored.x,restored.y,restored.a);
+  assert.equal(loc.r.feature.siteId,E.salvageYard.id);
+  assert.equal(E.playerContacts(restored,[]).length,0);assert.equal(restored.damage,null);
+  assert.deepEqual(restored.suspension,{heave:0,roll:0,pitch:0});
+  assert.deepEqual(restored.surfaceContacts,[]);assert.equal(restored.surfaceWarning,'');
+  assert.equal(restored.wheelDamage.length,E.vehicle(index).trailer?6:4);
+  assert.ok(restored.wheelDamage.every(x=>x===0));
+  if(E.vehicle(index).trailer)assert.equal(restored.trailerState.angle,restored.a);
+ }else{
+  assert.ok(restored.damage.severity>0);
+  assert.ok(Math.hypot(restored.x-pose.x,restored.y-pose.y)<.01);
+ }
+}
+for(const [index] of E.R.vehicles.entries()){
+ const g=E.fresh(index,false,'city'),exit=E.workshopExit(g);
+ assert.ok(exit);Object.assign(g,exit);E.restoreTrailer(g,{});
+ assert.ok(E.playerContacts(g,[]).length===0);
+}
+console.log('PASS workshop exit clear for all vehicle models, in-place minor damage and saved progress after severe collision');
+
+// Congested workshop exits must wait. Clearing the obstruction completes the
+// same saved first-aid handover once, without silently creating a fresh trip.
+{
+ const g=E.fresh(B),exit=E.workshopExit(g);
+ assert.ok(exit);
+ Object.assign(g,E.lane(road,1,250),{a:road.a,v:115/3.6,worldT:300,t:30,roadQuiz:null,dist:4567,fuel:18,legalPoints:17,finesPLN:1200,ownedModels:['125p'],missionCompleted:{B:[1,2]}});
+ const hit={id:'blocked-workshop-test',kind:'car',model:'125p',road:road.id,dir:1,d:254.4,v:0};g.traffic=[hit];
+ E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>.3,hit);
+ assert.ok(E.needsWorkshop(g));
+ for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(0));E.nextAccidentQuestion(g);}
+ const original={x:g.x,y:g.y,a:g.a,dist:g.dist,fuel:g.fuel,bank:g.bank,legalPoints:g.legalPoints,finesPLN:g.finesPLN,ownedModels:g.ownedModels,missionCompleted:g.missionCompleted};
+ const blocks=[];
+ for(const id of [E.salvageYard.exitRoad,E.salvageYard.returnRoad]){
+  const r=E.roads[id];
+  for(let d=1;d<r.len;d+=3)blocks.push({id:'blocked-'+id+'-'+d,kind:'bus',road:id,dir:1,d,v:0});
+ }
+ g.traffic=blocks;
+ const before=JSON.stringify(g);
+ assert.equal(E.workshopExit(g),null);
+ assert.equal(JSON.stringify(g),before,'a clearance query must not mutate the live trip');
+ E.tickAccident(g,5);
+ assert.ok(g.accident.waitingForExit&&g.damage);
+ assert.deepEqual({x:g.x,y:g.y,a:g.a,dist:g.dist,fuel:g.fuel,bank:g.bank,legalPoints:g.legalPoints,finesPLN:g.finesPLN,ownedModels:g.ownedModels,missionCompleted:g.missionCompleted},original);
+ g.traffic=[];
+ E.tickAccident(g,.05);
+ assert.equal(g.accident,null);assert.equal(g.damage,null);
+ for(const key of ['dist','fuel','bank','legalPoints','finesPLN','ownedModels','missionCompleted'])assert.deepEqual(g[key],original[key]);
+ const complete=JSON.stringify(g);E.tickAccident(g,.05);assert.equal(JSON.stringify(g),complete,'completed handover is idempotent');
+}
+// Hitting a parked car cannot modify its shared world template or affect the
+// geometry/model used by another local game instance.
+{
+ const parked=E.parkedCars.find(p=>p.kind==='car'),prior=JSON.stringify(parked),g=E.fresh(B);
+ assert.ok(parked);
+ Object.assign(g,{x:parked.x,y:parked.y,a:parked.a,v:60/3.6,worldT:400,t:40,roadQuiz:null});
+ E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>.3,parked);
+ assert.equal(JSON.stringify(parked),prior);
+ assert.ok(g.accident.wreck.parked&&g.accident.wreck.damage.severity>0);
+ assert.equal(E.parkedCars.find(p=>p.id===parked.id),parked);
+}
+console.log('PASS blocked workshop retry, idempotent handover, full wheel repair and unmodified parking templates');
+
+// Exercise the actual frame scheduler, including its >1 s overload branch.
+// The first-aid reveal and departure timers must advance even when driving
+// simulation discards a long frame. Fixed background steps cannot double it.
+{
+ const html=readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8');
+ const start=html.indexOf(' function frame(t){'),end=html.indexOf('  if(!overviewOpen&&t-fpsAt>=1000)',start);
+ const makeFrame=new Function('E','g',`
+  let last=1000,longestView=0,lightAt=1e9,running=false,fuelOpen=false,carry=0,
+      constrained=true,pressure=2,quality=0,heavyFrames=0,overviewOpen=false,garageMode=false,
+      ready=true,renderBlend=0,steerTap=null,frameMs=16,workMs=0,slowFrames=0,
+      fastFrames=0,lockedMotion=true,mobileDisplay=false,cameraState=null,
+      life=null,practicalExamSession=null,practicalExamMenu=false;
+  const held=new Map(),brakeTaps=new Map(),document={hidden:false},nowMs=()=>0,
+      clearInterpolation=()=>{},dealerEntry=()=>{},parkedMissionTick=()=>{},
+      sampleBeforeStep=()=>{},status=()=>{},save=()=>{},clearHeld=()=>{},hud=()=>{},
+      adaptDrive=()=>{},resize=()=>{},$=()=>({hidden:true});
+  ${html.slice(start,end)}
+  last=t;return {reveal:g.accident?.arrivalElapsed,phase:g.accident?.phase};
+  };return frame;
+ `);
+ const g=E.fresh(B);Object.assign(g,E.lane(road,1,240),{a:road.a,v:10,t:10,worldT:100,roadQuiz:null});
+ E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>.3);
+ const run=makeFrame(E,g),first=run(3000);
+ assert.equal(first.phase,'quiz');assert.equal(first.reveal,2,'two-second render stall must reveal first aid');
+ for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(0));E.nextAccidentQuestion(g);}
+ assert.equal(g.accident.phase,'departure');
+ // The next 50 ms frame uses one background step and one aid clock, never two.
+ run(3050);assert.ok(Math.abs(g.accident.elapsed-.05)<1e-8);
+ console.log('PASS first-aid reveal after a long render frame and one clock during background steps');
+}

@@ -790,7 +790,7 @@ function buildKonstal105Na(detail="high"){
 }
 
 // A visual model for the category B/B+E tow car. No driving parameters change.
-const trainingSpec=Object.freeze({id:"training-car",length:4.6,width:1.9,height:1.55,wheelbase:2.7,frontOverhang:.93,rearOverhang:.97,frontTrack:1.61,rearTrack:1.60,tireWidth:.205,tireRadius:.32,clearance:.16,turnCircleM:10.8,registrationMount:true,plateZ:.33,seat:[-.10,.37,.63,1.36]});
+const trainingSpec=Object.freeze({id:"training-car",length:4.6,width:1.9,height:1.55,wheelbase:2.7,frontOverhang:.93,rearOverhang:.97,frontTrack:1.61,rearTrack:1.60,tireWidth:.205,tireRadius:.32,clearance:.16,turnCircleM:10.8,registrationMount:true,plateZ:.445,seat:[-.10,.37,.63,1.36]});
 function buildTrainingCar(detail="low"){
  const S=trainingSpec,B=builder("body"),R=S.tireRadius,front=S.length/2-S.frontOverhang,rear=front-S.wheelbase,arch=R+.045;
  // The control stations, pillars and arch outline are shared by every LOD.
@@ -816,26 +816,69 @@ function buildTrainingCar(detail="low"){
    B.quad(hi0,hi1,b[4],a[4],M.paint,[0,side,.5]);
   }else B.quad(a[3],b[3],b[4],a[4],M.paint,[0,side,1]);
  }
- for(let i=1;i<sorted.length;i++){
-  const x=sorted[i-1],y=sorted[i],mid=(x+y)/2,frontGlass=mid>.49&&mid<1.13,rearGlass=mid>-1.89&&mid<-1.18,glazed=frontGlass||rearGlass;
-  const p=(x,t)=>[x,sample(x,3)*t,Math.min(S.height,sample(x,4)+.035*(1-t*t))];
-  const cuts=[-1,-.91,-.64,-.32,0,.32,.64,.91,1];
-  for(let j=1;j<cuts.length;j++){const a=cuts[j-1],b=cuts[j];B.quad(p(x,a),p(y,a),p(y,b),p(x,b),glazed&&j>1&&j<8?M.glass:M.paint,[frontGlass?.6:rearGlass?-.6:0,0,1]);}
+ // Roof spans follow the actual roof stations. Wheel-arch tessellation only
+ // belongs on the flanks. This leaves room for the trim even on mobile.
+ const roof=[...rows.map(r=>r[0]),.49].sort((a,b)=>a-b);
+ const pane=(x,t,offset=0)=>[x,sample(x,3)*t,Math.min(S.height,sample(x,4)+.035*(1-t*t))+offset];
+ const cuts=[-1,-.91,-.64,-.32,0,.32,.64,.91,1];
+ for(let i=1;i<roof.length;i++){
+  const x=roof[i-1],y=roof[i],mid=(x+y)/2,frontGlass=mid>.49&&mid<1.13,rearGlass=mid>-1.89&&mid<-1.18,glazed=frontGlass||rearGlass;
+  for(let j=1;j<cuts.length;j++){
+   const a=cuts[j-1],b=cuts[j];
+   B.quad(pane(x,a),pane(y,a),pane(y,b),pane(x,b),glazed&&j>1&&j<8?M.glass:M.paint,[frontGlass?.6:rearGlass?-.6:0,0,1]);
+   if(rearGlass||frontGlass){
+    const normal=[rearGlass?-.7:.7,0,1];
+    if(j===2||j===7){const t=j===2?a:b;B.strip(pane(x,t,.004),pane(y,t,.004),.027,M.seal,normal);}
+    if(x===-1.89||y===-1.18||x===.49||y===1.13){
+     const edge=x===-1.89||x===.49?x:y;B.strip(pane(edge,a,.005),pane(edge,b,.005),.023,M.seal,normal);
+    }
+   }
+   if(y===-1.89)B.strip(pane(x,a,.003),pane(x,b,.003),.011,M.steel,[-.5,0,1]);
+  }
  }
+ // Heater traces are in the glass and follow its transverse crown.
+ for(const x of [-1.81,-1.72,-1.61,-1.51,-1.41,-1.31])for(let j=2;j<8;j++)
+  B.strip(pane(x,cuts[j-1],.002),pane(x,cuts[j],.002),.004,M.steel,[-.7,0,1]);
  for(const end of [-1,1]){
   const x=end*S.length/2,a=section(x,-1),b=section(x,1);
   for(let j=1;j<a.length;j++)B.quad(a[j-1],b[j-1],b[j],a[j],M.paint,[end,0,0]);
-  B.box(x-(end<0?0:.03),x+(end>0?0:.03),-.53,.53,.31,.38,M.seal);
-  B.quad([x+end*.003,-.22,.33],[x+end*.003,.22,.33],[x+end*.003,.22,.425],[x+end*.003,-.22,.425],M.plate,[end,0,0]);
+  const n=[end,0,0],point=(y,z,d)=>[x+end*d,y,z];
+  const panel=(u,v,z,h,d,m,slope=0)=>B.quad(point(u,z,d),point(v,z+slope,d),point(v,z+h+slope,d),point(u,z+h,d),m,n);
+  panel(-.67,.67,.235,.082,.003,M.seal);
+  panel(-.69,.69,.321,.035,.005,M.steel);
+  panel(-.68,.68,.357,.012,.007,M.chrome);
+  const z=S.plateZ;
+  panel(-.259,.259,z-.009,.116,.006,M.plate);
+  panel(-.252,.252,z,.100,.008,M.seal);
+  if(end<0){
+   panel(-.69,.69,.555,.010,.003,M.steel);
+   panel(-.33,.33,.579,.024,.004,M.seal);
+   panel(-.29,.29,.604,.011,.005,M.chrome);
+   panel(-.069,.069,.68,.044,.003,M.chrome);
+   panel(-.042,.042,.685,.029,.005,M.seal);
+   panel(-.054,.054,.697,.008,.006,M.chrome);
+   panel(-.55,-.39,.201,.057,.007,M.chrome);
+   panel(-.54,-.40,.212,.036,.008,M.vent);
+  }
   for(const side of [-1,1]){
-   const u=side*.42,v=side*.66,z=end>0?.65:.70;
-   B.quad([x+end*.005,u,z],[x+end*.005,v,z+.02],[x+end*.005,v,z+.105],[x+end*.005,u,z+.10],end>0?M.lamp:M.red,[end,0,0]);
-   B.quad([x+end*.006,v,z+.02],[x+end*.006,v-side*.045,z+.02],[x+end*.006,v-side*.045,z+.10],[x+end*.006,v,z+.105],M.amber,[end,0,0]);
+   const lens=(a,b,z,h,d,m)=>panel(a*side,b*side,z,h,d,m,.022*(b-a)/.4);
+   const low=end>0?.583:.573;
+   lens(.295,.679,low,.176,.004,M.seal);
+   lens(.312,.657,low+.018,.139,.006,end>0?M.lamp:M.red);
+   lens(.572,.66,low+.033,.125,.008,M.amber);
+   lens(.318,.396,low+.024,.046,.008,M.lamp);
+   lens(.31,.66,low+.08,.008,.009,M.seal);
+   lens(.319,.651,low+.139,.009,.009,M.chrome);
+   lens(.46,.613,.26,.026,.008,end>0?M.lamp:M.red);
+   // Follow the curved rear quarter instead of floating in front of it.
+   const wrap=(t,z)=>[x+end*(.006-.092*t),side*(.664+.194*t),z+.04*t];
+   B.quad(wrap(0,low+.018),wrap(1,low+.018),wrap(1,low+.16),wrap(0,low+.16),M.amber,[end,side,0]);
+   if(end<0)B.strip(point(side*.353,.564,.004),point(side*.318,.354,.004),.009,M.steel,n);
   }
  }
  closeLowerHull(B,sorted,section,S,arch);
- B.box(2.297,2.305,-.48,.48,.48,.59,M.seal);
- for(const z of [.505,.548,.578])B.strip([2.307,-.45,z],[2.307,.45,z],.009,M.chrome,[1,0,0]);
+ B.box(2.297,2.305,-.294,.294,.57,.69,M.seal);
+ for(const z of [.585,.625,.666])B.strip([2.307,-.284,z],[2.307,.284,z],.009,M.chrome,[1,0,0]);
  B.box(-1.67,1.72,-.78,.78,.16,.22,M.underbody);B.box(-1.18,.63,-.70,.70,.28,.34,M.interior);
  B.box(.57,.72,-.68,.68,.77,.91,M.interior);
  for(const side of [-1,1]){
@@ -889,7 +932,7 @@ function registrationPart(S,id){
  const text=registrationFor(id),small=S.id==="126p",polo=S.id==="polonez",lada=S.id.startsWith("lada");
  for(const sign of [-1,1]){
   const z=S.registrationMount?S.plateZ:S.id==="zuk"?(sign===1?.55:.91):small?(sign===1?.276:.452):lada?.455:sign===1?(polo?.245:.266):(polo?.533:.568);
-  const x=S.registrationMount?sign*(S.length/2+.002):small?sign*1.510:sign*(S.length/2-(lada?.007:.004)),cell=lada?.0063:.0072,advance=cell*6.3;
+  const training=S.id==="training-car",x=S.registrationMount?sign*(S.length/2+(training?.011:.002)):small?sign*1.510:sign*(S.length/2-(lada?.007:.004)),cell=training?.0105:lada?.0063:.0072,advance=cell*6.3;
   for(const [i,ch] of [...text].entries()){const rows=plateGlyphs[ch].match(/../g).map(x=>parseInt(x,16));
    for(const [row,bits] of rows.entries())for(let col=0;col<5;col++)if(bits&(1<<(4-col))){
     const y=-sign*((i-3)*advance+(col-2)*cell),lo=z+.014+(6-row)*cell,d=cell*.46;
@@ -914,7 +957,11 @@ function deformBody(p,L,W,H,d){
  const severity=Math.max(0,Math.min(.98,d.severity)),angle=Number.isFinite(d.angle)?d.angle:0,nx=Math.cos(angle),ny=Math.sin(angle),t=damageWeight(p,L,W,angle),weight=t*t*(3-2*t);
  const crush=severity*Math.min(1.45,Math.max(.38,(Math.abs(nx)*L+Math.abs(ny)*W)*.22))*weight;
  const z=p[2],metal=z>.32?Math.min(1,(z-.32)/.22):0;
- const fold=Math.sin(p[0]*8+p[1]*13)*.025*severity*weight*metal;
+ // A crushed hood buckles upward along the load path. Side contacts fold
+ // the sill and doors instead. Keep this response in sync with the shader.
+ const ridge=Math.sin(p[0]*8+p[1]*13)+.47*Math.sin(p[0]*15-p[1]*7);
+ const hood=Math.max(0,1-Math.abs(z/H-.54)*4.2)*Math.abs(nx);
+ const fold=(ridge*.066+hood*severity*.23)*severity*weight*metal;
  return [p[0]-nx*crush,p[1]-ny*crush,Math.max(.055,z+metal*(Math.sin(weight*Math.PI)*severity*.21+fold)-Math.max(0,severity-.72)*weight*H*.40)];
 }
 

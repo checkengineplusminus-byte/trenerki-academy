@@ -9,7 +9,9 @@ const before='f9c4fa8734124f9a4aa1bed6db2c1e714ec02f4a',host='http://127.0.0.1:8
 const git=(...args)=>execFileSync('git',args,{maxBuffer:8*1024*1024});
 try{git('cat-file','-e',before+'^{commit}');}catch{git('fetch','--no-tags','--depth=1','origin',before);}
 const source=readFileSync('public/academy/driving-world-engine.js','utf8');
-const fixture=source.replace('return {panelHouseSpec,panelEstateCatalog','return {depotLegs,panelHouseSpec,panelEstateCatalog');
+const anchor='return {GAME_LICENCE_POINTS,drivingLicence,';
+assert.equal(source.split(anchor).length,2);
+const fixture=source.replace(anchor,'return {depotLegs,GAME_LICENCE_POINTS,drivingLicence,');
 assert.notEqual(fixture,source);
 const E=new Function(fixture+';return worldEngine({population:false})')();
 let legs=0;
