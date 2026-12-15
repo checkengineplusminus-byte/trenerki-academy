@@ -1,6 +1,6 @@
 // Synthetic intervals test arithmetic only. They are never saved as human evidence.
 import assert from 'node:assert/strict'
-import {summarize} from './check-sja-observation.mjs'
+import {summarize,observationBuild} from './check-sja-observation.mjs'
 const t=Date.UTC(2025,0,1)
 const iso=ms=>new Date(t+ms).toISOString()
 const interval=(unit,start,end,activity='assessment')=>({
@@ -25,4 +25,16 @@ for (const mutation of [{source:'simulation'},{locale:'nb'},{build:'c'.repeat(64
 }
 assert.throws(()=>test([first,first]))
 assert.throws(()=>test([]))
+const web='1'.repeat(40), content='2'.repeat(64)
+const build=observationBuild(web,content)
+assert.equal(test(all).buildMatched,false)
+const input=JSON.stringify({...first,build})
+const measured=summarize(input,t+86400000,build)
+assert(measured.buildMatched && measured.requiresIndependentVerification)
+assert(!measured.meetsDuration && measured.missing.length===38)
+for(const invalid of [observationBuild('3'.repeat(40),content),observationBuild(web,'4'.repeat(64))]){
+  assert.throws(()=>summarize(input,t+86400000,invalid),/different build/)
+}
+assert.throws(()=>observationBuild('main',content))
+assert.throws(()=>observationBuild(web,''))
 console.log('SJA observation arithmetic and rejection checks passed (synthetic).')
