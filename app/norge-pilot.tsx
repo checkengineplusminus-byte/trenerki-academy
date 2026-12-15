@@ -22,8 +22,9 @@ import {recordCopy} from '../src/norway/pilotRecordPdf.mjs';
 import {downloadPilotRecord} from '../src/norway/pilotRecord';
 
 const box={minHeight:44,maxWidth:'100%',flexShrink:1,justifyContent:'center',padding:12,borderRadius:8,borderWidth:1,borderColor:'#b6c6c9',backgroundColor:'#fff'} as const;
-function Action({label,fn,disabled=false,selected=false}:{label:string;fn:()=>void;disabled?:boolean;selected?:boolean}){
- return <Pressable accessibilityRole="button" accessibilityState={{disabled,selected}} disabled={disabled} onPress={fn} style={[box,{opacity:disabled?.55:1,backgroundColor:selected?'#154a45':'white'}]}><Text style={{flexShrink:1,fontWeight:'600',color:selected?'white':'#163a3b'}}>{label}</Text></Pressable>;
+function Action({label,fn,disabled=false,selected}:{label:string;fn:()=>void;disabled?:boolean;selected?:boolean}){
+ const webChoice=Platform.OS==='web' && selected!==undefined ? {'aria-pressed':selected} : {};
+ return <Pressable accessibilityRole="button" {...webChoice} accessibilityState={{disabled,selected}} disabled={disabled} onPress={fn} style={[box,{opacity:disabled?.55:1,backgroundColor:selected?'#154a45':'white'}]}><Text style={{flexShrink:1,fontWeight:'600',color:selected?'white':'#163a3b'}}>{label}</Text></Pressable>;
 }
 function Block({label,value}:{label?:string;value:unknown}){
  const content=typeof value==='string'?value:Array.isArray(value)?value.filter(v=>typeof v==='string').join('\n'):null;
