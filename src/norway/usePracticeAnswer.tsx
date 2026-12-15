@@ -114,3 +114,41 @@ export function usePracticeAnswer<T>(id:string,revision:string,initial:T,validat
  const visible=entry.identity===identity?entry:{identity,value:initial,ready:!key};
  return [visible.value,update,visible.ready] as const;
 }
+
+export function usePracticeScope(){
+ return useContext(Scope);
+}
+
+// Earlier, ungraded answers belong to their original prompt. Never transfer
+// a choice to a rewritten question or read a different account's work.
+export function useEarlierPhotoChoices(prompt:string){
+ const scope=usePracticeScope();
+ const [rows,setRows]=useState<{scope:string;prompt:string;entries:{question:string;choice:string}[]}>();
+ useEffect(()=>{
+  if(!scope||!scope.includes(',"no-sja-risikovurdering",')||!/[|]"photo:[0-9]+"$/.test(scope))return;
+  let active=true;
+  const prefix='ta:norway-practice:v1:'+scope+'|';
+  void (async()=>{
+   const entries:{question:string;choice:string}[]=[];
+   const keys=await AsyncStorage.getAllKeys();
+   for(const key of keys){
+    if(!active)return;
+    if(!key.startsWith(prefix+'"activity:')||key===prefix+JSON.stringify('activity:'+prompt))continue;
+    try{
+     await pending.get(key);
+     const raw=await AsyncStorage.getItem(key);
+     if(!raw)continue;
+     const saved=JSON.parse(raw),old=JSON.parse(saved.revision);
+     if(old.kind!=='choice'||typeof old.id!=='string'||old.id!==old.title||old.id===prompt||
+       key!==prefix+JSON.stringify('activity:'+old.id)||!Array.isArray(saved.value?.selected)||
+       saved.value.selected.length!==1||!Array.isArray(old.options))continue;
+     const choice=old.options.find((o:{id:string})=>o.id===saved.value.selected[0])?.text;
+     if(typeof choice==='string'&&choice.trim())entries.push({question:old.title,choice});
+    }catch{/* Ignore a malformed local entry. */}
+   }
+   if(active)setRows({scope,prompt,entries});
+  })().catch(()=>{});
+  return ()=>{active=false};
+ },[scope,prompt]);
+ return rows&&rows.scope===scope&&rows.prompt===prompt?rows.entries:[];
+}
