@@ -1,0 +1,73 @@
+import fs from 'node:fs';
+function runLifeUiRegression(source) {
+ let checks=0;
+ const check=(value,label)=>{if(!value)throw Error(label);checks++;};
+ const nodes=[],workers=[],timers=new Map(),revoked=[];
+ let clock=0,serial=0,offers=0,repairs=0,navigations=0,target=null;
+ class Node {
+  constructor(tag){this.tag=tag;this.children=[];this.dataset={};nodes.push(this);}
+  append(...children){this.children.push(...children);}
+  insertBefore(child){this.append(child);}
+  replaceChildren(...children){this.children=children;}
+  setAttribute(){}
+  addEventListener(){}
+  focus(){document.activeElement=this;}
+ }
+ const document={createElement:tag=>new Node(tag),head:new Node('head'),body:new Node('body'),scripts:[{src:'https://example.test/driving-residents.abcdef012345.js'}],getElementById:id=>nodes.find(n=>n.id===id),querySelector:()=>null};
+ const performance={now:()=>clock};
+ const setTimeout=(callback,delay)=>{const id=++serial;timers.set(id,{callback,at:clock+delay});return id;};
+ const clearTimeout=id=>timers.delete(id);
+ const advance=dt=>{clock+=dt;for(const [id,t] of [...timers])if(t.at<=clock&&timers.has(id)){timers.delete(id);t.callback();}};
+ class Worker {constructor(){this.terminated=0;workers.push(this);} postMessage(){} terminate(){this.terminated++;}}
+ const URL={createObjectURL:()=> 'blob:'+workers.length,revokeObjectURL:url=>revoked.push(url)};
+ class Blob {}
+ const g={index:0,v:0};
+ const E={SIZE:100000,R:{vehicles:[{cat:'B'}]},vehicle:()=>({cat:'B'}),hasDrivingLicence:()=>true,worldRegistry:()=>({})};
+ const root={drivingCareers:{offers:()=>{offers++;return [{id:'one',title:'Zlecenie',pay:40}];},tick:()=>({changed:false}),target:()=>target,quoteRepair:()=>({ok:true,id:'quote1',amount:50}),repair:()=>{repairs++;return {ok:true};}}};
+ new Function('globalThis','document','performance','Worker','URL','Blob','setTimeout','clearTimeout',source)(root,document,performance,Worker,URL,Blob,setTimeout,clearTimeout);
+ const life=root.TrenerkiDrivingLife.create({E,getGame:()=>g,pause(){},save(){},status(){},navigate(){navigations++;}});
+ const node=id=>document.getElementById(id);
+ const close=()=>node('drive-life-close').onclick();
+ life.show();advance(0);
+ check(workers.length===1,'one registry worker');
+ check(offers===1,'one offer search at open');
+ const firstJob=node('drive-life-jobs').children[0];firstJob.focus();
+ for(let i=0;i<20;i++)life.receive({state:'online',peers:[]});
+ check(offers===1,'peer updates must not rebuild GPS offers');
+ check(node('drive-life-jobs').children[0]===firstJob,'job DOM identity preserved');
+ check(document.activeElement===firstJob,'job keyboard focus preserved');
+ check(node('drive-life-online').textContent.includes('0 innych'),'peer status updated');
+ const first=workers[0];first.onerror();
+ check(first.terminated===1&&revoked.length===1,'failed worker cleaned');
+ check(node('drive-life-world').textContent.includes('niedostępny'),'failure shown');
+ close();life.show();advance(0);
+ check(workers.length===1,'retry cooldown');
+ close();advance(30000);life.show();advance(0);
+ check(workers.length===2,'retry after cooldown');
+ const second=workers[1];advance(30000);
+ check(second.terminated===1&&revoked.length===2,'hung worker timed out');
+ check(node('drive-life-world').textContent.includes('niedostępny'),'timeout shown');
+ second.onmessage({data:{counts:{units:999,residents:999}}});
+ check(node('drive-life-world').textContent.includes('niedostępny'),'late result ignored');
+ close();advance(30000);life.show();advance(0);
+ check(workers.length===3,'retry after timeout');
+ const before=offers;workers[2].onmessage({data:{counts:{units:12,residents:34}}});
+ check(offers===before,'registry success does not recalculate routes');
+ check(node('drive-life-world').textContent.includes('12 lokali, 34 mieszkańców'),'counts rendered');
+ check(workers[2].terminated===1&&revoked.length===3,'successful worker cleaned');
+ close();life.show();advance(0);
+ check(workers.length===3,'registry cached');
+ node('drive-life-repair').onclick();
+ check(repairs===0,'first click quotes only');
+ close();life.show();node('drive-life-repair').onclick();
+ check(repairs===0,'reopen requires a fresh confirmation');
+ node('drive-life-repair').onclick();
+ check(repairs===1,'second click confirms repair');
+ target={road:1,u:10,label:'A'};life.tick(.05);life.tick(.05);
+ check(navigations===1,'same target routed once');
+ target=null;life.tick(.05);target={road:1,u:10,label:'A'};life.tick(.05);
+ check(navigations===2,'identical target can be reused in a later job');
+ return checks;
+}
+const source=fs.readFileSync(new URL('../public/academy/driving-life-ui.js',import.meta.url),'utf8');
+console.log('Life UI regression: '+runLifeUiRegression(source)+' assertions passed');
