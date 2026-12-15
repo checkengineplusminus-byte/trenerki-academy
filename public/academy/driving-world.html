@@ -526,12 +526,22 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   else if(pressure&&headroom>=300){pressure--;headroom=overBudget=fastFrames=0;resize();}
  }
  function blendMaterial(a,b,t){const n=parseInt(a.slice(1),16),m=parseInt(b.slice(1),16),k=Math.max(0,Math.min(1,t));return '#'+[16,8,0].map(s=>Math.round(((n>>s)&255)*(1-k)+((m>>s)&255)*k).toString(16).padStart(2,'0')).join('');}
- const vehicleMaterialCache=new Map();let materialEpoch=-1;
+ // A vehicle can use the same half-metre sample in three cameras. Keep
+ // the within-tick sharing, and retain exact stationary samples between
+ // ticks. Both the street lights and facade probes are world fixtures.
+ const vehicleMaterialCache=new Map();
  function vehicleMaterials(x,y,light){
-  const epoch=Math.floor((g.worldT||0)*10);if(epoch!==materialEpoch){vehicleMaterialCache.clear();materialEpoch=epoch;}
+  const epoch=Math.floor((g.worldT||0)*10);
   const key=Math.round(x*2)+':'+Math.round(y*2)+':'+Math.round(light*32);
-  if(!vehicleMaterialCache.has(key))vehicleMaterialCache.set(key,E.visualMaterials(x,y,visibleFurniture({x,y},35).lamps,light));
-  return vehicleMaterialCache.get(key);
+  const cached=vehicleMaterialCache.get(key);
+  if(cached&&(cached.epoch===epoch||(cached.x===x&&cached.y===y&&cached.light===light))){
+   cached.epoch=epoch;return cached.value;
+  }
+  const lamps=light>.001?visibleFurniture({x,y},35).lamps:[];
+  const value=E.visualMaterials(x,y,lamps,light);
+  if(!cached&&vehicleMaterialCache.size>=256)vehicleMaterialCache.delete(vehicleMaterialCache.keys().next().value);
+  vehicleMaterialCache.set(key,{epoch,x,y,light,value});
+  return value;
  }
  const furnitureCache=new Map();
  function visibleFurniture(camera,sight){
@@ -559,7 +569,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  for(const kind of ["beam","red","amber","blue","green","white","warm"])lightTexture(kind);
  function glow(kind,x,y,rx,ry=rx,alpha=1){
   if(alpha<=.002||rx<=0||ry<=0)return;const sprite=lightTexture(kind);
-  if(!sprite)return;ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,alpha));ctx.drawImage(sprite,x-rx,y-ry,rx*2,ry*2);ctx.restore();
+  if(!sprite)return;
+  const opacity=ctx.globalAlpha;
+  ctx.globalAlpha=Math.max(0,Math.min(1,alpha));ctx.drawImage(sprite,x-rx,y-ry,rx*2,ry*2);
+  ctx.globalAlpha=opacity;
  }
  const nowMs=()=>typeof performance!=="undefined"&&typeof performance.now==="function"?performance.now():Date.now();
  let overviewOpen=false,mapZoom=0,mapAt=-Infinity,mapCenter=null;
@@ -1528,6 +1541,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    // A restrained clear coat for the shared Canvas bodies (including two-
    // wheelers, trailers and service vehicles). Geometry and base colour stay
    // fixed; view direction and nearby luminaires only modulate the material.
+   let localLights;
    function surfaceMaterial(points,color){
     const glazed=color===glass,coated=color===paint||color===lightPaint||color===dark;
     if(env.recoveryFaces||!oblique||sc<5||(!glazed&&!coated)||points.length<3)return color;
@@ -1538,7 +1552,22 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const reflected=direction.map((v,i)=>2*dot*n[i]-v),origin=[x+c*p[0]-s*p[1],y+s*p[0]+c*p[1],p[2]],ray=[c*reflected[0]-s*reflected[1],s*reflected[0]+c*reflected[1],reflected[2]];
     const hit=globalThis.DrivingAuthoredRenderer?.reflectionSample?.(origin,ray,material?.probes),sky=Math.max(0,Math.min(1,.5+.5*ray[2])),environment=hit||[.19+.43*sky,.23+.49*sky,.24+.60*sky];
     let glow=0,highlight=0;
-    for(const l of material?.lights||[]){const dx=l.x-x,dy=l.y-y,delta=[dx*c+dy*s-p[0],-dx*s+dy*c-p[1],l.z-p[2]],distance=Math.hypot(...delta)||1,L=delta.map(v=>v/distance),half=L.map((v,i)=>v+direction[i]),hl=Math.hypot(...half)||1,fall=l.power*Math.max(0,1-distance/32)**2/(1+distance*distance*.018);glow+=Math.max(0,n.reduce((sum,v,i)=>sum+v*L[i],0))*fall;highlight+=Math.max(0,n.reduce((sum,v,i)=>sum+v*half[i]/hl,0))**52*fall;}
+    // Transform the fixed lamps once per vehicle, not once per face.
+    // Scalar dot products preserve the glass and paint lighting equation.
+    if(material?.lights?.length){
+     localLights??=material.lights.map(l=>{
+      const dx=l.x-x,dy=l.y-y;
+      return {x:dx*c+dy*s,y:-dx*s+dy*c,z:l.z,power:l.power};
+     });
+     for(const lamp of localLights){
+      const dx=lamp.x-p[0],dy=lamp.y-p[1],dz=lamp.z-p[2],d=Math.hypot(dx,dy,dz)||1;
+      if(d>=32)continue;
+      const lx=dx/d,ly=dy/d,lz=dz/d,hx=lx+direction[0],hy=ly+direction[1],hz=lz+direction[2];
+      const hl=Math.hypot(hx,hy,hz)||1,fall=lamp.power*Math.max(0,1-d/32)**2/(1+d*d*.018);
+      glow+=Math.max(0,n[0]*lx+n[1]*ly+n[2]*lz)*fall;
+      highlight+=Math.max(0,n[0]*hx/hl+n[1]*hy/hl+n[2]*hz/hl)**52*fall;
+     }
+    }
     const fresnel=(1-dot)**4,amount=glazed?.17+.18*fresnel:.035+.065*fresnel,base=parseInt(color.slice(1),16),value=[base>>16&255,base>>8&255,base&255],illum=.55+.45*ambient;
     return '#'+value.map((v,i)=>Math.max(0,Math.min(255,Math.round(v*(1-amount+glow*.21)+environment[i]*255*amount*illum+highlight*[39,35,28][i]))).toString(16).padStart(2,'0')).join('');
    }
@@ -3341,7 +3370,23 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     }
   }
  }
- let citizenSurface=null,citizenBrush=null;const citizenRasterPool=new Map();
+ let citizenSurface=null;
+ // An upload to a canvas that is still referenced by a queued draw can
+ // force the browser to snapshot its entire backing store. Keep tiny
+ // sidewalk and mirror figures off the full recovery-vehicle canvas.
+ const citizenRasterPool=new Map(),citizenBrushes=new Map();
+ function spriteBrush(rw,rh){
+  const span=Math.max(rw,rh);
+  const side=span<=32?32:span<=64?64:span<=128?128:span<=320?320:span<=512?512:768;
+  let brush=citizenBrushes.get(side);
+  if(!brush){
+   const c=document.createElement("canvas");c.width=c.height=side+1;
+   brush=c.getContext("2d",{alpha:true,willReadFrequently:true});
+   if(!brush?.createImageData)return null;
+   citizenBrushes.set(side,brush);
+  }
+  return brush;
+ }
 
  function citizenOccluderFaces(p,bodies,camera,cache=null,projected=null){
   const out=[],depth=camera.viewDepth||camera.depth;
@@ -3389,9 +3434,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const x=Math.max(0,Math.floor(minX)-2),y=Math.max(0,Math.floor(minY)-2),w=Math.min(width,Math.ceil(maxX)+2)-x,h=Math.min(height,Math.ceil(maxY)+2)-y;if(w<=0||h<=0)return;
   if(typeof ctx.drawImage==="function"){
    try{
-    if(!citizenSurface){citizenSurface=document.createElement("canvas");citizenSurface.width=768;citizenSurface.height=768;citizenBrush=citizenSurface.getContext("2d",{alpha:true});}
-    if(typeof citizenBrush?.createImageData==="function"){
-     const ratio=Math.min(!raw.loads&&Math.max(w,h)<48?2:1.5*rasterScale,limit/Math.max(w,h)),rw=Math.min(limit,Math.max(2,Math.ceil(w*ratio))),rh=Math.min(limit,Math.max(2,Math.ceil(h*ratio))),key=rw+":"+rh;
+    const ratio=Math.min(!raw.loads&&Math.max(w,h)<48?2:1.5*rasterScale,limit/Math.max(w,h)),rw=Math.min(limit,Math.max(2,Math.ceil(w*ratio))),rh=Math.min(limit,Math.max(2,Math.ceil(h*ratio))),key=rw+":"+rh;
+    const citizenBrush=spriteBrush(rw,rh);
+    if(citizenBrush){
+     citizenSurface=citizenBrush.canvas;
      let b=citizenRasterPool.get(key);if(!b){if(citizenRasterPool.size>=12)citizenRasterPool.delete(citizenRasterPool.keys().next().value);b={image:citizenBrush.createImageData(rw,rh),depth:new Float32Array(rw*rh)};citizenRasterPool.set(key,b);}
      citizenRaster(occluders.length?[...(projectedOccluders??citizenProjectedFaces(occluders,camera)),...faces]:faces,{x,y,w,h},rw,rh,b.image.data,b.depth,raw.loads);citizenBrush.putImageData(b.image,0,0);
      // Linear sampling can read one texel past the edge of the last actor.
@@ -3475,6 +3521,21 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  let mirrorFrameAt=-Infinity,mirrorFrameKey="";
  // Only the training car's own rigid rear quarter has a fixed optical
  // position. Both mirrors still paint the live road and other actors.
+ // Only the learner sedan has this fixed, straight-on camera. In the rear
+ // view nearly all the rim is hidden by the wheel arch. Under pressure,
+ // refresh a wheel-only phase at most every 180 ms. A new pose, contact,
+ // changed lights, brake, occupant or steering still invalidates immediately.
+ function rearViewSample(materials,x,y,distance,time,ambient,level,rain,mist,reduce,mirror){
+  const phase=Math.floor(((distance||0)/.32)%(Math.PI*2)*8/(Math.PI*2));
+  if(!reduce)return [materials?.sampleStamp,phase,ambient,level,rain,mist];
+  // Angular displacement from a distant wall changes slowly. Keep exact
+  // surface sampling under lamps and alongside buildings, and invalidate
+  // on any change to which walls or lamps contribute to the reflection.
+  const distant=materials?.probes?.length&&!materials.lights?.length&&materials.probes.every(b=>b.d>24*24);
+  const stamp=distant?[materials.stamp,Math.round(x/3),Math.round(y/3)].join(':'):materials?.sampleStamp;
+  return [stamp,mirror?0:Math.floor(time/.18),Math.round(ambient*2048),Math.round(level*2048),level<.65,
+          Math.round(rain*2048),rain>.05,Math.round(mist*2048)];
+ }
  const ownMirrorLayers=new Map(),trainingView={},trailerView={};
  const leftMirrorGround=document.createElement("canvas"),leftMirrorGroundCache=new Map();
  let leftMirrorGroundKey="";
@@ -3734,7 +3795,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const rearQuarter=()=>vehicle({kind:"car",model:selected.model},pose,true);
    if(selected.type==="motorcar"&&!selected.model&&!view.terrain&&
       !E.practiceElevation(pose.x,pose.y)&&!E.practiceGradient(pose.x,pose.y,pose.a)){
-    const stamp=[vehicleMaterials(pose.x,pose.y,1-sunlight.level).sampleStamp,g.index,width,height,pressure,g.damage?.severity,g.damage?.side,g.damage?.angle,Math.floor(((g.dist||0)/.32)%(Math.PI*2)*8/(Math.PI*2)),ambient,sunlight.level,weather.rain,weather.mist,g.signal,E.blink(g),E.hazardLights(g),g.braking].join("|");
+    const light=vehicleMaterials(pose.x,pose.y,1-sunlight.level);
+    const stable=constrained&&!lockedSharp&&!g.damage&&!selected.trailer;
+    const stamp=[...rearViewSample(light,pose.x,pose.y,g.dist,visualT,ambient,sunlight.level,weather.rain,weather.mist,stable,true),
+     g.index,width,height,pressure,g.damage?.severity,g.damage?.side,g.damage?.angle,Math.round(Math.cos(pose.a)*32),Math.round(Math.sin(pose.a)*32),
+     g.signal,E.blink(g),E.hazardLights(g),g.braking].join("|");
     let entry=ownMirrorLayers.get(side);
     if(!entry||entry.stamp!==stamp){
      const layer=entry?.layer||document.createElement("canvas");layer.width=width;layer.height=height;
@@ -4241,6 +4306,37 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    else if(d<d2){second=lamp;d2=d;}
   }
   return second?[first,second]:first?[first]:[];
+ }
+ // The outline belongs to the light and the body in world space. Project
+ // it with the current camera every frame, even when the object is parked.
+ const lampFootprints=new WeakMap();
+ function projectedLightFootprint(caster,lamp,power){
+  const cacheable=caster.v===0&&!caster.person;
+  let cache,key;
+  if(cacheable){
+   cache=lampFootprints.get(lamp);
+   if(!cache){cache=new Map();lampFootprints.set(lamp,cache);}
+   key=caster.x+caster.y*100001;
+   const saved=cache.get(key);
+   if(saved&&saved.x===caster.x&&saved.y===caster.y&&saved.a===caster.a&&saved.z===caster.z&&
+      saved.width===caster.width&&saved.length===caster.length&&saved.height===caster.height&&saved.power===power)
+    return saved.shape;
+  }
+  const shadow=E.lampShadow(caster,{...lamp,power});
+  let shape=null;
+  if(shadow){
+   const pts=shadow.points,len=pts.length;
+   let cx=0,cy=0;
+   for(const p of pts){cx+=p[0]/len;cy+=p[1]/len;}
+   const outline=size=>pts.map(p=>[cx+(p[0]-cx)*size,cy+(p[1]-cy)*size,p[2]]);
+   shape={alpha:shadow.alpha,outer:outline(1.07),inner:outline(1)};
+  }
+  if(cacheable){
+   if(cache.size>=24)cache.clear();
+   const {x,y,z,a,width,length,height}=caster;
+   cache.set(key,{x,y,z,a,width,length,height,power,shape});
+  }
+  return shape;
  }
  function draw(elapsed=1/60){
   const vehiclePose=E.impactPose(mixPose(beforeStep,{x:g.x,y:g.y,a:g.a}),g.damage,g.worldT),pose=life?.pose()||vehiclePose,visualT=beforeStep?beforeStep.worldT+(g.worldT-beforeStep.worldT)*renderBlend:g.worldT;
@@ -5721,17 +5817,24 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if((isTow||isTail)&&!(g.damage&&visualT-g.damage.at<1.6)&&!camera.terrain&&!recoveryFaces&&Math.abs(E.ang(yaw-pose.a))<.00001&&
       !E.practiceElevation(x,y)&&!E.practiceGradient(x,y,a)){
     const layerView=isTail?trailerView:trainingView;
-    const key=[Math.round((g.suspension?.cornerRoll||0)*1000),Math.round((g.suspension?.loadPitch||0)*1000),env.materials?.sampleStamp,Math.round(Math.cos(solarPhase-a)*32),Math.round(Math.sin(solarPhase-a)*32),g.index,zoom,w,h,dpr,quality,pressure,L,W,H,col,ambient,sunlight.level,weather.rain,weather.mist,
-      g.damage?.severity,g.damage?.side,g.damage?.angle,Math.floor(((g.dist||0)/.32)%(Math.PI*2)*8/(Math.PI*2)),!!g.braking,g.steering||0,isTail?Math.round(E.ang(a-pose.a)*1000):0,
+    const stable=isTow&&constrained&&!lockedSharp&&!g.damage&&!g.steering&&!g.playerAvatar?.outside&&!E.vehicle(g.index).trailer;
+    const sample=rearViewSample(env.materials,x,y,g.dist,visualT,ambient,sunlight.level,weather.rain,weather.mist,stable,false);
+    // Keep parked vehicles cached until their actual lighting or pose changes.
+    if(stable&&!g.v)sample[1]="still";
+    const key=[Math.round((g.suspension?.cornerRoll||0)*1000),Math.round((g.suspension?.loadPitch||0)*1000),...sample,
+      Math.round(Math.cos(solarPhase-a)*32),Math.round(Math.sin(solarPhase-a)*32),g.index,zoom,w,h,dpr,quality,pressure,L,W,H,col,!!g.playerAvatar?.outside,
+      g.damage?.severity,g.damage?.side,g.damage?.angle,!!g.braking,g.steering||0,isTail?Math.round(E.ang(a-pose.a)*1000):0,
       ...vehicleIndicatorState(env,player,actor)].join("|");
     if(layerView.key!==key){
      const q=globalThis.DrivingAuthoredRenderer?.projection?.(env,x,y,a,L,W,H,actor);
      if(q){
       const layer=layerView.layer||document.createElement("canvas");
       const pixel=Math.max(1,Math.min(2,dpr)),ox=Math.floor(q.x)-10,oy=Math.floor(q.y)-16;
-      layerView.key=null;layer.width=Math.ceil((q.w+20)*pixel);layer.height=Math.ceil((q.h+28)*pixel);
+      const width=Math.ceil((q.w+20)*pixel),height=Math.ceil((q.h+28)*pixel);
+      layerView.key=null;if(layer.width!==width)layer.width=width;if(layer.height!==height)layer.height=height;
       const brush=layer.getContext("2d");
       if(brush){
+       brush.setTransform(1,0,0,1,0,0);brush.clearRect(0,0,width,height);
        brush.setTransform(pixel,0,0,pixel,-ox*pixel,-oy*pixel);
        const fill=(points,color)=>{if(points.length<3)return;brush.beginPath();brush.moveTo(...points[0]);for(let i=1;i<points.length;i++)brush.lineTo(...points[i]);brush.closePath();brush.fillStyle=color;brush.fill();};
        renderVehicleMesh({...env,ctx:brush,polygon:fill},x,y,a,m,L,W,H,col,player,actor);
@@ -5978,9 +6081,19 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   // Ground-only shadow pass runs before walls, vehicles and pedestrians.
   // The same fixed lamps that illuminate the road determine the direction.
-  const shadowCandidates=lightCasters.filter(c=>Math.hypot(c.x-camera.x,c.y-camera.y)<75&&camera.boundsVisible(c.x,c.y,6,6,0,c.height||2))
-   .sort((a,b)=>Math.hypot(a.x-pose.x,a.y-pose.y)-Math.hypot(b.x-pose.x,b.y-pose.y)).slice(0,48);
-  for(const caster of shadowCandidates){
+  // Calculate the ordering distance once. A caster is within 75 m of the
+  // camera and lights reach less than 28 m from the caster, so lamps beyond
+  // this padded square cannot appear in any of the nearest-lamp pairs.
+  const shadowCandidates=[];
+  for(const body of lightCasters){
+   if(Math.hypot(body.x-camera.x,body.y-camera.y)>=75||!camera.boundsVisible(body.x,body.y,6,6,0,body.height||2))continue;
+   shadowCandidates.push({body,d:Math.hypot(body.x-pose.x,body.y-pose.y)});
+  }
+  shadowCandidates.sort((a,b)=>a.d-b.d);
+  const nearbyLights=night>=.02&&shadowCandidates.length>3&&furniture.lamps.length>32
+   ?furniture.lamps.filter(l=>Math.abs(l.hx-camera.x)<104&&Math.abs(l.hy-camera.y)<104):furniture.lamps;
+  for(let shadowIndex=0;shadowIndex<Math.min(48,shadowCandidates.length);shadowIndex++){
+   const caster=shadowCandidates[shadowIndex].body;
    if(caster.person){
     const foot=[];for(let i=0;i<10;i++){const a=i*Math.PI/5;foot.push([caster.x+Math.cos(a)*.24,caster.y+Math.sin(a)*.16,.018]);}
     polygon(camera.groundPolygon(foot),'rgba(10,15,18,.10)');
@@ -6018,15 +6131,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     }
    }
    if(night<.02)continue;
-   const lamps=nearestShadowLamps(furniture.lamps,caster.x,caster.y);
+   const lamps=nearestShadowLamps(nearbyLights,caster.x,caster.y);
    for(const lamp of lamps){
-    const shadow=E.lampShadow(caster,{...lamp,power:night});if(!shadow)continue;
-    const center=shadow.points.reduce((a,p)=>[a[0]+p[0]/shadow.points.length,a[1]+p[1]/shadow.points.length],[0,0]);
+    const shadow=projectedLightFootprint(caster,lamp,night);if(!shadow)continue;
     const alpha=shadow.alpha*(lamps.length>1?.6:1)*(caster.width<=1.05&&!caster.person?.48:1);
-    for(const [size,opacity] of [[1.07,alpha*.32],[1,alpha*.68]]){
-     const points=shadow.points.map(p=>[center[0]+(p[0]-center[0])*size,center[1]+(p[1]-center[1])*size,p[2]]);
-     polygon(camera.groundPolygon(points),'rgba(8,12,17,'+opacity+')');
-    }
+    polygon(camera.groundPolygon(shadow.outer),'rgba(8,12,17,'+alpha*.32+')');
+    polygon(camera.groundPolygon(shadow.inner),'rgba(8,12,17,'+alpha*.68+')');
    }
   }
 
