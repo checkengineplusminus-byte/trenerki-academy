@@ -12,6 +12,9 @@ const directory = process.argv[3];
 assert(directory, 'A private fixture directory is required');
 const photos = JSON.parse(fs.readFileSync(path.join(directory, 'photos.json')));
 const course = 'no-sja-risikovurdering';
+// Optional first-lesson test. Abort in the mock transport before accepting
+// a write. This does not simulate a lost acknowledgement after a commit.
+const recovery = process.env.SJA_PATH_RECOVERY === '1';
 const actor = {id:'00000000-0000-4000-a000-000000004613',email:'sja-path@example.test',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
 const copy = {
  pl:{send:'Oddaj pracę',exercise:'Ćwiczenie',homework:'Praca domowa',answer:'Odpowiedź',stage:'Zakończ egzamin działu',start:'Rozpocznij podejście',finish:'Zakończ egzamin końcowy',refresh:'Odśwież',pending:'Praca czeka na ocenę.',pdf:'Pobierz potwierdzenie wyniku (PDF)',plan:['Zakres pracy','Uczestnicy','Niewiadome','Warunki zatrzymania','Plan awaryjny'],row:['Etap pracy','Zagrożenie','Osoby narażone','Ryzyko przed','Zabezpieczenie','Odpowiedzialny','Weryfikacja','Ryzyko po'],add:'Dodaj zagrożenie',hold:'Wstrzymać do wyjaśnienia'},
@@ -41,6 +44,7 @@ try {
   let index = 0, capstone = 'open', final = 'ready', submits = 0, rejectedChoices = 0, stageFailures = 0, pdfReads = 0;
   let fatal;
   let checkedPrompts = 0, restoredChoices = 0;
+  let interrupted = 0;
   const seenPhotos = new Set();
   await context.route('**/*', async route => {
    try {
@@ -69,6 +73,7 @@ try {
     assert.equal(endpoint,'ta-sja-pilot','Unexpected external write: '+endpoint);
     assert.equal(input.locale,lang);
     const {action,payload} = input, step = fixture.steps[index];
+    if (recovery) await new Promise(resolve => setTimeout(resolve,450));
     if (action === 'state') return reply(step ? {...step.state,...(step.kind === 'capstone' ? {capstoneStatus:capstone} : {})} : {...fixture.steps.at(-1).afterState,examStatus:final === 'ready' ? null : final === 'first' || final === 'second' ? 'open' : final});
     if (action === 'lesson') {
      assert.equal(payload.lesson,step.number);assert.notEqual(step.kind,'checkpoint');
@@ -77,6 +82,11 @@ try {
     if (action === 'checkpoint') {assert.equal(payload.stage,step.stage);return reply(step.task);}
     if (action === 'submit_lesson') {
      assert.equal(step.kind,'lesson');assert.equal(payload.lesson,step.number);
+     if (recovery && interrupted === 0) {
+      assert.deepEqual(payload,step.payload);
+      interrupted++;
+      return route.abort('internetdisconnected');
+     }
      assert.equal(payload.exercise,step.payload.exercise);assert.equal(payload.homework,step.payload.homework);
      if (step.wrong && payload.answer === step.wrong.payload.answer) {rejectedChoices++;return reply({error:step.wrong.reply.error},409);}
      assert.deepEqual(payload,step.payload);index++;submits++;return reply(step.reply);
@@ -112,10 +122,54 @@ try {
   const button = label => page.getByRole('button',{name:label,exact:true});
   async function noErrors() {if(fatal)throw fatal;assert.equal(await page.getByRole('alert').count(),0);}
   async function reloadWithDraft() {await page.reload();await button(t.send).waitFor();if(fatal)throw fatal;}
+  async function expectVisibleError() {
+   const alert=page.getByRole('alert');
+   await alert.waitFor();
+   await page.waitForFunction(()=>{
+    const rect=document.querySelector('[role="alert"]')?.getBoundingClientRect();
+    return rect && rect.top>=0 && rect.bottom<=window.innerHeight
+     && rect.left>=0 && rect.right<=window.innerWidth;
+   });
+   assert(await alert.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+   }),'Submission error is covered by another element');
+  }
   try {
    await page.goto(url);
    await page.getByRole('heading',{name:fixture.steps[0].task.lesson.title,exact:true}).waitFor();
    const consent = page.getByRole('region',{name:'Zgoda na pomiary reklamowe'});if(await consent.isVisible())await consent.getByRole('button',{name:'Odrzuć',exact:true}).click();
+   if (recovery) {
+    const step=fixture.steps[0], {exercise,homework,answer}=step.payload;
+    const first=page.getByRole('textbox',{name:t.exercise,exact:true});
+    const second=page.getByRole('textbox',{name:t.homework,exact:true});
+    const chosen=button(step.task.lesson.options[answer]);
+    const focused=locator=>locator.evaluate(el=>document.activeElement===el);
+    await first.focus();
+    await page.keyboard.insertText(exercise);
+    await page.keyboard.press('Tab');
+    assert(await focused(second),'Tab did not reach homework');
+    await page.keyboard.insertText(homework);
+    for(let i=0;i<3 && !await focused(chosen);i++) await page.keyboard.press('Tab');
+    assert(await focused(chosen),'Cannot reach lesson choice with Tab');
+    await page.keyboard.press('Space');
+    assert.equal(await chosen.getAttribute('aria-pressed'),'true');
+    for(let i=0;i<4 && !await focused(button(t.send));i++) await page.keyboard.press('Tab');
+    assert(await focused(button(t.send)),'Cannot reach submit with Tab');
+    await page.keyboard.press('Enter');
+    await expectVisibleError();
+    await page.screenshot({path:path.join(directory,'recovery-'+lang+'-'+width+'.png')});
+    assert.equal(interrupted,1);assert.equal(index,0);
+    await reloadWithDraft();
+    assert.equal(await first.inputValue(),exercise);
+    assert.equal(await second.inputValue(),homework);
+    assert.equal(await chosen.getAttribute('aria-pressed'),'true');
+    await button(t.send).press('Enter');
+    await page.getByRole('heading',{name:fixture.steps[1].task.lesson.title,exact:true}).waitFor();
+    await noErrors();assert.equal(index,1);assert.equal(submits,1);
+    reports.push({lang,width,interrupted,submits,keyboard:true,delayMs:450,realGradedWrites:0});
+    return;
+   }
    for (const step of fixture.steps) {
     if (fatal) throw fatal;
     if (step.kind === 'lesson') {
@@ -140,7 +194,7 @@ try {
       }
       if (step.wrong) {
        await button(step.task.lesson.options[step.wrong.payload.answer]).click();await button(t.send).click();
-       await page.getByRole('alert').waitFor();
+       await expectVisibleError();
        assert.equal(await page.getByRole('textbox',{name:t.exercise,exact:true}).inputValue(),step.payload.exercise);
       }
       await button(step.task.lesson.options[step.payload.answer]).click();
@@ -217,5 +271,5 @@ try {
  const widths=process.env.SJA_PATH_WIDTHS?process.env.SJA_PATH_WIDTHS.split(',').map(Number):[390,1365];
  const languages=process.env.SJA_PATH_LANGS?process.env.SJA_PATH_LANGS.split(','):['pl','nb','en'];
  await Promise.all(widths.flatMap(width=>languages.map(lang=>scenario(width,lang))));
- fs.writeFileSync(path.join(directory,'browser-results.json'),JSON.stringify({evidence:'Linux Chromium; simulated widths; live RPC fixtures with synthetic rolled-back grades; no human acceptance or learning measurement',reports},null,2));
+ fs.writeFileSync(path.join(directory,recovery?'recovery-results.json':'browser-results.json'),JSON.stringify({evidence:'Linux Chromium; simulated widths; live RPC fixtures with synthetic rolled-back grades; no human acceptance or learning measurement',reports},null,2));
 } finally {await browser.close();if(server)await new Promise(resolve=>server.close(resolve));}
