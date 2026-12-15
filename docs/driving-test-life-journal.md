@@ -29,3 +29,9 @@ Continue on drive-test-life-20261215. Read this journal and compare branch heads
 - Record FPS and frame times for same route/scene/device and prior revision; test GPU and CPU fallback, cold start, mirrors and impact. Do not label 30 FPS achieved without measurements.
 - Confirm unchanged existing saves, balances, licence awards, courses, payments, world IDs, and safe rollback. Verify correct 13th city and nearby-player behavior only in a test environment.
 - Obtain separate release authorization. Build using existing release pipeline and budget; verify actual public manifest, fingerprints and PC/mobile loaded version after deployment. No production release yet.
+
+## Iteration 2 — life panel responsiveness and recovery
+
+- 0870ec41c3342bb1e2cfeca9dd7722865bf65818: peer packets and resident registry completion now update their own labels instead of rebuilding the job list (which invokes route planning). Preserve keyboard focus. Failed or hung registry worker cleans up and can retry after 30 s on reopening; cached counts validated. Reopening the workshop clears stale confirmation; reset GPS target when a job ends, so an identical later target can route again.
+- 15b7aa0ed3572f68559cce08f753761b37f4342c: dedicated `node scripts/test-driving-life-ui.mjs` regression. Original UI failed at repeated peer updates triggering route computation; patched source passed 23 assertions in isolated JavaScript with mocked DOM, worker and career API. No Node CLI or real browser/FPS measurement in this run.
+- Rechecked candidate: four prior commits ahead and zero behind before this iteration; PR #154 still open, recovery diverged by 2 commits, main 179 behind. No merge, deploy, production data or paid workflow. Keep prior recovery parity and main reconciliation open. Next priority: safe deterministic local encounter/hidden mission integrated with walking; do not claim this iteration implements it.
