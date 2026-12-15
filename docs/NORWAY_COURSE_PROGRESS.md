@@ -273,6 +273,13 @@ Staging 19/19; ROLLBACK 19, COMMIT 19, powtórzenie 0; 60/60 odczytów API etyki
 - Verneombud 353/600 zdjęć, 17/30 pełnych galerii (1–16,23); osiem kursów 1704/4800, 77/240 pełnych galerii. Bieżący przebieg wdrożył lekcje 6–16: 209 nowych fotografii i 627 ćwiczeń/omówień w trzech lokalizacjach. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
 - Następne konkretne zadanie: lekcja 17 „Jasność ról i sprzeczne wymagania” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
 
+### 15.12.2026 – Verneombud i AMU: lekcja 17, jasność ról i sprzeczne wymagania
+- Wdrożono `verne17-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: sprzeczne priorytety, odpowiedzialność, koordynacja, eskalacja, udział pracowników i sprawdzenie zrozumienia. Źródła: Arbeidstilsynet Psykososialt arbeidsmiljø, arbeidsmiljøloven § 4-3 i forskrift om utførelse av arbeid rozdz. 1A. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 372/372 różnych skrótów WebP i 372/372 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 372/600 zdjęć, 18/30 pełnych galerii; osiem kursów 1723/4800, 78/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 18 „Wymagania emocjonalne, wsparcie i regeneracja” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.
