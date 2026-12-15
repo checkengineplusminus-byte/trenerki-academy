@@ -67,6 +67,46 @@ console.log('PASS depot legs and separate pedestrian streams',legs,people);
 await import('./test-driving-body-dynamics.mjs');
 const browser=await chromium.launch({headless:true});
 try{
+ // Draw the actual production texture routine on identical clipped polygons,
+ // with and without the row bounds. Compare every backing pixel and count
+ // real Canvas fills at desktop and touch viewport pixel densities.
+ {
+  const html=readFileSync('public/academy/driving-world.html','utf8');
+  const a=html.indexOf(' function grainClipRows('),b=html.indexOf(' function stoneGrain(',a);
+  assert.ok(a>=0&&b>a);
+  const results=[];
+  for(const mobile of [false,true]){
+   const context=await browser.newContext({viewport:mobile?{width:390,height:700}:{width:1280,height:720},deviceScaleFactor:mobile?1.65:1.45,isMobile:mobile,hasTouch:mobile});
+   try{
+    const page=await context.newPage();
+    results.push(...await page.evaluate(({source,mobile})=>{
+     const {grainClipRows,groundGrain}=new Function(source+';return {grainClipRows,groundGrain};')();
+     const w=mobile?390:1280,h=mobile?700:720,dpr=mobile?1.65:1.45;
+     const tile=document.createElement('canvas');tile.width=tile.height=32;
+     const t=tile.getContext('2d');
+     for(let y=0;y<32;y++)for(let x=0;x<32;x++){t.fillStyle='rgba('+((x*31+y*13)%256)+','+((x*7+y*19)%256)+',120,.55)';t.fillRect(x,y,1,1);}
+     const out=[];
+     for(const yaw of [-.4,.7])for(const [lo,hi] of [[.54,.61],[.81,.92],[.05,.15]]){
+      const poly=[[w*.1,h*lo],[w*.7,h*lo+.3],[w*.8,h*hi],[w*.2,h*hi-.5]];
+      const draw=rows=>{
+       const canvas=document.createElement('canvas');canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+       const c=canvas.getContext('2d',{willReadFrequently:true});c.fillStyle='#706c60';c.fillRect(0,0,canvas.width,canvas.height);
+       c.setTransform(dpr,0,0,dpr,0,0);c.beginPath();poly.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();
+       let fills=0;const fill=c.fill.bind(c);c.fill=(...args)=>{fills++;return fill(...args);};
+       groundGrain(c,{depthCos:.9,depthSin:.43,eye:{x:14200,y:22450,z:3.1}},yaw,w,h,dpr,c.createPattern(tile,'repeat'),80,rows);
+       return {pixels:c.getImageData(0,0,canvas.width,canvas.height).data,fills};
+      };
+      const previous=draw(null),next=draw(grainClipRows(poly,dpr));let differences=0;
+      for(let i=0;i<previous.pixels.length;i++)if(previous.pixels[i]!==next.pixels[i])differences++;
+      out.push({mobile,yaw,lo,hi,differences,before:previous.fills,after:next.fills});
+     }
+     return out;
+    },{source:html.slice(a,b),mobile}));
+   }finally{await context.close();}
+  }
+  for(const result of results){assert.equal(result.differences,0,JSON.stringify(result));assert.ok(result.after<result.before,JSON.stringify(result));}
+  console.log('PASS clipped paving pixel equivalence on desktop and touch '+JSON.stringify(results));
+ }
  for(const width of [1280,390])for(const version of ['reported','fixed']){
   const mobile=width===390;
   const context=await browser.newContext({viewport:{width,height:760},deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile,timezoneId:'Europe/Warsaw',serviceWorkers:'block'});
