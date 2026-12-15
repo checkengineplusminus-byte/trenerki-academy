@@ -370,7 +370,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div id="left-hud"><button id="driving-minimap" type="button" aria-label="Minimapa na żywo. Otwórz mapę w swojej aktualnej pozycji" title="Otwórz mapę w swojej aktualnej pozycji" hidden><span id="minimap-caption">MAPA · ⤢</span><canvas id="minimap-canvas" aria-hidden="true" width="148" height="100"></canvas><span id="minimap-road">Twoja pozycja</span><span class="small" id="distance">0,00 km</span></button><div id="hud-feedback"><div class="notice"><span id="street"></span><span id="rescue-alert" role="status" hidden></span><span id="police-request" role="status" hidden></span><span id="alert" role="status" hidden></span><span id="coach">Naciśnij gaz, aby ruszyć.</span><span id="last-fault" role="status" aria-live="polite" aria-atomic="true" hidden><small id="fault-cost"></small><strong id="fault-title"></strong><span id="fault-hint"></span></span><span id="station"></span><span id="status"></span></div><aside id="adr-notice" role="status" aria-live="polite" hidden><strong id="adr-title"></strong><span id="adr-description"></span><span id="adr-advice"></span></aside><div id="quiz-feedback" hidden><div id="road-quiz-result" role="status" tabindex="0" aria-label="Wynik pytania i pełne wyjaśnienie" hidden></div><button id="road-quiz-more" type="button" aria-controls="road-quiz-result" aria-expanded="false">Więcej</button></div></div></div></aside>
 <section id="overview" class="overview" aria-label="Mapa świata" hidden><div class="overview-bar"><strong>Mapa regionu</strong><button id="map-minus" aria-label="Oddal mapę">−</button><button id="map-plus" aria-label="Przybliż mapę">+</button><button id="map-local" aria-label="Przybliż moją pozycję">Moja pozycja</button><button id="map-close" aria-label="Wróć do jazdy">← WRÓĆ DO JAZDY</button></div><div class="overview-canvas"><canvas id="overview-canvas" tabindex="0" aria-label="Mapa autorskiego świata — przeciągnij palcem lub myszą; strzałki przesuwają mapę"></canvas></div><div class="overview-info"><div id="overview-position" class="overview-status"></div><div class="overview-legend"><span><i style="--road:#c76d4d"></i>Autostrada</span><span><i style="--road:#428a78"></i>Ekspresowa</span><span><i style="--road:#d9a258"></i>Krajowa</span><span><i style="--road:#c3af78"></i>Wojewódzka</span><span><i style="--road:#b46232"></i>Transport kontenerów</span><span><i style="--road:#dfaa23"></i>Autobus szkolny</span></div><div id="map-dispatch" class="overview-status" aria-label="Transport w regionie"></div><div id="gps-feedback">Wybierz cel na mapie.</div><select id="map-place" aria-label="Wybierz miejsce w mieście"><option value="">Miejsca w okolicy…</option></select><div class="gps-actions"><button id="map-fuel" title="Wybierz pobliską dostępną stację paliw">⛽ CPN</button><button id="map-practice" aria-label="Wyznacz trasę na plac manewrowy">Plac manewrowy</button><button id="map-cancel" disabled>Anuluj cel</button><button id="map-go" disabled>JEDŹ →</button></div></div></section>
 <div id="police" class="tow" role="dialog" aria-modal="true" aria-labelledby="police-title" hidden><div><h2 id="police-title">Kontrola drogowa</h2><p id="police-details"></p><button id="police-release" disabled>Kontynuuj jazdę</button></div></div><div id="accident" class="tow" role="dialog" aria-modal="true" aria-labelledby="aid-title" hidden><div><h2 id="aid-title">Wypadek · pierwsza pomoc</h2><div id="aid-body"><p id="aid-status" role="status" aria-live="polite"></p><p id="aid-question" hidden></p><button id="aid-0" hidden></button><button id="aid-1" hidden></button><button id="aid-2" hidden></button><p id="aid-feedback" role="status" hidden></p></div><div id="aid-footer"><button id="aid-next" hidden>Następne pytanie</button><small>Symulacja szkoleniowa · w rzeczywistym zdarzeniu stosuj instrukcje 112.</small></div></div></div>
-<section id="fuel-panel" role="dialog" aria-modal="true" aria-labelledby="fuel-title" hidden><div><h2 id="fuel-title">CPN · tankowanie</h2><p id="fuel-summary"></p><div id="fuel-options"><button id="fuel-free">Zatankuj za darmo · odpowiedz 3/3</button><button id="fuel-paid">Zatankuj do pełna · 10 pkt</button></div><div id="fuel-questions" hidden><p id="fuel-question"></p><button id="fuel-answer-0"></button><button id="fuel-answer-1"></button><button id="fuel-answer-2"></button><button id="fuel-skip">Nie wiem / pomiń</button></div><p id="fuel-feedback" role="status" hidden></p><button id="fuel-next" hidden>Następne pytanie</button><button id="fuel-close">Wróć do jazdy</button></div></section><section id="road-quiz" aria-label="Pytanie treningowe" hidden><div id="road-quiz-title"></div><figure id="preparation-scene" hidden><img id="preparation-image" alt=""/><figcaption id="preparation-caption"></figcaption></figure><p id="road-quiz-question"></p><details id="preparation-tutorial" hidden><summary>Wyjaśnienie zasady</summary><div id="preparation-explanation"></div><ol id="preparation-steps"></ol><button id="theory-current" type="button">Otwórz pełną lekcję teorii</button></details><p id="practice-quiz-feedback" role="status" hidden></p><button id="road-quiz-0"></button><button id="road-quiz-1"></button><button id="road-quiz-2"></button></section><section id="settings-panel" class="mission-panel" hidden aria-label="Opcje gry"><div class="mission-header"><strong>Opcje gry</strong><button id="settings-close" aria-label="Zamknij opcje">×</button></div><button id="drive-performance" aria-pressed="false" title="Ogranicza liczbę detali w oddali. Zapisuje wybór na tym urządzeniu.">Grafika · automatyczna</button><small id="drive-stats" style="display:block;margin:4px 0 10px"></small><button id="theory-toggle">Teoria prawa jazdy · program i testy</button><label for="vehicle">Pojazd w wybranej kategorii</label><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><p id="vehicle-info"></p><button id="account-settings" hidden>Konto i zapis</button><button id="share" data-label="Udostępnij · +200 pkt" aria-label="Udostępnij · +200 pkt"></button><button id="sound" aria-pressed="true" title="Sygnał prędkości, syreny i głos instruktora">Dźwięki gry: włączone</button><button id="coach-voice" aria-pressed="true">Lektor w misjach: włączony</button><button id="turn-help" aria-pressed="true" title="Przy jednym zjeździe naciśnij skręt raz. Przy rozwidleniu wybierasz drogę ręcznie. Ponowne lub przeciwne naciśnięcie oddaje sterowanie.">Pomoc przy skręcie: włączona</button><section aria-label="Ostatnie błędy"><h3>Ostatnie błędy</h3><p id="history-empty">Brak błędów w tym przejeździe.</p><ol id="fault-history"></ol></section><section aria-label="Minięte cysterny ADR"><h3>Minięte cysterny ADR</h3><ol id="adr-history"></ol></section><footer aria-label="Pomoc"><a href="/pomoc" style="color:inherit;text-decoration:underline" target="_blank" rel="noopener">Pomoc</a></footer><small id="release-version">Wersja: lokalna</small></section><section id="mission-panel" class="mission-panel" hidden aria-label="Misje szkoleniowe"><div class="mission-header"><strong>Misje · Driving Academy</strong><button id="mission-close">×</button></div><select id="mission-select" aria-label="Wybierz misję"></select><p id="mission-task"></p><button id="mission-start" class="start">Rozpocznij misję</button><p id="mission-progress"></p><div id="mission-quiz" hidden><p id="mission-question"></p><button id="mission-a"></button><button id="mission-b"></button><button id="mission-c"></button></div><p id="mission-feedback"></p></section><section id="theory-panel" hidden aria-label="Teoria prawa jazdy"><div class="mission-header"><strong>Teoria prawa jazdy</strong><button id="theory-close" aria-label="Zamknij teorię">Wróć do jazdy ×</button></div><iframe id="theory-frame" title="Program teorii prawa jazdy"></iframe></section><div id="end" class="tow" hidden><div><div id="endart"></div><h2 id="endtitle"></h2><p id="endtext"></p><button id="endnew" class="start">Rozpocznij od nowa</button></div></div>
+<section id="fuel-panel" role="dialog" aria-modal="true" aria-labelledby="fuel-title" hidden><div><h2 id="fuel-title">CPN · tankowanie</h2><p id="fuel-summary"></p><div id="fuel-options"><button id="fuel-free">Zatankuj za darmo · odpowiedz 3/3</button><button id="fuel-paid">Zatankuj do pełna · 10 pkt</button></div><div id="fuel-questions" hidden><p id="fuel-question"></p><button id="fuel-answer-0"></button><button id="fuel-answer-1"></button><button id="fuel-answer-2"></button><button id="fuel-skip">Nie wiem / pomiń</button></div><p id="fuel-feedback" role="status" hidden></p><button id="fuel-next" hidden>Następne pytanie</button><button id="fuel-close">Wróć do jazdy</button></div></section><section id="road-quiz" aria-label="Pytanie treningowe" hidden><div id="road-quiz-title"></div><figure id="preparation-scene" hidden><img id="preparation-image" alt=""/><figcaption id="preparation-caption"></figcaption></figure><p id="road-quiz-question"></p><details id="preparation-tutorial" hidden><summary>Wyjaśnienie zasady</summary><div id="preparation-explanation"></div><ol id="preparation-steps"></ol><button id="theory-current" type="button">Otwórz pełną lekcję teorii</button></details><p id="practice-quiz-feedback" role="status" hidden></p><button id="road-quiz-0"></button><button id="road-quiz-1"></button><button id="road-quiz-2"></button></section><section id="settings-panel" class="mission-panel" hidden aria-label="Opcje gry"><div class="mission-header"><strong>Opcje gry</strong><button id="settings-close" aria-label="Zamknij opcje">×</button></div><button id="drive-performance" aria-pressed="false" title="Przełącz między automatycznym dopasowaniem i maksymalną płynnością.">Grafika · automatyczna</button><button id="drive-sharp" aria-pressed="false" title="Utrzymuj wysoką rozdzielczość również na wolniejszych urządzeniach.">Wysoka rozdzielczość</button><small id="drive-stats" style="display:block;margin:4px 0 10px"></small><button id="theory-toggle">Teoria prawa jazdy · program i testy</button><label for="vehicle">Pojazd w wybranej kategorii</label><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><p id="vehicle-info"></p><button id="account-settings" hidden>Konto i zapis</button><button id="share" data-label="Udostępnij · +200 pkt" aria-label="Udostępnij · +200 pkt"></button><button id="sound" aria-pressed="true" title="Sygnał prędkości, syreny i głos instruktora">Dźwięki gry: włączone</button><button id="coach-voice" aria-pressed="true">Lektor w misjach: włączony</button><button id="turn-help" aria-pressed="true" title="Przy jednym zjeździe naciśnij skręt raz. Przy rozwidleniu wybierasz drogę ręcznie. Ponowne lub przeciwne naciśnięcie oddaje sterowanie.">Pomoc przy skręcie: włączona</button><section aria-label="Ostatnie błędy"><h3>Ostatnie błędy</h3><p id="history-empty">Brak błędów w tym przejeździe.</p><ol id="fault-history"></ol></section><section aria-label="Minięte cysterny ADR"><h3>Minięte cysterny ADR</h3><ol id="adr-history"></ol></section><footer aria-label="Pomoc"><a href="/pomoc" style="color:inherit;text-decoration:underline" target="_blank" rel="noopener">Pomoc</a></footer><small id="release-version">Wersja: lokalna</small></section><section id="mission-panel" class="mission-panel" hidden aria-label="Misje szkoleniowe"><div class="mission-header"><strong>Misje · Driving Academy</strong><button id="mission-close">×</button></div><select id="mission-select" aria-label="Wybierz misję"></select><p id="mission-task"></p><button id="mission-start" class="start">Rozpocznij misję</button><p id="mission-progress"></p><div id="mission-quiz" hidden><p id="mission-question"></p><button id="mission-a"></button><button id="mission-b"></button><button id="mission-c"></button></div><p id="mission-feedback"></p></section><section id="theory-panel" hidden aria-label="Teoria prawa jazdy"><div class="mission-header"><strong>Teoria prawa jazdy</strong><button id="theory-close" aria-label="Zamknij teorię">Wróć do jazdy ×</button></div><iframe id="theory-frame" title="Program teorii prawa jazdy"></iframe></section><div id="end" class="tow" hidden><div><div id="endart"></div><h2 id="endtitle"></h2><p id="endtext"></p><button id="endnew" class="start">Rozpocznij od nowa</button></div></div>
 </div>
 <div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
@@ -480,17 +480,26 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // pressure reduce only the work of the camera, never the traffic simulation.
  const motionPref="trenerki-driving-smooth-v1";
  let lockedMotion=preference(motionPref,false),pressure=lockedMotion?2:0,overBudget=0,headroom=0;
- const motionControl=$("drive-performance");
+ const motionControl=$("drive-performance"),sharpControl=$("drive-sharp");
+ const sharpPref="trenerki-driving-sharp-v1";
+ let lockedSharp=!lockedMotion&&preference(sharpPref,false);
  function showMotion(){
   motionControl.setAttribute("aria-pressed",String(lockedMotion));
-  motionControl.textContent=lockedMotion?"Grafika · maksymalna płynność":typeof mobileDisplay!=="undefined"&&!mobileDisplay?"Grafika · wysoka jakość":"Grafika · automatyczna";
+  motionControl.textContent=lockedMotion?"Grafika · maksymalna płynność":lockedSharp?"Grafika · wysoka jakość":"Grafika · automatyczna";
+  if(sharpControl&&sharpControl!==motionControl){
+   sharpControl.setAttribute("aria-pressed",String(lockedSharp));
+   sharpControl.textContent=lockedSharp?"Wróć do automatycznej":"Wymuś wysoką jakość";
+  }
  }
- motionControl.onclick=()=>{
-  lockedMotion=!lockedMotion;rememberPreference(motionPref,lockedMotion);showMotion();
+ function setGraphics(fast,sharp){
+  lockedMotion=fast;lockedSharp=sharp;
+  rememberPreference(motionPref,fast);rememberPreference(sharpPref,sharp);showMotion();
   // Automatic mode still needs its reduced buffer under sustained load.
   // Only adaptWork can release that constraint after a stable recovery.
   pressure=lockedMotion||constrained?2:0;quality=overBudget=headroom=fastFrames=slowFrames=0;resize();
- };
+ }
+ motionControl.onclick=()=>setGraphics(!lockedMotion,false);
+ if(sharpControl&&sharpControl!==motionControl)sharpControl.onclick=()=>setGraphics(false,!lockedSharp);
  showMotion();
  // If rendering costs more than a full input interval even at minimum
  // resolution, use the native visible canvas. Chrome presents it atomically
@@ -502,7 +511,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   healthyFrames=frame<24&&work<14?healthyFrames+1:0;
   if(!constrained&&heavyFrames>=5){
    constrained=true;pressure=2;quality=0;headroom=fastFrames=0;resize();
-  }else if(constrained&&healthyFrames>=240){
+  }else if(constrained&&healthyFrames>=120){
    constrained=false;healthyFrames=heavyFrames=0;resize();
   }
  }
@@ -1208,6 +1217,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  quizMore.onclick=()=>expandQuizFeedback(quizMore.getAttribute("aria-expanded")!=="true");
  function preparationImage(lesson){return "./assets/driving-theory/"+(lesson.photo||"road-4")+".webp";}
  function openTheory(lesson){pause();$("theory-panel").hidden=false;$("theory-frame").src="./driving-theory.html?v=20261203-3"+(lesson?"&lesson="+encodeURIComponent(lesson):"");}
+ // Transient HUD feedback follows elapsed UI time, not the slowed physics clock.
+ // This does not change questions, points, answers, or practical exam state.
+ function roadQuizFeedbackVisible(result,active,blocked,t){return !!result&&t<result.untilMs&&!active&&!blocked;}
  function roadQuizHud(){
   const q=E.roadQuizQuestion(g),blocked=fuelOpen||!ready||g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz";
   if(startQuizDue&&!blocked&&!q&&!g.practiceExam&&E.offerRoadQuiz(g,"start")){startQuizDue=false;save();}
@@ -1222,13 +1234,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    for(let i=0;i<3;i++)$("road-quiz-"+i).textContent=["A. ","B. ","C. "][i]+active.options[i];
    if(active.kind==="start"||active.kind==="practice"){if(active.kind==="practice"){running=false;g.v=0;clearHeld();}setControls(true);$("vehicle").disabled=$("category").disabled=$("map-toggle").disabled=true;}
   }
-  const show=!!roadQuizResult&&g.worldT<roadQuizResult.until&&!active&&!blocked;
+  const show=roadQuizFeedbackVisible(roadQuizResult,active,blocked,nowMs());
   quizFeedback.hidden=quizResultEl.hidden=!show;
   if(show){const message=(roadQuizResult.complete?"Plac manewrowy: "+roadQuizResult.correct+"/5. ":"")+(roadQuizResult.ok?"✓ +5 pkt. ":"Błędna odpowiedź · −1 pkt. Poprawna odpowiedź: ")+roadQuizResult.explanation+" ("+roadQuizResult.law+")";if(quizResultEl.textContent!==message){quizResultEl.textContent=message;expandQuizFeedback(false);}quizResultEl.dataset.wrong=String(!roadQuizResult.ok);quizResultEl.style.background=roadQuizResult.ok?"#17643c":"#9d3334";}
   else if(quizResultEl.dataset.expanded==="true")expandQuizFeedback(false);
  }
  for(let i=0;i<3;i++)$("road-quiz-"+i).onclick=()=>{
-  const result=E.answerRoadQuiz(g,i);if(result){roadQuizResult={...result,until:g.worldT+(result.ok?5:8)};hud();save();focusDriving();}else roadQuizHud();
+  const result=E.answerRoadQuiz(g,i);if(result){roadQuizResult={...result,untilMs:nowMs()+(result.ok?5000:8000)};hud();save();focusDriving();}else roadQuizHud();
  };
 
  function missionNavigate(){
@@ -1394,6 +1406,97 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    raw.loads.push({screen,triangles,palette});
   }
+  // Only visual state lives here. Filter measured acceleration once per physics
+  // timestamp so mirrors and the main view agree, even on slow frames.
+  const riderLoads=new WeakMap();
+  function riderLoad(g){
+   const last=riderLoads.get(g),t=g.t||0,v=Math.abs(g.v||0),dt=t-(last?.t??t);
+   if(last&&last.index===g.index&&dt===0)return last.load;
+   let load=0;
+   if(last&&last.index===g.index&&dt>0&&dt<.6){
+    const acceleration=(v-last.v)/dt;
+    const target=Math.max(-1,Math.min(1,acceleration/(acceleration<0?5:3)));
+    load=last.load+(target-last.load)*(-Math.expm1(-dt*7.5));
+   }
+   riderLoads.set(g,{index:g.index,t,v,load});
+   return load;
+  }
+  function motorRiderPose(seat,bar,v,bank,steer,load,t,scooter=false){
+   const smooth=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x);};
+   // Resolve each joint on the circle between the two fixed endpoints. The
+   // bend vector keeps knees forward, elbows down and clear of the fuel tank.
+   const hinge=(a,b,length,bend)=>{
+    const d=b.map((x,i)=>x-a[i]),l=Math.hypot(...d)||.001;
+    const proj=(bend[0]*d[0]+bend[1]*d[1]+bend[2]*d[2])/(l*l);
+    const n=bend.map((x,i)=>x-d[i]*proj),k=Math.sqrt(Math.max(0,length*length-l*l*.25))/(Math.hypot(...n)||1);
+    return a.map((x,i)=>x+d[i]*.5+n[i]*k);
+   };
+   const stop=1-smooth((v-.12)/1.55),speed=smooth(v/22),turn=Math.max(-1,Math.min(1,bank*1.37+.14*steer));
+   const breathing=Math.sin(t*2.1)*(.003+.003*stop),look=.37*turn+.13*steer+stop*.13*Math.sin(t*1.2);
+   const hip=[seat[0]+.06-.016*load,.052*turn-.026*stop,seat[2]+.071];
+   const pitch=.49+.26*speed+.12*load+.115*Math.abs(turn)-.07*stop;
+   const shoulder=[hip[0]+.51*Math.sin(pitch),hip[1]+.091*turn,hip[2]+.51*Math.cos(pitch)+breathing];
+   const twist=.116*turn,angle=.27*steer/(1+.023*v*v);
+   const limbs=[-1,1].map(side=>{
+    const hand=[bar[0]-side*bar[1]*Math.sin(angle),side*bar[1]*Math.cos(angle),bar[2]];
+    const sh=[shoulder[0]-side*.18*Math.sin(twist),shoulder[1]+side*.18*Math.cos(twist),shoulder[2]-side*.023*turn];
+    const root=[hip[0],hip[1]+side*.087,hip[2]];
+    const plant=side<0?stop:0;
+    const foot=[seat[0]+(scooter?.31:.16)-plant*(scooter?.27:.12),side*(.229+.115*plant),.364-.289*plant];
+    return {hand,sh,root,foot,elbow:hinge(sh,hand,.321,[0,side*.67,-1]),knee:hinge(root,foot,.43,[1,side*(.23+.09*side*turn),0])};
+   });
+   // Raise the gaze relative to the banked bike while looking through the turn.
+   const head=[shoulder[0]+.055+.041*speed-.032*load,shoulder[1]+.048*look-.083*bank,shoulder[2]+.184-.025*speed+.004*Math.sin(t*2.1)];
+   return {hip,shoulder,head,limbs,look,level:bank*.61,nod:.08*speed-.105*load};
+  }
+  // Build in the same local frame as the motorcycle. Share the rider's
+  // geometry with the bike's depth sort, without a world-space round trip.
+  function drawMotorRider(p,profile,face,shade,ambient,near){
+   const {hip,shoulder,head,limbs,look,level,nod}=p,N=near?8:4;
+   const angles=Array.from({length:N},(_,i)=>[Math.cos(i*2*Math.PI/N),Math.sin(i*2*Math.PI/N)]);
+   const ring=(o,x,y,transform)=>angles.map(([c,s])=>transform?transform(x*c,y*s,o):[o[0]+x*c,o[1]+y*s,o[2]]);
+   const band=(a,b,color)=>{
+    for(let i=0;i<N;i++){
+     const j=(i+1)%N;
+     face([a[i],a[j],b[j],b[i]],shade(typeof color==="function"?color(i):color,ambient*(.92+.12*angles[i][1])));
+    }
+   };
+   const limb=(a,b,r1,r2,color)=>{
+    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],mag=Math.hypot(dx,dz)||1,l=Math.hypot(dx,dy,dz)||1;
+    const plane=(u,v,o)=>[o[0]-u*dz/mag-v*dx*dy/(mag*l),o[1]+v*mag/l,o[2]+u*dx/mag-v*dz*dy/(mag*l)];
+    const A=ring(a,r1,r1,plane),B=ring(b,r2,r2,plane);
+    band(A,B,color);face(A,shade(color,ambient));face(B,shade(color,ambient*.93));
+   };
+   const along=(a,b,t)=>a.map((x,i)=>x+t*(b[i]-x)),leather="#2c3036";
+   const belt=ring([hip[0],hip[1],hip[2]-.065],.115,.151),waist=ring(along(hip,shoulder,.23),.127,.166);
+   const chest=ring(along(hip,shoulder,.83),.129,.212),collar=ring(along(hip,shoulder,1.08),.084,.103);
+   band(belt,waist,profile.pants);
+   if(near){
+    const seam=chest.map((q,i)=>along(waist[i],q,.67)),trim=chest.map((q,i)=>along(waist[i],q,.75));
+    band(waist,seam,profile.cloth);band(seam,trim,"#c6be9b");band(trim,chest,profile.cloth);
+   }else band(waist,chest,profile.cloth);
+   band(chest,collar,shade(profile.cloth,.78));
+   limb(shoulder,head,.085,.068,leather);
+   for(const {hand,sh,root,foot,elbow,knee} of limbs){
+    limb(root,knee,.094,.072,profile.pants);limb(knee,foot,.071,.049,profile.pants);
+    limb(sh,elbow,.079,.058,profile.cloth);limb(elbow,hand,.058,.041,profile.cloth);
+    limb(along(elbow,hand,.82),along(elbow,hand,1.11),.049,.047,leather);
+    const sole=ring([foot[0]+.049,foot[1],foot[2]-.075],.145,.062),top=ring([foot[0]+.027,foot[1],foot[2]+.021],.105,.059);
+    band(sole,top,leather);face(top,shade("#414045",ambient));
+   }
+   const ca=Math.cos(look),sa=Math.sin(look),cr=Math.cos(level),sr=Math.sin(level),cp=Math.cos(nod),sp=Math.sin(nod);
+   const helmet=(z,x,y)=>ring(z,x,y,(u,v,h)=>{
+    const forward=cp*u+sp*h,height=cp*h-sp*u,side=sa*forward+ca*v;
+    return [head[0]+ca*forward-sa*v,head[1]+cr*side-sr*height,head[2]+sr*side+cr*height];
+   });
+   const chin=helmet(-.11,.122,.106),low=helmet(-.038,.15,.128),high=helmet(.055,.146,.126),crown=helmet(.132,.079,.074);
+   band(chin,low,leather);band(low,high,i=>Math.cos((i+.5)*2*Math.PI/N)>.20?"#243d51":"#d4d5cb");
+   band(high,crown,"#e7e5d8");face(crown,shade("#fcf6e4",ambient));
+   if(near){
+    const stripe=helmet(.046,.148,.128),edge=helmet(.024,.151,.129);
+    for(const i of [3,4])face([edge[i],edge[i+1],stripe[i+1],stripe[i]],shade("#5b636d",ambient));
+   }
+  }
   const authoredFallbackModels=new Map();
   function renderVehicleMesh(env,x,y,a,m,L,W,H,col,player,actor){
     if(![x,y,a,L,W,H].every(Number.isFinite)||Math.min(L,W,H)<=0)return;
@@ -1413,7 +1516,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      actor={...actor,damage};
     }
    }
-   if(damage?.at){const age=visualT-damage.at;if(age>=0&&age<1.6){const pulse=Math.sin(age*16)*Math.exp(-age*3.5)*damage.severity;actor={...actor,towPitch:(actor?.towPitch||0)+pulse*.10*Math.cos(damage.angle||0)};}}
+   if(damage?.at){const age=visualT-damage.at;if(age>=0&&age<1.6){const pulse=Math.sin(age*16)*Math.exp(-age*3.5)*(damage.hitSeverity??damage.severity);actor={...actor,towPitch:(actor?.towPitch||0)+pulse*.10*Math.cos(damage.hitAngle??damage.angle??0)};}}
    const poweredBike=["bike","heavybike","moped","scooter"].includes(m.style);
    const banking=player&&poweredBike&&!env.preview&&oblique&&!Number.isFinite(actor?.fallRoll);
    const roll=banking?-(g.bikeBank||0)*Math.min(1,Math.abs(g.v)/1.2):Number.isFinite(actor?.fallRoll)?actor.fallRoll:0,cr=Math.cos(roll),sr=Math.sin(roll);
@@ -1588,13 +1691,26 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    // One physical bicycle and articulated cyclist, including the mirror camera.
    if(actor?.kind==="cycle"){
     const motion=bicycleMotion(actor,visualT);
-    const frame=shade(col||"#879b9a",ambient),wheelR=.34;
+    // A bicycle has an open rim. Preserve the 680 mm rolling diameter used
+    // by bicycleMotion, including half the 32 mm tyre at ground contact.
+    const frame=shade(col||"#879b9a",ambient),wheelR=.34,tyre=.032;
+    const steps=sc>=70?40:sc>=20?24:12,rimR=wheelR-tyre-.006;
+    const diameters=sc>=115?16:sc>=50?10:sc>=22?6:sc>=13?3:0;
+    const rubber=shade("#20272a",ambient),alloy=shade("#b8c3c5",ambient),wire=shade("#909fa4",ambient);
+    const arc=Array.from({length:steps+1},(_,i)=>[Math.cos(i*2*Math.PI/steps),Math.sin(i*2*Math.PI/steps)]);
     for(const u of [-.57,.57]){
-     wheelMesh(u,0,wheelR,.018);
-     if(details)for(let i=0;i<8;i++){const angle=motion.wheel+i*Math.PI/4;stroke([[u,.022,wheelR],[u+wheelR*.91*Math.cos(angle),.022,wheelR+wheelR*.91*Math.sin(angle)]],"#b0b6b3",.008);}
+     const ring=r=>arc.map(([dx,dz])=>[u+r*dx,0,wheelR+r*dz]);
+     stroke(ring(wheelR-tyre/2),rubber,tyre);
+     if(sc>=16)stroke(ring(rimR),alloy,.012);
+     for(let i=0;i<diameters;i++){
+      const angle=motion.wheel+i*Math.PI/diameters,dx=rimR*Math.cos(angle),dz=rimR*Math.sin(angle);
+      stroke([[u-dx,0,wheelR-dz],[u,(i%2?1:-1)*.025,wheelR],[u+dx,0,wheelR+dz]],wire,.0022);
+     }
+     if(sc>=12)stroke([[u,-.046,wheelR],[u,.046,wheelR]],alloy,.034);
     }
-    const rear=[-.57,0,.34],front=[.57,0,.34],crank=[-.04,0,.39],seat=[-.25,0,.86],bar=[.47,0,1.05];
-    stroke([rear,seat,crank,rear],frame,.036);stroke([seat,bar,crank,front,bar],frame,.034);
+    const rear=[-.57,0,wheelR],front=[.57,0,wheelR],crank=[-.04,0,.39],seat=[-.25,0,.86],bar=[.47,0,1.05],head=[.39,0,.84];
+    stroke([rear,seat,crank,rear],frame,.031);stroke([seat,head,crank],frame,.033);
+    stroke([front,head,[.35,0,1.01],bar],frame,.029);
     stroke([[.47,-.26,1.05],[.47,.26,1.05]],"#343b3d",.033);
     slab([[-.36,-.07],[-.13,-.07],[-.13,.07],[-.36,.07]],.84,.88,"#323634","#292c2b");
     for(const side of [-1,1]){
@@ -1612,8 +1728,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const [wheelR,wheelbase,tankHeight,tankLength]=variant,axle=l*wheelbase;
     for(const u of [-axle,axle])wheelMesh(u,0,wheelR,.055);
     stroke([[-axle,0,wheelR],[-l*.25,0,.63],[l*.25,0,.46],[axle,0,wheelR]],dark,.10);
-    stroke([[axle,0,wheelR],[l*.48,0,.93],[l*.48,-w*.82,.99]],"#bbc5c7",.055);
-    stroke([[l*.48,0,.93],[l*.48,w*.82,.99]],"#bbc5c7",.055);
+    const seat=[-l*.31,0,m.style==="scooter"?.73:tankHeight+.025],bar=[Math.min(l*.48,seat[0]+.675),w*.82,.99];
+    const rider=occupied&&oblique?motorRiderPose(seat,bar,Math.abs((player?g.v:actor?.v)||0),banking?-roll:0,banking?g.steering||0:0,banking?riderLoad(g):0,visualT||0,m.style==="scooter"):null;
+    const grips=rider?rider.limbs.map(part=>part.hand):[-1,1].map(side=>[bar[0],side*bar[1],bar[2]]);
+    stroke([[axle,0,wheelR],[l*.48,0,.93],grips[0]],"#bbc5c7",.055);
+    stroke([[l*.48,0,.93],grips[1]],"#bbc5c7",.055);
     if(m.style==="scooter"){
      const round=(u0,u1,wide,z0,z1)=>{const outline=[[u0,0],[u0+.08,-wide*.78],[u0+.20,-wide],[u1-.08,-wide],[u1,0],[u1-.08,wide],[u0+.20,wide],[u0+.08,wide*.78]];slab(outline,z0,z1,lightPaint,dark);};
      round(-l*.72,-l*.08,w*.80,.26,.64);round(l*.06,l*.49,w*.68,.26,.88);slab(rectangle(-l*.55,-l*.10,w*.41),.63,.73,"#2e373a","#192327");stroke([[-l*.18,-w*.65,.35],[l*.18,-w*.65,.35]],"#222e35",.08);
@@ -1634,7 +1753,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      face([[l*.40,-w*.46,.89],[l*.40,w*.46,.89],[l*.50,w*.26,1.06],[l*.50,-w*.26,1.06]],"#536e79");
     }
     for(const side of [-1,1])for(const end of [-1,1])indicatorLamp(end,end*l*.86,side*w*.77,end>0?.88:.59,.048,.033,side);
-    addRider(false,[-l*.31,0,m.style==="scooter"?.73:tankHeight+.025],[l*.48,0,.99],0);
+    if(rider){
+     const profile=citizenProfile({id:actor?.id??(player?"player-rider":"rider"),role:"adult",riding:"motor"},col);
+     drawMotorRider(rider,profile,face,shade,ambient,!env.mirror&&(player||sc>23));
+    }
     flush();
     if(player&&!env.mirror){const q=at(-l*.40,0,.78);if(q){ctx.fillStyle="#1d6dbc";ctx.fillRect(q[0]-3,q[1]-3,6,6);ctx.fillStyle="#fff";ctx.font="bold 7px system-ui";ctx.textAlign="center";ctx.fillText("L",q[0],q[1]+2);}}
     return;
@@ -2262,7 +2384,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   return "Zachowaj odstęp i obserwuj drogę.";
  }
  function accidentHud(){
-  const active=E.accidentActive(g),a=g.accident,q=E.accidentQuestion(g),showImpact=active&&a.impact&&a.phase==="quiz"&&(a.arrivalElapsed||0)<(a.impact.severity>.13?2.55:1.6),showFall=active&&!!a.victim&&a.phase==="quiz"&&(a.arrivalElapsed||0)<(a.victim.riderSeparation?1.45:1.35);$("accident").hidden=!active||showFall||showImpact;
+  const active=E.accidentActive(g),a=g.accident,q=E.accidentQuestion(g),showImpact=active&&a.impact&&a.phase==="quiz"&&(a.arrivalElapsed||0)<(a.impact.severity>.13?2.55:1.6),showFall=active&&!!(a.victim||a.playerFall)&&a.phase==="quiz"&&(a.arrivalElapsed||0)<(a.victim?.riderSeparation||a.playerFall?1.45:1.35);$("accident").hidden=!active||showFall||showImpact;
   const impactInfo=$("impact-summary");impactInfo.hidden=!showImpact;
   if(showImpact)writeLabel(impactInfo,(a.impact.severity>.65?"Silne zderzenie":a.impact.severity>.16?"Zderzenie":"Stłuczka")+" · prędkość względna "+a.impact.speedKmh+" km/h");$("accident").dataset.phase=active?a.phase:"";$("accident").dataset.answered=String(!!q?.result);$("accident").setAttribute("aria-modal",String(active&&a.phase!=="departure"));
   $("vehicle").disabled=$("category").disabled=!ready||active||!!life?.foot()||!!practicalExamSession;$("map-toggle").disabled=active;
@@ -2538,17 +2660,28 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   button.textContent="Zoom "+button.dataset.level;
   button.setAttribute("aria-label","Zmień przybliżenie jazdy, poziom "+level+" z "+driveScales.length);button.title="Kamera perspektywiczna 3D zza pojazdu";
  }
+ function detailPixelRatio(w,h,device,compact,pressure,constrained){
+  const budget=compact?(constrained?620000:pressure?920000:1400000):(constrained?2600000:pressure?3700000:5400000);
+  const target=compact?Math.min(2.5,Math.max(1.65,device)):Math.min(2,Math.max(1.45,device));
+  return Math.min(target,Math.sqrt(budget/Math.max(1,w*h)));
+ }
+ // Keep the tested supersampling preset available. In automatic mode adapt
+ // only the 3D canvas after sustained pressure, leaving text and controls native.
+ function automaticPixelRatio(w,h,device,compact,pressure,constrained){
+  const full=detailPixelRatio(w,h,device,compact,pressure,constrained);
+  if(!constrained&&!pressure)return full;
+  const budget=compact?(constrained?208000:pressure===2?320000:520000):
+                       (constrained?410000:pressure===2?760000:1360000);
+  return Math.min(full,Math.sqrt(budget/Math.max(1,w*h)));
+ }
  function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=E.renderPixelRatio(w,h,devicePixelRatio||1,quality);if(pressure){
    const budget=constrained?(mobileDisplay?101000:142000):pressure===2?(mobileDisplay?123000:196000):(mobileDisplay?175000:278000);
    dpr=Math.min(dpr,Math.sqrt(budget/(w*h)));
   }
-  // Supersample fine edges even on 1x monitors. Bound total fill independently
-  // of scene LOD and retain the opt-in low resolution performance mode.
+  // Both manual modes survive reload, an automatic frame never overrides them.
   if(!lockedMotion){
    const compact=w<760||mobileDisplay&&w<1000;
-   const budget=compact?(constrained?620000:pressure?920000:1400000):(constrained?2600000:pressure?3700000:5400000);
-   const target=compact?Math.min(2.5,Math.max(1.65,devicePixelRatio||1)):Math.min(2,Math.max(1.45,devicePixelRatio||1));
-   dpr=Math.min(target,Math.sqrt(budget/(w*h)));
+   dpr=(lockedSharp?detailPixelRatio:automaticPixelRatio)(w,h,devicePixelRatio||1,compact,pressure,constrained);
   }
   canvas.dataset.motion=String(pressure);
   const W=Math.max(1,Math.round(w*dpr)),H=Math.max(1,Math.round(h*dpr));if(frameCanvas.width!==W)frameCanvas.width=W;if(frameCanvas.height!==H)frameCanvas.height=H;/* Present completed frames at native backing size; CSS scales the canvas to the viewport. */}
@@ -3197,6 +3330,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   function triangle(a,b,d,red,green,blue,occluder){
    const bx=b[0]-a[0],by=b[1]-a[1],dx=d[0]-a[0],dy=d[1]-a[1],det=bx*dy-by*dx;if(Math.abs(det)<1e-8)return;
     const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],d[0]))),x1=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],d[0]))),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],d[1]))),y1=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],d[1]))),bz=b[2]-a[2],dz=d[2]-a[2];
+    // Fully clipped occluder triangles must not scan empty pixel rows.
+    if(x0>x1||y0>y1)return;
     // Hoist row-invariant terms, reject the first barycentric coordinate
     // before calculating the second. Keep original floating-point order,
     // division, edge tolerance, z-buffer precision and face order.
@@ -3558,7 +3693,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const colour=own?(model?.color||colours[training?.type]):n.color||model?.color||colours[training?.type]||"#c6d6df";
     const profile=model||{style:generic,color:colour,id:training?.type==="motorcar"?"training-car":undefined,modern:true};
     const H=(training?.trailer&&training?.type==="motorcar"?1.55:training?.height)||model?.height||n.height||(n.kind==="emergency"?E.rescueInfo(n).height:n.kind==="bus"||n.kind==="tram"?3.1:n.kind==="trailer"?1.65:n.kind==="tow"?2.5:n.kind==="farm"?n.combine?3.5:2.9:1.5);
-    const env={ctx:c,camera:{scaleAt:view.scaleAt,tilt:0,depthCos:1,depthSin:0,eye:view.origin,viewDepth:(x,y)=>view.depth(x,y),near:.35,width:c.canvas.width,height:c.canvas.height},P:view.project,ambient,shade,polygon:()=>{},clipPolygon:polygon,oblique:true,yaw:view.heading,quality:0,weather,sunlight,g,visualT:g.worldT,glow:()=>{},mirror:true,mirrorSide:side,pressure,recoveryFaces:mirrorRecoveryFaces};
+    const env={ctx:c,camera:{scaleAt:view.scaleAt,tilt:0,depthCos:1,depthSin:0,eye:view.origin,viewDepth:(x,y)=>view.depth(x,y),near:.35,width:c.canvas.width,height:c.canvas.height},P:view.project,ambient,shade,polygon:()=>{},clipPolygon:polygon,oblique:true,yaw:view.heading,quality:0,weather,sunlight,g,visualT:g.worldT,glow:()=>{},mirror:true,mirrorSide:side,pressure,surfaceDpr:dpr,recoveryFaces:mirrorRecoveryFaces};
     const drawOne=(q,m,length,width,height,actor)=>{if([q.x,q.y,q.a,length,width,height].every(Number.isFinite))renderVehicleMesh({...env,materials:view.scaleAt(q.x,q.y)>5?vehicleMaterials(q.x,q.y,1-sunlight.level):null},q.x,q.y,q.a,m,length,width,height,colour,false,actor);};
     if(training?.trailer&&!own){
      const geom=E.trailerGeometry(training),parts=E.combinationBodies(p,training,n.trailerState);
@@ -3714,7 +3849,15 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   t.putImageData(img,0,0);return ctx.createPattern(t.canvas,"repeat");
  }
- function groundGrain(ctx,camera,yaw,w,h,dpr,pattern,texels){
+ // Skip only texture bands entirely outside the already-applied polygon clip.
+ // The two backing-pixel margin preserves antialiasing at fractional edges.
+ function grainClipRows(poly,dpr){
+  if(poly.length<3)return null;
+  let lo=Infinity,hi=-Infinity;
+  for(const p of poly){if(!Number.isFinite(p[1]))return null;lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1]);}
+  return [Math.floor(lo*dpr)-2,Math.ceil(hi*dpr)+2];
+ }
+ function groundGrain(ctx,camera,yaw,w,h,dpr,pattern,texels,rows=null){
   // Invert the pinhole camera at screen-row centres. One affine span per
   // band for the whole ground plane, regardless of the number of roads.
   const focal=Math.max(w*.58,h*.86),cos=camera.depthCos,sin=camera.depthSin,top=h*.30;
@@ -3722,6 +3865,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   ctx.fillStyle=pattern;
   for(let row=Math.ceil((top+focal*eye.z/(cos*33))*dpr);row<h*dpr;){
    const next=Math.min(Math.ceil(h*dpr),row+Math.max(4,Math.floor((row-top*dpr)*(dpr<.8?.062:.042))));
+   if(rows&&(next<rows[0]||row>rows[1])){row=next;continue;}
    const center=(row+next)*.5/dpr,D=eye.z*focal/((center-top)*cos),u=(D-eye.z*sin)/cos,meters=D/focal;
    const atX=(eye.x+c*u)*texels,atY=(eye.y+s*u)*texels;
    const sx=dpr/(meters*texels),sy=dpr*(center-top)*cos/(D*texels);
@@ -3767,11 +3911,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(!pattern)return;
   // Near asphalt only. Keep sidewalks, tracks, gravel and junction centres
   // clear. The simulation's own stop bars and markings are drawn afterwards.
-  const lanes=[],eye=camera.eye;
+  const lanes=[],clipPoints=[],eye=camera.eye;
+  let collectClip=true;
   const ribbon=(r,a,b,left,right)=>{
    const at=(u,v)=>[r.A.x+u*r.dx-v*r.dy,r.A.y+u*r.dy+v*r.dx];
    const poly=camera.groundPolygon([at(a,left),at(b,left),at(b,right),at(a,right)]);
    if(poly.length<3)return;
+   if(collectClip)for(const p of poly)clipPoints.push(p);
    ctx.moveTo(...poly[0]);for(let i=1;i<poly.length;i++)ctx.lineTo(...poly[i]);ctx.closePath();
   };
   ctx.save();ctx.beginPath();
@@ -3786,8 +3932,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(b-a>border*2)lanes.push({r,a:Math.max(a,border),b:Math.min(b,r.len-border),half});
   }
   if(!lanes.length){ctx.restore();return;}
+  // Asphalt shares the same exact clipped row optimisation as paving.
+  // Collect only the initial road polygons, not the subsequent wear paths.
+  collectClip=false;
   ctx.clip();
-  groundGrain(ctx,camera,yaw,w,h,dpr,pattern,80);
+  groundGrain(ctx,camera,yaw,w,h,dpr,pattern,80,grainClipRows(clipPoints,dpr));
   // Broad, feathered wear paths, with a dark contact strip along the curb.
   for(const [width,alpha] of [[.40,.038],[.28,.044],[.16,.042]]){
    ctx.beginPath();
@@ -3885,7 +4034,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // A single small, reduced image of the distant pass. Nearby people, signs,
  // road markings, mirrors and the player are painted at full backing resolution.
  function softenDistance(ctx,frame,camera,dpr,light){
-  if(!Number.isFinite(ctx.canvas?.width)||!(light>.15))return;
+  // In direct rendering mode the detached frame is not being painted.
+  // Sampling it would blend stale road/building pixels into the live view.
+  // The atmospheric haze pass below still runs at native backing resolution.
+  if(ctx.canvas!==frame||!Number.isFinite(ctx.canvas?.width)||!(light>.15))return;
   const y=Math.floor(camera.horizon*dpr*.44),height=Math.min(frame.height-y,Math.ceil(frame.height*.26));
   if(y<0||height<4)return;
   const W=Math.max(1,Math.round(frame.width*.59)),H=Math.max(1,Math.round(height*.59));
@@ -4078,6 +4230,18 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // CI explicitly substitutes this gate in its intercepted local test fixture.
  const worldGpuEnabled=false;
  let worldSolidPainter=null,worldSolidPainterAttempted=false;
+ // Preserve exact nearest-lamp identity and source order for ties.
+ function nearestShadowLamps(lamps,x,y){
+  let first=null,second=null,d1=28,d2=28;
+  for(const lamp of lamps){
+   const dx=lamp.hx-x,dy=lamp.hy-y;
+   if(Math.abs(dx)>=28||Math.abs(dy)>=28)continue;
+   const d=Math.hypot(dx,dy);
+   if(d<d1){second=first;d2=d1;first=lamp;d1=d;}
+   else if(d<d2){second=lamp;d2=d;}
+  }
+  return second?[first,second]:first?[first]:[];
+ }
  function draw(elapsed=1/60){
   const vehiclePose=E.impactPose(mixPose(beforeStep,{x:g.x,y:g.y,a:g.a}),g.damage,g.worldT),pose=life?.pose()||vehiclePose,visualT=beforeStep?beforeStep.worldT+(g.worldT-beforeStep.worldT)*renderBlend:g.worldT;
   const responders=E.accidentVehicles(g);
@@ -4550,8 +4714,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
        Math.hypot(Math.max(x-camera.eye.x,0,camera.eye.x-x-ww),Math.max(y-camera.eye.y,0,camera.eye.y-y-hh))>33)return;
     const grain=streetMaterials.stone||(streetMaterials.stone=stoneGrain(ctx));
     if(!grain)return;
-    ctx.save();ctx.beginPath();appendPolygon(camera.groundPolygon([[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]]));ctx.clip();
-    groundGrain(ctx,camera,yaw,w,h,dpr,grain,80);ctx.restore();
+    const poly=camera.groundPolygon([[x,y],[x+ww,y],[x+ww,y+hh],[x,y+hh]]);
+    if(poly.length<3)return;
+    ctx.save();ctx.beginPath();appendPolygon(poly);ctx.clip();
+    groundGrain(ctx,camera,yaw,w,h,dpr,grain,80,grainClipRows(poly,dpr));ctx.restore();
    };
    if(kind==="panel-parking"||kind==="panel-paving"){
     box(x,y,ww,hh,kind==="panel-parking"?"#737c7d":"#c8c4b8");if(kind==="panel-paving")pave();return;
@@ -4906,9 +5072,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   // Deepened tyre ruts remain fixed in world coordinates; never paint asphalt.
   for(const mark of E.terrainTracksNear(g,camera.x,camera.y,sight+8)){
+   const single=mark.width<=.15;
    const color=mark.kind==="field"?"#70583d":"#73714a";
-   line(mark.x,mark.y,mark.tx,mark.ty,shade(color,ambient),mark.width*(1+.12*(mark.depth-1)));
-   if(mark.depth>1)line(mark.x,mark.y,mark.tx,mark.ty,shade("#493f30",ambient),mark.width*.45);
+   if(single){ctx.save();ctx.globalAlpha*=.37;}
+   line(mark.x,mark.y,mark.tx,mark.ty,shade(color,ambient),mark.width*(single?.73:1)*(1+.12*(mark.depth-1)));
+   if(mark.depth>1)line(mark.x,mark.y,mark.tx,mark.ty,shade("#493f30",ambient),mark.width*(single?.21:.45));
+   if(single)ctx.restore();
   }
   // Actual asphalt surfaces, independent of the narrow routing centre lines.
   function practiceHill(pad){
@@ -5074,7 +5243,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const bay=(u,v)=>[(a.x+b.x)*.5+((b.x-a.x)*u-(b.y-a.y)*v)/(2*half),(a.y+b.y)*.5+((b.y-a.y)*u+(b.x-a.x)*v)/(2*half)];
     if(half>1){
      const grain=streetMaterials.grain;
-     if(grain){ctx.save();ctx.beginPath();appendPolygon(camera.groundPolygon([bay(-half,-1.54),bay(half,-1.54),bay(half,1.54),bay(-half,1.54)]));ctx.clip();groundGrain(ctx,camera,yaw,w,h,dpr,grain,80);ctx.restore();}
+     if(grain){const poly=camera.groundPolygon([bay(-half,-1.54),bay(half,-1.54),bay(half,1.54),bay(-half,1.54)]);
+      if(poly.length>=3){ctx.save();ctx.beginPath();appendPolygon(poly);ctx.clip();groundGrain(ctx,camera,yaw,w,h,dpr,grain,80,grainClipRows(poly,dpr));ctx.restore();}}
      for(let u=-half+.9;u<half;u+=.9)for(const side of [-1,1]){
       const v=side*1.56,t=side*2.08;
       polygon(camera.groundPolygon([bay(u,v),bay(u+.025,v),bay(u+.025,t),bay(u,t)]),"rgba(19,30,37,.32)");
@@ -5592,6 +5762,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     if(actor?.learner!==undefined){trainingVehicle(x,y,a,E.vehicle(actor.trainingIndex),actor);return;}
    if(actor?.kind==="farm"){classicVehicle(x,y,a,{style:actor.combine?"combine":"tractor",color:actor.color},E.actorLength(actor),E.actorWidth(actor),actor.combine?3.5:2.9,actor.color,false,actor);return;}
    const selected=E.vehicle(g.index),profile=E.classicProfile(player?selected.model:actor?.model);
+   if(player&&g.accident?.playerFall){
+    const fall=E.fallenPlayerBike(g);
+    if(fall){trainingVehicle(fall.p.x,fall.p.y,fall.p.a,selected,{...fall.n,damage:g.damage});return;}
+   }
    // A named tow-car model must not short circuit drawing the combination.
    if(player&&selected.trailer){trainingVehicle(x,y,a,selected);return;}
    if(actor?.kind==="trailer"){classicVehicle(x,y,a,{style:"trailer",color:col,modern:true},E.actorLength(actor),E.actorWidth(actor),actor.height||1.65,col,false,actor);return;}
@@ -5611,8 +5785,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    ctx.translate(...p);ctx.rotate(a);
    if(kind==="cycle"){
-    ctx.strokeStyle="#17242c";ctx.lineWidth=Math.max(1.3,z*.15);
-    for(const x of [-.65,.65]){ctx.beginPath();ctx.ellipse(x*z,0,.34*z,.15*z,0,0,Math.PI*2);ctx.stroke();}
+    ctx.strokeStyle="#17242c";ctx.lineWidth=Math.max(.65,z*.032);
+    for(const x of [-.57,.57]){ctx.beginPath();ctx.moveTo((x-.324)*z,0);ctx.lineTo((x+.324)*z,0);ctx.stroke();}
     ctx.fillStyle="#cf9b64";ctx.beginPath();ctx.arc(.10*z,0,Math.max(2,.28*z),0,Math.PI*2);ctx.fill();ctx.fillStyle=col;ctx.fillRect(-.32*z,-.30*z,.55*z,.6*z);ctx.strokeStyle="#d3dce0";ctx.beginPath();ctx.moveTo(-.4*z,0);ctx.lineTo(.62*z,0);ctx.stroke();ctx.restore();return;
    }
    ctx.fillStyle="#192731";ctx.fillRect(-l/2-1,-ww/2-1,l+2,ww+2);ctx.fillStyle=col;ctx.fillRect(-l/2,-ww/2,l,ww);
@@ -5844,12 +6018,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     }
    }
    if(night<.02)continue;
-   const lamps=furniture.lamps.filter(l=>Math.hypot(l.hx-caster.x,l.hy-caster.y)<28)
-    .sort((a,b)=>Math.hypot(a.hx-caster.x,a.hy-caster.y)-Math.hypot(b.hx-caster.x,b.hy-caster.y)).slice(0,2);
+   const lamps=nearestShadowLamps(furniture.lamps,caster.x,caster.y);
    for(const lamp of lamps){
     const shadow=E.lampShadow(caster,{...lamp,power:night});if(!shadow)continue;
     const center=shadow.points.reduce((a,p)=>[a[0]+p[0]/shadow.points.length,a[1]+p[1]/shadow.points.length],[0,0]);
-    const alpha=shadow.alpha*(lamps.length>1?.6:1);
+    const alpha=shadow.alpha*(lamps.length>1?.6:1)*(caster.width<=1.05&&!caster.person?.48:1);
     for(const [size,opacity] of [[1.07,alpha*.32],[1,alpha*.68]]){
      const points=shadow.points.map(p=>[center[0]+(p[0]-center[0])*size,center[1]+(p[1]-center[1])*size,p[2]]);
      polygon(camera.groundPolygon(points),'rgba(8,12,17,'+opacity+')');

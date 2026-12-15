@@ -6,7 +6,9 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {chromium} from 'playwright';
 
-const baseline='fd3696a7f25d5f47b7c8279580b05448a21eb20f'; // PR #124, 2026-12-08, previously reported playable release
+const historical='fd3696a7f25d5f47b7c8279580b05448a21eb20f'; // PR #124, 2026-12-08
+const previousRelease='7cbc3e5233b42415bf700af4ad695dca152e1916'; // PR #162, verified live 2026-12-15
+const baseline=process.env.DRIVE_AB_PREVIOUS==='1'?previousRelease:historical;
 const candidate=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const git=(args)=>execFileSync('git',args,{maxBuffer:32*1024*1024});
 try{git(['cat-file','-e',baseline+'^{commit}']);}catch{git(['fetch','--no-tags','--depth=1','origin',baseline]);}
@@ -44,6 +46,7 @@ const percentile=(xs,p)=>{const s=[...xs].sort((a,b)=>a-b);return s[Math.max(0,M
 const median=xs=>{const s=[...xs].sort((a,b)=>a-b);return (s[Math.floor((s.length-1)/2)]+s[Math.floor(s.length/2)])/2;};
 const round=n=>+n.toFixed(2);
 const browser=await chromium.launch({headless:true});
+let benchmarkFailure=null;
 try{
  console.log('DRIVE AB ENV '+JSON.stringify({baseline,candidate,chromium:browser.version(),forcedSwiftShader:false,clock:'2026-12-08T11:00:00Z',sampleSimSeconds:6,quality:'native adaptive',repeats:2}));
  async function sample(variant,width,height,repeat){
@@ -51,6 +54,10 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'&&m.text().includes('Driving 3D render failed'))errors.push(m.text());});
   await context.addInitScript(()=>{Date.now=()=>Date.parse('2026-12-08T11:00:00Z');let seed=123456;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};});
+  // Match the published supersampled mode when comparing with #162. The
+  // historical comparison above and the additional automatic run use defaults.
+  const compareSharp=process.env.DRIVE_AB_PREVIOUS==='1'&&process.env.DRIVE_AB_AUTO!=='1';
+  if(compareSharp)await context.addInitScript(()=>localStorage.setItem('trenerki-driving-sharp-v1','on'));
   await context.route('**/*',async route=>{
    const u=new URL(route.request().url());if(u.origin!==origin){await route.abort();return;}
    const path=decodeURIComponent(u.pathname).replace(/^\/+/, '');
@@ -76,7 +83,9 @@ try{
    const fps=1000*gaps.length/gaps.reduce((a,b)=>a+b,0),sim=last.sim-q.start.sim,distance=last.dist-q.start.dist;
    assert.ok(Number.isFinite(fps)&&fps>0&&sim>=6&&distance>0,'measured moving 3D gameplay');
    const report={variant,sha:variants[variant],width,height,repeat,start:q.start,frames:q.frames.length,fps:round(fps),p50FrameMs:round(percentile(gaps,.5)),p95FrameMs:round(percentile(gaps,.95)),p95WorkMs:round(percentile(q.frames.map(f=>f.work),.95)),simSeconds:round(sim),distanceM:round(distance),simToWall:round((last.sim-first.sim)/((last.t-first.t)/1000)),quality:q.frames.reduce((a,f)=>(a[f.quality]=(a[f.quality]||0)+1,a),{}),pixels:median(q.frames.map(f=>f.pixels))};
-   console.log('DRIVE AB SAMPLE '+JSON.stringify(report));return report;
+   console.log('DRIVE AB SAMPLE '+JSON.stringify(report));
+   await page.screenshot({path:'/tmp/trenerki-driving-ab-'+baseline.slice(0,12)+'-'+variant+'-'+width+'-'+repeat+'.png'});
+   return report;
   }finally{await context.close();}
  }
  let regressions=0;
@@ -89,9 +98,29 @@ try{
   // Only call a regression when the paired result repeats in both orders.
   const regression=old.every((a,i)=>next[i].fps<a.fps*.85&&next[i].p95FrameMs>a.p95FrameMs*1.15);
   if(regression)regressions++;
+  if(process.env.DRIVE_AB_AUTO==='1'){
+   const floor=width<500?208000:410000;
+   assert.ok(next.every(r=>r.pixels>=floor*.99),'automatic mode respects detail floor');
+   console.log('DRIVE AUTO PIXELS '+JSON.stringify({width,height,auto:median(next.map(r=>r.pixels)),previous:median(old.map(r=>r.pixels))}));
+  }else if(process.env.DRIVE_AB_PREVIOUS==='1'){
+   const oldPixels=median(old.map(r=>r.pixels)),newPixels=median(next.map(r=>r.pixels));
+   console.log('DRIVE AB PIXELS '+JSON.stringify({width,height,oldPixels,newPixels,ratio:round(newPixels/oldPixels)}));
+   assert.ok(newPixels>=oldPixels*.99,'do not trade published image detail for FPS');
+  }
   console.log('DRIVE AB RESULT '+JSON.stringify({width,height,baselineFps:round(oldFps),candidateFps:round(newFps),fpsRatio:round(newFps/oldFps),baselineP95FrameMs:median(old.map(r=>r.p95FrameMs)),candidateP95FrameMs:median(next.map(r=>r.p95FrameMs)),regression,threshold:'both paired runs >15% FPS loss and >15% p95 frame slowdown',note:'headless runner, not physical-device certification'}));
  }
- assert.equal(regressions,0,'repeatable gameplay performance regression versus historical revision');
-}finally{await browser.close();}
+ assert.equal(regressions,0,'repeatable gameplay performance regression versus '+baseline);
+}catch(error){benchmarkFailure=error;console.error('DRIVE AB FAILURE',error);}
+finally{await browser.close();}
 
-await import('./test-driving-motion.mjs');
+// Keep the historical gate and original motion suite. Also run a matched
+// A/B against the actual immediately preceding public graphics release.
+if(process.env.DRIVE_AB_PREVIOUS!=='1'){
+ // Collect both baselines even when the historical comparison fails.
+ // Every original assertion still blocks CI; never substitute one baseline for another.
+ const failures=benchmarkFailure?[benchmarkFailure]:[];
+ try{await import('./test-driving-motion.mjs');}catch(error){failures.push(error);}
+ try{execFileSync(process.execPath,[new URL(import.meta.url).pathname],{stdio:'inherit',env:{...process.env,DRIVE_AB_PREVIOUS:'1'}});}catch(error){failures.push(error);}
+ try{execFileSync(process.execPath,[new URL(import.meta.url).pathname],{stdio:'inherit',env:{...process.env,DRIVE_AB_PREVIOUS:'1',DRIVE_AB_AUTO:'1'}});}catch(error){failures.push(error);}
+ if(failures.length)throw new AggregateError(failures,'Drive performance or motion gate failed');
+}else if(benchmarkFailure){throw benchmarkFailure;}

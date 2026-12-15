@@ -99,6 +99,9 @@ try {
  let profiled=patch(html,' function solid(x,y,ww,hh,height,color,bottom=0){',' function solid(x,y,ww,hh,height,color,bottom=0){if(window.__qaGpuPerf?.active)window.__qaGpuPerf.solids++;');
  profiled=patch(profiled,'canvas.dataset.worldGpu="solid";return;','canvas.dataset.worldGpu="solid";if(window.__qaGpuPerf?.active)window.__qaGpuPerf.gpu++;return;');
  profiled=patch(profiled,'if(!overviewOpen&&elapsed>0){','if(!overviewOpen&&elapsed>0&&(!window.__qaGpuPerf?.active||window.__qaAdaptive)){');
+ // The fixed-quality diagnostic must also isolate the long-frame adaptation
+ // path; adaptive samples still exercise it. Assertions remain unchanged.
+ profiled=patch(profiled,'if(!document.hidden&&heavyFrames>0&&!constrained){heavyFrames=5;adaptWork(250,250);}','if(!document.hidden&&heavyFrames>0&&!constrained&&(!window.__qaGpuPerf?.active||window.__qaAdaptive)){heavyFrames=5;adaptWork(250,250);}');
  profiled=patch(profiled,'if(quality>0){quality=0;slowFrames=fastFrames=0;resize();}','if(quality>0&&(!window.__qaGpuPerf?.active||window.__qaAdaptive)){quality=0;slowFrames=fastFrames=0;resize();}');
  profiled=patch(profiled,'  const spent=Math.max(0,nowMs()-frameStart);','  if(window.__qaGpuPerf?.active){const p=window.__qaGpuPerf;p.frames.push({t,work:Math.max(0,nowMs()-frameStart),dist:g.dist,sim:g.t,quality,render:canvas.dataset.render,accident:!!g.accident,done:g.done});}\n  const spent=Math.max(0,nowMs()-frameStart);');
  profiled=patch(profiled,' function save(){',' window.__qaGpuStart=()=>{if(!window.__qaAdaptive){quality=1;resize();}window.__qaGpuPerf={active:true,frames:[],solids:0,gpu:0,startDist:g.dist,startSim:g.t};};\n function save(){');
