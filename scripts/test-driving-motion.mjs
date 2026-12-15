@@ -31,8 +31,186 @@ for(const [i,r] of E.roads.entries())if(i%137===0){
  assert.deepEqual(E.crossingPeopleNear(g,170,true),marked);
 }
 console.log('PASS depot legs and separate pedestrian streams',legs,people);
+// Keep supersampling on a capable device and verify that heavy load really
+// reduces the backing buffer. Test the production helper, not a copy.
+{
+ const html=readFileSync('public/academy/driving-world.html','utf8');
+ const start=html.indexOf(' function detailPixelRatio('),end=html.indexOf(' function resize(){',start);
+ assert.ok(start>=0&&end>start);
+ const [ratio,auto]=new Function(html.slice(start,end)+';return [detailPixelRatio,automaticPixelRatio];')();
+ for(const [w,h,compact] of [[390,700,true],[1280,720,false],[1920,1080,false]]){
+  for(const device of [1,2,3]){
+   const idle=ratio(w,h,device,compact,0,false),medium=ratio(w,h,device,compact,1,false),high=ratio(w,h,device,compact,2,false),severe=ratio(w,h,device,compact,2,true);
+   assert.ok(idle>=medium&&medium>=high&&high>=severe);
+   assert.ok(severe*severe*w*h<=(compact?620000:2600000)+1);
+   for(const pressure of [0,1,2])for(const constrained of [false,true]){
+    const previousBudget=compact?(constrained?620000:pressure?920000:1400000):(constrained?2600000:pressure?3700000:5400000);
+    const previousTarget=compact?Math.min(2.5,Math.max(1.65,device)):Math.min(2,Math.max(1.45,device));
+    assert.equal(ratio(w,h,device,compact,pressure,constrained),Math.min(previousTarget,Math.sqrt(previousBudget/(w*h))),'retain published quality in every load tier');
+   }
+   assert.ok(idle>=1,'healthy display retains native pixel density');
+   assert.equal(auto(w,h,device,compact,0,false),idle,'auto retains supersampling with headroom');
+   const levels=[[0,false],[1,false],[2,false],[2,true]].map(([p,c])=>auto(w,h,device,compact,p,c));
+   assert.ok(levels.every((v,i)=>v>0&&(!i||v<=levels[i-1])),'bounded progressive drop');
+   const minPixels=compact?208000:410000;
+   assert.ok(Math.abs(levels.at(-1)**2*w*h-minPixels)<1,'sustained pressure, automatic budget');
+  }
+ }
+ const a=html.indexOf(' function nearestShadowLamps('),b=html.indexOf(' function draw(elapsed=1/60){',a);
+ assert.ok(a>=0&&b>a);
+ const nearest=new Function(html.slice(a,b)+';return nearestShadowLamps;')();
+ let seed=72931;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const edges=[{hx:28,hy:0},{hx:0,hy:0},{hx:0,hy:1},{hx:0,hy:-1},{hx:0,hy:0},{hx:27.9999,hy:0}];
+ for(let n=0;n<1000;n++){
+  const lamps=Array.from({length:n%97},()=>({hx:(rnd()-.5)*120,hy:(rnd()-.5)*120}));if(n%2===0)lamps.push(...edges);
+  const x=n%2===0?0:(rnd()-.5)*60,y=n%2===0?0:(rnd()-.5)*60;
+  const expected=lamps.filter(l=>Math.hypot(l.hx-x,l.hy-y)<28).sort((a,b)=>Math.hypot(a.hx-x,a.hy-y)-Math.hypot(b.hx-x,b.hy-y)).slice(0,2);
+  const actual=nearest(lamps,x,y);assert.equal(actual.length,expected.length);actual.forEach((l,i)=>assert.strictEqual(l,expected[i]));
+ }
+ console.log('PASS: adaptive pixel budgets and 1000 exact night lamp selections');
+}
+await import('./test-driving-body-dynamics.mjs');
+await import('./test-driving-steering-response.mjs');
+await import('./test-driving-rider-pose.mjs');
+await import('./test-driving-crash-response.mjs');
 const browser=await chromium.launch({headless:true});
 try{
+ // Draw the actual production texture routine on identical clipped polygons,
+ // with and without the row bounds. Compare every backing pixel and count
+ // real Canvas fills at desktop and touch viewport pixel densities.
+ {
+  const html=readFileSync('public/academy/driving-world.html','utf8');
+  const a=html.indexOf(' function grainClipRows('),b=html.indexOf(' function stoneGrain(',a);
+  assert.ok(a>=0&&b>a);
+  const results=[];
+  for(const mobile of [false,true]){
+   const context=await browser.newContext({viewport:mobile?{width:390,height:700}:{width:1280,height:720},deviceScaleFactor:mobile?1.65:1.45,isMobile:mobile,hasTouch:mobile});
+   try{
+    const page=await context.newPage();
+    results.push(...await page.evaluate(({source,mobile})=>{
+     const {grainClipRows,groundGrain}=new Function(source+';return {grainClipRows,groundGrain};')();
+     const w=mobile?390:1280,h=mobile?700:720,dpr=mobile?1.65:1.45;
+     const tile=document.createElement('canvas');tile.width=tile.height=32;
+     const t=tile.getContext('2d');
+     for(let y=0;y<32;y++)for(let x=0;x<32;x++){t.fillStyle='rgba('+((x*31+y*13)%256)+','+((x*7+y*19)%256)+',120,.55)';t.fillRect(x,y,1,1);}
+     const out=[];
+     for(const yaw of [-.4,.7])for(const [lo,hi] of [[.54,.61],[.81,.92],[.05,.15]]){
+      const poly=[[w*.1,h*lo],[w*.7,h*lo+.3],[w*.8,h*hi],[w*.2,h*hi-.5]];
+      const draw=rows=>{
+       const canvas=document.createElement('canvas');canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+       const c=canvas.getContext('2d',{willReadFrequently:true});c.fillStyle='#706c60';c.fillRect(0,0,canvas.width,canvas.height);
+       c.setTransform(dpr,0,0,dpr,0,0);c.beginPath();poly.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.clip();
+       let fills=0;const fill=c.fill.bind(c);c.fill=(...args)=>{fills++;return fill(...args);};
+       groundGrain(c,{depthCos:.9,depthSin:.43,eye:{x:14200,y:22450,z:3.1}},yaw,w,h,dpr,c.createPattern(tile,'repeat'),80,rows);
+       return {pixels:c.getImageData(0,0,canvas.width,canvas.height).data,fills};
+      };
+      const previous=draw(null),next=draw(grainClipRows(poly,dpr));let differences=0;
+      for(let i=0;i<previous.pixels.length;i++)if(previous.pixels[i]!==next.pixels[i])differences++;
+      out.push({mobile,yaw,lo,hi,differences,before:previous.fills,after:next.fills});
+     }
+     return out;
+    },{source:html.slice(a,b),mobile}));
+   }finally{await context.close();}
+  }
+  for(const result of results){assert.equal(result.differences,0,JSON.stringify(result));assert.ok(result.after<result.before,JSON.stringify(result));}
+  console.log('PASS clipped paving pixel equivalence on desktop and touch '+JSON.stringify(results));
+ }
+
+ // Exercise the actual asphalt pass with multiple projected road ribbons.
+ // Compare the previous unrestricted texture bands, including wear paths,
+ // against the bounded implementation at identical backing resolutions.
+ {
+  const html=readFileSync('public/academy/driving-world.html','utf8');
+  const a=html.indexOf(' function grainClipRows('),b=html.indexOf(' function stoneGrain(',a);
+  const c=html.indexOf(' function roadFinish('),d=html.indexOf(' // All quality levels',c);
+  assert.ok(a>=0&&b>a&&c>=0&&d>c);
+  const source=html.slice(a,b)+html.slice(c,d);
+  const needle='pattern,80,grainClipRows(clipPoints,dpr)';
+  assert.equal(source.split(needle).length,2);
+  for(const mobile of [false,true]){
+   const context=await browser.newContext({viewport:mobile?{width:390,height:700}:{width:1280,height:720},isMobile:mobile,hasTouch:mobile});
+   try{
+    const page=await context.newPage();
+    const results=await page.evaluate(({source,needle,mobile})=>{
+     const w=mobile?390:1280,h=mobile?700:720,dpr=mobile?1.65:1.45;
+     const E={projection:r=>({dist:0,u:r.len*.5})};
+     const build=s=>new Function('E','streetMaterials',s+';return roadFinish;');
+     const before=build(source.replace(needle,'pattern,80')),after=build(source);
+     const tile=document.createElement('canvas');tile.width=tile.height=32;
+     const t=tile.getContext('2d');
+     for(let y=0;y<32;y++)for(let x=0;x<32;x++){t.fillStyle='rgba('+((x*31+y*13)%256)+','+((x*7+y*19)%256)+',120,.55)';t.fillRect(x,y,1,1);}
+     const roads=[0,1].map(i=>({A:{x:i*22,y:i*9},dx:1,dy:0,len:18,width:7,feature:{},tag:{}}));
+     const out=[];
+     for(const [lo,hi] of [[.54,.61],[.81,.92],[.05,.15]])for(const wet of [0,.6]){
+      const camera={depthCos:.9,depthSin:.43,eye:{x:14200,y:22450,z:3.1},groundPolygon:points=>points.map(([x,y])=>[w*(.1+x/55),h*(lo+(hi-lo)*y/15)])};
+      const draw=factory=>{
+       const canvas=document.createElement('canvas');canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+       const c=canvas.getContext('2d',{willReadFrequently:true});c.fillStyle='#706c60';c.fillRect(0,0,canvas.width,canvas.height);
+       c.setTransform(dpr,0,0,dpr,0,0);
+       let fills=0;const fill=c.fill.bind(c);c.fill=(...args)=>{fills++;return fill(...args);};
+       factory(E,{grain:c.createPattern(tile,'repeat')})(c,camera,.4,w,h,dpr,roads,wet);
+       return {pixels:c.getImageData(0,0,canvas.width,canvas.height).data,fills};
+      };
+      const old=draw(before),next=draw(after);let differences=0;
+      for(let i=0;i<old.pixels.length;i++)if(old.pixels[i]!==next.pixels[i])differences++;
+      out.push({mobile,lo,hi,wet,differences,before:old.fills,after:next.fills});
+     }
+     return out;
+    },{source,needle,mobile});
+    for(const result of results){assert.equal(result.differences,0,JSON.stringify(result));assert.ok(result.after<result.before,JSON.stringify(result));}
+    console.log('PASS asphalt clip equivalence '+JSON.stringify(results));
+   }finally{await context.close();}
+  }
+ }
+
+ // Compare the production raster with the previous empty-row traversal.
+ // Run the same clipped pedestrian and occluder geometry at both viewports.
+ {
+  const html=readFileSync('public/academy/driving-world.html','utf8');
+  const a=html.indexOf(' function citizenRaster('),b=html.indexOf(' let citizenSurface=',a);
+  assert.ok(a>=0&&b>a);
+  const source=html.slice(a,b),guard='    if(x0>x1||y0>y1)return;';
+  assert.ok(source.includes(guard));
+  for(const mobile of [false,true]){
+   const context=await browser.newContext({viewport:mobile?{width:390,height:700}:{width:1280,height:720},isMobile:mobile,hasTouch:mobile});
+   try{
+    const page=await context.newPage();
+    const result=await page.evaluate(({source,guard,mobile})=>{
+     const old=new Function(source.replace(guard,'')+';return citizenRaster;')(),next=new Function(source+';return citizenRaster;')();
+     let seed=20261215;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+     const [w,h]=mobile?[80,112]:[192,320];
+     let tests=0,triangles=0,differences=0,depthDifferences=0;
+     for(let n=0;n<24;n++){
+      const rect={x:200,y:180,w:100,h:160},faces=[];
+      for(let i=0;i<220;i++){
+       const cx=i%3===0?-800:i%3===1?1200:rect.x+rnd()*rect.w,cy=rect.y+rnd()*rect.h;
+       faces.push({points:Array.from({length:3},()=>[cx+(rnd()-.5)*300,cy+(rnd()-.5)*400,.02+rnd()*.3]),color:i%2?'#a47b5c':'#263a4c',occluder:i%4===0});
+      }
+      const p=new Uint8ClampedArray(w*h*4),q=new Uint8ClampedArray(w*h*4),d=new Float32Array(w*h),e=new Float32Array(w*h);
+      old(faces,rect,w,h,p,d);next(faces,rect,w,h,q,e);
+      for(let i=0;i<p.length;i++)if(p[i]!==q[i])differences++;
+      for(let i=0;i<d.length;i++)if(d[i]!==e[i])depthDifferences++;
+      tests++;triangles+=faces.length;
+     }
+     return {mobile,tests,triangles,differences,depthDifferences};
+    },{source,guard,mobile});
+    assert.equal(result.differences,0,JSON.stringify(result));assert.equal(result.depthDifferences,0,JSON.stringify(result));
+    console.log('PASS clipped pedestrian raster equivalence '+JSON.stringify(result));
+   }finally{await context.close();}
+  }
+  const aClock=html.indexOf(' function roadQuizFeedbackVisible('),bClock=html.indexOf(' function roadQuizHud(){',aClock);
+  assert.ok(aClock>=0&&bClock>aClock);
+  const visible=new Function(html.slice(aClock,bClock)+';return roadQuizFeedbackVisible;')();
+  for(const duration of [5000,8000]){
+   const result={untilMs:100+duration};
+   assert.equal(visible(result,null,false,100+duration-1),true);
+   assert.equal(visible(result,null,false,100+duration),false);
+   assert.equal(visible(result,{},false,100),false);
+   assert.equal(visible(result,null,true,100),false);
+  }
+  assert.equal(visible(null,null,false,100),false);
+  console.log('PASS transient road feedback uses monotonic UI time');
+ }
  for(const width of [1280,390])for(const version of ['reported','fixed']){
   const mobile=width===390;
   const context=await browser.newContext({viewport:{width,height:760},deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile,timezoneId:'Europe/Warsaw',serviceWorkers:'block'});
@@ -131,3 +309,38 @@ try{
   console.log('PASS parked model reuse and invalidation',w,visible,edges,updates);
  }
 }
+
+// The actual shared surface policy must not alternate between main and mirrors.
+// Projection coordinates remain local to the mirror; surfaceDpr is only the
+// main scene's backing ratio, not a second scale applied to mirror pixels.
+{
+ const renderer=readFileSync('public/academy/driving-authored-renderer.js','utf8');
+ const expression=renderer.match(/const surface=(env\.pressure[^;]+);/);
+ assert.ok(expression,'shared vehicle buffer policy');
+ const side=new Function('env','return '+expression[1]);
+ for(const pressure of [0,1,2])for(const dpr of [.55,1,1.45,2]){
+  const main={pressure,dpr},mirror={pressure,mirror:true,surfaceDpr:dpr};
+  assert.equal(side(main),side(mirror),'no GL surface reallocation at mirror transition');
+  assert.equal(side(main),pressure&&dpr<=1?224:512);
+  assert.equal(side({...main,preview:true}),512,'garage keeps high resolution');
+ }
+ console.log('PASS shared GL buffer policy: main, mirrors and garage');
+}
+
+
+ // A high-load direct frame must never composite a detached stale buffer.
+ {
+  const html=readFileSync('public/academy/driving-world.html','utf8');
+  const a=html.indexOf(' function softenDistance('),b=html.indexOf(' function terrainRelief(',a);
+  assert.ok(a>=0&&b>a);
+  const calls=[],brush={canvas:{width:59,height:15},drawImage:(...args)=>calls.push(['sample',...args])};
+  const soften=new Function('streetMaterials','streetSurface',html.slice(a,b)+';return softenDistance;')({},()=>brush);
+  const frame={width:100,height:100},ctx={canvas:{width:100,height:100},save(){},restore(){},setTransform(){},drawImage:(...args)=>calls.push(['paint',...args])};
+  soften(ctx,frame,{horizon:30},1,1);
+  assert.equal(calls.length,0,'direct renderer cannot sample stale detached buffer');
+  ctx.canvas=frame;
+  soften(ctx,frame,{horizon:30},1,1);
+  assert.equal(calls.length,2,'buffered renderer retains its distant atmospheric sampling');
+  assert.equal(calls[0][1],frame);
+  console.log('PASS direct frame avoids stale distant pixels; buffered atmosphere retained');
+ }
