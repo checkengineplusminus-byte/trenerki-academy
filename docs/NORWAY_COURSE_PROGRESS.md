@@ -343,6 +343,13 @@ Staging 19/19; ROLLBACK 19, COMMIT 19, powtórzenie 0; 60/60 odczytów API etyki
 - Verneombud 543/600 zdjęć, 27/30 pełnych galerii; osiem kursów 1894/4800, 87/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
 - Następne konkretne zadanie: lekcja 28 „Kontrola urzędowa, nakaz i sprawdzalne działania” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
 
+### 15.12.2026 – Verneombud i AMU: lekcja 28, kontrola urzędowa, nakaz i sprawdzalne działania
+- Wdrożono `verne28-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez widocznych twarzy), 57 ćwiczeń i omówień NB/PL/EN: zakres, zabezpieczenie, zawiadomienie i decyzja, termin, dokumentacja i sprawdzenie skuteczności; fikcyjne dokumenty i pomiary wyraźnie odróżnione od urzędowych. Źródła: Arbeidstilsynet Tilsyn; arbeidsmiljøloven rozdz. 18. Pochodzenie prywatne; zdjęcia ilustracyjne, nie dowód rzeczywistego zdarzenia lub pomiaru.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 562/562 różnych skrótów WebP i 562/562 skrótów pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 562/600 zdjęć, 28/30 pełnych galerii; osiem kursów 1913/4800, 88/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 29 „Raport roczny AMU i program doskonalenia” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży. Wszystkie oferty pozostają aktywne.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.
