@@ -1,7 +1,7 @@
 -- Test a previously inspected private batch. Keep this file rollback-only.
 -- The release operator may commit the identical transaction after checking the test digest.
 begin;
--- Use 20 or 21. Each lesson pins its own reviewed private revision.
+-- Use 20, 21 or 22. Each lesson pins its own reviewed private revision.
 set local test.sja_lesson = '20';
 set local search_path = pg_catalog, ta_norway_private, pg_temp;
 do $test$
@@ -11,6 +11,7 @@ declare
  rev constant text := case l
   when 20 then 'sja20-photos-2-20-20261214-v1'
   when 21 then 'sja21-photos-2-20-20261215-v1'
+  when 22 then 'sja22-photos-2-20-20261215-v1'
  end;
  manifest jsonb; data jsonb; n int; delta int; added int := 0;
  lc text; b jsonb; ls jsonb; x jsonb; p record;
