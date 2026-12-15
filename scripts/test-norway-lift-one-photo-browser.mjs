@@ -25,7 +25,19 @@ const screenRoot=path.join(fixtureRoot,'screens');
 const server=createServer((req,res)=>{const f=path.resolve(root,'.'+new URL(req.url,origin).pathname);if(!f.startsWith(root+'/')||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);res.end();return;}res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'})[path.extname(f)]||'application/octet-stream');fs.createReadStream(f).pipe(res);});
 await new Promise(resolve=>server.listen(Number(new URL(origin).port),'127.0.0.1',resolve));
 const browser=await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{});let checked=0,attempts=0,written=0;const responses=JSON.parse(fs.readFileSync(path.join(fixtureRoot,'responses.json')));const photos=JSON.parse(fs.readFileSync(path.join(fixtureRoot,'photos.json')));assert.equal(photos.length,20);assert.deepEqual(photos.map(p=>p.n),Array.from({length:20},(_,i)=>i+1));fs.mkdirSync(screenRoot,{recursive:true});
+// Optional private snapshots exercise a real edit between saving and reopening.
+// Only enable this for manually verified, equivalent tasks.
+const priorFile=process.env.NORWAY_PHOTO_PREVIOUS;
+const prior=priorFile?JSON.parse(fs.readFileSync(priorFile)):null;
+if(prior)assert.equal(prior.length,photos.length);
 try{for(const width of widths)for(const lang of langs){
+ const revisions=photos.map(p=>p.labels[lang].check);
+ if(prior)for(const p of photos.filter(p=>!selected.length||selected.includes(p.n))){
+  const old=prior[p.n-1];
+  assert.equal(old.n,p.n);
+  assert.equal(old.webp,p.sha);
+  p.labels[lang].check=old.before[lang].check;
+ }
  const book=JSON.parse(fs.readFileSync(path.join(fixtureRoot,'book-'+lang+'.json')));
  const actor={id:'00000000-0000-4000-a000-000000004711',email:'preview@example.test',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
  const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});let writes=0;
@@ -56,6 +68,7 @@ try{for(const width of widths)for(const lang of langs){
  const next={pl:'Następne zdjęcie',nb:'Neste bilde',en:'Next photo'}[lang];
  const prev={pl:'Poprzednie zdjęcie',nb:'Forrige bilde',en:'Previous photo'}[lang];
  for(const phase of [0,1,2]){
+  if(prior&&phase===1)for(const p of photos)p.labels[lang].check=revisions[p.n-1];
   if(phase){await page.reload();reloads++;}
   let previous;
   for(const p of phase===1?[...items].reverse():items){
@@ -141,4 +154,4 @@ assert.equal(checked,(selected.length||photos.length)*count);
 assert.equal(written+attempts/2,tested.length*count);
 assert.equal(keyboardChecks,written);
 assert.equal(screenshots,langs.includes('pl')?tested.length*widths.length:0);
-console.log(JSON.stringify({chromium:browser.version(),keyboardChecks,imageCases:checked,choiceAttempts:attempts,restoredChoiceResults:attempts,writtenCases:written,restoredDrafts:written,restoredExamples:written,reloads,widths,langs,screenshots,source:'Reader with private fixtures and isolated transport. Gallery state checked across two full page reloads per language and viewport. Protected RPCs tested separately.'}));
+console.log(JSON.stringify({chromium:browser.version(),revisionTransition:!!prior,keyboardChecks,imageCases:checked,choiceAttempts:attempts,restoredChoiceResults:attempts,writtenCases:written,restoredDrafts:written,restoredExamples:written,reloads,widths,langs,screenshots,source:'Reader with private fixtures and isolated transport. Gallery state checked across two full page reloads per language and viewport. Protected RPCs tested separately.'}));
