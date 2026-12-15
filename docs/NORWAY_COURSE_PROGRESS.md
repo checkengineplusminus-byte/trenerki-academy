@@ -210,6 +210,13 @@ Staging 19/19; ROLLBACK 19, COMMIT 19, powtórzenie 0; 60/60 odczytów API etyki
 
 **Następne zadanie:** Verneombud i AMU — lekcja 8 „Cele HMS i jasna odpowiedzialność” (1/20). Zachować pierwszą fotografię i zadanie, opracować 19 fotografii i powiązanych ćwiczeń PL/NB/EN, zweryfikować źródła § 5 internkontrollforskriften, testować i wdrożyć atomowo; potem lekcja 9.
 
+### 15.12.2026 – Verneombud i AMU: lekcja 8, cele HMS i jasna odpowiedzialność
+- Wdrożono prywatną wersję `verne8-gallery-20261215-v1` w działającym czytniku: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen, obejrzane rzeczywiste WebP bez widocznych twarzy), 57 nowych ćwiczeń i omówień NB/PL/EN. Tematy: mierzalne cele, odpowiedzialność, zasoby, wskaźniki, kontrola skuteczności. Źródła: Arbeidstilsynet/Internkontrollforskriften §5, AML §3-1; metadane i pochodzenie w chronionej bazie.
+- Test atomowy z kontrolą wersji i niezmienności ofert: rollback 19, commit 19, ponowienie 0; dokładnie 60/60 lokalizacji z chronionego API, 201/201 różnych skrótów WebP i źródeł. Nie zmieniano programu, materiałów podstawowych, odpowiedzi, zakupów ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian oraz **24/24** formularzy na żywo (NB/PL/EN, zgodność cen i NOK, 12 miesięcy, brak wysyłki formularzy i płatności). Stan redakcyjny draft i programme.published=false zachowany.
+- Licznik: Verneombud 201/600 fotografii, 9/30 pełnych galerii (1–8,23); globalnie 1552/4800 i 69/240. To odbiór techniczny partii, nie zamknięcie kursu; pozostałe rzeczywiste dowody nauki, urządzeń i niezależnej kontroli eksperckiej nadal otwarte.
+- Następne konkretne zadanie: lekcja 9 Verneombud „Udział pracowników przed podjęciem decyzji” – zachować zdjęcie 1, uzupełnić 2–20 z ćwiczeniami NB/PL/EN, test i wdrożenie atomowe bez ingerencji w sprzedaż.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.
