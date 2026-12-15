@@ -38,7 +38,23 @@ Sprzedaż bez przerwy: przed i po zmianie 8/8 ofert released i niezmienione ceny
 
 Bieżący stan galerii: lift 486 (24/30 lekcji z 20 zdjęciami), SJA 600 (30/30), Verneombud 49 (1/30), rusztowania 30, fallsikring 30, podstawy HMS 31, HMS kierownicy 30, internkontroll 30. Łącznie 1 286 zdjęć z 4 800, 55 pełnych zestawów. Dalsze kryteria jakości pozostają otwarte, niezależnie od sprzedaży.
 
-Następny krok: podesty ruchome, lekcja 25 „Omówienie ćwiczenia ratunkowego”. Zachować istniejące zdjęcie nr 1; dodać zdjęcia 2–20, powiązane zadania i omówienia PL/NB/EN, wykonać próbę transakcyjną, kontrolę ścieżki i sprzedaży przed i po, idempotentny zapis. Najpierw sprawdzić aktualny main i bazę.
+## 15 grudnia 2026 · ochrona sprzedaży i postęp przy aktualizacji
+
+Klient korzysta z działającej wersji do zatwierdzenia całej zmiany. Prywatne archiwum `course_editorial_versions` przechowuje poprzednie programy i egzaminy. Wcześniejsze treści lekcji trafiają do `lesson_editorial_versions`. Reguły z `database/2026-12-15-norway-live-editions.sql` sprawdzają edytowany kurs przed zatwierdzeniem transakcji. Nie zmieniają dostępów, zamówień, cen ani ustawień sprzedaży. Nadal porównuj wersję sprzed modyfikacji, przeprowadzaj próbę z ROLLBACK i sprawdzaj osiem ofert przed i po każdej partii. Używaj `database/tests/20261215-norway-live-edits.sql` do kontroli archiwum i trzech odrzuceń. Sprawdzono 8 programów i komplet 720 wersji językowych lekcji.
+
+[Wdrożenie czytnika](https://github.com/checkengineplusminus-byte/trenerki-academy/actions/runs/49530295114) zakończone. Wybranie bieżącej lekcji z planu lub spisu prowadzi do zadania na ocenę. Powtórki są dostępne oddzielnie. Test `node --test scripts/test-norway-assignment-navigation.cjs` przeszedł 30 przypadków w symulacji przy szerokościach 390 i 1365 px w NB, PL i EN. Szkic przed wysłaniem pozostaje dostępny w tej samej karcie. Po wdrożeniu sprawdzono w przeglądarce 24 odnośniki zakupu i 24 widoki przed zalogowaniem, kwoty z katalogu oraz roczny dostęp. Bez obciążania kart i wysyłania wiadomości.
+
+W SJA wdrożono jedną aktualizację całej puli 24 pytań końcowych z objaśnieniami (72 wersje językowe, 216 wariantów odpowiedzi). Zachowano klucze. Symulacja aktualizacji w trakcie egzaminu potwierdziła we wszystkich trzech językach, że próba rozpoczęta na wersji 2 zachowuje treść, a ponowne podejście korzysta z wersji 4. Osobno sprawdzono na wersji 4 przejście 30 lekcji i 8 działów, odesłanie pracy do poprawki, próbę 12/16, poprawę 13/16 i zapis ukończenia teorii. Każda z 64 niedozwolonych operacji w każdym języku zachowała zapis kursanta. Prace, oceny i zakup były symulowane, wszystkie dane próbne wycofano.
+
+Źródła redakcyjne SJA sprawdzone 15.12.2026 obejmują [ocenę ryzyka](https://www.arbeidstilsynet.no/hms/risikovurdering/), [pomiary hałasu](https://www.arbeidstilsynet.no/risikofylt-arbeid/stoy/maling-av-stoy-og-malerapporter/), [analizę zdarzeń](https://www.arbeidstilsynet.no/hms/avvik-og-avvikshandtering/) i [arbeidsmiljøloven § 2-3](https://www.arbeidstilsynet.no/regelverk/lover/arbeidsmiljoloven--aml/).
+
+## 15 grudnia 2026 · podesty ruchome · egzamin końcowy
+
+Po SJA wdrożono aktualizację wszystkich 24 pytań w ośmiu działach kursu podestów. Każdy przypadek ma teraz trzy możliwości wyboru i omówienie w NB, PL i EN. Zachowano wcześniejsze próby. Baza nadal losuje po dwa pytania z każdego działu i kolejność odpowiedzi. W prywatnym archiwum pozostała poprzednia wersja. Podstawą przeglądu były materiały Arbeidstilsynet dotyczące [podestów ruchomych](https://www.arbeidstilsynet.no/risikofylt-arbeid/arbeid-i-hoyden/bruk-av-personlofter/) i [szkolenia](https://www.arbeidstilsynet.no/arbeidstid-og-organisering/opplaring/).
+
+We wszystkich językach przetestowano transakcyjnie nadanie dostępu po symulacji płatności, 30 lekcji, 8 sprawdzianów z błędną próbą i poprawą, egzamin z wynikiem 0/16, poprawę 16/16 i zapis ukończenia teorii. Osobny test aktualizacji w trakcie otwartej próby potwierdził zachowanie zestawu pytań aż do oddania odpowiedzi i nowy zestaw na poprawie. Po wdrożeniu powtórzono ścieżkę zakupu i nauki na kontach tymczasowych w wycofanych transakcjach. Oferty 8/8, ceny bez zmian. Testy nie obejmowały rzeczywistego obciążenia karty, zaliczenia praktyki ani niezależnego odbioru treści.
+
+Kontynuować kurs podestów ruchomych od lekcji 25 „Omówienie ćwiczenia ratunkowego”. Zachować istniejące zdjęcie nr 1 i dodać zdjęcia 2–20, powiązane zadania i omówienia PL/NB/EN, wykonać próbę transakcyjną, kontrolę ścieżki i sprzedaży przed i po, idempotentny zapis. Najpierw sprawdzić aktualny main i bazę.
 
 ## Archiwum wcześniejszych ustaleń i testów
 
