@@ -91,7 +91,7 @@
    if(current?.check&&current.distance<20){const q=current.check;return q.near?'ŚWIATŁA':(q.stage===0?'PRZÓD ': 'TYŁ ')+Math.ceil(q.distance)+' m';}
    return current?.near?'POMÓŻ':current?.distance<20?'SOS '+Math.ceil(current.distance)+' m':'';
   }
-  return {restore,scan,assist,inspect,helpLabel,actor:n=>current&&current.id===n.id?{...n,hazardLights:true}:n};
+  return {restore,scan,assist,inspect,helpLabel,checkTarget:()=>current?.check?{...current.check.points[Math.min(current.check.stage,1)],stage:current.check.stage}:null,actor:n=>current&&current.id===n.id?{...n,hazardLights:true}:n};
  }
  function create(o){
   const {E,getGame,save,pause,status,navigate}=o;
@@ -257,7 +257,7 @@
   }
   function nearby(){return !getGame().practicalExamActive&&performance.now()-(online.at||0)<6000?online.peers:[];}
   function heartbeat(t,embedded){if(t-lastPose<1000)return;lastPose=t;const g=getGame();if(g.practicalExamActive)return;if(foot())for(const id of ['category','vehicle']){const n=document.getElementById(id);if(n)n.disabled=true;}if(!embedded)return;const p=foot()?Player.pose(g):g;window.parent.postMessage({type:'trenerki-driving-online-pose',mode:'journey',pose:{world:String(E.WORLD_VERSION)+'-'+E.ROAD_GEOMETRY_REVISION,x:p.x,y:p.y,a:p.a,v:foot()?(p.v||0):g.v,vehicle:g.index,onFoot:foot()}},location.origin);}
-  return {changeSeat,helpLabel:assistance.helpLabel,parkedActor:n=>getGame().practicalExamActive?n:assistance.actor(n),open:()=>open,foot,pose:()=>foot()?Player.pose(getGame()):null,restore,tick,receive,nearby,heartbeat,show,refresh};
+  return {changeSeat,helpLabel:assistance.helpLabel,checkTarget:assistance.checkTarget,parkedActor:n=>getGame().practicalExamActive?n:assistance.actor(n),open:()=>open,foot,pose:()=>foot()?Player.pose(getGame()):null,restore,tick,receive,nearby,heartbeat,show,refresh};
  }
  root.TrenerkiDrivingLife={create,createAssistance};
 })(typeof globalThis!=='undefined'?globalThis:this);

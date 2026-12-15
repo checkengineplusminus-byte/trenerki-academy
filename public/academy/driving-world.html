@@ -345,7 +345,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 @media(max-width:759px){#practical-exam-toggle{padding-inline:5px;font-size:10px}.bar:has(#practical-exam-toggle:not([hidden])){overflow-x:auto;touch-action:pan-x}}
 
 #seat-tools{position:absolute;z-index:5;left:6px;top:calc(35% - 51px);display:flex;gap:5px;align-items:center}
-#seat-tools[hidden],#walk-bearing[hidden],#walk-note[hidden]{display:none}
+#seat-tools[hidden],#walk-bearing[hidden],#walk-note[hidden],#inspection-bearing[hidden]{display:none}
 #seat-tools button,#walk-bearing,#walk-note{border:1px solid #b7d7df88;background:#102634ed;color:white;border-radius:10px;box-shadow:0 2px 5px #00152045}
 #seat-tools button{min-height:42px;padding:0 11px;font:bold 12px system-ui;touch-action:manipulation}
 #seat-tools #seat-toggle{background:#136859;border-color:#8ad8b9}
@@ -353,6 +353,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 #seat-tools button:active{transform:translateY(1px)}
 #walk-bearing{position:absolute;z-index:4;left:6px;top:6px;display:flex;align-items:center;gap:7px;padding:6px 9px;font:bold 12px system-ui;pointer-events:none}
 #walk-bearing b{font-size:22px;color:#ffdb89;line-height:1}
+#inspection-bearing{position:absolute;z-index:4;left:6px;top:45px;display:flex;align-items:center;gap:7px;padding:6px 9px;font:bold 12px system-ui;color:#fff5cb;background:#102634ed;border:1px solid #e4bc60;border-radius:10px;pointer-events:none}
+#inspection-bearing b{font-size:22px;color:#ffdb89;line-height:1}
 #walk-note{position:absolute;z-index:6;left:50%;top:15%;transform:translateX(-50%);width:max-content;max-width:85%;text-align:center;font:bold 13px system-ui;padding:8px 12px;pointer-events:none}
 .stage:has(#map[data-walk-controls="true"]) :is(.dash,#alert,#last-fault,#sign-ahead,#sign-passed,#quiz-feedback,#gps-hud,#station,#coach){display:none!important}
 @media(max-width:759px),(pointer:coarse){#seat-tools{top:calc(42% - 50px)}}
@@ -360,7 +362,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 </style></head><body><div id="game">
 <div class="bar"><button id="zoom" aria-label="Zmień przybliżenie jazdy, poziom 2 z 5" title="Zoom jazdy: rozsuń lub zsuń dwa palce na drodze" data-level="2/5">Zoom 2/5</button><button id="drive-zoom-minus" type="button" aria-label="Oddal widok jazdy" title="Oddal (−)">−</button><button id="drive-zoom-plus" type="button" aria-label="Przybliż widok jazdy" title="Przybliż (+)">+</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="practical-exam-toggle" aria-label="Wirtualne prawo jazdy i egzamin gry">PRAWO JAZDY</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="repair" hidden>Serwis kół</button><button id="tank" disabled title="CPN: tankuj za 10 pkt lub bezpłatnie po 3 poprawnych odpowiedziach">⛽ Tankuj</button><select id="category" aria-label="Kategoria prawa jazdy" title="Zmień kategorię prawa jazdy"></select><button id="garage-toggle" title="Otwórz swój garaż">Garaż</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div>
 <div class="stage"><div id="seat-tools" hidden><button id="seat-toggle" aria-keyshortcuts="E" title="Wysiądź lub wsiądź (E)">WYSIĄDŹ</button><button id="world-actions">PRACA</button></div>
-<div id="walk-bearing" hidden><b aria-hidden="true">↑</b><span></span></div><div id="walk-note" role="status" hidden></div>
+<div id="walk-bearing" hidden><b aria-hidden="true">↑</b><span></span></div><div id="inspection-bearing" hidden><b aria-hidden="true">↑</b><span></span></div><div id="walk-note" role="status" hidden></div>
 <section id="practical-exam-panel" role="dialog" aria-modal="true" aria-labelledby="practical-exam-title" hidden><h2 id="practical-exam-title">Egzamin praktyczny TRENERKI</h2><p id="practical-exam-summary"></p><p id="practical-exam-instruction" role="status" aria-live="polite"></p><div id="practical-exam-visual" hidden></div><div id="practical-exam-checks"></div><label id="practical-exam-category-label">Kategoria <select id="practical-exam-category"></select></label><p id="practical-exam-feedback" role="status"></p><button id="practical-exam-start">Rozpocznij sprawdzian</button><button id="practical-exam-ready" hidden>Gotowy do jazdy</button><button id="practical-exam-close">Wróć do jazdy</button><small>Sprawdzian umiejętności w grze. Wirtualne prawo jazdy działa wyłącznie w Drive Academy; nie zastępuje egzaminu państwowego ani dokumentu kierowcy.</small></section><aside id="practical-exam-hud" aria-label="Egzamin praktyczny" hidden><strong id="practical-exam-command"></strong><span id="practical-exam-clock"></span></aside><div id="impact-summary" role="status" hidden></div><div class="map-surface"><canvas id="map" tabindex="0" aria-label="Perspektywiczna jazda 3D; przybliżaj i oddalaj dwoma palcami"></canvas><div id="map-state" role="status">Ładowanie mapy…</div></div>
 
 <div id="gps-hud" class="gps-hud" aria-label="Nawigacja GPS" hidden><span id="gps-arrow" class="gps-arrow" aria-hidden="true"></span><div class="gps-text"><strong id="gps-instruction"></strong><small id="gps-distance"></small><span id="mission-step-hint" hidden></span><button id="mission-interact" hidden></button></div></div>
@@ -4013,6 +4015,17 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // CI explicitly substitutes this gate in its intercepted local test fixture.
  const worldGpuEnabled=false;
  let worldSolidPainter=null,worldSolidPainterAttempted=false;
+ function nearestShadowLamps(lamps,x,y){
+  let first=null,second=null,d1=28,d2=28;
+  for(const lamp of lamps){
+   const dx=lamp.hx-x,dy=lamp.hy-y;
+   if(Math.abs(dx)>=28||Math.abs(dy)>=28)continue;
+   const d=Math.hypot(dx,dy);
+   if(d<d1){second=first;d2=d1;first=lamp;d1=d;}
+   else if(d<d2){second=lamp;d2=d;}
+  }
+  return second?[first,second]:first?[first]:[];
+ }
  function draw(elapsed=1/60){
   const vehiclePose=E.impactPose(mixPose(beforeStep,{x:g.x,y:g.y,a:g.a}),g.damage,g.worldT),pose=life?.pose()||vehiclePose,visualT=beforeStep?beforeStep.worldT+(g.worldT-beforeStep.worldT)*renderBlend:g.worldT;
   const responders=E.accidentVehicles(g);
@@ -5588,8 +5601,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     }
    }
    if(night<.02)continue;
-   const lamps=furniture.lamps.filter(l=>Math.hypot(l.hx-caster.x,l.hy-caster.y)<28)
-    .sort((a,b)=>Math.hypot(a.hx-caster.x,a.hy-caster.y)-Math.hypot(b.hx-caster.x,b.hy-caster.y)).slice(0,2);
+   const lamps=nearestShadowLamps(furniture.lamps,caster.x,caster.y);
    for(const lamp of lamps){
     const shadow=E.lampShadow(caster,{...lamp,power:night});if(!shadow)continue;
     const center=shadow.points.reduce((a,p)=>[a[0]+p[0]/shadow.points.length,a[1]+p[1]/shadow.points.length],[0,0]);
@@ -5896,6 +5908,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   $("seat-tools").hidden=blocked;
   $("walk-note").hidden=blocked||nowMs()>=walkNoticeUntil;
   $("walk-bearing").hidden=blocked||!outside;
+  const target=!blocked&&outside?life.checkTarget():null,guide=$("inspection-bearing");
+  guide.hidden=!target;
   if(blocked)return;
   const seat=$("seat-toggle"),bike=["motorcycle","moped"].includes(E.vehicle(g.index).type);
   writeLabel(seat,outside?"WSIĄDŹ":bike?"ZEJDŹ":"WYSIĄDŹ");
@@ -5905,6 +5919,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const p=g.playerAvatar,dx=g.x-p.x,dy=g.y-p.y,bearing=$("walk-bearing");
    bearing.firstElementChild.style.transform="rotate("+(Math.atan2(dy,dx)-p.a)+"rad)";
    writeLabel(bearing.lastElementChild,(bike?"MOTOR ":"AUTO ")+Math.round(Math.hypot(dx,dy))+" m");
+   if(target){
+    const dx=target.x-p.x,dy=target.y-p.y,meters=Math.hypot(dx,dy),angle=Math.atan2(dy,dx)-p.a;
+    const rotation="rotate("+angle.toFixed(2)+"rad)";
+    if(guide.firstElementChild.style.transform!==rotation)guide.firstElementChild.style.transform=rotation;
+    writeLabel(guide.lastElementChild,(target.stage===0?"PRZÓD":target.stage===1?"TYŁ":"DECYZJA")+" · "+Math.ceil(meters)+" m");
+   }
    if(p.notice&&(nowMs()>=walkNoticeUntil||p.notice!==$("walk-note").textContent))walkNotice(p.notice);
   }
  }
