@@ -94,7 +94,10 @@ const journey=g=>JSON.stringify(Object.fromEntries(Object.entries(g).filter(([k]
 
 // Use the actual authored map and its shared building/vehicle collision
 // index, not hand-written fixtures, for category, trailer and terrain checks.
-const engineOptions={population:false},testSource=read('driving-world-engine.js').replace('return {panelHouseSpec,','return {localActors,turnSpeed,syncServices,avatarOccupies,panelHouseSpec,');
+const engineOptions={population:false},engineSource=read('driving-world-engine.js');
+const engineExport='return {GAME_LICENCE_POINTS,';
+assert.ok(engineSource.split(engineExport).length===2,'engine export anchor must match exactly once');
+const testSource=engineSource.replace(engineExport,'return {localActors,turnSpeed,syncServices,avatarOccupies,GAME_LICENCE_POINTS,');
 const E=new Function('options',testSource+';return worldEngine(options);')(engineOptions);
 const actual=create(E);let exits=0,steps=0;
 for(const cat of new Set(E.R.vehicles.map(v=>v.cat))){
