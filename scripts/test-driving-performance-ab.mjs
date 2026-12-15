@@ -46,6 +46,7 @@ const percentile=(xs,p)=>{const s=[...xs].sort((a,b)=>a-b);return s[Math.max(0,M
 const median=xs=>{const s=[...xs].sort((a,b)=>a-b);return (s[Math.floor((s.length-1)/2)]+s[Math.floor(s.length/2)])/2;};
 const round=n=>+n.toFixed(2);
 const browser=await chromium.launch({headless:true});
+let benchmarkFailure=null;
 try{
  console.log('DRIVE AB ENV '+JSON.stringify({baseline,candidate,chromium:browser.version(),forcedSwiftShader:false,clock:'2026-12-08T11:00:00Z',sampleSimSeconds:6,quality:'native adaptive',repeats:2}));
  async function sample(variant,width,height,repeat){
@@ -101,11 +102,16 @@ try{
   console.log('DRIVE AB RESULT '+JSON.stringify({width,height,baselineFps:round(oldFps),candidateFps:round(newFps),fpsRatio:round(newFps/oldFps),baselineP95FrameMs:median(old.map(r=>r.p95FrameMs)),candidateP95FrameMs:median(next.map(r=>r.p95FrameMs)),regression,threshold:'both paired runs >15% FPS loss and >15% p95 frame slowdown',note:'headless runner, not physical-device certification'}));
  }
  assert.equal(regressions,0,'repeatable gameplay performance regression versus '+baseline);
-}finally{await browser.close();}
+}catch(error){benchmarkFailure=error;console.error('DRIVE AB FAILURE',error);}
+finally{await browser.close();}
 
 // Keep the historical gate and original motion suite. Also run a matched
 // A/B against the actual immediately preceding public graphics release.
 if(process.env.DRIVE_AB_PREVIOUS!=='1'){
- await import('./test-driving-motion.mjs');
- execFileSync(process.execPath,[new URL(import.meta.url).pathname],{stdio:'inherit',env:{...process.env,DRIVE_AB_PREVIOUS:'1'}});
-}
+ // Collect both baselines even when the historical comparison fails.
+ // Every original assertion still blocks CI; never substitute one baseline for another.
+ const failures=benchmarkFailure?[benchmarkFailure]:[];
+ try{await import('./test-driving-motion.mjs');}catch(error){failures.push(error);}
+ try{execFileSync(process.execPath,[new URL(import.meta.url).pathname],{stdio:'inherit',env:{...process.env,DRIVE_AB_PREVIOUS:'1'}});}catch(error){failures.push(error);}
+ if(failures.length)throw new AggregateError(failures,'Drive performance or motion gate failed');
+}else if(benchmarkFailure){throw benchmarkFailure;}
