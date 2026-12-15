@@ -245,6 +245,13 @@ Staging 19/19; ROLLBACK 19, COMMIT 19, powtórzenie 0; 60/60 odczytów API etyki
 - Verneombud 277/600 zdjęć, 13/30 pełnych galerii (1–12,23); osiem kursów 1628/4800, 73/240 pełnych galerii. To odbiór techniczny partii, nie zastępuje dowodów rzeczywistej nauki, urządzeń, pełnych rund i niezależnego eksperta.
 - Następne konkretne zadanie: lekcja 13 „Hałas: narażenie, pomiary i udział pracowników” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży.
 
+### 15.12.2026 – Verneombud i AMU: lekcja 13, hałas i narażenie
+- Wdrożono `verne13-gallery-20261215-v1`: 20 zdjęć (zachowane 1, 19 nowych ChatGPT image_gen sprawdzonych na faktycznych WebP, bez twarzy), 57 ćwiczeń i omówień NB/PL/EN dotyczących źródeł hałasu, reprezentatywności pomiaru, kontroli u źródła, ochrony słuchu i udziału pracowników. Źródła: Arbeidstilsynet Støy, Måling av støy og målerapporter, Hørselskontroll oraz forskrift om utførelse av arbeid rozdz. 14. Pochodzenie prywatne; zdjęcia nie są dowodem pomiarów.
+- Test atomowy rollback 19, commit 19, ponowienie 0; chronione API 60/60 lokalizacji, 296/296 różnych skrótów WebP i pochodzenia. Nie zmieniano programu, odpowiedzi, zamówień ani zaliczeń.
+- Sprzedaż: **8/8** ofert RPC bez zmian, **24/24** formularzy NB/PL/EN na żywo z ceną NOK i okresem 12 miesięcy; bez płatności lub wysyłki formularzy.
+- Verneombud 296/600 zdjęć, 14/30 pełnych galerii (1–13,23); osiem kursów 1647/4800, 74/240 pełnych galerii. Odbiór techniczny partii; rzeczywiste dowody nauki, urządzeń, pełnych rund i niezależnego eksperta nadal otwarte.
+- Następne konkretne zadanie: lekcja 14 „Drgania narzędzi i pojazdów” – zachować zdjęcie 1, dodać 2–20 i zadania w trzech językach po testach atomowo, kontrola sprzedaży.
+
 ## Archiwum wcześniejszych ustaleń i testów
 
 Poniższe wpisy są historyczne. Wzmianki o zamknięciu sprzedaży, poprzednim priorytecie SJA i ograniczeniach związanych ze sprzedażą zostały zastąpione decyzją z 15.12.2026 opisaną na początku dokumentu.
