@@ -10,6 +10,8 @@ with reviews as (
  and v.material_md5=md5(v.material::text)
  and v.material->>'version'=encode(sha256(convert_to(d.material::text,'UTF8')),'hex')
  and v.material->>'k'=d.locale and v.material->'human'='false'::jsonb
+ and d.locale in ('pl','nb','en')
+ and v.material->'labelCheck'=d.material#>'{assessment,question}'
  and jsonb_array_length(v.material->'rounds')=5
  and jsonb_array_length(v.material->'photos')=20
 ), gallery as (
@@ -26,6 +28,11 @@ with reviews as (
  where (item->>'r')::int is distinct from pos or item->>'result' is distinct from 'model-recheck'
  or item->>'task' is distinct from case when pos=5 then lesson->>'homework'
  else p.labels->r.locale->'check'->>'q' end
+ or (pos=5 and item->>'id' is distinct from '0')
+ or item#>>'{teacher,reference}' is distinct from case when pos=5 then lesson->>'homework'
+ else coalesce(p.labels->r.locale->'check'->>'answer',p.labels->r.locale->'check'->>'yes') end
+ or (pos<5 and item#>>'{teacher,why}' is distinct from p.labels->r.locale->'check'->>'why')
+ or nullif(trim(item#>>'{teacher,result}'),'') is null
  or nullif(trim(item->>'task'),'') is null
  or nullif(trim(item->>'learner'),'') is null
  or nullif(trim(item#>>'{teacher,assessment}'),'') is null
