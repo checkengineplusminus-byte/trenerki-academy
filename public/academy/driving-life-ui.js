@@ -5,7 +5,7 @@
   const {E,getGame,save,pause,status,navigate}=o;
   const Player=root.TrenerkiDrivingPlayer?.create(E);
   const Careers=root.drivingCareers;
-  let registry=null,registryPending=false,open=false,online={state:'offline',peers:[]},lastPose=-Infinity,lastJobTarget='',repairQuote=null,lastWalkNotice='';
+  let registry=null,registryPending=false,registryRetryAt=0,open=false,online={state:'offline',peers:[]},lastPose=-Infinity,lastJobTarget='',repairQuote=null,lastWalkNotice='';
   const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
   const style=el('style');style.textContent='#drive-life[hidden]{display:none}#drive-life{position:fixed;inset:0;z-index:35;background:#101d2aee;display:flex;align-items:center;justify-content:center;padding:12px}#drive-life>div{width:min(100%,620px);max-height:100%;overflow:auto;background:#182f40;color:#f3ead9;border:1px solid #bda272;border-radius:10px;padding:16px}#drive-life button{min-height:42px;margin:4px;padding:7px 12px}#drive-life h2{margin:0 0 8px}#drive-life p{line-height:1.45}#drive-life-jobs{display:grid;gap:6px}#drive-life-jobs button{display:block;width:100%;text-align:left;margin:0}#drive-life-online{font-size:12px;color:#bddee5}#drive-life-result{color:#ffe0a1}#drive-life-balance{font-weight:bold}';document.head.append(style);
   const panel=el('section');panel.id='drive-life';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','drive-life-title');
@@ -27,24 +27,29 @@
   function tell(value){result.textContent=typeof value==='string'?value:value?.reason||value?.message||(value?.ok?'Gotowe.':'Nie można wykonać tej czynności.');}
   function closePanel(){open=false;panel.hidden=true;o.focus?.();}
   function loadRegistry(){
-   if(registry||registryPending)return;registryPending=true;world.textContent='Wczytuję rejestr mieszkańców…';
+   if(registry||registryPending||performance.now()<registryRetryAt)return;registryPending=true;world.textContent='Wczytuję rejestr mieszkańców…';
    // Construct the large deterministic population off the rendering thread.
    // Resolve the module from this exact HTML release, including its content hash.
    setTimeout(()=>{
-    let worker=null,url=null;
+    let worker=null,url=null,timer=null,settled=false;
+    const finish=counts=>{
+     if(settled)return;settled=true;registryPending=false;
+     if(timer!==null)clearTimeout(timer);worker?.terminate();if(url)URL.revokeObjectURL(url);
+     if(counts&&Number.isSafeInteger(counts.units)&&counts.units>=0&&Number.isSafeInteger(counts.residents)&&counts.residents>=0){registry=counts;renderRegistry();}else{registryRetryAt=performance.now()+30000;world.textContent='Rejestr mieszkańców jest chwilowo niedostępny. Otwórz panel ponownie później.';}
+    };
     try{
      const source=[...document.scripts].find(s=>/\/driving-residents(?:\.[a-f0-9]{12})?\.js(?:\?|$)/.test(s.src))?.src;
      if(!source||typeof Worker!=='function')throw Error('worker unavailable');
      url=URL.createObjectURL(new Blob(['importScripts('+JSON.stringify(source)+');onmessage=e=>{try{const r=TrenerkiDrivingResidents.create(e.data);postMessage({counts:r.metadata.counts});}catch{postMessage({error:true});}}'],{type:'text/javascript'}));
      worker=new Worker(url);
-     const cleanup=()=>{worker.terminate();URL.revokeObjectURL(url);};
-     worker.onmessage=e=>{cleanup();if(e.data?.counts){registry=e.data.counts;if(open)refresh();}else world.textContent='Rejestr mieszkańców jest chwilowo niedostępny.';};
-     worker.onerror=()=>{cleanup();world.textContent='Rejestr mieszkańców jest chwilowo niedostępny.';};
+     worker.onmessage=e=>finish(e.data?.counts||null);
+     worker.onerror=()=>finish(null);
+     timer=setTimeout(()=>finish(null),30000);
      worker.postMessage(E.worldRegistry());
-    }catch{worker?.terminate();if(url)URL.revokeObjectURL(url);world.textContent='Rejestr mieszkańców jest chwilowo niedostępny.';}
+    }catch{finish(null);}
    },0);
   }
-  function show(){if(getGame().practicalExamActive)return;pause();o.hideSettings?.();open=true;panel.hidden=false;result.textContent='';refresh();close.focus();}
+  function show(){if(getGame().practicalExamActive)return;pause();o.hideSettings?.();open=true;panel.hidden=false;result.textContent='';repairQuote=null;repair.textContent='Warsztat · sprawdź naprawę';refresh();close.focus();}
   function refresh(){
    const g=getGame(),cat=E.vehicle(g.index).cat;
    walk.textContent=foot()?'Wsiądź do swojego pojazdu':'Wysiądź z pojazdu';walk.disabled=!Player;
@@ -67,8 +72,12 @@
      }
     }
    }
+   renderPeers();renderRegistry();loadRegistry();
+  }
+  function renderPeers(){
    peers.textContent=online.state==='online'?'Wspólna mapa · '+online.peers.length+' innych graczy w pobliżu.':online.state==='another-session'?'Wspólna mapa jest aktywna w innej Twojej karcie.':online.state==='unavailable'?'Połączenie wspólnej mapy jest chwilowo niedostępne. Jazda i zapis pozostają dostępne.':'Zaloguj się przez konto Drive, aby zobaczyć innych graczy.';
-   loadRegistry();
+  }
+  function renderRegistry(){
    if(registry){const counts=registry.metadata?.counts||registry;world.textContent='Stały rejestr świata: '+counts.units+' lokali, '+counts.residents+' mieszkańców. Każdy lokal ma przypisane gospodarstwo domowe.';}
   }
   button.onclick=show;close.onclick=closePanel;
@@ -81,12 +90,12 @@
   function restore(data){const g=getGame();Player?.restore(g,data?.playerAvatar);Careers?.restore(E,g,data?.career);lastJobTarget='';}
   function tick(dt,keys={}){
    const g=getGame();if(g.practicalExamActive)return;if(foot()){Player.step(g,keys,dt);const note=Player.notice?.(g)||'';if(note&&note!==lastWalkNotice)status(note);lastWalkNotice=note;}
-   if(Careers){const r=Careers.tick(E,g,dt);if(r?.changed){save();if(open)refresh();}const t=Careers.target(E,g),id=t?JSON.stringify([t.road,t.u,t.label]):'';if(id&&id!==lastJobTarget){lastJobTarget=id;if(!g.mission||g.mission.phase!=='drive')navigate(t);}}
+   if(Careers){const r=Careers.tick(E,g,dt);if(r?.changed){save();if(open)refresh();}const t=Careers.target(E,g),id=t?JSON.stringify([t.road,t.u,t.label]):'';if(id!==lastJobTarget){lastJobTarget=id;if(id&&(!g.mission||g.mission.phase!=='drive'))navigate(t);}}
   }
   function receive(data){
    const peers=Array.isArray(data?.peers)?data.peers:[];
    online={state:String(data?.state||'offline'),peers:peers.filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&[p.x,p.y,p.a,p.v].every(Number.isFinite)&&p.x>=0&&p.x<=E.SIZE&&p.y>=0&&p.y<=E.SIZE&&Number.isInteger(p.vehicle)&&E.R.vehicles[p.vehicle]).slice(0,32),at:performance.now()};
-   if(open)refresh();
+   if(open)renderPeers();
   }
   function nearby(){return !getGame().practicalExamActive&&performance.now()-(online.at||0)<6000?online.peers:[];}
   function heartbeat(t,embedded){if(t-lastPose<1000)return;lastPose=t;const g=getGame();if(g.practicalExamActive)return;if(foot())for(const id of ['category','vehicle']){const n=document.getElementById(id);if(n)n.disabled=true;}if(!embedded)return;const p=foot()?Player.pose(g):g;window.parent.postMessage({type:'trenerki-driving-online-pose',mode:'journey',pose:{world:String(E.WORLD_VERSION)+'-'+E.ROAD_GEOMETRY_REVISION,x:p.x,y:p.y,a:p.a,v:foot()?(p.v||0):g.v,vehicle:g.index,onFoot:foot()}},location.origin);}
