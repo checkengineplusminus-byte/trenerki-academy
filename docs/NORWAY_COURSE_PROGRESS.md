@@ -28,7 +28,17 @@ Test techniczny SQL `database/tests/20261212-norway-lift-study-path.sql` (d97852
 
 Przed i po zmianach 8/8 aktywnych ofert zgodnych z katalogiem i 24/24 przyciski oraz formularze w PL, NB, EN. Sprawdzono kwoty NOK i dostęp 12 miesięcy, bez płatności. Bez edycji stawek, trybu sprzedaży, zamówień ani danych uczestników. Pozostawiono draft i programme.published=false.
 
-Następny krok: podesty ruchome, lekcja 24 „Usterka w trakcie zadania”. Zachować zdjęcie nr 1 i dodać zdjęcia 2–20 z ćwiczeniami i omówieniami PL/NB/EN. Sprawdzić aktualny stan przed zapisem.
+## 15 grudnia 2026 · Podesty ruchome · galeria lekcji 24
+
+Wdrożono prywatnie lekcję 24 „Usterka w trakcie zadania”: zachowano nr 1, dodano 19 odrębnych zdjęć (WebP 1440×810, bez zmiany proporcji), 57 wersji językowych zadań wraz z omówieniami, PL/NB/EN. 13 nowych zadań pisemnych i 6 wyboru; łącznie z pierwszym zdjęciem 20 zadań. Obejrzano rzeczywiste fotografie, bez widocznych twarzy. Metryki ChatGPT image_gen, prompty, sumy SHA-256, cele i odnośniki do oficjalnych źródeł Arbeidstilsynet zachowano prywatnie pod wersjami `lift24-gallery-20261215-v1-2`–`-20`. Stan początkowy zabezpieczono w `before-lift24-gallery-20261215-v1`. Odrębne zadania ćwiczą obserwację, identyfikację, zgłoszenie, odstawienie, granice kompetencji, łączność, plan ratunkowy oraz kontrolowany powrót do użycia. Nie uczą samowolnej naprawy.
+
+Próba transakcyjna z wycofaniem 19, atomowy zapis 19, ponowienie 0; kontrola nowszych wersji trzech materiałów, zdjęcia nr 1 i ofert. 60/60 odczytów etykiet i rzeczywistych bajtów fotografii przez chroniony interfejs czytnika, brak animacji i ujawnienia metryk. 486 różnych plików i 486 różnych źródeł w lift, pełne zestawy 1–24. SQL `database/tests/20261212-norway-lift-study-path.sql` (77afbfd0): 30 lekcji, 8 działów, 8 błędnych prób działów, finał 0/16 i poprawa 16/16 na każdy język, potwierdzenie odczytu wyniku pilotażowego. Dane testowe wycofane. Nie wykonano nowych testów urządzeń fizycznych ani odbioru rzeczywistej praktyki, pomiaru nauki, pełnych rund lub niezależnego specjalisty.
+
+Sprzedaż bez przerwy: przed i po zmianie 8/8 ofert released i niezmienione ceny NOK. 24/24 odnośniki i formularze na żywo w NB/PL/EN z dostępem 12 miesięcy; bez rzeczywistej płatności. Dane zakupów, postępów, odpowiedzi i oceny bez zmian; utrzymano draft i programme.published=false. Nie zmieniano kodu WWW ani nie uruchamiano płatnej usługi.
+
+Bieżący stan galerii: lift 486 (24/30 lekcji z 20 zdjęciami), SJA 600 (30/30), Verneombud 49 (1/30), rusztowania 30, fallsikring 30, podstawy HMS 31, HMS kierownicy 30, internkontroll 30. Łącznie 1 286 zdjęć z 4 800, 55 pełnych zestawów. Dalsze kryteria jakości pozostają otwarte, niezależnie od sprzedaży.
+
+Następny krok: podesty ruchome, lekcja 25 „Omówienie ćwiczenia ratunkowego”. Zachować istniejące zdjęcie nr 1; dodać zdjęcia 2–20, powiązane zadania i omówienia PL/NB/EN, wykonać próbę transakcyjną, kontrolę ścieżki i sprzedaży przed i po, idempotentny zapis. Najpierw sprawdzić aktualny main i bazę.
 
 ## Archiwum wcześniejszych ustaleń i testów
 
