@@ -9,10 +9,10 @@
    ['Przebita opona','Kierowca nie ma koła zapasowego. Na którym parkingu ma go szukać pomoc drogowa?','Przekaż lokalizację pomocy drogowej','Pomoc drogowa zna już miejsce postoju. Kierowca dziękuje.'],
    ['Awaria chłodzenia','Kierowca czeka na transport auta. Dyspozytor prosi o dokładne miejsce odbioru.','Potwierdź odbiór auta z parkingu','Dyspozytor potwierdził wysłanie lawety.']
   ];
-  let current=null,delay=0;
+  let current=null,delay=0,inspection=null;
   const dayOf=g=>Math.floor((g.worldT||0)/86400);
   function restore(g,data){
-   current=null;delay=0;
+   current=null;delay=0;inspection=null;
    const day=data?.assistedDay;
    if(Number.isSafeInteger(day)&&day>=0&&day<=dayOf(g))g.assistedDay=day;
    else delete g.assistedDay;
@@ -21,8 +21,21 @@
    return g.done||g.tow||g.practiceExam||g.practicalExam||g.practicalExamActive||g.fuelQuiz||g.roadQuiz||
     g.mission?.phase==='quiz'||E.accidentActive?.(g)||E.policeHold?.(g)||g.assistedDay===dayOf(g);
   }
+  // Night event: two actual locations beside a parked car, no new traffic or save schema.
+  function inspectionPoints(g,car){
+   if(!E.daylight?.(new Date(g.worldT*1000)).night||!E.pedestrianSceneBodies||!E.pedestrianClearance||!E.actorLength||!E.actorWidth||!Number.isFinite(car.a))return null;
+   const length=E.actorLength(car),width=E.actorWidth(car),bodies=E.pedestrianSceneBodies(g,car.x,car.y,12);
+   if(!Number.isFinite(length)||!Number.isFinite(width))return null;
+   const ca=Math.cos(car.a),sa=Math.sin(car.a);
+   for(const side of [-1,1]){
+    const lateral=side*(width/2+.85),points=[1,-1].map(sign=>({x:car.x+ca*sign*length*.42-sa*lateral,y:car.y+sa*sign*length*.42+ca*lateral}));
+    const free=p=>E.propertySegmentClear?.(p,p,null,.34,false)!==false&&bodies.every(b=>E.pedestrianClearance(p,b)>=.38);
+    if(points.every(free)&&[.25,.5,.75].every(t=>free({x:points[0].x+(points[1].x-points[0].x)*t,y:points[0].y+(points[1].y-points[0].y)*t}))&&E.propertySegmentClear?.(points[0],points[1],null,.34,false)!==false)return points;
+   }
+   return null;
+  }
   function scan(g,dt=0,force=false){
-   if(blocked(g)||!E.parkedNear||!Number.isFinite(g.worldT)||Math.abs(g.v)>6){current=null;delay=0;return null;}
+   if(blocked(g)||!E.parkedNear||!Number.isFinite(g.worldT)||Math.abs(g.v)>6){current=null;delay=0;inspection=null;return null;}
    delay-=dt;
    if(delay>0&&!force)return current;
    delay=.5;
@@ -35,19 +48,45 @@
     let seed=day;
     for(const c of String(car.id))seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0;
     if(seed%4!==0)continue;
+    if(inspection&&(inspection.day!==day||inspection.id!==car.id))continue;
     if(found&&d>=found.distance)continue;
     const near=!!g.playerAvatar?.outside&&d<=4.5&&E.propertySegmentClear?.(pos,car,null,.1,false)!==false;
     found={id:car.id,day,distance:d,near,place:E.urbanSites?.[car.site]?.label||'Parking',call:calls[(seed>>>2)%calls.length]};
+    if(seed%8===0||inspection){
+     const points=inspection?.points||(current?.id===car.id&&current.day===day&&current.check?.points)||inspectionPoints(g,car);
+     if(points){
+      const stage=inspection?.stage||0,target=points[Math.min(stage,1)],distance=Math.hypot(pos.x-target.x,pos.y-target.y);
+      found.check={stage,points,distance,near:!!g.playerAvatar?.outside&&distance<=1.15&&E.propertySegmentClear?.(pos,target,null,.34,false)!==false};
+     }
+    }
    }
+   if(!found)inspection=null;
    current=found;return found;
   }
   function assist(g,shown){
    const now=scan(g,0,true);
-   if(!now?.near||now.id!==shown?.id||now.day!==shown.day)return null;
+   if(!now?.near||now.check||now.id!==shown?.id||now.day!==shown.day)return null;
    g.assistedDay=now.day;current=null;
    return now.call[3];
   }
-  return {restore,scan,assist,helpLabel:()=>current?.near?'POMÓŻ':current?.distance<20?'SOS '+Math.ceil(current.distance)+' m':'',actor:n=>current&&current.id===n.id?{...n,hazardLights:true}:n};
+  function inspect(g,shown,action){
+   const now=scan(g,0,true),check=now?.check;
+   if(!check?.near||now.id!==shown?.id||now.day!==shown.day||check.stage!==shown.check?.stage)return null;
+   if(check.stage<2){
+    if(action!=='check')return null;
+    inspection={id:now.id,day:now.day,points:check.points,stage:check.stage+1};current=null;
+    return check.stage===0?'Przód sprawny. Obejdź auto i sprawdź tył.':'Tylne światło pozycyjne nie działa. Wybierz bezpieczne rozwiązanie.';
+   }
+   if(action==='drive')return 'Nie: po zmroku niesprawne światło ogranicza widoczność pojazdu. Zostaw auto na parkingu i zorganizuj naprawę.';
+   if(action!=='repair')return null;
+   g.assistedDay=now.day;current=null;inspection=null;
+   return 'Zgłoszono usterkę. Kierowca pozostaje na parkingu do naprawy. Zadanie zakończone.';
+  }
+  function helpLabel(){
+   if(current?.check&&current.distance<20){const q=current.check;return q.near?'ŚWIATŁA':(q.stage===0?'PRZÓD ': 'TYŁ ')+Math.ceil(q.distance)+' m';}
+   return current?.near?'POMÓŻ':current?.distance<20?'SOS '+Math.ceil(current.distance)+' m':'';
+  }
+  return {restore,scan,assist,inspect,helpLabel,actor:n=>current&&current.id===n.id?{...n,hazardLights:true}:n};
  }
  function create(o){
   const {E,getGame,save,pause,status,navigate}=o;
@@ -66,6 +105,20 @@
    const g=getGame(),event=assistance.scan(g,0,true);
    callBox.replaceChildren();callBox.hidden=!event;
    if(!event)return;
+   if(event.check){
+    const q=event.check,part=q.stage===0?'przód':'tył';
+    callBox.append(el('h3','Nocna kontrola świateł · '+event.place),el('p',q.stage===0?'Kierowca zaparkowanego auta prosi o sprawdzenie świateł. Zacznij od przodu.':q.stage===1?'Przód sprawny. Sprawdź tylne światła.':'Tylne światło pozycyjne jest niesprawne. Co doradzisz kierowcy?'));
+    if(!q.near){
+     callBox.append(el('p',(foot()?'Podejdź obok pojazdu od strony: ':'Zaparkuj i podejdź pieszo od strony: ')+part+' · '+Math.ceil(q.distance)+' m.'));
+     return;
+    }
+    const choices=q.stage<2?[['check','Sprawdź '+part+' pojazdu']]:[['repair','Pozostań na parkingu i zorganizuj naprawę'],['drive','Jedź dalej mimo usterki']];
+    for(const [action,label] of choices){
+     const b=el('button',label);b.id='drive-light-'+action;callBox.append(b);
+     b.onclick=()=>{if(g!==getGame())return;const reply=assistance.inspect(g,event,action);tell(reply||'Podejdź do wskazanego miejsca przy pojeździe.');if(reply){status(reply);if(action==='repair')save();}renderCall();};
+    }
+    return;
+   }
    callBox.append(el('h3',event.call[0]+' · '+event.place),el('p',event.call[1]));
    if(!event.near){
     callBox.append(el('p',(foot()?'Podejdź do auta':'Zaparkuj i podejdź pieszo do auta')+' ze światłami awaryjnymi. Odległość: '+Math.ceil(event.distance)+' m.'));
@@ -186,8 +239,8 @@
    const event=assistance.scan(g,dt);
    if(g.practicalExamActive)return;
    if(event&&foot()&&event.distance<=20){
-    const key=event.id+(event.near?'-near':'-far');
-    if(key!==seenCall){seenCall=key;status(event.near?'Kierowca prosi o pomoc. Wybierz POMÓŻ.':'Auto na światłach awaryjnych. Podejdź, żeby pomóc.');}
+    const key=event.id+(event.check?'-light-'+event.check.stage+(event.check.near?'-near':'-far'):(event.near?'-near':'-far'));
+    if(key!==seenCall){seenCall=key;status(event.check?'Nocna kontrola świateł. '+(event.check.near?'Wybierz ŚWIATŁA.':'Podejdź do wskazanej części auta.'):event.near?'Kierowca prosi o pomoc. Wybierz POMÓŻ.':'Auto na światłach awaryjnych. Podejdź, żeby pomóc.');}
    }else seenCall=null;
    if(foot()){Player.step(g,keys,dt);const note=Player.notice?.(g)||'';if(note&&note!==lastWalkNotice)status(note);lastWalkNotice=note;}
    if(Careers){const r=Careers.tick(E,g,dt);if(r?.changed){status(r.ready?'Dostawa gotowa. Rozlicz zlecenie w menu Postać, świat i praca.':'Odbiór potwierdzony. Jedź do odbiorcy.');save();if(open)refresh();}const t=Careers.target(E,g),id=t?JSON.stringify([t.road,t.u,t.label]):'';if(id!==lastJobTarget){lastJobTarget=id;if(id&&(!g.mission||g.mission.phase!=='drive'))navigate(t);}}
