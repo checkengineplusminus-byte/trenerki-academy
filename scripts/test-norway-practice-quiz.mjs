@@ -41,3 +41,31 @@ test('bank revision changes with assessed content and retains unrelated reading 
  assert.notEqual(quizRevision(units.map((u,i)=>i?u:{...u,checks:[{...u.checks[0],yes:'Changed correct option'}]}),false),before);
  assert.notEqual(quizRevision(units,true),before);
 });
+
+import {createHash} from 'node:crypto';
+import {createLiftPromptRestorer} from '../src/norway/liftPromptCompatibility.ts';
+
+test('reviewed Lift photo prompt changes preserve written and choice attempts without crossing scopes',async()=>{
+ for(const kind of ['written','choice']){
+  const previous=kind==='written'?{q:'Synthetic original question',answer:'Sample answer',why:'Sample reason'}:
+   {id:'Synthetic original question',kind:'choice',title:'Synthetic original question',options:[{id:'yes',text:'A'},{id:'no',text:'B'}],correct:['yes'],explanation:'Sample explanation'};
+  const current=kind==='written'?{...previous,q:'Synthetic clarified question'}:{...previous,id:'Synthetic clarified question',title:'Synthetic clarified question'};
+  const tup=v=>kind==='written'?['written',v.q,v.answer,v.why]:['choice',v.id,v.title,v.options.map(o=>[o.id,o.text]),v.correct,v.explanation];
+  const hash=v=>createHash('sha256').update(JSON.stringify([14,2,'pl',tup(v)])).digest('hex');
+  const restore=createLiftPromptRestorer(new Map([[hash(current),hash(previous)]]));
+  const scope=JSON.stringify(['fake-account-a','no-lift-teori','pl'])+'|"lesson:14"|"photo:2"';
+  const id=v=>(kind==='written'?'written:'+v.q:'activity:'+v.id);
+  const prefix='ta:norway-practice:v1:'+scope+'|';
+  const value=kind==='written'?{draft:'Synthetic learner response',show:true}:{selected:['no'],done:true,point:''};
+  const item={key:prefix+JSON.stringify(id(previous)),raw:JSON.stringify({revision:JSON.stringify(previous),value})};
+  const readonly=async p=>{assert.equal(p,prefix);return[item]};
+  assert.deepEqual(await restore(scope,id(current),JSON.stringify(current),null,readonly),value);
+  assert.equal(await restore(scope.replace('fake-account-a','fake-account-b'),id(current),JSON.stringify(current),null,async()=>[item]),undefined);
+  assert.equal(await restore(scope.replace('photo:2','photo:3'),id(current),JSON.stringify(current),null,async()=>[item]),undefined);
+  assert.equal(await restore(scope.replace('"pl"]','"nb"]'),id(current),JSON.stringify(current),null,async()=>[item]),undefined);
+  const changed=kind==='written'?{...current,answer:'Other answer'}:{...current,correct:['no']};
+  assert.equal(await restore(scope,id(current),JSON.stringify(changed),null,readonly),undefined);
+  assert.equal(await restore(scope,id(current),JSON.stringify(current),{revision:'newer',value:{}},readonly),undefined);
+  assert.equal(await restore(scope,id(current),JSON.stringify(current),null,async()=>[{...item,key:prefix+'"written:another"'}]),undefined);
+ }
+});
