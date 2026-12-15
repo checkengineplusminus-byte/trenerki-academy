@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {submittedWork} from '../src/norway/submittedWork.ts';
+import {submittedWork,editableAssignment} from '../src/norway/submittedWork.ts';
 
 test('an SJA returned for correction retains every field and all added risk rows', () => {
   const general = Object.fromEntries(['scope','participants','uncertainty','stop','emergency'].map(k => [k, 'Saved ' + k]));
@@ -30,4 +30,27 @@ test('malformed responses do not create fields or an unbounded form', () => {
     assert.deepEqual(submittedWork({kind: 'capstone', response}), {form: {}, rows: 5});
   assert.equal(submittedWork({kind: 'capstone', response: {rows: Array(100).fill({hazard: 'Saved'})}}).rows, 12);
   assert.deepEqual(submittedWork({kind: 'lesson', response: {exercise: {}, homework: [], answer: -1}}), {form: {}, rows: 5});
+});
+
+test('an instructor can return a stage for corrections without locking its previous lessons', () => {
+  const previous = {kind:'lesson', status:'submitted', feedback:'Revisit your reasoning.', revision:'current',
+    response:{exercise:'My previous work', homework:'My own reflection', answer:'Previous decision'}};
+  const current = editableAssignment(previous);
+  assert.equal(current.status,'revise');
+  assert.equal(current.revision,'current');
+  assert.equal(previous.status,'submitted');
+  assert.deepEqual(submittedWork(current).form,previous.response);
+  for(const override of [{status:'pending'},{kind:'exam'},{kind:'checkpoint'},{feedback:null},{feedback:'  '},{status:'accepted'}]) {
+    const other={...previous,...override};
+    assert.equal(editableAssignment(other),other);
+  }
+});
+
+test('the manager case keeps only its editable sections, six risk rows and selected decision', () => {
+  const response={sections:['Scope','People','Obsolete'],risks:['R1','R2','R3','R4','R5','R6','R7'],
+    answer:'Written explanation',decision:'hold',caseMarks:{private:1},reviewer:'private'};
+  const current={kind:'checkpoint',caseForm:{fields:['A','B']},response};
+  assert.deepEqual(submittedWork(current).form,{'section-0':'Scope','section-1':'People',answer:'Written explanation',
+    'risk-0':'R1','risk-1':'R2','risk-2':'R3','risk-3':'R4','risk-4':'R5','risk-5':'R6',decision:'hold'});
+  assert.deepEqual(submittedWork({...current,caseForm:undefined}).form,{answer:'Written explanation'});
 });

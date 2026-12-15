@@ -1,4 +1,5 @@
 import {supabase} from '../supabase';
+import {editableAssignment} from './submittedWork';
 
 export const sja='no-sja-risikovurdering';
 export type Locale='nb'|'pl'|'en';
@@ -25,7 +26,7 @@ export async function courses(locale:Locale){
  return [...(special?[{slug:sja,title:title[locale]}]:[]),...generic] as {slug:string;title:string}[];
 }
 export async function read(locale:Locale,course:string){
- if(course!==sja)return await study('read',locale,course);
+ if(course!==sja)return editableAssignment(await study('read',locale,course));
  const state=await api('state',locale);
  const stage=state.passedStage+1;
  if(stage===9){

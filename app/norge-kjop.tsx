@@ -11,19 +11,25 @@ const text={
 };
 type Quote={title:Record<NoLang,string>;slug:string;amount:number;currency:'NOK'};
 type Offer=Quote & {mode:'released'};
+const details={
+ nb:{contents:'30 leksjoner, 8 trinnprøver og en avsluttende prøve med 16 spørsmål. Du kan laste ned en bekreftelse på fullført teori som PDF. Dokumentet bekrefter ikke antall opplæringstimer eller yrkeskompetanse.',review:'En kursansvarlig vurderer den skriftlige oppgaven din før du kan fullføre kurset.',access:'Mine kurs',expires:'Vi har ennå ikke mottatt betalingsbekreftelsen. Sjekk Mine kurs før du prøver igjen.'},
+ pl:{contents:'30 lekcji, 8 testów działowych i egzamin końcowy z 16 pytaniami. Po zaliczeniu pobierzesz potwierdzenie ukończenia teorii w PDF. Dokument nie poświadcza liczby godzin ani uprawnień zawodowych.',review:'Przed ukończeniem kursu prowadzący musi ocenić Twoją pracę pisemną.',access:'Moje kursy',expires:'Nadal czekamy na potwierdzenie płatności. Przed ponowieniem zakupu sprawdź zakładkę Moje kursy.'},
+ en:{contents:'30 lessons, 8 stage tests and a 16-question final exam. After you pass, you can download a PDF confirming completion of the theory course. It does not certify training hours or professional qualifications.',review:'An instructor must assess your written assignment before you can complete the course.',access:'My courses',expires:'We have not received payment confirmation yet. Check My courses before trying to buy again.'}
+};
 const button={padding:14,backgroundColor:'#e2eee7',borderRadius:8,alignSelf:'flex-start' as const};
 export default function NorwayPurchase(){
  const route=useLocalSearchParams<{kurs?:string;lang?:string;paid?:string}>(),router=useRouter();
  const slug=typeof route.kurs==='string'&&/^no-[a-z0-9-]{2,72}$/.test(route.kurs)?route.kurs:'';
  const lang:NoLang=route.lang==='pl'||route.lang==='en'?route.lang:'nb',t=text[lang],terms=offerText[lang];
  const [offer,setOffer]=useState<Offer|null>(null),[session,setSession]=useState(false),[owned,setOwned]=useState(false),[loading,setLoading]=useState(true);
+ const [delayed,setDelayed]=useState(false);
  const [catalogue,setCatalogue]=useState<Quote|null>(null);
  const [accepted,setAccepted]=useState(false),[immediate,setImmediate]=useState(false),[error,setError]=useState(''),[paying,setPaying]=useState(false),[reload,setReload]=useState(0);
  const courseURL='/academy/norge/'+encodeURIComponent(slug)+'/'+lang+'.html';
  const open=()=>router.replace({pathname:'/norge-pilot',params:{kurs:slug,lang}});
  useEffect(()=>{
   let alive=true;
-  setOffer(null);setCatalogue(null);setLoading(true);setError('');setAccepted(false);setImmediate(false);setOwned(false);
+  setDelayed(false);setOffer(null);setCatalogue(null);setLoading(true);setError('');setAccepted(false);setImmediate(false);setOwned(false);
   async function load(){
    const [{data:offers,error:offerError},{data:{session:s},error:sessionError},{data:quote,error:quoteError}]=await Promise.all([supabase.rpc('ta_no_sale_offers'),supabase.auth.getSession(),supabase.rpc('ta_no_catalogue_quote',{p_slug:slug})]);
    if(offerError||sessionError||quoteError)throw Error();
@@ -33,7 +39,7 @@ export default function NorwayPurchase(){
    return has;
   }
   let timer:ReturnType<typeof setTimeout>;let tries=0;
-  async function refresh(){try{const has=await load();if(alive&&route.paid==='1'&&!has&&tries++<25)timer=setTimeout(refresh,2400)}catch{if(alive){setError(t.error);setLoading(false)}}}
+  async function refresh(){try{const has=await load();if(alive&&route.paid==='1'&&!has){if(tries++<25)timer=setTimeout(refresh,2400);else setDelayed(true)}}catch{if(alive){setError(t.error);setLoading(false)}}}
   void refresh();return()=>{alive=false;clearTimeout(timer)};
  },[slug,lang,reload,route.paid]);
  async function pay(){
@@ -57,12 +63,17 @@ export default function NorwayPurchase(){
  {slug&&btn('‹ '+t.back,()=>void Linking.openURL('https://trenerki.com'+courseURL))}
  <Text style={{fontSize:30,fontWeight:'800'}}>{t.title}</Text>
  {!loading&&quoted&&<><Text style={{fontSize:21,fontWeight:'700'}}>{quoted.title[lang]}</Text><Text style={{fontSize:20,fontWeight:'700'}}>{t.total} · {price}</Text></>}
- {loading?<ActivityIndicator/>:owned?btn(t.already,open):route.paid==='1'?<Text>{t.waiting}</Text>:offer?<>
+ {loading?<ActivityIndicator/>:owned?btn(t.already,open):route.paid==='1'?<>
+ <Text accessibilityLiveRegion="polite">{delayed?details[lang].expires:t.waiting}</Text>
+ {btn(details[lang].access,()=>router.push({pathname:'/moje-kursy',params:{market:'no',lang}}))}
+ </>:offer?<>
+ <Text style={{lineHeight:22}}>{details[lang].contents}</Text>
+ {['no-hms-for-ledere','no-sja-risikovurdering'].includes(slug)&&<Text style={{lineHeight:22}}>{details[lang].review}</Text>}
  <Text>{terms.period}</Text>{practicalSlugs.includes(slug)&&<Text>{terms.practical}</Text>}
  {btn(t.conditions,()=>void Linking.openURL('https://trenerki.com/academy/regulamin.html#norway'))}
  {!session?btn(t.login,()=>router.push({pathname:'/konto',params:{course:slug,next:'norge-kjop',lang}})):<>
  {check(t.terms,accepted,setAccepted)}{check(t.immediate,immediate,setImmediate)}{btn(t.pay+' '+price,()=>void pay(),!accepted||!immediate||paying)}</>}
  </>:!error&&<Text>{t.closed}</Text>}
- {!!error&&<Text accessibilityRole="alert">{error}</Text>}{(error||route.paid==='1')&&!owned&&btn(t.retry,()=>setReload(v=>v+1))}
+ {!!error&&<Text accessibilityRole="alert">{error}</Text>}{(error||delayed)&&!owned&&btn(t.retry,()=>setReload(v=>v+1))}
  </View></ScrollView>
 }

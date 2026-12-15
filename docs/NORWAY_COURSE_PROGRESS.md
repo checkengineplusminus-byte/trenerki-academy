@@ -1,5 +1,15 @@
 # Ukończenie ośmiu kursów norweskich
 
+## 15 grudnia 2026 · uruchomienie sprzedaży
+
+Właściciel zlecił jednoczesne otwarcie wszystkich ośmiu ofert na Trenerki.com. Włączono sprzedaż w istniejącym katalogu po zatwierdzonych cenach. Na stronie działają 24 odnośniki do zakupu i 24 formularze z ceną zgodną z katalogiem w NB, PL i EN. Dostęp jest imienny na 12 miesięcy. Stany redakcyjne materiałów pozostają niezależne od dostępności handlowej.
+
+Próby techniczne w transakcjach z wycofaniem danych obejmowały cenę, ponowienie zamówienia, nadanie i cofnięcie dostępu, lekcje, osiem sprawdzianów, egzamin i zapis ukończenia teorii. Próbne zamówienia, oceny prac i płatności były symulowane. Nie obciążano karty. Potwierdzenie teorii nie dokumentuje praktyki, uprawnień zawodowych ani godzin nauki. SJA oraz HMS dla kierowników wymagają oceny pracy. W trzech programach z praktyką obowiązują dodatkowe warunki wspólnego zaświadczenia.
+
+Nadal otwarte są niezależna ocena treści, próby na urządzeniach fizycznych, pomiar czasu nauki, pełne rundy redakcyjne i uzupełnienie zdjęć. Na dzień otwarcia było 1 248 zdjęć dla 240 lekcji. Testy funkcjonalne nie zastępują tych odbiorów. Zachować dotychczasowe zakupy i postępy przy dalszych zmianach.
+
+## Archiwum wcześniejszych ustaleń i testów
+
 Aktualizacja 15 grudnia 2026. Najnowsza decyzja właściciela: kończyć jeden kurs od początku do pełnego odbioru, uruchomić jego sprzedaż dopiero po spełnieniu wszystkich wymaganych bram i dopiero wtedy przejść do następnego. Bieżącym jedynym priorytetem jest `no-sja-risikovurdering`. Układ nadal ma być wzorowany na kursie Excel. Po każdym przebiegu zapisujemy wynik i jedno konkretne następne zadanie. Automatyzacja ma kontynuować pracę co godzinę w strefie Europe/Oslo.
 
 SJA ma pełne zestawy fotografii w lekcjach 1–30. Sprzedaż zamknięta. Następne konkretne zadanie — SJA — sprawdzić, czy wszystkie 64 odrzucenia w teście ścieżki PL/NB/EN zachowują poprzedni zapis pracy i wynik ucznia.

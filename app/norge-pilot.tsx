@@ -55,6 +55,7 @@ export default function Pilot(){
  const [state,setState]=useState<any>(null);const [form,setForm]=useState<Record<string,string>>({});
  const [rows,setRows]=useState(5);const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);
  const [error,setError]=useState(''); const [success,setSuccess]=useState(false);
+ const [lockedAssignment,setLockedAssignment]=useState('');
  const [lessonFeedback,setLessonFeedback]=useState<{key:string;title:string;hint:string}|null>(null);
  const [lastStage,setLastStage]=useState<{key:string;stage:number;score:number;total:number}|null>(null);
  const [showExamReview,setShowExamReview]=useState(false);
@@ -77,7 +78,7 @@ export default function Pilot(){
  });return()=>subscription.unsubscribe()},[]);
  useEffect(()=>{
   let alive=true;
-  setShowExamReview(false);setStageRetry(null);setState(null);setBook(null);setLibraryFailed(false);setLoading(true);setForm({});setRows(5);setDirty(false);setDraftSaved(false);setError('');draftForm.current={};
+  setLockedAssignment('');setShowExamReview(false);setStageRetry(null);setState(null);setBook(null);setLibraryFailed(false);setLoading(true);setForm({});setRows(5);setDirty(false);setDraftSaved(false);setError('');draftForm.current={};
   if(!user){setCatalogue([]);setLoading(false);return}
   async function load(){
    try{if(!course){const list=await courses(locale);if(alive)setCatalogue(list)}else{
@@ -93,7 +94,11 @@ export default function Pilot(){
      draftForm.current=draft?.form??previous.form;setForm(draftForm.current);setRows(draft?.rows??previous.rows);
      if(draft){setDirty(true);setDraftSaved(true)}
     }
-   }}catch{if(alive)setError(t.error)}finally{if(alive){setLoading(false);scroller.current?.scrollTo({y:0,animated:false})}}
+   }}catch(failure){
+    if(!alive)return;
+    if(key&&failure instanceof Error&&['seat_required','preview_only'].includes(failure.message))setLockedAssignment(key);
+    else setError(t.error);
+   }finally{if(alive){setLoading(false);scroller.current?.scrollTo({y:0,animated:false})}}
   }
   void load();return()=>{alive=false};
  },[user,course,locale,refresh]);
@@ -172,6 +177,12 @@ export default function Pilot(){
   else {setCourse('');moveTop()}
  });
  const backLabel=!course?nav.catalog:!user?nav.program:libraryLesson?nav.work:nav.courses;
+ const accessText={
+  pl:{info:'To konto nie ma jeszcze dostępu do kursu. Jeśli płatność została już wysłana, odśwież stronę za chwilę.',programme:'Zobacz program kursu',price:'Sprawdź cenę i dostępność'},
+  nb:{info:'Denne kontoen har ikke tilgang til kurset ennå. Hvis du nettopp har betalt, kan du oppdatere siden om litt.',programme:'Se kursprogrammet',price:'Se pris og tilgjengelighet'},
+  en:{info:'This account does not have access to the course yet. If you just paid, refresh the page in a moment.',programme:'View course programme',price:'Check price and availability'}
+ }[locale];
+ const needsAccess=!!key&&lockedAssignment===key&&!(libraryLesson&&book);
  const inlineError=error && course===sja && writing && user && !loading && (!libraryLesson || currentLessonLink)
   ? <SubmissionAlert message={error===t.error ? ({
     pl:'Nie udało się potwierdzić wysłania. Twoje odpowiedzi są nadal w formularzu. Sprawdź połączenie i spróbuj ponownie.',
@@ -200,6 +211,12 @@ export default function Pilot(){
   {dirty&&<Action label={t.discard} disabled={busy} fn={discard}/>}
   {user===undefined||loading?<ActivityIndicator/>:!user?<Action label={t.login} fn={()=>router.push({pathname:'/konto',params:{next:'norge-pilot',lang:locale,...(course?{kurs:course}:{}),...(params.praktyka==='1'?{praktyka:'1'}:{}),...(libraryLesson?{lekcja:String(libraryLesson)}:{})}})}/>:!course?<View style={{flexDirection:wide?'row':'column',flexWrap:'wrap',gap:16}}>
    {!catalogue.length&&!error&&<Text>{t.empty}</Text>}{catalogue.map(c=><Pressable key={c.slug} accessibilityRole="button" accessibilityLabel={c.title} onPress={()=>change(()=>setCourse(c.slug))} style={{width:wide?'31%':'100%',backgroundColor:'#fff',borderRadius:12,overflow:'hidden',borderWidth:1,borderColor:'#d5e2dc'}}><Image resizeMode="cover" source={{uri:(Platform.OS==='web'?'':'https://trenerki.com')+'/academy/covers/norge/'+c.slug+'-800.webp'}} style={{width:'100%',aspectRatio:16/7}}/><Text style={{padding:15,fontSize:18,fontWeight:'700',color:'#193b36'}}>{c.title}</Text></Pressable>)}
+  </View>:needsAccess?<View style={[box,{gap:12}]}>
+   <Text accessibilityLiveRegion="polite" style={{fontSize:17,lineHeight:25,color:'#193b36'}}>{accessText.info}</Text>
+   <View style={{flexDirection:'row',flexWrap:'wrap',gap:10}}>
+    <Action label={accessText.programme} fn={()=>publicPage('/academy/norge/'+course+'/'+locale+'.html')}/>
+    <Action label={accessText.price} fn={()=>router.push({pathname:'/norge-kjop',params:{kurs:course,lang:locale}})}/>
+   </View>
   </View>:libraryLesson&&!currentLessonLink?<StudyLibrary key={[user,course,locale].join('/')} course={course} lang={locale} start={libraryLesson} test={params.trening==='stage'||params.trening==='course'?params.trening:null} onTest={mode=>router.setParams({trening:mode??undefined,biblioteka:'1',spis:undefined})} onRead={reading.remember} activeLesson={['lesson','capstone'].includes(state?.kind)?state.number:undefined} openContents={params.spis==='1'} onLesson={n=>router.setParams({lekcja:String(n),biblioteka:'1',spis:undefined,trening:undefined})} assessedStage={state?.kind==='checkpoint'&&!state.caseForm&&['open','revise'].includes(state.status)?state.stage:undefined} assessment={state?.kind==='exam'?(state.status==='passed'?'result':state.status==='pending'?'status':'exam'):'status'} onMove={moveTop} onExit={exitLibrary} book={book} failed={libraryFailed} onRetry={()=>setRefresh(x=>x+1)} coursePlanVisible={coursePlanVisible}/>:state&&<View style={{gap:14}}>
    <Text style={{fontSize:wide?22:18,fontWeight:'700',color:'#294f45'}}>{courseTitle}</Text>
    <Text style={{fontWeight:'700'}}>{state.stage?t.stage+' '+state.stage+' / 8 · ':''}{({lesson:t.lesson,checkpoint:state.caseForm?({pl:'Studium przypadku do oceny',nb:'Caseoppgave til vurdering',en:'Assessed case study'})[locale]:t.checkpoint,capstone:t.capstone,exam:t.exam} as Record<string,string>)[state.kind]} {state.number??''}{['lesson','capstone'].includes(state.kind)?' / 30':''}</Text>

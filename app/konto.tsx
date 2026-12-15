@@ -4,7 +4,7 @@ import {useLocalSearchParams,useRouter} from 'expo-router';
 import {supabase,isPasswordRecoveryRedirect,clearPasswordRecoveryFlag,getAuthRedirectError,clearAuthRedirectError,hasPasswordRecoveryCallback,getInitialAuthCallbackHash} from '../src/supabase';
 import {academyAction} from '../src/academyApi';
 import {validGiftCode} from '../src/giftCode';
-import {AccountFeedbackError,accountEmail,accountErrorMessage} from '../src/accountFeedback.mjs';
+import {AccountFeedbackError,accountEmail,accountErrorMessage,accountText} from '../src/accountFeedback.mjs';
 const ink='#14263B',pale='#FDF4E1';
 // Keep Expo preview authentication working until custom DNS and Supabase Auth allowlist are configured.
 const siteUrl=(typeof window!=='undefined' && /^https:\/\/(?:www\.)?(?:trenerki\.com)$|^https:\/\/trenerki-academy\.expo\.app$/.test(window.location?.origin||''))
@@ -12,7 +12,7 @@ const siteUrl=(typeof window!=='undefined' && /^https:\/\/(?:www\.)?(?:trenerki\
 export default function AccountPage(){
  const {width}=useWindowDimensions();
  const compact=width<560;
- const router=useRouter(),params=useLocalSearchParams<{lang?:string;kurs?:string;praktyka?:string;lekcja?:string;course?:string;next?:string;private_next?:string;gift?:string;ref?:string;'#'?:string;link_error?:string;link_flow?:string}>(),
+ const router=useRouter(),params=useLocalSearchParams<{market?:string;lang?:string;kurs?:string;praktyka?:string;lekcja?:string;course?:string;next?:string;private_next?:string;gift?:string;ref?:string;'#'?:string;link_error?:string;link_flow?:string}>(),
  course=typeof params.course==='string' && /^[a-z0-9][a-z0-9_-]{1,79}$/.test(params.course)?params.course:'',
  gift=validGiftCode(params.gift),
  referral=typeof params.ref==='string'&&/^TA[A-F0-9]{12}$/.test(params.ref)?params.ref:'';
@@ -35,6 +35,14 @@ export default function AccountPage(){
  function deferConfirmation(){nextConfirmationAt.current=Date.now()+60000;setResendWait(60);}
  const isCompanyLogin=params.next==='company';
  const norwayPilot=params.next==='norge-pilot';
+ const norwayFlow=norwayPilot||params.next==='norge-kjop'||(params.market==='no'&&!params.next&&!course&&!gift);
+ const [confirmedLang,setConfirmedLang]=useState('');
+ const authLang=norwayFlow?params.lang:(!params.next&&!course&&!gift&&activeEmail?confirmedLang:'');
+ const t=(copy:string)=>accountText(copy,authLang);
+ function openCatalogue(){
+  if(authLang==='nb'||authLang==='en'||norwayFlow)void Linking.openURL(siteUrl+'/academy/norge.html?lang='+(authLang==='en'||authLang==='pl'?authLang:'nb'));
+  else router.push('/');
+ }
  const checkoutContext={
   ...(course?{course}:{}),...(gift?{gift}:{}),...(referral?{ref:referral}:{}),
   ...(['pl','nb','en'].includes(params.lang||'')?{lang:params.lang!}:{}),
@@ -106,7 +114,7 @@ export default function AccountPage(){
   if(linkError){
     setMode(linkError.recovery?'reset':'login');
     setCanResend(!linkError.recovery);setLinkNeedsConfirmation(!linkError.recovery);
-    setMessage(accountErrorMessage(linkError)+(linkError.recovery?' Wpisz swój e-mail, aby otrzymać nowy link do hasła.':' Wpisz swój e-mail i wyślij ponownie potwierdzenie albo wybierz „Nie pamiętam hasła”.'));
+    setMessage(t(accountErrorMessage(linkError))+t(linkError.recovery?' Wpisz swój e-mail, aby otrzymać nowy link do hasła.':' Wpisz swój e-mail i wyślij ponownie potwierdzenie albo wybierz „Nie pamiętam hasła”.'));
     clearAuthRedirectError();
     // Do not keep a dead callback in the address bar or replay it on refresh.
     clearCallbackAddress(linkError);
@@ -140,7 +148,7 @@ export default function AccountPage(){
         setMessage('Nie udało się sprawdzić linku przez problem z połączeniem. Sprawdź internet i wybierz „Sprawdź link ponownie”.');
       }else{
         clearPasswordRecoveryFlag();clearCallbackAddress({code:'invalid_link',recovery});
-        setMessage(accountErrorMessage({code:'invalid_link'})+(recovery?' Wpisz swój e-mail, aby otrzymać nowy link do hasła.':''));
+        setMessage(t(accountErrorMessage({code:'invalid_link'}))+t(recovery?' Wpisz swój e-mail, aby otrzymać nowy link do hasła.':''));
       }
       return;
     }
@@ -148,6 +156,11 @@ export default function AccountPage(){
     if(!isCurrent)return;
     if(!error&&user?.email){
       setActiveEmail(user.email);
+      // Only restore display language for a confirmed Norwegian checkout. Permissions still come from the server.
+      if(getInitialAuthCallbackHash()&&user.user_metadata?.pending_checkout==='norge-kjop'){
+       const lang=user.user_metadata.pending_no_language;
+       if(lang==='nb'||lang==='en')setConfirmedLang(lang);
+      }
       if(getInitialAuthCallbackHash())clearCallbackAddress();
     }
     if(isPasswordRecoveryRedirect()){
@@ -259,75 +272,75 @@ export default function AccountPage(){
  const heading=activeEmail&&mode!=='new-password'?'Twój profil':mode==='register'?(isCompanyLogin?'Utwórz konto firmowe':'Rozpocznij naukę.'):mode==='login'?(isCompanyLogin?'Zaloguj się jako firma':'Witaj ponownie!'):mode==='reset'?'Odzyskaj konto':'Ustaw nowe hasło';
  return <ScrollView style={{flex:1,backgroundColor:'#F7F9FC'}} keyboardShouldPersistTaps="handled" contentContainerStyle={{minHeight:'100%',padding:compact?12:22,paddingBottom:compact?24:22,justifyContent:compact||desktopProfile?'flex-start':'center'}}>
  <View style={{maxWidth:desktopProfile?1920:530,width:'100%',alignSelf:'center',backgroundColor:'white',borderRadius:compact?15:20,padding:compact?17:28,borderWidth:1,borderColor:'#DCE4ED'}}>
- <Pressable onPress={()=>router.push('/')}><Text style={{color:ink,fontWeight:'700',marginBottom:compact?12:22}}>← Wszystkie kursy</Text></Pressable>
+ <Pressable onPress={openCatalogue}><Text style={{color:ink,fontWeight:'700',marginBottom:compact?12:22}}>{t("← Wszystkie kursy")}</Text></Pressable>
  {!activeEmail&&<View style={{flexDirection:'row',gap:9,marginBottom:compact?12:18}}>
   <Pressable accessibilityRole="button" disabled={busy} onPress={()=>chooseAccountType(false)} style={{flex:1,backgroundColor:isCompanyLogin?'#f0f4fb':ink,padding:13,borderRadius:11,alignItems:'center'}}>
-   <Text style={{color:isCompanyLogin?ink:'white',fontWeight:'900',fontSize:13}}>Konto prywatne</Text>
+   <Text style={{color:isCompanyLogin?ink:'white',fontWeight:'900',fontSize:13}}>{t("Konto prywatne")}</Text>
   </Pressable>
   <Pressable accessibilityRole="button" disabled={busy} onPress={()=>chooseAccountType(true)} style={{flex:1,backgroundColor:isCompanyLogin?ink:'#f0f4fb',padding:13,borderRadius:11,alignItems:'center'}}>
-   <Text style={{color:isCompanyLogin?'white':ink,fontWeight:'900',fontSize:13}}>Dla firm</Text>
+   <Text style={{color:isCompanyLogin?'white':ink,fontWeight:'900',fontSize:13}}>{t("Dla firm")}</Text>
   </Pressable>
  </View>}
- <Text style={{fontSize:12,color:'#617386',fontWeight:'800',marginBottom:8}}>{isCompanyLogin?'TRENERKI ACADEMY · DLA FIRM':'TRENERKI ACADEMY · TWOJE KONTO'}</Text>
- <Text style={{fontSize:compact?26:30,fontWeight:'900',color:ink,marginBottom:compact?8:10}}>{heading}</Text>
+ <Text style={{fontSize:12,color:'#617386',fontWeight:'800',marginBottom:8}}>{t(isCompanyLogin?'TRENERKI ACADEMY · DLA FIRM':'TRENERKI ACADEMY · TWOJE KONTO')}</Text>
+ <Text style={{fontSize:compact?26:30,fontWeight:'900',color:ink,marginBottom:compact?8:10}}>{t(heading)}</Text>
  {!!activeEmail&&mode!=='new-password'&&<View style={{backgroundColor:'#eef3fc',borderWidth:1,borderColor:'#dbe5f4',borderRadius:13,padding:16,marginVertical:12}}>
-   <Text style={{fontWeight:'800',color:ink}}>Jesteś zalogowany</Text>
+   <Text style={{fontWeight:'800',color:ink}}>{t("Jesteś zalogowany")}</Text>
    <Text style={{color:'#53657c',marginTop:5,marginBottom:11}}>{activeEmail}</Text>
    <View style={{flexDirection:desktopProfile?'row':'column',flexWrap:desktopProfile?'wrap':'nowrap',gap:12}}>
    <Pressable onPress={()=>{void continueToSelectedCourse().catch(()=>router.replace('/moje-kursy'));}} style={{backgroundColor:ink,padding:13,borderRadius:10,alignItems:'center'}}>
-     <Text style={{color:'#fff',fontWeight:'800'}}>{isCompanyLogin?'Otwórz panel firmy →':gift?'Przejdź do prezentu →':course?'Kontynuuj do kursu →':'Otwórz Moje kursy →'}</Text>
+     <Text style={{color:'#fff',fontWeight:'800'}}>{t(isCompanyLogin?'Otwórz panel firmy →':gift?'Przejdź do prezentu →':course?'Kontynuuj do kursu →':'Otwórz Moje kursy →')}</Text>
    </Pressable>
    {(isCompanyLogin||gift||course)&&<Pressable accessibilityRole="button" onPress={()=>router.push('/moje-kursy')} style={{backgroundColor:'#F5F6FA',padding:13,borderRadius:10,alignItems:'center',marginTop:desktopProfile?0:8,minWidth:desktopProfile?220:undefined,flexGrow:desktopProfile?1:0}}>
-      <Text style={{color:ink,fontWeight:'800'}}>Moje kursy →</Text>
+      <Text style={{color:ink,fontWeight:'800'}}>{t("Moje kursy →")}</Text>
     </Pressable>}
     <Pressable accessibilityRole="button" onPress={()=>router.push('/ustawienia')} style={{backgroundColor:'#F5F6FA',padding:13,borderRadius:10,alignItems:'center',marginTop:desktopProfile?0:8,minWidth:desktopProfile?220:undefined,flexGrow:desktopProfile?1:0}}>
-      <Text style={{color:ink,fontWeight:'800'}}>Ustawienia profilu →</Text>
+      <Text style={{color:ink,fontWeight:'800'}}>{t("Ustawienia profilu →")}</Text>
     </Pressable>
     <Pressable accessibilityRole="button" onPress={()=>router.push('/moje-dyplomy')} style={{backgroundColor:'#edf2ff',padding:13,borderRadius:10,alignItems:'center',marginTop:desktopProfile?0:8,minWidth:desktopProfile?220:undefined,flexGrow:desktopProfile?1:0}}>
-     <Text style={{color:'#9A6D25',fontWeight:'800'}}>Moje dyplomy →</Text>
+     <Text style={{color:'#9A6D25',fontWeight:'800'}}>{t("Moje dyplomy →")}</Text>
    </Pressable>
-   <Pressable accessibilityRole="button" onPress={()=>router.push('/')} style={{backgroundColor:'#F5F6FA',padding:13,borderRadius:10,alignItems:'center',marginTop:desktopProfile?0:8,minWidth:desktopProfile?220:undefined,flexGrow:desktopProfile?1:0}}>
-      <Text style={{color:ink,fontWeight:'800'}}>Przeglądaj kursy →</Text>
+   <Pressable accessibilityRole="button" onPress={openCatalogue} style={{backgroundColor:'#F5F6FA',padding:13,borderRadius:10,alignItems:'center',marginTop:desktopProfile?0:8,minWidth:desktopProfile?220:undefined,flexGrow:desktopProfile?1:0}}>
+      <Text style={{color:ink,fontWeight:'800'}}>{t("Przeglądaj kursy →")}</Text>
     </Pressable>
     <Pressable accessibilityRole="button" onPress={logout} style={{backgroundColor:'#f0f3f8',padding:13,borderRadius:10,alignItems:'center',marginTop:desktopProfile?0:8,minWidth:desktopProfile?220:undefined,flexGrow:desktopProfile?1:0}}>
-     <Text style={{color:'#465569',fontWeight:'800'}}>Wyloguj się</Text>
+     <Text style={{color:'#465569',fontWeight:'800'}}>{t("Wyloguj się")}</Text>
    </Pressable>
    <Pressable onPress={()=>{setMode('new-password');setMessage('Możesz zmienić hasło w zalogowanym koncie.');}} style={{padding:11,alignItems:'center'}}>
-     <Text style={{color:ink,fontWeight:'700'}}>Zmień hasło bez ponownego logowania</Text>
+     <Text style={{color:ink,fontWeight:'700'}}>{t("Zmień hasło bez ponownego logowania")}</Text>
    </Pressable>
    </View>
  </View>}
  {(!activeEmail||mode==='new-password')&&<>
-  <Text style={{color:'#58677b',lineHeight:compact?21:22,marginBottom:compact?14:20}}>{mode==='new-password'?'Ustaw nowe hasło, powtórz je w drugim polu i zapisz. Następnie zalogujesz się ponownie.':mode==='reset'?'Wpisz adres e-mail użyty przy zakładaniu konta. Wyślemy instrukcję zmiany hasła. Sprawdź również folder SPAM.':gift?'Zaloguj się, żeby odebrać prezent od bliskiej osoby. Twoja karta podarunkowa pozostanie wybrana.':course==='zaufany-wolontariusz'?'Zaloguj się, aby zapisać bezpłatny kurs na swoim koncie.':course?'Zaloguj się lub utwórz konto. Po zalogowaniu wrócisz do wybranego kursu i zobaczysz jego cenę oraz przycisk zakupu.':norwayPilot?'Zaloguj się na zaproszone konto, aby wrócić do swoich kursów norweskich.':isCompanyLogin?'Konto opiekuna firmy. Przydzielaj kursy pracownikom i sprawdzaj wykorzystanie miejsc.':'Zaloguj się, aby zobaczyć swoje kursy i zapisany postęp. Wybierz kurs, a następnie zapłać bezpiecznie przez Stripe.'}</Text>
- {mode==='register'&&<TextInput style={input} accessibilityLabel="Imię i nazwisko" placeholder="Imię i nazwisko" value={name} onChangeText={setName} autoComplete="name"/>}
- {mode!=='new-password'&&<TextInput style={input} accessibilityLabel="Adres e-mail" placeholder="Adres e-mail" value={email} onChangeText={value=>{setEmail(value);setCanResend(false);setResendWait(0);nextConfirmationAt.current=0}} autoCapitalize="none" autoComplete="email" keyboardType="email-address" onSubmitEditing={()=>{if(mode==='reset')void submit()}} returnKeyType={mode==='reset'?'go':'next'}/>}
- {mode!=='reset'&&<TextInput style={input} accessibilityLabel={mode==='new-password'?'Nowe hasło':mode==='register'?'Hasło (minimum 8 znaków)':'Hasło'} placeholder={mode==='new-password'?'Nowe hasło (min. 8 znaków)':mode==='register'?'Hasło (minimum 8 znaków)':'Hasło'} value={password} onChangeText={setPassword} secureTextEntry={!showPassword} autoComplete={mode==='register'||mode==='new-password'?'new-password':'current-password'} onSubmitEditing={()=>{if(mode!=='new-password')void submit()}} returnKeyType={mode==='new-password'?'next':'go'}/>}
- {mode!=='reset'&&<Pressable accessibilityRole="button" onPress={()=>setShowPassword(v=>!v)} style={{alignSelf:'flex-end',paddingVertical:6,marginBottom:9}}><Text style={{color:ink,fontWeight:'700'}}>{showPassword?'Ukryj hasło':'Pokaż hasło'}</Text></Pressable>}
- {mode==='new-password'&&<TextInput style={input} accessibilityLabel="Powtórz nowe hasło" placeholder="Powtórz nowe hasło" value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry autoComplete="new-password" onSubmitEditing={()=>void submit()} returnKeyType="go"/>}
+  <Text style={{color:'#58677b',lineHeight:compact?21:22,marginBottom:compact?14:20}}>{t(mode==='new-password'?'Ustaw nowe hasło, powtórz je w drugim polu i zapisz. Następnie zalogujesz się ponownie.':mode==='reset'?'Wpisz adres e-mail użyty przy zakładaniu konta. Wyślemy instrukcję zmiany hasła. Sprawdź również folder SPAM.':gift?'Zaloguj się, żeby odebrać prezent od bliskiej osoby. Twoja karta podarunkowa pozostanie wybrana.':course==='zaufany-wolontariusz'?'Zaloguj się, aby zapisać bezpłatny kurs na swoim koncie.':course?'Zaloguj się lub utwórz konto. Po zalogowaniu wrócisz do wybranego kursu i zobaczysz jego cenę oraz przycisk zakupu.':norwayPilot?'Zaloguj się, aby wrócić do swoich kursów norweskich.':isCompanyLogin?'Konto opiekuna firmy. Przydzielaj kursy pracownikom i sprawdzaj wykorzystanie miejsc.':'Zaloguj się, aby zobaczyć swoje kursy i zapisany postęp. Wybierz kurs, a następnie zapłać bezpiecznie przez Stripe.')}</Text>
+ {mode==='register'&&<TextInput style={input} accessibilityLabel={t("Imię i nazwisko")} placeholder={t("Imię i nazwisko")} value={name} onChangeText={setName} autoComplete="name"/>}
+ {mode!=='new-password'&&<TextInput style={input} accessibilityLabel={t("Adres e-mail")} placeholder={t("Adres e-mail")} value={email} onChangeText={value=>{setEmail(value);setCanResend(false);setResendWait(0);nextConfirmationAt.current=0}} autoCapitalize="none" autoComplete="email" keyboardType="email-address" onSubmitEditing={()=>{if(mode==='reset')void submit()}} returnKeyType={mode==='reset'?'go':'next'}/>}
+ {mode!=='reset'&&<TextInput style={input} accessibilityLabel={t(mode==='new-password'?'Nowe hasło':mode==='register'?'Hasło (minimum 8 znaków)':'Hasło')} placeholder={t(mode==='new-password'?'Nowe hasło (min. 8 znaków)':mode==='register'?'Hasło (minimum 8 znaków)':'Hasło')} value={password} onChangeText={setPassword} secureTextEntry={!showPassword} autoComplete={mode==='register'||mode==='new-password'?'new-password':'current-password'} onSubmitEditing={()=>{if(mode!=='new-password')void submit()}} returnKeyType={mode==='new-password'?'next':'go'}/>}
+ {mode!=='reset'&&<Pressable accessibilityRole="button" onPress={()=>setShowPassword(v=>!v)} style={{alignSelf:'flex-end',paddingVertical:6,marginBottom:9}}><Text style={{color:ink,fontWeight:'700'}}>{t(showPassword?'Ukryj hasło':'Pokaż hasło')}</Text></Pressable>}
+ {mode==='new-password'&&<TextInput style={input} accessibilityLabel={t("Powtórz nowe hasło")} placeholder={t("Powtórz nowe hasło")} value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry autoComplete="new-password" onSubmitEditing={()=>void submit()} returnKeyType="go"/>}
   </>}
- {!!message&&<Text accessibilityLiveRegion="polite" testID="account-feedback" style={{color:'#264b92',backgroundColor:pale,padding:13,borderRadius:12,marginBottom:14}}>{message}</Text>}
+ {!!message&&<Text accessibilityLiveRegion="polite" testID="account-feedback" style={{color:'#264b92',backgroundColor:pale,padding:13,borderRadius:12,marginBottom:14}}>{t(message)}</Text>}
  {(!activeEmail||mode==='new-password')&&<>
-  {canRetryRecovery&&mode!=='register'&&<Pressable accessibilityRole="button" disabled={busy} onPress={()=>{if(typeof window!=='undefined')window.location.reload()}} style={{padding:12,alignItems:'center'}}><Text style={{color:ink,fontWeight:'700'}}>Sprawdź link ponownie</Text></Pressable>}
-  <Pressable accessibilityRole="button" onPress={submit} disabled={busy} style={{backgroundColor:'#E7BB5B',padding:16,borderRadius:12,alignItems:'center',opacity:busy?.5:1}}><Text style={{color:'#14263B',fontWeight:'900'}}>{busy?'Przetwarzanie…':mode==='register'?'Załóż konto':mode==='login'?'Zaloguj się':mode==='reset'?'Wyślij link':'Zmień hasło'}</Text></Pressable>
- {(canResend||linkNeedsConfirmation&&mode==='login')&&(mode==='login'||mode==='register')&&<Pressable accessibilityRole="button" disabled={busy||resendWait>0} onPress={resendConfirmation} style={{padding:12,alignItems:'center',opacity:busy||resendWait>0?.6:1}}><Text style={{color:ink,fontWeight:'700'}}>{resendWait>0?'Wyślij ponownie za '+resendWait+' s':'Wyślij ponownie potwierdzenie e-mail'}</Text></Pressable>}
- {(mode==='reset'||mode==='new-password')&&<Pressable accessibilityRole="button" disabled={busy} onPress={()=>{if(authRequest.current)return;clearPasswordRecoveryFlag();setCanRetryRecovery(false);setMode('login');setPassword('');setConfirmPassword('');setMessage('')}} style={{padding:12,alignItems:'center'}}><Text style={{color:ink,fontWeight:'700'}}>{activeEmail?'Wróć do profilu':'Wróć do logowania'}</Text></Pressable>}
- {(mode==='login'||mode==='register')&&<Pressable accessibilityRole="button" disabled={busy} onPress={()=>{if(authRequest.current)return;setMode(mode==='register'?'login':'register');setMessage('')}} style={{padding:12,alignItems:'center'}}><Text style={{color:ink,fontWeight:'700'}}>{mode==='register'?'Mam już konto — zaloguj':'Utwórz nowe konto'}</Text></Pressable>}
- {mode==='login'&&<Pressable accessibilityRole="button" disabled={busy} onPress={()=>{if(authRequest.current)return;setMode('reset');setMessage('')}} style={{padding:12,alignItems:'center'}}><Text style={{color:ink}}>Nie pamiętam hasła</Text></Pressable>}
+  {canRetryRecovery&&mode!=='register'&&<Pressable accessibilityRole="button" disabled={busy} onPress={()=>{if(typeof window!=='undefined')window.location.reload()}} style={{padding:12,alignItems:'center'}}><Text style={{color:ink,fontWeight:'700'}}>{t("Sprawdź link ponownie")}</Text></Pressable>}
+  <Pressable accessibilityRole="button" onPress={submit} disabled={busy} style={{backgroundColor:'#E7BB5B',padding:16,borderRadius:12,alignItems:'center',opacity:busy?.5:1}}><Text style={{color:'#14263B',fontWeight:'900'}}>{t(busy?'Przetwarzanie…':mode==='register'?'Załóż konto':mode==='login'?'Zaloguj się':mode==='reset'?'Wyślij link':'Zmień hasło')}</Text></Pressable>
+ {(canResend||linkNeedsConfirmation&&mode==='login')&&(mode==='login'||mode==='register')&&<Pressable accessibilityRole="button" disabled={busy||resendWait>0} onPress={resendConfirmation} style={{padding:12,alignItems:'center',opacity:busy||resendWait>0?.6:1}}><Text style={{color:ink,fontWeight:'700'}}>{resendWait>0?t('Wyślij ponownie za ')+resendWait+' s':t('Wyślij ponownie potwierdzenie e-mail')}</Text></Pressable>}
+ {(mode==='reset'||mode==='new-password')&&<Pressable accessibilityRole="button" disabled={busy} onPress={()=>{if(authRequest.current)return;clearPasswordRecoveryFlag();setCanRetryRecovery(false);setMode('login');setPassword('');setConfirmPassword('');setMessage('')}} style={{padding:12,alignItems:'center'}}><Text style={{color:ink,fontWeight:'700'}}>{t(activeEmail?'Wróć do profilu':'Wróć do logowania')}</Text></Pressable>}
+ {(mode==='login'||mode==='register')&&<Pressable accessibilityRole="button" disabled={busy} onPress={()=>{if(authRequest.current)return;setMode(mode==='register'?'login':'register');setMessage('')}} style={{padding:12,alignItems:'center'}}><Text style={{color:ink,fontWeight:'700'}}>{t(mode==='register'?'Mam już konto — zaloguj':'Utwórz nowe konto')}</Text></Pressable>}
+ {mode==='login'&&<Pressable accessibilityRole="button" disabled={busy} onPress={()=>{if(authRequest.current)return;setMode('reset');setMessage('')}} style={{padding:12,alignItems:'center'}}><Text style={{color:ink}}>{t("Nie pamiętam hasła")}</Text></Pressable>}
   </>}
  <View style={{marginTop:17,marginBottom:6,gap:8}}>
-  <Text style={{color:'#58677b',fontSize:12,lineHeight:20}}>TRENERKI oferuje autorskie kursy i autorskie dyplomy potwierdzające naukę. Dyplom można wpisać do CV jako szkolenie dodatkowe; nie jest kwalifikacją zawodową ani oficjalnym uprawnieniem.</Text>
+  <Text style={{color:'#58677b',fontSize:12,lineHeight:20}}>{t("TRENERKI oferuje autorskie kursy i autorskie dyplomy potwierdzające naukę. Dyplom można wpisać do CV jako szkolenie dodatkowe; nie jest kwalifikacją zawodową ani oficjalnym uprawnieniem.")}</Text>
   <View style={{flexDirection:'row',gap:17,flexWrap:'wrap'}}>
-   <Pressable onPress={()=>Linking.openURL(siteUrl+'/academy/regulamin.html')}><Text style={{fontSize:12,color:'#A8741C',fontWeight:'900'}}>Regulamin</Text></Pressable>
-   <Pressable onPress={()=>Linking.openURL(siteUrl+'/academy/prywatnosc.html')}><Text style={{fontSize:12,color:'#A8741C',fontWeight:'900'}}>Polityka prywatności</Text></Pressable>
-   <Pressable onPress={()=>Linking.openURL(siteUrl+'/academy/certyfikaty.html')}><Text style={{fontSize:12,color:'#A8741C',fontWeight:'900'}}>Zasady dyplomów</Text></Pressable>
-   <Pressable accessibilityRole="button" accessibilityLabel="Ustawienia plików cookie" onPress={()=>{
+   <Pressable onPress={()=>Linking.openURL(siteUrl+'/academy/regulamin.html'+(norwayFlow||confirmedLang?'#norway':''))}><Text style={{fontSize:12,color:'#A8741C',fontWeight:'900'}}>{t("Regulamin")}</Text></Pressable>
+   <Pressable onPress={()=>Linking.openURL(siteUrl+'/academy/prywatnosc.html')}><Text style={{fontSize:12,color:'#A8741C',fontWeight:'900'}}>{t("Polityka prywatności")}</Text></Pressable>
+   <Pressable onPress={()=>Linking.openURL(siteUrl+'/academy/certyfikaty.html')}><Text style={{fontSize:12,color:'#A8741C',fontWeight:'900'}}>{t("Zasady dyplomów")}</Text></Pressable>
+   <Pressable accessibilityRole="button" accessibilityLabel={t("Ustawienia plików cookie")} onPress={()=>{
     if(typeof window!=='undefined'&&typeof (window as any).TrenerkiAds?.openSettings==='function')
      (window as any).TrenerkiAds.openSettings();
     else void Linking.openURL(siteUrl+'/academy/prywatnosc.html#s8');
-   }}><Text style={{fontSize:12,color:'#A8741C',fontWeight:'900'}}>Ustawienia cookies</Text></Pressable>
+   }}><Text style={{fontSize:12,color:'#A8741C',fontWeight:'900'}}>{t("Ustawienia cookies")}</Text></Pressable>
   </View>
  </View>
  {isAdmin&&<Pressable accessibilityRole="button" onPress={()=>router.push('/admin')} style={{alignSelf:'center',padding:11,marginTop:15}}><Text style={{color:'#6b788d',fontSize:11}}>Staff</Text></Pressable>}
- {!norwayPilot&&<Text style={{fontSize:12,color:'#687789',marginTop:14}}>Rejestracja jest bezpłatna. Dostęp do płatnego kursu jest nadawany dopiero po potwierdzeniu zapłaty Stripe i obowiązuje przez 12 miesięcy. Darmowy kurs można odebrać po zalogowaniu.</Text>}
+ {!norwayPilot&&<Text style={{fontSize:12,color:'#687789',marginTop:14}}>{t("Rejestracja jest bezpłatna. Dostęp do płatnego kursu jest nadawany dopiero po potwierdzeniu zapłaty Stripe i obowiązuje przez 12 miesięcy. Darmowy kurs można odebrać po zalogowaniu.")}</Text>}
  </View></ScrollView>
 }
