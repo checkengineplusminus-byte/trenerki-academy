@@ -108,6 +108,53 @@ try{
   console.log('PASS clipped paving pixel equivalence on desktop and touch '+JSON.stringify(results));
  }
 
+ // Exercise the actual asphalt pass with multiple projected road ribbons.
+ // Compare the previous unrestricted texture bands, including wear paths,
+ // against the bounded implementation at identical backing resolutions.
+ {
+  const html=readFileSync('public/academy/driving-world.html','utf8');
+  const a=html.indexOf(' function grainClipRows('),b=html.indexOf(' function stoneGrain(',a);
+  const c=html.indexOf(' function roadFinish('),d=html.indexOf(' // All quality levels',c);
+  assert.ok(a>=0&&b>a&&c>=0&&d>c);
+  const source=html.slice(a,b)+html.slice(c,d);
+  const needle='pattern,80,grainClipRows(clipPoints,dpr)';
+  assert.equal(source.split(needle).length,2);
+  for(const mobile of [false,true]){
+   const context=await browser.newContext({viewport:mobile?{width:390,height:700}:{width:1280,height:720},isMobile:mobile,hasTouch:mobile});
+   try{
+    const page=await context.newPage();
+    const results=await page.evaluate(({source,needle,mobile})=>{
+     const w=mobile?390:1280,h=mobile?700:720,dpr=mobile?1.65:1.45;
+     const E={projection:r=>({dist:0,u:r.len*.5})};
+     const build=s=>new Function('E','streetMaterials',s+';return roadFinish;');
+     const before=build(source.replace(needle,'pattern,80')),after=build(source);
+     const tile=document.createElement('canvas');tile.width=tile.height=32;
+     const t=tile.getContext('2d');
+     for(let y=0;y<32;y++)for(let x=0;x<32;x++){t.fillStyle='rgba('+((x*31+y*13)%256)+','+((x*7+y*19)%256)+',120,.55)';t.fillRect(x,y,1,1);}
+     const roads=[0,1].map(i=>({A:{x:i*22,y:i*9},dx:1,dy:0,len:18,width:7,feature:{},tag:{}}));
+     const out=[];
+     for(const [lo,hi] of [[.54,.61],[.81,.92],[.05,.15]])for(const wet of [0,.6]){
+      const camera={depthCos:.9,depthSin:.43,eye:{x:14200,y:22450,z:3.1},groundPolygon:points=>points.map(([x,y])=>[w*(.1+x/55),h*(lo+(hi-lo)*y/15)])};
+      const draw=factory=>{
+       const canvas=document.createElement('canvas');canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+       const c=canvas.getContext('2d',{willReadFrequently:true});c.fillStyle='#706c60';c.fillRect(0,0,canvas.width,canvas.height);
+       c.setTransform(dpr,0,0,dpr,0,0);
+       let fills=0;const fill=c.fill.bind(c);c.fill=(...args)=>{fills++;return fill(...args);};
+       factory(E,{grain:c.createPattern(tile,'repeat')})(c,camera,.4,w,h,dpr,roads,wet);
+       return {pixels:c.getImageData(0,0,canvas.width,canvas.height).data,fills};
+      };
+      const old=draw(before),next=draw(after);let differences=0;
+      for(let i=0;i<old.pixels.length;i++)if(old.pixels[i]!==next.pixels[i])differences++;
+      out.push({mobile,lo,hi,wet,differences,before:old.fills,after:next.fills});
+     }
+     return out;
+    },{source,needle,mobile});
+    for(const result of results){assert.equal(result.differences,0,JSON.stringify(result));assert.ok(result.after<result.before,JSON.stringify(result));}
+    console.log('PASS asphalt clip equivalence '+JSON.stringify(results));
+   }finally{await context.close();}
+  }
+ }
+
  // Compare the production raster with the previous empty-row traversal.
  // Run the same clipped pedestrian and occluder geometry at both viewports.
  {

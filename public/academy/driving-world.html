@@ -3784,11 +3784,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(!pattern)return;
   // Near asphalt only. Keep sidewalks, tracks, gravel and junction centres
   // clear. The simulation's own stop bars and markings are drawn afterwards.
-  const lanes=[],eye=camera.eye;
+  const lanes=[],clipPoints=[],eye=camera.eye;
+  let collectClip=true;
   const ribbon=(r,a,b,left,right)=>{
    const at=(u,v)=>[r.A.x+u*r.dx-v*r.dy,r.A.y+u*r.dy+v*r.dx];
    const poly=camera.groundPolygon([at(a,left),at(b,left),at(b,right),at(a,right)]);
    if(poly.length<3)return;
+   if(collectClip)for(const p of poly)clipPoints.push(p);
    ctx.moveTo(...poly[0]);for(let i=1;i<poly.length;i++)ctx.lineTo(...poly[i]);ctx.closePath();
   };
   ctx.save();ctx.beginPath();
@@ -3803,8 +3805,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(b-a>border*2)lanes.push({r,a:Math.max(a,border),b:Math.min(b,r.len-border),half});
   }
   if(!lanes.length){ctx.restore();return;}
+  // Asphalt shares the same exact clipped row optimisation as paving.
+  // Collect only the initial road polygons, not the subsequent wear paths.
+  collectClip=false;
   ctx.clip();
-  groundGrain(ctx,camera,yaw,w,h,dpr,pattern,80);
+  groundGrain(ctx,camera,yaw,w,h,dpr,pattern,80,grainClipRows(clipPoints,dpr));
   // Broad, feathered wear paths, with a dark contact strip along the curb.
   for(const [width,alpha] of [[.40,.038],[.28,.044],[.16,.042]]){
    ctx.beginPath();
