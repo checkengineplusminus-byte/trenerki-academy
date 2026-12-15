@@ -1,5 +1,6 @@
 import React,{createContext,useCallback,useContext,useEffect,useRef,useState} from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {restoreLiftPrompt} from './liftPromptCompatibility';
 
 // Formative work stays on this device and never writes assessed course records.
 const Scope=createContext<string|null>(null);
@@ -20,6 +21,16 @@ async function fingerprint(text:string){
  return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
 }
 async function compatiblePhoto(scope:string,id:string,revision:string,saved:any){
+ if(scope.includes(',"no-lift-teori",'))return restoreLiftPrompt(scope,id,revision,saved,async prefix=>{
+  const rows:{key:string;raw:string}[]=[];
+  for(const key of await AsyncStorage.getAllKeys()){
+   if(!key.startsWith(prefix))continue;
+   await pending.get(key);
+   const raw=await AsyncStorage.getItem(key);
+   if(raw)rows.push({key,raw});
+  }
+  return rows;
+ });
  if(!scope.includes(',"no-sja-risikovurdering",'))return;
  // Preserve the ungraded response to the same question across one reviewed
  // Polish terminology correction. Hash a tuple independent of JSON key order.
