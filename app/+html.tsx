@@ -11,7 +11,7 @@ export default function Root({children}: PropsWithChildren) {
       <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
       <ScrollViewStyleReset />
       <link rel="stylesheet" href={'/academy/academy-course-menu.v1.css?v='+navigationAssets['academy-course-menu.v1.css']} />
-      <script defer src="/office-traffic.js?v=1" referrerPolicy="no-referrer"></script>
+      <script defer src="/office-traffic.js?v=2" referrerPolicy="no-referrer"></script>
       {headNodes}
     </head>
     <body {...bodyAttributes}>{children}{bodyNodes}</body>

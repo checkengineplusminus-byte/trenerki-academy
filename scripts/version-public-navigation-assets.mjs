@@ -44,7 +44,7 @@ for(const path of htmlFiles(root)){
  // Static academy documents do not load Expo's web shell.
  // The simulator's release digest is checked against unmodified GitHub sources.
  if(!path.endsWith('/driving-world.html')&&!path.includes('/forms/')&&!prepared.includes('/office-traffic.js')&&!/<meta\b[^>]*(?:content-security-policy|http-equiv=["']refresh)/i.test(prepared)){
-  prepared=prepared.replace(/<\/head>/i,'<script defer src="/office-traffic.js?v=1" referrerpolicy="no-referrer"></script></head>');
+  prepared=prepared.replace(/<\/head>/i,'<script defer src="/office-traffic.js?v=2" referrerpolicy="no-referrer"></script></head>');
  }
  if(/<header\b/i.test(prepared)&&!prepared.includes('/academy/course-share.js')){
   prepared=prepared.replace('</head>','<link rel="stylesheet" href="/academy/course-share.css"><script defer src="/academy/course-share.js"></script></head>');
