@@ -42,7 +42,8 @@ for(const path of htmlFiles(root)){
  const original=readFileSync(path,'utf8');
  let prepared=original;
  // Static academy documents do not load Expo's web shell.
- if(!path.includes('/forms/')&&!prepared.includes('/office-traffic.js')&&!/<meta\b[^>]*(?:content-security-policy|http-equiv=["']refresh)/i.test(prepared)){
+ // The simulator's release digest is checked against unmodified GitHub sources.
+ if(!path.endsWith('/driving-world.html')&&!path.includes('/forms/')&&!prepared.includes('/office-traffic.js')&&!/<meta\b[^>]*(?:content-security-policy|http-equiv=["']refresh)/i.test(prepared)){
   prepared=prepared.replace(/<\/head>/i,'<script defer src="/office-traffic.js?v=1" referrerpolicy="no-referrer"></script></head>');
  }
  if(/<header\b/i.test(prepared)&&!prepared.includes('/academy/course-share.js')){
