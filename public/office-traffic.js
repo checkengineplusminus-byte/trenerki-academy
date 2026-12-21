@@ -1,4 +1,4 @@
-// Anonymous daily totals. Only the word "start" or "view" is sent.
+// Anonymous daily totals. Only a fixed site code and "start" or "view" are sent.
 // A tab keeps one last-view timestamp, with no anonymous or account identifiers.
 ;(function () {
   'use strict';
@@ -10,6 +10,9 @@
         !['adrianflaga.com', 'inno.re', 'checkengineplusminus.com', 'trenerki.com'].includes(domain) ||
         !nav || nav.webdriver || /headless|crawler|spider|bot\b|lighthouse|prerender|puppeteer|playwright/i.test(nav.userAgent) ||
         typeof w.fetch !== 'function' || w.__officeVisitsMounted) return;
+    // Some hosting proxies rewrite Origin to the receiving site.
+    const tag = ({'adrianflaga.com':'s','checkengineplusminus.com':'g','trenerki.com':'a','inno.re':'i'})[domain];
+    if (!tag) return;
     const academy = domain === 'trenerki.com';
     const key = 'office:last-view:v1';
     let stopped = false, pending = false, path = '', last = 0, unavailable = false;
@@ -58,7 +61,7 @@
           } catch { unavailable = true; }
         }
         last = now;
-        const body = before > 0 && before <= now && now - before < 1800000 ? 'view' : 'start';
+        const body = tag + ':' + (before > 0 && before <= now && now - before < 1800000 ? 'view' : 'start');
         w.fetch('https://adrianflaga.com/site-visit', {
           method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors',
           cache: 'no-store', redirect: 'error', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body
