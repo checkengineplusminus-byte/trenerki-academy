@@ -130,7 +130,7 @@ function Gallery({course,lesson,locale,fallback,initialPhoto=1,library=false,rem
    <Pressable accessibilityRole="button" accessibilityLabel={({pl:'Wybierz zdjęcie',nb:'Velg bilde',en:'Choose a photo'})[locale]} accessibilityState={{expanded:picking}} onPress={()=>setPicking(!picking)} style={styles.button}><Text style={styles.buttonText}>{index+1} / {photos.length} ▾</Text></Pressable><Button label={t.after} disabled={index===photos.length-1} onPress={()=>move(1)}/></View>}
   {picking&&<View style={{gap:5}}>{photos.map((p,i)=><Pressable key={p.n} accessibilityRole="button" accessibilityState={{selected:i===index}} style={styles.button} onPress={()=>select(i)}><Text style={styles.buttonText}>{p.n}. {p.title}</Text></Pressable>)}</View>}
   {movieIndex>=0&&(current.motion?.trim()
-   ?<LessonMotion key={current.n} course={course} lesson={lesson} locale={locale} photo={current.n} description={current.motion}/>
+   ?<LessonMotion key={'motion:'+current.n} course={course} lesson={lesson} locale={locale} photo={current.n} description={current.motion}/>
    :<Button label={t.showMotion} onPress={()=>select(movieIndex)}/>)}
   {current.check&&<PracticeArea key={current.n} id={'photo:'+current.n}>{'answer' in current.check
    ?<WrittenReview key={current.n} question={current.check} lang={locale}/>
