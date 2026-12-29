@@ -724,17 +724,42 @@ function distantViewKey(env,q,m,L,W,H,color,player,actor){
  return key&&key+":"+Math.round((actor.steering||0)*12);
 }
 // On some drivers even a small drawImage from GL blocks on the entire
-// command queue. Measure real transfers. Keep the near player on the GPU
-// and move only traffic to our existing depth-tested rasterizer if needed.
+// command queue. Traffic has its own lower threshold, since there can
+// be multiple transfers per frame. The garage always uses full detail.
 let costlyCopies=0,trafficRasterUntil=0;
+// Some mobile browsers synchronously flush multisampled GL to the 2D
+// canvas. A single long frame (e.g. a shader compiling) must not switch
+// modes. Fall back only when player readbacks alone exhaust a frame.
+let blockedPlayerCopies=0,playerRasterUntil=0;
+function preferRaster(env,player,now){
+ if(env.preview||!env.pressure)return false;
+ // Retry a blocked player readback at rest. Never induce a periodic
+ // hitch in a long drive just because the timer expired.
+ if(playerRasterUntil&&now>=playerRasterUntil&&Math.abs(env.g?.v||0)<.05)playerRasterUntil=0;
+ return !!playerRasterUntil||!player&&now<trafficRasterUntil;
+}
+function recordTransfer(env,player,latency,end){
+ if(env.preview||!env.pressure)return;
+ if(player){
+  if(env.mirror)return;
+  blockedPlayerCopies=latency>16?blockedPlayerCopies+1:Math.max(0,blockedPlayerCopies-1);
+  if(blockedPlayerCopies>=3){
+   playerRasterUntil=trafficRasterUntil=end+45000;
+   blockedPlayerCopies=0;
+  }
+ }else{
+  costlyCopies=latency>1.3?Math.min(12,costlyCopies+2):Math.max(0,costlyCopies-1);
+  if(costlyCopies>=8){trafficRasterUntil=end+24000;costlyCopies=0;}
+ }
+}
 function draw(env,x,y,a,m,L,W,H,color,player,actor){
  if(!m?.id||!visualModel(m.id)||!env.oblique||!env.ctx?.drawImage)return false;
  env={...env,sunVector:localSun(env.sunlight,a)};
  const spec=visualModel(m.id).spec,boundH=spec.trackOnly?H*spec.pantographHeight/spec.height:H;
  const q=projection(env,x,y,a,L,W,boundH,actor);if(!q)return true; // known body outside the frustum, not a generic car
  if(player&&!env.preview&&!env.mirror)q.sprung=chassisMatrix(q.matrix,env.g?.suspension);
- const sample=!player&&!env.preview&&typeof performance!=="undefined";
- if(sample&&env.pressure&&performance.now()<trafficRasterUntil)
+ const sample=!env.preview&&typeof performance!=="undefined";
+ if(sample&&preferRaster(env,player,performance.now()))
   return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);
  if(!setup())return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);
  try{
@@ -820,8 +845,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   env.ctx.drawImage(source,0,0,width,height,q.x,q.y,q.w,q.h);
   if(sample){
    const end=performance.now(),latency=end-copyStart;
-   costlyCopies=latency>1.3?Math.min(12,costlyCopies+2):Math.max(0,costlyCopies-1);
-   if(costlyCopies>=8){trafficRasterUntil=end+24000;costlyCopies=0;}
+   recordTransfer(env,player,latency,end);
   }
   status.draws[env.preview?"garage":env.mirror?"mirror":"main"]++;return true;
  }catch(e){status.error=String(e);status.fallbacks++;try{gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);}catch{}return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);}
