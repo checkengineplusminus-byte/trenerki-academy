@@ -1991,7 +1991,10 @@ function worldEngine(options={}){
  function homeAccessWidth(access,seg,u){
   if(seg!==access.segments[0])return access.parkingWidth??access.width;
   const start=Math.min(seg.len*.5,roads[access.road].width/2),end=Math.min(seg.len,start+6),t=clamp((u-start)/Math.max(.1,end-start),0,1);
-  const road=roads[access.road],mouth=road.width<6&&(road.feature.settlement||road.feature.regional==="street")?8.8:7.6;
+  // Narrow roads leave less room for the rear axle to swing into a drive.
+  // Flare only the apron: both its rendered edges and tyre support taper
+  // back to the original property width within the same six metres.
+  const road=roads[access.road],mouth=clamp(9.7-(road.width-5.4),7.6,9.7);
   return mouth+(access.width-mouth)*t;
  }
  function homeAccessMesh(access,seg,pad=0){
