@@ -21,6 +21,19 @@ async function study(action:string,locale:Locale,course?:string,arg:Record<strin
  if(error)throw Error(error.message);
  return data;
 }
+// Only the service responsible for this course may confirm the absence of a grant.
+export async function hasCheckoutAccess(locale:Locale,slug:string):Promise<boolean>{
+ if(slug===sja){
+  try{await api('state',locale);return true}
+  catch(error){
+   if(error instanceof Error&&error.message==='preview_only')return false;
+   throw error;
+  }
+ }
+ const rows=await study('courses',locale);
+ if(!Array.isArray(rows))throw Error('access_unavailable');
+ return rows.some(row=>row?.slug===slug);
+}
 export async function courses(locale:Locale){
  const [generic,special]=await Promise.all([study('courses',locale),api('state',locale).catch(e=>{if(e.message==='preview_only')return null;throw e})]);
  return [...(special?[{slug:sja,title:title[locale]}]:[]),...generic] as {slug:string;title:string}[];

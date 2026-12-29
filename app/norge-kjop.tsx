@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Linking,Platform,Pressable,ScrollView,Text,View} from 'react-native';
 import {useLocalSearchParams,useRouter} from 'expo-router';
 import {supabase} from '../src/supabase';
-import {courses} from '../src/norway/studyClient';
+import {hasCheckoutAccess} from '../src/norway/studyClient';
 import {noTerms,offerText,practicalSlugs,type NoLang} from '../supabase/functions/_shared/norway-order';
 
 const text={
@@ -12,6 +12,10 @@ const text={
 };
 type Quote={title:Record<NoLang,string>;slug:string;amount:number;currency:'NOK'};
 type Offer=Quote & {mode:'released'};
+function validQuote(row:Quote|null,slug:string,lang:NoLang):row is Quote{
+ return !!row&&row.slug===slug&&row.currency==='NOK'&&Number.isSafeInteger(row.amount)&&row.amount>0
+  &&typeof row.title?.[lang]==='string'&&row.title[lang].trim().length>0;
+}
 const details={
  nb:{contents:'30 leksjoner, 8 trinnprøver og en avsluttende prøve med 16 spørsmål. Du kan laste ned en bekreftelse på fullført teori som PDF. Dokumentet bekrefter ikke antall opplæringstimer eller yrkeskompetanse.',review:'En kursansvarlig vurderer den skriftlige oppgaven din før du kan fullføre kurset.',access:'Mine kurs',expires:'Vi har ennå ikke mottatt betalingsbekreftelsen. Sjekk Mine kurs før du prøver igjen.'},
  pl:{contents:'30 lekcji, 8 testów działowych i egzamin końcowy z 16 pytaniami. Po zaliczeniu pobierzesz potwierdzenie ukończenia teorii w PDF. Dokument nie poświadcza liczby godzin ani uprawnień zawodowych.',review:'Przed ukończeniem kursu prowadzący musi ocenić Twoją pracę pisemną.',access:'Moje kursy',expires:'Nadal czekamy na potwierdzenie płatności. Przed ponowieniem zakupu sprawdź zakładkę Moje kursy.'},
@@ -73,8 +77,18 @@ function Checkout({account,slug,lang,returned}:{account:string|null;slug:string;
    if(offerError||sessionError||quoteError||(s?.user.id??null)!==account)throw Error();
    let has=false;
    if(s){const {data:p,error:e}=await supabase.rpc('ta_no_my_purchases');if(e)throw Error();has=(p||[]).some((row:{slug:string})=>row.slug===slug)}
-   const assigned=!!s&&!has&&(await courses(lang).catch(()=>[])).some(row=>row.slug===slug);
-   if(alive){setGranted(assigned);setCatalogue(quote);setOffer((offers||[]).find((o:Offer)=>o.slug===slug)||null);setOwned(has);setLoading(false)}
+   const assigned=!!s&&!has&&!!slug&&await hasCheckoutAccess(lang,slug);
+   const matches:Offer[]=Array.isArray(offers)?offers.filter(o=>o?.slug===slug):[];
+   const candidate=matches[0]??null;
+   const current=validQuote(quote,slug,lang)?quote:null;
+   const conflict=!Array.isArray(offers)||matches.length>1||(quote!=null&&!current)
+    ||(candidate!==null&&(!current||!validQuote(candidate,slug,lang)
+      ||candidate.mode!=='released'||candidate.amount!==current.amount));
+   if(alive){
+    setGranted(assigned);setOwned(has);setLoading(false);
+    setCatalogue(conflict?null:current);setOffer(conflict?null:candidate);
+    if(conflict&&!has&&!assigned&&!returned)setError(t.change);
+   }
    return has||assigned;
   }
   let timer:ReturnType<typeof setTimeout>;let tries=0;
@@ -93,12 +107,23 @@ function Checkout({account,slug,lang,returned}:{account:string|null;slug:string;
    if(e){let code='';try{code=(await e.context.json()).error}catch{}
     if(code==='already_owned'){setReload(x=>x+1);return}
     if(code==='sales_closed'){setOffer(null);return}
-    throw Error(code==='quote_changed'?t.change:t.error)}
+    if(code==='quote_changed'){
+     setOffer(null);setCatalogue(null);setAccepted(false);setImmediate(false);setError(t.change);return;
+    }
+    throw Error(t.error)}
    if(typeof data?.url!=='string'||new URL(data.url).origin!=='https://checkout.stripe.com')throw Error(t.error);
    if(Platform.OS==='web')window.location.assign(data.url);else await Linking.openURL(data.url);
   }catch(e){setError(e instanceof Error?e.message:t.error)}finally{setPaying(false)}
  }
- function check(label:string,value:boolean,set:(v:boolean)=>void){return <Pressable accessibilityRole="checkbox" accessibilityState={{checked:value}} onPress={()=>set(!value)} style={{paddingVertical:9}}><Text style={{fontSize:16,lineHeight:23}}>{value?'☑':'☐'}  {label}</Text></Pressable>}
+ function check(label:string,value:boolean,set:(v:boolean)=>void){
+  return <Pressable accessibilityRole="checkbox" accessibilityState={{checked:value}} aria-checked={value}
+   onKeyDown={Platform.OS!=='web'?undefined:e=>{
+    if(e.nativeEvent.key!==' '||e.defaultPrevented)return;
+    e.preventDefault();
+    if(!e.nativeEvent.repeat)set(!value);
+   }}
+   onPress={()=>set(!value)} style={{paddingVertical:9}}><Text style={{fontSize:16,lineHeight:23}}>{value?'☑':'☐'}  {label}</Text></Pressable>
+ }
  const btn=(label:string,fn:()=>void,disabled=false)=><Pressable accessibilityRole="button" disabled={disabled} onPress={fn} style={[button,{opacity:disabled?.55:1}]}><Text style={{color:'#194638',fontSize:16,fontWeight:'700'}}>{label}</Text></Pressable>;
  const quoted=offer||catalogue;
  const price=quoted?new Intl.NumberFormat(lang,{style:'currency',currency:'NOK'}).format(quoted.amount/100):'';

@@ -61,7 +61,7 @@ export default function Pilot(){
  const [lastStage,setLastStage]=useState<{key:string;stage:number;score:number;total:number}|null>(null);
  const [showExamReview,setShowExamReview]=useState(false);
  const [stageRetry,setStageRetry]=useState<{score:number;total:number;feedback:{id:string;why:string}[]}|null>(null);
- const [refresh,setRefresh]=useState(0);const lock=useRef(false);const scroller=useRef<React.ComponentRef<typeof ScrollView>>(null);
+ const [refresh,setRefresh]=useState(0);const lock=useRef<symbol|null>(null);const scroller=useRef<React.ComponentRef<typeof ScrollView>>(null);
  const [dirty,setDirty]=useState(false);
  const [draftSaved,setDraftSaved]=useState(false);
  const signedAccount=useRef<string|null>(null);
@@ -73,10 +73,17 @@ export default function Pilot(){
  const wide=screenWidth>=960;
  const receipt=success&&lastStage?.key===key?lastStage:null;
  const coursePlanVisible=screenWidth>=1100&&!!book&&!!state&&!loading&&!receipt;
- useEffect(()=>{setLastStage(null);setSuccess(false)},[key]);
+ // A previous session may finish its request after another assignment has opened.
+ useEffect(()=>{
+  setBusy(false);setLastStage(null);setSuccess(false);
+  return ()=>{lock.current=null};
+ },[key]);
  useEffect(()=>{const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
   const id=session?.user.id??null;
-  if(signedAccount.current&&signedAccount.current!==id)clearAccountDrafts(signedAccount.current);
+  if(signedAccount.current!==id){
+   lock.current=null;setBusy(false);
+   if(signedAccount.current)clearAccountDrafts(signedAccount.current);
+  }
   signedAccount.current=id;setUser(id);
  });return()=>subscription.unsubscribe()},[]);
  useEffect(()=>{
@@ -137,9 +144,11 @@ export default function Pilot(){
  function update(k:string,v:string){persist({...draftForm.current,[k]:v},rows)}
  function discard(){if(key)clearDraft(key);setDirty(false);setDraftSaved(false);setRefresh(x=>x+1)}
  async function save(start=false){
-  if(lock.current||!state)return;lock.current=true;setBusy(true);setError('');setSuccess(false);
+  if(lock.current||!state)return;
+  const request=Symbol();lock.current=request;setBusy(true);setError('');setSuccess(false);
   try{
    const result=start?await startExam(locale,course):await submit(locale,course,state,form,rows);
+   if(lock.current!==request)return;
    if(result?.stageResult&&!result.stageResult.passed){setStageRetry(result.stageResult);moveTop();return}
    const passed=state.kind==='checkpoint'&&result?.stageResult?.passed===true;
    setLastStage(passed?{key,stage:state.stage,score:result.stageResult.score,total:result.stageResult.total}:null);
@@ -150,12 +159,17 @@ export default function Pilot(){
    if(passed){setStageRetry(null);moveTop();return}
    setRefresh(x=>x+1);
   }
-  catch(e){const msg=(e as Error).message;setError(msg==='self_check_incorrect'?[t.incorrect,m.tips?.[0]].filter(Boolean).join(' '):/required|incomplete|invalid|distinct|five_rows|duplicate|scenario_or_decision/.test(msg)?t.invalid:t.error)}
-  finally{lock.current=false;setBusy(false)}
+  catch(e){
+   if(lock.current!==request)return;
+   const msg=(e as Error).message;setError(msg==='self_check_incorrect'?[t.incorrect,m.tips?.[0]].filter(Boolean).join(' '):/required|incomplete|invalid|distinct|five_rows|duplicate|scenario_or_decision/.test(msg)?t.invalid:t.error)}
+  finally{if(lock.current===request){lock.current=null;setBusy(false)}}
  }
  async function downloadResult(){
-  if(lock.current)return;lock.current=true;setBusy(true);setError('');
-  try{await downloadPilotRecord(course,locale)}catch{setError(t.error)}finally{lock.current=false;setBusy(false)}
+  if(lock.current)return;
+  const request=Symbol();lock.current=request;setBusy(true);setError('');
+  try{await downloadPilotRecord(course,locale)}
+  catch{if(lock.current===request)setError(t.error)}
+  finally{if(lock.current===request){lock.current=null;setBusy(false)}}
  }
  function input(key:string,label:string,max=6000,showLabel=true){
   const lessonMin=course===sja&&key!=='answer'?30:15;
@@ -216,7 +230,7 @@ export default function Pilot(){
   en:{info:'This account does not have access to the course yet. If you just paid, refresh the page in a moment.',programme:'View course programme',price:'Check price and availability'}
  }[locale];
  const needsAccess=!!key&&lockedAssignment===key;
- const inlineError=error && course===sja && writing && user && !loading && (!libraryLesson || currentLessonLink)
+ const inlineError=error && writing && user && !loading && (!libraryLesson || currentLessonLink)
   ? <SubmissionAlert message={error===t.error ? ({
     pl:'Nie udało się potwierdzić wysłania. Twoje odpowiedzi są nadal w formularzu. Sprawdź połączenie i spróbuj ponownie.',
     nb:'Vi kunne ikke bekrefte innsendingen. Svarene dine står fortsatt i skjemaet. Sjekk forbindelsen og prøv igjen.',
@@ -294,7 +308,8 @@ export default function Pilot(){
    {writing&&state.caseForm&&<><Block label={state.caseForm.scenario.title} value={state.caseForm.scenario.description}/>{state.caseForm.fields.map((f:string,i:number)=>input('section-'+i,f,3000))}{Array.from({length:6},(_,i)=>input('risk-'+i,t.risk+' '+(i+1),3000))}<Text>{t.decision}</Text>{choices('decision',[{id:'hold',text:t.hold},{id:'start',text:t.go}])}</>}
    {state.kind==='capstone'&&m.studyChecks?.length>0&&<WorkplaceDecisions key={[course,state.number,locale].join('/')} checks={m.studyChecks} locale={locale}/>}
    {writing&&state.kind==='capstone'&&<>{planKeys.map((k,i)=>input(k,t.plan[i],650))}{Array.from({length:rows},(_,i)=><View key={i} style={{gap:8}}><Text style={{fontWeight:'800'}}>{t.risk} {i+1}</Text>{riskKeys.map((k,j)=>input(i+'-'+k,t.row[j],650))}</View>)}
-    {rows<12&&<Action label={t.add} fn={()=>persist(draftForm.current,rows+1)}/>}{rows>5&&<Action label={t.remove} fn={()=>persist(Object.fromEntries(Object.entries(draftForm.current).filter(([k])=>!k.startsWith((rows-1)+'-'))),rows-1)}/>}
+    {rows<12&&<Action label={t.add} disabled={busy} fn={()=>{if(!lock.current)persist(draftForm.current,rows+1)}}/>}
+    {rows>5&&<Action label={t.remove} disabled={busy} fn={()=>{if(!lock.current)persist(Object.fromEntries(Object.entries(draftForm.current).filter(([k])=>!k.startsWith((rows-1)+'-'))),rows-1)}}/>}
     <Text>{t.decision}</Text>{choices('decision',[{id:'hold',text:t.hold},{id:'start',text:t.go}])}</>}
    {writing&&state.kind==='exam'&&<Text accessibilityLiveRegion="polite" style={{fontWeight:'700'}}>{examText.progress} {answeredExamQuestions} / {examQuestions.length}</Text>}
    {writing&&state.kind==='exam'&&state.questions.map((q:any,i:number)=><View key={q.id} style={{gap:8}}><Block label={String(i+1)} value={q.question}/>{q.options?choices(q.id,q.options):input(q.id,t.answer,4000)}</View>)}
