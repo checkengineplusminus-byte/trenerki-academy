@@ -1,7 +1,7 @@
 /* © 2026 TRENERKI. Player movement uses the same metre-based world as driving. */
 (function (root) {
   "use strict";
-  const VERSION = 1, RADIUS = .34, SPEED = 1.5, TURN_SPEED = 2.3, MAX_DT = .1, WALK_RADIUS = 120;
+  const VERSION = 1, RADIUS = .34, SPEED = 1.5, TURN_SPEED = 2.3, MAX_DT = .1, WALK_RADIUS = 200;
   const finitePose = p => !!p && [p.x, p.y, p.a].every(Number.isFinite);
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
   const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -13,7 +13,14 @@
     const active = g => g?.playerAvatar?.version === VERSION && g.playerAvatar.outside === true;
     const point = (p, forward, side) => E.orientedPoint ? E.orientedPoint(p.x,p.y,p.a,forward,side) : ({x:p.x+forward*Math.cos(p.a)-side*Math.sin(p.a),y:p.y+forward*Math.sin(p.a)+side*Math.cos(p.a)});
     const inWorld = p => finitePose({...p,a:p.a??0}) && p.x >= RADIUS && p.y >= RADIUS && p.x <= E.SIZE-RADIUS && p.y <= E.SIZE-RADIUS;
-    const landSafe = p => inWorld(p) && !["water","boundary","airport"].includes(E.landAt(p.x,p.y)) && !E.railCorridor?.(p.x,p.y);
+    const landSafe = p => {
+      if(!inWorld(p)||E.railCorridor?.(p.x,p.y))return false;
+      const land=E.landAt(p.x,p.y);
+      // The public terminal bays are on the airport parcel, but the runway
+      // and apron remain outside the public road network.
+      if(land==="airport")return !!E.locate?.(p.x,p.y,0,.65)?.r?.feature?.airport;
+      return land!=="water"&&land!=="boundary";
+    };
     const withinWalkRadius = (p, parked) => Math.hypot(p.x-parked.x,p.y-parked.y)<=WALK_RADIUS;
     const bodiesAt = (g,p,radius=12) => E.pedestrianSceneBodies(g,p.x,p.y,radius);
     const clear = (p,bodies) => landSafe(p) && bodies.every(b => E.pedestrianClearance(p,b) >= RADIUS-.00001);
@@ -62,9 +69,60 @@
       for(let i=1;i<=steps;i++)if(!clear({x:a.x+(b.x-a.x)*i/steps,y:a.y+(b.y-a.y)*i/steps},bodies))return false;
       return true;
     }
-    function enter(g) {
+    // Resolve the actual driver's door in the current simulation, not the
+    // last painted frame. Never transfer control of an online peer or a wreck.
+    function seatTarget(g) {
+      if(!active(g)||!carUnchanged(g)||!E.streetIndex||!E.parkedNear||blocked(g))return null;
+      const p=g.playerAvatar,candidates=[];
+      const consider=(n,at,source)=>{
+        if(!n||!finitePose(at)||n.crashed||n.riderDetached||n.load||n.kind==="cycle"||n.kind==="tram"||n.kind==="trailer"||
+          Math.abs(p.x-at.x)>15||Math.abs(p.y-at.y)>15||E.recoveryControls?.(g,n.id)||g.accident?.wreck?.id===n.id)return;
+        const index=E.streetIndex(n),v=E.R.vehicles[index];if(!v)return;
+        const cab=v.trailer?E.combinationBodies(at,v,n.trailerState)[0]:{...at,length:E.actorLength(n),width:E.actorWidth(n)};
+        const dx=p.x-cab.x,dy=p.y-cab.y,c=Math.cos(cab.a),s=Math.sin(cab.a);
+        const u=dx*c+dy*s,side=-dx*s+dy*c,l=cab.length,w=cab.width;
+        // Traffic can pass in a fraction of a second. Permit reaching a
+        // front door just as it draws level, including when it yields.
+        const theft=source==="traffic",lead=theft?Math.min(2.4,Math.abs(n.v||0)*.20):0;
+        const front=v.type==="hgv"||v.type==="bus"?l*.38:l*.16;
+        const door=point(cab,clamp(u,-l*.18,front),Math.sign(side||1)*(w/2+RADIUS+.035));
+        const gap=Math.hypot(door.x-p.x,door.y-p.y);
+        if(gap>1.85+lead||Math.abs(side)>w/2+RADIUS+(theft?2.2:1.85))return;
+        const bearing=Math.atan2(at.y-p.y,at.x-p.x);
+        candidates.push({n,at,index,door,gap,source,theft,rank:gap+.32*(1-Math.cos(bearing-p.a))});
+      };
+      for(const n of E.parkedNear(p.x,p.y,15,g))consider(n,n,"parking");
+      for(const n of g.traffic||[])consider(n,{...E.npcPoint(n),a:E.npcHeading(n)},"traffic");
+      for(const n of E.farmMachinesNear?.(g,p.x,p.y,90)||[])if(!(g.traffic||[]).some(o=>o.id===n.id))consider(n,n,"traffic");
+      for(const {n,p:at} of E.yardVehicles?.(g)||[]){
+        const row=g.yardStock.find(item=>"yard-"+item.wreck.id===n.id);
+        if(row?.age>=32)consider(n,at,row.age>=42&&row.age<74?"yard":"traffic");
+      }
+      for(const site of E.enforcementNear?.(g,145)||[])if(site.kind==="laser")consider({id:"laser-"+site.id,kind:"emergency",service:0,color:"#3777b6"},site,"patrol");
+      const patrol=E.pursuitActor?.(g);if(patrol)consider(patrol,patrol,"traffic");
+      if(!candidates.length)return null;
+      const own=Math.min(...doors(g).map(d=>Math.hypot(d.x-p.x,d.y-p.y)));
+      const ownRank=own+.32*(1-Math.cos(Math.atan2(g.y-p.y,g.x-p.x)-p.a));
+      let bodies;
+      for(const target of candidates.sort((a,b)=>a.rank-b.rank)){
+        if(own<=1.8&&ownRank<=target.rank)continue;
+        bodies??=bodiesAt(g,p,16);
+        if(segmentClear(g,p,target.door,bodies))return target;
+      }
+      return null;
+    }
+    function enter(g,beforeTransfer) {
       if(!active(g))return fail("inside","Jesteś już w pojeździe.");
       if(!carUnchanged(g))return fail("vehicle-moved","Pojazd zmienił pozycję. Podejdź do jego aktualnego miejsca postoju.");
+      const why=blocked(g);if(why)return why;
+      const target=seatTarget(g);
+      if(target){
+        const {n,at,index,source,theft}=target;
+        beforeTransfer?.();
+        E.takeStreetVehicle(g,n,at,source);
+        const label=E.vehicle(index).label;
+        return {ok:true,speed:theft?clamp(n.v||0,0,25):0,code:theft?"stolen":"switched",reason:theft?"Kradzież · "+label+". Policja rusza w pościg!":"Wsiadasz do pojazdu · "+label+"."};
+      }
       const p=g.playerAvatar,bodies=bodiesAt(g,p,12);
       const candidates=doors(g),distance=d=>Math.hypot(d.x-p.x,d.y-p.y);
       const door=candidates.find(d=>distance(d)<=1.8&&segmentClear(g,p,d,bodies));
@@ -93,7 +151,7 @@
       dx/=Math.max(1,magnitude);dy/=Math.max(1,magnitude);
       const speed=input.run?SPEED*2:SPEED;
       const target={x:p.x+dx*speed*seconds,y:p.y+dy*speed*seconds};
-      if(!withinWalkRadius(target,p.parked)){p.notice="Pieszo możesz oddalić się do 120 m od zaparkowanego pojazdu. Dalej pojedź samochodem.";return false;}
+      if(!withinWalkRadius(target,p.parked)){p.notice="Pieszo możesz oddalić się do "+WALK_RADIUS+" m od zaparkowanego pojazdu. Dalej pojedź samochodem.";return false;}
       const bodies=bodiesAt(g,p,12);
       let q=target;
       if(!segmentClear(g,p,q,bodies)){
@@ -132,7 +190,7 @@
       g.v=0;g.handbrake=true;g.braking=true;
       return {ok:true,code:"outside"};
     }
-    return Object.freeze({active,exit,enter,step,pose,serialize,restore,notice:g=>active(g)?g.playerAvatar.notice||"":"",speed:SPEED,radius:RADIUS,walkRadius:WALK_RADIUS});
+    return Object.freeze({active,exit,enter,seatTarget,step,pose,serialize,restore,notice:g=>active(g)?g.playerAvatar.notice||"":"",speed:SPEED,radius:RADIUS,walkRadius:WALK_RADIUS});
   }
   const api=Object.freeze({create,version:VERSION});
   root.TrenerkiDrivingPlayer=api;

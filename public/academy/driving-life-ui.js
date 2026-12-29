@@ -139,7 +139,7 @@
   }
   const walk=el('button','Wysiądź z pojazdu');walk.id='drive-life-walk';box.append(walk);
   const brake=el('button','Zaciągnij hamulec postojowy');brake.id='drive-life-brake';box.append(brake);brake.onclick=()=>{const g=getGame();if(Math.abs(g.v)>.05){tell('Najpierw zatrzymaj pojazd.');return;}g.handbrake=true;tell('Hamulec postojowy włączony.');save();};
-  const hint=el('p','Wysiądź lub wsiądź klawiszem E. Pieszo użyj W i S do chodzenia, A i D do obrotu. Przytrzymaj BIEG lub Z, aby biec. DO AUTA lub spacja obraca postać w stronę pojazdu. Podejdź do drzwi, aby wsiąść.');box.append(hint);
+  const hint=el('p','Wysiądź lub wsiądź klawiszem E. Pieszo użyj W i S do chodzenia, A i D do obrotu. Przytrzymaj BIEG lub Z, aby biec. DO AUTA lub spacja obraca postać w stronę pojazdu. Zielone punkty na minimapie oznaczają zaparkowane pojazdy. Podejdź do drzwi dowolnego auta. WSIĄDŹ pozwala odjechać z parkingu. UKRADNIJ przejmuje auto z kierowcą i uruchamia pościg policji. Zatrzymaj się do kontroli lub zgub radiowóz.');box.append(hint);
   const balance=el('p');balance.id='drive-life-balance';box.append(balance);
   const licence=el('p');licence.id='drive-life-licence';box.append(licence);
   box.append(el('h3','Zlecenia kierowcy'));const jobs=el('div');jobs.id='drive-life-jobs';box.append(jobs);
@@ -177,7 +177,8 @@
   function show(){if(getGame().practicalExamActive)return;pause();o.hideSettings?.();open=true;panel.hidden=false;result.textContent='';repairQuote=null;repair.textContent='Warsztat · sprawdź naprawę';refresh();close.focus();}
   function refresh(){
    const g=getGame(),cat=E.vehicle(g.index).cat;
-   walk.textContent=foot()?'Wsiądź do swojego pojazdu':'Wysiądź z pojazdu';walk.disabled=!Player;
+   const target=foot()&&Player.seatTarget(getGame());
+   walk.textContent=foot()?(target?(target.theft?'Ukradnij · ':'Wsiądź · ')+E.vehicle(target.index).label:'Wsiądź do swojego pojazdu'):'Wysiądź z pojazdu';walk.disabled=!Player;
    const licensed=E.hasDrivingLicence?.(g,cat)===true;
    licence.textContent='Wirtualne prawo jazdy · kat. '+cat+': '+(licensed?'zdane':'nauka / wymagany egzamin w grze');
    balance.textContent='Pieniądze w grze: '+Math.round(g.career?.balance||0)+' zł · osobno od punktów treningowych i nagród za kursy.';
@@ -227,12 +228,16 @@
   function changeSeat(){
    if(!Player||getGame().practicalExamActive)return;
    // Check speed and door clearance before pause clears the driving input.
-   const r=foot()?Player.enter(getGame()):Player.exit(getGame());
+   const r=foot()?Player.enter(getGame(),()=>Careers?.captureVehicle?.(E,getGame())):Player.exit(getGame());
    if(!r?.ok){if(open)tell(r);else o.notice?.(r?.reason);return r;}
    pause();
    for(const id of ['category','vehicle']){const n=document.getElementById(id);if(n)n.disabled=foot();}
    o.resetCamera?.();closePanel();
-   const message=foot()?'Idziesz pieszo. Pojazd pozostaje zaparkowany.':'Jesteś w swoim pojeździe.';
+   if(r.code==='switched'||r.code==='stolen'){
+    seenCall=null;assistance.scan(getGame(),0,true);
+    o.transferred?.(r.code,r.speed);
+   }
+   const message=foot()?'Idziesz pieszo. Pojazd pozostaje zaparkowany.':r.reason;
    status(message);o.notice?.(message);
    return r;
   }
@@ -257,7 +262,7 @@
   }
   function nearby(){return !getGame().practicalExamActive&&performance.now()-(online.at||0)<6000?online.peers:[];}
   function heartbeat(t,embedded){if(t-lastPose<1000)return;lastPose=t;const g=getGame();if(g.practicalExamActive)return;if(foot())for(const id of ['category','vehicle']){const n=document.getElementById(id);if(n)n.disabled=true;}if(!embedded)return;const p=foot()?Player.pose(g):g;window.parent.postMessage({type:'trenerki-driving-online-pose',mode:'journey',pose:{world:String(E.WORLD_VERSION)+'-'+E.ROAD_GEOMETRY_REVISION,x:p.x,y:p.y,a:p.a,v:foot()?(p.v||0):g.v,vehicle:g.index,onFoot:foot()}},location.origin);}
-  return {changeSeat,helpLabel:assistance.helpLabel,parkedActor:n=>getGame().practicalExamActive?n:assistance.actor(n),open:()=>open,foot,pose:()=>foot()?Player.pose(getGame()):null,restore,tick,receive,nearby,heartbeat,show,refresh};
+  return {changeSeat,seatTarget:()=>Player?.seatTarget(getGame()),helpLabel:assistance.helpLabel,parkedActor:n=>getGame().practicalExamActive?n:assistance.actor(n),open:()=>open,foot,pose:()=>foot()?Player.pose(getGame()):null,restore,tick,receive,nearby,heartbeat,show,refresh};
  }
  root.TrenerkiDrivingLife={create,createAssistance};
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -44,8 +44,8 @@ const journey=g=>JSON.stringify(Object.fromEntries(Object.entries(g).filter(([k]
  const before=P.pose(g);P.step(g,{gas:true,brake:true},.1);eq(P.pose(g).x,before.x);
  const a=P.pose(g).a;P.step(g,{right:true},.1);check(Math.abs(P.pose(g).a-a-.23)<1e-8,'turn without moving');
  const g2=fresh(),g3=fresh();P.exit(g2);P.exit(g3);for(let i=0;i<100;i++)P.step(g2,{gas:true},.05);for(let i=0;i<200;i++)P.step(g3,{gas:true},.025);check(Math.hypot(P.pose(g2).x-P.pose(g3).x,P.pose(g2).y-P.pose(g3).y)<1e-7,'movement independent of display rate');
- const edge=fresh();P.exit(edge);edge.playerAvatar.x=edge.x+P.walkRadius-.01;edge.playerAvatar.walkDistance=120;
- const beforeEdge=P.serialize(edge);check(!P.step(edge,{gas:true},.1));eq(P.serialize(edge),beforeEdge,'neighbourhood limit does not teleport avatar');check(P.notice(edge).includes('120 m'),'explicit walk radius explanation');check(P.step(edge,{reverse:true},.1));eq(P.notice(edge),'','return towards car clears limit notice');
+ const edge=fresh();P.exit(edge);edge.playerAvatar.x=edge.x+P.walkRadius-.01;edge.playerAvatar.walkDistance=P.walkRadius;
+ const beforeEdge=P.serialize(edge);check(!P.step(edge,{gas:true},.1));eq(P.serialize(edge),beforeEdge,'neighbourhood limit does not teleport avatar');check(P.notice(edge).includes(P.walkRadius+' m'),'explicit walk radius explanation');check(P.step(edge,{reverse:true},.1));eq(P.notice(edge),'','return towards car clears limit notice');
 }
 {
  const g=fresh();check(P.exit(g).ok);const saved=P.serialize(g);
@@ -70,7 +70,7 @@ const journey=g=>JSON.stringify(Object.fromEntries(Object.entries(g).filter(([k]
  const axisOnly={...fake,propertySegmentClear:(a,b)=>a.x===b.x||a.y===b.y};
  const S=create(axisOnly),g=fresh();check(S.exit(g).ok);
  const r=S.walkRadius-.01;
- Object.assign(g.playerAvatar,{x:g.x+r*.5,y:g.y+r*Math.sqrt(.75),walkDistance:120});
+ Object.assign(g.playerAvatar,{x:g.x+r*.5,y:g.y+r*Math.sqrt(.75),walkDistance:P.walkRadius});
  const p=S.pose(g);check(S.step(g,{moveX:.8,moveY:-.6},.1));
  eq(S.pose(g).x,p.x,'outside-circle x slide is rejected');
  check(S.pose(g).y<p.y,'legal y slide remains available');
@@ -81,7 +81,7 @@ const journey=g=>JSON.stringify(Object.fromEntries(Object.entries(g).filter(([k]
  // A moving obstruction may occupy a saved position near the limit.
  // A recovery point beyond that limit must not strand the player there.
  const g=fresh();check(P.exit(g).ok);
- Object.assign(g.playerAvatar,{x:g.x+P.walkRadius-.01,y:g.y,walkDistance:120});
+ Object.assign(g.playerAvatar,{x:g.x+P.walkRadius-.01,y:g.y,walkDistance:P.walkRadius});
  const saved=P.serialize(g);
  const obstruction={x:saved.x,y:saved.y,a:0,length:.02,width:.02};
  const ground={...fake,pedestrianSceneBodies:()=>[obstruction],pedestrianGroundPose:raw=>({...raw,x:raw.x+.6})};
