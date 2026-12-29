@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Image, Pressable, StyleSheet, Text, View} from 'react-native';
+import {ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, View} from 'react-native';
 import {supabase} from '../supabase';
 import type {Locale} from './studyClient';
 import WorkplaceDecisions,{type WorkplaceCheck} from './WorkplaceDecisions';
@@ -9,14 +9,45 @@ import {PracticeArea,usePracticeScope,usePracticeAnswer,useEarlierPhotoChoices} 
 type Props = {course:string; lesson:number; locale:Locale; fallback?:React.ReactNode; initialPhoto?:number; library?:boolean};
 type Photo = {n:number; title:string; alt:string; width:number; height:number; motion?:string; check?:WorkplaceCheck|Observation};
 const labels = {
- pl:{showMotion:'Przejdź do ćwiczenia z animacją',watch:'Otwórz animację',filmError:'Nie udało się wczytać animacji.',before:'Poprzednie zdjęcie',after:'Następne zdjęcie',retry:'Spróbuj ponownie',error:'Nie udało się wczytać zdjęcia.',loading:'Wczytywanie zdjęcia'},
- nb:{showMotion:'Gå til øvelsen med animasjon',watch:'Åpne animasjonen',filmError:'Animasjonen kunne ikke lastes.',before:'Forrige bilde',after:'Neste bilde',retry:'Prøv igjen',error:'Bildet kunne ikke lastes.',loading:'Laster bildet'},
- en:{showMotion:'Go to the animation exercise',watch:'Open animation',filmError:'Could not load the animation.',before:'Previous photo',after:'Next photo',retry:'Try again',error:'Could not load the photo.',loading:'Loading photo'}
+ pl:{showMotion:'Przejdź do ćwiczenia z animacją',watch:'Otwórz animację',hide:'Zamknij animację',pending:'Wczytywanie animacji',filmError:'Nie udało się wczytać animacji.',before:'Poprzednie zdjęcie',after:'Następne zdjęcie',retry:'Spróbuj ponownie',error:'Nie udało się wczytać zdjęcia.',loading:'Wczytywanie zdjęcia'},
+ nb:{showMotion:'Gå til øvelsen med animasjon',watch:'Åpne animasjonen',hide:'Lukk animasjonen',pending:'Laster animasjonen',filmError:'Animasjonen kunne ikke lastes.',before:'Forrige bilde',after:'Neste bilde',retry:'Prøv igjen',error:'Bildet kunne ikke lastes.',loading:'Laster bildet'},
+ en:{showMotion:'Go to the animation exercise',watch:'Open animation',hide:'Close animation',pending:'Loading animation',filmError:'Could not load the animation.',before:'Previous photo',after:'Next photo',retry:'Try again',error:'Could not load the photo.',loading:'Loading photo'}
 };
 function Button({label,onPress,disabled=false}:{label:string;onPress:()=>void;disabled?:boolean}){
  return <Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={[styles.button,disabled&&styles.disabled]}>
   <Text style={styles.buttonText}>{label}</Text>
  </Pressable>;
+}
+// The player is mounted only on demand. Unmount on navigation so playback,
+// retries and late responses cannot follow the learner to another exercise.
+function LessonMotion({course,lesson,locale,photo,description}:{course:string;lesson:number;locale:Locale;photo:number;description:string}){
+ const t=labels[locale];
+ const [session,setSession]=useState(0);
+ const [uri,setUri]=useState('');
+ const [failed,setFailed]=useState(false);
+ useEffect(()=>{
+  if(session===0)return;
+  let active=true;
+  void (async()=>{
+   const {data,error}=await supabase.rpc('ta_no_lesson_motion',{p_course:course,p_lesson:lesson,p_lang:locale,p_photo:photo});
+   if(!active)return;
+   if(error||typeof data!=='string'||!data){setFailed(true);return}
+   setUri('data:video/mp4;base64,'+data);
+  })().catch(()=>{if(active)setFailed(true)});
+  return ()=>{active=false};
+ },[course,lesson,locale,photo,session]);
+ function toggle(){setUri('');setFailed(false);setSession(s=>s?0:1)}
+ return <View style={styles.block}>
+  <Button label={session?t.hide:t.watch} onPress={toggle}/>
+  {session>0&&<>
+   <Text selectable style={styles.alt}>{description}</Text>
+   {failed?<View style={styles.block}><Text accessibilityRole="alert">{t.filmError}</Text>
+    <Button label={t.retry} onPress={()=>{setFailed(false);setUri('');setSession(s=>s+1)}}/>
+   </View>:uri?<video key={session} controls playsInline muted preload="metadata" aria-label={description}
+    style={{display:'block',width:'100%',height:'auto',aspectRatio:'16 / 9',backgroundColor:'#101e29',borderRadius:7}}
+    src={uri} onError={()=>setFailed(true)}/>:<ActivityIndicator accessibilityLabel={t.pending}/>}
+  </>}
+ </View>;
 }
 function EarlierChoices({prompt,locale}:{prompt:string;locale:Locale}){
  const rows=useEarlierPhotoChoices(prompt);
@@ -39,6 +70,7 @@ function Gallery({course,lesson,locale,fallback,initialPhoto=1,library=false,rem
  const [failure,setFailure]=useState(false),[retry,setRetry]=useState(0),[listRetry,setListRetry]=useState(0);
  const touch=useRef<{x:number;y:number}|null>(null);
  const current=photos[index];
+ const movieIndex=Platform.OS==='web'?photos.findIndex(p=>p.motion?.trim()):-1;
  function select(i:number){
   if(!photos[i])return;
   setIndex(i);
@@ -52,7 +84,22 @@ function Gallery({course,lesson,locale,fallback,initialPhoto=1,library=false,rem
   setFailure(false);
   void (async()=>{
    const {data,error}=await supabase.rpc(photoRpc,{p_course:course,p_lesson:lesson,p_lang:locale});
-   if(active){if(error||!Array.isArray(data))setFailure(true);else {setPhotos(data);setListed(true);const i=data.findIndex(p=>p.n===initialPhoto);setIndex(i>=0?i:0)}}
+   if(!active)return;
+   if(error||!Array.isArray(data)){setFailure(true);return}
+   const list:Photo[]=data;
+   setPhotos(list);setListed(true);
+   const i=list.findIndex(p=>p.n===initialPhoto);setIndex(i>=0?i:0);
+   // The library index omits motion descriptions. Get just the permitted
+   // lesson index, never the video bytes, until the user selects a clip.
+   if(library&&Platform.OS==='web'&&list.length&&!list.some(p=>p.motion)){
+    try{
+     const extra=await supabase.rpc('ta_no_lesson_photos',{p_course:course,p_lesson:lesson,p_lang:locale});
+     if(!active||extra.error||!Array.isArray(extra.data))return;
+     const descriptions=new Map<number,string>();
+     for(const p of extra.data)if(typeof p?.motion==='string'&&p.motion.trim())descriptions.set(p.n,p.motion);
+     if(descriptions.size)setPhotos(list.map(p=>({...p,motion:descriptions.get(p.n)})));
+    }catch{/* Optional clip metadata must not interrupt the gallery. */}
+   }
   })().catch(()=>{if(active)setFailure(true)});
   return ()=>{active=false};
  },[course,lesson,locale,initialPhoto,listRetry,photoRpc]);
@@ -82,6 +129,9 @@ function Gallery({course,lesson,locale,fallback,initialPhoto=1,library=false,rem
   {photos.length>1&&<View style={styles.row}><Button label={t.before} disabled={!index} onPress={()=>move(-1)}/>
    <Pressable accessibilityRole="button" accessibilityLabel={({pl:'Wybierz zdjęcie',nb:'Velg bilde',en:'Choose a photo'})[locale]} accessibilityState={{expanded:picking}} onPress={()=>setPicking(!picking)} style={styles.button}><Text style={styles.buttonText}>{index+1} / {photos.length} ▾</Text></Pressable><Button label={t.after} disabled={index===photos.length-1} onPress={()=>move(1)}/></View>}
   {picking&&<View style={{gap:5}}>{photos.map((p,i)=><Pressable key={p.n} accessibilityRole="button" accessibilityState={{selected:i===index}} style={styles.button} onPress={()=>select(i)}><Text style={styles.buttonText}>{p.n}. {p.title}</Text></Pressable>)}</View>}
+  {movieIndex>=0&&(current.motion?.trim()
+   ?<LessonMotion key={current.n} course={course} lesson={lesson} locale={locale} photo={current.n} description={current.motion}/>
+   :<Button label={t.showMotion} onPress={()=>select(movieIndex)}/>)}
   {current.check&&<PracticeArea key={current.n} id={'photo:'+current.n}>{'answer' in current.check
    ?<WrittenReview key={current.n} question={current.check} lang={locale}/>
    :<WorkplaceDecisions key={current.n} checks={[current.check]} locale={locale}/>}
