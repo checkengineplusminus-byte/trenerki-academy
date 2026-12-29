@@ -3675,7 +3675,7 @@ function worldEngine(options={}){
  // Player avatars have their own collision-checked movement. Include their
  // real position in traffic avoidance without inventing a crossing at the
  // parked car, or drawing another copy in the NPC pedestrian stream.
- function playerPedestriansNear(g,radius=170){
+ function playerPedestriansNear(g,radius=200.001){
   const p=g.playerAvatar,parked=p?.parked;
   if(p?.version!==1||p.outside!==true||!parked||parked.index!==g.index||![p.x,p.y,parked.x,parked.y,parked.a].every(Number.isFinite)||Math.hypot(parked.x-g.x,parked.y-g.y)>.05||Math.abs(ang(parked.a-g.a))>.005||Math.hypot(p.x-g.x,p.y-g.y)>radius)return [];
   return roadsNear(p.x,p.y,12).flatMap(r=>{
@@ -3686,7 +3686,7 @@ function worldEngine(options={}){
  }
  function playerAvatarBody(g){
   const p=g.playerAvatar,s=p?.parked;
-  if(p?.version!==1||p.outside!==true||!s||s.index!==g.index||![p.x,p.y,p.a,s.x,s.y,s.a].every(Number.isFinite)||Math.hypot(s.x-g.x,s.y-g.y)>.05||Math.abs(ang(s.a-g.a))>.005||Math.hypot(p.x-g.x,p.y-g.y)>123.2)return null;
+  if(p?.version!==1||p.outside!==true||!s||s.index!==g.index||![p.x,p.y,p.a,s.x,s.y,s.a].every(Number.isFinite)||Math.hypot(s.x-g.x,s.y-g.y)>.05||Math.abs(ang(s.a-g.a))>.005||Math.hypot(p.x-g.x,p.y-g.y)>200.001)return null;
   return {id:"player-avatar",kind:"pedestrian",playerAvatar:true,x:p.x,y:p.y,a:p.a,v:0,length:.68,width:.68,road:-1,dir:1};
  }
  function avatarOccupies(g,p,a,length,width){const body=playerAvatarBody(g);return !!body&&npcContact({...p,a,length:length+.12,width:width+.12},body);}
@@ -4050,23 +4050,619 @@ function worldEngine(options={}){
  const missionChallengeAssignments=[["Dojechałeś do przychodni z przesyłką. Przed wejściem jest zakaz zatrzymywania, a parking dalej jest wolny. Jak wykonasz dostawę?",["Zatrzymam się przed wejściem, jeżeli dostawa potrwa mniej niż minutę.","Zaparkuję w dozwolonym miejscu i przekażę kopertę na postoju.","Włączę awaryjne i przekażę kopertę, pozostając na zakazie."],1,"Wykonanie dostawy nie uchyla zakazu zatrzymywania."],["Przy szkole dziecko jest częściowo zasłonięte przez zaparkowane auto. Jak pojedziesz?",["Zwolnię przed zasłoniętym miejscem, przygotowany do zatrzymania.","Utrzymam limit, jeżeli dziecko nie jest jeszcze widoczne na jezdni.","Zmienię tor bliżej osi jezdni bez wcześniejszego zwolnienia."],0,"Przewidywalne zagrożenie wymaga wcześniejszego zmniejszenia prędkości."],["Przed dłuższą trasą na stacji widzisz pełny bak, ale wskaźnik rezerwy był wcześniej niestabilny. Co sprawdzisz?",["Zignoruję wskazanie, skoro ostatnie tankowanie było pełne.","Wyzeruję licznik podróży zamiast sprawdzania wskaźnika.","Poziom paliwa i ewentualną niesprawność wskazania przed trasą."],2,"Kontrola paliwa jest elementem przygotowania do podróży."],["Minąłeś znak B-33 i zbliżasz się do D-6 bez sygnalizacji. Pieszy stoi przy krawędzi. Jak postąpisz?",["Utrzymam prędkość z B-33, dopóki pieszy nie znajdzie się na moim pasie.","Dostosuję prędkość do przejścia, obserwuję pieszego i jestem gotów ustąpić.","Zmienię pas, jeśli poprzedzający kierowca zwalnia przed przejściem."],1,"Znak limitu nie zwalnia z ostrożności i obowiązków przed przejściem."],["Na parkingu między zaparkowanymi autami pojawia się pieszy i cofający samochód. Jak ruszysz?",["Ruszam, jeśli pieszy jeszcze nie wchodzi na mój tor i mam pierwszeństwo.","Ruszam po klaksonie, oczekując, że cofający samochód się zatrzyma.","Powoli, po sprawdzeniu całego toru, z gotowością do zatrzymania."],2,"Parking wymaga ciągłej obserwacji martwych pól i niechronionych uczestników."],["Wiezie Cię GPS do drugiej hurtowni. Proponuje przejazd ulicą z zakazem dotyczącym Twojego pojazdu. Co zrobisz?",["Wybiorę legalną alternatywę i dowiozę dokument do celu.","Wjadę, jeśli dostawa jest zlecona i trwa krótko.","Wjadę, jeśli GPS zna aktualną trasę i nie pokazuje objazdu."],0,"Nawigacja nie uchyla ograniczeń wjazdu."],["Na terminalu czekasz na dokumenty na pochyłym stanowisku. Jak zabezpieczysz pojazd na czas postoju?",["Pozostawię na luzie, jeśli stoję krótko i pozostaję za kierownicą.","Zabezpieczę przed samoczynnym ruchem i ruszę dopiero po sprawdzeniu otoczenia.","Będę utrzymywał pozycję wyłącznie napędem bez hamulca."],1,"Krótki postój również wymaga zabezpieczenia przed samoczynnym ruchem."],["Wyjeżdżasz z obszaru zabudowanego za D-43, lecz droga nad wodę jest wąska i kręta. Co decyduje o prędkości?",["Wyłącznie ogólny limit poza obszarem zabudowanym.","Prędkość poprzedzającego samochodu, jeśli nie przekracza limitu.","Ograniczenia dla pojazdu oraz widoczność, nawierzchnia i sytuacja na drodze."],2,"Koniec obszaru zabudowanego nie oznacza automatycznie bezpiecznej większej prędkości."],["Znak D-1 wskazuje drogę z pierwszeństwem, ale przed Tobą sygnalizator pokazuje czerwone. Co obowiązuje?",["Czerwony sygnał, a znak nie zezwala wtedy na przejazd.","D-1 ma pierwszeństwo, jeśli ruch poprzeczny jest pusty.","D-1 obowiązuje, dopóki nie miniesz znaku D-2."],0,"Sygnalizacja ma pierwszeństwo przed znakami regulującymi pierwszeństwo."],["Podczas dyżuru przy szkole zbliża się karetka na sygnale. Przed Tobą korek. Jak pomagasz?",["Przyspieszam do punktu odbioru, by szybciej zwolnić drogę.","Bezpiecznie tworzę miejsce do przejazdu, w razie potrzeby zatrzymuję się.","Zatrzymuję się na środku pasa, niezależnie od toru karetki."],1,"Pojazd uprzywilejowany wymaga skutecznego, bezpiecznego ułatwienia przejazdu."]];
  missions.slice(5).forEach((m,i)=>{m.quiz=missionChallengeAssignments[i];});
  const missionCategoryChallenges={"AM":[["W dokumentacji motoroweru podano konstrukcyjną prędkość 45 km/h. Czy zmiana ograniczenia na drodze do 70 km/h zmienia jego klasyfikację?",["Nie, prędkość konstrukcyjna pozostaje cechą pojazdu.","Tak, jeśli motorower porusza się drogą poza miastem.","Tak, gdy kierujący ma także kategorię B."],0,"Klasyfikacja motoroweru zależy od cech konstrukcyjnych, nie limitu drogi."],["Motorower zbliża się do drogi ekspresowej, po której ruch odbywa się z większą prędkością. Jak wybierzesz trasę?",["Wjadę, jeśli limit na wlocie wynosi 50 km/h.","Wybiorę inną drogę dozwoloną dla motoroweru.","Wjadę pasem awaryjnym, by nie spowalniać samochodów."],1,"Motorower nie jest dopuszczony do ruchu na drodze ekspresowej."]],"agricultural":[["Ciągnik rolniczy może konstrukcyjnie jechać 40 km/h. Czy wyższy limit na autostradzie daje mu prawo wjazdu?",["Nie, wybiorę trasę dozwoloną dla ciągnika.","Tak, jeśli jadę wyłącznie prawym pasem.","Tak, jeśli ciągnik jest wyposażony w odpowiednie oświetlenie."],0,"Ciągnik rolniczy nie jest dopuszczony do ruchu na autostradzie."],["Osprzęt ciągnika zasłania część tylnych świateł przed wyjazdem na drogę. Jak przygotujesz pojazd?",["Wyjadę w dzień, kiedy światła nie są potrzebne innym kierowcom.","Zapewnię właściwe oznaczenie i widoczne wymagane światła oraz zabezpieczę osprzęt.","Podniosę osprzęt bez sprawdzania zabezpieczeń, by odsłonić światła."],1,"Wymogi bezpieczeństwa osprzętu i oświetlenia obowiązują także podczas krótkiego przejazdu."]],"trailer":[["Skręcasz zestawem w wąską ulicę. Który obszar jest ważny poza torem auta ciągnącego?",["Tor wewnętrznych kół przyczepy, wychylenie i długość całego zestawu.","Tylko obszar przed przednim zderzakiem auta.","Tor przyczepy można pominąć, jeśli zaczep jest przegubowy."],0,"Przyczepa nie porusza się dokładnie po śladzie pojazdu ciągnącego."],["W czasie cofania zestawem kąt przyczepy szybko rośnie, a ograniczenie placu jest blisko. Co robisz?",["Kontynuuję cofanie, zakładając, że kąt sam zmaleje.","Zatrzymuję się, sprawdzam otoczenie i bezpiecznie koryguję ustawienie.","Zwiększam prędkość, aby szybciej wyprostować zestaw."],1,"Narastające załamanie zestawu wymaga wczesnej korekty."]],"hgv":[["Ciężarówka ma DMC 18 t, lecz rzeczywistą masę 11 t. Znak B-18 pokazuje 12 t bez wyjątków. Czy sam ten znak zakazuje wjazdu?",["Nie, zakaz dotyczy rzeczywistej masy większej niż 12 t.","Tak, ponieważ DMC wynosi 18 t.","Tak, ponieważ wszystkie ciężarówki o DMC ponad 3,5 t objęte są B-18."],0,"B-18 dotyczy rzeczywistej masy całkowitej; inne ograniczenia nadal obowiązują."],["Zbliżasz się ciężarówką do skrętu w prawo, a rowerzysta znajduje się w pobliżu prawego boku. Co robisz?",["Skręcam powoli, bo mam włączony kierunkowskaz i duży pojazd.","Wstrzymuję skręt do sprawdzenia martwego pola i ustąpienia rowerzyście.","Rozpoczynam szeroki skręt, oceniając rowerzystę dopiero w trakcie."],1,"Martwe pole ciężarówki nie zwalnia z obowiązku obserwacji i ustąpienia."]],"bus":[["Autobus przewozi stojących pasażerów i zbliża się do czerwonego światła. Jak planujesz hamowanie?",["Wcześnie i płynnie, uwzględniając przyczepność oraz bezpieczeństwo pasażerów.","Później i mocniej, by jak najdłużej utrzymać płynność ruchu.","Tak samo jak pustym autobusem, jeśli oba mają sprawny ABS."],0,"Pasażerowie stojący są szczególnie narażeni na nagłe zmiany przyspieszenia."],["Z zatoki w obszarze zabudowanym chcesz włączyć się autobusem do ruchu, samochód jest już tuż obok. Jak reagujesz?",["Wyjeżdżam, bo każdy kierowca ma obowiązek natychmiast zrobić miejsce.","Sygnalizuję zamiar i czekam na bezpieczny wyjazd.","Wysuwam przód na pas, aby zmusić kierowcę do zatrzymania."],1,"Obowiązek ułatwienia wyjazdu autobusu nie pozwala mu stworzyć zagrożenia."]],"motorcycle":[["Motocykl ma prawidłowo dobrany homologowany kask, ale pasek jest luźny. Co robisz?",["Dopasowuję i zapinam go prawidłowo przed ruszeniem.","Ruszam, jeśli kask ciasno przylega do głowy.","Ruszam na krótką trasę i poprawiam pasek podczas postoju w ruchu."],0,"Prawidłowe zapięcie jest niezbędne do działania ochronnego kasku."],["Na mokrym zakręcie widzisz metalową pokrywę studzienki. Jak dostosujesz tor i prędkość?",["Zwiększę pochylenie na studzience, żeby szybciej ją minąć.","Zwolnię przed nią, ograniczę pochylenie i gwałtowne ruchy na śliskiej powierzchni.","Zahamuję dopiero na studzience, gdy przednie koło znajdzie się na metalu."],1,"Mokra metalowa powierzchnia może mieć mniejszą przyczepność."]],"quad":[["Przed jazdą quadem po drodze publicznej sprawdzasz pojazd i uprawnienia. Co decyduje o dopuszczeniu?",["Klasyfikacja i dopuszczenie pojazdu do ruchu oraz właściwe uprawnienia.","Wyłącznie pojemność silnika, niezależnie od dokumentów.","Wyłącznie fakt, że kierowca ma dowolną kategorię prawa jazdy."],0,"Uprawnienia zależą od kategorii pojazdu i jego dopuszczenia do ruchu."],["Na łuku mokrej drogi prowadzisz otwarty czterokołowiec. Jak ograniczysz ryzyko utraty kontroli?",["Zahamuję dopiero przy maksymalnym skręcie, aby wykorzystać napęd.","Zmniejszę prędkość przed łukiem i uniknę gwałtownych zmian toru.","Utrzymam limit, bo cztery koła zapobiegają utracie przyczepności."],1,"Cztery koła nie gwarantują stabilności przy zbyt dużej prędkości i śliskiej nawierzchni."]]};
+ // Training campaign. IDs, completion ledgers and rewards of M1–15 are stable.
+ // Dispatches link through a common story, but all targets are chosen on the
+ // current vehicle's connected road network, never by teleporting the driver.
+ for(const m of missions){m.km=m.id;m.chapter=m.id<=5?"Pierwsze trasy":m.id<=10?"Dyżur w mieście":"W teren";}
+ const footAt=(place,button)=>({place,action:"foot",button});
+ const inspectAt=(place,button)=>({place,action:"inspect",button});
+ const fuelAt=()=>({place:"fuel",action:"fuel"});
+ let chapter;
+ function dispatch(title,goal,stages,question,right,second,third,explanation){
+  const id=missions.length+1;
+  const options=[right,second,third],correct=(Math.floor(id/3)+2*id)%3;
+  [options[0],options[correct]]=[options[correct],options[0]];
+  missions.push({id,km:id,chapter,title,goal,stages,quiz:[question,options,correct,explanation]});
+ }
+ chapter="Paczka bez adresu";
+ dispatch("Klucz od skrytki","W hurtowni czeka klucz do szkolnej skrytki. Odbierz go w okienku, podjedź pod szkołę i zanieś klucz woźnej.",
+  [stopAt("warehouse","Odbierz klucz"),footAt("school","Przekaż klucz woźnej")],
+  "Na parkingu szkoły woźna macha do Ciebie zza szlabanu. Czy możesz przekazać klucz bezpośrednio z pasa wjazdowego?",
+  "Zwalniam wjazd, parkuję i podchodzę do woźnej.","Zatrzymuję się przy szlabanie, dopóki woźna nie podejdzie.","Wjeżdżam za dostawcą, zanim szlaban opadnie.",
+  "Przekazanie klucza na parkingu nie blokuje wjazdu. Przy szlabanie kierowcy skupiają się na otwierającym przejeździe.");
+ dispatch("Ślad na etykiecie","Z tyłu pojazdu została taśma z numerem paczki. Sprawdź ją na parkingu szkoły, przejedź wolno przez pasaż i zaparkuj przy hurtowni.",
+  [inspectAt("school","Odczytaj numer z taśmy"),slowAt("retail"),parkAt("warehouse")],
+  "Tuż po odczytaniu numeru ktoś przestawił wózek za Twoim pojazdem. Jak przygotujesz się do wyjazdu tyłem?",
+  "Sprawdzam ponownie obszar za pojazdem i szukam wolnego toru.","Korzystam z wcześniejszych oględzin, cofając po śladzie kół.","Obserwuję wyłącznie stronę, po której zostawiono wózek.",
+  "Oględziny opisują sytuację tylko w chwili sprawdzania. Po powrocie za kierownicę przeszkoda może już stać gdzie indziej.");
+ dispatch("Dwa podobne numery","Magazynier znalazł dwa listy przewozowe. Odbierz kopie, sprawdź adres w centrum i zanieś właściwą kartę na osiedle.",
+  [stopAt("warehouse","Odbierz obie kopie"),waitAt("centre",4),footAt("estate","Oddaj kartę adresową")],
+  "GPS podaje dwa wjazdy na osiedle. Krótszy kończy się przy bramie dla pieszych, drugi przy parkingu. Który wybierzesz?",
+  "Jadę na parking i porównuję numer budynku z kartą.","Podjeżdżam do bramy pieszej, skoro tam kończy się pinezka.","Pozostawiam przesyłkę w pierwszym budynku o tym numerze.",
+  "Wskazanie budynku i dostępny wjazd dla pojazdu mogą być różnymi punktami. Kartę sprawdzasz po zaparkowaniu.");
+ dispatch("Kto odebrał kopertę?","Na osiedlu czeka podpisany kwit. Odbierz go pieszo, wypatruj przystanku i przekaż kwit dyspozytorce w centrum.",
+  [footAt("estate","Odbierz podpisany kwit"),passSign("D-15"),stopAt("centre","Przekaż kwit")],
+  "Autobus zatrzymuje się tuż przed Twoim skrętem w boczną ulicę. Którego zagrożenia nie pokazuje sama strzałka nawigacji?",
+  "Przechodnia zasłoniętego przez autobus.","Zmiany godziny przyjazdu po wykonaniu skrętu.","Zmiany numeru drogi po skręcie.",
+  "Duży pojazd zasłania przestrzeń przy krawędzi jezdni. Najpierw odzyskaj widoczność, nawet jeżeli GPS już wskazuje skręt.");
+ dispatch("Zamknięcie reklamacji","Odbierz protokół w centrum, sprawdź mocowanie z tyłu pojazdu w hurtowni i dostarcz oryginał do szkoły.",
+  [stopAt("centre","Odbierz protokół"),inspectAt("warehouse","Sprawdź mocowanie"),footAt("school","Oddaj protokół")],
+  "Po kontroli z tyłu pojazdu zauważasz luźny koniec paska. Co potwierdza gotowość do odjazdu?",
+  "Pasek jest zabezpieczony, a zamknięcie sprawdzone po poprawce.","Klamra wygląda jak na zdjęciu z początku trasy.","Koniec paska pozostaje w obrysie, gdy pojazd stoi.",
+  "Na postoju luźny pasek może wyglądać stabilnie. Przed odjazdem sprawdź również mocowanie po korekcie.");
+ chapter="Otwarcie kąpieliska";
+ dispatch("Pierwszy obchód","Ratownicy nie dostali planu dojazdu. Odbierz mapę w centrum, sprawdź drogę przy tablicy końca miejscowości i zanieś mapę na kąpielisko.",
+  [stopAt("centre","Odbierz mapę"),passSign("E-18a"),footAt("coastal-bathing","Przekaż mapę ratownikowi")],
+  "Na mapie wjazd do kąpieliska i droga techniczna kończą się przy tej samej plaży. Co podasz ekipie, która ma przyjechać za Tobą?",
+  "Nazwę kąpieliska, drogę do parkingu i stronę wjazdu.","Położenie wieży ratowniczej na brzegu.","Samą odległość od ostatniej tablicy miejscowości.",
+  "Punkt widoczny na brzegu nie wyznacza przejezdnego wjazdu. Nazwa i kierunek dojazdu odróżnią dwa końce plaży.");
+ dispatch("Prześwit między słupkami","Obsługa chce otworzyć wąską bramę. Odbierz jej wymiary na plaży, przejedź wolno przez punkt przy kąpielisku i odnieś pomiar do centrum.",
+  [stopAt("beach","Odbierz pomiar bramy"),slowAt("coastal-bathing"),footAt("centre","Złóż kartę pomiaru")],
+  "W modelu brama ma @gate m szerokości, a pojazd @width m. Ile luzu pozostaje po każdej stronie przy idealnym wycentrowaniu?",
+  "Po 30 cm.","Po 60 cm.","Po 15 cm.",
+  "Różnica to 60 cm na cały przejazd. Połowa przypada na każdą stronę. Obliczenie dotyczy prostego wjazdu.");
+ dispatch("Pomyłka w magazynie","Zamiast oznaczeń sektora C przywieziono tabliczki B. W hurtowni porównaj oznaczenia z tyłu pojazdu, potem wymień kwit na plaży.",
+  [inspectAt("warehouse","Porównaj numery sektorów"),stopAt("beach","Wymień potwierdzenie")],
+  "Na kwicie są pola B–04 i C–04 z identyczną godziną. Jak unikniesz przypisania potwierdzenia niewłaściwej ekipie?",
+  "Sprawdzam literę sektora, numer i nazwisko odbiorcy.","Rozróżniam przesyłki według numeru 04 i czasu.","Porównuję wyłącznie kolejność odbiorów w terminalu.",
+  "Numer 04 występuje w obu sektorach. Dopiero pełny identyfikator i odbiorca rozstrzygają, gdzie trafiła paczka.");
+ dispatch("Dwa zejścia na plażę","Dokumenty powędrowały na sąsiedni parking. Zaczekaj na telefon przy pierwszej plaży, wysiądź na drugim parkingu i odbierz segregator.",
+  [waitAt("beach",4),footAt("beach","Odbierz segregator")],
+  "Po ruszeniu z pierwszego parkingu zgubiłeś wskazanie GPS. Jak odróżnisz drugi punkt, zanim tam wjedziesz?",
+  "Porównam nazwę plaży i jej numer z aktualnym etapem.","Wybiorę pierwszą drogę kończącą się nad wodą.","Wrócę do pinezki z poprzedniego etapu.",
+  "Sąsiednie zejścia mają różne parkingi. Powtórzony rodzaj miejsca nie oznacza tego samego celu.");
+ dispatch("Ostatni autobus znad wody","Kierownik kąpieliska prosi o sprawdzenie dojazdu na przystanek. Odbierz rozpiskę, miń oznakowanie przystanku i zaparkuj w centrum.",
+  [footAt("coastal-bathing","Odbierz rozkład"),passSign("D-15"),parkAt("centre")],
+  "Ostatnie połączenie odjeżdża o 20.10. Przejście z parkingu trwa 9 minut, a ekipa ma być przy autobusie 6 minut wcześniej. Kiedy najpóźniej musi ruszyć pieszo?",
+  "O 19.55.","O 20.01.","O 19.49.",
+  "Od 20.10 odejmij 6 minut zapasu i 9 minut marszu. Czas parkowania trzeba uwzględnić osobno.");
+ chapter="Zamknięta sala";
+ dispatch("Próba przed koncertem","Próba przenosi się ze szkoły do domu kultury. Zabierz listę, zwolnij na parkingu osiedla i odszukaj kierownika nowej sali.",
+  [stopAt("school","Odbierz listę muzyków"),slowAt("estate"),footAt("community","Oddaj listę kierownikowi")],
+  "Na placu przy sali idą dwie grupy. Jedna znika za rzędem dostawczaków. Który obraz najpełniej opisuje sytuację?",
+  "Część pieszego przejścia jest niewidoczna, nawet gdy widoczna część jest pusta.","Liczba osób przed pojazdem spadła, więc droga do sali jest wolna.","Znikająca grupa przeszła na chodnik, bo nie widać jej w lusterku.",
+  "Zasłonięty chodnik może się łączyć z przejazdem. Obserwuj jego wylot i zostaw sobie miejsce na zatrzymanie.");
+ dispatch("Bilet z inną godziną","Kasa galerii wydrukowała starą godzinę. Zabierz wzór biletu, poczekaj przy szkole na decyzję i dostarcz korektę do domu kultury.",
+  [footAt("mall","Odbierz wzór biletu"),waitAt("school",3),stopAt("community","Potwierdź zmianę godziny")],
+  "Próba zaczęła się 15 minut później. Zostało 25 minut rezerwy, a objazd zajmie 18 minut. Co przekażesz obsłudze, jeśli oba opóźnienia obciążają tę samą rezerwę?",
+  "Zabraknie 8 minut.","Zostanie 7 minut.","Zabraknie 18 minut.",
+  "Łączne opóźnienie to 33 minuty. Odjęcie 25 minut rezerwy zostawia 8 minut do uzgodnienia z obsługą.");
+ dispatch("Listwa od futerału","Muzyk zgubił element futerału. Obejrzyj tył pojazdu przy sali, odbierz część w pasażu i odnieś ją do szkoły.",
+  [inspectAt("community","Sprawdź ślad na osłonie"),stopAt("retail","Odbierz listwę"),footAt("school","Zwróć część")],
+  "Przy wysiadaniu drzwi sąsiedniego auta ograniczają miejsce z jednej strony. Jak sprawdzisz, czy można obejść pojazd?",
+  "Patrzę, czy pozostaje ciągłe przejście od drzwi do tylnej części.","Sprawdzam tylko odstęp przy tylnym kole.","Ocenę miejsca opieram na szerokości namalowanej zatoki.",
+  "Przejście musi być dostępne na całej długości. Wystający element może zamykać je w połowie pojazdu.");
+ dispatch("Gdzie staną goście?","Organizatorka szuka miejsca dla kolejnej grupy. Miń znak parkingu, sprawdź powolny przejazd przez plac galerii i zaparkuj przy sali.",
+  [passSign("D-18"),slowAt("mall"),parkAt("community")],
+  "W symulatorze pojazd ma @length m długości. Pole ma @bay m, a organizator prosi o 0,5 m z przodu i 0,8 m z tyłu. Czy zmieścisz się z tym zapasem?",
+  "Zabraknie 30 cm.","Pozostanie 20 cm.","Zmieści się dokładnie.",
+  "Pole jest dłuższe od pojazdu o metr. Wymagane dwa odstępy to razem 1,30 m, jeszcze przed uwzględnieniem manewru.");
+ dispatch("Po zgaszeniu świateł","Po koncercie trzeba zwrócić dwa komplety kluczy. Odbierz je w domu kultury. Pierwszy oddaj przy szkole, drugi w centrum.",
+  [stopAt("community","Odbierz dwa komplety"),footAt("school","Oddaj klucze do szkoły"),footAt("centre","Oddaj klucze do sali")],
+  "Po oddaniu pierwszego kompletu odkrywasz, że pokwitowanie obejmuje oba. Co robisz przed wyjazdem?",
+  "Koryguję liczbę i zachowuję drugi komplet do następnego etapu.","Zostawiam oba komplety w szkole, skoro tak podaje kwit.","Dopisuję dwa miejsca odbioru bez potwierdzenia drugiej osoby.",
+  "Dokument powinien odzwierciedlać to, co rzeczywiście przekazano. Drugi odbiorca potwierdza własny odbiór.");
+ chapter="Przyjęcie do warsztatu";
+ dispatch("Brakująca karta pojazdu","W komisie brakuje karty przeglądu. Obejrzyj oznaczenie z tyłu pojazdu i podjedź po właściwą kartę do warsztatu.",
+  [inspectAt("dealer","Spisz oznaczenie"),stopAt("salvage","Odbierz kartę przeglądu")],
+  "W rejestrze widnieją dwa pojazdy tego samego modelu i koloru. Co rozstrzyga, której karty szukasz?",
+  "Pełny identyfikator konkretnego pojazdu.","Kolor, rok produkcji i miejsce na placu.","Model i podobny stan licznika.",
+  "Stanowiska można zamienić, a podobny przebieg niczego nie potwierdza. Karta dotyczy jednego egzemplarza.");
+ dispatch("Powrót po część","Część do naprawy czeka w hurtowni. Odbierz kwit, potwierdź zgodność numeru przy pojeździe i wróć do okienka warsztatu.",
+  [stopAt("salvage","Odbierz numer zamówienia"),inspectAt("warehouse","Porównaj numer części"),footAt("salvage","Zanieś zgodę na montaż")],
+  "Na części jest numer 840-2, na zleceniu 840-2R. Oba opakowania pasują do opisu modelu. Jak zamkniesz odbiór?",
+  "Proszę magazyn o sprawdzenie wersji i strony montażu.","Przyjmuję część, bo zgadza się pierwszych pięć znaków.","Porównuję wymiary opakowań i pomijam przyrostek.",
+  "Dopisek może oznaczać inną wersję. Sam model pojazdu nie potwierdza zgodności konkretnego elementu.");
+ dispatch("Krótka jazda próbna","Warsztat prosi o kontrolę po naprawie. Wjedź powoli na parking komisu, miń oznaczenie nierównej drogi i wróć na postój do warsztatu.",
+  [slowAt("dealer"),passSign("A-11"),parkAt("salvage")],
+  "Stuk pojawia się tylko na nierównej nawierzchni. Który zapis będzie najprzydatniejszy podczas kolejnej próby?",
+  "Odcinek, kierunek, prędkość oraz moment wystąpienia odgłosu.","Łączny czas przejazdu i liczba pokonanych skrzyżowań.","Godzina rozpoczęcia próby i miejsce ostatniego postoju.",
+  "Mechanik może odtworzyć warunki, jeśli zna rodzaj nawierzchni, kierunek i prędkość. Sam czas przejazdu tego nie wskazuje.");
+ dispatch("Koszt objazdu","Sprawdź poziom paliwa, miń znak robót i zanieś do warsztatu wyliczenie dodatkowego zużycia.",
+  [fuelAt(),passSign("A-14"),footAt("salvage","Oddaj kartę zużycia")],
+  "Model zużywa @rate l na 100 km. Ile dodatkowego paliwa w grze pochłoną dwa objazdy po 10 km?",
+  "Około @f20 l.","Około @f10 l.","Około @f40 l.",
+  "Oba objazdy to 20 km, czyli jedna piąta dystansu odniesienia. Stosujemy stałe zużycie z symulatora.");
+ dispatch("Wydanie po naprawie","W warsztacie odbierz potwierdzenie, przy komisie sprawdź tylną część pojazdu. Zakończ dyżur postojem na osiedlu.",
+  [footAt("salvage","Odbierz potwierdzenie naprawy"),inspectAt("dealer","Sprawdź osłonę"),parkAt("estate")],
+  "Mechanik oddał pojazd i podał koszt części, ale w pokwitowaniu są też robocizna i odbiór. Jak sprawdzisz końcowy koszt?",
+  "Porównuję każdą pozycję z uzgodnioną wyceną i potwierdzam wykonanie.","Sprawdzam jedynie zgodność numeru części z zamówieniem.","Uznaję wszystkie pozycje, jeśli suma mieści się w budżecie.",
+  "Budżet wyznacza granicę wydatku. Dopiero porównanie zakresu pozwala wykryć naliczenie niewykonanej usługi.");
+ chapter="Linia zastępcza";
+ dispatch("Kartka na przystanku","Przy szkole oczekują na nowy rozkład. Odbierz go w centrum, sprawdź oznaczenie przystanku i przekaż kartkę opiekunce.",
+  [stopAt("centre","Odbierz rozkład zastępczy"),passSign("D-15"),footAt("school","Oddaj rozkład")],
+  "Po obu stronach ulicy przystanek ma tę samą nazwę. Który dodatkowy szczegół odróżnia dwa odjazdy o tej samej godzinie?",
+  "Kierunek i następny przystanek danej linii.","Numer strefy biletowej.","Kolor paska na tabliczce z nazwą przystanku.",
+  "Ta sama linia może równocześnie obsługiwać przeciwne kierunki. Sprawdź przystanek następny w kolejności.");
+ dispatch("Kłopotliwa zatoka","Dyspozytorka zgłasza zastawiony wjazd przy osiedlu. Obejrzyj dojazd, miń znak ruchu jednokierunkowego i złóż raport w galerii.",
+  [slowAt("estate"),passSign("D-3"),footAt("mall","Przekaż raport o dojeździe")],
+  "Po minięciu wjazdu na ulicy jednokierunkowej GPS wskazuje za plecy. Jak odzyskasz trasę w symulatorze?",
+  "Jadę dalej i wybieram połączony objazd prowadzący do wjazdu.","Wracam przeciwnym pasem tego samego odcinka.","Zawracam, gdy za mną nie widać pojazdów.",
+  "Strzałka do celu nie zmienia kierunku ulicy. Ponowne wytyczenie trasy wykorzystuje dostępne połączenia.");
+ dispatch("Minuty do przesiadki","Odbierz meldunek z punktu we wsi. Przy przystanku sprawdź stronę drogi, a na parkingu w centrum poczekaj na koordynatora.",
+  [stopAt("village","Odbierz meldunek"),passSign("D-15"),waitAt("centre",5)],
+  "Między przyjazdem a odjazdem jest 12 minut. Pierwszy kurs opóźnił się o 7 minut, przejście trwa 6 minut. Jaki jest wynik bez zmiany odjazdu?",
+  "Brakuje minuty na przesiadkę.","Pozostaje minuta zapasu.","Pozostaje pięć minut zapasu po przejściu.",
+  "Po opóźnieniu zostaje pięć minut. Sześciominutowe przejście kończy się minutę po odjeździe.");
+ dispatch("Pętla przy galerii","Organizator sprawdza dwa możliwe miejsca nawrotu. Wjedź wolno na parking galerii, a przy innej galerii zaparkuj. Odwieź kartę trasy do centrum.",
+  [slowAt("mall"),parkAt("mall"),stopAt("centre","Zwróć kartę trasy")],
+  "Na prostej pojazd mieści się w przejeździe. Co jeszcze trzeba sprawdzić przy ciasnym łuku między wysepkami?",
+  "Tor kół po wewnętrznej stronie i obrys po zewnętrznej.","Wyłącznie szerokość wjazdu między pierwszą parą słupków.","Sam odstęp widoczny w lusterku po wewnętrznej stronie.",
+  "Na łuku różne części pojazdu zakreślają różne tory. Pojedynczy pomiar szerokości nie opisuje manewru.");
+ dispatch("Raport po ostatnim kursie","Ze szkoły zabierz poprawki, w centrum uzyskaj podpis, a przy domu kultury zanieś dokument koordynatorowi.",
+  [footAt("school","Zabierz poprawki"),waitAt("centre",4),footAt("community","Złóż raport")],
+  "GPS zapisał 40 km trasy, a licznik 43 km. Po drodze był dodatkowy dojazd po podpis. Jak rozliczysz przejazd?",
+  "Zapisuję 43 km i osobno opisuję trzy kilometry różnicy.","Przyjmuję 40 km i pomijam dojazd.","Dodaję trzy kilometry jeszcze raz do stanu licznika.",
+  "Licznik już obejmuje dodatkowy dojazd. Opis różnicy umożliwia sprawdzenie przejazdu bez podwójnego liczenia.");
+ chapter="Dzień otwarty na torze";
+ dispatch("Pierwsze identyfikatory","Załoga toru czeka na listę zgłoszeń. Odbierz ją w galerii, miń oznakowanie ronda i zgłoś się przy wejściu na tor.",
+  [footAt("mall","Zabierz listę zgłoszeń"),passSign("C-12"),stopAt("raceway","Zgłoś się do obsługi")],
+  "Wjazdy do stref dla widzów i zawodników mają wspólną bramę. Masz identyfikator organizatora bez numeru stanowiska. Gdzie go sprawdzisz?",
+  "Przy punkcie obsługi przed rozjazdem.","Dopiero w kolejce na tor, za samochodami załogi.","W pierwszym wolnym boksie, po rozstawieniu sprzętu.",
+  "Wspólna brama nie oznacza wspólnych stanowisk. Sprawdzenie przy wjeździe ogranicza cofanie w tłumie.");
+ dispatch("Dwóch sędziów, jeden numer","Przy torze odbierz numer radiowy. Poczekaj na porównanie list w centrum i zanieś poprawkę do drugiego punktu załogi.",
+  [stopAt("raceway","Odbierz kartę radiową"),waitAt("centre",5),footAt("community","Zanieś poprawkę")],
+  "Przez radio słyszysz polecenie dla numeru 12. Wiesz, że oba zespoły mają taki numer. Co potwierdzisz przed zmianą miejsca?",
+  "Nazwę zespołu, odcinek i ustalony numer.","Samo brzmienie numeru w drugim wywołaniu.","Pozycję pojazdu stojącego najbliżej bramy.",
+  "Powtórzenie tego samego numeru nie wyjaśnia, do kogo był skierowany meldunek. Potrzebny jest drugi identyfikator.");
+ dispatch("Lotny punkt kontroli","Na parkingu hurtowni sprawdź oznaczenie z tyłu, przy komisie przejedź wolno obok kontroli i zaparkuj przy torze.",
+  [inspectAt("warehouse","Sprawdź oznaczenie zespołu"),slowAt("dealer"),parkAt("raceway")],
+  "Czujnik rejestruje przejazd w chwili minięcia go przednim kołem. Drugi koniec pojazdu jeszcze zajmuje bramkę. Kiedy obsługa może użyć jej ponownie?",
+  "Po zwolnieniu przejazdu przez cały pojazd.","Gdy wydrukuje się pierwszy pomiar.","Gdy kierowca minie stanowisko sędziego.",
+  "Pomiar czasu i zwolnienie przestrzeni to dwa różne zdarzenia. Tylny obrys pojazdu może pozostawać w bramce.");
+ dispatch("Zapas na powrót","Przed odbiorem wyników sprawdź stan paliwa. Odbierz wydruk przy torze i zanieś go do punktu w galerii.",
+  [fuelAt(),stopAt("raceway","Odbierz wydruk pomiaru"),footAt("mall","Oddaj wyniki")],
+  "Do celu jest 35 km, a do kolejnego postoju po wykonaniu zadania jeszcze 15 km. Przy zużyciu @rate l na 100 km jaki zapas pokryje oba odcinki w grze?",
+  "@f50 l.","@f40 l.","@f60 l.",
+  "Trasa liczy w sumie 50 km. W modelu przy stałym spalaniu pokrywa ją połowa zużycia podanego dla 100 km.");
+ dispatch("Zjazd ekipy technicznej","Zabierz kartę zamknięcia imprezy na torze. Miń oznakowanie końca drogi z pierwszeństwem, potem odnieś kartę do magazynu.",
+  [footAt("raceway","Zabierz kartę zamknięcia"),passSign("D-2"),stopAt("warehouse","Zwróć kartę zespołu")],
+  "Po opuszczeniu toru GPS wciąż prowadzi prosto, ale właśnie minąłeś D-2. Która informacja jest potrzebna przed kolejnym skrzyżowaniem?",
+  "Aktualne oznakowanie własnego wlotu i sytuacja na drogach poprzecznych.","Kierunek jazdy ostatniego samochodu ekipy.","Przebieg najkrótszej trasy na mapie imprezy.",
+  "Kierunek trasy nie określa pierwszeństwa. Przy kolejnym wlocie ponownie obserwujesz oznakowanie oraz innych uczestników.");
+ chapter="Remont na dojeździe";
+ dispatch("Przerwana dostawa","Magazynier zgłasza zamknięcie starego wjazdu. Odbierz nowy szkic, wypatrz roboty drogowe i dostarcz kopię administracji osiedla.",
+  [stopAt("warehouse","Zabierz szkic objazdu"),passSign("A-14"),footAt("estate","Dostarcz szkic zarządcy")],
+  "Na szkicu wjazd prowadzi przez bramę od północy. Przy drodze od południa widać ten sam numer budynku. Co potwierdzi właściwą trasę?",
+  "Oznaczenie czynnej bramy i droga dojazdowa z aktualnego szkicu.","Krótsza odległość do numeru budynku.","Lokalizacja miejsca postoju poprzedniej zmiany.",
+  "Adres nie zmienił się po przeniesieniu wjazdu. Ostatnie metry wyznaczają czynna brama i jej dojazd.");
+ dispatch("Bramka pomiarowa","Przy markecie przejedź przez punkt pomiarowy z małą prędkością. W warsztacie sprawdź oznaczenie pojazdu i zanieś wynik do biura w centrum.",
+  [slowAt("market"),inspectAt("salvage","Odczytaj numer karty"),footAt("centre","Dostarcz wynik pomiaru")],
+  "Przejazd ma @gate m, pojazd @width m. Nowa bariera zabiera 20 cm szerokości. Jaki jest teraz luz przy wycentrowaniu pojazdu?",
+  "Po 20 cm z każdej strony.","Po 40 cm z każdej strony.","Po 10 cm z każdej strony.",
+  "Z początkowej różnicy 60 cm pozostaje 40 cm. Po wycentrowaniu połowa przypada na każdą stronę.");
+ dispatch("Odcinek wahadłowy","Porównaj dwie informacje o dojeździe. Miń znak robót, odszukaj ostrzeżenie o sygnalizacji i zatrzymaj się dla koordynatora przy pasażu.",
+  [passSign("A-14"),passSign("A-29"),waitAt("retail",4)],
+  "Kolejka rusza, ale za zwężeniem nie ma już miejsca na Twój pojazd. Co ma znaczenie przy ocenie przejazdu?",
+  "Możliwość opuszczenia zwężenia całym pojazdem.","Długość kolejki, która ustawiła się za Tobą.","Samo ruszenie pojazdu na początku kolumny.",
+  "Wolna przestrzeń na wyjeździe decyduje, czy po zmianie kierunku ruchu przejazd pozostanie wolny.");
+ dispatch("Utracona tabliczka","Mieszkańcy zgubili informację o objazdach. Zabierz druk w pasażu, miń tablicę wjazdową do miejscowości i oddaj go we wsi.",
+  [footAt("retail","Zabierz wydruk objazdu"),passSign("E-17a"),stopAt("village","Potwierdź odbiór we wsi")],
+  "Przy wjeździe widzisz nazwę miejscowości. Jak odróżnisz potwierdzenie adresu od informacji o początku obszaru zabudowanego?",
+  "Nazwę sprawdzam na E-17a, granicę obszaru na D-42.","Przyjmuję, że obie granice zaczynają się na E-17a.","Obie granice wyznaczam po pierwszym budynku.",
+  "Mapa gry rozdziela oznaczenie miejscowości i początku obszaru zabudowanego. Tablice mogą występować w różnych punktach.");
+ dispatch("Koniec objazdu","Zbierz kwity z dwóch hurtowni, zatrzymaj się w centrum i oddaj dyspozytorce zestawienie odległości.",
+  [stopAt("warehouse","Zabierz kwit wyjazdu"),stopAt("warehouse","Odbierz kwit powrotu"),parkAt("centre")],
+  "Objazd miał 12 km i zastąpił sześciokilometrowy odcinek. Wykonano dwa pełne kursy tam i z powrotem tym objazdem. Ile kilometrów przybyło?",
+  "24 km.","12 km.","48 km.",
+  "Jedna zmiana trasy dodaje 6 km. Dwa kursy w obie strony oznaczają cztery przejazdy przez zmieniony odcinek.");
+ chapter="Targ w dwóch gminach";
+ dispatch("Lista wystawców","Zabierz rejestr we wsi. Przejedź przez strefę rozstawiania stoisk przy markecie i odszukaj organizatora w centrum.",
+  [stopAt("village","Odbierz rejestr"),slowAt("market"),footAt("centre","Przekaż listę wystawców")],
+  "Przy rozstawianiu stoisk kolega pokazuje wolną przestrzeń. Na chwilę tracisz go z oczu. Która informacja uzasadnia ponowne ruszenie?",
+  "Widzę ponownie osobę kierującą manewrem oraz wolną trasę.","Ostatni sygnał przed utratą kontaktu oznaczał jazdę.","Zniknięcie osoby z lusterka oznacza, że jest poza torem.",
+  "Ostatni sygnał opisuje wcześniejszy stan placu. Kiedy zmienia się ustawienie ludzi i stoisk, potrzebujesz aktualnego obrazu.");
+ dispatch("Pieczęć drugiej gminy","W pierwszym centrum odbierz kartę stoiska, w kolejnym uzyskaj pieczęć. Wróć z dokumentem do punktu we wsi.",
+  [footAt("centre","Odbierz kartę stoiska"),waitAt("centre",4),stopAt("village","Zwróć kartę z pieczęcią")],
+  "Po zmianie pojazdu GPS wrócił na inną trasę. Jak sprawdzisz, czy druga pieczęć należy do tej samej misji?",
+  "Sprawdzam kategorię, numer misji i bieżący etap.","Porównuję tylko liczbę kilometrów na liczniku.","Wybieram najbliższy budynek o tej samej nazwie.",
+  "Gra zapisuje etapy osobno dla poszczególnych kategorii. Przebieg całej jazdy nie jest licznikiem jednej misji.");
+ dispatch("Wąski przejazd przy stoiskach","W pasażu sprawdź mocowanie oznaczenia, przy markecie potwierdź wolny przejazd i zaparkuj w galerii.",
+  [inspectAt("retail","Sprawdź tabliczkę wystawcy"),slowAt("market"),parkAt("mall")],
+  "Rząd stoisk lekko zakręca. W lusterku na początku manewru widziałeś duży odstęp. Co obserwujesz w trakcie skrętu?",
+  "Zmianę odstępu przy boku, tylnym narożu i przednim obrysie.","Wyłącznie odległość od stojaka po stronie zewnętrznej.","Samą odległość między pierwszymi dwoma stoiskami.",
+  "Na zakręcie odstęp zmienia się wzdłuż pojazdu. Początkowy pomiar nie opisuje miejsca przy tylnym narożu.");
+ dispatch("Zaginiony kupon","Na jednym z dwóch targowisk został kwit za stoisko. Zbierz numery z dwóch marketów i zanieś je do domu kultury.",
+  [stopAt("market","Zapisz pierwszy numer"),footAt("market","Odczytaj drugi numer"),footAt("community","Zwróć kupon organizatorce")],
+  "Wydano kupony od 181 do 205 włącznie. Dwa anulowano, jednego nie zwrócono. Ile ważnych kuponów wróciło?",
+  "22.","21.","23.",
+  "Numery 181–205 obejmują 25 kuponów. Odejmujesz dwa anulowane i jeden ważny, którego jeszcze brakuje.");
+ dispatch("Powrót po zamknięciu stoisk","Poczekaj we wsi na potwierdzenie zakończenia targu. Sprawdź paliwo, miń oznakowanie zwierząt gospodarskich i zwróć rejestr.",
+  [waitAt("village",5),fuelAt(),passSign("A-18a"),stopAt("centre","Oddaj rejestr targu")],
+  "Za pierwszym zwierzęciem widać otwartą bramę gospodarstwa. Jak zmienia to ocenę drogi?",
+  "Przy bramie mogą pojawić się kolejne zwierzęta, więc obserwuję także pobocza.","Po zejściu pierwszego zwierzęcia cała grupa jest już poza drogą.","Skupiam się na mijanym zwierzęciu, bo pozostałe będą szły po jego śladzie.",
+  "Wyjście z zagrody może pozostawać zasłonięte. Widok jednego zwierzęcia nie określa wielkości grupy.");
+ chapter="Zmiana na lotnisku";
+ dispatch("Koperta z terminalu","W terminalu kierownik zostawił plan odbiorów. Odbierz go pieszo, potwierdź godzinę przyjazdu w centrum i zaparkuj przy hotelowym punkcie w galerii.",
+  [footAt("airport","Odbierz plan odbiorów"),stopAt("centre","Potwierdź godzinę"),parkAt("mall")],
+  "Samolot wylądował o 18.12. Do hali pasażerowie dojdą po 14 minutach, a na parking po kolejnych 8. Kiedy najwcześniej będą przy pojeździe?",
+  "O 18.34.","O 18.26.","O 18.42.",
+  "Czas dojścia do hali i czas dojścia do parkingu sumują się. Żaden z tych odcinków nie zaczyna się przed zakończeniem poprzedniego.");
+ dispatch("Zmieniona brama odbioru","Poczekaj przy galerii na numer bramy. Miń znak drogi jednokierunkowej i przekaż kartkę na parkingu terminalu.",
+  [waitAt("mall",3),passSign("D-3"),footAt("airport","Oddaj nowy numer bramy")],
+  "Widzisz znajomego po przeciwnej stronie ogrodzenia lotniska. Wskazuje krótszą drogę przez zaplecze. Który cel ustawisz?",
+  "Publiczny parking przy terminalu i ustalone miejsce spotkania.","Najbliższy punkt na ogrodzeniu.","Boczną drogę techniczną do płyty lotniska.",
+  "Publiczne dojście do terminalu i zaplecze obsługi mają oddzielne wejścia. Znaczenie ma dostępna droga, a nie odległość w linii prostej.");
+ dispatch("Etykieta bez nazwiska","Pracownik znalazł oderwaną etykietę. Sprawdź tył pojazdu na lotnisku, odbierz drugą część w pasażu i dostarcz obie do centrum.",
+  [inspectAt("airport","Sprawdź tylną osłonę"),stopAt("retail","Odbierz fragment etykiety"),footAt("centre","Oddaj oba fragmenty")],
+  "Na jednym fragmencie jest data i numer lotu, na drugim tylko końcówka numeru bagażu. Co pozwoli dopasować zgłoszenie?",
+  "Porównanie pełnego numeru z kwitem nadania w punkcie obsługi.","Zgodna końcówka numeru oraz kolor torby.","Zgodna data oraz miejsce postoju pojazdu.",
+  "Jednym lotem podróżuje wiele osób i wiele podobnych toreb. Pełny numer rozróżnia konkretne nadanie.");
+ dispatch("Paliwo przed kolejną zmianą","Odbierz kartę następnej zmiany w centrum. Przy dystrybutorze sprawdź poziom paliwa i zaparkuj na lotnisku.",
+  [stopAt("centre","Zabierz grafik"),fuelAt(),parkAt("airport")],
+  "Na karcie zmiany trzeba wpisać zużycie dla 80 km przy stałej stawce @rate l na 100 km. Co wpiszesz?",
+  "@f80 l.","@f60 l.","@f40 l.",
+  "Dla 80 km mnożysz zużycie z karty pojazdu przez 0,8. Pojemność zbiornika nie jest tu potrzebna.");
+ dispatch("Nocny dyżur przekazany","Odbierz dziennik przy terminalu. Sprawdź oznaczenie początku obszaru zabudowanego, poczekaj przy centrum i odnieś klucz na osiedle.",
+  [stopAt("airport","Odbierz dziennik zmiany"),passSign("D-42"),waitAt("centre",4),footAt("estate","Oddaj klucz następcy")],
+  "Jeden wpis w dzienniku jest z 23.52, kolejny z 00.17 następnego dnia. Ile czasu upłynęło między zgłoszeniami?",
+  "25 minut.","35 minut.","15 minut.",
+  "Do północy upłynęło osiem minut, następnie siedemnaście. Do rozliczenia zmiany użyj obu dat.");
+ chapter="Cicha przesyłka";
+ dispatch("Poranny meldunek","Z przychodni odbierz pustą kartę transportu. Przy szkole przejedź powoli przez plac i dostarcz kartę do punktu na osiedlu.",
+  [stopAt("clinic","Odbierz pustą kartę"),slowAt("school"),footAt("estate","Oddaj kartę koordynatorowi")],
+  "Koordynator chce potwierdzenia dojazdu, a na karcie widać dane pacjenta. Co wystarczy wpisać do wspólnego dziennika kierowców?",
+  "Numer zlecenia, czas i potwierdzenie odbioru.","Zdjęcie obu stron karty.","Nazwisko pacjenta i przyczynę wizyty.",
+  "Do sprawdzenia przebiegu kursu wystarczą dane zlecenia. Nie trzeba rozpowszechniać informacji o wizycie.");
+ dispatch("Dwie przychodnie","W pierwszej przychodni zabierz dokumenty. Przy drugiej poczekaj na właściwego odbiorcę i wróć z potwierdzeniem do biura w centrum.",
+  [footAt("clinic","Zabierz dokumenty"),waitAt("clinic",5),footAt("centre","Złóż potwierdzenie")],
+  "Pracownik z sąsiedniej placówki proponuje odbiór za koleżankę. Jak zamkniesz zlecenie z imiennym odbiorem?",
+  "Uzgodnię zmianę z koordynatorem i sprawdzę osobę odbierającą.","Wpiszę nazwisko z formularza i przekażę dokumenty zastępcy.","Wystarczy potwierdzenie, że obie placówki współpracują.",
+  "Deklarowane zastępstwo nie potwierdza, komu powierzono dokument. Zmiana wymaga uzgodnienia i poprawnego zapisu.");
+ dispatch("Zapasowe formularze","Przy pasażu odbierz wydruk, sprawdź zabezpieczenie koperty przy hurtowni i zaparkuj przy przychodni.",
+  [stopAt("retail","Odbierz zapas formularzy"),inspectAt("warehouse","Sprawdź zamknięcie torby"),parkAt("clinic")],
+  "Numer plomby w dzienniku to 2216. Na torbie odczytujesz 2261. Jak zachowasz możliwość późniejszego wyjaśnienia różnicy?",
+  "Wstrzymam przekazanie, zapiszę oba numery i uzgodnię dalszy krok.","Poprawię numer w dzienniku bez pozostawiania poprzedniej wartości.","Oddam torbę i wpiszę zgodność, jeśli liczba kopert się zgadza.",
+  "Zapis obu wartości pozwala odtworzyć moment zauważenia rozbieżności. Sama liczba kopert nie wyjaśnia numeru plomby.");
+ dispatch("Wejście od podwórza","Przychodnia przeniosła odbiór na drugą stronę budynku. Odbierz wskazówki na osiedlu, miń znak parkingu i zanieś kartę do recepcji.",
+  [stopAt("estate","Odbierz instrukcję dojścia"),passSign("D-18"),footAt("clinic","Oddaj kartę w recepcji")],
+  "Ostatnie 90 m pokonujesz pieszo z prędkością 1,5 m/s. Na potwierdzenie odbioru potrzeba 45 sekund. Ile łącznie do zakończenia, bez powrotu?",
+  "1 minuta i 45 sekund.","2 minuty i 15 sekund.","2 minuty i 45 sekund.",
+  "Dziewięćdziesiąt metrów przy 1,5 m/s to minuta. Dodajesz czas przekazania, ponieważ pytanie nie obejmuje powrotu.");
+ dispatch("Lista zamkniętych zleceń","W centrum odbierz listę, sprawdź raport zgłoszeń we wsi i wróć do przychodni z kompletem podpisów.",
+  [footAt("centre","Odbierz zestawienie"),waitAt("village",4),footAt("clinic","Przekaż zestawienie")],
+  "Na liście jest 17 zleceń. Dwa odwołano, trzy przekazano innej zmianie. Masz jedenaście pokwitowań. Ilu własnych pokwitowań brakuje?",
+  "Jednego.","Trzech.","Czterech.",
+  "Do zamknięcia na Twojej zmianie pozostało dwanaście kursów. Jedenaście podpisów pozostawia jeden przypadek do sprawdzenia.");
+ chapter="Po obu stronach lasu";
+ dispatch("Odblaski na skraju wsi","Odbierz szkic drogi we wsi, wypatrz ostrzeżenie o dzikich zwierzętach i odnieś mapę do centrum.",
+  [stopAt("village","Zabierz szkic leśnego odcinka"),passSign("A-18b"),footAt("centre","Oddaj uzupełniony szkic")],
+  "Na skraju drzew widzisz krótki odblask, potem znika za krzakami. Jak odróżnisz ciągły rząd słupków od możliwej przeszkody?",
+  "Sprawdzam położenie względem pobocza i czy punkt porusza się niezależnie od szeregu.","Zakładam, że każdy powtarzalny błysk jest słupkiem.","Uznaję, że zniknięcie odblasku potwierdza wolną drogę.",
+  "Widoczność może zmieniać się przez roślinność. Pojedynczego błysku nie wystarczy, by wykluczyć ruch przy krawędzi drogi.");
+ dispatch("Zakładka na mapie","Na początku trasy odbierz mapę przy szkole. Odszukaj ostrzeżenia o zakrętach w prawo i w lewo, potem zaparkuj we wsi.",
+  [footAt("school","Odbierz mapę rajdu"),passSign("A-1"),passSign("A-2"),parkAt("village")],
+  "Po pierwszym zakręcie GPS zapowiada następny w przeciwną stronę. Kiedy najlepiej ocenić prędkość wejścia w drugi łuk?",
+  "Na odcinku przed łukiem, biorąc pod uwagę widoczny fragment drogi.","Dopiero po minięciu środka drugiego łuku.","Według prędkości pierwszego łuku, skoro zakręty są oznaczone podobnie.",
+  "Dwa podobne ostrzeżenia mogą prowadzić do łuków o zupełnie innym promieniu i widoczności.");
+ dispatch("Meldunek z rozwidlenia","Zgłoszono dwa podobne drogowskazy. Spisz pierwszy kierunek, miń tablicę końca miejscowości i potwierdź dojazd we wsi.",
+  [passSign("E-2a"),passSign("E-18a"),stopAt("village","Wyślij meldunek z trasy")],
+  "Podając miejsce rozwidlenia masz nazwę drogi, kierunek i dwa odczyty kilometrażu. Jak ustalisz kierunek rosnących numerów?",
+  "Porównam kolejne odczyty na tej samej drodze w kolejności przejazdu.","Przyjmę, że kilometraż zawsze rośnie w kierunku północy.","Użyję większej wartości z dwóch różnych dróg.",
+  "Kilometraż odnosi się do konkretnego ciągu drogi. Dwie wartości z różnych tras nie pozwalają określić jego kierunku.");
+ dispatch("Odcięta dostawa","W hurtowni odbierz zmienioną trasę do wsi. Sprawdź mocowanie na parkingu przy markecie i zakończ zadanie przy wiejskim punkcie odbioru.",
+  [stopAt("warehouse","Odbierz nową trasę"),inspectAt("market","Skontroluj mocowanie"),stopAt("village","Potwierdź dostawę")],
+  "Wyjazd z placu wydaje się otwarty, lecz GPS nie znajduje dalszej trasy dla tej kategorii. Co sprawdzisz najpierw?",
+  "Dostępność kolejnych dróg dla pojazdu oraz kierunek wyjazdu.","Tylko szerokość bramy, przy której stoję.","Wyłącznie odległość w linii prostej do celu.",
+  "Otwarta brama może prowadzić do ograniczonego odcinka. GPS sprawdza połączenia dla pojazdu na całej trasie.");
+ dispatch("Spotkanie w połowie","Uczestnicy wyprawy wrócą do dwóch wsi. Zaczekaj przy pierwszej, miń drogowskaz, a w drugiej oddaj dziennik przejazdu.",
+  [waitAt("village",4),passSign("E-2a"),footAt("village","Zwróć dziennik przejazdu")],
+  "W połowie dystansu 70 km upłynęło już 50 minut. Druga połowa zajęła 35 minut. Jaka była średnia prędkość na pełnej trasie bez zaokrąglania czasu?",
+  "Około 49,4 km/h.","Dokładnie 51 km/h.","Około 46,7 km/h.",
+  "Dzielisz 70 km przez 85/60 godziny. Średnia arytmetyczna dwóch prędkości pominęłaby różny czas odcinków.");
+ chapter="Powrót do szkoły";
+ dispatch("Zamiana wejść","Podczas remontu szkoła korzysta z bocznego wejścia. Pobierz nowy plan na osiedlu, wypatrz znak ostrzegający o dzieciach i przekaż go opiekunce.",
+  [footAt("estate","Zabierz plan dojścia"),passSign("A-17"),footAt("school","Pokaż plan opiekunce")],
+  "Przy starym wejściu nikogo nie ma. Idące poboczem dzieci skręcają za ogrodzenie. Co trzeba uwzględnić przy dojeździe do nowej bramy?",
+  "Miejsce, w którym ich droga może przeciąć tor wjazdu.","Wyłącznie dawną bramę zaznaczoną na mapie.","Pusty chodnik przed frontem budynku jako obraz terenu za ogrodzeniem.",
+  "Nowe dojście może przebiegać przez czynny wjazd. Ogrodzenie skraca czas obserwacji przed przecięciem się torów.");
+ dispatch("Dzwonek przed czasem","Odbierz informację w szkole. Miń ostrzeżenie o nierównej drodze, przejedź wolno przez punkt na osiedlu i wróć z notatką do biura.",
+  [stopAt("school","Odbierz zmianę planu"),passSign("A-11"),slowAt("estate"),stopAt("centre","Zgłoś wcześniejsze wyjście")],
+  "Na jednej z nierówności przód pojazdu jest już na płaskim odcinku, lecz tył jeszcze nie. Jak ocenisz moment zakończenia przejazdu?",
+  "Uwzględnię przejazd ostatniej osi przez nierówność.","Wystarczy, że przednie koło zjedzie z nierówności.","Wystarczy, że przód pojazdu zasłoni przeszkodę.",
+  "Ostatnia oś pokonuje przeszkodę później niż pierwsza. W dłuższym pojeździe odstęp ten jest szczególnie wyraźny.");
+ dispatch("Zapasowe identyfikatory","W galerii czeka koperta dla dwóch szkół. Odbierz ją przy okienku, oddaj pierwszą część na postoju i zanieś drugą do innej szkoły.",
+  [stopAt("mall","Odbierz pakiet"),stopAt("school","Oddaj pierwszą partię"),footAt("school","Dostarcz drugą partię")],
+  "W pakiecie było 90 kart. Pierwszej szkole przysługiwały dwie piąte, ale sześć z jej kart wróciło do poprawy. Ile kart jest przeznaczonych dla drugiej szkoły?",
+  "54 karty.","60 kart.","48 kart.",
+  "Dwie piąte to 36 kart. Zwrot sześciu do poprawy nie zmienia przydziału pozostałych 54 kart.");
+ dispatch("Przejście za zakrętem","Organizator prosi, żeby sprawdzić dojazd pieszych. Miń ostrzeżenie o przejściu, odszukaj oznaczone przejście i zaparkuj przy szkole.",
+  [passSign("A-16"),passSign("D-6"),parkAt("school")],
+  "Widziałeś ostrzeżenie o przejściu, ale samo przejście zasłania łuk. Która informacja najlepiej wyznacza, jak wcześnie zwolnić?",
+  "Długość odcinka, na którym rzeczywiście widzę drogę i mogę się zatrzymać.","Odległość do następnej komendy nawigacji.","Czas, jaki minął od ostatniego postoju na skrzyżowaniu.",
+  "Przeszkoda może znajdować się zaraz za granicą widoczności. Nawigacja nie pokazuje ruchu pieszych w czasie rzeczywistym.");
+ dispatch("Dwa zbiory podręczników","Zabierz potwierdzenie przy szkole, skontroluj pojemnik przy hurtowni i zanieś protokół do domu kultury.",
+  [footAt("school","Odbierz potwierdzenie"),inspectAt("warehouse","Sprawdź pojemnik zwrotny"),footAt("community","Zdaj protokół przekazania")],
+  "Pierwszy wykaz obejmuje książki 101–145, drugi 141–175. Ile różnych numerów obejmują oba wykazy łącznie?",
+  "75.","80.","74.",
+  "Pięć numerów od 141 do 145 występuje dwa razy. Łączny zakres bez powtórek to 101–175 włącznie.");
+ chapter="Zmiana w porcie lotniczym";
+ dispatch("Opóźniony bagaż","Odbierz formularz zgłoszenia na osiedlu, poczekaj na potwierdzenie przy galerii i zamelduj się przy terminalu.",
+  [footAt("estate","Odbierz formularz"),waitAt("mall",5),stopAt("airport","Zgłoś odbiór przy terminalu")],
+  "Status bagażu zmienił się z „w drodze” na „przyjęty do magazynu”. Co jeszcze potwierdzisz, zanim uznasz kurs za wykonany?",
+  "Faktyczne wydanie przez magazyn i odbiór przez wskazaną osobę.","Sam czas zeskanowania etykiety przy rozładunku.","Numer stanowiska, na którym bagaż spodziewany był rano.",
+  "Przyjęcie do magazynu potwierdza miejsce składowania. Ostatni etap obejmuje wydanie i potwierdzenie odbioru.");
+ dispatch("Wymiana plakietek","Stara plakietka została w pojeździe. Sprawdź oznaczenie przy terminalu, odbierz nową w centrum i zanieś ją do biura przy galerii.",
+  [inspectAt("airport","Odczytaj numer plakietki"),stopAt("centre","Pobierz nową plakietkę"),footAt("mall","Potwierdź wymianę")],
+  "Przy wydaniu nowej plakietki operator wprowadził prawidłowy numer pojazdu i starą datę ważności. Co porównasz przed zatwierdzeniem?",
+  "Nowy numer plakietki, przypisany pojazd i cały okres ważności.","Tylko numer pojazdu po obu stronach dokumentu.","Datę wystawienia bez sprawdzania końca ważności.",
+  "Wymiana dotyczy kilku pól jednocześnie. Zgodny numer pojazdu nie wykryje pozostawienia starego terminu.");
+ dispatch("Odprawa techniczna","Z hurtowni zabierz listę zespołu technicznego. Sprawdź paliwo i zanieś listę obsłudze parkingu przy lotnisku.",
+  [stopAt("warehouse","Weź listę zespołu"),fuelAt(),footAt("airport","Zdaj listę dyżurnemu")],
+  "Plan obejmuje 40 km w jedną stronę. Po powrocie tym samym odcinkiem dochodzi jeszcze 20 km. Ile wynosi zużycie w grze przy stawce @rate l na 100 km?",
+  "@rate l.","@f80 l.","@f60 l.",
+  "Czterdzieści kilometrów w obie strony oraz dwadzieścia dodatkowych daje razem sto kilometrów.");
+ dispatch("Dwa postoje po drodze","Zabierz kartę trasy spod terminalu, odczekaj potwierdzenie na parkingu marketu i zaparkuj w centrum.",
+  [footAt("airport","Zabierz kartę trasy"),waitAt("market",3),parkAt("centre")],
+  "Między 14.12 a 15.35 zanotowano dwa postoje po 7 minut i jeden trzyminutowy. Ile czasu pojazd był w ruchu?",
+  "66 minut.","69 minut.","76 minut.",
+  "Od rozpoczęcia do końca minęły 83 minuty. Odjęcie wszystkich trzech postojów daje 66 minut.");
+ dispatch("Zapomniana teczka","Kierownik zostawił teczkę podczas przesiadki. Odbierz ją przy galerii. Miń znak wjazdu do miejscowości, sprawdź zamknięcie na lotnisku i zanieś potwierdzenie do biura.",
+  [stopAt("mall","Odbierz teczkę"),passSign("E-17a"),inspectAt("airport","Skontroluj zawieszkę"),footAt("centre","Zwróć pokwitowanie")],
+  "W odbiorniku są dwa komunikaty. Pierwszy zmienia adres, drugi podaje stary adres z nowym nazwiskiem. Którą wersję wykorzystasz?",
+  "Potwierdzoną przez dyspozytora parę adresu i odbiorcy.","Ostatni adres połączony z pierwszym nazwiskiem.","Nowy adres połączony z późniejszym nazwiskiem.",
+  "Samodzielne złączenie części dwóch komunikatów może utworzyć trzecie zlecenie, którego nikt nie wydał.");
+ chapter="Kontrola przed nocną zmianą";
+ dispatch("Dwa światła w lusterku","Przy komisie sprawdź oznaczenie z tyłu pojazdu, potem przejedź przez punkt przy markecie i zaparkuj przy warsztacie.",
+  [inspectAt("dealer","Porównaj tylne odblaski"),slowAt("market"),parkAt("salvage")],
+  "Po zmroku widzisz dwa punkty światła, które z pozoru są daleko od siebie. Dlaczego sam rozstaw nie wystarczy do oceny odległości?",
+  "Mogą należeć do różnych pojazdów albo mieć różny rzeczywisty rozstaw.","Rozstaw daje dokładną odległość, jeśli oba światła mają ten sam kolor.","Rozstaw wystarczy, gdy oba punkty widać w jednym lusterku.",
+  "Obraz nie podaje rzeczywistej szerokości źródła. Zmiany położenia i rozmiaru w kolejnych chwilach dają więcej informacji.");
+ dispatch("Zapasowy klucz do magazynu","Odbierz klucz u zarządcy osiedla i sprawdź numer przy właściwej hurtowni. Zamelduj zakończenie w centrum.",
+  [footAt("estate","Odbierz klucz do bramy"),inspectAt("warehouse","Porównaj numer breloka"),stopAt("centre","Potwierdź przekazanie")],
+  "Przy bramie widać dwie tabliczki, a światło latarki odbija się od jednej z nich. Jak sprawdzisz ostatnią cyfrę bez zgadywania?",
+  "Zmieniam położenie i kąt świecenia, potem porównuję cały numer.","Odczytuję odbicie cyfry w szybie obok bramy.","Sprawdzam tylko początek napisu, bo obie bramy są obok siebie.",
+  "Wąski odblask może zasłonić część napisu. Zmiana kąta pozwala ponownie odczytać pełny numer.");
+ dispatch("Zmiana dyspozytora","Odbierz raport ze wsi, sprawdź poziom paliwa, a przy domu kultury poczekaj na następcę.",
+  [stopAt("village","Odbierz raport zmiany"),fuelAt(),waitAt("community",5)],
+  "Następca ma przejechać 40 km i zostawić zapas na 20 km. Przy zużyciu @rate l na 100 km jaka jest najmniejsza ilość paliwa na całość w tym modelu?",
+  "@f60 l.","@f40 l.","@f80 l.",
+  "Wymagany dystans to 60 km łącznie z rezerwą. W grze zużycie na tym odcinku wynosi 60% stawki dla 100 km.");
+ dispatch("Odblask przy przejściu","Przy szkole odbierz plan kontroli. Miń ostrzeżenie o dzieciach oraz znak przejścia dla pieszych i odnieś kartę opiekunowi w osiedlowym punkcie.",
+  [stopAt("school","Zabierz plan obchodu"),passSign("A-17"),passSign("D-6"),footAt("estate","Oddaj kartę obchodu")],
+  "Pieszy z odblaskiem znika za zaparkowanym autem przy przejściu. Czego nie można ustalić z samego zniknięcia odblasku?",
+  "Czy pieszy zatrzymał się, czy nadal zbliża się do przejścia.","Że odblask był wcześniej widoczny.","Że między kierowcą i chodnikiem znajduje się przeszkoda.",
+  "Przeszkoda zasłania ruch. Brak widocznego odblasku nie pozwala odróżnić postoju od dalszego marszu.");
+ dispatch("Dyżur bez telefonu","Koordynator przekazał papierową kartę trasy. Weź ją przy pasażu, miń znak stacji paliw i potwierdź przyjazd na lotnisko.",
+  [footAt("retail","Odbierz kartę trasy"),passSign("D-23"),stopAt("airport","Oddaj kartę dyżurnemu")],
+  "Po postoju wskazanie na papierowej karcie różni się od przebiegu o 3 km. Wiesz, że od początku trasy wykonano objazd. Jak zlokalizujesz właściwy zjazd?",
+  "Porównuję kolejność punktów, nazwę drogi i kierunek z oznakowaniem.","Skręcam po osiągnięciu pierwotnego wskazania licznika.","Odejmuję trzy kilometry od każdej odległości pomiędzy punktami.",
+  "Objazd zmienia przebieg łączny. Bez zmian na pozostałych odcinkach nie skraca odległości między następnymi punktami.");
+ chapter="Trasa po ulewie";
+ dispatch("Mokra nawierzchnia","Zabierz w centrum notatkę o stanie dróg. Miń znak nierówności, sprawdź przejazd przy markecie w niskim tempie i wróć do warsztatu.",
+  [stopAt("centre","Odbierz notatkę drogową"),passSign("A-11"),slowAt("market"),parkAt("salvage")],
+  "Na znanej drodze po deszczu obraz jezdni odbija światła. Jaki błąd może powstać przy porównaniu jej z suchą trasą?",
+  "Odbicie może zamaskować krawędź zagłębienia i zaburzyć ocenę nawierzchni.","Każda jasna plama oznacza wystającą część drogi.","Równa linia odbicia potwierdza równą nawierzchnię pod wodą.",
+  "Widzisz światło odbite od powierzchni wody. Nie pokazuje ono kształtu drogi poniżej lustra wody.");
+ dispatch("Wydruk po zalaniu","Przy kąpielisku zabierz numer sprawy, poczekaj na kopię w pasażu, a przy biurze w centrum oddaj dokument pieszo.",
+  [footAt("coastal-bathing","Zabierz numer zgłoszenia"),waitAt("retail",4),footAt("centre","Przekaż kopię dokumentu")],
+  "Wydruk ma nieczytelną godzinę i dwa możliwe numery sprawy. Dyspozytor potrzebuje jednego wpisu. Jak uniknąć podwójnego zgłoszenia?",
+  "Porównuję lokalizację i numer z pierwotnym rejestrem, potem uzupełniam istniejący wpis.","Zakładam dwie sprawy i zamykam tę, która dostanie odpowiedź później.","Wybieram numer z najbliższą godziną wydruku.",
+  "Porównanie niezależnych szczegółów pozwala połączyć wpisy bez utraty wcześniejszych ustaleń i bez podwójnego wysłania ekipy.");
+ dispatch("Plac po burzy","Przy hurtowni sprawdź tył pojazdu. Przejedź powoli przez punkt przy galerii i zanieś zarządcy osiedla informację o przejeździe.",
+  [inspectAt("warehouse","Sprawdź zabezpieczenie osłony"),slowAt("mall"),footAt("estate","Przekaż informację o placu")],
+  "Na zakręcie leży gałąź. Między nią a ścianą jest @gate m, a pojazd ma @width m szerokości. Co wynika z tej różnicy?",
+  "Pozostaje 60 cm szerokości na prostej, ale trzeba jeszcze ocenić obrys na łuku.","Na całym łuku pozostanie co najmniej 30 cm przy obu bokach.","Przy każdym obrocie pojazdu odstęp po obu stronach pozostanie równy.",
+  "Obliczenie szerokości dotyczy ustawienia równoległego. Skręcający pojazd potrzebuje miejsca dla całego przemieszczającego się obrysu.");
+ dispatch("Przesunięty punkt zbiórki","Odbierz kartę nad wodą, miń tablicę wjazdową i potwierdź nowy punkt przy domu kultury. Odwieź podpisaną kopię do szkoły.",
+  [stopAt("beach","Odbierz kartę punktu zbiórki"),passSign("E-17a"),footAt("community","Zbierz podpis"),stopAt("school","Zdaj kopię")],
+  "Masz nowy adres i starą pinezkę GPS. Obie prowadzą do obiektów o takiej samej nazwie w różnych miejscowościach. Które dane porównasz?",
+  "Miejscowość, drogę dojazdową i numer punktu z ostatnim potwierdzonym komunikatem.","Nazwę obiektu oraz najkrótszy czas dojazdu.","Długość poprzedniego kursu oraz bieżący przebieg.",
+  "Nazwa powtarza się na mapie. Dopiero komplet danych lokalizacyjnych wskazuje właściwy obiekt po przeniesieniu zbiórki.");
+ dispatch("Kontrola dwóch parkingów","Odbierz listę przy pierwszym kąpielisku. Przy drugim zatrzymaj się na oględziny, następnie sprawdź paliwo i oddaj raport w centrum.",
+  [footAt("coastal-bathing","Odbierz listę do sprawdzenia"),parkAt("coastal-bathing"),fuelAt(),stopAt("centre","Zamknij raport parkingów")],
+  "Na pierwszym parkingu było wolnych 12 z 48 miejsc, na drugim 15 z 75. Który miał większy procent wolnych miejsc?",
+  "Pierwszy, o 5 punktów procentowych.","Drugi, o 3 punkty procentowe.","Oba miały ten sam udział.",
+  "Na pierwszym wolna była jedna czwarta, na drugim jedna piąta. Sama liczba wolnych stanowisk odwraca wniosek.");
+ chapter="Przejazd kontrolny";
+ dispatch("Trzy stemple","Odbierz kartę od koordynatora w centrum. Miń oznaczenie drogi z pierwszeństwem, uzyskaj stempel w hurtowni i zamknij kartę na osiedlu.",
+  [footAt("centre","Odbierz kartę kontroli"),passSign("D-1"),waitAt("warehouse",5),footAt("estate","Oddaj ostemplowaną kartę")],
+  "Po drugim stemplu zmieniono kolejność ulic, lecz końcowy punkt pozostał ten sam. Jak sprawdzisz, czy kolejny etap jest zaliczony?",
+  "Sprawdzam nazwę bieżącego celu i potwierdzenie etapu w grze.","Sprawdzam, czy minęło tyle czasu, ile podawał pierwszy plan.","Porównuję liczbę miniętych skrzyżowań z pierwszą trasą.",
+  "Przeliczenie trasy może zmienić czas i liczbę skrzyżowań. Etap zależy od wykonania czynności we właściwym punkcie.");
+ dispatch("Odbiór na zmianę","Na osiedlu sprawdź oznaczenie pojemnika, przejdź do odbiorcy w przychodni i zakończ odbiór w drugiej placówce.",
+  [inspectAt("estate","Sprawdź numer pojemnika"),footAt("clinic","Potwierdź pierwszy odbiór"),stopAt("clinic","Zapisz drugi odbiór")],
+  "Każda placówka potwierdziła odbiór, ale tylko jedna podała numer pojemnika. Co trzeba uzupełnić, by rozdzielić dwa przekazania?",
+  "Numery pojemników przypisane do oddzielnych potwierdzeń.","Wspólną godzinę wystawienia zestawienia.","Łączny przebieg obu odcinków.",
+  "Dwa podpisy potwierdzają udział dwóch osób. Numer przy każdym przekazaniu pozwala jeszcze ustalić, do kogo trafił konkretny pojemnik.");
+ dispatch("Zgłoszenie z toru","Odbierz kartę techniczną przy torze. Przejedź wolno przez komis, sprawdź pojazd przy warsztacie i odwieź kartę do hurtowni.",
+  [stopAt("raceway","Zabierz kartę techniczną"),slowAt("dealer"),inspectAt("salvage","Sprawdź tylną krawędź"),footAt("warehouse","Oddaj kartę techniczną")],
+  "Stanowisko ma @bay m długości, a pojazd @length m. Po ustawieniu z przodu pozostaje 35 cm. Jaki odstęp zostaje z tyłu w prostym ustawieniu?",
+  "65 cm.","50 cm.","35 cm.",
+  "Łączny nadmiar długości to metr. Po zajęciu 35 cm z przodu zostaje 65 cm z tyłu pojazdu.");
+ dispatch("Pas ruchu przy szkole","Miń najpierw ostrzeżenie o sygnalizacji, potem znak przejścia. Przy szkole odbierz uwagę opiekuna i przekaż ją w urzędzie w centrum.",
+  [passSign("A-29"),passSign("D-6"),footAt("school","Odbierz uwagę opiekuna"),stopAt("centre","Zgłoś uwagę do protokołu")],
+  "Kamera pokazuje zielone światło i zaznaczone przejście, ale nagranie zaczyna się już w trakcie zmiany. Czego nie ustalisz z jednej klatki?",
+  "Czy pieszy rozpoczął przechodzenie przed zmianą sygnału.","Czy na obrazie znajduje się przejście.","Jaki kolor widać na zarejestrowanym sygnalizatorze.",
+  "Pojedynczy obraz pokazuje stan w jednej chwili. Do określenia kolejności zdarzeń potrzebne są wcześniejsze klatki.");
+ dispatch("Trasa rezerwowa","Zabierz plan rezerwowy przy terminalu. Sprawdź paliwo, miń oznakowanie końca obszaru zabudowanego i zanieś plan do punktu we wsi.",
+  [footAt("airport","Weź plan rezerwowy"),fuelAt(),passSign("D-43"),footAt("village","Zdaj potwierdzony plan")],
+  "Na całej trasie jest 95 km, w tym 15 km objazdu. Drugi plan zastępuje objazd odcinkiem 10 km. O ile zmieni się długość tej trasy?",
+  "Skróci się o 5 km.","Skróci się o 15 km.","Wydłuży się o 10 km.",
+  "Zmieniasz tylko jeden odcinek. Po odjęciu 15 km i dodaniu 10 km zostaje 90 km. Minimalny dystans misji nadal trzeba wykonać.");
+ chapter="Ostatnie pięć kursów";
+ dispatch("Otwarcie szlaku","W domu kultury czeka plan uroczystości. wypatrz znak ronda, przy kąpielisku sprawdź powolny przejazd i oddaj plan na plaży.",
+  [footAt("community","Odbierz plan uroczystości"),passSign("C-12"),slowAt("coastal-bathing"),footAt("beach","Zanieś plan na stanowisko")],
+  "Przegapiasz zjazd z ronda podczas przejazdu z planem imprezy. Jak wybierzesz dalszy tor?",
+  "Sprawdzam kierunki dozwolone z mojego pasa i kontynuuję zgodnie z nimi do nowej trasy.","Przecinam sąsiedni tor, zanim minę ostatnią wysepkę.","Zatrzymuję się przy zjeździe na czas przeliczenia GPS.",
+  "Po minięciu właściwego rozjazdu nawigacja może poprowadzić dalej. Najpierw trzeba uwzględnić tor dostępny z aktualnego pasa.");
+ dispatch("Sprawdzenie odbiorców","W hurtowni obejrzyj plombę, potwierdź przyjęcie w szkole, odczekaj kontrolę na osiedlu i oddaj kopię w centrum.",
+  [inspectAt("warehouse","Sprawdź numer plomby"),stopAt("school","Potwierdź przekazanie"),waitAt("estate",5),footAt("centre","Zdaj kopię przekazania")],
+  "Dziennik pokazuje 28 potwierdzeń, ale trzy numery występują dwa razy. Wszystkie pozostałe występują raz. Ile różnych przekazań potwierdzono?",
+  "25.","22.","26.",
+  "Każdy z trzech powtórzonych numerów ma jeden nadmiarowy wpis. Usunięcie powtórek nie usuwa samych przekazań.");
+ dispatch("Od serwisu do terminalu","Odbierz kartę postoju przy warsztacie. Skontroluj tył pojazdu przy komisie, sprawdź paliwo i podjedź do wyznaczonej strefy terminalu.",
+  [stopAt("salvage","Odbierz kartę postoju"),inspectAt("dealer","Sprawdź stan osłony"),fuelAt(),parkAt("airport")],
+  "Od startu przejechano 38 z 98 km misji. Przy zużyciu @rate l na 100 km ile paliwa potrzeba w symulatorze na sam brakujący dystans?",
+  "@f60 l.","@f40 l.","@f80 l.",
+  "Brakuje 60 km, więc mnożysz stawkę przez 0,6. Do faktycznego celu GPS może pozostać dłuższa droga.");
+ dispatch("Ostatni podpis","Zabierz dziennik przy terminalu. Miń drogowskaz i tablicę miejscowości. W punkcie we wsi odbierz podpis, a w domu kultury oddaj dziennik.",
+  [footAt("airport","Zabierz dziennik"),passSign("E-2a"),passSign("E-17a"),stopAt("village","Odbierz ostatni podpis"),footAt("community","Oddaj dziennik zmiany")],
+  "Na 85. kilometrze wstrzymujesz misję i wykonujesz 12 km innego zlecenia. Po wznowieniu przejeżdżasz jeszcze 9 km. Ile brakuje do minimum tej misji?",
+  "5 km.","2 km.","Minimum zostało przekroczone o 7 km.",
+  "Aktywna jazda w tej misji to 85 plus 9 km. Dystans innego zlecenia podczas pauzy nie zwiększa jej postępu.");
+ dispatch("Setny kurs","Zamknij książkę wyjazdów. Weź ją w centrum, obejrzyj pojazd w hurtowni, przejedź wolno przy szkole, miń znak parkingu i przekaż książkę na lotnisku.",
+  [footAt("centre","Odbierz książkę wyjazdów"),inspectAt("warehouse","Potwierdź stan pojazdu"),slowAt("school"),passSign("D-18"),footAt("airport","Przekaż książkę dyżurnemu")],
+  "Na parkingu lotniska cofasz obok furgonu. W bocznym lusterku znika osoba z wózkiem, a kamera pokazuje pusty środek stanowiska. Co robisz?",
+  "Zatrzymuję pojazd i ustalam, gdzie jest pieszy, zanim dokończę manewr.","Kontynuuję powoli, skoro środek obrazu z kamery jest wolny.","Koryguję skręt w stronę wolnego miejsca, obserwując tylko przód.",
+  "Kamera obejmuje fragment parkingu. Człowiek z wózkiem może znaleźć się poza kadrem i nadal być na torze narożnika pojazdu.");
+ // The final airport manoeuvre changes with the vehicle used for this course.
+ const terminalQuestions={
+  trailer:["Pod terminalem skręcasz w prawo. Ciągnący pojazd już minął niski słupek po prawej. Czy to wystarczy, by dokończyć skręt?",
+   ["Tak, jeśli dyszel znajduje się już po stronie parkingu.","Sprawdzam jeszcze tor prawego koła i boku przyczepy, zanim pojadę dalej.","Tak, jeśli obie części zestawu mają identyczną szerokość."],1,
+   "Przyczepa ścina zakręt. Słupek może pozostać na jej torze mimo wolnego przejazdu pierwszego pojazdu."],
+  hgv:["Przy rampie lotniska pomocnik prowadzi Cię podczas cofania. Tracisz go z pola widzenia. Co robisz z ostatnim sygnałem do jazdy?",
+   ["Kończę na jego podstawie tylko prostą część cofania.","Zatrzymuję się dopiero przy pierwszym sygnale czujnika.","Przerywam cofanie i wznawiam po odzyskaniu kontaktu i sprawdzeniu strefy."],2,
+   "Poprzedni sygnał dotyczył widocznej wtedy sytuacji. Za wysokim nadwoziem mógł pojawić się inny pojazd lub sam pomocnik."],
+  bus:["Odjeżdżasz z przystanku pod terminalem. Skręcasz w lewo, prawy tył autobusu jest blisko słupa. Co sprawdzasz?",
+   ["Prawy tylny narożnik, który przy skręcie może wychylić się w stronę słupa.","Tylko odstęp prawego przedniego koła od krawężnika.","Lewy bok, bo tył od razu podąży w stronę skrętu."],0,
+   "Nadwozie wystaje za tylną oś. Gdy przód skręca w lewo, koniec nadwozia może zajść w prawo."],
+  motorcycle:["Przy terminalu masz zaparkować motocykl na bocznej podpórce. Nawierzchnia opada mocno w lewo. Co zmieniasz?",
+   ["Obracam samo przednie koło pod górę i zostawiam motocykl.","Szukam twardego, równiejszego miejsca i kontroluję przechył przed puszczeniem motocykla.","Podpieram motocykl na miękkim poboczu po niższej stronie."],1,
+   "Spadek po stronie podpórki może nadmiernie zwiększyć przechył. Podpórka na miękkim gruncie może się zapaść."],
+  AM:["Pod terminalem zatrzymujesz motorower na wąskim stanowisku. Po prawej pasażer otwiera drzwi taksówki. Jak dokończysz wjazd?",
+   ["Poczekam poza zasięgiem drzwi i sprawdzę drogę pasażera.","Wjadę, jeśli przednie koło mieści się w luce.","Przejadę bliżej drzwi, gdy tylko pasażer postawi stopę na jezdni."],0,
+   "Kierownica jest szersza od koła, a wysiadający może wejść na tor jazdy. Wolna szczelina przy nawierzchni nie zapewnia miejsca na całej wysokości."],
+  quad:["Przed terminalem wyznaczono ciasny wjazd między barierami. Tor przedniej osi quada jest wolny. Co jeszcze sprawdzisz przy skręcie?",
+   ["Prześwit pod środkiem nadwozia wystarczy do oceny boku.","Wystarczy obserwować koło po zewnętrznej stronie.","Sprawdzę odstęp wewnętrznego tylnego koła od bariery."],2,
+   "Na zakręcie tylne koło może jechać bliżej środka skrętu niż przednie. Przy wąskim wjeździe trzeba uwzględnić obie osie."],
+  agricultural:["Na zapleczu lotniska masz zostawić ciągnik z szerokim osprzętem. Jak ocenisz miejsce przy ciągu pieszym?",
+   ["Porównam szerokość stanowiska z rozstawem kół.","Uwzględnię cały obrys osprzętu i pozostawię wolne przejście.","Wyrównam tylną oś z linią stanowiska bez sprawdzania osprzętu."],1,
+   "Osprzęt może sięgać poza koła i kabinę. Cały zestaw musi zmieścić się poza przejściem."]
+ };
+ // End of dispatch roster.
  function missionQuestion(g){
-  const m=g.mission,v=vehicle(g.index);if(!m||m.phase!=="quiz")return null;
+  const m=g.mission,v=vehicle(g.index);if(!m||m.paused||m.phase!=="quiz")return null;
   const key=v.cat==="AM"?"AM":v.type==="agricultural"?"agricultural":v.trailer?"trailer":v.type;
-  const row=missions[m.id-1]?.quiz||((m.id===1||m.id===5)&&missionCategoryChallenges[key]?missionCategoryChallenges[key][m.id===1?0:1]:missionGeneral[m.id-1]);
+  const row=(m.id===100&&terminalQuestions[key])||missions[m.id-1]?.quiz||((m.id===1||m.id===5)&&missionCategoryChallenges[key]?missionCategoryChallenges[key][m.id===1?0:1]:missionGeneral[m.id-1]);
   if(!row)return null;
-  const [text,options,correct,explanation]=row;
+  let [text,options,correct,explanation]=row;
+  if(m.id>15){
+   // Read the actual class vehicle on this journey. Do not assume that
+   // a motorcycle, an articulated truck and a compact car share figures.
+   const rate=F.rate(v);
+   const values={width:v.width,gate:v.width+.6,length:v.length,bay:v.length+1,rate,f10:rate*.1,f20:rate*.2,f40:rate*.4,f50:rate*.5,f60:rate*.6,f80:rate*.8};
+   const format=s=>s.replace(/@(\w+)/g,(_,key)=>values[key].toFixed(2).replace(".",","));
+   text="Kat. "+v.cat+" · "+format(text);options=options.map(format);explanation=format(explanation);
+  }
   // Stable per-category permutation; remains unchanged when a saved mission reloads.
   const shift=(m.id+Array.from(v.cat).reduce((n,c)=>n+c.charCodeAt(0),0))%3,order=[shift,(shift+1)%3,(shift+2)%3];
   return {text,options:order.map(i=>options[i]),correct:order.indexOf(correct),category:v.cat,explanation};
  }
  
+ function missionDistance(g){
+  const m=g.mission,spec=m&&missions[m.id-1],required=(spec?.km||0)*1000;
+  const meters=m?(m.carried||0)+Math.max(0,(m.phase==="complete"?m.finishedAt??g.dist:m.paused?m.pausedAt??g.dist:g.dist)-m.start):0;
+  return {meters,required,remaining:Math.max(0,required-meters)};
+ }
+ // The driving odometer is shared. Keep the journey running in other
+ // categories without advancing a suspended licence-category assignment.
+ function changeMissionCategory(g,oldCat,newCat){
+  if(oldCat===newCat)return;
+  g.categoryMissions??={};
+  if(g.mission)g.categoryMissions[oldCat]={...g.mission,suspendedAt:g.dist};
+  else delete g.categoryMissions[oldCat];
+  const resumed=g.categoryMissions[newCat];
+  g.mission=resumed||null;delete g.categoryMissions[newCat];
+  if(resumed){
+   if(Number.isFinite(resumed.suspendedAt)&&!resumed.paused&&resumed.phase==="drive")resumed.start+=Math.max(0,g.dist-resumed.suspendedAt);
+   delete resumed.suspendedAt;
+  }
+ }
+ const lastStage=m=>m.stage===missions[m.id-1].stages.length-1;
+ function needsMissionDistance(g){return lastStage(g.mission)&&missionDistance(g).remaining>1e-6;}
+ // Find an intermediate road on a legal itinerary whose length is as
+ // close as possible to the contracted minimum. Forward distances end at
+ // the road's exit. Reverse distances start at its entrance. Subtract its
+ // length once when combining the two sides. This avoids a 12 km loop for
+ // a 6 km errand, or a forced U-turn at a roadside checkpoint.
+ function missionVia(g,loc,goal,need,exits){
+  const budget=need+Math.max(65,need*.012),cutoff=budget*1.4+5500;
+  const key=(r,d)=>r.id*2+(d===-1?1:0);
+  function search(backward){
+   const heap=[],costs=new Float64Array(roads.length*2).fill(Infinity);
+   function add(r,d,cost){
+    const id=key(r,d);
+    if(cost>cutoff||cost>=costs[id]||!exits[id])return;
+    costs[id]=cost;
+    let i=heap.length;while(i>0){const parent=(i-1)>>1;if(heap[parent].cost<=cost)break;heap[i]=heap[parent];i=parent;}
+    heap[i]={id,cost};
+   }
+   if(backward){
+    const r=roads[goal.road];
+    for(const d of [1,-1])if(!goal.dir||d===goal.dir)add(r,d,d===1?goal.u:r.len-goal.u);
+   }else add(loc.r,loc.dir,loc.dir===1?loc.r.len-loc.u:loc.u);
+   while(heap.length){
+    const {id,cost}=heap[0],tail=heap.pop();
+    if(heap.length){
+     let i=0;
+     while(i*2+1<heap.length){
+      let next=i*2+1;if(next+1<heap.length&&heap[next+1].cost<heap[next].cost)next++;
+      if(heap[next].cost>=tail.cost)break;
+      heap[i]=heap[next];i=next;
+     }
+     heap[i]=tail;
+    }
+    if(cost!==costs[id])continue;
+    const q=direct(roads[id>>1],id%2?-1:1),node=backward?q.from:q.to;
+    for(const edge of node.edges){
+     const d=(edge.A===node?1:-1)*(backward?-1:1),next=direct(edge,d);
+     if(backward?gpsTransitionAllowed(next,q):gpsTransitionAllowed(q,next))add(edge,d,cost+edge.len);
+    }
+   }
+   return costs;
+  }
+  const forward=search(false),reverse=search(true);
+  let best=null;
+  for(let i=0;i<forward.length;i++){
+   if(!Number.isFinite(forward[i])||!Number.isFinite(reverse[i]))continue;
+   const r=roads[i>>1];
+   if(r.len<50||r===loc.r||r.id===goal.road||r.station||r.feature.closed||r.feature.parking||r.feature.roundabout||r.ramp)continue;
+   const u=r.len*.5,first=forward[i]-u,last=reverse[i]-u;
+   if(first<30||last<30||first+last<budget)continue;
+   const score=first+last-budget+.055*Math.abs(first-last);
+   if(!best||score<best.score)best={r,dir:i%2?-1:1,u,score};
+  }
+  if(!best)return null;
+  const {r,dir,u}=best;
+  const point={road:r.id,u,...lane(r,1,u,0),dir,via:true,label:"Punkt trasy · "+r.name};
+  const route=gpsPlan(loc,point,g.index);if(!route)return null;
+  g.mission.target={...point,next:goal};return route;
+ }
+ function carryMissions(g,previous){
+  if(!previous)return;
+  const carry=m=>{
+   if(!m)return null;
+   const dist=m.suspendedAt??previous.dist;
+   const done=missionDistance({mission:m,dist}).meters;
+   return {...m,carried:done,start:g.dist,hold:0,pausedAt:m.paused?g.dist:undefined,
+    suspendedAt:m.suspendedAt!=null?g.dist:undefined,finishedAt:m.phase==="complete"?g.dist:undefined};
+  };
+  const saved={missionCompleted:previous.missionCompleted,categoryMissions:{}};
+  for(const [cat,m] of Object.entries(previous.categoryMissions||{}))saved.categoryMissions[cat]=carry(m);
+  const active=carry(previous.mission);
+  if(active?.category===vehicle(g.index).cat)saved.mission=active;
+  else{
+   if(active)saved.categoryMissions[active.category]={...active,suspendedAt:g.dist};
+   const cat=vehicle(g.index).cat;saved.mission=saved.categoryMissions[cat];delete saved.categoryMissions[cat];
+   if(saved.mission)delete saved.mission.suspendedAt;
+  }
+  restoreMissionState(g,saved);
+ }
+ function pauseMission(g){
+  const m=g.mission;if(!m||m.paused||m.phase!=="drive")return false;
+  m.paused=true;m.pausedAt=g.dist;return true;
+ }
  function nextMission(g){const completed=g.missionCompleted?.[vehicle(g.index).cat]||[];return missions.find(s=>!completed.includes(s.id))||null;}
  function startMission(g,id){
-  const spec=missions.find(m=>m.id===id),cat=vehicle(g.index).cat;if(!spec||g.done||accidentActive(g)||policeHold(g)||g.mission?.phase==="quiz"||(g.missionCompleted?.[cat]||[]).includes(id))return false;
-  if(g.mission?.phase==="drive"&&g.mission.id===id&&g.mission.category===cat)return true;
+  const spec=missions.find(m=>m.id===id),cat=vehicle(g.index).cat;if(!spec||g.done||g.pursuit||accidentActive(g)||policeHold(g)||g.mission?.phase==="quiz"||(g.missionCompleted?.[cat]||[]).includes(id))return false;
+  if(g.mission?.phase==="drive"&&g.mission.id===id&&g.mission.category===cat){
+   const m=g.mission;
+   if(m.paused){m.start+=Math.max(0,g.dist-m.pausedAt);m.paused=false;delete m.pausedAt;}
+   return true;
+  }
   if(nextMission(g)?.id!==id)return false;
-  g.mission={id,category:cat,start:g.dist,phase:"drive",seen:false,errors:0,target:null,...(spec.stages?{stage:0,hold:0,lastSite:null}:{})};return true;
+  g.mission={id,category:cat,start:g.dist,phase:"drive",paused:false,seen:false,errors:0,target:null,...(spec.stages?{stage:0,hold:0,lastSite:null}:{})};return true;
  }
  function missionRouteCovers(route,kind){
   if(!route)return false;
@@ -4098,16 +4694,32 @@ function worldEngine(options={}){
   missionExits.set(index,allowed);return allowed;
  }
  function missionStagePlan(g,loc,stage){
-  const m=g.mission;
-  if(m.target){const route=gpsPlan(loc,m.target,g.index);if(route)return route;}
+  const m=g.mission,exits=reachableMissionExits(g.index);
+  const remaining=missionDistance(g).remaining;
+  const accept=(target,route)=>{
+   if(!target.via&&lastStage(m)&&remaining>0&&route.meters<remaining+30){
+    const via=missionVia(g,loc,target,remaining,exits);
+    if(via)return via;
+   }
+   m.target={...target};return route;
+  };
+  if(m.target){
+   const target=m.target,route=gpsPlan(loc,target,g.index);
+   if(route)return accept(target,route);
+  }
   let candidates;
   if(stage.action==="sign"){
    candidates=signs.filter(s=>s.code===stage.place&&!s.visualOnly&&gpsAllowed(s.r,s.dir,g.index));
   }else if(stage.action==="fuel")candidates=stations;
   else candidates=urbanSites.filter(s=>(s.kind===stage.place||s.kind===alternativeSites[stage.place])&&s.id!==m.lastSite);
   const distance=s=>Math.hypot((s.targetX??s.x)-g.x,(s.targetY??s.y)-g.y);
-  const exits=reachableMissionExits(g.index);
-  for(const s of candidates.slice().sort((a,b)=>Number(b.kind===stage.place)-Number(a.kind===stage.place)||distance(a)-distance(b))){
+  // Keep the pickup local, then distribute the contracted distance
+  // across the remaining stops. Do not substitute a distant site when
+  // the assignment calls for a specific object such as a sign or pump.
+  const legsLeft=missions[m.id-1].stages.length-m.stage;
+  const aim=!m.stage||stage.action==="fuel"||stage.action==="sign"?0:remaining*(legsLeft===1?.56:.64/legsLeft);
+  const cost=s=>Math.abs(distance(s)-aim);
+  for(const s of candidates.slice().sort((a,b)=>Number(b.kind===stage.place)-Number(a.kind===stage.place)||cost(a)-cost(b))){
    let target;
    if(stage.action==="sign"){
     const u=projection(s.r,s.x,s.y).u,p=lane(s.r,1,u,0);
@@ -4120,22 +4732,63 @@ function worldEngine(options={}){
    const route=gpsPlan(loc,target,g.index);if(!route)continue;
    // Approach the face from upstream so the sign can actually be passed.
    if(stage.action==="sign"&&route.legs.at(-1).meters<1)continue;
-   m.target={...target};return route;
+   return accept(target,route);
   }
   return null;
  }
  function missionAtTarget(g,cur,radius=7){
   const t=g.mission?.target;
-  return !!(t&&cur&&cur.r.id===t.road&&Math.abs(cur.u-t.u)<=radius&&(missionStage(g)?.action!=="sign"||t.dir===cur.dir));
+  return !!(t&&cur&&cur.r.id===t.road&&Math.abs(cur.u-t.u)<=radius&&(!t.via&&missionStage(g)?.action!=="sign"||t.dir===cur.dir));
  }
  function finishMissionStage(g){
   const m=g.mission;m.lastSite=m.target?.site??null;m.target=null;m.hold=0;
   if(m.stage+1<missions[m.id-1].stages.length){m.stage++;return;}
   m.seen=true;m.phase="quiz";g.v=0;
  }
+ const walkTask=stage=>stage?.action==="foot"||stage?.action==="inspect";
+ const footMarkers=new WeakMap();
+ function missionMarker(g){
+  const m=g.mission,t=m?.target,stage=missionStage(g);
+  if(!t||m.paused||m.phase!=="drive")return null;
+  const p=g.playerAvatar;
+  if(t.via||!walkTask(stage)||!p?.outside||!missionAtTarget(g,locate(g.x,g.y,g.a),10))return {x:t.x,y:t.y,label:t.label,foot:false};
+  const cached=footMarkers.get(p);if(cached?.target===t)return cached.marker;
+  // Keep the handoff on the exit side. Inspect the back of the last
+  // body, including a trailer. Reject points inside scenery and cars.
+  const bodies=pedestrianSceneBodies(g,g.x,g.y,30),vehicleParts=playerBodies(g);
+  const rear=stage.action==="inspect",part=rear?vehicleParts.at(-1):vehicleParts[0];
+  const side=Math.sign(-(p.x-g.x)*Math.sin(g.a)+(p.y-g.y)*Math.cos(g.a))||1;
+  const free=q=>!["water","boundary"].includes(landAt(q.x,q.y))&&bodies.every(b=>pedestrianClearance(q,b)>=.36);
+  const clear=q=>{
+   if(!propertySegmentClear(p,q,null,.34,false))return false;
+   const steps=Math.ceil(Math.hypot(q.x-p.x,q.y-p.y)/.25);
+   for(let i=1;i<=steps;i++)if(!free({x:p.x+(q.x-p.x)*i/steps,y:p.y+(q.y-p.y)*i/steps}))return false;
+   return free(q);
+  };
+  let point;
+  for(const lateral of (rear?[1,1.5,2,.65,2.5]:[4.5,4,3.5,3,2.5,2,1.5])){
+   const q=orientedPoint(part.x,part.y,part.a,rear?-part.length*.46:Math.min(2.6,part.length*.6),side*(part.width/2+lateral));
+   if(clear(q)){point=q;break;}
+  }
+  // If the clear side is very narrow or a trailer is articulated, allow
+  // walking around it. The player still has to reach a physical free point.
+  if(!point)for(const dir of [side,-side]){
+   const q=orientedPoint(part.x,part.y,part.a,rear?-part.length*.44:part.length*.45,dir*(part.width/2+(rear?.8:2.6)));
+   if(free(q)&&propertySegmentClear(q,q,null,.34,false)){point=q;break;}
+  }
+  if(!point)return null;
+  const marker={x:point.x,y:point.y,label:stage.button,foot:true};
+  footMarkers.set(p,{target:t,marker});return marker;
+ }
  function missionCanInteract(g){
   const stage=missionStage(g);
-  if(!stage||g.done||g.practiceExam||g.roadQuiz?.kind==="start"||accidentActive(g)||policeHold(g)||Math.abs(g.v)>=.12||!missionAtTarget(g,locate(g.x,g.y,g.a)))return false;
+  if(!stage||g.mission.paused||g.mission.target?.via||needsMissionDistance(g)||g.done||g.practiceExam||g.practicalExamActive||g.pursuit||g.fuelQuiz||g.roadQuiz||accidentActive(g)||policeHold(g)||Math.abs(g.v)>=.12)return false;
+  if(walkTask(stage)){
+   const p=g.playerAvatar;if(!p?.outside)return false;
+   const marker=missionMarker(g);
+   return !!(marker?.foot&&Math.hypot(p.x-marker.x,p.y-marker.y)<=1.2&&propertySegmentClear(p,marker,null,.34,false));
+  }
+  if(g.playerAvatar?.outside||!missionAtTarget(g,locate(g.x,g.y,g.a)))return false;
   return stage.action==="exchange"||stage.action==="fuel"&&atStation(g);
  }
  function missionInteract(g){
@@ -4146,6 +4799,18 @@ function worldEngine(options={}){
  function needsParkingBrake(g){return !["motorcycle","moped"].includes(vehicle(g.index).type);}
  function missionStageHint(g){
   const stage=missionStage(g);if(!stage)return "";
+  if(g.mission.paused)return "Misja wstrzymana. Wznów ją w menu misji.";
+  if(g.pursuit)return "Zakończ pościg, aby kontynuować misję.";
+  if(g.mission.target?.via)return "Przejedź przez punkt na trasie. Nie musisz się zatrzymywać.";
+  if(walkTask(stage)){
+   if(!g.playerAvatar?.outside)return "Zaparkuj przy celu i wysiądź. "+stage.button+".";
+   const marker=missionMarker(g);
+   if(!marker)return "Brak przejścia. Przestaw pojazd bliżej celu.";
+   if(!marker.foot)return "Wróć do pojazdu i zaparkuj przy celu.";
+   const d=Math.hypot(g.playerAvatar.x-marker.x,g.playerAvatar.y-marker.y);
+   return (d<=1.2?"":stage.action==="inspect"?"Podejdź do tyłu pojazdu · "+Math.ceil(d)+" m. ":"Podejdź do znacznika · "+Math.ceil(d)+" m. ")+stage.button+".";
+  }
+  if(g.playerAvatar?.outside)return "Wróć do pojazdu, żeby kontynuować trasę.";
   if(stage.action==="exchange")return "Zatrzymaj się i wybierz „"+stage.button+"”.";
   if(stage.action==="fuel")return "Zatrzymaj się przy dystrybutorze i sprawdź paliwo.";
   if(stage.action==="sign")return "Miń znak "+stage.place+" od strony jego tarczy.";
@@ -4155,6 +4820,14 @@ function worldEngine(options={}){
  }
  function observeMissionStage(g,stage,old,cur,dt){
   const m=g.mission,t=m.target;if(!t||g.done||accidentActive(g)||policeHold(g))return;
+  if(t.via){
+   if(missionAtTarget(g,cur,12)){m.target=t.next||null;m.hold=0;}
+   return;
+  }
+  if(needsMissionDistance(g)){
+   if(missionAtTarget(g,cur,12)){m.target=null;m.hold=0;}
+   return;
+  }
   if(stage.action==="sign"){
    if((cur?.r.id===t.road||old?.r.id===t.road)&&signsPassed(old,cur).some(s=>s.code===stage.place&&s.r.id===t.road&&s.dir===t.dir&&Math.abs(projection(s.r,s.x,s.y).u-t.u)<.2))finishMissionStage(g);
    return;
@@ -4170,9 +4843,9 @@ function worldEngine(options={}){
   m.hold+=dt;if(m.hold+1e-6>=stage.seconds)finishMissionStage(g);
  }
  function missionPlan(g){
-  const m=g.mission,spec=m&&missions[m.id-1],loc=locate(g.x,g.y,g.a);if(!spec||m.phase!=="drive"||!loc)return null;
+  const m=g.mission,spec=m&&missions[m.id-1],loc=locate(g.x,g.y,g.a);if(!spec||m.paused||m.phase!=="drive"||!loc)return null;
   if(spec.stages)return missionStagePlan(g,loc,missionStage(g));
-  const need=Math.max(70,spec.km*1000-Math.max(0,g.dist-m.start)+12),candidates=[],local=roadsNear(g.x,g.y,Math.max(2600,Math.min(20000,need*1.7+800)));
+  const need=Math.max(70,missionDistance(g).remaining+12),candidates=[],local=roadsNear(g.x,g.y,Math.max(2600,Math.min(20000,need*1.7+800)));
   for(const r of local){
    if(r.station||r.feature.closed||r.feature.parking||r.len<25||!gpsAllowed(r,1,g.index)&&!gpsAllowed(r,-1,g.index))continue;
    const p=projection(r,g.x,g.y).u;
@@ -4241,16 +4914,30 @@ function worldEngine(options={}){
    if(legacyQuiz){g.missionCompleted[m.category]??=[];if(!g.missionCompleted[m.category].includes(m.id))g.missionCompleted[m.category].push(m.id);}
    const restored={id:m.id,category:m.category,start:m.start,phase:legacyQuiz?"complete":m.phase==="failed"&&!g.done&&Number(m.errors)>0?"drive":m.phase,quizOk:legacyQuiz?false:m.quizOk,seen:m.seen===true,errors:clamp(Number(m.errors)||0,0,1000),reason:typeof m.reason==="string"?m.reason.slice(0,350):"",target:p?{road:r.id,u,x:p.x,y:p.y,label:"Misja "+m.id+" · "+r.name}:null};
    const spec=missions[m.id-1];
+   if(Number.isFinite(m.carried))restored.carried=clamp(m.carried,0,spec.km*1000);
+   restored.paused=m.paused===true&&restored.phase==="drive";
+   if(restored.paused)restored.pausedAt=Number.isFinite(m.pausedAt)?clamp(m.pausedAt,m.start,g.dist):g.dist;
+   if(Number.isFinite(m.suspendedAt))restored.suspendedAt=clamp(m.suspendedAt,m.start,g.dist);
+   if(restored.phase==="complete")restored.finishedAt=Number.isFinite(m.finishedAt)?clamp(m.finishedAt,m.start,g.dist):g.dist;
    if(spec.stages){
     restored.stage=clamp(Number.isInteger(m.stage)?m.stage:0,0,spec.stages.length-1);
     restored.hold=0;restored.lastSite=Number.isInteger(m.lastSite)&&urbanSites.some(s=>s.id===m.lastSite)?m.lastSite:null;
     const stage=spec.stages[restored.stage];let t=null;
     if(valid){
-     if(stage.action==="sign"){const sign=signs.find(s=>!s.visualOnly&&s.code===stage.place&&s.r===r&&s.dir===m.target.dir&&Math.abs(projection(r,s.x,s.y).u-u)<.2);if(sign)t={road:r.id,u,...p,dir:sign.dir,label:sign.code+" · "+r.name};}
+     if(m.target.via===true&&lastStage(restored)){
+      t={road:r.id,u,...p,label:"Punkt trasy · "+r.name,via:true};
+      const next=m.target.next;
+      if(next&&!next.via){
+       const clean=restoreMission({...m,target:next},index);
+       if(clean?.target)t.next=clean.target;
+      }
+     }
+     else if(stage.action==="sign"){const sign=signs.find(s=>!s.visualOnly&&s.code===stage.place&&s.r===r&&s.dir===m.target.dir&&Math.abs(projection(r,s.x,s.y).u-u)<.2);if(sign)t={road:r.id,u,...p,dir:sign.dir,label:sign.code+" · "+r.name};}
      else if(stage.action==="fuel"){const st=stations.find(s=>s.n===m.target.station);if(st)t=gpsTarget(st.x,st.y,index,st.n);}
      else{const site=urbanSites.find(s=>s.id===m.target.site&&(s.kind===stage.place||s.kind===alternativeSites[stage.place])&&s.id!==restored.lastSite);if(site)t=gpsSiteTarget(site.id,index);}
     }
     if(t&&[1,-1].includes(m.target.dir)&&gpsAllowed(roads[t.road],m.target.dir,index))t.dir=m.target.dir;
+    if(t?.via&&(!t.dir||!t.next))t=null;
     restored.target=t;
     if(t&&t.road===r.id&&Math.abs(t.u-u)<.2&&Number.isFinite(m.hold))restored.hold=clamp(m.hold,0,stage.seconds||4);
    }
@@ -4258,7 +4945,7 @@ function worldEngine(options={}){
   }
  }
  function missionObserve(g,old,cur,dt=0){
-  const m=g.mission;if(!m||m.phase!=="drive")return;
+  const m=g.mission;if(!m||m.paused||m.phase!=="drive"||g.playerAvatar?.outside||g.pursuit)return;
   const stage=missionStage(g);if(stage){observeMissionStage(g,stage,old,cur,clamp(dt,0,.05));return;}
   if(!cur)return;
   const spec=missions[m.id-1],r=cur.r,v=vehicle(g.index),lim=R.speedLimit(r.tag,v,cur.dir===-1),legal=lim!==null&&Math.abs(g.v)*3.6<=lim+1;
@@ -4269,12 +4956,12 @@ function worldEngine(options={}){
   if(spec.kind==="roundabout"&&old?.r.feature.roundabout&&!r.feature.roundabout&&signalEvidence(g)===1)m.seen=true;
   const reached=m.target&&cur.r.id===m.target.road&&Math.abs(cur.u-m.target.u)<=6;
   if(reached&&!g.done&&!accidentActive(g)&&!policeHold(g)){
-   if(g.dist-m.start>=spec.km*1000&&m.seen){m.phase="quiz";g.v=0;}
+   if(missionDistance(g).remaining<=1e-6&&m.seen){m.phase="quiz";g.v=0;}
    else{m.target=null;}
   }
  }
- function answerMission(g,choice){const m=g.mission,q=missionQuestion(g);if(!q||!Number.isInteger(choice)||choice<0||choice>2)return false;const cat=m.category;g.missionCompleted??={};g.missionCompleted[cat]??=[];if(g.missionCompleted[cat].includes(m.id)){m.phase="complete";return false;}const ok=choice===q.correct;g.missionCompleted[cat].push(m.id);g.bank+=ok?m.id:-1;m.phase="complete";m.quizOk=ok;m.reason=ok?(q.explanation||""):"Poprawna odpowiedź: "+q.options[q.correct]+". "+(q.explanation||"");return ok;}
- function fault(g,p,msg,hint){g.score=Math.max(0,g.score-p);g.events.push({msg,hint,roadPenalty:p,t:g.t});if(g.mission?.phase==="drive"){g.mission.errors++;g.mission.reason=msg;/* Driving mistakes incur deductions, not an automatic mission failure. */}}
+ function answerMission(g,choice){const m=g.mission,q=missionQuestion(g);if(!q||!Number.isInteger(choice)||choice<0||choice>2)return false;const cat=m.category;g.missionCompleted??={};g.missionCompleted[cat]??=[];if(g.missionCompleted[cat].includes(m.id)){m.phase="complete";return false;}const ok=choice===q.correct;g.missionCompleted[cat].push(m.id);g.bank+=ok?m.id:-1;m.phase="complete";m.finishedAt=g.dist;m.quizOk=ok;m.reason=ok?(q.explanation||""):"Poprawna odpowiedź: "+q.options[q.correct]+". "+(q.explanation||"");return ok;}
+ function fault(g,p,msg,hint){g.score=Math.max(0,g.score-p);g.events.push({msg,hint,roadPenalty:p,t:g.t});if(g.mission?.phase==="drive"&&!g.mission.paused){g.mission.errors++;g.mission.reason=msg;/* Driving mistakes incur deductions, not an automatic mission failure. */}}
  function weatherGrip(g){const v=g.weather?.grip;return Number.isFinite(v)?clamp(v,.6,1):1;}
  function roadGrip(g){const base=weatherGrip(g);return wetRaceAt(g)?base/3:base;}
  function authoredAcceleration(v,speed){
@@ -4676,6 +5363,7 @@ function worldEngine(options={}){
     passTarget:n.pass?.id,passReturning:!!n.pass?.returning});
   }
   if(g.pursuit){const a=pursuitActor(g);if(a)actors.push(a);}
+  for(const p of streetWitnesses(g))actors.push({...p,kind:"pedestrian",road:-1,dir:1,length:.68,width:.68});
   for(const n of g.streetParked||[])if(Math.abs(n.x-g.x)<300&&Math.abs(n.y-g.y)<300)actors.push({...n,length:actorLength(n),width:actorWidth(n),v:0});
   if(avatar)actors.push(avatar);
   actors.push({x:g.x,y:g.y,id:"player",kind:"player",...(vehicle(g.index).trailer?{bodies:playerBodies(g)}:{}),
@@ -6975,6 +7663,10 @@ function worldEngine(options={}){
    struckBody=hp;
    const player={...g,length:playerLength(g),width:vehicle(g.index).width,massKg:impactMass(g)};
    const impact=impactRecord(player,hp);
+   // Preserve measured pre-impact facts before both velocities are zeroed.
+   const side=impact.a.angle;
+   g.accident.contact={v:g.v,other:hp.v,braking:!!g.braking,angle:side,normal:impact.normal,
+    relativeAngle:ang(hp.a-g.a),offset:impact.a.lever,parked:!!hit.street||parkedById.has(hit.id)};
    // Return the player's footprint to first contact, before body compression.
    if(!playerContact({...g,...safe},hp,hp.a,hp.length,hp.width)){
     let lo=0,hi=1;for(let i=0;i<12;i++){const t=(lo+hi)/2,p={...g,x:safe.x+(g.x-safe.x)*t,y:safe.y+(g.y-safe.y)*t,a:safe.a+ang(g.a-safe.a)*t};if(playerContact(p,hp,hp.a,hp.length,hp.width))hi=t;else lo=t;}
@@ -7031,7 +7723,7 @@ function worldEngine(options={}){
   if(parked&&!recoveryControls(g,parked.id))contacts.push({id:parked.id,hit:parked});
   for(const n of g.traffic)if(!recoveryControls(g,n.id)&&playerContact(bodyPose,npcPoint(n),npcHeading(n),actorLength(n),actorWidth(n)))contacts.push({id:n.id,hit:n});
   for(const n of trams)if(playerContact(bodyPose,n,n.a,actorLength(n),actorWidth(n)))contacts.push({id:n.id});
-  for(const [people,radius,kind] of [[cyclePathRidersNear(g,playerLength(bodyPose)+12),1.4,"cyclist"],[crossingPeopleNear(g,playerLength(bodyPose)+15),1.4,"pedestrian"],[walkersNear(g,playerLength(bodyPose)+12),1.2,"pedestrian"],[recoveryDetails(g).workers,1.2,"pedestrian"]])
+  for(const [people,radius,kind] of [[cyclePathRidersNear(g,playerLength(bodyPose)+12),1.4,"cyclist"],[crossingPeopleNear(g,playerLength(bodyPose)+15),1.4,"pedestrian"],[walkersNear(g,playerLength(bodyPose)+12),1.2,"pedestrian"],[streetWitnesses(g),1.2,"pedestrian"],[recoveryDetails(g).workers,1.2,"pedestrian"]])
    for(const p of people)if(playerContact(bodyPose,p,Number.isFinite(p.a)?p.a:0,kind==="cyclist"?1.65:.55,kind==="cyclist"?.65:.55))contacts.push({id:p.id,victim:{...p,kind}});
   return contacts;
  }
@@ -7158,7 +7850,7 @@ function worldEngine(options={}){
  const enforcementSites=roads.filter(r=>r.len>=120&&!r.station&&!r.ramp&&!r.feature.parking&&!r.feature.closed&&!r.feature.roundabout&&(r.urban||r.motorway||r.expressway||r.feature.bypass)).filter((r,i)=>i%7===0).map((r,i)=>{const dir=r.oneway?1:i%2?1:-1,d=r.len*.5,p=lane(r,dir,d,r.width/2+2);return {id:i,road:r.id,dir,d,kind:i%3===0?"laser":"radar",...p,a:direct(r,dir).a};});
  const enforcementByRoad=new Map(enforcementSites.map(s=>[s.road,s]));
  function enforcementActive(s,now){return s.kind==="radar"||Math.floor(now/300+s.id)%3===0;}
- function enforcementNear(g,radius=180){return roadsNear(g.x,g.y,radius).map(r=>enforcementByRoad.get(r.id)).filter(s=>s&&Math.hypot(s.x-g.x,s.y-g.y)<radius&&enforcementActive(s,g.worldT)&&!streetInUse(g,"laser-"+s.id));}
+ function enforcementNear(g,radius=180,centre=g){return roadsNear(centre.x,centre.y,radius).map(r=>enforcementByRoad.get(r.id)).filter(s=>s&&Math.hypot(s.x-centre.x,s.y-centre.y)<radius&&enforcementActive(s,g.worldT)&&!streetInUse(g,"laser-"+s.id));}
  function enforceSpeed(g,old,cur,kmh,limit){
   if(!old||!cur||old.r!==cur.r||old.dir!==cur.dir||g.v<=0||!Number.isFinite(limit))return null;
   const s=enforcementByRoad.get(cur.r.id);if(!s||s.dir!==cur.dir||!enforcementActive(s,g.worldT)||streetInUse(g,"laser-"+s.id))return null;
@@ -7192,6 +7884,7 @@ function worldEngine(options={}){
   // Reuse real articulated bodies, building walls, recovery vehicles and trams.
   const bodies=pedestrianSceneBodies(g,p.x,p.y,radius).filter(o=>o.id!==patrolId);
   const avatar=playerAvatarBody(g);if(avatar)bodies.push(avatar);
+  for(const n of streetWitnesses(g))bodies.push({...n,length:.68,width:.68});
   const scene={x:p.x,y:p.y,worldT:g.worldT??g.t,medicalRemoved:g.medicalRemoved};
   for(const n of [...crossingPeopleNear(scene,radius,true),...walkersNear(scene,radius,true),...cyclePathRidersNear(scene,radius)]){
    const q=pedestrianPose(g,n);
@@ -7247,7 +7940,7 @@ function worldEngine(options={}){
   if(patrol)patrolRoad(patrol);
   g.pursuit={phase:s.phase,patrol,trail:s.trail.map(pursuitPoint),distance:b?pursuitGap(b,target):null,
    retry:0,lost:timer(s.lost,8),held:timer(s.held,1.5),stalled:timer(s.stalled,4)};
-  if(inspection){g.v=0;g.policeStop={phase:"inspection",entry:{kind:"theft"},elapsed:0};}
+  if(inspection){g.v=0;g.policeStop={phase:"inspection",entry:{kind:"theft"},elapsed:0};approachPlayer(g);}
   return true;
  }
  // Stay on the traced lane unless a stopped or slower vehicle occupies it.
@@ -7273,6 +7966,31 @@ function worldEngine(options={}){
   if(offset===undefined)return goal;
   return lane(r,dir,(dir===1?here.u:r.len-here.u)+6,offset);
  }
+ function patrolSight(b,target,bodies){
+  if(!propertySegmentClear(b,target,null,.1,true))return false;
+  // Trace the windscreen sight line. A bus or truck can hide the player,
+  // but the player's own cab, ordinary low cars and people cannot.
+  const beam={x:(b.x+target.x)/2,y:(b.y+target.y)/2,a:Math.atan2(target.y-b.y,target.x-b.x),
+   length:pursuitGap(b,target),width:.12};
+  return !bodies.some(o=>o.occluderKind==="vehicle"&&o.height>1.95&&
+   pedestrianClearance(target,o)>.1&&npcContact(beam,o));
+ }
+ function patrolBrakingSpeed(b,bodies,target,grip){
+  // Brake before reaching a queue rather than letting the last collision
+  // sweep cut the speed to zero. Match a leader rolling in the same lane.
+  const c=Math.cos(b.a),s=Math.sin(b.a),range=5+b.v*.33+b.v*b.v/(10*grip);
+  let limit=Infinity;
+  for(const o of bodies){
+   const dx=o.x-b.x,dy=o.y-b.y,advance=dx*c+dy*s;
+   if(advance<=0||pedestrianClearance(target,o)<.05)continue;
+   const ca=Math.abs(Math.cos(o.a-b.a)),sa=Math.abs(Math.sin(o.a-b.a));
+   const gap=advance-(patrolInfo.length+ca*o.length+sa*o.width)/2;
+   if(gap<-.2||gap>range||Math.abs(-dx*s+dy*c)>(patrolInfo.width+ca*o.width+sa*o.length)/2+.08)continue;
+   const rolling=Math.max(0,(o.v||0)*Math.cos(o.a-b.a));
+   limit=Math.min(limit,Math.sqrt(rolling*rolling+10*grip*Math.max(0,gap-1.5)));
+  }
+  return limit;
+ }
  function movePatrol(g,s,target,dt){
   // Follow the path actually driven, not a straight line through a block.
   // Bounded distance samples are enough for the whole loss-of-contact window.
@@ -7285,6 +8003,7 @@ function worldEngine(options={}){
   const stop=target===g?playerLength(g)*.5+4:4.6;
   const closing=Math.max(0,dist-stop),speed=Math.abs(target.v||0);
   const cap=Math.min((goal===path[0]?23:8)*Math.sqrt(grip),Math.sqrt(speed*speed+10*grip*closing),
+   goal===path[0]&&Math.abs(turn)<.35?patrolBrakingSpeed(b,bodies,target,grip):Infinity,
    4+19*clamp(1-Math.abs(turn)*1.5,0,1));
   const v=clamp(cap,b.v-7*grip*dt,b.v+3*grip*dt),advance=Math.min(closing,v*dt);
   const steer=Math.min(advance*.25,dt*1.25,dt*7*grip/Math.max(1,v));
@@ -7302,12 +8021,13 @@ function worldEngine(options={}){
   if(advance>0)patrolRoad(b);
   s.distance=pursuitGap(b,target);
   s.stalled=b.v<.2&&s.distance>stop+5?Math.min(4,s.stalled+dt):0;
-  const visible=propertySegmentClear(b,target,null,.1,true);
+  const visible=patrolSight(b,target,bodies);
   s.lost=s.distance>100||s.stalled>=4||!visible?s.lost+dt:0;
   s.held=visible&&s.distance<=stop+5&&(target!==g||speed<.6)?s.held+dt:0;
   if(s.held>=1.5&&!g.policeStop){
    b.v=0;b.braking=true;g.v=0;s.phase="inspection";
    g.policeStop={phase:"inspection",entry:{kind:"theft"},elapsed:0};
+   approachPlayer(g);
   }
  }
  function tickPursuit(g,dt){
@@ -7325,6 +8045,7 @@ function worldEngine(options={}){
  }
  function policeHold(g){return g.policeStop?.phase==="inspection";}
  function tickPolice(g,dt){
+  if(displacedDrivers.has(g))moveStreetWitnesses(g,dt);
   const p=g.policeStop;
   if(!p){if(g.pursuit)tickPursuit(g,dt);return;}
   if(g.done||accidentActive(g))return;
@@ -7335,7 +8056,10 @@ function worldEngine(options={}){
  }
  function releasePolice(g){
   if(!policeHold(g)||g.policeStop.elapsed<3)return false;
-  if(g.pursuit?.phase==="inspection")g.pursuit=null;
+  if(g.pursuit?.phase==="inspection"){
+   g.pursuit=null;
+   if(displacedDrivers.has(g))displacedDrivers.set(g,streetWitnesses(g).filter(p=>!p.officer));
+  }
   g.policeStop=null;g.events.push({msg:"Kontrola zakończona. Możesz kontynuować jazdę.",t:g.t});return true;
  }
  // Off-road home ranges: resident animals keep walking/grazing between
@@ -7715,6 +8439,7 @@ function worldEngine(options={}){
    if(Math.abs(g.v)>2){
     const impact=impactRecord({...g,length:playerLength(g),width:v.width,massKg:impactMass(g)},{x:wall.x+wall.w/2,y:wall.y+wall.h/2,a:0,v:0,length:wall.w,width:wall.h,massKg:60000});
     const point={...g,vx:impact.vx,vy:impact.vy};startAccident(g,{x:ox,y:oy,a:oa});
+    g.accident.contact={v:point.v,other:0,braking:!!point.braking,angle:impact.a.angle,normal:impact.normal,offset:impact.a.lever,wall:true};
     applyImpact(g,impact.a,point,g.worldT);g.accident.impact={speedKmh:Math.round(impact.relative*3.6),energyKJ:Math.round(impact.energyKJ),severity:impact.a.severity};
    }
    g.x=ox;g.y=oy;g.a=oa;g.v=0;g.braking=true;g.propertyWarning="Budynek · zatrzymaj się przed ścianą i wycofaj.";if(trailer)g.trailerState=oldTrailer;
@@ -7915,11 +8640,14 @@ function worldEngine(options={}){
  }
  function streetIdentity(n,index){
   if(!n||!Number.isInteger(index)||!R.vehicles[index]||!/^street-[1-9]\d{0,8}$/.test(n.id)||typeof n.sourceId!=="string"||!/^[\w-]{1,120}$/.test(n.sourceId))return null;
-  return {id:n.id,sourceId:n.sourceId,color:streetColour(n.color,index),borrowed:n.borrowed!==false};
+  return {id:n.id,sourceId:n.sourceId,color:streetColour(n.color,index),borrowed:n.borrowed!==false,
+   ...([0,1,2].includes(n.serviceMark)?{serviceMark:n.serviceMark}:{})};
  }
  function streetRow(data,index,identity){
   const v=vehicle(index),wheels=Array.from({length:v.trailer?6:4},(_,i)=>clamp(Number(data.wheelDamage?.[i])||0,0,1));
-  const row={...identity,street:true,trainingIndex:index,model:v.model,kind:"car",x:data.x,y:data.y,a:data.a,
+  // null is a parked vehicle without a commercial parking-site id. The
+  // software and GPU renderers both use undefined to identify occupied cars.
+  const row={...identity,street:true,site:null,trainingIndex:index,model:v.model,kind:"car",x:data.x,y:data.y,a:data.a,
    wheelDamage:wheels,damage:cleanDamage(data.damage),fuel:clamp(Number.isFinite(data.fuel)?data.fuel:F.capacity(v),0,F.capacity(v))};
   if(v.trailer){restoreTrailer(Object.assign(row,{index}),data);row.bodies=combinationBodies(row,v,row.trailerState);}
   return row;
@@ -7940,8 +8668,109 @@ function worldEngine(options={}){
   g.streetParked=list;
   g.streetSeq=Math.max(0,...[...seen].filter(Boolean).map(id=>Number(id.slice(7))));
  }
+ // A displaced driver remains a person in the scene, with the same outfit
+ // as in the cab. These are local traffic actors, never garage/save records.
+ const displacedDrivers=new WeakMap(),noDrivers=Object.freeze([]);
+ function streetWitnesses(g){return displacedDrivers.get(g)||noDrivers;}
+ function approachPlayer(g){
+  const b=g.pursuit?.patrol,person=playerAvatarBody(g);
+  if(!b)return;
+  const target=person||playerBodies(g)[0],bodies=pedestrianSceneBodies(g,b.x,b.y,25);
+  if(person)bodies.push(person);
+  const others=streetWitnesses(g).filter(p=>!p.officer);
+  bodies.push(...others.map(p=>({...p,length:.68,width:.68})));
+  // Keep a clear footpath beside both cars. If the inspection is in a
+  // narrow junction, the officer can approach from either side or stay in.
+  let best=null;
+  for(const side of [-1,1]){
+   const start=orientedPoint(b.x,b.y,b.a,.68,side*(patrolInfo.width/2+.65));
+   const goals=person?[orientedPoint(person.x,person.y,Math.atan2(start.y-person.y,start.x-person.x),1.5)]:
+    [.11,-.12,-.33].map(k=>orientedPoint(target.x,target.y,target.a,k*target.length,side*(target.width/2+.70)));
+   for(const goal of goals){
+    const length=pursuitGap(start,goal);
+    if(length>14||!propertySegmentClear(start,goal,null,.4))continue;
+    const steps=Math.max(1,Math.ceil(length/.22));
+    let safe=true;
+    for(let i=0;i<=steps;i++){
+     const p={x:start.x+(goal.x-start.x)*i/steps,y:start.y+(goal.y-start.y)*i/steps};
+     if(railCorridor(p.x,p.y)||bodies.some(o=>pedestrianClearance(p,o)<.42)){safe=false;break;}
+    }
+    if(!safe)continue;
+    const score=length*.1+(side<0?0:.6)+goals.indexOf(goal);
+    if(!best||score<best.score)best={start,goal,score};
+   }
+  }
+  if(!best)return;
+  const {start,goal}=best;
+  displacedDrivers.set(g,[...others,{id:"police-inspector",officer:true,role:"service",
+   ...start,goal,color:"#233f65",a:Math.atan2(goal.y-start.y,goal.x-start.x),walkDistance:0,
+   v:0,walking:false,age:0}]);
+ }
+ function leaveDriver(g,n,approach){
+  const cab=playerBodies(g)[0],v=vehicle(g.index),road=locate(cab.x,cab.y,cab.a,2);
+  const bodies=pedestrianSceneBodies(g,cab.x,cab.y,20);
+  const safe=p=>p.x>.4&&p.x<SIZE-.4&&p.y>.4&&p.y<SIZE-.4&&!railCorridor(p.x,p.y)&&
+   !["water","boundary"].includes(landAt(p.x,p.y))&&bodies.every(b=>pedestrianClearance(p,b)>=.4);
+  const right=approach&&((approach.y-cab.y)*Math.cos(cab.a)-(approach.x-cab.x)*Math.sin(cab.a))>0;
+  const front=cab.length*(v.type==="bus"||v.type==="hgv"?.33:.12);
+  let best=null;
+  // Compare both doors. Favour a short, clear route to the closest verge
+  // without crossing the median. Check every 20 cm, including the first step.
+  for(const side of [-1,1])for(const u of [front,0,-.10*cab.length]){
+   const start=orientedPoint(cab.x,cab.y,cab.a,u,side*(cab.width/2+.62));
+   if(!safe(start))continue;
+   for(const drift of [0,-.58,.58,-1.03,1.03]){
+    const a=cab.a+side*Math.PI/2+drift;
+    let goal=start,dist=0;
+    for(let j=1;j<=26;j++){
+     const q=orientedPoint(start.x,start.y,a,j*.2);
+     if(!safe(q))break;
+     const offset=road&&projection(road.r,q.x,q.y);
+     if(road&&!road.r.oneway&&road.side*offset.side<0)break;
+     goal=q;dist=j*.2;
+     if(road?offset.dist>road.r.width/2+.85:dist>2)break;
+    }
+    const edge=road?projection(road.r,goal.x,goal.y).dist-road.r.width/2:dist-2;
+    const score=Math.min(.8,edge)*3-dist*.15-Math.abs(drift)*.32-
+     (u===front?0:.25)-(right===(side>0)?0:.5);
+    if(!best||score>best.score)best={start,goal,a,score};
+   }
+  }
+  if(!best)return;
+  const officer=n.kind==="emergency"&&!n.service;
+  const p={id:"driver-"+g.streetSeq+"-"+n.id,outfitId:String(n.id),role:officer?"service":"adult",
+   color:officer?"#274568":undefined,...best.start,goal:best.goal,a:best.a,v:0,
+   walkDistance:0,walking:false,age:0,helmet:!!twoWheelKind(n)};
+  displacedDrivers.set(g,[...streetWitnesses(g).slice(-3),p]);
+ }
+ function moveStreetWitnesses(g,dt){
+  if(!Number.isFinite(dt)||dt<=0)return;
+  const people=streetWitnesses(g);
+  for(let i=people.length-1;i>=0;i--){
+   const p=people[i];p.age+=dt;
+   if(!p.officer&&(p.age>90||Math.hypot(p.x-g.x,p.y-g.y)>180||casualtyUnavailable(g,p.id))){people.splice(i,1);continue;}
+   const distance=Math.hypot(p.goal.x-p.x,p.goal.y-p.y);
+   if(distance>.02&&p.age<6){
+    const a=Math.atan2(p.goal.y-p.y,p.goal.x-p.x),v=Math.min(p.officer?2.35:2.1,p.age*7,distance/dt);
+    const q=orientedPoint(p.x,p.y,a,v*dt);
+    const bodies=pedestrianSceneBodies(g,p.x,p.y,6);
+    if(bodies.every(b=>pedestrianClearance(q,b)>=.38)){
+     p.x=q.x;p.y=q.y;p.a=a;p.walkDistance+=v*dt;p.walking=true;p.v=v;
+     continue;
+    }
+   }
+   p.walking=false;p.v=0;
+   if(p.age<=8){
+    const target=p.officer?pursuitTarget(g):g;
+    p.a=Math.atan2(target.y-p.y,target.x-p.x);
+    p.gesture=!p.officer&&p.age>.35&&p.age<4.2?"protest":null;
+   }
+  }
+  if(!people.length)displacedDrivers.delete(g);
+ }
  function takeStreetVehicle(g,n,pose,source){
   const index=streetIndex(n),v=R.vehicles[index],old=vehicle(g.index);
+  const approach=g.playerAvatar;
   const nextId=()=>"street-"+(g.streetSeq=(g.streetSeq||0)%999999999+1);
   const before=g.streetCar||{id:nextId(),sourceId:"garage-"+g.index,color:streetColour(null,g.index),borrowed:false};
   const stored=streetRow(g,g.index,before),list=(g.streetParked||[]).filter(item=>item.id!==n.id);
@@ -7955,10 +8784,10 @@ function worldEngine(options={}){
    if(n.kind==="farm"){const key=Number(n.id.slice(5));if(g.farmActive)delete g.farmActive[key];}
   }
   const identity=n.street?streetIdentity(n,index):{id:nextId(),sourceId:n.id,color:streetColour(n.color,index),borrowed:true};
+  if(n.kind==="emergency"&&[0,1,2].includes(n.service))identity.serviceMark=n.service;
   g.streetCar=n.street&&!n.borrowed&&ownsVehicle(g,index)?null:{...identity,index};
-  if(old.cat!==v.cat){
-   g.categoryMissions??={};g.categoryMissions[old.cat]=g.mission||null;g.mission=g.categoryMissions[v.cat]||null;
-  }
+  if(old.cat!==v.cat)changeMissionCategory(g,old.cat,v.cat);
+  if(old.cat===v.cat||source==="traffic"||g.pursuit)pauseMission(g);
   F.setVehicleFuel(g,v);
   if(n.street)g.fuel=n.fuel;
   Object.assign(g,{index,x:pose.x,y:pose.y,a:pose.a,playerAvatar:null,v:0,handbrake:false,braking:false,
@@ -7970,6 +8799,7 @@ function worldEngine(options={}){
   g.off=!drivableLocation(g);
   if(source==="traffic"){
    if(n.police)g.pursuit=null;
+   leaveDriver(g,n,approach);
    startPursuit(g);
   }
  }
@@ -7996,10 +8826,11 @@ function worldEngine(options={}){
   // A larger vehicle must not materialize on a pedestrian or another actor.
   const candidate={...g,index,trailerState:null};
   if(index!==g.index&&(homeBuildingContact(candidate)||playerContacts(g,tramsNear(g,90),candidate).length))return false;
-  g.categoryMissions??={};g.categoryMissions[vehicle(g.index).cat]=g.mission||null;
+  if(vehicle(g.index).cat!==v.cat)changeMissionCategory(g,vehicle(g.index).cat,v.cat);
+  else if(index!==g.index)pauseMission(g);
   if(g.streetParked)g.streetParked=g.streetParked.filter(n=>n.borrowed||n.trainingIndex!==index);
   g.streetCar=null;
-  F.setVehicleFuel(g,v);g.index=index;g.trailerState=null;g.articulationWarning="";g.v=0;g.braking=false;g.handbrake=false;g.pass=null;g.turnAssist=null;g.turnHeld=0;g.bendAssist=null;g.steering=0;g.touchTurn=0;g.mission=g.categoryMissions[v.cat]||null;
+  F.setVehicleFuel(g,v);g.index=index;g.trailerState=null;g.articulationWarning="";g.v=0;g.braking=false;g.handbrake=false;g.pass=null;g.turnAssist=null;g.turnHeld=0;g.bendAssist=null;g.steering=0;g.touchTurn=0;
   return true;
  }
  const farmSites=[];
@@ -8581,7 +9412,7 @@ function worldEngine(options={}){
   }
  }
  if(options.panelEstates!==false){buildPanelCatalog();installPanelEstates();}
- return {GAME_LICENCE_POINTS,drivingLicence,hasDrivingLicence,drivingLicenceLabel,restoreDrivingLicences,awardDrivingLicence,panelHouseSpec,panelEstateCatalog,panelEstateGroups,worldRegistry,buildingLayoutRepairs,settlementDetails,settlementDetailsNear,pedestrianSceneBodies,pedestrianGroundPose,cemeteries,playerExitStorage,playerQueueAssess,cpnGeometry,fuelQuizStart,fuelQuizQuestion,fuelQuizAnswer,fuelQuizCancel,restoreFuelQuiz,fuelQuizAvailable,practiceElevation,practiceGradient,raceTrack,raceTracks,coastalRaceTrack,coastalCircuitSand,coastPoint,coastDepth,coastBands,coastWaves,bathingSites,beachResorts,beachActive,beachPopulationNear,beachBuoysNear,raceSprinklersNear,wetRaceAt,terrainTracksNear,recordTerrainTracks,neighborhoodPlaygrounds,parkingFootball,neighborhoodPlayActive,neighborhoodPlayNear,playgroundGeometry,roadQuizBank,aidBank,missionGeneral,missionCategoryChallenges,legacyPreparationLessons,pineHive,borkiTrailMap,oldRoadStone,hillsCemetery,wierzbicaKiosk,junctionWorks,junctionChanges,bypassGeometry,owidzPhone,owidzFootway,garageBalance,yardVehicles,yardStage,dealers,salvageYard,ownsVehicle,buyVehicle,sellVehicle,restoreGarage,dealerAt,pendingWrecks,signSiteClear,cycleRoutes,cyclePoint,cycleSegmentsNear,recoveryDetails,createRecovery,recoveryTick,recoveryPhase,recoveryTruckPose,recoveryWreckPose,recoverySceneView,recoveryControls,recoveryActors,restoreRecoveryState,adrLoads,tankerLoad,adrCargo,adrMarkings,adrEncounterTick,adrNotice,footpaths,footpathsNear,footpathAt,footpathWalkers,homeAccesses,homeAccessWidth,homeAccessMesh,homeAccessNear,homeAccessLocation,inaccessibleHomes,propertySegmentClear,roadDashPhase,dashIntervals,vehicleLighting,roadSurfaceDetails,roadSurfaceMesh,preparationLessons,preparationPool,combinationSelfContact,trailerGeometry,combinationBodies,trailerStep,restoreTrailer,playerBodies,playerContact,combinationWheels,playerContacts,drivingLimit,workLane,groundRibbon,sideMirror,workZones,surfaceSites,workPhase,workControl,surfaceTick,repairWheels,missionStage,missionStageHint,missionInteract,missionCanInteract,missionAtTarget,OVERVIEW_MAX_ZOOM,nearbyTrafficSave,restoreNearbyTraffic,restoreServiceState,warehouses,wasteBins,housingRoutes,beginParkingDeparture,beginParkingArrival,parkingMove,garbageWorkers,garbageBinPose,drivableLocation,roadSupportView,roadSupportLocation,roadSupportTick,restoreRoadSupport,travelPose,truckIndex,serviceFleet,dockStock,cargoColors,truckAt,schoolLines,schoolRun,schoolBusAt,schoolChildrenNear,rescueDepartureSeconds,hamlets,farmSave,restoreFarms,syncRuralWorld,crops,cropAt,learnerCatalog,initLearners,worldPopulationSave,restoreWorldPopulation,switchVehicle,farmSites,farmPose,farmMachinesNear,trainingWorldReport,npcTrainingVehicle,pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,urbanSplits,junctionGuidePoint,junctionPreview,assistJunctionTurn,playerTurnChoices,faunaNear,livingAnimalsNear,forestPlants,animalDimensions,animalContact,animalYield,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signWorldUnit,signFacePixels,planarArtMesh,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,streetIndex,takeStreetVehicle,streetInUse,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,trafficSpawnBand,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,startPursuit,pursuitActor,restorePursuit,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,twoWheelKind,makeTwoWheelFall,fallenPlayerBike,fallenTwoWheelers,fallenRiders,pedestrianPose,pedestrianVisualPose,gaitFoot,gaitJoint,pedestrianAvoidance,pedestrianTrafficTick,pedestrianClearance,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4,roadTerrain,roadHeight,roadSlope,impactRecord,needsWorkshop,workshopExit,cleanDamage,impactPose,impactEffects,visualMaterials,lampShadow,chassisMotion};
+ return {GAME_LICENCE_POINTS,drivingLicence,hasDrivingLicence,drivingLicenceLabel,restoreDrivingLicences,awardDrivingLicence,panelHouseSpec,panelEstateCatalog,panelEstateGroups,worldRegistry,buildingLayoutRepairs,settlementDetails,settlementDetailsNear,pedestrianSceneBodies,pedestrianGroundPose,cemeteries,playerExitStorage,playerQueueAssess,cpnGeometry,fuelQuizStart,fuelQuizQuestion,fuelQuizAnswer,fuelQuizCancel,restoreFuelQuiz,fuelQuizAvailable,practiceElevation,practiceGradient,raceTrack,raceTracks,coastalRaceTrack,coastalCircuitSand,coastPoint,coastDepth,coastBands,coastWaves,bathingSites,beachResorts,beachActive,beachPopulationNear,beachBuoysNear,raceSprinklersNear,wetRaceAt,terrainTracksNear,recordTerrainTracks,neighborhoodPlaygrounds,parkingFootball,neighborhoodPlayActive,neighborhoodPlayNear,playgroundGeometry,roadQuizBank,aidBank,missionGeneral,missionCategoryChallenges,legacyPreparationLessons,pineHive,borkiTrailMap,oldRoadStone,hillsCemetery,wierzbicaKiosk,junctionWorks,junctionChanges,bypassGeometry,owidzPhone,owidzFootway,garageBalance,yardVehicles,yardStage,dealers,salvageYard,ownsVehicle,buyVehicle,sellVehicle,restoreGarage,dealerAt,pendingWrecks,signSiteClear,cycleRoutes,cyclePoint,cycleSegmentsNear,recoveryDetails,createRecovery,recoveryTick,recoveryPhase,recoveryTruckPose,recoveryWreckPose,recoverySceneView,recoveryControls,recoveryActors,restoreRecoveryState,adrLoads,tankerLoad,adrCargo,adrMarkings,adrEncounterTick,adrNotice,footpaths,footpathsNear,footpathAt,footpathWalkers,homeAccesses,homeAccessWidth,homeAccessMesh,homeAccessNear,homeAccessLocation,inaccessibleHomes,propertySegmentClear,roadDashPhase,dashIntervals,vehicleLighting,roadSurfaceDetails,roadSurfaceMesh,preparationLessons,preparationPool,combinationSelfContact,trailerGeometry,combinationBodies,trailerStep,restoreTrailer,playerBodies,playerContact,combinationWheels,playerContacts,drivingLimit,workLane,groundRibbon,sideMirror,workZones,surfaceSites,workPhase,workControl,surfaceTick,repairWheels,missionMarker,missionDistance,pauseMission,carryMissions,missionStage,missionStageHint,missionInteract,missionCanInteract,missionAtTarget,OVERVIEW_MAX_ZOOM,nearbyTrafficSave,restoreNearbyTraffic,restoreServiceState,warehouses,wasteBins,housingRoutes,beginParkingDeparture,beginParkingArrival,parkingMove,garbageWorkers,garbageBinPose,drivableLocation,roadSupportView,roadSupportLocation,roadSupportTick,restoreRoadSupport,travelPose,truckIndex,serviceFleet,dockStock,cargoColors,truckAt,schoolLines,schoolRun,schoolBusAt,schoolChildrenNear,rescueDepartureSeconds,hamlets,farmSave,restoreFarms,syncRuralWorld,crops,cropAt,learnerCatalog,initLearners,worldPopulationSave,restoreWorldPopulation,switchVehicle,farmSites,farmPose,farmMachinesNear,trainingWorldReport,npcTrainingVehicle,pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,urbanSplits,junctionGuidePoint,junctionPreview,assistJunctionTurn,playerTurnChoices,faunaNear,livingAnimalsNear,forestPlants,animalDimensions,animalContact,animalYield,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signWorldUnit,signFacePixels,planarArtMesh,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,streetIndex,takeStreetVehicle,streetInUse,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,trafficSpawnBand,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,streetWitnesses,startPursuit,pursuitActor,restorePursuit,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,twoWheelKind,makeTwoWheelFall,fallenPlayerBike,fallenTwoWheelers,fallenRiders,pedestrianPose,pedestrianVisualPose,gaitFoot,gaitJoint,pedestrianAvoidance,pedestrianTrafficTick,pedestrianClearance,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4,roadTerrain,roadHeight,roadSlope,impactRecord,needsWorkshop,workshopExit,cleanDamage,impactPose,impactEffects,visualMaterials,lampShadow,chassisMotion};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

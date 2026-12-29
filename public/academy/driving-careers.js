@@ -53,12 +53,66 @@ var drivingCareers=(function(){
   }
   return out;
  }
+ // Retrofit deliveries use the actual businesses and stops on the player's
+ // map. Changes to stock and project progress belong to the journey ledger.
+ const builders=[
+  ["Dom-Bud","Remont mieszkań","estate",["Zawory grzejnikowe","Klamki i zamki","Numery lokali"]],
+  ["Drogomost","Baza drogowa","centre",["Lampy ostrzegawcze","Osprzęt znaków","Kasety z odblaskami"]],
+  ["Kłos","Piekarnia przy targu","market",["Termostaty pieca","Filtry wentylacji","Wagi sklepowe"]],
+  ["Instal-Med","Modernizacja przychodni","clinic",["Zawory do umywalek","Uchwyty do poręczy","Tabliczki gabinetów"]],
+  ["Witryna","Przebudowa sklepu","retail",["Rolki do drzwi","Okucia gablot","Oświetlenie witryny"]]
+ ];
+ function projects(g){
+  const s=state(g);
+  if(!s.works)s.works=builders.map(()=>({site:null,stage:0}));
+  return builders.map(([company,title,kind,loads],i)=>{
+   const w=s.works[i];
+   return {i,company,title,kind,site:w.site,stage:w.stage,total:loads.length,cargo:loads[w.stage]||null};
+  });
+ }
+ function dispatchConstruction(E,g,i){
+  if(!Number.isInteger(i)||!builders[i])return failed("Brak takiej inwestycji.");
+  const s=state(g),p=projects(g)[i],why=available(E,g);
+  if(why)return failed(why);
+  if(s.active)return failed("Najpierw zakończ bieżące zlecenie.");
+  if(Math.abs(g.v)>.15)return failed("Zatrzymaj pojazd przed przyjęciem dostawy.");
+  if(!p.cargo)return failed("Wszystkie partie na tej budowie zostały odebrane.");
+  const v=E.vehicle(g.index),index=g.index;
+  if(!["motorcar","hgv","agricultural"].includes(v.type))return failed("Wybierz samochód osobowy, ciężarówkę lub ciągnik z garażu.");
+  const loc=E.locate(g.x,g.y,g.a);if(!loc)return failed("Wróć na drogę i zatrzymaj pojazd.");
+  const byDistance=(a,b)=>Math.hypot(a.targetX-g.x,a.targetY-g.y)-Math.hypot(b.targetX-g.x,b.targetY-g.y);
+  const sites=E.urbanSites.filter(n=>n.kind===p.kind&&(p.site==null||p.site===n.id)).sort(byDistance);
+  const stock=E.urbanSites.filter(n=>n.kind==="warehouse").sort(byDistance);
+  for(const depot of stock){
+   const pickup=targetFor(E,index,depot.id);if(!pickup)continue;
+   const approach=E.gpsPlan(loc,pickup,index,60000);if(!approach)continue;
+   const from={r:E.roads[pickup.road],u:pickup.u,dir:approach.legs.at(-1)?.dir||1};
+   for(const site of sites.slice(0,4)){
+    const delivery=targetFor(E,index,site.id);if(!delivery)continue;
+    const road=E.gpsPlan(from,delivery,index,60000);if(!road||road.meters<150||road.meters>60000)continue;
+    const meters=Math.round(road.meters),pay=Math.min(1000,65+Math.round(meters*.013)+p.stage*18);
+    s.sequence++;
+    const title=p.company+" · "+p.cargo+" · "+(p.stage+1)+"/"+p.total;
+    s.active={id:jobId(depot.id,site.id,index),instance:"work:"+s.sequence,index,vehicleId:vehicleId(E,g),
+      category:v.cat,phase:"pickup",role:"builder",project:i,lot:p.stage,title,pickup,delivery,meters,pay,
+      acceptedAt:now(g),loadedAt:null,distance:0,dwell:0,last:{x:g.x,y:g.y,dist:g.dist,time:now(g)}};
+    return {ok:true,job:copy(s.active)};
+   }
+  }
+  return failed("Nie ma połączonej trasy do hurtowni i na budowę dla tego pojazdu. Spróbuj bliżej miasta.");
+ }
+ function validLoad(E,g,j){
+  const p=Number.isInteger(j.project)&&projects(g)[j.project];
+  const to=E.urbanSites[j.delivery?.site],from=E.urbanSites[j.pickup?.site];
+  return !!(p&&p.cargo&&j.lot===p.stage&&(p.site==null||p.site===to?.id)&&to?.kind===p.kind&&from?.kind==="warehouse"&&
+    j.pay===Math.min(1000,65+Math.round(j.meters*.013)+j.lot*18));
+ }
  function accept(E,g,id){
   const s=state(g),why=available(E,g);if(why)return failed(why);
   if(s.active)return failed("Masz już aktywne zlecenie.");
   if(Math.abs(g.v)>.15)return failed("Zatrzymaj pojazd przed przyjęciem zlecenia.");
   const offer=offers(E,g).find(o=>o.id===id);if(!offer)return failed("Zlecenie nie jest dostępne z tego miejsca.");
-  s.sequence++;s.active={...offer,instance:"work:"+s.sequence,phase:"pickup",acceptedAt:now(g),loadedAt:null,distance:0,dwell:0,last:{x:g.x,y:g.y,dist:g.dist,time:now(g)}};
+  E.pauseMission?.(g);s.sequence++;s.active={...offer,instance:"work:"+s.sequence,phase:"pickup",acceptedAt:now(g),loadedAt:null,distance:0,dwell:0,last:{x:g.x,y:g.y,dist:g.dist,time:now(g)}};
   return {ok:true,job:copy(s.active)};
  }
  function target(E,g){const j=state(g).active;return j?(j.phase==="pickup"?j.pickup:j.delivery):null;}
@@ -106,6 +160,10 @@ var drivingCareers=(function(){
   const goal=j.delivery,loc=E.locate(g.x,g.y,g.a);
   if(!loc||loc.r.id!==goal.road||Math.hypot(g.x-goal.x,g.y-goal.y)>9||Math.abs(g.v)>.15||!g.handbrake)return failed("Rozlicz dostawę po bezpiecznym zatrzymaniu u odbiorcy.");
   if(s.history.some(h=>h.id===j.instance)){s.active=null;return failed("Zlecenie zostało już rozliczone.");}
+  if(j.role==="builder"){
+   if(!validLoad(E,g,j))return failed("Dostawa nie pasuje do bieżącego etapu robót.");
+   const w=s.works[j.project];w.site=j.delivery.site;w.stage++;w.last=now(g);
+  }
   const row={id:j.instance,type:"job",title:label(j.title),vehicleId:j.vehicleId,category:j.category,amount:j.pay,distance:Math.round(j.distance),at:now(g)};
   s.balance=Math.min(MAX_BALANCE,s.balance+j.pay);record(s,row);s.active=null;
   return {ok:true,receipt:copy(row),balance:s.balance};
@@ -148,15 +206,23 @@ var drivingCareers=(function(){
    const v=E.vehicle(row.index),wheels=Array.from({length:v.trailer?6:4},(_,i)=>finite(row.wheels?.[i],0,1)?row.wheels[i]:0);
    s.vehicles[expected]={id:expected,index:row.index,category:v.cat,model:v.model||null,damage:E.cleanDamage(row.damage),wheels,revision:Number.isSafeInteger(row.revision)?clamp(row.revision,0,1000000):0};
   }
+  if(Array.isArray(raw.works)){
+   s.works=builders.map(([,,kind,loads],i)=>{
+    const w=raw.works[i];
+    if(!w||!Number.isInteger(w.stage)||w.stage<1||w.stage>loads.length||!Number.isInteger(w.site)||E.urbanSites[w.site]?.kind!==kind)return {stage:0,site:null};
+    return {stage:w.stage,site:w.site,last:finite(w.last)?w.last:0};
+   });
+  }
   const j=raw.active;
   if(j&&Number.isInteger(j.index)&&E.R.vehicles[j.index]&&['pickup','delivery','ready'].includes(j.phase)&&j.vehicleId===vehicleId(E,{index:j.index})&&j.instance==="work:"+s.sequence&&!ids.has(j.instance)&&finite(j.acceptedAt)&&finite(j.distance,0,1e7)){
    const pickup=targetFor(E,j.index,j.pickup?.site),delivery=targetFor(E,j.index,j.delivery?.site);
-   if(pickup&&delivery&&pickup.site!==delivery.site&&j.id===jobId(pickup.site,delivery.site,j.index)&&Number.isInteger(j.pay)&&j.pay>=30&&j.pay<=1000&&finite(j.meters,150,30000)&&(j.phase!=="ready"||j.distance>=Math.max(75,j.meters*.7))){
-    s.active={id:j.id,index:j.index,category:E.vehicle(j.index).cat,vehicleId:j.vehicleId,instance:j.instance,title:label(j.title),role:label(j.role),pickup,delivery,meters:j.meters,pay:j.pay,phase:j.phase,acceptedAt:j.acceptedAt,loadedAt:finite(j.loadedAt)?j.loadedAt:null,distance:j.distance,dwell:0,last:{x:g.x,y:g.y,dist:finite(g.dist)?g.dist:0,time:now(g)}};
+   if(pickup&&delivery&&pickup.site!==delivery.site&&j.id===jobId(pickup.site,delivery.site,j.index)&&Number.isInteger(j.pay)&&j.pay>=30&&j.pay<=1000&&finite(j.meters,150,j.role==="builder"?60000:30000)&&(j.phase!=="ready"||j.distance>=Math.max(75,j.meters*.7))){
+    if(j.role==="builder"&&!validLoad(E,g,j))return s;
+    s.active={...(j.role==="builder"?{project:j.project,lot:j.lot}:{}),id:j.id,index:j.index,category:E.vehicle(j.index).cat,vehicleId:j.vehicleId,instance:j.instance,title:label(j.title),role:label(j.role),pickup,delivery,meters:j.meters,pay:j.pay,phase:j.phase,acceptedAt:j.acceptedAt,loadedAt:finite(j.loadedAt)?j.loadedAt:null,distance:j.distance,dwell:0,last:{x:g.x,y:g.y,dist:finite(g.dist)?g.dist:0,time:now(g)}};
    }
   }
   return s;
  }
- return {VERSION,HISTORY,initial,state,vehicleId,available,role,offers,accept,target,tick,settle,cancel,captureVehicle,restoreVehicle,quoteRepair,repair,restore};
+ return {VERSION,HISTORY,initial,state,vehicleId,projects,dispatchConstruction,available,role,offers,accept,target,tick,settle,cancel,captureVehicle,restoreVehicle,quoteRepair,repair,restore};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=drivingCareers;

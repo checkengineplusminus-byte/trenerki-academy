@@ -1244,7 +1244,7 @@ console.log("PASS: all category selections, persisted indices, legal limits and 
 
 // Mission engine pilot: actual condition, distance, category, failure, one-time credit.
 {
- assert.equal(E.missions.length,15);
+ assert.equal(E.missions.length,100);
  for(const [i,spec] of E.missions.entries()){assert.equal(spec.id,i+1);if(i<5)assert.equal(spec.km,i+1);else assert.ok(spec.stages.length>=2);}
  for(const [i,v] of E.R.vehicles.entries()){
   const g=E.fresh(i);assert.ok(E.startMission(g,1));g.mission.phase="quiz";

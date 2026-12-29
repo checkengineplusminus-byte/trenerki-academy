@@ -37,7 +37,11 @@ let priorSeverity=-1,priorDebris=-1;
 for(const speed of [5,20,50,100]){
  const g=E.fresh(B);Object.assign(g,E.lane(road,1,250),{a:road.a,v:speed/3.6,worldT:50,t:20,roadQuiz:null});
  const hit={id:'impact-target',kind:'car',model:'125p',road:road.id,dir:1,d:254.4,v:0,wait:0};g.traffic=[hit];
+ g.braking=speed>=50;
  E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>.3,hit);
+ const c=g.accident.contact;
+ assert.equal(c.v,speed/3.6);assert.equal(c.other,0);assert.equal(c.braking,speed>=50);
+ assert.ok(c.normal>0&&Math.abs(c.angle)<.01&&Math.abs(c.relativeAngle)<.01);
  assert.ok(g.damage.severity>priorSeverity);priorSeverity=g.damage.severity;
  assert.ok(g.damage.at===50&&Number.isFinite(g.damage.angle));
  assert.ok(hit.damage&&Math.abs(hit.damage.angle)>3);

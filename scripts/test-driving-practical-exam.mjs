@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import worldEngine from '../public/academy/driving-world-engine.js';
 import routes from '../public/academy/driving-practical-routes.js';
 import exam from '../public/academy/driving-practical-exam.js';
+import visuals from '../public/academy/driving-practical-visuals.js';
 const E=worldEngine({population:false}),counts=exam.validateBank(E,routes);
 assert.equal(Object.values(counts).reduce((a,b)=>a+b,0),120);
 for(const [cat,min] of Object.entries(exam.MINUTES)){
@@ -31,6 +32,64 @@ for(const [cat,min] of Object.entries(exam.MINUTES)){
  const critical=exam.create(E,routes,cat,1000);critical.phase='road';exam.fault(critical,'collision','Kolizja',true);assert.equal(critical.phase,'failed');
 }
 console.log('PASS fixed 120 connected routes, technical time and tap checks, staged progression, route sequence and no early award',counts);
+
+// Ensure that each lamp of a pair counts and the rider never sees a car cockpit.
+const chosen=new Set(),scenes=new Map();
+for(const cat of Object.keys(exam.MINUTES)){
+ const bike=['AM','A1','A2','A'].includes(cat);
+ for(let i=0;i<24;i++){
+  const state=exam.create(E,routes,cat,1000,()=>(i+.5)/24);
+  for(const id of state.questions){
+   const q=exam.questions.find(q=>q.id===id);
+   assert.equal(['bars','bike-rear'].includes(q.scene),bike,cat+' '+q.scene);
+   chosen.add(id);scenes.set(q.scene,visuals.scene(q.scene,cat));
+  }
+ }
+}
+assert.equal(chosen.size,exam.questions.length);assert.equal(new Set(scenes.values()).size,6);
+for(const q of exam.questions){
+ const paired=['position','dipped','high','stop','indicator','bike-indicator'].includes(q.id);
+ assert.equal(!!q.mate,paired,q.id+' paired controls');
+ for(const [a,b,w,h] of [q.rect,q.mate].filter(Boolean)){
+  const state={phase:'technical',questions:[q.id],question:0,technicalStarted:0,technicalPassed:[],wrong:0};
+  assert.ok(exam.technicalTap(state,a+w/2,b+h/2,1000).ok,q.id);
+  for(const other of exam.questions.filter(x=>x.scene===q.scene&&x.id!==q.id)){
+   for(const [x,y,u,v] of [other.rect,other.mate].filter(Boolean))
+    assert.ok(a+w<=x||x+u<=a||b+h<=y||y+v<=b,q.id+' overlaps '+other.id);
+  }
+ }
+}
+console.log('PASS six technical scenes, motorcycle-only questions, paired lights and separate touch targets');
+
+// Reproduce a player stopping on a real signal-controlled road. Engine speed
+// alone, the opposite carriageway and a stationary player off-route cannot
+// be used to finish the mandatory driving time.
+{
+ const r=E.roads.find(r=>r.len>120&&E.rule(r,1)==='light'&&!r.feature.parking&&!r.feature.siteAisle&&!Number.isInteger(r.feature.practicePad));
+ const at=r.len-E.approachStopDistance(r,1)-6;
+ const route={id:'QA',legs:[[r.id,1,0,r.len]],meters:r.len,minRoadSeconds:999},loc={r,dir:1,u:at};
+ const phase=t=>E.light(E.direct(r,1).to,t,r);
+ const times=Array.from({length:44},(_,i)=>i),red=times.find(t=>phase(t)==='red'),green=times.find(t=>phase(t)==='green');
+ const lead={id:'qa-queue',road:r.id,d:at+7,dir:1,kind:'car',model:'125p',v:0,lateral:r.width/4};
+ function stopped({signal=green,traffic=[],point=loc,steps=80,speed=0}={}){
+  const s={phase:'road',routeId:route.id,cursor:0,at:at-.5,meters:at-.5,roadMs:0,lastClock:null,roadStarted:true};
+  const g=Object.assign(E.fresh(),E.lane(r,1,at),{traffic,worldT:signal});
+  exam.roadProgress(s,route,loc,E,0,true,1,g);
+  for(let i=1;i<=steps;i++)exam.roadProgress(s,route,point,E,i*100,true,speed,g);
+  return s;
+ }
+ const lost=stopped({point:{...loc,dir:-1},signal:red});
+ assert.equal(lost.roadMs,0);assert.match(exam.instruction(lost,route,E),/Wróć na trasę/);
+ assert.equal(stopped({point:null}).roadMs,0);
+ assert.equal(stopped({point:{...loc,propertyAccess:true}}).roadMs,0);
+ assert.equal(stopped({speed:3}).roadMs,5000);
+ assert.equal(stopped({signal:red}).roadMs,8000);
+ assert.equal(stopped({traffic:[lead]}).roadMs,8000);
+ assert.equal(stopped({traffic:[{...lead,dir:-1}]}).roadMs,5000);
+ assert.equal(stopped({traffic:[{...lead,crashed:true}]}).roadMs,5000);
+ assert.equal(stopped({traffic:[lead],steps:1210}).roadMs,120000);
+}
+console.log('PASS route clock pauses, short stops, traffic signals and bounded queue waits');
 
 // Internal licence persistence and revocation never write points or currency.
 for(const cat of Object.keys(exam.MINUTES)){

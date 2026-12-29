@@ -88,8 +88,11 @@
         const door=point(cab,clamp(u,-l*.18,front),Math.sign(side||1)*(w/2+RADIUS+.035));
         const gap=Math.hypot(door.x-p.x,door.y-p.y);
         if(gap>1.85+lead||Math.abs(side)>w/2+RADIUS+(theft?2.2:1.85))return;
-        const bearing=Math.atan2(at.y-p.y,at.x-p.x);
-        candidates.push({n,at,index,door,gap,source,theft,rank:gap+.32*(1-Math.cos(bearing-p.a))});
+        // A player in the aisle between two cars can turn to choose either
+        // door. A departing car no longer gets an extended reach behind it.
+        if(theft&&u< -l*.18&&gap>1.85)return;
+        const bearing=Math.atan2(cab.y-p.y,cab.x-p.x);
+        candidates.push({n,at,index,door,gap,source,theft,rank:gap+.65*(1-Math.cos(bearing-p.a))});
       };
       for(const n of E.parkedNear(p.x,p.y,15,g))consider(n,n,"parking");
       for(const n of g.traffic||[])consider(n,{...E.npcPoint(n),a:E.npcHeading(n)},"traffic");
@@ -98,14 +101,20 @@
         const row=g.yardStock.find(item=>"yard-"+item.wreck.id===n.id);
         if(row?.age>=32)consider(n,at,row.age>=42&&row.age<74?"yard":"traffic");
       }
-      for(const site of E.enforcementNear?.(g,145)||[])if(site.kind==="laser")consider({id:"laser-"+site.id,kind:"emergency",service:0,color:"#3777b6"},site,"patrol");
+      for(const site of E.enforcementNear?.(g,22,p)||[])if(site.kind==="laser")consider({id:"laser-"+site.id,kind:"emergency",service:0,color:"#3777b6"},site,"traffic");
       const patrol=E.pursuitActor?.(g);if(patrol)consider(patrol,patrol,"traffic");
       if(!candidates.length)return null;
-      const own=Math.min(...doors(g).map(d=>Math.hypot(d.x-p.x,d.y-p.y)));
-      const ownRank=own+.32*(1-Math.cos(Math.atan2(g.y-p.y,g.x-p.x)-p.a));
       let bodies;
+      const nearDoors=doors(g).filter(d=>Math.hypot(d.x-p.x,d.y-p.y)<=1.8);
+      let ownRank=Infinity;
+      if(nearDoors.length){
+        bodies=bodiesAt(g,p,16);
+        const cab=E.playerBodies?.(g)?.[0]||g;
+        const own=Math.min(...nearDoors.filter(d=>segmentClear(g,p,d,bodies)).map(d=>Math.hypot(d.x-p.x,d.y-p.y)));
+        ownRank=own+.65*(1-Math.cos(Math.atan2(cab.y-p.y,cab.x-p.x)-p.a));
+      }
       for(const target of candidates.sort((a,b)=>a.rank-b.rank)){
-        if(own<=1.8&&ownRank<=target.rank)continue;
+        if(ownRank<=target.rank)continue;
         bodies??=bodiesAt(g,p,16);
         if(segmentClear(g,p,target.door,bodies))return target;
       }
