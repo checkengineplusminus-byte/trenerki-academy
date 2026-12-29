@@ -7,26 +7,37 @@ let gl,canvas,program,uniform={},buffers=new Map(),occupants=new Map(),lost=fals
 const cpuModels=new Map(),cpuPeople=new Map(),cpuPlates=new Map(),gpuPlates=new Map();let cpuCanvas=null,cpuCtx=null;const cpuSurfaces=new Map();status.softwareDraws={main:0,garage:0,mirror:0};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rgb=h=>{const n=parseInt(h.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];};
 
-function reflectionSample(origin,ray,probes){
- let nearest=80,result=null;
- for(const b of probes||[]){
-  let near=-Infinity,far=Infinity;
-  const lo=[b.x,b.y,0],hi=[b.x+b.w,b.y+b.h,b.height];
-  for(let i=0;i<3;i++){
-   if(Math.abs(ray[i])<1e-5){if(origin[i]<lo[i]||origin[i]>hi[i]){far=-Infinity;break;}continue;}
-   const a=(lo[i]-origin[i])/ray[i],c=(hi[i]-origin[i])/ray[i];near=Math.max(near,Math.min(a,c));far=Math.min(far,Math.max(a,c));
-  }
-  if(far<Math.max(.04,near)||near<=.04||near>=nearest)continue;
-  nearest=near;const tint=rgb(b.color),z=origin[2]+ray[2]*near,unit=Math.sin(z*1.96);
-  result=tint.map((v,i)=>v*(unit>.72?.60:.82)+(unit>.72?[.08,.14,.18][i]:0));
- }
- return result;
+function smooth(lo,hi,value){
+ const t=clamp((value-lo)/(hi-lo),0,1);return t*t*(3-2*t);
 }
-function reflectionAt(env,p,n,eye,x,y,a){
- if(!env.materials?.probes?.length)return null;
- const d=[eye[0]-p[0],eye[1]-p[1],eye[2]-p[2]],len=Math.hypot(...d)||1,nn=Math.hypot(...n)||1,N=n.map(v=>v/nn),V=d.map(v=>v/len),dot=V.reduce((s,v,i)=>s+v*N[i],0),r=V.map((v,i)=>2*dot*N[i]-v),c=Math.cos(a),s=Math.sin(a);
- const world=[x+c*p[0]-s*p[1],y+s*p[0]+c*p[1],p[2]],ray=[c*r[0]-s*r[1],s*r[0]+c*r[1],r[2]];
- return reflectionSample(world,ray,env.materials?.probes);
+// Intersect the nearest facade before tinting. Reuse the caller's colour
+// triple and the reciprocal ray direction across the (at most two) boxes.
+function probeAt(x,y,z,rx,ry,rz,probes,out){
+ const ix=(rx<0?-1:1)/Math.max(.00001,Math.abs(rx)),iy=(ry<0?-1:1)/Math.max(.00001,Math.abs(ry)),iz=(rz<0?-1:1)/Math.max(.00001,Math.abs(rz));
+ let nearest=78,wall=null,side=false;
+ for(const b of probes){
+  const x0=(b.x-x)*ix,x1=(b.x+b.w-x)*ix,y0=(b.y-y)*iy,y1=(b.y+b.h-y)*iy,z0=-z*iz,z1=(b.height-z)*iz;
+  const tx=Math.min(x0,x1),ty=Math.min(y0,y1),near=Math.max(tx,ty,Math.min(z0,z1));
+  if(near<=.04||near>=nearest||near>Math.min(Math.max(x0,x1),Math.max(y0,y1),Math.max(z0,z1)))continue;
+  wall=b;nearest=near;side=tx>ty;
+ }
+ if(!wall)return false;
+ const across=(side?y-wall.y+ry*nearest:x-wall.x+rx*nearest)/2.85,h=z+rz*nearest,floor=h/3.2;
+ const bay=Math.max(Math.abs(across-Math.floor(across)-.5),Math.abs(floor-Math.floor(floor)-.5));
+ const pane=(1-smooth(.18,.29,bay))*(1-smooth(20,55,nearest)),ledge=.18*(1-smooth(.05,.25,wall.height-h));
+ const tint=wall.tint||rgb(wall.color),plaster=(side?.76:.61)*(1-pane);
+ out[0]=tint[0]*plaster+(.13+out[0]*.15)*pane+ledge;
+ out[1]=tint[1]*plaster+(.225+out[1]*.15)*pane+ledge;
+ out[2]=tint[2]*plaster+(.305+out[2]*.15)*pane+ledge;
+ // Optional fourth channel for the reflected radiance of lit windows.
+ // The public RGB sampling API and daylight samples need no extra work.
+ if(out.length>3)out[3]=wall.height>5.5&&(Math.floor(across)*3+Math.floor(floor)*5)%7<3?pane:0;
+ return true;
+}
+function reflectionSample(origin,ray,probes){
+ if(!probes?.length)return null;
+ const out=[.55,.68,.79];
+ return probeAt(origin[0],origin[1],origin[2],ray[0],ray[1],ray[2],probes,out)?out:null;
 }
 
 const vert=`#version 300 es
@@ -77,7 +88,12 @@ void main(){
  vec3 p=(rot*aPosition+uCenter)*uScale;
  vContact=0.;
  if(uDeform>.5&&uDamage.x>0.)p=deformBody(p);
- vDeform=uDeform;vPosition=p;vNormal=normalize((rot*aNormal)/uScale);vMaterial=int(aMaterial+.5);
+ // Pressed hubcaps and steel rims have a shallow dish. The normal is
+ // attached to the wheel, including its steering and rolling rotation.
+ vec3 normal=aNormal;
+ if(uCenter.z>.1&&(aMaterial==2.||aMaterial==3.)&&abs(normal.y)>.8)
+  normal.xz+=aPosition.xz*(.64/uCenter.z);
+ vDeform=uDeform;vPosition=p;vNormal=normalize((rot*normal)/uScale);vMaterial=int(aMaterial+.5);
  gl_Position=uClip*vec4(p,1.);
 }`;
 const frag=`#version 300 es
@@ -100,26 +116,41 @@ uniform vec3 uPoint[2];
 uniform vec2 uPointPower;
 uniform vec3 uLight;
 uniform float uAmbient;
+uniform vec2 uSky; // daylight and water film
 uniform float uBrake;
 uniform float uLights;
 uniform float uGlassAlpha;
 uniform vec2 uIndicators; // left, right in vehicle-local coordinates
 out vec4 outColor;
-vec3 facadeReflection(vec3 original,vec3 ray){
+vec3 facadeReflection(vec3 original,vec3 ray,out float windows){
+ windows=0.;
  vec3 origin=vec3(uPose.x+uPose.z*vPosition.x-uPose.w*vPosition.y,uPose.y+uPose.w*vPosition.x+uPose.z*vPosition.y,vPosition.z);
  vec3 r=vec3(uPose.z*ray.x-uPose.w*ray.y,uPose.w*ray.x+uPose.z*ray.y,ray.z);
+ // Shared reciprocal for both world-space probes. Window coordinates
+ // follow the hit wall, so the panes slide across the body as it turns.
+ vec3 inv=mix(vec3(-1.),vec3(1.),step(vec3(0.),r))/max(abs(r),vec3(.00001));
  vec3 result=original;float best=78.;
  for(int i=0;i<2;i++){
   float h=i==0?uProbeHeight.x:uProbeHeight.y;if(h<=0.)continue;
-  vec4 b=uProbeRect[i];vec3 safeR=vec3(r.x<0.?-max(abs(r.x),.00001):max(abs(r.x),.00001),r.y<0.?-max(abs(r.y),.00001):max(abs(r.y),.00001),r.z<0.?-max(abs(r.z),.00001):max(abs(r.z),.00001));vec3 inv=1./safeR;
+  vec4 b=uProbeRect[i];
   vec3 a=(vec3(b.xy,0.)-origin)*inv,c=(vec3(b.zw,h)-origin)*inv,lo=min(a,c),hi=max(a,c);
   float start=max(max(lo.x,lo.y),lo.z),end=min(min(hi.x,hi.y),hi.z);
   if(start>.04&&end>=start&&start<best){
-   best=start;float z=origin.z+r.z*start,glass=step(.72,sin(z*1.96));
-   result=mix(uProbeColor[i]*.82,uProbeColor[i]*.60+vec3(.08,.14,.18),glass);
+   best=start;
+   vec3 hit=origin+r*start;
+   float across=lo.x>lo.y?hit.y-b.y:hit.x-b.x;
+   vec2 bay=abs(fract(vec2(across/2.85,hit.z/3.2))-.5);
+   float pane=(1.-smoothstep(.18,.29,max(bay.x,bay.y)))*(1.-smoothstep(20.,55.,start));
+   float ledge=1.-smoothstep(.05,.25,h-hit.z);
+   vec3 plaster=uProbeColor[i]*(lo.x>lo.y?.76:.61);
+   result=mix(plaster,vec3(.13,.225,.305)+original*.15,pane)+ledge*.18;
+   if(uSky.x<.5){
+    float unit=mod(3.*floor(across/2.85)+5.*floor(hit.z/3.2),7.);
+    windows=h>5.5&&unit<3.?pane:0.;
+   }
   }
  }
- return mix(original,result,.72);
+ return mix(original,result,.84);
 }
 void main(){
  vec3 n=normalize(vNormal),v=normalize(uView-vPosition);
@@ -133,44 +164,66 @@ void main(){
   if(dot(folded,n)<0.)folded=-folded;
   n=normalize(mix(n,folded,min(.8,severity)));
  }
- // Soft sky and reflected ground give rounded sheet metal a readable form.
- float ambient=clamp(uAmbient,0.1,1.);
+ // A broad sky reflection and a much tighter clear-coat lobe.
+ // Both use the actual view direction, including garage and mirror views.
+ float ambient=clamp(uAmbient,0.1,1.),day=uSky.x,film=uSky.y;
  float diffuse=max(dot(n,light),0.);
  float soft=max(dot(n,normalize(vec3(-.65,.45,.65))),0.);
- float gloss=vMaterial==0?min(.82,uGloss[vMaterial]+.12):uGloss[vMaterial],shine=pow(max(dot(n,halfway),0.),mix(12.,76.,gloss));
- vec3 reflected=reflect(-v,n);
- float fresnel=pow(1.-clamp(abs(dot(v,n)),0.,1.),4.);
- float sky=clamp(.5+.5*reflected.z,0.,1.);
- float horizon=exp(-36.*reflected.z*reflected.z);
- vec3 environment=mix(vec3(.15,.19,.20),vec3(.66,.78,.88),sky);
- if(vMaterial==0||vMaterial==2||vMaterial==3||vMaterial==4)environment=facadeReflection(environment,reflected);
  float ao=mix(.73,1.,smoothstep(.12,.62,vPosition.z));
- float diffuseLight=(.425+.22*max(n.z,0.)+.345*diffuse+.19*soft)*(.55+.45*ambient);
- vec3 color=base*diffuseLight*ao;
+ vec3 color=base*(.425+.22*max(n.z,0.)+.345*diffuse+.19*soft)*(.55+.45*ambient)*ao;
  if(vMaterial==1)color=max(color,base*(.55+.12*ambient));
- if(vMaterial==0){
-  color=mix(color,environment*(.42+.58*ambient),(.10+.24*fresnel)*gloss);
-  color+=vec3(.98,.97,.92)*(shine*.46+horizon*.075)*(.45+.55*ambient);
+ bool polished=vMaterial==0||vMaterial==2||vMaterial==3||vMaterial==4;
+ bool lens=vMaterial>=6&&vMaterial<=8;
+ if(polished||lens){
+  vec3 reflected=reflect(-v,n);
+  float edge=1.-clamp(abs(dot(v,n)),0.,1.);
+  float fresnel=edge*edge;
+  float gloss=uGloss[vMaterial];
+  float lobe=pow(max(dot(n,halfway),0.),mix(26.,68.,gloss));
+  float sun=lobe*(.14+.63*lobe*lobe*lobe)*day*(1.-.74*film);
+  float horizon=1.-smoothstep(.012,.115,abs(reflected.z-.042));
+  float sky=smoothstep(-.115,.095,reflected.z);
+  vec3 dome=mix(vec3(.95,.94,.90),vec3(.30,.55,.81),smoothstep(.03,.82,reflected.z));
+  vec3 environment=mix(vec3(.105,.125,.145),dome,sky);
+  environment+=vec3(.18,.175,.16)*horizon;
+  float windows=0.;
+  if(polished)environment=facadeReflection(environment,reflected,windows);
+  environment*=mix(vec3(.12,.18,.26),vec3(1.),day)*(.8+.2*ambient);
+  environment+=vec3(.62,.46,.245)*windows*max(0.,1.-2.*day);
+  if(vMaterial==0){
+   float coat=(.105+.31*fresnel+.15*fresnel*fresnel+.052*max(n.z,0.)+.06*film)*(.65+.68*gloss);
+   color=mix(color,environment,coat)+vec3(1.,.965,.88)*sun;
+  }else if(vMaterial==4){
+   float upper=smoothstep(.45,.95,vPosition.z/uDimensions.z);
+   color=mix(vec3(.048,.103,.14),environment,.46+.23*upper+.30*fresnel);
+   color+=vec3(.08,.13,.16)*upper*day+vec3(1.,.978,.932)*sun;
+  }else if(lens){
+   // Passive lens reflections must not switch on a parked car's lights.
+   color+=vec3(1.,.95,.86)*(.48*sun+.085*day*fresnel)+environment*.105;
+  }else{
+   color=mix(color,environment,vMaterial==3?.66:.36)+vec3(.97,.98,1.)*sun;
+   color+=base*(.08+.08*day)*(1.-sky);
+  }
  }
- if(vMaterial==2||vMaterial==3){
-  color=mix(color,environment*(.48+.52*ambient),vMaterial==3?.58:.28);
-  color+=vec3(.94,.96,1.)*(shine*.42+horizon*.13);
- }
- if(vMaterial==4){
-  float upper=smoothstep(.78,1.42,vPosition.z);
-  color=mix(vec3(.085,.14,.17),environment,.30+.35*upper+.22*fresnel)*(.58+.42*ambient);
-  color+=vec3(.12,.18,.23)*horizon*.7+vec3(.13,.17,.21)*upper*ambient;
- }
+ if(vMaterial==9||vMaterial==7||vMaterial==8)color=max(color,base*(vMaterial==9?.73+.2*ambient:.56+.26*ambient));
  for(int i=0;i<2;i++){
   float power=i==0?uPointPower.x:uPointPower.y;if(power<=0.)continue;
   vec3 delta=uPoint[i]-vPosition;float d2=dot(delta,delta),d=sqrt(max(.01,d2));
-  vec3 L=delta/d,H=normalize(L+v);float fall=power*pow(max(0.,1.-d/32.),2.)/(1.+d2*.018);
-  color+=base*vec3(1.,.87,.68)*max(0.,dot(n,L))*fall*.36;
-  if(vMaterial==0||vMaterial==4||vMaterial==3)color+=vec3(1.,.89,.71)*pow(max(0.,dot(n,H)),64.)*fall*.55;
+  vec3 L=delta/d;float fall=power*pow(max(0.,1.-d/32.),2.)/(1.+d2*.018);
+  float facing=max(0.,dot(n,L));
+  vec3 warm=vec3(1.,.835,.57);
+  color+=base*warm*facing*fall*(lens||vMaterial==9?.76:.36);
+  if(polished||lens){
+   float lobe=pow(max(0.,dot(n,normalize(L+v))),42.);
+   color+=warm*lobe*(.43+1.32*lobe*lobe*lobe)*fall;
+  }
+ }
+ // Compress only bright peaks and preserve hue in sunlight and under lamps.
+ if(polished||lens||vMaterial==9){
+  float peak=max(color.r,max(color.g,color.b));
+  if(peak>.86)color*=(.86+.14*(peak-.86)/(peak-.72))/peak;
  }
  if(vMaterial==5||vMaterial==10)color*=.75;
- if(vMaterial==9)color=max(color,base*(.73+.2*ambient));
- if(vMaterial==7||vMaterial==8)color=max(color,base*(.56+.26*ambient));
  if(vMaterial==7&&uLights>.5)color=max(color,vec3(.53,.055,.035));
  if(vMaterial==7&&uBrake>.5)color=max(color,vec3(.98,.10,.055));
  if(vMaterial==6&&uLights>.5&&vPosition.x>0.)color=max(color,vec3(.95,.91,.77));
@@ -207,7 +260,7 @@ function setup(){
   const shader=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
   program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  for(const name of ["uClip","uCenter","uScale","uAngles","uDamage","uDimensions","uDeform","uColor[0]","uGloss[0]","uView","uPose","uProbeRect[0]","uProbeHeight","uProbeColor[0]","uPoint[0]","uPointPower","uLight","uAmbient","uBrake","uLights","uGlassAlpha","uIndicators"])uniform[name]=gl.getUniformLocation(program,name);
+  for(const name of ["uClip","uCenter","uScale","uAngles","uDamage","uDimensions","uDeform","uColor[0]","uGloss[0]","uView","uPose","uProbeRect[0]","uProbeHeight","uProbeColor[0]","uPoint[0]","uPointPower","uLight","uAmbient","uSky","uBrake","uLights","uGlassAlpha","uIndicators"])uniform[name]=gl.getUniformLocation(program,name);
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.SCISSOR_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(0,0,0,0);
   status.state="ready";return true;
  }catch(e){status.error=String(e);status.state="failed";lost=true;return false;}
@@ -374,7 +427,8 @@ function wheelRoll(env,S,player,actor){
 const softwareSprites=new Map();
 function materialStamp(env,q){
  const m=env.materials,stamp=(Math.max(q.w,q.h)>100?m?.sampleStamp:m?.stamp)||m?.stamp||"";
- return env.sunVector?stamp+":"+Math.round(env.sunVector[0]*20)+":"+Math.round(env.sunVector[1]*20):stamp;
+ const sky=stamp+":"+Math.round((env.daylight??1)*16)+":"+Math.round((env.film||0)*8);
+ return env.sunVector?sky+":"+Math.round(env.sunVector[0]*20)+":"+Math.round(env.sunVector[1]*20):sky;
 }
 function localSun(light,a){
  if(!light||![light.hour,light.sunrise,light.sunset].every(Number.isFinite))return null;
@@ -496,7 +550,7 @@ function vertexTable(V){
   let s=(h^(h>>>16))&(cap-1);
   while(slots[s]){
    const other=slots[s]-1,t=other*7;
-   if(bits[k]===bits[t]&&bits[k+1]===bits[t+1]&&bits[k+2]===bits[t+2]&&bits[k+3]===bits[t+3]&&bits[k+4]===bits[t+4]&&bits[k+5]===bits[t+5]&&((V[k+6]===0)===(V[t+6]===0)))break;
+   if(bits[k]===bits[t]&&bits[k+1]===bits[t+1]&&bits[k+2]===bits[t+2]&&bits[k+3]===bits[t+3]&&bits[k+4]===bits[t+4]&&bits[k+5]===bits[t+5]&&V[k+6]===V[t+6])break;
    s=(s+1)&(cap-1);
   }
   if(slots[s])index[i]=index[slots[s]-1];else{slots[s]=i+1;index[i]=used++;}
@@ -578,7 +632,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   function cut(poly,plane){
    const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=plane(a),db=plane(b);if(da>=0)out.push(a);if((da>=0)!==(db>=0)){const k=da/(da-db);out.push(a.map((v,i)=>v+(b[i]-v)*k));}}return out;
   }
-  function raster(a,b,c,co,alpha,paintColor){
+  function raster(a,b,c,co,alpha,tint){
    const clipMin=near*(1-1e-6);
    if(a[3]<clipMin||b[3]<clipMin||c[3]<clipMin)return;
    // Project without allocating three new screen vectors per triangle.
@@ -587,7 +641,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
     x2=(c[0]/c[3]+1)*w*.5,y2=(1-c[1]/c[3])*h*.5,z2=c[2]/c[3];
    const dx1=x1-x0,dy1=y1-y0,dx2=x2-x0,dy2=y2-y0,area=dx1*dy2-dy1*dx2;
    if(Math.abs(area)<.015||!Number.isFinite(area+z0+z1+z2))return;
-   if(paintColor&&!Number.isFinite(a[4]+a[5]+b[4]+b[5]+c[4]+c[5]))return;
+   if(tint&&!Number.isFinite(a[4]+a[5]+a[6]+b[4]+b[5]+b[6]+c[4]+c[5]+c[6]))return;
    const minx=Math.max(0,Math.floor(Math.min(x0,x1,x2))),maxx=Math.min(w-1,Math.ceil(Math.max(x0,x1,x2))),
     miny=Math.max(0,Math.floor(Math.min(y0,y1,y2))),maxy=Math.min(h-1,Math.ceil(Math.max(y0,y1,y2)));
    for(let y=miny;y<=maxy;y++){
@@ -598,23 +652,75 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
     const bary2=(row2-dy1*X)/area;
     if(bary2<-.0001||bary1+bary2>1.0001)continue;
     const z=z0+bary1*(z1-z0)+bary2*(z2-z0),idx=y*w+x;if(z>zbuf[idx]+1e-5)continue;
-    const i=idx*4;if(paintColor){const b0=1-bary1-bary2,wa=b0/a[3],wb=bary1/b[3],wc=bary2/c[3],sum=wa+wb+wc,k=(wa*a[4]+wb*b[4]+wc*c[4])/sum,shine=(wa*a[5]+wb*b[5]+wc*c[5])/sum;px[i]=Math.round(clamp(paintColor[0]*k+shine,0,1)*255);px[i+1]=Math.round(clamp(paintColor[1]*k+shine*.985,0,1)*255);px[i+2]=Math.round(clamp(paintColor[2]*k+shine*.95,0,1)*255);px[i+3]=255;}else if(alpha<1&&px[i+3]){for(let k=0;k<3;k++)px[i+k]=co[k]*alpha+px[i+k]*(1-alpha);px[i+3]=255;}else{px[i]=co[0];px[i+1]=co[1];px[i+2]=co[2];px[i+3]=255;}
+    const i=idx*4;
+    let red,green,blue;
+    if(tint){
+     const wa=(1-bary1-bary2)/a[3],wb=bary1/b[3],wc=bary2/c[3],k=tint/(wa+wb+wc);
+     red=(wa*a[4]+wb*b[4]+wc*c[4])*k;
+     green=(wa*a[5]+wb*b[5]+wc*c[5])*k;
+     blue=(wa*a[6]+wb*b[6]+wc*c[6])*k;
+    }else{red=co[0];green=co[1];blue=co[2];}
+    if(alpha<1&&px[i+3]){
+     px[i]=red*alpha+px[i]*(1-alpha);px[i+1]=green*alpha+px[i+1]*(1-alpha);px[i+2]=blue*alpha+px[i+2]*(1-alpha);
+    }else{px[i]=red;px[i+1]=green;px[i+2]=blue;}
+    px[i+3]=255;
     if(alpha===1)zbuf[idx]=z;
     }
    }
   }
-  function drawTriangle(v,co,alpha,paintColor){let p=v;if(p.some(v=>v[3]<=near||v[2]<-v[3])){p=cut(p,v=>v[3]-near);p=cut(p,v=>v[2]+v[3]);}for(let i=1;i<p.length-1;i++)raster(p[0],p[i],p[i+1],co,alpha,paintColor);}
+  function drawTriangle(v,co,alpha,tint){let p=v;if(p.some(v=>v[3]<=near||v[2]<-v[3])){p=cut(p,v=>v[3]-near);p=cut(p,v=>v[2]+v[3]);}for(let i=1;i<p.length-1;i++)raster(p[0],p[i],p[i+1],co,alpha,tint);}
   // Interpolate the authored smooth normals in the software path. The
   // previous flat triangle lighting made an otherwise curved car faceted.
   const eye=env.camera.eye||{},ca=Math.cos(a),sa=Math.sin(a),vx=(eye.x??(x-12*Math.cos(env.yaw||0)))-x,vy=(eye.y??(y-12*Math.sin(env.yaw||0)))-y,eyeLocal=[vx*ca+vy*sa,-vx*sa+vy*ca,eye.z||6];
-  function paintLighting(n,p){
-   const len=Math.hypot(...n)||1,nx=n[0]/len,ny=n[1]/len,nz=n[2]/len,dx=eyeLocal[0]-p[0],dy=eyeLocal[1]-p[1],dz=eyeLocal[2]-p[2],vl=Math.hypot(dx,dy,dz)||1;
-   const [lx,ly,lz]=env.sunVector||[.563,-.402,.724],diff=Math.max(0,nx*lx+ny*ly+nz*lz),soft=Math.max(0,-.61*nx+.42*ny+.61*nz);
-   const hx=lx+dx/vl,hy=ly+dy/vl,hz=lz+dz/vl,hl=Math.hypot(hx,hy,hz)||1,spec=Math.pow(Math.max(0,(nx*hx+ny*hy+nz*hz)/hl),34),ao=.76+.24*clamp((p[2]-.12)/.50,0,1);
-   let glow=0;for(const l of env.materials?.lights||[]){const dx=l.x-x,dy=l.y-y,d=Math.hypot(dx*ca+dy*sa-p[0],-dx*sa+dy*ca-p[1],l.z-p[2]);glow+=l.power*Math.max(0,1-d/32)**2/(1+d*d*.018);}
-   const reflected=env.pressure===2?null:reflectionAt(env,p,n,eyeLocal,x,y,a),fresnel=Math.pow(1-Math.abs((dx*nx+dy*ny+dz*nz)/vl),4);
-   const signal=reflected?(reflected[0]*.30+reflected[1]*.45+reflected[2]*.25)*(.025+.05*fresnel):0;
-   return [(.425+.22*Math.max(0,nz)+.345*diff+.19*soft)*(.55+.45*amb)*ao*(1+glow*.22),spec*.27*(.45+.55*amb)+signal];
+  // Resolve world inputs once per vehicle. Under pressure the body still
+  // reflects the sky, while only the windows need facade intersections.
+  const probes=env.materials?.probes?.map(b=>({...b,tint:rgb(b.color)}));
+  const lights=env.materials?.lights?.map(l=>({x:(l.x-x)*ca+(l.y-y)*sa,y:-(l.x-x)*sa+(l.y-y)*ca,z:l.z,power:l.power}))||[];
+  const day=env.daylight,film=env.film,skyScale=.8+.2*amb,hit=day<.5?[0,0,0,0]:[0,0,0];
+  const [lx,ly,lz]=env.sunVector||[.563,-.402,.724];
+  const detailedMetal=!env.mirror&&(env.preview||(!env.pressure&&backing>120));
+  function surfaceLighting(q,n,p,mat,c){
+   const nl=1/(Math.sqrt(n[0]*n[0]+n[1]*n[1]+n[2]*n[2])||1),nx=n[0]*nl,ny=n[1]*nl,nz=n[2]*nl;
+   const dx=eyeLocal[0]-p[0],dy=eyeLocal[1]-p[1],dz=eyeLocal[2]-p[2],iv=1/(Math.sqrt(dx*dx+dy*dy+dz*dz)||1);
+   const vx=dx*iv,vy=dy*iv,vz=dz*iv,dot=nx*vx+ny*vy+nz*vz,rz=2*dot*nz-vz;
+   const edge=1-Math.abs(dot),fresnel=edge*edge,sky=smooth(-.115,.095,rz),dome=smooth(.03,.82,rz)*sky;
+   const horizon=1-smooth(.012,.115,Math.abs(rz-.042));
+   let er=.105+.845*sky-.65*dome+.18*horizon,eg=.125+.815*sky-.39*dome+.175*horizon,eb=.145+.755*sky-.09*dome+.16*horizon;
+   let windows=0;
+   if(probes?.length&&(env.pressure!==2||mat===4)){
+    const rx=2*dot*nx-vx,ry=2*dot*ny-vy;
+    hit[0]=er;hit[1]=eg;hit[2]=eb;
+    if(probeAt(x+ca*p[0]-sa*p[1],y+sa*p[0]+ca*p[1],p[2],ca*rx-sa*ry,sa*rx+ca*ry,rz,probes,hit)){
+     er=.16*er+.84*hit[0];eg=.16*eg+.84*hit[1];eb=.16*eb+.84*hit[2];
+     if(day<.5)windows=hit[3]*(1-2*day);
+    }
+   }
+   er=er*(.12+.88*day)*skyScale+.62*windows;eg=eg*(.18+.82*day)*skyScale+.46*windows;eb=eb*(.26+.74*day)*skyScale+.245*windows;
+   const diff=Math.max(0,nx*lx+ny*ly+nz*lz),soft=Math.max(0,-.61*nx+.42*ny+.61*nz);
+   const hx=lx+vx,hy=ly+vy,hz=lz+vz,hl=Math.sqrt(hx*hx+hy*hy+hz*hz)||1;
+   const lobe=Math.pow(Math.max(0,(nx*hx+ny*hy+nz*hz)/hl),48);
+   const sun=lobe*(.14+.63*lobe*lobe*lobe)*day*(1-.74*film);
+   let red,green,blue;
+   if(mat===4){
+    const upper=smooth(.45,.95,p[2]/H),weight=.46+.23*upper+.30*fresnel;
+    red=.048*(1-weight)+er*weight+.08*upper*day+sun;
+    green=.103*(1-weight)+eg*weight+.13*upper*day+.978*sun;
+    blue=.14*(1-weight)+eb*weight+.16*upper*day+.932*sun;
+   }else{
+    const coat=mat===3?.66:mat===2?.36:.105+.31*fresnel+.15*fresnel*fresnel+.052*Math.max(nz,0)+.06*film;
+    const base=(.425+.22*Math.max(0,nz)+.345*diff+.19*soft)*(.55+.45*amb)*(.73+.27*smooth(.12,.62,p[2]))*(1-coat)+(mat===0?0:(.08+.08*day)*(1-sky));
+    red=c[0]*base+er*coat+sun;green=c[1]*base+eg*coat+.965*sun;blue=c[2]*base+eb*coat+.88*sun;
+   }
+   for(const l of lights){
+    const dx=l.x-p[0],dy=l.y-p[1],dz=l.z-p[2],d2=dx*dx+dy*dy+dz*dz,d=Math.sqrt(Math.max(.01,d2));
+    const fall=l.power*Math.max(0,1-d/32)**2/(1+d2*.018),facing=(dx*nx+dy*ny+dz*nz)/d;
+    const half=Math.sqrt(Math.max(.0001,2+2*(dx*vx+dy*vy+dz*vz)/d));
+    const lobe=Math.pow(clamp((facing+dot)/half,0,1),42),spot=lobe*(.43+1.32*lobe*lobe*lobe)*fall;
+    const diffuse=.36*fall*Math.max(0,facing);
+    red+=c[0]*diffuse+spot;green+=.835*(c[1]*diffuse+spot);blue+=.57*(c[2]*diffuse+spot);
+   }
+   const peak=Math.max(red,green,blue),k=peak>.86?255*(.86+.14*(peak-.86)/(peak-.72))/peak:255;
+   q.push(red*k,green*k,blue*k);
   }
   for(const part of parts){
    const toe=part.wheel&&damage?.severity>.36?Mesh.wheelToe(part.center.map((v,i)=>v*scale[i]),L,W,damage):0;
@@ -628,20 +734,18 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
    const points=damage?.severity?null:projectBody(V,table,part.center,scale,part.wheel?M:sprung,C,D,cr,sr,w,h,near);
    for(let i=0,tri=0;i<V.length;i+=21,tri+=3){
     if(points&&!triangleMayCover(points,indices[tri]*9,indices[tri+1]*9,indices[tri+2]*9,w,h))continue;
-    // Paint uses perspective-correct, per-vertex lighting. Computing
-    // flat face colour too would repeat the same lamp work needlessly.
+    // Share each smooth colour only between vertices of the same material.
     const mat=V[i+6],c=colors[mat]||colors[0];
     let flat=null;
-    if(mat!==0){
+    const smoothColor=mat===0||mat===4||(detailedMetal&&(mat===2||mat===3));
+    if(!smoothColor){
      const norm=transform((V[i+3]+V[i+10]+V[i+17])/3,(V[i+4]+V[i+11]+V[i+18])/3,(V[i+5]+V[i+12]+V[i+19])/3),light=.52+.32*Math.max(0,norm[2])+.25*Math.max(0,norm[0]*.57-norm[1]*.36+norm[2]*.73),factor=light*(.58+.42*amb);
      let co=c.map(v=>Math.round(clamp(v*(mat===1?Math.max(factor,.55+.12*amb):factor),0,1)*255));
-     if(mat===4){
-      const sky=clamp(((V[i+2]+V[i+9]+V[i+16])/3+part.center[2])/Math.max(.4,S.height),0,1);
-      co=[39+sky*31,62+sky*39,73+sky*42].map(v=>Math.round(v*(.6+.4*amb)));
-     }
-     if(mat===4&&env.materials?.probes?.length){
-      const p=[(V[i]+V[i+7]+V[i+14])/3+part.center[0],(V[i+1]+V[i+8]+V[i+15])/3+part.center[1],(V[i+2]+V[i+9]+V[i+16])/3+part.center[2]].map((v,i)=>v*scale[i]);
-      const hit=reflectionAt(env,p,norm,eyeLocal,x,y,a);if(hit)co=co.map((v,j)=>Math.round(v*.68+hit[j]*255*.32*(.58+.42*amb)));
+     if(mat>=6&&mat<=8){
+      const dx=eyeLocal[0]-V[i],dy=eyeLocal[1]-V[i+1],dz=eyeLocal[2]-V[i+2];
+      const eyeDot=Math.abs(dx*norm[0]+dy*norm[1]+dz*norm[2])/(Math.sqrt(dx*dx+dy*dy+dz*dz)||1);
+      const glint=day*(4+22*(1-eyeDot)**2);
+      co[0]+=glint;co[1]+=.95*glint;co[2]+=.87*glint;
      }
      if(mat===9||mat===7||mat===8)co=c.map((v,k)=>Math.max(co[k],Math.round(v*255*(mat===9?.73+.2*amb:.56+.26*amb))));
      if(mat===7&&lightOn)co=co.map((v,i)=>Math.max(v,[136,15,10][i]));
@@ -649,10 +753,11 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
      if(mat===6&&lightOn&&V[i]>0)co=co.map((v,i)=>Math.max(v,[240,227,195][i]));
      if(mat===8&&env.indicators?.[(V[i+1]+V[i+8]+V[i+15])<0?0:1])co=[255,172,35];
      if(mat===14||mat>=17)co=c.map((v,k)=>Math.max(co[k],Math.round(v*(.68+.13*amb)*255)));
-     if(env.materials?.lights?.length){
+     if(lights.length){
       const px=(V[i]+V[i+7]+V[i+14])/3+part.center[0],py=(V[i+1]+V[i+8]+V[i+15])/3+part.center[1];
-      let glow=0;for(const l of env.materials.lights){const dx=l.x-x,dy=l.y-y,d=Math.hypot(dx*ca+dy*sa-px,-dx*sa+dy*ca-py,l.z-H*.5);glow+=l.power*Math.max(0,1-d/32)**2/(1+d*d*.018);}
-      co=co.map((v,j)=>Math.min(255,Math.round(v*(1+glow*.22)+glow*[9,7,4][j])));
+      let glow=0;for(const l of lights){const dx=l.x-px,dy=l.y-py,dz=l.z-H*.5,d2=dx*dx+dy*dy+dz*dz;glow+=l.power*Math.max(0,1-Math.sqrt(d2)/32)**2/(1+d2*.018);}
+      const gain=1+glow*(mat>=6&&mat<=9?.38:.22);
+      co[0]=Math.min(255,co[0]*gain+9*glow);co[1]=Math.min(255,co[1]*gain+7*glow);co[2]=Math.min(255,co[2]*gain+4*glow);
      }
      flat=co;
     }
@@ -677,19 +782,25 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
      if(points){
       const t=indices[tri+j]*9;
       q=[points[t+3],points[t+4],points[t+5],points[t+6]];
-      if(mat===0)p=[points[t],points[t+1],points[t+2]];
+      if(smoothColor)p=[points[t],points[t+1],points[t+2]];
      }else{
       p=transform(V[k],V[k+1],V[k+2]);for(let n=0;n<3;n++)p[n]=(p[n]+part.center[n])*scale[n];
       if(!part.wheel&&!part.rigid)p=Mesh.deformBody(p,L,W,H,damage);
       else if(part.wheel)p=p.map((v,i)=>v+wheelShift[i]);
       q=clipCoord(...p,part.wheel?M:sprung);
      }
-     if(mat===0){const n=transform(V[k+3],V[k+4],V[k+5]).map((v,j)=>v/scale[j]);q.push(...paintLighting(n,p));}projected[index]=q;pts.push(q);}
+     if(smoothColor){
+      const dish=part.wheel&&part.center[2]>.1&&(mat===2||mat===3)&&Math.abs(V[k+4])>.8?.64/part.center[2]:0;
+      const n=transform(V[k+3]+dish*V[k],V[k+4],V[k+5]+dish*V[k+2]);
+      n[0]/=scale[0];n[1]/=scale[1];n[2]/=scale[2];surfaceLighting(q,n,p,mat,c);
+     }
+     projected[index]=q;pts.push(q);
+    }
     if(mat===4&&model.transparentGlass){glass.push({pts,co,d:pts.reduce((n,v)=>n+v[2]/Math.max(near,v[3]),0)/3});continue;}
-    drawTriangle(pts,co,1,mat===0?(scraped?c.map(v=>v*.60):c):null);
+    drawTriangle(pts,co,1,co?0:scraped?.60:1);
    }
   }
-  glass.sort((a,b)=>b.d-a.d);for(const f of glass)drawTriangle(f.pts,f.co,.32);
+  glass.sort((a,b)=>b.d-a.d);for(const f of glass)drawTriangle(f.pts,f.co,.43,f.co?0:1);
   // Upload cacheable rasters straight to their retained surface.
   let sprite=null;
   if(spriteKey){try{const copy=document.createElement("canvas");copy.width=w;copy.height=h;const brush=copy.getContext("2d",{alpha:true});if(brush){brush.putImageData(img,0,0);sprite=copy;}}catch{/* Shared raster remains available. */}}
@@ -754,7 +865,7 @@ function recordTransfer(env,player,latency,end){
 }
 function draw(env,x,y,a,m,L,W,H,color,player,actor){
  if(!m?.id||!visualModel(m.id)||!env.oblique||!env.ctx?.drawImage)return false;
- env={...env,sunVector:localSun(env.sunlight,a)};
+ env={...env,sunVector:localSun(env.sunlight,a),daylight:clamp(env.sunlight?.level??env.ambient??1,0,1),film:clamp(env.weather?.rain||0,0,1)};
  const spec=visualModel(m.id).spec,boundH=spec.trackOnly?H*spec.pantographHeight/spec.height:H;
  const q=projection(env,x,y,a,L,W,boundH,actor);if(!q)return true; // known body outside the frustum, not a generic car
  if(player&&!env.preview&&!env.mirror)q.sprung=chassisMatrix(q.matrix,env.g?.suspension);
@@ -799,7 +910,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   gl.uniform3fv(uniform['uProbeColor[0]'],[0,1].flatMap(i=>probes[i]?rgb(probes[i].color):[0,0,0]));
   gl.uniform3fv(uniform['uPoint[0]'],[0,1].flatMap(i=>{const l=lights[i];if(!l)return [0,0,0];const dx=l.x-x,dy=l.y-y;return [dx*ca+dy*sa,-dx*sa+dy*ca,l.z];}));
   gl.uniform2fv(uniform.uPointPower,[lights[0]?.power||0,lights[1]?.power||0]);
-  gl.uniform3fv(uniform.uLight,env.sunVector||[.7,-.5,.9]);gl.uniform1f(uniform.uAmbient,clamp(env.ambient??1,.1,1));
+  gl.uniform3fv(uniform.uLight,env.sunVector||[.7,-.5,.9]);gl.uniform1f(uniform.uAmbient,clamp(env.ambient??1,.1,1));gl.uniform2f(uniform.uSky,env.daylight,env.film);
   const parked=!player&&actor?.site!==undefined;gl.uniform1f(uniform.uBrake,!parked&&(player?!!env.g?.braking:!!actor?.braking)?1:0);gl.uniform1f(uniform.uLights,!parked&&!env.preview&&(env.sunlight?.level<.65||env.weather?.rain>.05)?1:0);
   const steering=clamp(player?(env.g?.visualSteering??env.g?.steering??0):actor?.steering||0,-1,1),limits=Mesh.steeringFor(S);
   const roll=wheelRoll(env,S,player,actor);
@@ -813,7 +924,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   for(const part of drawParts){
    const matrix=part.wheel?q.matrix:q.sprung||q.matrix;
    if(matrix!==currentProjection){gl.uniformMatrix4fv(uniform.uClip,false,matrix);currentProjection=matrix;}
-   if(part.glass){gl.enable(gl.BLEND);gl.blendColor(0,0,0,.32);gl.blendFuncSeparate(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ONE,gl.ZERO);gl.depthMask(false);}
+   if(part.glass){gl.enable(gl.BLEND);gl.blendColor(0,0,0,.43);gl.blendFuncSeparate(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ONE,gl.ZERO);gl.depthMask(false);}
    let delta=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?limits.innerAngle:limits.outerAngle):0;
    gl.uniform1f(uniform.uDeform,part.wheel||part.rigid?0:1);
    let center=part.center;

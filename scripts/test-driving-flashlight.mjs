@@ -34,7 +34,7 @@ for(let i=0;i<64;i++){
   Math.abs(points.reduce((sum,q)=>sum+q[j],0)/points.length-v)<1e-6)),'beam originates at the visible lens');
 }
 const pass=new Function('E','life','sunlight','weather','ctx','glow','walkingFlashlight',`
- const g={index:E.defaultVehicle},pose={x:20,y:30,a:0,player:true},vehiclePose=pose;
+ const inspection=null,g={index:E.defaultVehicle},pose={x:20,y:30,a:0,player:true},vehiclePose=pose;
  const visibleFurniture=()=>({lamps:[]}),prepareWalker=p=>p,sight=100,visualTraffic=[];
  const w=1280,h=800,dpr=1,frameCanvas={width:w,height:h},P=(x,y,z=0)=>[100+y,200-x-z];
  const camera={x:20,y:30,horizon:100,scaleAt:()=>55,near:1,viewDepth:()=>10};
