@@ -3923,6 +3923,30 @@ function worldEngine(options={}){
   const v=n.learner!==undefined?vehicle(n.trainingIndex):null,m=classicProfile(n.model);
   return ["motorcycle","moped","motorcyclist"].includes(n.kind)||["motorcycle","moped"].includes(v?.type)||["bike","heavybike","moped","scooter"].includes(m?.style)?"motorcyclist":null;
  }
+ // Keep path and traffic IDs for removal, but snapshot the same actor the
+ // player just saw. The renderer may know a resident's outfit or interpolated
+ // gait that is not part of the path solver. No renderer references enter saves.
+ function validSeatedPose(rig){
+  const point=q=>Array.isArray(q)&&q.length===3&&q.every(n=>Number.isFinite(n)&&Math.abs(n)<3);
+  return !!rig&&[rig.hip,rig.shoulder,rig.head].every(point)&&rig.hip[2]>.25&&rig.hip[2]<1.6&&
+   [rig.look,rig.level,rig.nod].every(Number.isFinite)&&Array.isArray(rig.limbs)&&rig.limbs.length===2&&
+   rig.limbs.every(arm=>arm&&[arm.root,arm.foot,arm.knee,arm.sh,arm.hand,arm.elbow].every(point));
+ }
+ function fallSnapshot(victim,at){
+  const shown=options.fallActor?.(victim,at)??victim,record={};
+  for(const key of ["residentId","outfitId","outfit","role","sex","child","backpack","work","officer","reflective","helmet","color","jogging","walking","v","walkDistance","gaitSpeed","gaitDistance","gestureBlend","gesture","z"]){
+   const value=shown[key];
+   if(typeof value==="string"||typeof value==="boolean"||Number.isFinite(value))record[key]=value;
+  }
+  if(Number.isFinite(shown.a))record.a=shown.a;
+  if(Number.isFinite(shown.poseTime))record.poseTime=shown.poseTime;
+  if(validSeatedPose(shown.seatedPose))record.seatedPose=shown.seatedPose;
+  if(Number.isFinite(shown.initialRoll))record.initialRoll=shown.initialRoll;
+  if(Number.isFinite(shown.x)&&Number.isFinite(shown.y)&&Math.hypot(victim.x-shown.x,victim.y-shown.y)<1.25){
+   record.fallFromX=shown.x;record.fallFromY=shown.y;
+  }
+  return record;
+ }
  function makeTwoWheelFall(victim,bodies=[],at=0){
   const kind=victim.kind==="cyclist"?"cyclist":"motorcyclist",a=Number.isFinite(victim.a)?victim.a:0,origin={x:victim.x,y:victim.y},profile=classicProfile(victim.model),f=Math.cos(a),s=Math.sin(a);
   const length=kind==="cyclist"?1.8:victim.length||profile?.length||2.1,width=kind==="cyclist"?.65:victim.width||profile?.width||.8,height=kind==="cyclist"?1.1:victim.height||profile?.height||1.2;
@@ -3946,7 +3970,8 @@ function worldEngine(options={}){
   const clear=p=>bodies.every(b=>pedestrianClearance(p,b)>=.60)&&pedestrianClearance(p,m)>=.62;
   const landing=candidates.find(clear)||safe({x:bikeX-s*side*1.85+f*.25,y:bikeY+f*side*1.85+s*.25},.65);
   const dx=landing.x-bikeX,dy=landing.y-bikeY,fallA=Math.atan2(dy,dx),actualSide=Math.sign(-dx*s+dy*f)||side;
-  return {id:victim.id,kind,x:landing.x,y:landing.y,a,fallA,fallFromX:start.x-s*actualSide*.15,fallFromY:start.y+f*actualSide*.15,fallDuration:clamp(1.05-.014*impactSpeed,.73,1.05),riderSeparation:true,helmet:kind==="motorcyclist"||pedestrianIdentity(victim.id)%5===0,at,collected:false,
+  const actor=fallSnapshot(victim,at);
+  return {id:victim.id,kind,x:landing.x,y:landing.y,a,fallA,fallFromX:start.x,fallFromY:start.y,role:"adult",...actor,fallDuration:clamp(1.1-.012*impactSpeed,.83,1.1),riderSeparation:true,helmet:true,at,collected:false,
    machine:{id:victim.id,impactSpeed,damage:cleanDamage(victim.damage),kind:kind==="cyclist"?"cycle":"motorcycle",model:profile?.id||victim.model||null,color:victim.color||profile?.color||"#778f90",x:bikeX,y:bikeY,a:bikeA,fromX:start.x,fromY:start.y,slideTime:Math.sqrt(2*slide/5.4),fromA:a,side:actualSide,length,width,height}};
  }
  function fallenMachinePose(v,elapsed){
@@ -7771,14 +7796,19 @@ function worldEngine(options={}){
    g.accident.victim=makeTwoWheelFall(bike,playerBodies(g),g.worldT);
   }else if(victim?.kind==="pedestrian"){
    const origin={x:Number.isFinite(victim.x)?victim.x:g.x,y:Number.isFinite(victim.y)?victim.y:g.y};
+   const actor=fallSnapshot(victim,g.worldT);
    const speed=Math.abs(g.v),motion=g.a-(g.driftSlip||0)+(g.v<0?Math.PI:0);
    const side=(origin.y-g.y)*Math.cos(motion)-(origin.x-g.x)*Math.sin(motion)<0?-1:1;
-   const step=Math.min(2.4,.08+speed*speed*.006),lateral=side*Math.min(.82,.11+speed*.035);
+   // Allow space for the trailing leg at low speeds. A glancing impact
+   // deflects the pelvis outwards while retaining some walking momentum.
+   const step=Math.min(2.55,.52+.047*speed+.0028*speed*speed);
+   const walk=(actor.gaitSpeed??(actor.walking?actor.v:0))||0;
+   const lateral=side*Math.min(.9,.15+speed*.044)+clamp(walk*.13,-.32,.32)*Math.sin((actor.a??motion)-motion);
    let landed=orientedPoint(origin.x,origin.y,motion,step,lateral);
    const bodies=playerBodies(g);
-   for(let i=0;i<3;i++)for(const b of bodies)landed=pedestrianOutside(landed,b,.50);
+   for(let i=0;i<3;i++)for(const b of bodies)landed=pedestrianOutside(landed,b,.85);
    const dx=landed.x-origin.x,dy=landed.y-origin.y,fallA=Math.hypot(dx,dy)>.01?Math.atan2(dy,dx):g.a+(g.v<0?Math.PI:0);
-   g.accident.victim={id:victim.id,kind:victim.kind,x:landed.x,y:landed.y,a:Number.isFinite(victim.a)?victim.a:fallA,fallA,fallFromX:origin.x,fallFromY:origin.y,impactSpeed:speed,fallDuration:clamp(.91-speed*.015,.52,.91),fallSide:side,role:victim.role||"adult",color:victim.color,collected:false};
+   g.accident.victim={id:victim.id,kind:victim.kind,x:landed.x,y:landed.y,a:Number.isFinite(victim.a)?victim.a:fallA,fallA,fallFromX:origin.x,fallFromY:origin.y,...actor,impactSpeed:speed,fallDuration:clamp(1.06-speed*.015,.76,1.06),fallSide:side,at:g.worldT,collected:false};
   }
   if(hit){
    const hp={...(hit.street||parkedById.has(hit.id)?hit:npcPoint(hit)),a:hit.street||parkedById.has(hit.id)?hit.a:npcHeading(hit),v:hit.v||0,length:actorLength(hit),width:actorWidth(hit),massKg:impactMass(hit)};
@@ -7812,7 +7842,7 @@ function worldEngine(options={}){
    if(victim&&Number.isFinite(victim.x)&&Number.isFinite(victim.y))obstacles.push({x:victim.x,y:victim.y,a:victim.a||0,length:victim.length||.65,width:victim.width||.55});
    const wall=homeBuildingContact(g);
    if(wall)obstacles.push({x:wall.x+wall.w/2,y:wall.y+wall.h/2,a:0,length:wall.w,width:wall.h});
-   g.accident.playerFall=makeTwoWheelFall({id:"fallen-player",kind:"motorcyclist",model:ride.model,damage:g.damage,impactSpeed:(g.accident.impact?.speedKmh||0)/3.6,x:g.x,y:g.y,a:g.a,v:g.v,length:ride.length,width:ride.width,height:ride.height,color:"#9c3842"},obstacles,g.worldT);
+   g.accident.playerFall=makeTwoWheelFall({id:"fallen-player",outfitId:"player-rider",outfit:g.outfit,kind:"motorcyclist",model:ride.model,damage:g.damage,impactSpeed:(g.accident.impact?.speedKmh||0)/3.6,x:g.x,y:g.y,a:g.a,v:g.v,length:ride.length,width:ride.width,height:ride.height,color:"#9c3842"},obstacles,g.worldT);
   }
   stopSlide(g);g.v=0;g.signal=0;g.signalGrace=0;g.lastSignal=0;g.braking=true;g.events.push({msg:"Kolizja — zabezpiecz miejsce. Symulacja wezwania 112 i pierwszej pomocy.",t:g.t});return true;
  }
@@ -7831,6 +7861,11 @@ function worldEngine(options={}){
  }
  function restoreAccidentQuiz(g){
   const a=g.accident;if(!a||g.tow||g.gameWon)return;
+  for(const person of [a.victim,a.playerFall])if(person&&typeof person==="object"){
+   if(!validSeatedPose(person.seatedPose))delete person.seatedPose;
+   if(!Number.isFinite(person.initialRoll))delete person.initialRoll;
+   if(!Number.isFinite(person.poseTime))delete person.poseTime;
+  }
   if(a.wreck&&twoWheelKind(a.wreck)&&!a.wreck.parked){const w=a.wreck;a.victim={...makeTwoWheelFall({...w,kind:twoWheelKind(w)},playerBodies(g),g.worldT),collected:!!w.loaded};delete a.wreck;delete a.towPlan;}
   if(a.phase==="failed"&&a.index<3){a.phase="quiz";delete a.answer;delete a.feedback;g.done=false;}
   else if(a.index===3&&["failed","clearing","departure"].includes(a.phase)){a.phase="departure";g.done=false;delete a.answer;delete a.feedback;}

@@ -50,6 +50,31 @@ var TrenerkiDrivingAudio=(function(){
  const steps=[7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];
  const delta=[-1,-1,-1,-1,2,4,6,8];
  function decode(ctx,name){
+  if(name==="pull"||name==="release"){
+   // Short armature strike, damped casing and contact bounce. Closing
+   // sounds brighter than the spring pulling the armature back. Generate
+   // just two tiny mono buffers, independent of the world's random stream.
+   const pull=name==="pull",rate=24000,buf=ctx.createBuffer(1,1440,rate);
+   const out=buf.getChannelData(0),tone=pull?1375:915,bounce=pull ? .0053 : .0081;
+   let seed=pull?9324:1015,peak=0,noise=0;
+   function hit(t){
+    const phase=t*tone*2*Math.PI;
+    return (1-Math.exp(-5100*t))*(
+     (.46*Math.sin(phase*.47)+.68*Math.sin(phase))*Math.exp(-t*167)+
+     (.48*Math.sin(phase*1.89)+.21*Math.sin(phase*2.62)+.75*noise)*Math.exp(-t*465)+
+     .23*Math.sin(phase*.21)*Math.exp(-t*132));
+   }
+   for(let i=0;i<out.length;i++){
+    const t=i/rate;
+    seed=Math.imul(seed,1664525)+1013904223|0;
+    noise=.55*noise+.45*seed/2147483648;
+    out[i]=hit(t)+(t>bounce ? .28*hit(t-bounce) : 0);
+    peak=Math.max(peak,Math.abs(out[i]));
+   }
+   const trim=(pull ? .034 : .023)/peak;
+   for(let i=0;i<out.length;i++)out[i]*=trim;
+   return buf;
+  }
   if(name==="road"){
    // Independent of the city's seeded random stream.
    const buf=ctx.createBuffer(1,19371,14000),out=buf.getChannelData(0);
@@ -98,7 +123,37 @@ var TrenerkiDrivingAudio=(function(){
    set(v.gain.gain,0,t,.009);v.src.stop(t+.057);
    if(v.body){set(v.bodyGain.gain,0,t,.009);v.body.stop(t+.057);}
   }
-  function silence(){
+  // Turn signals keep ticking even with the drivetrain off. Use the same
+  // lamp edge as the vehicle and HUD, not a second timer or the engine's
+  // throttled updates. A skipped frame must never queue several clicks.
+  let relay=0,click=null,relayTicks=0;
+  function stopClick(){
+   if(!click)return;
+   const t=ctx.currentTime;
+   set(click.gain.gain,0,t,.0009);click.src.stop(t+.005);
+   click=null;
+  }
+  function indicator(g,enabled){
+   if(retired||ctx.state==="closed")return;
+   const side=g?.signal||0,lit=side&&E.blink(g)?side:0;
+   if(!enabled||!g||g.playerAvatar?.outside){
+    stopClick();relay=lit;return;
+   }
+   if(relay===lit)return;
+   relay=lit;
+   stopClick();
+   const src=ctx.createBufferSource(),gain=ctx.createGain();
+   src.buffer=buffer(lit?"pull":"release");
+   src.connect(gain);gain.connect(ctx.destination);
+   src.onended=()=>{
+    src.disconnect();gain.disconnect();
+    if(click?.src===src)click=null;
+   };
+   click={src,gain};relayTicks++;
+   src.start(ctx.currentTime);
+  }
+  function silence(){stopClick();relay=0;stopDrive();}
+  function stopDrive(){
    if(!active)return;
    const t=ctx.currentTime;
    active=false;
@@ -207,7 +262,7 @@ var TrenerkiDrivingAudio=(function(){
   }
   function update(g,enabled,held){
    if(retired)return;
-   if(!enabled||!g||ctx.state==="closed"){silence();return;}
+   if(!enabled||!g||ctx.state==="closed"){stopDrive();return;}
    const t=ctx.currentTime;
    if(t<nextUpdate)return;
    active=true;nextUpdate=t+.035;
@@ -241,9 +296,9 @@ var TrenerkiDrivingAudio=(function(){
    }else if(scrub){stop(scrub,t);scrub=null;}
    scene(g,onFoot?g.playerAvatar:g,t);
   }
-  function state(){return {active,model:own?.kind||null,sample:own?.p[0]||null,rpm:Math.round(own?.rpm||0),gear:own?.reverse?-1:own?own.gear+1:0,traffic:nearby.map(n=>n.id),slip,rings,church:!!bell};}
+  function state(){return {active,model:own?.kind||null,sample:own?.p[0]||null,rpm:Math.round(own?.rpm||0),gear:own?.reverse?-1:own?own.gear+1:0,traffic:nearby.map(n=>n.id),slip,rings,church:!!bell,relayTicks,relayLit:!!relay};}
   function dispose(){silence();retired=true;for(const key in cache)delete cache[key];}
-  return {update,silence,state,dispose};
+  return {update,indicator,silence,state,dispose};
  }
  // Packed mono clips are decoded once on first use and cached by family.
 const clips={

@@ -89,4 +89,60 @@ try{
  assert.ok(result.finite&&result.peak<.6);
  assert.equal(result.clips.length,5);assert.ok(result.types.length>=12);
  console.log('PASS',vehicles.length,'vehicles, 64 changes, six clips, stereo traffic, bell hysteresis, gears, drift, exit, fuel and mute');
+ // Sample the actual stationary world clock, including automatic cancellation.
+ const parked=E.fresh(),frames=[];
+ E.signal(parked,-1);
+ for(let i=0;i<=103;i++){
+  frames.push({at:.1+i*.05,side:parked.signal,lit:E.blink(parked)});
+  E.advanceWorld(parked,.05);
+ }
+ assert.equal(parked.signal,0);
+ const edges=frames.filter((f,i)=>f.lit!==!!frames[i-1]?.lit);
+ assert.equal(edges.length,14,'seven complete flashes including the final partial one');
+ const relay=await page.evaluate(async frames=>{
+  const rate=48000,ctx=new OfflineAudioContext(1,rate*8,rate);
+  const g={index:0,x:0,y:0,a:0,v:0,fuel:20,signal:0,traffic:[]};
+  const E={vehicle:()=>({type:'motorcar'}),blink:g=>g.lit};
+  const mix=TrenerkiDrivingAudio.create(E,ctx),events=[],tasks=[];
+  const mark=(at,fn)=>tasks.push(ctx.suspend(at).then(()=>{
+   const n=mix.state().relayTicks;
+   fn();
+   if(mix.state().relayTicks!==n)events.push({at,lit:g.lit,n:mix.state().relayTicks,sample:Math.round(ctx.currentTime*rate)});
+   return ctx.resume();
+  }));
+  for(const {at,side,lit} of frames)mark(at,()=>{
+   g.signal=side;g.lit=lit;
+   mix.indicator(g,true); // input and frame on the same lamp transition
+   mix.update(g,false,null);mix.indicator(g,true);
+  });
+  mark(5.4,()=>{g.signal=1;g.lit=true;g.playerAvatar={outside:true};mix.indicator(g,true);});
+  mark(5.8,()=>{g.lit=false;mix.indicator(g,true);});
+  mark(6.2,()=>{g.playerAvatar=null;g.lit=true;mix.indicator(g,false);});
+  mark(6.6,()=>{g.lit=false;mix.indicator(g,false);});
+  mark(7,()=>{g.v=12;g.lit=true;mix.update(g,true,true);mix.indicator(g,true);});
+  mark(7.3,()=>{g.signal=0;g.lit=false;mix.indicator(g,true);});
+  mark(7.305,()=>mix.silence());
+  mark(7.6,()=>{mix.dispose();g.signal=1;g.lit=true;mix.indicator(g,true);});
+  const out=(await ctx.startRendering()).getChannelData(0);
+  await Promise.all(tasks);
+  for(const e of events){
+   let max=0,power=0,jitter=0;
+   for(let i=e.sample;i<e.sample+960;i++){
+    power+=out[i]**2;jitter+=(out[i]-out[i-1])**2;max=Math.max(max,Math.abs(out[i]));
+   }
+   e.rms=Math.sqrt(power/960);e.brightness=jitter/power;e.peak=max;
+  }
+  return {events,clean:out.slice(rate*5.25,rate*6.9).every(x=>x===0)&&out.slice(rate*7.5).every(x=>x===0)};
+ },frames);
+ assert.deepEqual(relay.events.map(e=>e.at),[...edges.map(e=>e.at),7,7.3]);
+ assert.ok(relay.clean,'no ticking while on foot, muted, or disposed');
+ const [pull,release]=relay.events;
+ assert.ok(pull.brightness>release.brightness&&pull.peak>release.peak&&pull.rms>release.rms);
+ for(const [i,edge] of edges.entries()){
+  const e=relay.events[i];
+  assert.equal(e.n,i+1);assert.equal(e.lit,edge.lit);
+  assert.ok(e.rms>.001&&e.rms<.012&&e.peak<.04,'soft, audible relay contact');
+ }
+ assert.deepEqual(errors,[]);
+ console.log('PASS actual lamp timing, manual and automatic cancellation, distinct pull/release, stopped and moving, mute and on foot',pull.rms,release.rms);
 }finally{await browser.close();}
