@@ -250,7 +250,7 @@ try{
   await page.evaluate(()=>window.driveFrames=[]);
   const cdp=mobile?await context.newCDPSession(page):null;
   const finger=async (name,id)=>{const b=await page.locator('[data-key="'+name+'"]').boundingBox();assert.ok(b);return {x:b.x+b.width/2,y:b.y+b.height/2,id};};
-  const gas=await finger('gas',1),right=await finger('right',2);
+  const gas=mobile?await finger('gas',1):null,right=mobile?await finger('right',2):null;
   const touch=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
   let contact=mobile;
   if(mobile)await touch('touchStart',[gas]);else await page.keyboard.down('ArrowUp');

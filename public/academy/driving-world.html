@@ -417,6 +417,35 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 #construction-board small{display:block;margin:5px 0;font-size:13px}
 #construction-board button{min-height:40px}
 #contact-record{background:#172d38;border-radius:7px;margin:10px 0;padding:8px 11px;font-size:13px}#contact-record summary{cursor:pointer;color:#9ee6df;font-weight:650;min-height:25px}
+/* Pointer type, not viewport width, decides whether pedals are useful. */
+#key-guide{display:none}
+@media (pointer:fine) and (hover:hover){
+ #game{padding-bottom:4px}
+ #drive-pad{display:none}
+ #key-guide{display:flex;flex:none;gap:clamp(12px,2vw,30px);justify-content:center;align-items:center;min-height:23px;color:#b1c3ce;font-size:12px;line-height:1.3;user-select:none;pointer-events:none}
+ #key-guide span{white-space:nowrap}
+ #key-guide kbd{font:600 12px system-ui;color:#edf6f8;margin-right:4px}
+ #key-guide .walk-keys,#drive-pad[data-walk="true"]+#key-guide .car-keys{display:none}
+ #drive-pad[data-walk="true"]+#key-guide .walk-keys{display:inline}
+}
+@media (max-width:690px){#key-guide span.optional{display:none!important}}
+@media (max-width:440px){#key-guide{font-size:10px!important;gap:7px!important}#key-guide kbd{font-size:10px!important;margin-right:1px}#key-guide span.medium{display:none!important}}
+#drive-pad[data-walk="true"]{grid-template-columns:1fr 1fr 1fr 1.12fr;gap:5px}
+#drive-pad[data-walk="true"] button{min-width:0;min-height:0;padding:2px 1px;line-height:1.18;font-weight:600;font-size:clamp(11px,3vw,14px)!important;border-radius:9px}
+#drive-pad[data-walk="true"] [data-key="left"]{grid-area:1/1}
+#drive-pad[data-walk="true"] [data-key="gas"]{grid-area:1/2;background:#176454;border-color:#518e82}
+#drive-pad[data-walk="true"] [data-key="right"]{grid-area:1/3}
+#drive-pad[data-walk="true"] #sl{grid-area:1/4;background:#226556;border-color:#518e82;color:#fff}
+#drive-pad[data-walk="true"] #handbrake{grid-area:2/1;background:#233d50;border-color:#4e6b7d}
+#drive-pad[data-walk="true"] [data-key="reverse"]{grid-area:2/2}
+#drive-pad[data-walk="true"] :is(#sr,.brake){display:none}
+#drive-pad #seat-tools:not([hidden]){display:contents}
+#drive-pad #world-actions{grid-area:2/3}
+#drive-pad #seat-toggle{grid-area:2/4}
+#drive-pad[data-walk="true"] button.pressed{background:#397e91!important;box-shadow:inset 0 0 0 2px #9ddee2}
+#drive-pad[data-walk="true"] .turn-symbol{font-size:24px;line-height:1}
+#drive-pad[data-walk="true"] #handbrake.pressed{box-shadow:inset 0 0 0 2px #9ddee2}
+@media(max-width:460px){.bar #practical-exam-toggle{font-size:9px;padding-inline:3px}}
 </style></head><body><div id="game">
 <div class="bar"><button id="zoom" aria-label="Zmień przybliżenie jazdy, poziom 2 z 5" title="Zoom jazdy: rozsuń lub zsuń dwa palce na drodze" data-level="2/5">Zoom 2/5</button><button id="drive-zoom-minus" type="button" aria-label="Oddal widok jazdy" title="Oddal (−)">−</button><button id="drive-zoom-plus" type="button" aria-label="Przybliż widok jazdy" title="Przybliż (+)">+</button><button id="missions-toggle" aria-label="Misje szkoleniowe">MISJE</button><button id="practical-exam-toggle" aria-label="Wirtualne prawo jazdy i egzamin gry">PRAWO JAZDY</button><button id="map-toggle" aria-pressed="false" aria-label="Otwórz mapę świata" title="Mapa (M)">MAPA</button><button id="repair" hidden>Serwis kół</button><button id="tank" disabled title="CPN: tankuj za 10 pkt lub bezpłatnie po 3 poprawnych odpowiedziach">⛽ Tankuj</button><select id="category" aria-label="Kategoria prawa jazdy" title="Zmień kategorię prawa jazdy"></select><button id="garage-toggle" title="Otwórz swój garaż">Garaż</button><button id="settings-toggle" aria-label="Opcje gry" title="Opcje gry">⋯</button></div>
 <div class="stage"><div id="seat-tools" hidden><button id="seat-toggle" aria-keyshortcuts="E" title="Wysiądź lub wsiądź (E)">WYSIĄDŹ</button><button id="world-actions">PRACA</button></div>
@@ -456,14 +485,18 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  <details id="mission-log" hidden><summary id="mission-log-label">Ukończone misje</summary><ol id="mission-receipts"></ol></details>
 </section><section id="theory-panel" hidden aria-label="Teoria prawa jazdy"><div class="mission-header"><strong>Teoria prawa jazdy</strong><button id="theory-close" aria-label="Zamknij teorię">Wróć do jazdy ×</button></div><iframe id="theory-frame" title="Program teorii prawa jazdy"></iframe></section><div id="end" class="tow" hidden><div><div id="endart"></div><h2 id="endtitle"></h2><p id="endtext"></p><button id="endnew" class="start">Rozpocznij od nowa</button></div></div>
 </div>
-<div class="controls"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny"><span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span></button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
+<div class="controls" id="drive-pad" role="group" aria-label="Sterowanie pojazdem"><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny">RĘCZNY</button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
+<div id="key-guide" aria-label="Sterowanie klawiaturą">
+<span class="car-keys"><kbd>WASD / ↑↓←→</kbd> jazda</span><span class="car-keys"><kbd>B</kbd> hamulec</span><span class="car-keys"><kbd>Spacja</kbd> ręczny</span><span class="car-keys optional"><kbd>Z / X</kbd> kierunki</span><span class="car-keys medium"><kbd>E</kbd> wysiądź</span>
+<span class="walk-keys"><kbd>WASD / ↑↓←→</kbd> ruch</span><span class="walk-keys"><kbd>Shift</kbd> bieg</span><span class="walk-keys medium"><kbd>Spacja</kbd> zwrot do auta</span><span class="walk-keys"><kbd>E</kbd> wsiądź</span>
+<span class="optional"><kbd>M</kbd> mapa</span></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
-<div class="toast" id="hint" hidden>PC: strzałki lub WASD, B – hamulec, spacja – mocny hamulec, M – mapa, Z/X – kierunki. Telefon: HAMUJ MOCNO pod gazem. Tankowanie w górnym menu.</div></div>
+<div class="toast" id="hint" hidden>WASD lub strzałki sterują pojazdem. B hamuje. W zakręcie krótko przytrzymaj spację lub RĘCZNY i puść, żeby odzyskać przyczepność.</div></div>
 <section id="garage-panel" role="dialog" aria-modal="true" aria-labelledby="garage-title" hidden><div class="garage-sheet">
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261207-closed-cabins-v5"></script><script src="./driving-authored-renderer.js?v=20261213-traffic3"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261213-simulation2"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js"></script><script src="./driving-careers.js"></script><script src="./driving-residents.js"></script><script src="./driving-life-ui.js"></script>
+<script src="./driving-authored-mesh.js?v=20261207-closed-cabins-v5"></script><script src="./driving-authored-renderer.js?v=20261213-traffic3"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261213-simulation2"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js"></script><script src="./driving-careers.js"></script><script src="./driving-residents.js"></script><script src="./driving-life-ui.js"></script><script src="./driving-audio.js"></script>
 <script src="./driving-practical-exam.js?v=20261214"></script><script src="./driving-practical-routes.js?v=20261214"></script><script src="./driving-practical-visuals.js?v=20261214"></script>
 <script>
 (function browser(){
@@ -545,6 +578,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   return life?.residents?.(people)??people;
  }
  let sunlight=E.daylight(),weather=E.weatherAt(),lightAt=0,oblique=true,cameraState=null,passedUntil=0,lastSignLoc=null,signAt=-Infinity,signAhead=[];
+ let vehicleAudio=null;
  let soundOn=preference("driving-sound",true),voiceOn=preference("driving-voice",true),speedTone=null,nextSpeedTone=-Infinity,audio=null,siren=null,sirenGain=null,renderFailed=false,cameraRetryAt=0;
  g.weather=weather;
  const terrainCache=new Map(),shadeCache=new Map();
@@ -1297,9 +1331,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   $("history-empty").hidden=!!last.length;
   for(const e of last){const item=document.createElement("li");item.textContent=faultTitle(e)+" · −"+e.roadPenalty+" pkt gry"+(e.hint?"\n"+e.hint:"");list.append(item);}
  }
- function initSiren(){if(audio||!soundOn)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;try{audio=new AC();siren=audio.createOscillator();sirenGain=audio.createGain();siren.type="sine";sirenGain.gain.value=0;siren.connect(sirenGain);sirenGain.connect(audio.destination);siren.start();void audio.resume().catch(()=>{});}catch{audio=null;siren=null;sirenGain=null;}}
+ function initSiren(){if(!soundOn)return;
+  if(audio){if(audio.state==="suspended"||audio.state==="interrupted")void audio.resume().catch(()=>{});return;}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;try{audio=new AC();siren=audio.createOscillator();sirenGain=audio.createGain();siren.type="sine";sirenGain.gain.value=0;siren.connect(sirenGain);sirenGain.connect(audio.destination);siren.start();void audio.resume().catch(()=>{});
+   try{vehicleAudio=globalThis.TrenerkiDrivingAudio?.create(E,audio);}catch(err){console.warn("Dźwięk pojazdu niedostępny",err);}}catch{audio=null;siren=null;sirenGain=null;}}
  function soundRescue(active){if(!audio||!siren||!sirenGain)return;const on=active&&soundOn&&!document.hidden&&audio.state==="running";siren.frequency.setTargetAtTime(Math.floor(audio.currentTime*2)%2?870:630,audio.currentTime,.045);sirenGain.gain.setTargetAtTime(on?.065:0,audio.currentTime,.05);}
- function silence(){soundRescue(false);stopSpeedTone();nextSpeedTone=-Infinity;window.speechSynthesis?.cancel();}
+ function silence(){vehicleAudio?.silence();soundRescue(false);stopSpeedTone();nextSpeedTone=-Infinity;window.speechSynthesis?.cancel();}
 
  let garageMode=null,lastDealer=null;
  g.worldT=Date.now()/1000;
@@ -1508,7 +1544,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  $("mission-start").onclick=()=>{if(!g.pursuit&&E.startMission(g,Number($("mission-select").value))){$("mission-panel").hidden=true;missionNavRetry=-Infinity;gpsClear();missionNavigate();missionHud();save();}};
  for(const [i,id] of ["mission-a","mission-b","mission-c"].entries())$(id).onclick=()=>{if(!E.missionQuestion(g))return;E.answerMission(g,i);gpsClear();missionMenu();hud();save();};
  function save(){if(!ready||practicalExamSession)return;globalThis.drivingCareers?.captureVehicle(E,g);const {traffic,trafficRadius,event,weather:ignoredWeather,turnAssist,turnHeld,turnHeldNode,turnManualNode,bendAssist,learners,farmActive,terrainMarks,terrainAnchors,terrainWear,raceMotion,raceSlip,...state}=g;const recent=g.events.slice(-50),past=g.events.slice(0,Math.max(0,g.events.length-50)).reduce((a,e)=>a+(e.roadPenalty||0),0);
- const data={...state,pendingWrecks:E.pendingWrecks(g),nearTraffic:E.nearbyTrafficSave(g),schoolState:E.worldPopulationSave(g),farmState:E.farmSave(g),v:0,handbrake:false,braking:false,events:recent,gameLost:g.gameLost+past,traffic:[],event:null};
+ const data={...state,pendingWrecks:E.pendingWrecks(g),nearTraffic:E.nearbyTrafficSave(g),schoolState:E.worldPopulationSave(g),farmState:E.farmSave(g),v:0,driftSlip:0,driftYaw:0,handbrake:false,braking:false,events:recent,gameLost:g.gameLost+past,traffic:[],event:null};
  const checkpoint={version:1,world:E.WORLD_VERSION,geometryRevision:E.ROAD_GEOMETRY_REVISION,bank:g.bank,roundPoints:g.gameWon?0:F.points(g),vehicle:g.index,shared,zoom,game:data};
  // The account host accepts 60,000 characters. Rebuild derived geometry
  // on restore and drop distant, transient traffic first if space gets tight.
@@ -1549,22 +1585,50 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  function reset(ask=false){if(!g.done||fuelOpen||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}const previousRun=g,previousCareer=g.career,previousAid=g.aidPrevious,legal={outfit:validLook(g.outfit),licences:g.licences||{},ownedModels:g.ownedModels||[],yardStock:g.yardStock||[],yardSales:g.yardSales||0,npcRecovery:g.npcRecovery||[],turnHelp:g.turnHelp!==false,practiceExamSeen:g.practiceExamSeen||[],roadQuizSeen:g.roadQuizSeen||[],fuelQuizSeen:g.fuelQuizSeen||[],missionCompleted:g.missionCompleted||{},legalPoints:g.legalPoints||0,finesPLN:g.finesPLN||0,tickets:g.tickets||[]};gpsClear();clearInterpolation();setOverview(false);cameraState=null;furnitureCache.clear();running=false;clearHeld();const selected=Number($("vehicle").value),index=Number.isInteger(selected)&&E.ownsVehicle(g,selected)?selected:E.defaultVehicle;g=E.fresh(index,false,"city",g.bank+(g.gameWon?0:F.points(g)));resetFeedback();silence();g.aidPrevious=previousAid;Object.assign(g,legal);E.carryMissions?.(g,previousRun);syncCategory(index);globalThis.drivingCareers?.restore(E,g,previousCareer);g.weather=weather;g.worldT=Date.now()/1000;g.mode=mode;hidePassedSign();signAhead=[];signAt=-Infinity;lastSignLoc=E.locate(g.x,g.y,g.a);$("end").hidden=true;roadQuizResult=null;if(ask)startQuizDue=true;status("Naciśnij gaz, aby ruszyć.");hud();save();}
   // +X is forward and +Z up; a forward wheel/crank turns clockwise in X/Z.
-  function bicycleMotion(actor,t){
+  function bicycleMotion(actor,t,x,y){
    const tau=Math.PI*2,r=.34,gear=2.5,speed=Math.max(0,Number.isFinite(actor?.v)?actor.v:0);
-   const travel=Number.isFinite(actor?.progress)?actor.progress:Number.isFinite(actor?.d)?actor.d*(actor.dir===-1?-1:1):Number.isFinite(t)&&speed>0?(t%(tau*r*gear*2/speed))*speed:0;
+   // The lane solver's d is measured from the entry of the directed lane.
+   // It increases even when travelling opposite the road's digitised axis.
+   let travel=Number.isFinite(actor?.progress)?actor.progress:Number.isFinite(actor?.d)?Math.abs(actor.d):Number.isFinite(t)&&speed>0?(t%(tau*r*gear*2/speed))*speed:0;
+   if(actor?.road!=null&&actor?.id!=null&&!Number.isFinite(actor.progress)&&Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(t)){
+    // Across junctions d resets. Integrate actual motion once per time step,
+    // sharing the phase between both mirrors and the main camera.
+    const key=actor.id,prev=cycleOdometers.get(key);
+    if(prev&&t===prev.t)travel=prev.travel;
+    else{
+     const step=prev?Math.hypot(x-prev.x,y-prev.y):0;
+     if(prev&&t>prev.t&&t-prev.t<.8&&step<8)travel=prev.travel+step;
+     if(!prev&&cycleOdometers.size>=256)cycleOdometers.delete(cycleOdometers.keys().next().value);
+     cycleOdometers.set(key,{x,y,t,travel});
+    }
+   }
    const seed=(citizenHash(actor?.id)%628)/100;
-   return {wheel:(seed-travel/r)%tau,crank:(seed-travel/(r*gear))%tau};
+   return {wheel:(seed-travel/r)%tau,crank:(seed-travel/(r*gear))%tau,travel};
   }
+  const cycleOdometers=new Map();
   function bicyclePedal(phase,side){
    const theta=(Number.isFinite(phase)?phase:0)+(side>0?Math.PI:0);
    return [-.04+.16*Math.cos(theta),side*.13,.39+.16*Math.sin(theta)];
   }
   function bicycleLeg(hip,phase,side){
    const pedal=bicyclePedal(phase,side),foot=[pedal[0]-.035,pedal[1],pedal[2]+.060];
-   const dx=foot[0]-hip[0],dz=foot[2]-hip[2],d=Math.hypot(dx,dz)||.001;
+   const root=[hip[0],side*.087,hip[2]],dx=foot[0]-root[0],dy=foot[1]-root[1],dz=foot[2]-root[2];
+   const d=Math.hypot(dx,dy,dz)||1,flat=Math.hypot(dx,dz)||1;
    const bend=Math.sqrt(Math.max(0,.375**2-d*d/4));
-   const knee=[(hip[0]+foot[0])/2-dz/d*bend,side*.145,(hip[2]+foot[2])/2+dx/d*bend];
-   return {foot,knee,pedal};
+   const knee=[(root[0]+foot[0])/2-dz/flat*bend,(root[1]+foot[1])/2,(root[2]+foot[2])/2+dx/flat*bend];
+   return {root,foot,knee,pedal};
+  }
+  // A light fork can buckle without crushing the wheel into a square.
+  // Keep the axle, tyre, spokes, forks and brake disc on the same axis.
+  function singleTrackAxle(u,r,actor,steer,damage){
+   const front=u>0,side=Math.sign(actor?.side||damage?.side||1);
+   const fall=Math.min(1,Math.abs(actor?.fallRoll||0)/1.43);
+   const load=Math.max(0,Math.min(1,Math.max(damage?.severity||0,((actor?.impactSpeed||0)-1.5)/14*fall)));
+   const heading=Math.cos(damage?.angle||0),hit=load*(front?.55+.45*heading:.32-.30*heading);
+   const yaw=(front?steer:0)+side*(hit*.48+fall*(front?.27:.027));
+   const x=u-Math.sign(u)*r*.52*hit,y=side*r*.31*hit;
+   const c=Math.cos(yaw),s=Math.sin(yaw);
+   return {x,y,r,yaw,hit,point:(dx,across,dz)=>[x+c*dx-s*across,y+s*dx+c*across,r+dz]};
   }
   // Every renderer uses the same left/right state, including the player's trailer
   // and reflected bodywork. A single phase keeps the two lamps in sync.
@@ -1704,12 +1768,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     band(waist,seam,profile.cloth);band(seam,trim,"#c6be9b");band(trim,chest,profile.cloth);
    }else band(waist,chest,profile.cloth);
    band(chest,collar,shade(profile.cloth,.78));
-   limb(shoulder,head,.085,.068,leather);
+   limb(shoulder,head,p.cycle?.059:.085,p.cycle?.047:.068,p.cycle?"#846e5a":leather);
    for(const {hand,sh,root,foot,elbow,knee} of limbs){
     limb(root,knee,.094,.072,profile.pants);limb(knee,foot,.071,.049,profile.pants);
     limb(sh,elbow,.079,.058,profile.cloth);limb(elbow,hand,.058,.041,profile.cloth);
     limb(along(elbow,hand,.82),along(elbow,hand,1.11),.049,.047,leather);
-    const sole=ring([foot[0]+.049,foot[1],foot[2]-.075],.145,.062),top=ring([foot[0]+.027,foot[1],foot[2]+.021],.105,.059);
+    const sole=ring([foot[0]+.049,foot[1],foot[2]-.075],p.cycle?.123:.145,p.cycle?.047:.062),top=ring([foot[0]+.027,foot[1],foot[2]+.021],.105,.055);
     band(sole,top,leather);face(top,shade("#414045",ambient));
    }
    const ca=Math.cos(look),sa=Math.sin(look),cr=Math.cos(level),sr=Math.sin(level),cp=Math.cos(nod),sp=Math.sin(nod);
@@ -1717,6 +1781,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const forward=cp*u+sp*h,height=cp*h-sp*u,side=sa*forward+ca*v;
     return [head[0]+ca*forward-sa*v,head[1]+cr*side-sr*height,head[2]+sr*side+cr*height];
    });
+   if(p.cycle){
+    const strap=helmet(-.095,.087,.081),visor=helmet(.014,.105,.085),bandEdge=helmet(.042,.128,.107),cap=helmet(.118,.071,.069);
+    band(strap,visor,i=>Math.cos((i+.5)*2*Math.PI/N)>.22?"#5e6665":"#745a45");
+    band(visor,bandEdge,"#34454c");band(bandEdge,cap,"#e3b44d");face(cap,"#ebd099");
+    return;
+   }
    const chin=helmet(-.11,.122,.106),low=helmet(-.038,.15,.128),high=helmet(.055,.146,.126),crown=helmet(.132,.079,.074);
    band(chin,low,leather);band(low,high,i=>Math.cos((i+.5)*2*Math.PI/N)>.20?"#243d51":"#d4d5cb");
    band(high,crown,"#e7e5d8");face(crown,shade("#fcf6e4",ambient));
@@ -1749,7 +1819,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const banking=player&&poweredBike&&!env.preview&&oblique&&!Number.isFinite(actor?.fallRoll);
    const roll=banking?-(g.bikeBank||0)*Math.min(1,Math.abs(g.v)/1.2):Number.isFinite(actor?.fallRoll)?actor.fallRoll:0,cr=Math.cos(roll),sr=Math.sin(roll);
    const tipped=(v,z)=>roll?[v*cr-z*sr,Math.max(.018,v*sr+z*cr+Math.abs(sr)*(banking?.045:Math.min(.25,W*.32)))]:[v,z];
-   const world=(u,v,z=0)=>{if(damage&&globalThis.DrivingAuthoredMesh?.deformBody)[u,v,z]=globalThis.DrivingAuthoredMesh.deformBody([u,v,z],L,W,H,damage);const q=tipped(v,z),pitch=actor?.towPitch||0,X=u*Math.cos(pitch)-q[1]*Math.sin(pitch),Z=u*Math.sin(pitch)+q[1]*Math.cos(pitch);return [x+c*X-s*q[0],y+s*X+c*q[0],oblique?Z+(actor?.towZ||0):0];};
+   const world=(u,v,z=0)=>{if(damage&&!poweredBike&&actor?.kind!=="cycle"&&globalThis.DrivingAuthoredMesh?.deformBody)[u,v,z]=globalThis.DrivingAuthoredMesh.deformBody([u,v,z],L,W,H,damage);const q=tipped(v,z),pitch=actor?.towPitch||0,X=u*Math.cos(pitch)-q[1]*Math.sin(pitch),Z=u*Math.sin(pitch)+q[1]*Math.cos(pitch);return [x+c*X-s*q[0],y+s*X+c*q[0],oblique?Z+(actor?.towZ||0):0];};
    const at=(...p)=>P(...world(...p));
    const mesh=[],details=sc>(env.mirror?18:quality>0?3.5:env.pressure?12:5),lightState=E.vehicleLighting({model:m.id,type:["bike","heavybike","moped","scooter"].includes(m.style)?"motorcycle":m.style==="tractor"?"agricultural":"motorcar"},{...weather,level:sunlight.level},actor?.site!==undefined);
    const depth=points=>points.reduce((sum,[u,v,z=0])=>{const q=tipped(v,z);return sum+((c*u-s*q[0])*Math.cos(yaw)+(s*u+c*q[0])*Math.sin(yaw))*(camera.depthCos??.82)-q[1]*(camera.depthSin??camera.tilt);},0)/points.length;
@@ -1889,7 +1959,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const id=String(actor?.id??(player?"player":"traffic")),n=citizenHash(id),driver=citizenProfile({id,role:"adult"}),passenger=citizenProfile({id:id+"-passenger",role:"adult"}),span=hi-lo;
     const fit=(u,v)=>pt(lo+span*u,v),tint=(col,k)=>shade(col,ambient*k);
     function silhouette(u,m,driving){
-     const turn=driving?Math.max(-1,Math.min(1,(player?g.steering:actor?.steering)||0))*.018:0;
+     const turn=driving?Math.max(-1,Math.min(1,(player?(g.visualSteering??g.steering):actor?.steering)||0))*.018:0;
      const headX=u+turn,headY=.62+(m.n%5)*.012,rx=.095+(m.n%3)*.005,ry=.185;
      const oval=(cx,cy,rx,ry,col,k,b)=>{const steps=sc>14?16:10;face(Array.from({length:steps},(_,i)=>fit(cx+rx*Math.cos(i*2*Math.PI/steps),cy+ry*Math.sin(i*2*Math.PI/steps))),tint(col,k),b);};
      face([[u-.15,.14],[u+.15,.14],[u+.115,.39],[u+.06,.46],[u-.06,.46],[u-.12,.39]].map(q=>fit(...q)),tint(m.cloth,.64),bias);
@@ -1924,6 +1994,22 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    function addRider(cycle,seat,bar,pedal){
     if(!occupied||!oblique)return;
+    if(cycle){
+     // Share the small articulated rig and depth order with the bicycle.
+     // No per-vertex round trip through world space on narrow cycle paths.
+     const hip=[seat[0]+.035,0,seat[2]+.07],lean=.012*Math.cos(pedal);
+     const shoulder=[hip[0]+.246,lean,hip[2]+.466],head=[shoulder[0]+.061,lean*.7,shoulder[2]+.205];
+     const limbs=[-1,1].map(side=>{
+      const leg=bicycleLeg(hip,pedal,side),sh=[shoulder[0],side*.172+lean,shoulder[2]],hand=[bar[0],side*.23,bar[2]];
+      const dx=hand[0]-sh[0],dy=hand[1]-sh[1],dz=hand[2]-sh[2],flat=Math.hypot(dx,dz)||1;
+      const bend=Math.sqrt(Math.max(0,.306**2-(dx*dx+dy*dy+dz*dz)*.25));
+      const elbow=[sh[0]+.5*dx+dz*bend/flat,sh[1]+.5*dy,sh[2]+.5*dz-dx*bend/flat];
+      return {...leg,foot:[leg.foot[0],leg.foot[1],leg.foot[2]+.025],sh,hand,elbow};
+     });
+     const profile=citizenProfile({id:actor?.id??"rider",role:"adult",riding:"cycle"},col);
+     drawMotorRider({hip,shoulder,head,limbs,look:0,level:-lean,nod:.03,cycle:true},profile,face,shade,ambient,!env.mirror&&sc>38);
+     return;
+    }
     const rider={id:actor?.id??(player?"player-rider":"rider"),outfit:player?g.outfit:0,x,y,a,role:"adult",riding:cycle?"cycle":"motor",seat,bar,pedal,v:player?Math.abs(g.v):actor?.v??0,column:actor?.column};
     citizenMesh(rider,visualT,sc,()=>0,(points,colour)=>{const local=points.map(([px,py,z])=>[(px-x)*c+(py-y)*s,-(px-x)*s+(py-y)*c,z]);face(local,colour);},shade,ambient,col);
    }
@@ -1979,29 +2065,61 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     face(roof.map(q=>[...q,tz]),lightPaint);
     if(details)face(roof.map(([u,v])=>[u*.92,v*.88,tz+.008]),shade(col||m.color,ambient*1.04));
    };
+   // Tyres have an annular side wall and a separate tread with non-zero
+   // thickness even directly behind the bicycle. Use a single outline when
+   // those surfaces would occupy less than one pixel.
+   function spokeWheel(axle,spin,bicycle){
+    const {point,r}=axle,tyre=bicycle?.032:r*.286,half=bicycle?.016:r*.16;
+    const rim=r-tyre,large=sc*r>12&&!env.mirror,near=large&&sc*r>24;
+    const N=near?32:large?20:12,arc=Array.from({length:N+1},(_,i)=>[Math.cos(i*2*Math.PI/N),Math.sin(i*2*Math.PI/N)]);
+    const hoop=(rad,w=0)=>arc.map(([dx,dz])=>point(dx*rad,w,dz*rad));
+    const rubber=shade("#1e2529",ambient),wire=shade("#8d999d",ambient),rimPaint=shade("#c4ccc9",ambient);
+    if(large){
+     const view=Math.sin(yaw-a-axle.yaw),side=view<0?1:-1;
+     const nearEdge=hoop(r,side*half*.7),farEdge=hoop(r,-side*half*.7),inner=hoop(rim,side*half);
+     const tread=shade("#343b3d",ambient),edge=shade("#171e22",ambient);
+     for(let i=0;i<N;i++){
+      face([farEdge[i],nearEdge[i],nearEdge[i+1],farEdge[i+1]],arc[i][1]>.35?tread:rubber);
+      face([nearEdge[i],inner[i],inner[i+1],nearEdge[i+1]],edge);
+     }
+     stroke(inner,rimPaint,bicycle?.012:.022);
+     if(near&&!bicycle)stroke(hoop(r-.011,side*half*.87),shade("#41494b",ambient),.005);
+    }else{
+     stroke(hoop(r-tyre*.5),rubber,Math.max(tyre,1.05/Math.max(sc,1)));
+     if(sc*r>5)stroke(hoop(rim),rimPaint,bicycle?.012:.022);
+    }
+    const count=near?12:large?8:sc*r>6?4:0;
+    const hub=bicycle?.038:.08,alloy=!bicycle&&!!m.price;
+    for(let k=0;k<count;k++){
+     const angle=spin+k*Math.PI/count,dx=rim*Math.cos(angle),dz=rim*Math.sin(angle);
+     stroke([point(-dx,0,-dz),point(0,k%2?hub:-hub,0),point(dx,0,dz)],wire,alloy?.019:bicycle?.0021:.005);
+    }
+    if(count){
+     stroke([point(0,-hub,0),point(0,hub,0)],rimPaint,bicycle?.029:.081);
+     if(!bicycle&&large)for(const sign of [-1,1]){
+      face(hoop(r*.31,sign*.048),wire);face(hoop(r*.23,sign*.052),shade("#586368",ambient));
+     }
+     if(bicycle&&large){
+      const dx=Math.cos(spin),dz=Math.sin(spin);
+      stroke([point(dx*.224,.003,dz*.224),point(dx*.28,.003,dz*.28)],"#f0ae3e",.019);
+     }
+    }
+   }
    // One physical bicycle and articulated cyclist, including the mirror camera.
    if(actor?.kind==="cycle"){
-    const motion=bicycleMotion(actor,visualT);
-    // A bicycle has an open rim. Preserve the 680 mm rolling diameter used
-    // by bicycleMotion, including half the 32 mm tyre at ground contact.
-    const frame=shade(col||"#879b9a",ambient),wheelR=.34,tyre=.032;
-    const steps=sc>=70?40:sc>=20?24:12,rimR=wheelR-tyre-.006;
-    const diameters=sc>=115?16:sc>=50?10:sc>=22?6:sc>=13?3:0;
-    const rubber=shade("#20272a",ambient),alloy=shade("#b8c3c5",ambient),wire=shade("#909fa4",ambient);
-    const arc=Array.from({length:steps+1},(_,i)=>[Math.cos(i*2*Math.PI/steps),Math.sin(i*2*Math.PI/steps)]);
-    for(const u of [-.57,.57]){
-     const ring=r=>arc.map(([dx,dz])=>[u+r*dx,0,wheelR+r*dz]);
-     stroke(ring(wheelR-tyre/2),rubber,tyre);
-     if(sc>=16)stroke(ring(rimR),alloy,.012);
-     for(let i=0;i<diameters;i++){
-      const angle=motion.wheel+i*Math.PI/diameters,dx=rimR*Math.cos(angle),dz=rimR*Math.sin(angle);
-      stroke([[u-dx,0,wheelR-dz],[u,(i%2?1:-1)*.025,wheelR],[u+dx,0,wheelR+dz]],wire,.0022);
-     }
-     if(sc>=12)stroke([[u,-.046,wheelR],[u,.046,wheelR]],alloy,.034);
-    }
-    const rear=[-.57,0,wheelR],front=[.57,0,wheelR],crank=[-.04,0,.39],seat=[-.25,0,.86],bar=[.47,0,1.05],head=[.39,0,.84];
+    const motion=bicycleMotion(actor,visualT,x,y),frame=shade(col||"#879b9a",ambient),wheelR=.34;
+    const rearAxle=singleTrackAxle(-.57,wheelR,actor,0,damage);
+    const frontAxle=singleTrackAxle(.57,wheelR,actor,(actor.steering||0)*.35,damage);
+    spokeWheel(rearAxle,motion.wheel,true);spokeWheel(frontAxle,motion.wheel,true);
+    const rear=rearAxle.point(0,0,0),crank=[-.04,0,.39],seat=[-.25,0,.86],bar=[.47,0,1.05],head=[.39,0,.84];
     stroke([rear,seat,crank,rear],frame,.031);stroke([seat,head,crank],frame,.033);
-    stroke([front,head,[.35,0,1.01],bar],frame,.029);
+    for(const side of [-1,1])stroke([frontAxle.point(0,side*.044,0),[.42,side*.043,.69],head],frame,.019);
+    stroke([head,[.35,0,1.01],bar],frame,.029);
+    if(sc>18){
+     // Chain returns below the bottom bracket and sits outside the tyre.
+     stroke([[-.57,.056,.377],[-.04,.056,.473],[-.04,.056,.307],[-.57,.056,.303],[-.57,.056,.377]],"#485155",.009);
+     stroke(Array.from({length:17},(_,i)=>[-.04+.083*Math.cos(i*Math.PI/8),.056,.39+.083*Math.sin(i*Math.PI/8)]),"#646e70",.015);
+    }
     stroke([[.47,-.26,1.05],[.47,.26,1.05]],"#343b3d",.033);
     slab([[-.36,-.07],[-.13,-.07],[-.13,.07],[-.36,.07]],.84,.88,"#323634","#292c2b");
     for(const side of [-1,1]){
@@ -2017,13 +2135,22 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(bike){
     const vintage=!!m.id&&!m.price,variant=({"wsk":[.32,.72,.67,.27],"junak":[.34,.73,.72,.34],"komar":[.28,.76,.59,.20],"ogar":[.29,.75,.67,.23],"osa":[.23,.69,.70,.26],"shl":[.32,.71,.69,.29],"komis-a1":[.35,.73,.78,.28],"komis-a2":[.34,.74,.76,.30],"komis-a3":[.33,.73,.72,.36],"komis-a4":[.33,.72,.73,.38],"komis-a5":[.32,.73,.75,.40]})[m.id]||[m.style==="scooter"?.23:m.style==="moped"?.28:.33,.72,.72,.29];
     const [wheelR,wheelbase,tankHeight,tankLength]=variant,axle=l*wheelbase;
-    for(const u of [-axle,axle])wheelMesh(u,0,wheelR,.055);
-    stroke([[-axle,0,wheelR],[-l*.25,0,.63],[l*.25,0,.46],[axle,0,wheelR]],dark,.10);
+    const travelled=player?(g.dist||0):bicycleMotion(actor,visualT,x,y).travel;
+    const spin=(-travelled/wheelR)%(Math.PI*2),turn=(player?(g.visualSteering??g.steering??0):actor?.steering||0)*.33;
+    const back=singleTrackAxle(-axle,wheelR,actor,0,damage),fork=singleTrackAxle(axle,wheelR,actor,turn,damage);
+    spokeWheel(back,spin,false);spokeWheel(fork,spin,false);
+    stroke([back.point(0,0,0),[-l*.25,0,.63],[l*.25,0,.46],[l*.48,0,.83]],dark,.093);
+    for(const dir of [-1,1])stroke([back.point(0,dir*.082,0),[-l*.13,dir*.088,.36]],"#454e53",.052);
     const seat=[-l*.31,0,m.style==="scooter"?.73:tankHeight+.025],bar=[Math.min(l*.48,seat[0]+.675),w*.82,.99];
-    const rider=occupied&&oblique?motorRiderPose(seat,bar,Math.abs((player?g.v:actor?.v)||0),banking?-roll:0,banking?g.steering||0:0,banking?riderLoad(g):0,visualT||0,m.style==="scooter"):null;
+    const rider=occupied&&oblique?motorRiderPose(seat,bar,Math.abs((player?g.v:actor?.v)||0),banking?-roll:0,banking?(g.visualSteering??g.steering??0):0,banking?riderLoad(g):0,visualT||0,m.style==="scooter"):null;
     const grips=rider?rider.limbs.map(part=>part.hand):[-1,1].map(side=>[bar[0],side*bar[1],bar[2]]);
-    stroke([[axle,0,wheelR],[l*.48,0,.93],grips[0]],"#bbc5c7",.055);
-    stroke([[l*.48,0,.93],grips[1]],"#bbc5c7",.055);
+    for(const dir of [-1,1]){
+     const base=fork.point(0,dir*.077,0),mid=[l*.61-fork.hit*.12,dir*.077+fork.y,.61],upper=[l*.48,dir*.079,.91];
+     stroke([base,mid],"#6a777e",.058);stroke([mid,upper],"#c0cacc",.038);
+     const grip=grips[dir>0?1:0].slice();
+     if(actor?.riderDetached){grip[0]-=.105*fork.hit*dir;grip[2]-=.11*fork.hit;}
+     stroke([upper,grip],"#bbc5c7",.034);
+    }
     if(m.style==="scooter"){
      const round=(u0,u1,wide,z0,z1)=>{const outline=[[u0,0],[u0+.08,-wide*.78],[u0+.20,-wide],[u1-.08,-wide],[u1,0],[u1-.08,wide],[u0+.20,wide],[u0+.08,wide*.78]];slab(outline,z0,z1,lightPaint,dark);};
      round(-l*.72,-l*.08,w*.80,.26,.64);round(l*.06,l*.49,w*.68,.26,.88);slab(rectangle(-l*.55,-l*.10,w*.41),.63,.73,"#2e373a","#192327");stroke([[-l*.18,-w*.65,.35],[l*.18,-w*.65,.35]],"#222e35",.08);
@@ -2036,20 +2163,42 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      if(details)for(let q=0;q<5;q++)stroke([[-l*.17,-w*.38,.30+q*.045],[l*.17,-w*.38,.30+q*.045]],"#aebabb",.021);
      if(m.style==="moped")stroke([[0,-w*.78,.34],[.13,w*.78,.34]],"#252d31",.055);
      else for(const side of [-1,1])stroke([[-l*.66,side*w*.56,.37],[l*.06,side*w*.47,.37],[l*.20,side*w*.34,.49]],"#a7b4b8",.065);
-     for(const u of [-axle,axle]){const arc=Array.from({length:9},(_,q)=>{const a=Math.PI*q/8;return [u+(wheelR+.028)*Math.cos(a),0,wheelR+(wheelR+.045)*Math.sin(a)];});stroke(arc,shade(vintage?"#aeb6b7":col||m.color,ambient),.070);}
+     for(const hub of [back,fork]){
+      const arc=Array.from({length:9},(_,q)=>{const a=Math.PI*q/8;return hub.point((wheelR+.028)*Math.cos(a),0,(wheelR+.045-.031*hub.hit)*Math.sin(a));});
+      stroke(arc,shade(vintage?"#aeb6b7":col||m.color,ambient),.070);
+     }
+     if(actor?.riderDetached&&fork.hit>.18){
+      for(const dir of [-1,1])for(let j=0;j<3;j++){
+       const z=.34+.037*j;
+       stroke([[-.095,w*.345*dir,z],[.11,w*.345*dir,z+.047]],j===1?"#535e61":"#c1c5bc",.012);
+      }
+     }
     }
-    ellipse(l*.51,0,.87,.13,.12,"#f5e8bd");ellipse(-l*.78,0,.56,.09,.08,"#c24142");
+    const lampX=l*.51-.096*fork.hit,lampZ=.87-.087*fork.hit;
+    const rearX=back.x-.039,rearZ=wheelR*2+.03-.031*back.hit;
+    stroke([[-l*.48,0,seat[2]-.07],[rearX,0,rearZ-.02]],"#3c454a",.044);
+    // Headlight and rear reflector lie across the fork, not flat on the tank.
+    const lampFace=(x,y,z,radius,color)=>{
+     stroke([[x-.05,y,z],[x,y,z]],"#565e61",radius*2.08);
+     face(Array.from({length:12},(_,i)=>[x,y+radius*Math.cos(i*Math.PI/6),z+radius*Math.sin(i*Math.PI/6)]),color,.08);
+    };
+    lampFace(lampX+.075,fork.y,lampZ,.087,fork.hit>.42?"#50595e":"#f5e8bd");
+    lampFace(rearX-.07,0,rearZ,.054,back.hit>.42?"#482f33":"#c24142");
     if(m.price>=4000){
      for(const side of [-1,1])face([[l*.05,side*w*.55,.40],[l*.48,side*w*.76,.52],[l*.62,side*w*.43,.92],[l*.21,side*w*.54,.77]],paint);
      face([[l*.40,-w*.46,.89],[l*.40,w*.46,.89],[l*.50,w*.26,1.06],[l*.50,-w*.26,1.06]],"#536e79");
     }
-    for(const side of [-1,1])for(const end of [-1,1])indicatorLamp(end,end*l*.86,side*w*.77,end>0?.88:.59,.048,.033,side);
+    for(const side of [-1,1])for(const end of [-1,1]){
+     const u=end>0?lampX:rearX,v=(end>0?fork.y:0)+side*w*.51,z=end>0?lampZ:rearZ;
+     stroke([[u,end>0?fork.y:0,z],[u,v,z]],"#353b3e",.022);
+     indicatorLamp(end,u,v,z,.039,.026,side);
+    }
     if(rider){
      const profile=citizenProfile({id:actor?.id??(player?"player-rider":"rider"),outfit:player?g.outfit:0,role:"adult",riding:"motor"},col);
      drawMotorRider(rider,profile,face,shade,ambient,!env.mirror&&(player||sc>23));
     }
     flush();
-    if(player&&!env.mirror&&!env.g?.streetCar){const q=at(-l*.40,0,.78);if(q){ctx.fillStyle="#1d6dbc";ctx.fillRect(q[0]-3,q[1]-3,6,6);ctx.fillStyle="#fff";ctx.font="bold 7px system-ui";ctx.textAlign="center";ctx.fillText("L",q[0],q[1]+2);}}
+    if(player&&!actor?.riderDetached&&!env.mirror&&!env.g?.streetCar){const q=at(-l*.40,0,.78);if(q){ctx.fillStyle="#1d6dbc";ctx.fillRect(q[0]-3,q[1]-3,6,6);ctx.fillStyle="#fff";ctx.font="bold 7px system-ui";ctx.textAlign="center";ctx.fillText("L",q[0],q[1]+2);}}
     return;
    }
    // Continuous coachwork loft, not a rectangular chassis with a glass box.
@@ -2665,7 +2814,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  function coaching(l,lim,kmh,warning){if(!ready)return "Wczytuję zapis konta.";if(g.done)return "Przejazd zakończony.";if(warning)return "Dostosuj jazdę do ostrzeżenia powyżej.";
   if(g.playerAvatar?.outside)return "Pieszo · do pojazdu "+Math.round(Math.hypot(g.x-g.playerAvatar.x,g.y-g.playerAvatar.y))+" m";
   if(!running)return "Naciśnij gaz, aby ruszyć.";
-  if(g.handbrake)return "Hamulec ręczny aktywny — puść przycisk, aby ruszyć.";
+  if(g.handbrake)return Math.abs(g.driftSlip||0)>.06?"Poślizg · puść ręczny i wyprostuj koła.":"Hamulec ręczny aktywny — puść przycisk, aby ruszyć.";
   if(!l)return "Wróć bezpiecznie na jezdnię.";
   if(lim!==null&&kmh>lim)return "Zwolnij do "+lim+" km/h.";
   const s=signAhead.find(s=>s.ahead<=65&&["S-1","B-20","A-7","A-5","A-8","A-17","D-6","A-11","A-11a","A-14","A-21","A-18a","A-18b","B-33","A-1","A-2","A-3","A-4","A-16","A-29"].includes(s.code));
@@ -2766,23 +2915,40 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const onFoot=!!life?.foot();
   if(life)seatHud(onFoot);
   walkingMissionHud(onFoot);
-  if(canvas.dataset.walkControls!==String(onFoot)){
+  const pad=$("drive-pad"),touchPad=!matchMedia("(pointer:fine) and (hover:hover)").matches;
+  if(canvas.dataset.walkControls!==String(onFoot)||pad.dataset.touch!==String(touchPad)){
+   pad.dataset.touch=String(touchPad);pad.dataset.walk=String(onFoot);
+   pad.setAttribute("aria-label",onFoot?"Sterowanie postacią":"Sterowanie pojazdem");
+   // Keep the live seat and interaction nodes, including the theft safety check.
+   const tools=$("seat-tools"),host=onFoot&&touchPad?pad:canvas.closest?.(".stage");
+   if(life&&host&&tools.parentElement!==host)host.append(tools);
    canvas.dataset.walkControls=String(onFoot);
    for(const control of controlButtons){
-    if(control.dataset.key==="gas")writeLabel(control,onFoot?"▲ IDŹ":"▲ GAZ");
-    if(control.dataset.key==="reverse")writeLabel(control,onFoot?"↓ TYŁ":"↓ R");
+    if(control.dataset.key==="gas")writeLabel(control,onFoot?"↑ Idź":"▲ GAZ");
+    if(control.dataset.key==="reverse")writeLabel(control,onFoot?"↓ Cofnij":"↓ R");
+    if(["left","right"].includes(control.dataset.key)){
+     const left=control.dataset.key==="left",label=onFoot?(left?"Obrót w lewo":"Obrót w prawo"):(left?"← LEWO":"PRAWO →");
+     control.setAttribute("aria-label",label);
+     if(onFoot)control.innerHTML='<span class="turn-symbol">'+(left?"↶":"↷")+'</span>';
+     else writeLabel(control,label);
+    }
    }
-   writeLabel($("sl"),onFoot?"BIEG":"◀ Z");
+   writeLabel($("sl"),onFoot?"Biegnij":"◀ Z");
+   $("sl").setAttribute("aria-label",onFoot?"Biegnij":"Lewy kierunkowskaz");
+   $("sl").title=onFoot?"Przytrzymaj, aby biec":"Lewy kierunkowskaz";
    const hand=$("handbrake");
    if(life){
     hand.title=onFoot?"Obróć się w stronę pojazdu":"Przytrzymaj spację: hamulec ręczny";
     hand.setAttribute("aria-label",onFoot?hand.title:"Hamulec ręczny — przytrzymaj");
-    hand.innerHTML=onFoot?"DO AUTA":'<span class="brake-pc">Ⓟ<br>RĘCZNY</span><span class="brake-mobile">HAMUJ<br>MOCNO</span>';
+    hand.textContent=onFoot?"Do auta":"RĘCZNY";
    }
    if(!onFoot)writeLabel($("sr"),"X ▶");
   }
-  if(onFoot)writeLabel($("sr"),$("seat-toggle").dataset.theft==="true"?"UKRADNIJ":life.helpLabel()||"WSIĄDŹ");
-  for(const [id,d] of [["sl",-1],["sr",1]]){$(id).classList.toggle("flash",(g.signal===d||E.hazardLights(g))&&E.blink(g));$(id).setAttribute("aria-pressed",String(g.signal===d||E.hazardLights(g)));}
+
+  for(const [id,d] of [["sl",-1],["sr",1]]){
+   const active=!onFoot&&(g.signal===d||E.hazardLights(g));
+   $(id).classList.toggle("flash",active&&E.blink(g));$(id).setAttribute("aria-pressed",String(onFoot?id==="sl"&&!!g.playerAvatar?.walking:active));
+  }
   if(g.done){$("end").hidden=false;$("endtitle").textContent=g.tow?"Brak paliwa":g.gameWon?"Wygrana!":"Koniec jazdy";$("endtext").textContent=g.tow?"Laweta. Przejazd trzeba rozpocząć od nowa.":g.gameWon?"Zdobyte punkty treningowe zapisane na koncie.":(g.accident?.feedback||(ev?.roadPenalty?[ev.msg,ev.hint,"−"+ev.roadPenalty+" pkt gry."].filter(Boolean).join(" "):"Koniec przejazdu."))+" Spróbuj jeszcze raz.";if(g.tow&&!$("endart").innerHTML)$("endart").innerHTML='<svg viewBox="0 0 130 60"><rect x="5" y="15" width="40" height="30" rx="5" fill="#d8983c"/><rect x="12" y="20" width="24" height="14" fill="#dce9ef"/><rect x="45" y="33" width="79" height="12" fill="#acb9c2"/><circle cx="22" cy="47" r="10" fill="#101a24" stroke="#aab5bd" stroke-width="3"/><circle cx="101" cy="47" r="10" fill="#101a24" stroke="#aab5bd" stroke-width="3"/><rect x="17" y="9" width="20" height="5" fill="#ffbd35"/></svg>';else if(!g.tow)$("endart").replaceChildren();}
  }
  // Address plate lies on the entrance wall itself: 32 cm by 18 cm.
@@ -3299,26 +3465,37 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(scale)||scale<=0)return;
   const m=citizenProfile(p,fallback),H=m.height,B=m.build,base=p.z||0,faces=[];
   const fall=p.falling?Math.max(0,Math.min(1,(p.fallElapsed||0)/(p.fallDuration||.72))):0;
-  // Legs yield first. The upper body follows the pelvis, then settles
-  // after shoulder contact. Travel slows independently of the rotation.
+  // Resolve a fall in the person's original frame. A side impact tips a
+  // shoulder towards the ground, a backward fall does not turn the person
+  // through 180 degrees. Body orientation and displacement are independent.
   const phaseAt=(lo,hi)=>{const u=Math.max(0,Math.min(1,(fall-lo)/(hi-lo)));return u*u*(3-2*u);};
-  const ease=p.falling?phaseAt(.04,.83):0,contact=p.falling?phaseAt(.62,.84):0;
-  const yieldLeg=p.falling?phaseAt(0,.36)*(1-phaseAt(.42,.94)):0;
-  const brace=p.falling?phaseAt(.10,.50)*(1-phaseAt(.59,.95)):0,fallSide=p.fallSide||p.machine?.side||(m.n%2?1:-1);
   const heading=citizenHeading(p,t),start=p.originalHeading??heading,delta=heading-start;
-  const a=p.falling?start+Math.atan2(Math.sin(delta),Math.cos(delta))*phaseAt(0,.70):heading,ca=Math.cos(a),sa=Math.sin(a);
+  const fallSide=p.fallSide||p.machine?.side||(Math.abs(Math.sin(delta))>.18?Math.sign(Math.sin(delta)):m.n%2?1:-1);
+  const speedRatio=Math.min(1,(p.impactSpeed||p.machine?.impactSpeed||0)/14);
+  const contact=p.falling?phaseAt(.62,.85):0,settle=p.falling?phaseAt(.78,1):0;
+  const ease=p.falling?phaseAt(.045,.86-.08*speedRatio):0;
+  const yieldLeg=p.falling?phaseAt(0,.32)*(1-phaseAt(.39,.91)):0;
+  const brace=p.falling?phaseAt(.08,.49)*(1-phaseAt(.62,.98)):0;
+  const a=p.falling?start+(.18*Math.sin(delta)+.11*fallSide)*ease:heading,ca=Math.cos(a),sa=Math.sin(a);
   const fromX=Number.isFinite(p.fallFromX)?p.fallFromX:p.x,fromY=Number.isFinite(p.fallFromY)?p.fallFromY:p.y;
   const travel=1-(1-fall)**2,px=p.falling?fromX+(p.x-fromX)*travel:p.x,py=p.falling?fromY+(p.y-fromY)*travel:p.y;
-  const tilt=Math.PI*.5*ease,ct=Math.cos(tilt),st=Math.sin(tilt);
-  const trunk=tilt-.26*yieldLeg+.095*brace-.08*Math.sin(Math.PI*phaseAt(.77,1)),cc=Math.cos(trunk),ss=Math.sin(trunk);
-  const twist=fallSide*(.24*ease+.24*brace-.09*contact),tc=Math.cos(twist),ts=Math.sin(twist);
+  // Rotation about the pelvis. Knees yield, then torso and head follow.
+  // A short damped recoil after first contact keeps shoulders off the road.
+  const impactYaw=heading-a,ux=Math.cos(impactYaw),uy=Math.sin(impactYaw);
+  const twist=.19*fallSide*brace+.28*fallSide*contact,tc=Math.cos(twist),ts=Math.sin(twist);
+  const pivot=H*(.487-.075*yieldLeg),tilt=Math.PI*.5*ease,ct=Math.cos(tilt),st=Math.sin(tilt);
+  const rebound=Math.sin(Math.PI*settle);
+  const trunk=tilt-.20*yieldLeg+.07*brace-.063*rebound,cc=Math.cos(trunk),ss=Math.sin(trunk);
+  const pelvis=pivot*ct+H*((.117+.020*Math.abs(uy))*st-.022*contact+.009*rebound);
   const world=q=>{
    if(!p.falling)return [px+ca*q[0]-sa*q[1],py+sa*q[0]+ca*q[1],base+q[2]];
-   const pivot=H*(.48-.075*yieldLeg),dz=q[2]-pivot,upper=dz>0;
-   const u=q[0]*tc-q[1]*ts,v=q[1]*tc+q[0]*ts;
-   const x=u*(upper?cc:ct)+dz*(upper?ss:st);
-   const z=pivot*ct+dz*(upper?cc:ct)-u*(upper?ss:st)+H*(.105*st-.018*contact);
-   return [px+ca*x-sa*v,py+sa*x+ca*v,base+Math.max(.018,z)];
+   const dz=q[2]-pivot,shoulders=Math.max(0,Math.min(1,dz/(H*.27)));
+   const f=q[0]*ux+q[1]*uy,r=q[1]*ux-q[0]*uy;
+   const u=f+shoulders*(f*(tc-1)-r*ts),v=r+shoulders*(f*ts+r*(tc-1));
+   const c=ct+(cc-ct)*shoulders,s=st+(ss-st)*shoulders;
+   const along=u*c+dz*s,x=along*ux-uy*v,y=along*uy+ux*v;
+   const z=pelvis+dz*c-u*s;
+   return [px+ca*x-sa*y,py+sa*x+ca*y,base+Math.max(.008,z)];
   };
   // The rings share vertex arrays between adjacent faces. Transform and
   // sample each distinct vertex once per pose, never across actors or frames.
@@ -3389,6 +3566,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     [x+.004*h,y,z-.013*h,.052*h,.051*h],[x-.002*h,y,z+.025*h,.054*h,.052*h],
     [x-.009*h,y,z+.053*h,.041*h,.045*h],[x-.012*h,y,z+.069*h,.012*h,.018*h]];
    contour(headSections,(k,th)=>k>=4||Math.cos(th)<-.18&&k>=1||Math.cos(th)<.52&&k>=3?hair:f);
+   if(p.falling||p.riding)return;
    if(scale>=7){
     for(const side of [-1,1])volume(x-.007*h,y+side*.050*h,z-.012*h,.013*h,.012*h,.023*h,f);
     volume(x+.050*h,y,z-.008*h,.014*h,.014*h,.019*h,f);
@@ -3583,9 +3761,25 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   for(const side of [-1,1]){
    const q=(phase+(side>0?.5:0))%1,swing=Math.sin(q*2*Math.PI)*stepStrength;
    const step=E.gaitFoot(q,strideLength,run?.56:.64,H*(run?.12:.065),stepStrength),footU=step.x,lift=step.z;
-   const release=p.riderSeparation&&p.falling?Math.max(0,1-ease*1.8):0;
-   const lateral=side*H*(p.falling?.074+.032*ease+.035*release:.066),ankle=[p.falling?side*H*(.04+.055*yieldLeg)+H*.08*release-H*(side===fallSide?.04:.10)*contact:seated?H*.28:footU,lateral,seated&&p.playing==="swing"?-.18:.075+lift+H*.16*release];
-   const root=[side*hipTwist,sway+lateral*.75,hip],knee=p.falling?[H*(.026+yieldLeg*(side===fallSide?.16:.11)+ease*(side===fallSide?.042:.005))+H*.18*release,lateral,H*.25+H*.17*release]:seated?[H*.22,lateral,hip-.02]:E.gaitJoint(root,ankle,H*.242,H*.242,1);
+   const release=p.riderSeparation&&p.falling?1-phaseAt(.12,.64):0;
+   const lateral=side*H*.066,root=[side*hipTwist,sway+lateral*.75,hip];
+   let ankle=[seated?H*.28:footU,lateral,seated&&p.playing==="swing"?-.18:.075+lift],knee;
+   if(p.falling){
+    // Two linked bones keep a bent knee attached to both hip and ankle.
+    // Offset one foot to simulate a stumble or release from the foot peg.
+    const catchSide=side===fallSide;
+    const spread=.018+.048*yieldLeg+.033*release+.036*contact;
+    const pull=side*(.028+.060*yieldLeg)-.115*contact+.060*release;
+    const stride=H*(.143*release+.129*yieldLeg+(catchSide?.043:.022)*contact);
+    const x=root[0]+H*pull,y=root[1]+H*side*spread;
+    const support=p.riderSeparation?0:(catchSide?.26:1)*(1-phaseAt(.29,.52));
+    const planted=pivot+(.075-pelvis+(x*ux+y*uy)*st)/Math.max(ct,.32);
+    const z=Math.min(hip-.09,(.075+stride)*(1-support)+planted*support);
+    ankle=[x,y,z];
+    const dx=x-root[0],dy=y-root[1],dz=z-hip,d2=dx*dx+dy*dy+dz*dz;
+    const bend=Math.sqrt(Math.max(0,(H*.235)**2-.25*d2)),mag=Math.hypot(dx,dz)||1;
+    knee=[root[0]+dx*.5-dz*bend/mag,root[1]+dy*.5,hip+dz*.5+dx*bend/mag];
+   }else knee=seated?[H*.22,lateral,hip-.02]:E.gaitJoint(root,ankle,H*.242,H*.242,1);
    if(skirt){const legColor=m.tights?"#45403e":m.skin;bareLimb(root,knee,ankle,H*.052*B,H*.040,H*.027,legColor);}
    else clothedLimb(root,knee,ankle,H*.041*B,m.pants,"trouser",q*Math.PI*2-.6);
    shoeMesh(ankle,H);
@@ -3598,12 +3792,22 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(side>0&&!p.falling){const gesture=Number.isFinite(p.gestureBlend)?p.gestureBlend:Number(p.gesture==="protest");if(gesture>.001){const wave=.045*Math.sin(t*6+m.n%7);elbow=lerp(elbow,[H*.12,side*width*.74,shoulder+H*.04],gesture);hand=lerp(hand,[H*.22,side*width*.76,shoulder+H*.22+wave],gesture);}}
    if(p.falling){
     const catchSide=side===fallSide;
-    hand=[H*(.05+brace*(catchSide?.17:.11)+.11*release+.036*ease),side*width*(.65+.32*brace+(catchSide?.14:.32)*ease),shoulder-H*(.24-.16*brace-(catchSide?.06:.17)*ease-.08*release)];
-    elbow=E.gaitJoint(sh,hand,H*.14,H*.142,-1);
+    const reach=(catchSide?.17:.11)*brace;
+    hand=[H*(.045+.115*release+ux*reach+(catchSide?.074:-.026)*contact),
+     side*width*(.61+.15*brace+(catchSide?.12:.31)*contact)+H*uy*reach,
+     shoulder-H*(.245-.17*brace-(catchSide?.06:.19)*contact-.107*release)];
+    // During a side fall the supporting forearm tucks in under the shoulder.
+    const floorReach=(hand[0]*ux+hand[1]*uy)-H*.072;
+    if(floorReach>0){hand[0]-=ux*contact*floorReach;hand[1]-=uy*contact*floorReach;}
+    const dx=hand[0]-sh[0],dy=hand[1]-sh[1],dz=hand[2]-sh[2],reachLength=Math.hypot(dx,dy,dz);
+    if(reachLength>H*.276)hand=lerp(sh,hand,H*.276/reachLength);
+    const d=norm(hand.map((q,i)=>q-sh[i])),out=[-.65,.62*side,-.77];
+    const normal=norm(cross(d,cross(out,d))),bend=Math.sqrt(Math.max(0,(H*.141)**2-(Math.min(reachLength,H*.276)*.5)**2));
+    elbow=add(lerp(sh,hand,.5),mul(normal,bend));
    }
-   if(m.role==="drunk"&&side>0){const sip=Math.max(0,Math.sin(t*.19+m.n))**8;elbow=[.20,side*width*.65,hip+.23];hand=[.24-sip*.10,side*width*.46,hip+.16+sip*.38];}
-   const lamp=side>0&&p.flashlight;
-   if(p.companion&&side===1){
+   if(!p.falling&&m.role==="drunk"&&side>0){const sip=Math.max(0,Math.sin(t*.19+m.n))**8;elbow=[.20,side*width*.65,hip+.23];hand=[.24-sip*.10,side*width*.46,hip+.16+sip*.38];}
+   const lamp=!p.falling&&side>0&&p.flashlight;
+   if(!p.falling&&p.companion&&side===1){
     hand=[.21,width*.74,hip+.13+.012*swing];elbow=E.gaitJoint(sh,hand,H*.14,H*.142,-1);
     const end=[p.companion.ahead+.19,p.companion.across,.48];
     let last=hand;
@@ -4724,6 +4928,43 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   seatMotion={game:g,index:g.index,entering:!foot,side:side>0?1:-1,progress:0,weight:1,
    x:previous.x-pose.x,y:previous.y-pose.y,yaw:E.ang(previous.yaw-pose.a),scale:previous.scale,w,h};
  }
+ // Exhaust stays in world coordinates once it leaves the outlet. No trail
+ // attached to the camera or pedestrian, even during a seat change.
+ const exhaust={puffs:[],last:-Infinity,game:null,index:-1,n:0};
+ const reduceFX=typeof matchMedia==="function"?matchMedia("(prefers-reduced-motion: reduce)"):{matches:false};
+ function updateExhaust(game,pose,t,camera,add){
+  const bank=exhaust,particles=bank.puffs;
+  const off=game.playerAvatar?.outside||game.accident||game.done||garageMode||!running||!game.fuel||reduceFX.matches;
+  if(off||bank.game!==game||bank.index!==game.index||t<bank.last){
+   bank.game=game;bank.index=game.index;bank.last=-Infinity;particles.length=0;
+  }
+  if(off)return;
+  const v=E.vehicle(game.index),a=pose.a,C=Math.cos(a),S=Math.sin(a);
+  let gas=false;
+  for(const key of held.values())if(key==="gas"||key==="reverse"){gas=true;break;}
+  if(gas&&!game.braking&&t-bank.last>=(constrained?.13:.085)&&particles.length<10){
+   const small=["moped","motorcycle","quad"].includes(v.type),maluch=v.model==="126p";
+   const rear=-v.length*.5-.035,side=maluch?-.413:small?v.width*.32:-v.width*.27;
+   const x=pose.x+rear*C-side*S,y=pose.y+rear*S+side*C;
+   const phase=(bank.n++*2.4)%6.283,wind=.19*Math.cos(phase),speed=Math.min(11,game.v)*.15-.84;
+   particles.push({x,y,z:(maluch?.237:small?.34:.23)+E.practiceElevation(x,y),vx:C*speed-S*wind,vy:S*speed+C*wind,
+     time:t,phase,duration:.55+.09*Math.sin(phase),strength:small?.1:maluch?.22:.16});
+   bank.last=t;
+  }
+  for(let i=particles.length-1;i>=0;i--){
+   const p=particles[i],dt=t-p.time,u=dt/p.duration;
+   if(u>=1||u<0){particles.splice(i,1);continue;}
+   const x=p.x+p.vx*dt,y=p.y+p.vy*dt,z=p.z+dt*(.28+dt*.34);
+   if(camera.viewDepth(x,y)<camera.near)continue;
+   const scale=camera.scaleAt(x,y),r=(.09+.31*u)*scale,alpha=p.strength*(1-u)**1.55;
+   if(r<.5||alpha<.006)continue;
+   add(x,y,()=>{
+    const q=camera.project(x,y,z);if(!q)return;
+    glow("white",q[0],q[1],r,r*.81,alpha);
+    glow("white",q[0]+Math.cos(p.phase)*r*.51,q[1]-r*.33,r*.69,r*.61,alpha*.54);
+   });
+  }
+ }
  function seatCamera(focus,yaw,elapsed){
   const s=seatMotion;
   if(!s)return;
@@ -4772,7 +5013,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const inspection=inspectionCamera(pose,patrol,elapsed);
   const focus=wreck?{x:(pose.x+wreck.x)*.5,y:(pose.y+wreck.y)*.5}:inspection||pose;
   const sideView=g.accident?.victim?.kind==="pedestrian"&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const cameraTarget=pose.a+(sideView?-(g.accident.victim.fallSide||1)*.60:impactView?((g.damage?.side||1)*(wreck?1.39:2.2)):inspection?.yaw||0);
+  const driftLook=!life?.foot()&&!inspection&&!impactView?Math.max(-.38,Math.min(.38,g.driftSlip||0))*.55:0;
+  const cameraTarget=pose.a-driftLook+(sideView?-(g.accident.victim.fallSide||1)*.60:impactView?((g.damage?.side||1)*(wreck?1.39:2.2)):inspection?.yaw||0);
   const cameraVehicle=E.vehicle(g.index);
   // Frame both damaged ends together during the short collision view.
   const framing=wreck?{...cameraVehicle,width:Math.max(5,Math.min(14,Math.hypot(pose.x-wreck.x,pose.y-wreck.y)+2.6))}:cameraVehicle;
@@ -4800,7 +5042,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const actorView={x:camera.x,y:camera.y,worldT:visualT,accident:g.accident,medicalRemoved:g.medicalRemoved};
   function appendPolygon(points){if(points.length<3)return;for(let i=0;i<points.length;i++){const p=points[i];if(i)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1]);}ctx.closePath();}
   function polygon(points,color){ctx.beginPath();appendPolygon(points);ctx.fillStyle=color;ctx.fill();}
-  function shade(c,k){if(!/^#[0-9a-f]{6}$/i.test(c))return c;k=Math.round(k*64)/64;const key=c+":"+k;if(shadeCache.has(key))return shadeCache.get(key);const n=parseInt(c.slice(1),16),value="#"+[n>>16&255,n>>8&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*k))).toString(16).padStart(2,"0")).join("");if(shadeCache.size>=512)shadeCache.clear();shadeCache.set(key,value);return value;}
+  function shade(c,k){if(!/^#[0-9a-f]{6}$/i.test(c))return c;k=Math.round(k*64)/64;const key=c+":"+k;if(shadeCache.has(key))return shadeCache.get(key);const n=parseInt(c.slice(1),16),value="#"+[n>>16&255,n>>8&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*k))).toString(16).padStart(2,"0")).join("");if(shadeCache.size>=4096)shadeCache.clear();shadeCache.set(key,value);return value;}
   const ambient=(.48+.52*sunlight.level)*(1-weather.cloud*.12-weather.mist*.08);
   const solarPhase=Math.PI*(sunlight.hour-sunlight.sunrise)/Math.max(.1,sunlight.sunset-sunlight.sunrise);
   const shadowLength=1.65-1.05*Math.max(0,Math.sin(solarPhase)),sunX=Math.cos(solarPhase),sunY=Math.sin(solarPhase);
@@ -5510,6 +5752,17 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }catch{activeRoadBatch=null;roadCooldown=300;if(roadRenderer===undefined)roadRenderer=null;}
   }
   if(!roadsPresented)paintRoadSurface(null);
+  // Bridge the two straight margins with a tangent road surface, pale
+  // concrete lip and shadow. This also runs on Canvas after WebGL loss.
+  for(const n of roadNodes){
+   if(Math.abs(n.x-pose.x)>110||Math.abs(n.y-pose.y)>110)continue;
+   for(const c of E.junctionFillets(n)){
+    if(camera.viewDepth(c.x,c.y)<camera.near-c.radius)continue;
+    polygon(camera.groundPolygon(c.surface),asphalt);
+    polygon(camera.groundPolygon(c.border),"#d9d8ce");
+    polygon(camera.groundPolygon(c.edge),"#747878");
+   }
+  }
   roadFinish(ctx,camera,yaw,w,h,dpr,span,weather.wet);
   // Drain covers and mown edging follow road chainage through camera turns.
   if(!lockedMotion)for(const r of span){
@@ -6272,17 +6525,18 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    // native geometry and depth order. During turns re-render each changed
    // view; quantise only subpixel changes in hitch angle on straight roads.
    const isTail=m.style==="trailer"&&actor?.playerSignals===true&&E.vehicle(g.index).cat==="B+E";
-   const isTow=player&&!actor&&m.modern&&m.style==="sedan";
+   const isTow=player&&!actor&&!seatMotion&&!life?.foot()&&
+    (m.modern&&m.style==="sedan"||m.id&&E.vehicle(g.index).type==="motorcar"&&!g.streetCar?.police);
    if((isTow||isTail)&&!(g.damage&&visualT-g.damage.at<1.6)&&!camera.terrain&&!recoveryFaces&&Math.abs(E.ang(yaw-pose.a))<.00001&&
       !E.practiceElevation(x,y)&&!E.practiceGradient(x,y,a)){
     const layerView=isTail?trailerView:trainingView;
-    const stable=isTow&&constrained&&!lockedSharp&&!g.damage&&!g.steering&&!g.playerAvatar?.outside&&!E.vehicle(g.index).trailer;
+    const stable=isTow&&(constrained||pressure>0)&&!lockedSharp&&!g.damage&&!g.steering&&!g.visualSteering&&!g.playerAvatar?.outside&&!E.vehicle(g.index).trailer;
     const sample=rearViewSample(env.materials,x,y,g.dist,visualT,ambient,sunlight.level,weather.rain,weather.mist,stable,false);
     // Keep parked vehicles cached until their actual lighting or pose changes.
     if(stable&&!g.v)sample[1]="still";
-    const key=[Math.round((g.suspension?.cornerRoll||0)*1000),Math.round((g.suspension?.loadPitch||0)*1000),...sample,
+    const key=[Math.round((g.suspension?.cornerRoll||0)*1000),Math.round((g.suspension?.loadPitch||0)*1000),...sample,!!g.streetCar,m.id,
       Math.round(Math.cos(solarPhase-a)*32),Math.round(Math.sin(solarPhase-a)*32),g.index,zoom,w,h,dpr,quality,pressure,L,W,H,col,!!g.playerAvatar?.outside,
-      g.damage?.severity,g.damage?.side,g.damage?.angle,!!g.braking,g.steering||0,isTail?Math.round(E.ang(a-pose.a)*1000):0,
+      g.damage?.severity,g.damage?.side,g.damage?.angle,g.damage?.lever,!!g.braking,g.visualSteering??g.steering??0,isTail?Math.round(E.ang(a-pose.a)*1000):0,
       ...vehicleIndicatorState(env,player,actor)].join("|");
     if(layerView.key!==key){
      const q=globalThis.DrivingAuthoredRenderer?.projection?.(env,x,y,a,L,W,H,actor);
@@ -6436,6 +6690,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(support.open)for(let d=5;d<support.path.length-3;d+=5){const p=E.travelPose(support.path,d),back=E.orientedPoint(p.x,p.y,p.a,-1,0),left=E.orientedPoint(p.x,p.y,p.a,-.7,-.5),right=E.orientedPoint(p.x,p.y,p.a,-.7,.5);line(back.x,back.y,p.x,p.y,"#f3c35d",.2);line(left.x,left.y,p.x,p.y,"#f3c35d",.2);line(right.x,right.y,p.x,p.y,"#f3c35d",.2);}
   }
 
+  updateExhaust(g,vehiclePose,visualT,camera,add);
   const impact=E.impactEffects(g,visualT);
   for(const p of impact.skids)if(visible(p.x,p.y,20))line(p.x,p.y,p.ex,p.ey,'rgba(12,14,15,.48)',.15);
   for(const p of impact.debris)if(visible(p.x,p.y,2)){
@@ -6691,10 +6946,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }ctx.stroke();
   }
  }
- const keymap={ArrowUp:"gas",KeyW:"gas",ArrowDown:"reverse",KeyS:"reverse",ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",KeyB:"brake",Space:"handbrake",KeyH:"handbrake",KeyZ:"sl",KeyX:"sr"};
+ const keymap={ArrowUp:"gas",KeyW:"gas",ArrowDown:"reverse",KeyS:"reverse",ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",KeyB:"brake",Space:"handbrake",KeyH:"handbrake",ShiftLeft:"sprint",ShiftRight:"sprint",KeyZ:"sl",KeyX:"sr"};
  function drivingInputBlocked(){return !!$("closet").open||!!life?.open()||practicalExamMenu||!!practicalExamSession&&!["yard","road"].includes(practicalExamSession.state.phase)||fuelOpen||renderFailed||!!garageMode||!ready||(g.roadQuiz?.kind==="start"||g.practiceExam)||g.done||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"||overviewOpen||!$("mission-panel").hidden||!$("settings-panel").hidden||!$("theory-panel").hidden;}
  function input(k,id,m){if(drivingInputBlocked())return false;mode=m;g.mode=m;
+  if(k==="sprint"){if(!life?.foot())return false;k="sl";}
   if(life?.foot()){
+   initSiren();
    if(k==="sr"){if(!life.helpLabel()||$("seat-toggle").dataset.theft==="true")toggleSeat();else life.show();return false;}
    if(k==="sl"){held.set(id,"run");driveTap={key:"run",id};running=true;return true;}
    if(k==="handbrake"){const p=g.playerAvatar;p.a=Math.atan2(g.y-p.y,g.x-p.x);cameraState=null;clearInterpolation();walkNotice("Teraz idź w stronę pojazdu.");return true;}
@@ -6732,7 +6989,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(e.code==="KeyE"){e.preventDefault();if(!e.repeat)toggleSeat();return;}
   if(!e.repeat&&e.code==="KeyM"){e.preventDefault();setOverview(true);return;}
   if(!e.repeat&&["Equal","NumpadAdd","Minus","NumpadSubtract"].includes(e.code)){e.preventDefault();zoomDrivingBy(["Equal","NumpadAdd"].includes(e.code)?1:-1);return;}
-  if(!keymap[e.code])return;e.preventDefault();if(!e.repeat)input(keymap[e.code],e.code,"keyboard");
+  if(!keymap[e.code]||keymap[e.code]==="sprint"&&!life?.foot())return;e.preventDefault();if(!e.repeat)input(keymap[e.code],e.code,"keyboard");
  }
  document.addEventListener("keydown",drivingKeyDown);
  // Restore focus after clicking scenery, completing a dialog or changing a
@@ -6963,6 +7220,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  function toggleSeat(){
   if(!life||drivingInputBlocked()||practicalExamSession)return;
+  initSiren();
   if(life.foot()){
    // Do not turn an ordinary "get in" tap into a theft if a moving car
    // entered the selection zone between the HUD frame and the input.
@@ -7242,6 +7500,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    frameStats(t);simulationMs=renderMs=completedViews=0;
    measuredDrive=false;longestView=0;fpsAt=t;const el=$("fps");el.textContent=Math.round(1000/Math.max(1,frameMs))+" FPS";el.title=quality===0?"Grafika: płynność":quality===1?"Grafika: automatyczna":"Grafika: wysoka";}
   last=t;
+  if(vehicleAudio){
+   try{vehicleAudio.update(g,running&&soundOn&&ready&&!document.hidden&&!garageMode&&!g.done&&!fuelOpen&&!g.practiceExam&&g.roadQuiz?.kind!=="start"&&!E.accidentActive(g)&&!E.policeHold(g)&&!drivingInputBlocked(),held);}
+   catch(err){vehicleAudio.silence();vehicleAudio=null;console.warn("Wyłączono dźwięk pojazdu",err);}
+  }
   const viewAt=nowMs();
   const menu=constrained&&!running&&!g.accident&&!overviewOpen&&(!ready||g.roadQuiz?.kind==="start"||!$("settings-panel").hidden||!$("theory-panel").hidden);
   if(menu&&t-lastMenuFrame<200){requestAnimationFrame(frame);return;}

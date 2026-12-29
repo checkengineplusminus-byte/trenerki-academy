@@ -317,7 +317,7 @@
   const wardrobe=el('button','Zmień ubranie');wardrobe.id='drive-life-wardrobe';box.append(wardrobe);
   wardrobe.onclick=()=>{if(open&&foot()&&o.wardrobe){closePanel();o.wardrobe();}};
   const brake=el('button','Zaciągnij hamulec postojowy');brake.id='drive-life-brake';box.append(brake);brake.onclick=()=>{const g=getGame();if(Math.abs(g.v)>.05){tell('Najpierw zatrzymaj pojazd.');return;}g.handbrake=true;tell('Hamulec postojowy włączony.');save();};
-  const hint=el('p','Wysiądź lub wsiądź klawiszem E. Pieszo użyj W i S do chodzenia, A i D do obrotu. Przytrzymaj BIEG lub Z, aby biec. DO AUTA lub spacja obraca postać w stronę pojazdu. Zielone punkty na minimapie oznaczają zaparkowane pojazdy. Podejdź do drzwi dowolnego auta. WSIĄDŹ pozwala odjechać z parkingu. UKRADNIJ przejmuje auto z kierowcą i uruchamia pościg policji. Zatrzymaj się do kontroli lub zgub radiowóz.');box.append(hint);
+  const hint=el('p','Wysiądź lub wsiądź klawiszem E. Pieszo użyj W i S do chodzenia, A i D do obrotu. Przytrzymaj „Biegnij” lub Shift, aby biec. „Do auta” lub spacja obraca postać w stronę pojazdu. Zielone punkty na minimapie oznaczają zaparkowane pojazdy. Podejdź do drzwi dowolnego auta. WSIĄDŹ pozwala odjechać z parkingu. UKRADNIJ przejmuje auto z kierowcą i uruchamia pościg policji. Zatrzymaj się do kontroli lub zgub radiowóz.');box.append(hint);
   const balance=el('p');balance.id='drive-life-balance';box.append(balance);
   const licence=el('p');licence.id='drive-life-licence';box.append(licence);
   box.append(el('h3','Zlecenia kierowcy'));const jobs=el('div');jobs.id='drive-life-jobs';box.append(jobs);
