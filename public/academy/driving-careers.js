@@ -13,6 +13,8 @@ var drivingCareers=(function(){
  function state(g){if(!g.career||g.career.version!==VERSION)g.career=initial();return g.career;}
  function licensed(E,g){return typeof E.hasDrivingLicence==="function"&&E.hasDrivingLicence(g,E.vehicle(g.index).cat)===true;}
  function available(E,g){
+  if(g.pursuit)return "Zakończ pościg przed pracą.";
+  if(g.streetCar)return "Do pracy wróć do pojazdu z garażu.";
   if(!licensed(E,g))return "Najpierw zdaj egzamin gry w kategorii "+E.vehicle(g.index).cat+".";
   if(g.done||g.practiceExam||g.practicalExam||g.practicalExamActive||E.accidentActive?.(g)||E.policeHold?.(g))return "Zakończ bieżące zdarzenie przed pracą.";
   if(g.playerAvatar?.outside===true||g.player?.mode==="walking"||g.avatar?.mode==="walking")return "Wróć do pojazdu.";
@@ -61,6 +63,8 @@ var drivingCareers=(function(){
  }
  function target(E,g){const j=state(g).active;return j?(j.phase==="pickup"?j.pickup:j.delivery):null;}
  function captureVehicle(E,g){
+  // A matching street model must never overwrite a garage damage record.
+  if(g.streetCar)return null;
   const s=state(g),id=vehicleId(E,g),v=E.vehicle(g.index),old=s.vehicles[id],damage=E.cleanDamage(g.damage);
   const wheels=Array.from({length:v.trailer?6:4},(_,i)=>finite(g.wheelDamage?.[i],0,1)?g.wheelDamage[i]:0);
   const changed=JSON.stringify([old?.damage??null,old?.wheels??[]])!==JSON.stringify([damage,wheels]);
@@ -109,6 +113,7 @@ var drivingCareers=(function(){
  function cancel(E,g){const s=state(g),j=s.active;if(!j)return failed("Brak aktywnego zlecenia.");record(s,{id:j.instance,type:"cancelled",title:label(j.title),vehicleId:j.vehicleId,amount:0,at:now(g)});s.active=null;return {ok:true};}
  function atWorkshop(E,g){const s=E.salvageYard;if(!s)return null;return g.x>s.x+2&&g.x<s.x+s.w-2&&g.y>s.y+2&&g.y<s.y+s.h-2?s:null;}
  function quoteRepair(E,g){
+  if(g.streetCar)return failed("Warsztat obsługuje pojazdy z Twojego garażu.");
   const workshop=atWorkshop(E,g),s=state(g),v=captureVehicle(E,g);
   if(!workshop)return failed("Dojedź do warsztatu w Owidzu.");
   if(!E.ownsVehicle(g,g.index))return failed("Warsztat naprawia pojazd, którym dysponujesz.");
