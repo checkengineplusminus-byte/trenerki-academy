@@ -948,25 +948,46 @@ function steeringFor(s=spec){const outerCenter=s.turnCircleM/2-s.tireWidth/2,rad
 
 // One local-space deformation for the live view, mirrors and recovery loads.
 // +X is the nose, +Y the driver's right. Tyres and cabin occupants stay rigid.
-function damageWeight(p,L,W,angle=0){
+// The signed contact lever is measured in metres on the tangent to the
+// collision normal. A glancing blow must not fold the far side of the car.
+// Use the same bounded field as the GPU (see driving-authored-renderer.js).
+function damageWeight(p,L,W,angle=0,lever=0,severity=0){
  const nx=Math.cos(angle),ny=Math.sin(angle),reach=(Math.abs(nx)*L+Math.abs(ny)*W)*.5;
- return Math.max(0,Math.min(1,((p[0]*nx+p[1]*ny)/Math.max(.1,reach)-.15)/.85));
+ const t=Math.max(0,Math.min(1,((p[0]*nx+p[1]*ny)/Math.max(.1,reach)-.15)/.85));
+ if(!t)return 0;
+ const span=Math.max(.1,(Math.abs(ny)*L+Math.abs(nx)*W)*.5);
+ const offset=Math.max(-span,Math.min(span,Number.isFinite(lever)?lever:0));
+ const spread=Math.min(1.80,.42+span*.69+.39*severity)*(1-.52*Math.abs(offset)/span);
+ const d=Math.min(1,Math.abs(-p[0]*ny+p[1]*nx-offset)/spread);
+ return t*(1-.94*d*d*(3-2*d));
 }
 function deformBody(p,L,W,H,d){
  if(!d?.severity)return p;
- const severity=Math.max(0,Math.min(.98,d.severity)),angle=Number.isFinite(d.angle)?d.angle:0,nx=Math.cos(angle),ny=Math.sin(angle),t=damageWeight(p,L,W,angle),weight=t*t*(3-2*t);
- const crush=severity*Math.min(1.45,Math.max(.38,(Math.abs(nx)*L+Math.abs(ny)*W)*.22))*weight;
- const z=p[2],metal=z>.32?Math.min(1,(z-.32)/.22):0;
- // A crushed hood buckles upward along the load path. Side contacts fold
- // the sill and doors instead. Keep this response in sync with the shader.
- const ridge=Math.sin(p[0]*8+p[1]*13)+.47*Math.sin(p[0]*15-p[1]*7);
- const hood=Math.max(0,1-Math.abs(z/H-.54)*4.2)*Math.abs(nx);
- const fold=(ridge*.066+hood*severity*.23)*severity*weight*metal;
- return [p[0]-nx*crush,p[1]-ny*crush,Math.max(.055,z+metal*(Math.sin(weight*Math.PI)*severity*.21+fold)-Math.max(0,severity-.72)*weight*H*.40)];
+ const severity=Math.max(0,Math.min(.98,d.severity)),angle=Number.isFinite(d.angle)?d.angle:0,nx=Math.cos(angle),ny=Math.sin(angle),t=damageWeight(p,L,W,angle,d.lever,severity);
+ if(!t)return p;
+ const weight=t*t*(3-2*t),z=p[2],height=z/H;
+ // A stiff roof rail, lower sill and softer waist keep a recognisable cabin.
+ const waist=Math.max(0,1-Math.abs(height-.39)*2.08),rail=Math.min(1,Math.max(0,(height-.59)*2.75));
+ const crush=severity*Math.min(1.32,Math.max(.38,(Math.abs(nx)*L+Math.abs(ny)*W)*.22))*weight*(.85+.15*waist-.56*rail);
+ const metal=Math.max(0,Math.min(1,(z-.26)/.24));
+ const crease=Math.sin(p[0]*8+p[1]*13)+.47*Math.sin(p[0]*15-p[1]*7);
+ const hood=Math.max(0,1-Math.abs(height-.54)*4.2)*Math.abs(nx);
+ const ridge=Math.sin(weight*Math.PI)*(.07+.09*hood)+weight*(crease*.038+hood*severity*.17);
+ const fold=metal*severity*ridge*(1-.82*rail);
+ return [p[0]-nx*crush,p[1]-ny*crush,Math.max(.055,z+fold-Math.max(0,severity-.72)*weight*H*.27)];
 }
-
-function deformWheel(p,L,W,H,d){const q=deformBody(p,L,W,H,d);return [p[0]+(q[0]-p[0])*.55,p[1]+(q[1]-p[1])*.55,p[2]];}
-const api={spec,materials,trainingSpec,buildTrainingCar,damageWeight,deformBody,deformWheel,build126p,steeringFor,registrationFor,registrationPart,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez},zuk:{spec:specZuk,build:buildZuk},...Object.fromEntries(Object.entries(ladaSpecs).map(([id,spec])=>[id,{spec,build:detail=>buildLada(spec,detail)}])),...Object.fromEntries(retroProfiles.map(spec=>[spec.id,{spec,build:detail=>buildRetroRoad(spec,detail)}])),konstal105na:{spec:specKonstal,build:buildKonstal105Na}}};
+function deformWheel(p,L,W,H,d){
+ const q=deformBody(p,L,W,H,d);
+ // Suspension yields at a hard hit. The complete tyre moves with its hub.
+ const give=.36+.34*Math.min(1,(d?.severity||0)*1.25);
+ return [p[0]+(q[0]-p[0])*give,p[1]+(q[1]-p[1])*give,p[2]];
+}
+function wheelToe(p,L,W,d){
+ if(!(d?.severity>.36))return 0;
+ const load=damageWeight(p,L,W,d.angle||0,d.lever,d.severity);
+ return Math.sign(p[1]||1)*Math.min(.32,load*(d.severity-.36)*.64);
+}
+const api={spec,materials,trainingSpec,buildTrainingCar,damageWeight,deformBody,deformWheel,wheelToe,build126p,steeringFor,registrationFor,registrationPart,models:{"126p":{spec,build:build126p},"125p":{spec:spec125p,build:build125p},polonez:{spec:specPolonez,build:buildPolonez},zuk:{spec:specZuk,build:buildZuk},...Object.fromEntries(Object.entries(ladaSpecs).map(([id,spec])=>[id,{spec,build:detail=>buildLada(spec,detail)}])),...Object.fromEntries(retroProfiles.map(spec=>[spec.id,{spec,build:detail=>buildRetroRoad(spec,detail)}])),konstal105na:{spec:specKonstal,build:buildKonstal105Na}}};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;root.DrivingAuthoredMesh=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
 

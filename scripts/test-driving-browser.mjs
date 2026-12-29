@@ -39,7 +39,12 @@ try{
   await page.goto(base+'/driving-frame-test');
   const f=page.frameLocator('iframe');
   await f.locator('#map-state').waitFor({state:'hidden',timeout:20000});
-  await f.locator('[data-key="gas"]').waitFor({state:'visible'});
+  if(width<900)await f.locator('[data-key="gas"]').waitFor({state:'visible'});
+  else{
+   assert.ok(await f.locator('.controls').isHidden(),'no touch pedals on keyboard PCs');
+   assert.ok(await f.locator('#key-guide').isVisible());
+   assert.match(await f.locator('#key-guide').innerText(),/Spacja/);
+  }
   await f.locator('#road-quiz').waitFor({state:'visible',timeout:20000});
   await f.locator('#road-quiz-0').click();
   await f.locator('#road-quiz').waitFor({state:'hidden'});
@@ -212,7 +217,7 @@ try{
     const frame=page.frameLocator('iframe');await frame.locator('#road-quiz-0').click();
     const cdp=await context.newCDPSession(page);
     const controlPoint=async(key,id)=>{const b=await frame.locator('[data-key="'+key+'"]').boundingBox();return {x:b.x+b.width/2,y:b.y+b.height/2,id};};
-    const gas=await controlPoint('gas',1),turn=await controlPoint('left',2);
+    const gas=touch?await controlPoint('gas',1):null,turn=touch?await controlPoint('left',2):null;
     const contacts=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
     if(touch)await contacts('touchStart',[gas]);
     else{await frame.locator('#map').click();await page.keyboard.down('ArrowUp');}

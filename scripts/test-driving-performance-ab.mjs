@@ -70,7 +70,7 @@ try{
    await page.goto(origin+'/'+htmlPath,{waitUntil:'domcontentloaded'});
    await page.locator('#road-quiz-0').click({timeout:30000});await page.locator('#map').click();
    await page.evaluate(()=>window.__driveABStart());
-   const gas=await page.locator('[data-key="gas"]').boundingBox();assert.ok(gas,'native gas control');
+   const gas=await page.locator('[data-key="gas"]').boundingBox();if(mobile)assert.ok(gas,'native gas control');
    const cdp=mobile?await context.newCDPSession(page):null;
    if(cdp)await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:gas.x+gas.width/2,y:gas.y+gas.height/2,id:1}]});
    else await page.keyboard.down('ArrowUp');

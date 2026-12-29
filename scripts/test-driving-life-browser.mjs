@@ -91,12 +91,12 @@ try{
   await step();
   assert.equal(await page.locator('#seat-toggle').textContent(),'WSIĄDŹ');
   assert.ok(await page.locator('#walk-bearing').isVisible());
-  await tap('#sl');
+  if(mobile)await tap('#sl');else await page.keyboard.press('ShiftLeft');
   await step();
   const jogged=await state();
   assert.ok(jogged.avatar.walkDistance>0,'short run tap preserved');
   assert.deepEqual(jogged.parked,before.parked);
-  await tap('#handbrake');
+  if(mobile)await tap('#handbrake');else await page.keyboard.press('Space');
   await step();
   await tap('#seat-toggle');
   assert.equal((await state()).avatar,null,'direct reentry');
@@ -122,7 +122,7 @@ try{
   assert.equal(await page.locator('#map').getAttribute('data-on-foot'),'true');
   assert.ok(await page.locator('#mirrors').isHidden(),'no dashboard mirrors while walking');
   const expectedDistance=Math.round(Math.hypot(outside.avatar.x-before.parked[1],outside.avatar.y-before.parked[2]));
-  const label=await page.locator('#sr').innerText();
+  const label=await page.locator('#walk-bearing > :last-child').innerText();
   if(label.startsWith('AUTO'))assert.equal(label,'AUTO '+expectedDistance+' m','distance relative to the parked car');
   assert.deepEqual(await page.evaluate(()=>window.__lifeTest.parkedOccluder()),before.parked.slice(1,3),'parked car occluder stays at the vehicle pose');
   assert.equal(await page.locator('#map').getAttribute('data-render'),'ok');
