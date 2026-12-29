@@ -1,13 +1,77 @@
 /* Drive Academy: player, virtual work and nearby real-player presentation. */
 (function(root){
  'use strict';
+ // Match the registry's scheduled locations to the existing sidewalk/park
+ // paths. Keep the physics IDs, gait, velocity, casualty handling and mirrors
+ // intact. No straight-line movement between a job and a house.
+ function createNeighbors(roster,calendar){
+  const byPath=new Map(),taken=new Set();
+  const schedule=(r,d)=>calendar(r.schedule,r.student,(d.getDay()+6)%7,d.getHours()*3600+d.getMinutes()*60+d.getSeconds());
+  function update(g,people){
+   const date=new Date(g.worldT*1000),pos=g.playerAvatar?.outside?g.playerAvatar:g;
+   if(!Number.isFinite(date.getTime()))return;
+   const now=g.worldT;
+   for(const [id,b] of byPath){
+    if(now<b.seen||now-b.seen>6){byPath.delete(id);taken.delete(b.r.id);}
+   }
+   // A person stays the same while in sight, even across a shift change.
+   const nearby=people.filter(p=>p.id!=null&&!p.falling&&!p.riding&&Math.hypot(p.x-pos.x,p.y-pos.y)<=155);
+   nearby.sort((a,b)=>Math.hypot(a.x-pos.x,a.y-pos.y)-Math.hypot(b.x-pos.x,b.y-pos.y));
+   const hour=date.getHours(),size=roster.cellSize;
+   for(const p of nearby.slice(0,40)){
+    const old=byPath.get(p.id);
+    if(old){old.seen=now;continue;}
+    if(byPath.size>=48)continue;
+    const cx=Math.floor(p.x/size),cy=Math.floor(p.y/size);
+    let best=null,score=175;
+    for(let x=cx-1;x<=cx+1;x++)for(let y=cy-1;y<=cy+1;y++){
+     const buckets=roster.cells.get(x+':'+y);if(!buckets)continue;
+     for(const away of [0,1])for(const r of buckets[away]){
+      if(taken.has(r.id)||r.student&&(hour<7||hour>=20))continue;
+      const activity=schedule(r,date);
+      if(away!==Number(activity!=='home'&&activity!=='commute_to_place'))continue;
+      const endpoint=away?r.place:r.home;
+      const distance=Math.hypot(p.x-endpoint.x,p.y-endpoint.y);
+      if(distance>170)continue;
+      // Travellers suit an actor heading toward their next stop. A player
+      // never sees this actor teleport if that destination is far away.
+      const dest=activity==='commute_home'?r.home:activity==='commute_to_place'?r.place:null;
+      const rank=distance+(dest?(-22-16*Math.cos((p.a||0)-Math.atan2(dest.y-p.y,dest.x-p.x))):0);
+      if(rank<score){best=r;score=rank;}
+     }
+    }
+    if(best){taken.add(best.id);byPath.set(p.id,{r:best,seen:now});}
+   }
+  }
+  function decorate(people){
+   if(!byPath.size)return people;
+   return people.map(p=>{
+    const r=byPath.get(p.id)?.r;
+    return r?{...p,residentId:r.id,outfitId:r.id,role:r.look,sex:r.sex,child:r.look==='child',backpack:p.backpack||r.student}:p;
+   });
+  }
+  function closest(g,E){
+   const pos=g.playerAvatar;
+   if(!pos?.outside||!byPath.size||g.pursuit||g.practicalExamActive||E.accidentActive?.(g)||E.policeHold?.(g))return null;
+   let best=null,gap=3.35;
+   for(const p of E.walkersNear({...g,x:pos.x,y:pos.y},5)){
+    const r=byPath.get(p.id)?.r,d=Math.hypot(pos.x-p.x,pos.y-p.y);
+    if(!r||p.falling||d>gap||E.propertySegmentClear?.(pos,p,null,.18,false)===false)continue;
+    const bodies=E.pedestrianSceneBodies?.(g,pos.x,pos.y,8)||[];
+    if(bodies.some(b=>[.25,.5,.75].some(t=>E.pedestrianClearance({x:pos.x+t*(p.x-pos.x),y:pos.y+t*(p.y-pos.y)},b)<.18)))continue;
+    best={r,activity:schedule(r,new Date(g.worldT*1000))};gap=d;
+   }
+   return best;
+  }
+  return {update,decorate,closest,reset(){byPath.clear();taken.clear();}};
+ }
  // Each simulated day offers a local call for help. Reuse a real parked
  // vehicle, never spawn an obstacle or alter the shared vehicle template.
  function createAssistance(E){
   const calls=[
-   ['Rozładowany akumulator','Silnik nie odpala. Kierowca prosi o przekazanie adresu do warsztatu.','Podaj warsztatowi miejsce postoju','Mechanik przyjął zgłoszenie i jedzie na parking.'],
-   ['Przebita opona','Kierowca nie ma koła zapasowego. Na którym parkingu ma go szukać pomoc drogowa?','Przekaż lokalizację pomocy drogowej','Pomoc drogowa zna już miejsce postoju. Kierowca dziękuje.'],
-   ['Awaria chłodzenia','Kierowca czeka na transport auta. Dyspozytor prosi o dokładne miejsce odbioru.','Potwierdź odbiór auta z parkingu','Dyspozytor potwierdził wysłanie lawety.']
+   ['Rozładowany akumulator','Rozrusznik ledwo kręci. Masz czym zmierzyć napięcie?','Pożycz miernik kierowcy','Kierowca sprawdził akumulator i zamówił wymianę. Oddał Ci miernik.','Miernik napięcia'],
+   ['Przebita opona','Mam zapas i podnośnik, ale nie mam czym odkręcić śrub. Pomożesz?','Podaj klucz do kół','Kierowca założył zapas i zwrócił klucz. Dziękuje za pomoc.','Klucz do kół'],
+   ['Awaria chłodzenia','Spod maski idzie para. Nie dojadę do warsztatu. Masz kontakt z dyspozytorem?','Zgłoś lawetę przez radio','Dyspozytor przyjął zgłoszenie. Kierowca czeka na parkingu.','Radiotelefon']
   ];
   let current=null,delay=0,inspection=null;
   const dayOf=g=>Math.floor((g.worldT||0)/86400);
@@ -16,9 +80,15 @@
    const day=data?.assistedDay;
    if(Number.isSafeInteger(day)&&day>=0&&day<=dayOf(g))g.assistedDay=day;
    else delete g.assistedDay;
+   const task=data?.streetAid;delete g.streetAid;
+   if(task&&task.day===dayOf(g)&&task.day!==g.assistedDay&&['fetch','return'].includes(task.stage)&&typeof task.id==='string'){
+    const car=E.parkedCars?.find(n=>n.id===task.id);
+    if(car&&Math.hypot(car.x-g.x,car.y-g.y)<=210&&Number.isFinite(task.x)&&Number.isFinite(task.y)&&Math.hypot(task.x-car.x,task.y-car.y)<=4.5)
+     g.streetAid={id:car.id,day:task.day,stage:task.stage,x:task.x,y:task.y};
+   }
   }
   function blocked(g){
-   return g.done||g.tow||g.practiceExam||g.practicalExam||g.practicalExamActive||g.fuelQuiz||g.roadQuiz||
+   return g.done||g.pursuit||g.tow||g.practiceExam||g.practicalExam||g.practicalExamActive||g.fuelQuiz||g.roadQuiz||
     g.mission?.phase==='quiz'||E.accidentActive?.(g)||E.policeHold?.(g)||g.assistedDay===dayOf(g);
   }
   // Night event: two actual locations beside a parked car, no new traffic or save schema.
@@ -35,16 +105,18 @@
    return null;
   }
   function scan(g,dt=0,force=false){
+   if(g.streetAid&&(!g.playerAvatar?.outside||g.streetAid.day!==dayOf(g)))delete g.streetAid;
    if(blocked(g)||!E.parkedNear||!Number.isFinite(g.worldT)||Math.abs(g.v)>6){current=null;delay=0;inspection=null;return null;}
    delay-=dt;
    if(delay>0&&!force)return current;
    delay=.5;
-   const pos=g.playerAvatar?.outside?g.playerAvatar:g,day=dayOf(g);
+   const pos=g.playerAvatar?.outside?g.playerAvatar:g,day=dayOf(g),task=g.streetAid,centre=task||pos;
    let found=null,selectedCar=null,selectedSeed=0;
-   for(const car of E.parkedNear(pos.x,pos.y,32,g)){
+   for(const car of E.parkedNear(centre.x,centre.y,task?6:32,g)){
+    if(task&&task.id!==car.id)continue;
     if(!Number.isInteger(car.site)||car.crashed||car.damage?.severity>0||E.recoveryControls?.(g,car.id))continue;
     const d=Math.hypot(car.x-pos.x,car.y-pos.y);
-    if(d>32||!Number.isFinite(d))continue;
+    if(d>(task?410:32)||!Number.isFinite(d))continue;
     let seed=day;
     for(const c of String(car.id))seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0;
     if(seed%4!==0)continue;
@@ -54,7 +126,7 @@
     found={id:car.id,day,distance:d,near,place:E.urbanSites?.[car.site]?.label||'Parking',call:calls[(seed>>>2)%calls.length]};
     selectedCar=car;selectedSeed=seed;
    }
-   if(found&&(selectedSeed%8===0||inspection)){
+   if(found&&!task&&(selectedSeed%8===0||inspection)){
     const same=current?.id===found.id&&current.day===day;
     // Check geometry only on arrival or an explicit panel action, never per rendered frame.
     const points=inspection?.points||(same&&!force?current.check?.points:inspectionPoints(g,selectedCar));
@@ -63,14 +135,38 @@
      found.check={stage,points,distance,near:!!g.playerAvatar?.outside&&distance<=1.15&&E.propertySegmentClear?.(pos,target,null,.34,false)!==false};
     }
    }
-   if(!found)inspection=null;
+   if(!found){inspection=null;delete g.streetAid;}
+   if(found&&!found.check&&E.vehicle){
+    const fetching=task?.stage==='fetch',vehicle=E.vehicle(g.index),point=fetching?(E.playerBodies?.(g)?.[0]||g):task||selectedCar;
+    const distance=Math.hypot(pos.x-point.x,pos.y-point.y);
+    const close=fetching?distance<=Math.max(2.8,(point.length||vehicle.length)*.55)&&E.propertySegmentClear?.(pos,point,null,.1,false)!==false:
+     found.near&&(!task||distance<2.2&&E.propertySegmentClear?.(pos,point,null,.1,false)!==false);
+    found.equipment={stage:task?.stage||'offer',x:point.x,y:point.y,distance,close,item:found.call[4]};
+   }
    current=found;return found;
   }
   function assist(g,shown){
    const now=scan(g,0,true);
    if(!now?.near||now.check||now.id!==shown?.id||now.day!==shown.day)return null;
-   g.assistedDay=now.day;current=null;
+   if(now.equipment&&(now.equipment.stage!=='return'||!now.equipment.close||shown.equipment?.stage!=='return'))return null;
+   g.assistedDay=now.day;current=null;delete g.streetAid;
    return now.call[3];
+  }
+  function service(g,shown,action){
+   const event=scan(g,0,true),q=event?.equipment;
+   if(!q||!g.playerAvatar?.outside||event.id!==shown?.id||event.day!==shown.day||shown.equipment?.stage!==q.stage)return null;
+   if(action==='cancel'&&g.streetAid){delete g.streetAid;current=null;return 'Zakończono pomoc. Sprzęt został u Ciebie.';}
+   if(!q.close)return null;
+   if(q.stage==='offer'&&action==='accept'){
+    g.streetAid={id:event.id,day:event.day,stage:'fetch',x:g.playerAvatar.x,y:g.playerAvatar.y};current=null;
+    return 'Podejdź do swojego pojazdu i wybierz sprzęt. Strzałka wskaże drogę.';
+   }
+   if(q.stage==='fetch'&&calls.some(c=>c[4]===action)){
+    if(action!==q.item)return 'Ten przedmiot nie rozwiąże problemu. Przeczytaj prośbę kierowcy i wybierz ponownie.';
+    g.streetAid.stage='return';current=null;
+    return 'Masz sprzęt. Wróć pieszo do kierowcy na parkingu.';
+   }
+   return q.stage==='return'&&action==='deliver'?assist(g,event):null;
   }
   function inspect(g,shown,action){
    const now=scan(g,0,true),check=now?.check;
@@ -88,16 +184,23 @@
    return 'Zgłoszono usterkę. Kierowca pozostaje na parkingu do naprawy. Zadanie zakończone.';
   }
   function helpLabel(){
+   if(current?.equipment?.stage==='fetch')return current.equipment.close?'SPRZĘT':'PO SPRZĘT';
+   if(current?.equipment?.stage==='return')return current.equipment.close?'POMÓŻ':'WRÓĆ';
    if(current?.check&&current.distance<20){const q=current.check;return q.near?'ŚWIATŁA':(q.stage===0?'PRZÓD ': 'TYŁ ')+Math.ceil(q.distance)+' m';}
    return current?.near?'POMÓŻ':current?.distance<20?'SOS '+Math.ceil(current.distance)+' m':'';
   }
-  return {restore,scan,assist,inspect,helpLabel,actor:n=>current&&current.id===n.id?{...n,hazardLights:true}:n};
+  function helpTarget(){
+   const q=current?.equipment;
+   if(!q||q.stage==='offer')return null;
+   return {x:q.x,y:q.y,label:(q.stage==='fetch'?'SPRZĘT':'KIEROWCA')+' · '+Math.ceil(q.distance)+' m'};
+  }
+  return {restore,scan,assist,inspect,service,helpLabel,helpTarget,items:calls.map(c=>c[4]),actor:n=>current&&current.id===n.id?{...n,hazardLights:true}:n};
  }
  function create(o){
   const {E,getGame,save,pause,status,navigate}=o;
   const Player=root.TrenerkiDrivingPlayer?.create(E);
   const Careers=root.drivingCareers;
-  const assistance=createAssistance(E);let seenCall=null;
+  const assistance=createAssistance(E);let seenCall=null,neighbors=null,conversation=null;
   let registry=null,registryPending=false,registryRetryAt=0,open=false,online={state:'offline',peers:[]},lastPose=-Infinity,lastJobTarget='',repairQuote=null,lastWalkNotice='';
   const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
   const style=el('style');style.textContent='#drive-life[hidden]{display:none}#drive-life{position:fixed;inset:0;z-index:35;background:#101d2aee;display:flex;align-items:center;justify-content:center;padding:12px}#drive-life>div{width:min(100%,620px);max-height:100%;overflow:auto;background:#182f40;color:#f3ead9;border:1px solid #bda272;border-radius:10px;padding:16px}#drive-life button{min-height:42px;margin:4px;padding:7px 12px}#drive-life h2{margin:0 0 8px}#drive-life p{line-height:1.45}#drive-life-jobs{display:grid;gap:6px}#drive-life-jobs button{display:block;width:100%;text-align:left;margin:0}#drive-life-online{font-size:12px;color:#bddee5}#drive-life-result{color:#ffe0a1}#drive-life-balance{font-weight:bold}';document.head.append(style);
@@ -106,6 +209,48 @@
   const close=el('button','Wróć do gry ×');close.id='drive-life-close';box.append(close);
   const result=el('p');result.id='drive-life-result';result.setAttribute('role','status');box.append(result);
   const callBox=el('div');callBox.id='drive-life-assistance';box.append(callBox);
+  const chat=el('div');chat.id='drive-life-chat';box.append(chat);
+  function updateResidents(){
+   const g=getGame();if(!neighbors||!E.walkersNear||g.practicalExamActive)return;
+   const pos=foot()?g.playerAvatar:g;
+   neighbors.update(g,E.walkersNear(foot()?{...g,x:pos.x,y:pos.y}:g,160));
+   conversation=neighbors.closest(g,E);
+  }
+  function renderChat(){
+   const g=getGame();chat.replaceChildren();chat.hidden=!foot()||!neighbors;
+   if(chat.hidden)return;
+   const person=neighbors.closest(g,E);conversation=person;
+   if(!person){chat.append(el('p','Podejdź do przechodnia i wybierz ROZMOWA.'));return;}
+   const {r,activity}=person;
+   const clock=s=>String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor(s%3600/60)).padStart(2,'0');
+   const label=r.student?'szkoły':'pracy',place=r.place?.label;
+   const hello=g.lastConversation===r.id?'Znowu się spotykamy!':'Dzień dobry!';
+   const reply={commute_to_place:'Idę do '+label+'. Zaczynam o '+clock(r.schedule.activity_start_seconds)+'.',
+    commute_home:'Wracam do domu. Na dziś koniec '+(r.student?'lekcji.':'pracy.'),
+    work:'Mam chwilę przerwy. Kończę zmianę o '+clock(r.schedule.activity_end_seconds)+'.',
+    school:'Mam przerwę między lekcjami.',home:'Mieszkam tu niedaleko. Jestem na spacerze.'}[activity];
+   const name=el('h3',r.name),answer=el('p',hello),ask=el('button','Dokąd idziesz?'),where=el('button','Znasz okolicę?');
+   ask.id='drive-life-ask';where.id='drive-life-directions';chat.append(name,answer,ask,where);
+   function respond(body){
+    if(g!==getGame()||!open)return;
+    g.lastConversation=r.id;answer.textContent=body;save();
+   }
+   ask.onclick=()=>respond(reply+(place?' '+(r.student?'Szkoła':'Miejsce pracy')+' · '+place:''));
+   where.onclick=()=>{
+    const local=[r.street,r.town].filter(Boolean).join(', ');
+    const st=E.stations?.reduce((a,b)=>!a||Math.hypot(b.x-g.x,b.y-g.y)<Math.hypot(a.x-g.x,a.y-g.y)?b:a,null);
+    respond((local?'Znam tę okolicę. Moja ulica to '+local+'. ':'')+(st?'Najbliższa stacja CPN jest '+Math.max(10,Math.round(Math.hypot(st.x-g.x,st.y-g.y)/10)*10)+' m stąd w linii prostej.':'Mieszkam w tej okolicy.'));
+    if(!st||g.career?.active||g.mission?.phase==='drive'||!navigate)return;
+    where.disabled=true;
+    const go=el('button','Zaznacz CPN na mapie');go.id='drive-life-chat-cpn';chat.append(go);
+    go.onclick=()=>{
+     if(g!==getGame()||!open||g.career?.active||g.mission?.phase==='drive')return;
+     const target=E.gpsTarget(st.x,st.y,g.index,st.n);
+     if(!target||navigate(target)===false){tell('Brak trasy do tej stacji dla wybranego pojazdu.');return;}
+     closePanel();
+    };
+   };
+  }
   function renderCall(){
    const g=getGame(),event=assistance.scan(g,0,true);
    callBox.replaceChildren();callBox.hidden=!event;
@@ -124,7 +269,38 @@
     }
     return;
    }
-   callBox.append(el('h3',event.call[0]+' · '+event.place),el('p',event.call[1]));
+   callBox.append(el('h3',event.call[0]+' · '+event.place),el('p','„'+event.call[1]+'”'));
+   if(event.equipment){
+    const q=event.equipment;
+    function option(id,label,action){
+     const b=el('button',label);b.id='drive-aid-'+id;callBox.append(b);
+     b.onclick=()=>{
+      if(!open||g!==getGame())return;
+      const reply=assistance.service(g,event,action);
+      tell(reply||'Podejdź bliżej i sprawdź, czy kierowca nadal czeka na pomoc.');
+      if(reply){status(reply);save();}
+      renderCall();
+     };
+    }
+    if(q.stage==='offer'){
+     if(q.close)option('accept','Pomogę. Przyniosę sprzęt','accept');
+     else callBox.append(el('p',(foot()?'Podejdź':'Zaparkuj i podejdź pieszo')+' do auta na awaryjnych · '+Math.ceil(event.distance)+' m.'));
+    }else{
+     if(q.stage==='fetch'){
+      if(q.close){
+       callBox.append(el('p','Co zabierasz z pojazdu?'));
+       assistance.items.forEach((item,i)=>option('tool-'+i,item,item));
+      }else callBox.append(el('p','Wróć pieszo po sprzęt do swojego pojazdu · '+Math.ceil(q.distance)+' m.'));
+     }else{
+      callBox.append(el('p','Masz przy sobie · '+q.item));
+      if(q.close)option('deliver',event.call[2],'deliver');
+      else callBox.append(el('p','Wróć do miejsca rozmowy z kierowcą · '+Math.ceil(q.distance)+' m.'));
+     }
+     callBox.append(el('p','Wsiadanie do pojazdu przerwie pomoc.'));
+     option('cancel','Przerwij pomoc','cancel');
+    }
+    return;
+   }
    if(!event.near){
     callBox.append(el('p',(foot()?'Podejdź do auta':'Zaparkuj i podejdź pieszo do auta')+' ze światłami awaryjnymi. Odległość: '+Math.ceil(event.distance)+' m.'));
     return;
@@ -138,6 +314,8 @@
    };
   }
   const walk=el('button','Wysiądź z pojazdu');walk.id='drive-life-walk';box.append(walk);
+  const wardrobe=el('button','Zmień ubranie');wardrobe.id='drive-life-wardrobe';box.append(wardrobe);
+  wardrobe.onclick=()=>{if(open&&foot()&&o.wardrobe){closePanel();o.wardrobe();}};
   const brake=el('button','Zaciągnij hamulec postojowy');brake.id='drive-life-brake';box.append(brake);brake.onclick=()=>{const g=getGame();if(Math.abs(g.v)>.05){tell('Najpierw zatrzymaj pojazd.');return;}g.handbrake=true;tell('Hamulec postojowy włączony.');save();};
   const hint=el('p','Wysiądź lub wsiądź klawiszem E. Pieszo użyj W i S do chodzenia, A i D do obrotu. Przytrzymaj BIEG lub Z, aby biec. DO AUTA lub spacja obraca postać w stronę pojazdu. Zielone punkty na minimapie oznaczają zaparkowane pojazdy. Podejdź do drzwi dowolnego auta. WSIĄDŹ pozwala odjechać z parkingu. UKRADNIJ przejmuje auto z kierowcą i uruchamia pościg policji. Zatrzymaj się do kontroli lub zgub radiowóz.');box.append(hint);
   const balance=el('p');balance.id='drive-life-balance';box.append(balance);
@@ -157,26 +335,35 @@
    // Resolve the module from this exact HTML release, including its content hash.
    setTimeout(()=>{
     let worker=null,url=null,timer=null,settled=false;
-    const finish=counts=>{
+    const finish=(counts,roster)=>{
      if(settled)return;settled=true;registryPending=false;
      if(timer!==null)clearTimeout(timer);worker?.terminate();if(url)URL.revokeObjectURL(url);
-     if(counts&&Number.isSafeInteger(counts.units)&&counts.units>=0&&Number.isSafeInteger(counts.residents)&&counts.residents>=0){registry=counts;renderRegistry();}else{registryRetryAt=performance.now()+30000;world.textContent='Rejestr mieszkańców jest chwilowo niedostępny. Otwórz panel ponownie później.';}
+     if(counts&&Number.isSafeInteger(counts.units)&&counts.units>=0&&Number.isSafeInteger(counts.residents)&&counts.residents>=0){
+      registry=counts;renderRegistry();
+      if(roster?.cells instanceof Map&&root.TrenerkiDrivingResidents?.activity){
+       neighbors=createNeighbors(roster,root.TrenerkiDrivingResidents.activity);
+       updateResidents();if(open)renderChat();
+      }
+     }else{registryRetryAt=performance.now()+30000;world.textContent='Rejestr mieszkańców jest chwilowo niedostępny. Otwórz panel ponownie później.';}
     };
     try{
      const source=[...document.scripts].find(s=>/\/driving-residents(?:\.[a-f0-9]{12})?\.js(?:\?|$)/.test(s.src))?.src;
      if(!source||typeof Worker!=='function')throw Error('worker unavailable');
-     url=URL.createObjectURL(new Blob(['importScripts('+JSON.stringify(source)+');onmessage=e=>{try{const r=TrenerkiDrivingResidents.create(e.data);postMessage({counts:r.metadata.counts});}catch{postMessage({error:true});}}'],{type:'text/javascript'}));
+     url=URL.createObjectURL(new Blob(['importScripts('+JSON.stringify(source)+');onmessage=e=>{try{const r=TrenerkiDrivingResidents.create(e.data);postMessage({counts:r.metadata.counts,roster:TrenerkiDrivingResidents.streetRoster(r)});}catch{postMessage({error:true});}}'],{type:'text/javascript'}));
      worker=new Worker(url);
-     worker.onmessage=e=>finish(e.data?.counts||null);
+     worker.onmessage=e=>finish(e.data?.counts||null,e.data?.roster);
      worker.onerror=()=>finish(null);
      timer=setTimeout(()=>finish(null),30000);
-     worker.postMessage(E.worldRegistry());
+     // Do not clone the city's road network, thousands of signs, etc.
+     const rows=E.worldRegistry();
+     worker.postMessage(Array.isArray(rows)?rows.filter(r=>['parcel','building','church','cemetery','fuel_station','school_bus'].includes(r.kind)||r.kind.endsWith('_vehicle')):rows);
     }catch{finish(null);}
    },0);
   }
   function show(){if(getGame().practicalExamActive)return;pause();o.hideSettings?.();open=true;panel.hidden=false;result.textContent='';repairQuote=null;repair.textContent='Warsztat · sprawdź naprawę';refresh();close.focus();}
   function refresh(){
    const g=getGame(),cat=E.vehicle(g.index).cat;
+   wardrobe.hidden=!foot()||!o.wardrobe;
    const target=foot()&&Player.seatTarget(getGame());
    walk.textContent=foot()?(target?(target.theft?'Ukradnij · ':'Wsiądź · ')+E.vehicle(target.index).label:'Wsiądź do swojego pojazdu'):'Wysiądź z pojazdu';walk.disabled=!Player;
    const licensed=E.hasDrivingLicence?.(g,cat)===true;
@@ -187,7 +374,7 @@
     if(g.career?.active){
      const active=g.career.active,summary=el('p',active.title||active.label||'Aktywne zlecenie');jobs.append(summary);
      const target=Careers.target(E,g);if(target)jobs.append(el('p','Cel: '+(target.label||'punkt na mapie')));
-     const gps=el('button','Prowadź do celu');gps.id='drive-life-job-gps';gps.onclick=()=>{const t=Careers.target(E,g);if(t){navigate(t);closePanel();}};jobs.append(gps);
+     const gps=el('button','Prowadź do celu');gps.id='drive-life-job-gps';gps.onclick=()=>{const t=Careers.target(E,g);if(t){if(E.pauseMission?.(g))save();navigate(t);closePanel();}};jobs.append(gps);
      const phase=active.phase==='pickup'?'Odbiór':active.phase==='delivery'?'Dostawa':'Dostawa gotowa do rozliczenia';
      jobs.append(el('p',phase+' · '+active.pay+' zł. U celu zatrzymaj pojazd i zaciągnij hamulec postojowy na 2 sekundy.'));
      function finishJob(cancel){
@@ -212,7 +399,8 @@
      }
     }
    }
-   renderCall();renderPeers();renderRegistry();loadRegistry();
+   o.businesses?.(jobs,g,refresh);
+   renderCall();renderChat();renderPeers();renderRegistry();loadRegistry();
   }
   function renderPeers(){
    peers.textContent=online.state==='online'?'Wspólna mapa · '+online.peers.length+' innych graczy w pobliżu.':online.state==='another-session'?'Wspólna mapa jest aktywna w innej Twojej karcie.':online.state==='unavailable'?'Połączenie wspólnej mapy jest chwilowo niedostępne. Jazda i zapis pozostają dostępne.':'Zaloguj się przez konto Drive, aby zobaczyć innych graczy.';
@@ -230,6 +418,8 @@
    // Check speed and door clearance before pause clears the driving input.
    const r=foot()?Player.enter(getGame(),()=>Careers?.captureVehicle?.(E,getGame())):Player.exit(getGame());
    if(!r?.ok){if(open)tell(r);else o.notice?.(r?.reason);return r;}
+   if(!foot())delete getGame().streetAid;
+   else loadRegistry();
    pause();
    for(const id of ['category','vehicle']){const n=document.getElementById(id);if(n)n.disabled=foot();}
    o.resetCamera?.();closePanel();
@@ -243,17 +433,25 @@
   }
   walk.onclick=changeSeat;
   repair.onclick=()=>{if(!Careers)return;const g=getGame(),quote=Careers.quoteRepair(E,g);if(!quote?.ok){repairQuote=null;repair.textContent='Warsztat · sprawdź naprawę';tell(quote);return;}if(!repairQuote||quote.id!==repairQuote.id){repairQuote=quote;repair.textContent='Napraw ten pojazd · '+quote.amount+' zł';tell('Wycena naprawy: '+quote.amount+' zł z pieniędzy w grze.');return;}tell(Careers.repair(E,g,quote.id));repairQuote=null;repair.textContent='Warsztat · sprawdź naprawę';save();refresh();};
-  function restore(data){const g=getGame();assistance.restore(g,data);seenCall=null;Player?.restore(g,data?.playerAvatar);Careers?.restore(E,g,data?.career);lastJobTarget='';}
+  function restore(data){
+   const g=getGame();assistance.restore(g,data);seenCall=null;Player?.restore(g,data?.playerAvatar);Careers?.restore(E,g,data?.career);lastJobTarget='';
+   neighbors?.reset();conversation=null;
+   if(typeof data?.lastConversation==='string'&&/^resident:[\w:-]{1,128}$/.test(data.lastConversation))g.lastConversation=data.lastConversation;
+   else delete g.lastConversation;
+  }
   function tick(dt,keys={}){
    const g=getGame();
    const event=assistance.scan(g,dt);
    if(g.practicalExamActive)return;
-   if(event&&foot()&&event.distance<=20){
+   if(event&&foot()&&g.streetAid){
+    const key=event.id+'-'+event.equipment.stage+'-'+event.equipment.close;
+    if(key!==seenCall){seenCall=key;status(event.equipment.stage==='fetch'?(event.equipment.close?'Wybierz SPRZĘT przy swoim pojeździe.':'Idź do swojego pojazdu po sprzęt.'):(event.equipment.close?'Wybierz POMÓŻ, żeby przekazać sprzęt.':'Wróć do kierowcy ze sprzętem.'));}
+   }else if(event&&foot()&&event.distance<=20){
     const key=event.id+(event.check?'-light-'+event.check.stage+(event.check.near?'-near':'-far'):(event.near?'-near':'-far'));
     if(key!==seenCall){seenCall=key;status(event.check?'Nocna kontrola świateł. '+(event.check.near?'Wybierz ŚWIATŁA.':'Podejdź do wskazanej części auta.'):event.near?'Kierowca prosi o pomoc. Wybierz POMÓŻ.':'Auto na światłach awaryjnych. Podejdź, żeby pomóc.');}
    }else seenCall=null;
    if(foot()){Player.step(g,keys,dt);const note=Player.notice?.(g)||'';if(note&&note!==lastWalkNotice)status(note);lastWalkNotice=note;}
-   if(Careers){const r=Careers.tick(E,g,dt);if(r?.changed){status(r.ready?'Dostawa gotowa. Rozlicz zlecenie w menu Postać, świat i praca.':'Odbiór potwierdzony. Jedź do odbiorcy.');save();if(open)refresh();}const t=Careers.target(E,g),id=t?JSON.stringify([t.road,t.u,t.label]):'';if(id!==lastJobTarget){lastJobTarget=id;if(id&&(!g.mission||g.mission.phase!=='drive'))navigate(t);}}
+   if(Careers){const r=Careers.tick(E,g,dt);if(r?.changed){status(r.ready?'Dostawa gotowa. Rozlicz zlecenie w menu Postać, świat i praca.':'Odbiór potwierdzony. Jedź do odbiorcy.');save();if(open)refresh();}const t=Careers.target(E,g),id=t?JSON.stringify([t.road,t.u,t.label]):'';if(id!==lastJobTarget){lastJobTarget=id;if(id&&(!g.mission||g.mission.paused||g.mission.phase!=='drive'))navigate(t);}}
   }
   function receive(data){
    const peers=Array.isArray(data?.peers)?data.peers:[];
@@ -261,8 +459,16 @@
    if(open)renderPeers();
   }
   function nearby(){return !getGame().practicalExamActive&&performance.now()-(online.at||0)<6000?online.peers:[];}
-  function heartbeat(t,embedded){if(t-lastPose<1000)return;lastPose=t;const g=getGame();if(g.practicalExamActive)return;if(foot())for(const id of ['category','vehicle']){const n=document.getElementById(id);if(n)n.disabled=true;}if(!embedded)return;const p=foot()?Player.pose(g):g;window.parent.postMessage({type:'trenerki-driving-online-pose',mode:'journey',pose:{world:String(E.WORLD_VERSION)+'-'+E.ROAD_GEOMETRY_REVISION,x:p.x,y:p.y,a:p.a,v:foot()?(p.v||0):g.v,vehicle:g.index,onFoot:foot()}},location.origin);}
-  return {changeSeat,seatTarget:()=>Player?.seatTarget(getGame()),helpLabel:assistance.helpLabel,parkedActor:n=>getGame().practicalExamActive?n:assistance.actor(n),open:()=>open,foot,pose:()=>foot()?Player.pose(getGame()):null,restore,tick,receive,nearby,heartbeat,show,refresh};
+  function heartbeat(t,embedded){
+   if(t-lastPose<1000)return;lastPose=t;const g=getGame();if(g.practicalExamActive)return;
+   if(!registry&&!registryPending&&!g.v&&(g.roadQuiz||foot()))loadRegistry();
+   if(neighbors)updateResidents();
+   if(foot())for(const id of ['category','vehicle']){const n=document.getElementById(id);if(n)n.disabled=true;}
+   if(!embedded)return;const p=foot()?Player.pose(g):g;window.parent.postMessage({type:'trenerki-driving-online-pose',mode:'journey',pose:{world:String(E.WORLD_VERSION)+'-'+E.ROAD_GEOMETRY_REVISION,x:p.x,y:p.y,a:p.a,v:foot()?(p.v||0):g.v,vehicle:g.index,onFoot:foot()}},location.origin);
+  }
+  function residents(people){return !getGame().practicalExamActive&&neighbors?neighbors.decorate(people):people;}
+  const helpLabel=()=>assistance.helpLabel()||(foot()&&conversation?'ROZMOWA':'');
+  return {changeSeat,seatTarget:()=>Player?.seatTarget(getGame()),helpLabel,helpTarget:()=>foot()?assistance.helpTarget():null,parkedActor:n=>getGame().practicalExamActive?n:assistance.actor(n),open:()=>open,foot,pose:()=>foot()?Player.pose(getGame()):null,restore,tick,receive,nearby,heartbeat,show,refresh,residents};
  }
- root.TrenerkiDrivingLife={create,createAssistance};
+ root.TrenerkiDrivingLife={create,createAssistance,createNeighbors};
 })(typeof globalThis!=='undefined'?globalThis:this);

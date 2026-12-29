@@ -54,3 +54,13 @@ CI 48014496057: wszystkie 4 pakiety Chromium PASS na abba6aa. CI 48014496104/job
 
 ### 08.12.2026 — awaryjne wydanie P0
 PR #125, commit 7940b59: 4/4 workflow PASS; Chromium controls/vehicles/scenery/education i eas_parity_checks PASS. Użytkownik nakazał pilną publikację gotowych napraw. Przeniesiono wszystkie zmiany stabilizacyjne z zakresu 288371c..7940b59 na bazę produkcyjną fd3696a w jednym wydaniu naprawczym, bez prototypu egzaminu oraz bez ingerencji w inne kursy, konta, zapisy i mapę. Wszystkie 19 pozostałych hunks HTML zastosowano bez zmian; konflikt kontekstu pierwszego hunka wyłącznie z kodem egzaminu rozstrzygnięto przez przeniesienie identycznego HUD. Test geometrii i kabin ponownie PASS w izolacji. Wymagane pełne CI na dokładnej wersji bez egzaminu, potem publiczny manifest i faktyczny przejazd. PR #125 pozostaje draftem przyszłej rozbudowy. Pełne P0 otwarte.
+
+### 29.12.2026 — kampania, praca, piesi i egzamin
+
+Ten wpis aktualizuje stan z 7 grudnia. Dotyczy testów symulatora przed wydaniem.
+
+- Punkt 18. Kampania obejmuje 100 misji, 20 rozdziałów i oddzielny postęp dla 16 kategorii. Misja o numerze N wymaga przynajmniej N km aktywnej jazdy. Po wykonaniu etapów poprawna odpowiedź daje N punktów, błędna odejmuje jeden. Pauza, jazda inną kategorią i pościg nie doliczają drogi do wstrzymanego zadania. Testy obejmują wznowienie, stare zapisy i blokadę powtórnej nagrody.
+- Trasy. Dla misji 1–5 sprawdzono 80 planów z wymaganymi zdarzeniami. Dla misji 6–100 test w czterech grupach kategorii wyznaczył 5688 odcinków GPS i sprawdził 4704 czynności, w tym 1600 dojść pieszych. Dystans odtwarzano z trasy, bez ręcznego przejazdu każdego kilometra.
+- Punkty 08–10. Lokalny rejestr łączy przechodniów z miejscem zamieszkania i porą dnia. W spotkaniach przy awarii gracz pobiera właściwy przedmiot i wraca do kierowcy. W mieście działają zlecenia pięciu firm przy istniejących obiektach, po trzy dostawy na inwestycję. Rozliczenia działają tylko w grze. To lokalna symulacja, nie wspólna gospodarka serwerowa.
+- Punkt 19. Sprawdzono 120 tras i 16 kategorii. Poprawiono czas jazdy na trasie, dobór kolejnej trasy, rozpoznawanie obu stron pojazdu oraz schematy jednośladów. Egzamin ma charakter treningowy.
+- Testy interfejsu wykonano w Chromium z klawiaturą i emulacją dotyku. Odbiór na fizycznym telefonie, długotrwała wydajność oraz publiczny manifest wymagają odrębnej weryfikacji.

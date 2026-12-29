@@ -1,10 +1,46 @@
 /* © 2026 TRENERKI. Deterministic, fictional NPC registry; no real account data. */
 (function(root,factory){
  'use strict';
- const api=Object.freeze({create:factory,schemaVersion:1,generationVersion:'residents-prl-v1'});
+ // The registry uses Monday 00:00 as day zero. The UI explicitly converts
+ // local game time into this calendar before matching a person to a street.
+ function activity(schedule,student,day,s){
+  if(!schedule.destination_id||day%7>=5||s<schedule.departure_seconds)return 'home';
+  if(s<schedule.activity_start_seconds)return 'commute_to_place';
+  if(s<schedule.activity_end_seconds)return student?'school':'work';
+  return s<schedule.activity_end_seconds+schedule.commute_seconds?'commute_home':'home';
+ }
+ // The worker exports a sparse street cast, not the accounts, salaries or
+ // 63,000 household records. Both endpoints reference the same resident.
+ // Existing pavement actors provide the safe path and collision identity.
+ function streetRoster(registry){
+  const cells=new Map(),people=new Map(),cellSize=128;
+  function include(r,place,away){
+   const key=Math.floor(place.x/cellSize)+':'+Math.floor(place.y/cellSize);
+   if(!cells.has(key))cells.set(key,[[],[]]);
+   const bucket=cells.get(key)[Number(away)];
+   if(bucket.length>=6)return;
+   if(!people.has(r.id)){
+    const address=registry.get(r.unit_id)?.address,work=registry.get(r.schedule.destination_id);
+    people.set(r.id,{id:r.id,sex:r.sex,name:r.display_name,student:r.role==='student',
+     look:r.age_at_epoch<13?'child':r.age_at_epoch<18?'teen':r.age_at_epoch>=65?'elder':r.sex==='female'?'woman':'adult',
+     home:r.home,street:address?.street,town:address?.town,schedule:r.schedule,
+     place:work?{label:work.label,x:work.x,y:work.y,sector:work.sector}:null});
+   }
+   bucket.push(people.get(r.id));
+  }
+  // Spread the cast over many households instead of choosing the first
+  // six people of every apartment block in apartment-number order.
+  for(const r of registry.residents.slice().sort((a,b)=>a.appearance_seed-b.appearance_seed)){
+   include(r,r.home,false);
+   const work=registry.get(r.schedule.destination_id);
+   if(work)include(r,work,true);
+  }
+  return {cells,cellSize};
+ }
+ const api=Object.freeze({create:(engine,options)=>factory(engine,options,activity),activity,streetRoster,schemaVersion:1,generationVersion:'residents-prl-v1'});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else root.TrenerkiDrivingResidents=api;
-})(typeof globalThis!=='undefined'?globalThis:this,function create(engine,options){
+})(typeof globalThis!=='undefined'?globalThis:this,function create(engine,options,scheduledActivity){
  'use strict';
  options=options||{};
  const SCHEMA=1,GENERATION='residents-prl-v1',CELL=128,MAX_RADIUS=1024,MAX_RESULTS=256,MAX_CANDIDATES=8192;
@@ -144,13 +180,9 @@
  function atTime(id,time=0){
   const r=typeof id==='string'?byId.get(id):id;if(!r||r.kind!=='resident')return null;
   finite(time,'world seconds');if(time<0||time>Number.MAX_SAFE_INTEGER)throw new RangeError('world seconds out of range');
-  const day=Math.floor(time/86400),s=time%86400,schedule=r.schedule,destination=byId.get(schedule.destination_id),workingDay=day%7<5;
-  let activity='home',p=r.home,requiresRoute=false;
-  if(workingDay&&destination){
-   if(s>=schedule.departure_seconds&&s<schedule.activity_start_seconds){activity='commute_to_place';requiresRoute=true;}
-   else if(s>=schedule.activity_start_seconds&&s<schedule.activity_end_seconds){activity=r.role==='student'?'school':'work';p=destination;}
-   else if(s>=schedule.activity_end_seconds&&s<schedule.activity_end_seconds+schedule.commute_seconds){activity='commute_home';p=destination;requiresRoute=true;}
-  }
+  const day=Math.floor(time/86400),s=time%86400,schedule=r.schedule,destination=byId.get(schedule.destination_id);
+  const activity=scheduledActivity(schedule,r.role==='student',day,s),requiresRoute=activity.startsWith('commute_');
+  const p=activity==='home'||activity==='commute_to_place'?r.home:destination;
   return {resident_id:r.id,activity,x:p.x,y:p.y,day,seconds:s,destination_id:activity==='commute_home'?r.unit_id:destination?.id??null,requires_route:requiresRoute,position_basis:requiresRoute?'departure-endpoint':'scheduled-endpoint',appearance_seed:r.appearance_seed,vehicle_id:r.vehicle_id};
  }
  function near(x,y,radius=180,query={}){

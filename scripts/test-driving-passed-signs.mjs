@@ -2,16 +2,23 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import worldEngine from '../public/academy/driving-world-engine.js';
 
-const url=process.argv[2]||'http://127.0.0.1:8787/academy/driving-world.html';
+const url=process.argv[2]||(process.env.DRIVING_TEST_HOST||'http://127.0.0.1:8787')+'/academy/driving-world.html';
 const E=worldEngine({population:false});
-const townSign=E.signs.find(s=>!s.visualOnly&&s.r.name==='Obwodnica Owidz'&&s.code==='E-18a'&&s.dir===-1);
+// Geometry revisions can move the town boundary to a different road.
+// Keep the actual Owidz exit, direction and consecutive close signs.
+const townSign=E.signs.find(({r,dir,value,visualOnly,code})=>{
+ if(visualOnly||code!=='E-18a'||value!=='Owidz'||dir!==-1||E.R.access(r.tag,E.vehicle(E.defaultVehicle),true))return false;
+ const ahead=E.signsAhead({r,dir,u:r.len},r.len),i=ahead.findIndex(s=>s.code==='E-18a');
+ return i>=0&&ahead[i].value===value&&ahead[i].along>5&&ahead[i+1]?.code==='B-33'&&ahead[i+1].along-ahead[i].along<8;
+});
+assert.ok(townSign,'expected accessible Owidz exit immediately followed by a speed limit');
 const r=townSign.r,dir=townSign.dir;
 const signs=E.signsAhead({r,dir,u:r.len},r.len),town=signs.find(s=>s.code==='E-18a'),limit=signs[signs.indexOf(town)+1];
 assert.ok(limit.code==='B-33'&&limit.along-town.along<8);
 const game=E.fresh();
 Object.assign(game,E.lane(r,dir,town.along-5),{a:E.direct(r,dir).a});
 const checkpoint={version:1,world:E.WORLD_VERSION,geometryRevision:E.ROAD_GEOMETRY_REVISION,vehicle:game.index,game};
-const browser=await chromium.launch();
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE_PATH||undefined});
 try{
  for(const mobile of [false,true]){
   const ctx=await browser.newContext({viewport:mobile?{width:390,height:700}:{width:1180,height:760},hasTouch:mobile,isMobile:mobile});
