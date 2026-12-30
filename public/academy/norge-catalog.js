@@ -117,14 +117,14 @@ window.TA_NORWAY_CATALOG = [
     "published": false,
     "source": "https://www.arbeidstilsynet.no/risikofylt-arbeid/arbeid-i-hoyden/bruk-av-personlofter/",
     "title": {
-      "pl": "Podesty ruchome (lift)",
-      "nb": "Personløfter (lift)",
-      "en": "Mobile elevating work platforms"
+      "pl": "Podesty ruchome (lift) – teoria",
+      "nb": "Personløfter (lift) – teori",
+      "en": "Mobile elevating work platforms – theory"
     },
     "description": {
-      "nb": "Teoretisk grunnlag for sikker bruk av personløftere; praktisk og utstyrsspesifikk opplæring kommer i tillegg.",
-      "pl": "Podstawy teoretyczne bezpiecznej pracy na podestach; osobno wymagana praktyka i szkolenie na konkretnym sprzęcie.",
-      "en": "Theory for safe MEWP use; practical and equipment-specific training are additional requirements."
+      "nb": "Du lærer å vurdere om en lift passer til oppgaven, og hva du må kontrollere før bruk. Praktisk og utstyrsspesifikk opplæring kommer i tillegg.",
+      "pl": "Nauczysz się oceniać, czy podest pasuje do zadania i co sprawdzić przed użyciem. Osobno potrzebujesz praktyki i szkolenia na konkretnym sprzęcie.",
+      "en": "Learn how to assess whether a platform suits the job and what to check before use. You also need practical and equipment-specific training."
     },
     "stages": {
       "nb": [
@@ -170,9 +170,9 @@ window.TA_NORWAY_CATALOG = [
     "published": false,
     "source": "https://www.arbeidstilsynet.no/risikofylt-arbeid/arbeid-i-hoyden/",
     "title": {
-      "pl": "Ochrona przed upadkiem (fallsikring)",
-      "nb": "Fallsikring",
-      "en": "Fall protection"
+      "pl": "Ochrona przed upadkiem – teoria",
+      "nb": "Fallsikring – teori",
+      "en": "Fall protection – theory"
     },
     "description": {
       "nb": "Forebygging av fall, valg av sikring og planlegging av redning. Øvelse og arbeidsplassvurdering må gjennomføres separat.",
@@ -228,9 +228,9 @@ window.TA_NORWAY_CATALOG = [
       "en": "Scaffolds and ladders – user theory"
     },
     "description": {
-      "nb": "Bruk av arbeidsplattform og stige; omfatter ikke kvalifikasjon for montering eller endring av stillas.",
-      "pl": "Użytkowanie platform i drabin; bez kwalifikacji do montażu lub przebudowy rusztowań.",
-      "en": "Use of platforms and ladders; does not qualify the learner to erect or modify scaffolding."
+      "nb": "Du lærer å kontrollere adkomst, skilting og belastning før bruk. Kurset gir ingen kvalifikasjon for montering eller endring av stillas.",
+      "pl": "Dowiesz się, jak sprawdzić dojście, oznakowanie i obciążenie przed pracą. Kurs nie daje uprawnień do montażu ani przebudowy rusztowań.",
+      "en": "Learn to check access, signs and loads before use. This course does not qualify you to erect or modify scaffolding."
     },
     "stages": {
       "nb": [
@@ -292,7 +292,7 @@ window.TA_NORWAY_CATALOG = [
         "Kartlegge farer og eksponering",
         "Vurdere sannsynlighet og konsekvens",
         "Velge tiltak og ansvar",
-        "Rest­risiko og oppstartskriterier",
+        "Restrisiko og oppstartskriterier",
         "Endringer, stopp og kommunikasjon",
         "SJA-case og kontroll av tiltak"
       ],

@@ -3,3 +3,6 @@
 
 .course-back,.course-start{display:inline-flex;align-items:center;min-height:44px;padding:8px 13px;border:1px solid #788f84;border-radius:8px;text-decoration:none;font-weight:700}.course-start{font-weight:600;border:0;padding:0;text-decoration:underline;text-underline-offset:3px}.course-back:hover,.course-start:hover{text-decoration:underline}
 .course-start:hover{text-decoration-thickness:2px}.stage-exam,.final-exam{font-weight:700;font-size:.95em;color:#163f33}.stage-exam{border-left:3px solid #b28a3d;padding-left:.8em}.final-exam{padding:14px;background:#e8f2ed;border-radius:8px;margin-bottom:0}.hero [data-no-offer]{display:flex;align-items:center;min-height:44px;margin-bottom:0}
+.panel,footer a,.brand{overflow-wrap:anywhere}
+.written-review{border-left:3px solid #b28a3d;padding-left:.8em}
+@media(max-width:480px){.panel{padding:16px}summary{min-height:44px;line-height:1.45;padding:8px 0}details{padding:5px 0}ol{padding-left:1.65rem}}

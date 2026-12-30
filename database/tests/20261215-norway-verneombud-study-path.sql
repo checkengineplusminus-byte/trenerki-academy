@@ -22,7 +22,10 @@ begin
    r:=public.ta_no_study('read','no-verneombud-40',lang);
    if(r->>'position')::int<>pos then raise exception 'Wrong position %, %',lang,pos;end if;
    if r->>'kind'='lesson'then
-    if exists(select from jsonb_array_elements(public.ta_no_lesson_photos('no-verneombud-40',expected_lesson+1,lang,null)) z where z->>'motion' is not null or z ? '_editorial' or nullif(z#>>'{check,why}','') is null)
+    if exists(select from jsonb_array_elements(public.ta_no_lesson_photos('no-verneombud-40',expected_lesson+1,lang,null)) z left join ta_norway_private.lesson_photos p on p.course_slug='no-verneombud-40' and p.lesson_no=expected_lesson+1 and p.photo_no=(z->>'n')::int
+     where p.photo_no is null or z ? '_editorial' or nullif(z#>>'{check,why}','') is null
+       or (p.motion_mp4 is null and z->>'motion' is not null)
+       or (p.motion_mp4 is not null and (nullif(trim(z->>'motion'),'') is null or z->>'motion' is distinct from p.labels->lang->>'motion')))
       or jsonb_array_length(public.ta_no_lesson_photos('no-verneombud-40',expected_lesson+1,lang,null)) not between 1 and 20
       then raise exception 'Gallery inaccessible or incomplete: lang %, lesson %, position %',lang,expected_lesson+1,pos; end if;
     expected_lesson:=expected_lesson+1;

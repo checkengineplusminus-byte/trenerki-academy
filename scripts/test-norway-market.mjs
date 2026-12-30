@@ -123,3 +123,19 @@ test('only a matching released offer shows checkout and invalid responses remove
   }
  }
 });
+
+test('all localised lesson titles and stages match the public outline and explain completion',()=>{
+ const outlines=JSON.parse(read('../../content/norway-public-programmes.json'));
+ const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+ assert.equal(outlines.length,24);
+ for(const c of courses) for(const lang of ['nb','pl','en']){
+  const page=read('norge/'+c.slug+'/'+lang+'.html');
+  const expected=outlines.find(p=>p.slug===c.slug&&p.locale===lang);
+  assert.ok(page.includes('<h1>'+escape(c.title[lang])+'</h1>'));
+  const actual=Array.from(page.matchAll(/<details[^>]*>([\s\S]*?)<\/details>/g),([_,html],index)=>
+   Array.from(html.matchAll(/<li>([^<]+)<\/li>/g),m=>[index+1,m[1]])).flat();
+  assert.deepEqual(actual,expected.lessons.map(([n,title])=>[n,escape(title)]));
+  assert.match(page,/<p class="final-exam">[^<]*\b16\b[^<]*\b13\b/);
+  assert.equal(page.includes('class="written-review"'),['no-sja-risikovurdering','no-hms-for-ledere'].includes(c.slug));
+ }
+});
