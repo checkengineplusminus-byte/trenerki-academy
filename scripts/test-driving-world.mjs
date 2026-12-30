@@ -2837,7 +2837,8 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
    assert.ok(E.startAccident(g,{x:g.x,y:g.y,a:g.a},()=>0,kind==="cyclist"?cy:null,kind==="pedestrian"?{kind,x:g.x,y:g.y,id:"person"}:null));
    assert.equal(g.accident.victim.kind,kind);assert.ok(!g.accident.wreck);
    for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(0));E.nextAccidentQuestion(g);}
-   E.tickAccident(g,2);assert.ok(g.accident.victim.collected);
+   E.tickAccident(g,2);assert.ok(!g.accident.victim.collected&&E.medicalCasualty(g));
+   E.tickAccident(g,E.ambulanceTiming.ready-2);E.tickAccident(g,E.ambulanceTiming.loaded);assert.ok(g.accident.victim.collected);
    const visuals=E.accidentVehicles(g);assert.ok(visuals.length&&visuals.every(o=>o.n.kind==="emergency"&&o.n.service===1));
    assert.ok(!g.traffic.includes(cy));
    const saved=JSON.parse(JSON.stringify(g)),restored=E.fresh(B);Object.assign(restored,saved);E.restoreAccidentQuiz(restored);assert.equal(restored.accident.victim.kind,kind);
@@ -2866,7 +2867,8 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   const casualty=E.medicalCasualty(g);assert.equal(casualty.fallFromX,p.x);assert.equal(casualty.fallFromY,p.y);assert.ok(E.playerBodies(g).every(b=>E.pedestrianClearance(casualty,b)>=.49));assert.ok(Number.isFinite(casualty.fallA));
   assert.ok(E.nearby(g,25).some(a=>a.id===p.id),"crosswalk geometry must remain present");
   for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(0));E.nextAccidentQuestion(g);}
-  E.tickAccident(g,2);assert.equal(E.medicalCasualty(g),null);assert.ok(E.casualtyUnavailable(g,p.id));
+  E.tickAccident(g,E.ambulanceTiming.ready);assert.ok(E.medicalCasualty(g));
+  E.tickAccident(g,E.ambulanceTiming.loaded);assert.equal(E.medicalCasualty(g),null);assert.ok(E.casualtyUnavailable(g,p.id));
   const saved=JSON.parse(JSON.stringify(g)),restored=E.fresh(B);Object.assign(restored,saved);E.restoreParkedDamage(restored,saved);
   restored.accident=null;assert.ok(E.casualtyUnavailable(restored,p.id));assert.ok(!E.crossingPeopleNear(restored,25).some(a=>a.id===p.id));
   restored.worldT+=121;assert.ok(!E.casualtyUnavailable(restored,p.id));
@@ -2901,8 +2903,9 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
   E.tickAccident(g,2);assert.ok(E.accidentVehicles(g).length&&E.accidentVehicles(g).every(o=>o.n.service===1));
   assert.equal(E.fallenRiders(g).length,1);assert.equal(E.fallenTwoWheelers(g).length,1);
   for(let i=0;i<3;i++){E.answerAccident(g,g.accident.orders[i].indexOf(0));E.nextAccidentQuestion(g);}
-  E.tickAccident(g,2);assert.equal(E.fallenRiders(g).length,0);assert.equal(E.fallenTwoWheelers(g).length,1);
-  E.tickAccident(g,3);assert.equal(E.fallenTwoWheelers(g).length,0);
+  E.tickAccident(g,E.ambulanceTiming.ready-2);assert.equal(E.fallenRiders(g).length,1);
+  E.tickAccident(g,E.ambulanceTiming.loaded);assert.equal(E.fallenRiders(g).length,0);assert.equal(E.fallenTwoWheelers(g).length,1);
+  E.tickAccident(g,E.ambulanceTiming.end-E.ambulanceTiming.loaded+.001);assert.equal(E.fallenTwoWheelers(g).length,0);
  }
  console.log("PASS 100 two-wheel impact poses, separate rider and vehicle, ambulance-only dispatch and medical handover");
 }
