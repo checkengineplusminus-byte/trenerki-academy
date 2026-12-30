@@ -44,3 +44,28 @@ for(const a of [0,.51,1.57,3.14,4.4])for(const side of [-1,1]){
 }
 assert.ok(culled>600&&visible>2000);
 console.log('PASS synchronized mirror cadence at 10 display rates, parked restart, moving lane and vehicle bounds', {visible,culled});
+
+// Rendering both mirrors after a busy junction should not leave the main
+// image permanently blurred. Preserve the low-cost geometry until fully idle.
+{
+ const controller=html.slice(html.indexOf(' let constrained=false'),html.indexOf(' function adaptDrive('));
+ const ratio=html.slice(html.indexOf(' function detailPixelRatio('),html.indexOf(' function resize(){',html.indexOf(' function detailPixelRatio(')));
+ const run=new Function(controller+ratio+`
+ let changes=0,quality=0,pressure=0,headroom=0,fastFrames=0;
+ function resize(){changes++;}
+ return (n,frame,work,small=true)=>{
+  compactAuto=small;
+  for(let i=0;i<n;i++)adaptWork(frame,work);
+  const p=automaticPixelRatio(390,700,1,true,pressure,constrained&&!recoveredPixels);
+  return [constrained,recoveredPixels,changes,Math.round(390*700*p*p)];
+ };`)();
+ assert.deepEqual(run(20,62,41),[true,false,1,208000]);
+ assert.deepEqual(run(30,18,16),[true,false,1,208000]);
+ assert.deepEqual(run(30,18,16),[true,true,2,320000]);
+ assert.deepEqual(run(6,54,41),[true,true,2,320000]);
+ assert.deepEqual(run(150,27,21),[true,true,2,320000]);
+ assert.deepEqual(run(15,54,41),[true,false,3,208000]);
+ assert.deepEqual(run(180,18,16,false),[true,false,3,208000]);
+ assert.equal(run(180,16,7)[0],false);
+ console.log('PASS compact pixel recovery, isolated stalls, persistent overload and full recovery');
+}

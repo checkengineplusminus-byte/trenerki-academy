@@ -641,6 +641,17 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // resolution, use the native visible canvas. Chrome presents it atomically
  // at the end of this RAF task, without a synchronous full-frame readback.
  let constrained=false,heavyFrames=0,healthyFrames=0;
+ // After a costly scene change, recover pixel density on small screens
+ // before taking on the full scenery and the extra presentation pass.
+ let compactAuto=false,recoveredPixels=false,pixelBalance=0;
+ function adaptCompactPixels(frame,work){
+  if(!compactAuto||!constrained){pixelBalance=0;recoveredPixels=false;return;}
+  const ready=recoveredPixels?(frame>35||work>28):(frame<25&&work<20);
+  pixelBalance=ready?pixelBalance+1:Math.max(0,pixelBalance-2);
+  if(pixelBalance>=(recoveredPixels?12:48)){
+   recoveredPixels=!recoveredPixels;pixelBalance=0;resize();
+  }
+ }
  function adaptWork(frame,work){
   const slow=frame>49||work>37;
   heavyFrames=slow?Math.min(10,heavyFrames+1):Math.max(0,heavyFrames-1);
@@ -650,6 +661,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }else if(constrained&&healthyFrames>=120){
    constrained=false;healthyFrames=heavyFrames=0;resize();
   }
+  adaptCompactPixels(frame,work);
  }
  function adaptDrive(frame,work){
   adaptWork(frame,work);
@@ -3207,9 +3219,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    dpr=Math.min(dpr,Math.sqrt(budget/(w*h)));
   }
   // Both manual modes survive reload, an automatic frame never overrides them.
+  const compact=w<760||mobileDisplay&&w<1000;
+  compactAuto=compact&&!lockedMotion&&!lockedSharp;
+  if(!compactAuto){pixelBalance=0;recoveredPixels=false;}
   if(!lockedMotion){
-   const compact=w<760||mobileDisplay&&w<1000;
-   dpr=(lockedSharp?detailPixelRatio:automaticPixelRatio)(w,h,devicePixelRatio||1,compact,pressure,constrained);
+   dpr=(lockedSharp?detailPixelRatio:automaticPixelRatio)(w,h,devicePixelRatio||1,compact,pressure,constrained&&!recoveredPixels);
   }
   canvas.dataset.motion=String(pressure);
   const W=Math.max(1,Math.round(w*dpr)),H=Math.max(1,Math.round(h*dpr));if(frameCanvas.width!==W)frameCanvas.width=W;if(frameCanvas.height!==H)frameCanvas.height=H;/* Present completed frames at native backing size; CSS scales the canvas to the viewport. */}
