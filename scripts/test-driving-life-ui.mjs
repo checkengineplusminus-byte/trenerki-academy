@@ -37,6 +37,16 @@ function runLifeUiRegression(source) {
  check(node('drive-life-jobs').children[0]===firstJob,'job DOM identity preserved');
  check(document.activeElement===firstJob,'job keyboard focus preserved');
  check(node('drive-life-online').textContent.includes('0 innych'),'peer status updated');
+ const peer={id:'other',name:'Kierowca',vehicle:0,x:50,y:40,v:8,a:3.1,onFoot:false};
+ life.receive({state:'online',peers:[peer]});
+ advance(2000);life.receive({state:'online',peers:[{...peer,x:66,a:-3.1}]});
+ check(life.nearby()[0].x===50,'packet does not teleport an existing driver');
+ advance(1000);const mid=life.nearby()[0];
+ check(mid.x===58&&Math.abs(mid.a-Math.PI)<1e-6,'smooth position and shortest-angle rotation');
+ advance(1000);check(life.nearby()[0].x===66,'arrived at next network position');
+ advance(2000);check(life.nearby()[0].opacity===0,'stale samples become markers');
+ advance(2010);check(!life.nearby().length&&peer.x===50,'expired sample removed without mutating transport');
+ life.receive({state:'online',peers:[]});
  const first=workers[0];first.onerror();
  check(first.terminated===1&&revoked.length===1,'failed worker cleaned');
  check(node('drive-life-world').textContent.includes('niedostępny'),'failure shown');

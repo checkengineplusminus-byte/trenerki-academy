@@ -118,10 +118,11 @@ var TrenerkiDrivingAudio=(function(){
    src.start(t,offset);
    return {src,filter,gain,pan};
   }
-  function stop(v,t){
+  function stop(v,t,decay=.009){
    if(!v)return;
-   set(v.gain.gain,0,t,.009);v.src.stop(t+.057);
-   if(v.body){set(v.bodyGain.gain,0,t,.009);v.body.stop(t+.057);}
+   const end=t+decay*6+.003;
+   set(v.gain.gain,0,t,decay);v.src.stop(end);
+   if(v.body){set(v.bodyGain.gain,0,t,decay);v.body.stop(end);}
   }
   // Turn signals keep ticking even with the drivetrain off. Use the same
   // lamp edge as the vehicle and HUD, not a second timer or the engine's
@@ -153,13 +154,13 @@ var TrenerkiDrivingAudio=(function(){
    src.start(ctx.currentTime);
   }
   function silence(){stopClick();relay=0;stopDrive();}
-  function stopDrive(){
+  function stopDrive(recovered=false){
    if(!active)return;
    const t=ctx.currentTime;
    active=false;
    for(const n of nearby)stop(n,t);
    nearby.length=0;
-   stop(own,t);stop(road,t);stop(scrub,t);stop(bell,t);
+   stop(own,t,recovered&&own?.fallen ? .076 : .009);stop(road,t);stop(scrub,t);stop(bell,t);
    own=road=scrub=bell=null;slip=nextUpdate=nextChurch=nextTraffic=0;
   }
   // Soft low-frequency intake pressure under load. The recorded engine
@@ -195,11 +196,11 @@ var TrenerkiDrivingAudio=(function(){
    const rumble=Math.sin(t*11)*.009+Math.sin(t*7.3)*.008;
    v.rpm=clamp(Math.max(idle*(load?1.53:1),coupled)*(1+rumble),idle*.96,max);
    const rev=v.rpm/max,rate=v.rpm/rpm0;
-   set(v.src.playbackRate,clamp(rate*doppler,.48,6.9),t,shifting ? .062 : load ? .075 : .11);
+   set(v.src.playbackRate,clamp(rate*doppler,.48,6.9),t,v.fallen ? .19 : shifting ? .062 : load ? .075 : .11);
    set(v.filter.frequency,tone*(.68+rev*.42+(load ? .45 : 0))*(v.pan ? .75 : 1),t);
    set(v.gain.gain,amount*(shifting ? .54 : load ? 1 : .66+rev*.12),t);
    if(v.body){
-    set(v.body.frequency,v.rpm*pulses/60,t,.067);
+    set(v.body.frequency,v.rpm*pulses/60,t,v.fallen ? .19 : .067);
     set(v.bodyGain.gain,amount*(load ? .105 : .029),t);
    }
   }
@@ -260,11 +261,12 @@ var TrenerkiDrivingAudio=(function(){
     drive(v,s*3.6,!n.braking&&s>1,(listener===g ? .087 : .145)*mix,t,clamp(343/(343-rate),.82,1.24));
    }
   }
-  function update(g,enabled,held){
+  function update(g,enabled,held,audible=false){
    if(retired)return;
-   if(!enabled||!g||ctx.state==="closed"){stopDrive();return;}
+   if(!enabled||!g||ctx.state==="closed"){stopDrive(audible&&!g?.accident);return;}
    const t=ctx.currentTime;
-   if(t<nextUpdate)return;
+   const fallen=!!g.accident?.playerFall;
+   if(t<nextUpdate&&fallen===!!own?.fallen)return;
    active=true;nextUpdate=t+.035;
    const onFoot=g.playerAvatar?.outside===true;
    if(onFoot||g.fuel<=0){
@@ -278,9 +280,16 @@ var TrenerkiDrivingAudio=(function(){
      if(k==="gas"||k==="reverse")throttle=true;
      else if(k==="brake"){throttle=false;break;}
     }
-    drive(own,g.v*3.6,throttle,.132,t);
+    // Once the clutch is out of the equation, neither the sliding
+    // chassis nor a previously held accelerator can spin the engine up.
+    // Use the recorded bike's idle and glide from the previous RPM.
+    own.fallen=fallen;
+    if(fallen){
+     own.gear=0;own.cutUntil=t;own.reverse=false;
+     drive(own,0,false,.093,t);
+    }else drive(own,g.v*3.6,throttle,.132,t);
    }
-   const speed=onFoot?0:Math.abs(g.v);
+   const speed=onFoot||fallen?0:Math.abs(g.v);
    if(speed>.35){
     if(!road)road=voice("road",t,false);
     const wet=g.weather?.wet||0;

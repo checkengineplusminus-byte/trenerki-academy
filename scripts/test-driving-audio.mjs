@@ -143,6 +143,46 @@ try{
   assert.equal(e.n,i+1);assert.equal(e.lit,edge.lit);
   assert.ok(e.rms>.001&&e.rms<.012&&e.peak<.04,'soft, audible relay contact');
  }
+ // One source must span the impact, the fall and the first-aid screen.
+ // Rendering the actual graph catches a still-live source with zero gain.
+ const bikes=vehicles.filter(v=>['motorcycle','moped'].includes(v.type));
+ assert.ok(bikes.length>0);
+ const runs=await page.evaluate(async bikes=>{
+  const runs=[];
+  for(const bike of bikes){
+   const sampleRate=24000,ctx=new OfflineAudioContext(1,sampleRate*5,sampleRate);
+   const mix=TrenerkiDrivingAudio.create({vehicle:()=>bike,urbanSites:[]},ctx);
+   const g={x:0,y:0,a:0,index:0,v:11,fuel:3,traffic:[],driftSlip:.25};
+   const tasks=[],sources=[],create=ctx.createBufferSource.bind(ctx);
+   ctx.createBufferSource=()=>{const s=create();sources.push(s);return s;};
+   const mark=(t,run)=>tasks.push(ctx.suspend(t).then(()=>{run();return ctx.resume();}));
+   const drive=()=>mix.update(g,true,true,true);
+   drive();const src=sources[0],high=mix.state().rpm;
+   let idle,rate,slip,off;
+   mark(.6,()=>{g.accident={playerFall:{},phase:'quiz'};drive();});
+   mark(.92,()=>{g.v=0;drive();});
+   mark(2,()=>{drive();idle=mix.state().rpm;slip=mix.state().slip;rate=src.playbackRate.value;});
+   mark(3,()=>{g.accident.phase='departure';drive();});
+   mark(3.6,()=>{mix.update(g,false,false,false);off=mix.state().active;});
+   mark(4,()=>{g.fuel=0;drive();});
+   mark(4.64,()=>mix.dispose());
+   const audio=await ctx.startRendering();await Promise.all(tasks);
+   const data=audio.getChannelData(0);
+   const rms=(start,end)=>{let v=0;for(let i=start;i<end;i++)v+=data[i]*data[i];return Math.sqrt(v/(end-start));};
+   let minimum=1;
+   for(let i=sampleRate*.4;i<sampleRate*3.5;i+=2400)minimum=Math.min(minimum,rms(i,i+2400));
+   runs.push({model:bike.model||bike.type,high,idle,rate,slip,minimum,off,muted:rms(Math.round(sampleRate*3.78),data.length),loops:sources.filter(s=>s.buffer===src.buffer).length});
+  }
+  return runs;
+ },bikes);
+ for(const r of runs){
+  assert.equal(r.loops,1,r.model+' engine restarted after a fall');
+  assert.ok(r.minimum>.0001&&r.minimum<.08,r.model+' continuous idle');
+  assert.ok(r.idle>1000&&r.idle<1620&&r.high>r.idle,r.model+' idle rpm after releasing the clutch');
+  assert.ok(Math.abs(r.rate-r.idle/1380)<.055,r.model+' playback speed follows RPM');
+  assert.equal(r.slip,0);assert.equal(r.off,false);assert.ok(r.muted<.00001);
+ }
+ console.log('PASS',runs.length,'two-wheelers keep their engine through a fall, slow to idle, mute on demand or empty fuel');
  assert.deepEqual(errors,[]);
  console.log('PASS actual lamp timing, manual and automatic cancellation, distinct pull/release, stopped and moving, mute and on foot',pull.rms,release.rms);
 }finally{await browser.close();}

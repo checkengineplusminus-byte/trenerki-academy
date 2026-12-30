@@ -453,12 +453,28 @@
    if(foot()){Player.step(g,keys,dt);const note=Player.notice?.(g)||'';if(note&&note!==lastWalkNotice)status(note);lastWalkNotice=note;}
    if(Careers){const r=Careers.tick(E,g,dt);if(r?.changed){status(r.ready?'Dostawa gotowa. Rozlicz zlecenie w menu Postać, świat i praca.':'Odbiór potwierdzony. Jedź do odbiorcy.');save();if(open)refresh();}const t=Careers.target(E,g),id=t?JSON.stringify([t.road,t.u,t.label]):'';if(id!==lastJobTarget){lastJobTarget=id;if(id&&(!g.mission||g.mission.paused||g.mission.phase!=='drive'))navigate(t);}}
   }
+  // Nearby sessions report positions only every two seconds. Interpolate
+  // successive observations locally, never feed delayed network poses into
+  // the physical traffic, scoring, save or rescue systems.
   function receive(data){
-   const peers=Array.isArray(data?.peers)?data.peers:[];
-   online={state:String(data?.state||'offline'),peers:peers.filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&[p.x,p.y,p.a,p.v].every(Number.isFinite)&&p.x>=0&&p.x<=E.SIZE&&p.y>=0&&p.y<=E.SIZE&&Number.isInteger(p.vehicle)&&E.R.vehicles[p.vehicle]).slice(0,32),at:performance.now()};
+   const peers=Array.isArray(data?.peers)?data.peers:[],at=performance.now();
+   const previous=new Map(nearby().map(p=>[p.id,p]));
+   const duration=Math.max(250,Math.min(2500,at-(online.at??at)));
+   online={state:String(data?.state||'offline'),peers:peers.filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&[p.x,p.y,p.a,p.v].every(Number.isFinite)&&p.x>=0&&p.x<=E.SIZE&&p.y>=0&&p.y<=E.SIZE&&Number.isInteger(p.vehicle)&&E.R.vehicles[p.vehicle]).slice(0,32),at,duration,previous};
    if(open)renderPeers();
   }
-  function nearby(){return !getGame().practicalExamActive&&performance.now()-(online.at||0)<6000?online.peers:[];}
+  function nearby(){
+   const age=performance.now()-online.at;
+   if(getGame().practicalExamActive||!online.peers.length||age>=6000)return [];
+   const t=Math.min(1,Math.max(0,age/online.duration)),opacity=Math.max(0,Math.min(1,(3500-age)/1000));
+   return online.peers.map(p=>{
+    const q=online.previous.get(p.id);
+    if(!q||q.onFoot!==p.onFoot||q.vehicle!==p.vehicle||
+       Math.hypot(q.x-p.x,q.y-p.y)>(p.onFoot?8:65)*online.duration/1000+3)return {...p,opacity};
+    const turn=Math.atan2(Math.sin(p.a-q.a),Math.cos(p.a-q.a));
+    return {...p,x:q.x+(p.x-q.x)*t,y:q.y+(p.y-q.y)*t,a:q.a+turn*t,opacity};
+   });
+  }
   function heartbeat(t,embedded){
    if(t-lastPose<1000)return;lastPose=t;const g=getGame();if(g.practicalExamActive)return;
    if(!registry&&!registryPending&&!g.v&&(g.roadQuiz||foot()))loadRegistry();
