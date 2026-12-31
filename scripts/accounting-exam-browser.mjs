@@ -24,6 +24,8 @@ try{
    if(url.origin===origin){
     if(request.isNavigationRequest()&&url.pathname==='/program-ksiegowosci')
      return route.fulfill({response:await route.fetch({url:origin+'/program-ksiegowosci.html'})});
+    if(request.isNavigationRequest()&&url.pathname==='/temat-ksiegowosci')
+     return route.fulfill({response:await route.fetch({url:origin+'/temat-ksiegowosci.html'})});
     return route.continue();
    }
    if(url.hostname!=='kcvvixcjuwglfvdpypzs.supabase.co')return route.abort();
@@ -36,6 +38,18 @@ try{
    if(table==='ta-academy')return reply({is_admin:false});
    if(table==='ta_accounting_overview')return reply({is_editor:false,active_program:{topics:100,authored_topics:100}});
    if(table==='ta_accounting_core_topics_v3')return reply(topics);
+   if(table==='ta_accounting_core_materials_v3'&&url.searchParams.get('topic_no')==='eq.1'){
+    const single={...topics[0],editorial_status:'review_needed',learning_goal:'Cel testu',material:{
+     sections:Array.from({length:14},(_,i)=>({heading:'Segment '+(i+1),paragraphs:[
+      'Pierwszy akapit '+(i+1), 'Długi akapit. '.repeat(68), 'Ostatni akapit '+(i+1)
+     ]})),
+     examples:[1,2].map(i=>({title:'Przykład testowy '+i,steps:['Etap A','Etap B'],result:'Wynik testowy '+i})),
+     tables:[1,2].map(i=>({title:'Tabela testowa '+i,columns:['Zapis','Kwota'],rows:[['Pozycja '+i,'100 zł']]})),
+     exercises:Array.from({length:8},(_,i)=>({id:'test-'+i,type:'number',expected:10,prompt:'Próba '+(i+1)})),
+     practice:{task:'Wpisz testową odpowiedź.'},takeaways:['Koniec tej samej lekcji']
+    }};
+    return reply(request.headers().accept?.includes('vnd.pgrst.object')?single:[single]);
+   }
    if(table==='ta_accounting_core_materials_v3')return reply(topics.map(row=>({topic_no:row.topic_no,editorial_status:'review_needed',material:{exercises:[]}})));
    if(table==='ta-exam'){
     const input=request.postDataJSON();
@@ -81,6 +95,29 @@ try{
   assert.deepEqual(errors,[]);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3));
   console.log(width+'px: prerequisites, exam, six answers, sample diploma and reload passed with a synthetic API');
+  // This fixture never leaves the local test server. No answer or homework submission.
+  await page.goto(origin+'/temat-ksiegowosci?temat=1&start=wstep');
+  const txt=text=>page.getByText(text,{exact:true});
+  await txt('Koniec tej samej lekcji').waitFor();
+  for(const label of ['Pierwszy akapit 1','Ostatni akapit 1','Ostatni akapit 14',
+    'Wynik testowy 1','Wynik testowy 2','Tabela testowa 1','Tabela testowa 2',
+    'Próba 1','Próba 8','Wpisz testową odpowiedź.']){
+   assert(await txt(label).isVisible(),label+' should render immediately');
+  }
+  assert.equal(await page.getByRole('button',{name:/Czytaj dalej|pokaż pierwszą część|Następna część|Następny przykład/}).count(),0);
+  const field=page.getByLabel('Rozwiązanie pracy domowej',{exact:true});
+  await field.fill('Szkic testowy');
+  await page.getByRole('button',{name:'Wróć na początek lekcji',exact:false}).click();
+  const inView=async label=>txt(label).evaluate(el=>{const b=el.getBoundingClientRect();return b.top>=0&&b.top<innerHeight;});
+  await page.getByRole('button',{name:'Przykład — Zobacz rozwiązanie',exact:true}).click();
+  assert(await inView('Przykład testowy 1'),'Jump to worked examples on the same page');
+  await page.getByRole('button',{name:'Zadanie — Wpisz własną pracę',exact:true}).click();
+  assert(await inView('Tu oddajesz rozwiązanie'),'Jump to written work on the same page');
+  assert.equal(await field.inputValue(),'Szkic testowy');
+  assert.equal(await page.getByRole('textbox',{name:'Odpowiedź liczbowa'}).count(),8);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3));
+  assert.deepEqual(errors,[]);
+  console.log(width+'px: continuous lesson text, examples, questions, jump links and draft retained');
   await context.close();
  }
 }finally{await browser.close();}

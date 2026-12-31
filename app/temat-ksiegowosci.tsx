@@ -82,7 +82,7 @@ function Fold({title,children}:{title:string;children:React.ReactNode}){
  const [open,setOpen]=useState(false);
  return <View style={s.fold}>
   <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} aria-expanded={open} style={s.accordionButton} onPress={()=>setOpen(v=>!v)}>
-   <Text style={[s.label,{flex:1}]}>{title}</Text><Text style={s.label}>{open?'−':'+'}</Text>
+   <Text style={[s.label,{flex:1,minWidth:0}]}>{title}</Text><Text style={s.label}>{open?'−':'+'}</Text>
   </Pressable>
   {open&&<View style={{gap:9,paddingBottom:10}}>{children}</View>}
  </View>;
@@ -96,42 +96,48 @@ function Terms({entries,passage}:{entries:any[];passage:string}){
    {list.length>4&&<Fold title="Pozostałe pojęcia">{list.slice(4).map((g,i)=><View key={i} style={s.wordRow}><Text style={s.label}>{g.term}</Text><Text selectable style={s.bodySmall}>{glossaryExplanation(g)}</Text></View>)}</Fold>}
  </Fold>;
 }
-function Reading({groups,shown,onMore}:{groups:string[][];shown:number;onMore:()=>void}){
- return <View style={{gap:13}}>
-  {groups.slice(0,shown).map((lines,i)=><View key={i} style={{gap:10}}>{lines.map((p,j)=><Text key={j} selectable style={s.body}>{p}</Text>)}</View>)}
-  {shown<groups.length&&<Pressable accessibilityRole="button" style={s.primaryButton} onPress={onMore}>
-    <Text style={s.primaryButtonText}>Czytaj dalej · fragment {shown+1} z {groups.length}</Text>
-  </Pressable>}
+function Reading({section}:{section:any}){
+ return <View style={{gap:12}}>
+  {readingBlocks(section).flat().map((paragraph:string,i:number)=><Text key={i} selectable style={s.body}>{paragraph}</Text>)}
  </View>;
 }
+
 function WorkedExample({example,index,total}:{example:{title:string;steps?:string[];result?:string;prediction?:string};index:number;total:number}){
  const steps=Array.isArray(example.steps)?example.steps:[];
- const [visible,setVisible]=useState(example.prediction?0:1);
- const finished=visible>steps.length;
- return <View style={s.card}>
+ return <View style={{gap:12}}>
   <Text style={s.eyebrowDark}>PRZYKŁAD {index+1} / {total}</Text>
   <Text accessibilityRole="header" style={s.h2}>{example.title}</Text>
-  {example.prediction&&<View style={s.guideNotice}><Text style={s.label}>Zanim poznasz rozwiązanie</Text><Text selectable style={s.body}>{example.prediction}</Text></View>}
-  {steps.slice(0,visible).map((part,i)=><View key={i} style={s.guidedStep}><Text style={s.guidedNumber}>{i+1}</Text><Text selectable style={[s.body,{flex:1}]}>{part}</Text></View>)}
-  <Text accessibilityLiveRegion="polite" style={s.small}>{finished?'Rozwiązanie odkryte':`Widoczne kroki: ${Math.min(visible,steps.length)} z ${steps.length}`}</Text>
-  {finished&&!!example.result&&<View style={s.resultBox}><Text style={s.label}>Wynik przykładu</Text><Text selectable style={s.body}>{example.result}</Text></View>}
-  <View style={s.nextControls}>
-   {finished?<Pressable accessibilityRole="button" style={s.backButton} onPress={()=>setVisible(example.prediction?0:1)}><Text style={s.buttonText}>Prześledź jeszcze raz</Text></Pressable>:
-    <>
-     <Pressable accessibilityRole="button" style={s.primaryButton} onPress={()=>setVisible(value=>Math.min(value+1,steps.length+1))}><Text style={s.primaryButtonText}>{visible===steps.length?'Sprawdź wynik przykładu':visible===0?'Zobacz pierwszy krok':'Odkryj następny krok'}</Text></Pressable>
-     {visible<steps.length&&<Pressable accessibilityRole="button" style={s.backButton} onPress={()=>setVisible(steps.length+1)}><Text style={s.buttonText}>Pokaż całe rozwiązanie</Text></Pressable>}
-    </>}
-  </View>
+  {!!example.prediction&&<Text selectable style={s.body}>{example.prediction}</Text>}
+  {steps.map((part,i)=><View key={i} style={s.guidedStep}><Text style={s.guidedNumber}>{i+1}</Text><Text selectable style={[s.body,{flex:1,minWidth:0}]}>{part}</Text></View>)}
+  {!!example.result&&<View style={s.resultBox}><Text style={s.label}>Wynik przykładu</Text><Text selectable style={s.body}>{example.result}</Text></View>}
  </View>;
 }
-function Task({exercise,topicNo,userId,initial,onSaved,starter,glossary,working,onEdit,onLock}:{starter:any;glossary:any[];working?:string;onEdit:(v:string)=>void;onLock:(lock:boolean)=>void;exercise:any;topicNo:number;userId:string;initial:string;onSaved:(id:string,answer:string)=>void}){
+
+function ExampleTable({table}:{table:any}){
+ const narrow=useWindowDimensions().width<650;
+ const columns=table.columns||table.headers||[];
+ const rows=table.rows||[];
+ return <View style={{gap:8}}>
+  {!!table.title&&<Text style={s.label}>{table.title}</Text>}
+  {narrow?rows.map((row:any[],i:number)=><View key={i} style={s.tableRecord}>
+    {row.map((v:any,j:number)=><View key={j} style={{flexDirection:'row',gap:8}}>
+     <Text style={[s.small,{flex:1,minWidth:0}]}>{columns[j]}</Text>
+     <Text selectable style={[s.bodySmall,{flex:1.5,minWidth:0,fontWeight:'600'}]}>{String(v)}</Text>
+    </View>)}
+   </View>):<ScrollView horizontal><View>
+    <View style={s.tableRow}>{columns.map((v:string,i:number)=><Text key={i} style={[s.cell,s.headCell]}>{v}</Text>)}</View>
+    {rows.map((row:any[],i:number)=><View key={i} style={s.tableRow}>{row.map((value:any,j:number)=><Text key={j} selectable style={s.cell}>{String(value)}</Text>)}</View>)}
+   </View></ScrollView>}
+ </View>;
+}
+function Task({exercise,topicNo,userId,initial,onSaved,starter,glossary}:{starter:any;glossary:any[];exercise:any;topicNo:number;userId:string;initial:string;onSaved:(id:string,answer:string)=>void}){
  const [order]=useState<number[]>(()=>displayChoices(exercise));
- const [answer,setAnswer]=useState(working??initial),[feedback,setFeedback]=useState<any>(()=>initial&&(working??initial)===initial ? checkExercise(exercise,initial) : null);
+ const [answer,setAnswer]=useState(initial),[feedback,setFeedback]=useState<any>(()=>initial ? checkExercise(exercise,initial) : null);
  const alreadyCorrect=!!initial&&checkExercise(exercise,initial).correct;
  const [saving,setSaving]=useState(false),[saved,setSaved]=useState(Boolean(initial)),[saveError,setSaveError]=useState('');
  const [hint,setHint]=useState(''),[hintBusy,setHintBusy]=useState(false),[hintError,setHintError]=useState('');
  const lock=useRef(false),hintLock=useRef(false);
- const change=(v:string)=>{if(lock.current||alreadyCorrect)return;onEdit(v);setAnswer(v);setFeedback(null);setSaved(false);setSaveError('');};
+ const change=(v:string)=>{if(lock.current||alreadyCorrect)return;setAnswer(v);setFeedback(null);setSaved(false);setSaveError('');};
  async function askQuizHint(){
   if(hintLock.current||typeof exercise?.id!=='string')return;
   hintLock.current=true;setHintBusy(true);setHintError('');
@@ -149,7 +155,7 @@ function Task({exercise,topicNo,userId,initial,onSaved,starter,glossary,working,
   const result=checkExercise(exercise,answer);
   setFeedback(result);setSaved(false);setSaveError('');
   if(!result.valid)return;
-  lock.current=true;onLock(true);setSaving(true);
+  lock.current=true;setSaving(true);
   try{
    const write=await supabase.from('ta_accounting_core_answers_v3').upsert(
     {user_id:userId,topic_no:topicNo,exercise_id:exercise.id,answer,updated_at:new Date().toISOString()},
@@ -159,7 +165,7 @@ function Task({exercise,topicNo,userId,initial,onSaved,starter,glossary,working,
    setSaved(true);
    onSaved(exercise.id,answer);
   }catch{setSaveError('Odpowiedź została sprawdzona lokalnie, ale nie zapisała się na koncie. Spróbuj ponownie.');}
-  finally{lock.current=false;onLock(false);setSaving(false);}
+  finally{lock.current=false;setSaving(false);}
  }
  return <View style={s.task}>
   <Text style={s.body}>{exercise.prompt}</Text>
@@ -226,20 +232,18 @@ export default function TematKsiegowosci(){
  const [homeworkError,setHomeworkError]=useState('');
  const [homeworkMessage,setHomeworkMessage]=useState('');
  const [busy,setBusy]=useState(true),[error,setError]=useState(''),[warning,setWarning]=useState('');
- const compact=useWindowDimensions().width<650;
- const [plan,setPlan]=useState(false),[checking,setChecking]=useState(false);
- const [working,setWorking]=useState<Record<string,string>>({});
- const [step,setStep]=useState<LearningStep>('learn');
- const [sectionIndex,setSectionIndex]=useState(0),[exampleIndex,setExampleIndex]=useState(0),[quizIndex,setQuizIndex]=useState(0);
- const [introComplete,setIntroComplete]=useState(false);
- const [readThrough,setReadThrough]=useState<Record<number,number>>({});
+ // All parts stay mounted. The plan only scrolls within the current lesson.
+ type Destination=LearningStep|`question-${number}`;
+ const offsets=useRef<Partial<Record<Destination,number>>>({});
+ const anchors=useRef<Partial<Record<Destination,React.ComponentRef<typeof View>|null>>>({});
+ const resume=useRef<Destination|null>(null);
  const [showExtraHomework,setShowExtraHomework]=useState(false),[showGlossary,setShowGlossary]=useState(false),[showSources,setShowSources]=useState(false);
  const [workshopIndex,setWorkshopIndex]=useState<number|null>(null);
  const [showFacts,setShowFacts]=useState(false);
  const scroll=useRef<React.ComponentRef<typeof ScrollView>>(null);
  const serial=useRef(0),owner=useRef('');
  const load=useCallback(async()=>{
-  const run=++serial.current;setChecking(false);setWorking({});setReadThrough({});setPlan(false);setBusy(true);setLesson(null);setError('');setWarning('');setAnswers({});setHomework(null);setHomeworkText('');homeworkTextRef.current='';setHomeworkReady(false);setHomeworkError('');setHomeworkMessage('');
+  const run=++serial.current;resume.current=null;offsets.current={};scroll.current?.scrollTo({y:0,animated:false});setBusy(true);setLesson(null);setError('');setWarning('');setAnswers({});setHomework(null);setHomeworkText('');homeworkTextRef.current='';setHomeworkReady(false);setHomeworkError('');setHomeworkMessage('');
   setCoachMessage(null);setCoachDraft('');setCoachBusy(false);setCoachError('');
   try{
    if(topic===null)throw new Error('Nieprawidłowy numer tematu.');
@@ -273,15 +277,15 @@ export default function TematKsiegowosci(){
    const exercises=Array.isArray(r.data.material?.exercises)?r.data.material.exercises:[];
    const firstOpen=exercises.findIndex((exercise:any)=>!checkExercise(exercise,previousAnswers[exercise.id]).correct);
    if(exercises.length && (Object.keys(previousAnswers).length || h.data)){
-    setQuizIndex(Math.max(0,firstOpen));
-    if(readIntro)setStep('learn');
-    else if(firstOpen<0)setStep(homeworkSubmitted(h.data)?'summary':'homework');
-    else setStep(Object.keys(previousAnswers).length?'practice':'learn');
+    if(!readIntro){
+     if(firstOpen<0)resume.current=homeworkSubmitted(h.data)?'summary':'homework';
+     else if(Object.keys(previousAnswers).length)resume.current=`question-${firstOpen}`;
+    }
    }
   }catch(e:any){if(run===serial.current)setError(e?.message||'Błąd odczytu lekcji.');}
   finally{if(run===serial.current)setBusy(false);}
  },[topic,router,readIntro]);
- useEffect(()=>{setStep('learn');setSectionIndex(0);setExampleIndex(0);setQuizIndex(0);setIntroComplete(false);setShowExtraHomework(false);setShowGlossary(false);setShowSources(false);setShowFacts(false);setWorkshopIndex(null);},[topic,readIntro]);
+ useEffect(()=>{setShowExtraHomework(false);setShowGlossary(false);setShowSources(false);setShowFacts(false);setWorkshopIndex(null);},[topic,readIntro]);
  useEffect(()=>{void load();return()=>{++serial.current;};},[load]);
  useEffect(()=>{
   const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
@@ -400,115 +404,98 @@ export default function TematKsiegowosci(){
  const currentCoachMessage=coachDraft===homeworkText.trim()?coachMessage:null;
 
  const sections=Array.isArray(m.sections)?m.sections:[];
- const currentSection=sections[Math.min(sectionIndex,Math.max(0,sections.length-1))];
- const blocks=readingBlocks(currentSection);
- const shown=readThrough[sectionIndex]||1;
- const sectionRead=shown>=blocks.length;
- const documentPractice=topic===1?introComplete&&sectionIndex===4&&sectionRead:!introComplete;
  const photoStart=Number.isInteger(m.photo_start_section)&&m.photo_start_section>0?m.photo_start_section-1:0;
- const photoIndex=(sectionIndex-photoStart)*2;
  const examples=Array.isArray(m.examples)?m.examples:[];
- const example=examples[exampleIndex];
  const tables=Array.isArray(m.tables)?m.tables:[];
- const currentTable=tables[exampleIndex];
  const exercises=Array.isArray(m.exercises)?m.exercises:[];
- const currentExercise=exercises[Math.min(quizIndex,Math.max(0,exercises.length-1))];
- const currentPassed=!!currentExercise&&checkExercise(currentExercise,answers[currentExercise.id]).correct;
  const firstMissing=exercises.findIndex((e:any)=>!checkExercise(e,answers[e.id]).correct);
  const guide=topic===null?null:BEGINNER_GUIDES[topic]||null;
- const position=LESSON_STEPS.findIndex(v=>v.id===step);
- function goStep(next:LearningStep){
-  if(checking||homeworkBusy)return;
-  setPlan(false);
-  if(next==='practice'&&firstMissing>=0)setQuizIndex(firstMissing);
-  setStep(next);
-  scroll.current?.scrollTo({y:0,animated:false});
+ const introLine=starter?.scene||guide?.intro||lesson?.learning_goal;
+ const generation=serial.current;
+ function jump(id:Destination){
+  if(id==='learn'){scroll.current?.scrollTo({y:0,animated:false});return;}
+  const node=anchors.current[id];
+  if(Platform.OS==='web'&&node&&'scrollIntoView' in node&&typeof node.scrollIntoView==='function'){
+   node.scrollIntoView({block:'start',behavior:'auto'});
+   return;
+  }
+  const y=offsets.current[id];
+  if(y!==undefined)scroll.current?.scrollTo({y:Math.max(0,y-10),animated:false});
  }
- function changePart(kind:'section'|'example'|'quiz',next:number){
-  if(checking||homeworkBusy)return;
-  if(kind==='section')setSectionIndex(next);
-  if(kind==='example')setExampleIndex(next);
-  if(kind==='quiz')setQuizIndex(next);
-  scroll.current?.scrollTo({y:0,animated:false});
+ function goStep(id:LearningStep){
+  resume.current=null;
+  jump(id==='practice'&&firstMissing>0?`question-${firstMissing}`:id);
+ }
+ // These views are direct children of the scroll container, so native offsets
+ // remain relative to its content even as images load or feedback expands.
+ function anchor(id:Destination){
+  return {
+   ref:(node:React.ComponentRef<typeof View>|null)=>{anchors.current[id]=node;},
+   onLayout:(event:import('react-native').LayoutChangeEvent)=>{
+    if(serial.current!==generation)return;
+    offsets.current[id]=event.nativeEvent.layout.y;
+    if(resume.current===id){
+     resume.current=null;
+     jump(id);
+    }
+   }
+  };
  }
  return <ScrollView ref={scroll} style={s.page} contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
   <View style={s.topBar}><Link href={{pathname:'/program-ksiegowosci',params:topic===null?{}:{section:String(Math.ceil(topic/10))}}} style={s.link}>← Program kursu</Link><Text style={s.small}>Temat {topic||'—'} / 100</Text></View>
   {busy&&<ActivityIndicator accessibilityLabel="Odczytywanie lekcji"/>}
   { !!error&&<View style={s.card}><Text accessibilityRole="alert" style={s.warning}>{error}</Text><Pressable accessibilityRole="button" onPress={()=>void load()} style={s.button}><Text style={s.buttonText}>Wczytaj ponownie</Text></Pressable></View>}
   {!!warning&&<Text style={s.warning}>{warning}</Text>}
-  {!busy&&lesson&&!error&&<View style={s.lessonBody}>
-   {step==='learn'&&!introComplete?<View style={s.lessonHero}>
+  {!busy&&lesson&&!error&&<React.Fragment key={lesson.topic_no}>
+   <View style={s.lessonHero}>
     <Text style={s.heroKicker}>KSIĘGOWOŚĆ OD PODSTAW</Text>
     <Text accessibilityRole="header" style={s.lessonTitle}>{starter?.focus||(lesson.topic_no===1?'Czym jest księgowość? Zacznijmy od zera':lesson.title_pl)}</Text>
-    <Text style={s.lessonGoal}>{starter?.scene||guide?.intro||lesson.learning_goal}</Text>
-   </View>:<Text accessibilityRole="header" style={s.topicLabel}>{lesson.title_pl}</Text>}
-   {compact&&<Pressable accessibilityRole="button" accessibilityState={{expanded:plan}} aria-expanded={plan} style={s.plan} onPress={()=>setPlan(v=>!v)}>
-    <Text style={s.label}>{position+1}/5 · {LESSON_STEPS[position]?.label}</Text>
-    <Text style={s.buttonText}>{plan?'Zwiń plan −':'Plan lekcji +'}</Text>
-   </Pressable>}
-   {(!compact||plan)&&<View style={s.stepRail}>
-    {LESSON_STEPS.map((item,i)=><Pressable key={item.id} accessibilityRole="button" accessibilityLabel={item.label+' — '+item.hint} accessibilityState={{selected:step===item.id}} aria-current={step===item.id?"step":undefined}
-     disabled={checking||homeworkBusy} onPress={()=>goStep(item.id)} style={[s.stepTile,step===item.id&&s.stepTileActive]}>
-     <Text style={[s.stepTitle,step===item.id&&s.stepTitleActive]}>{i+1}. {item.label}</Text>
+    <Text selectable style={s.lessonGoal}>{introLine}</Text>
+   </View>
+   <View style={s.stepRail} accessibilityLabel="Skróty w obrębie lekcji">
+    {LESSON_STEPS.map(item=><Pressable key={item.id} accessibilityRole="button" accessibilityLabel={item.label+' — '+item.hint} onPress={()=>goStep(item.id)} style={s.stepTile}>
+     <Text style={s.stepTitle}>{item.label}</Text>
     </Pressable>)}
-   </View>}
-   {step==='learn'&&<View style={s.stageBody}>
-    {!introComplete&&<View style={s.card}>
-     {starter?<><Text style={s.eyebrowDark}>JAK TO ROZUMIEĆ</Text>
-      <Text selectable style={s.body}>{starter.why}</Text>
-      {lesson.topic_no===1?<View style={s.challenge}>
-       <Text style={s.label}>Na początek</Text>
-       {sections.slice(0,4).map((part:any,i:number)=><Text key={i} style={s.bodySmall}>{part.heading}</Text>)}
-      </View>:<View style={s.challenge}>
-       <Text style={s.label}>A gdy zmieni się jeden szczegół?</Text>
-       <Text style={s.body}>{starter.check}</Text>
-       <Fold key={lesson.topic_no} title="Porównaj swój tok myślenia"><Text selectable style={s.body}>{starter.answer}</Text></Fold>
-      </View>}</>:<>
-       <Text style={s.h2}>Najpierw zrozum, o co chodzi</Text>
-       <Text style={s.body}>{m.intro||lesson.learning_goal}</Text>
-     </>}
+   </View>
+   <View style={s.article}>
+    <View style={{gap:10}}>
+     {!!starter&&<Text selectable style={s.body}>{starter.why}</Text>}
+     {!!lesson.learning_goal&&lesson.learning_goal!==introLine&&<Text selectable style={s.bodySmall}>{lesson.learning_goal}</Text>}
+     {!!m.intro&&m.intro!==starter?.why&&m.intro!==lesson.learning_goal&&m.intro!==introLine&&<Text selectable style={s.bodySmall}>{m.intro}</Text>}
+     {starter&&lesson.topic_no!==1&&<View style={s.challenge}>
+      <Text style={s.label}>A gdy zmieni się jeden szczegół?</Text>
+      <Text selectable style={s.body}>{starter.check}</Text>
+      <Fold title="Porównaj swój tok myślenia"><Text selectable style={s.body}>{starter.answer}</Text></Fold>
+     </View>}
      {guide?<Fold title="Podstawowe pojęcia">{guide.items.map((item,i)=><View key={i} style={s.wordRow}>
        <Text style={s.label}>{item.title}</Text><Text style={s.bodySmall}>{item.description}</Text>
      </View>)}</Fold>:<Terms entries={m.glossary} passage={(starter?.why||m.intro||'')+' '+lesson.title_pl}/>}
-    </View>}
-    {!introComplete&&<View style={s.nextControls}>
-      <Pressable accessibilityRole="button" style={s.primaryButton} onPress={()=>{setIntroComplete(true);setSectionIndex(0);scroll.current?.scrollTo({y:0,animated:false});}}><Text style={s.primaryButtonText}>Rozumiem — pokaż pierwszą część →</Text></Pressable>
-    </View>}
-    {introComplete&&currentSection&&<View style={s.card}>
-     <Text style={s.eyebrowDark}>CZĘŚĆ {sectionIndex+1} / {sections.length}</Text>
-     <Text accessibilityRole="header" style={s.h2}>{String(currentSection.heading||'Poznaj temat').replace(/^\d+\.\s*/,'')}</Text>
-     {sectionIndex===0&&!!m.intro&&<Fold title="Cel lekcji i wprowadzenie"><Text style={s.bodySmall}>{lesson.learning_goal}</Text><Text style={s.bodySmall}>{m.intro}</Text></Fold>}
-     <Reading key={lesson.topic_no+'-'+sectionIndex} groups={blocks} shown={shown} onMore={()=>setReadThrough(prev=>({...prev,[sectionIndex]:(prev[sectionIndex]||1)+1}))}/>
-     <Terms key={'terms'+sectionIndex} entries={m.glossary} passage={[currentSection.heading,...(currentSection.paragraphs||[])].join(' ')}/>
-     {typeof currentSection.curiosity?.text==='string'&&!!currentSection.curiosity.text.trim()&&<View style={s.curiosityBox}>
-      <Text style={s.curiosityTitle}>💡 Ciekawostka</Text><Text style={s.body}>{currentSection.curiosity.text}</Text>
-     </View>}
-     <SectionPhoto photo={currentSection.photo}/>
-     {sectionRead&&currentSection.reflection&&<Reflection key={lesson.topic_no+'-review-'+sectionIndex} value={currentSection.reflection}/>}
-     {photoIndex>=0&&Array.isArray(m.photo_practice)&&<PhotoPractice key={lesson.topic_no+'-section-'+sectionIndex} cards={m.photo_practice.slice(photoIndex,photoIndex+2)}/>}
-    </View>}
-    {documentPractice&&!!m.document_decision&&<Fold title="Przećwicz decyzję na dokumencie"><DocumentDecision key={lesson.topic_no} value={m.document_decision}/></Fold>}
-    {documentPractice&&!!m.walkthrough&&<Fold title="Przejdź przez przykład z pomocą"><AccountingWalkthrough key={lesson.topic_no} value={m.walkthrough}/></Fold>}
-    {introComplete&&<View style={s.nextControls}>
-       {sectionIndex===0&&<Pressable accessibilityRole="button" style={s.backButton} onPress={()=>{setIntroComplete(false);scroll.current?.scrollTo({y:0,animated:false});}}><Text style={s.buttonText}>← Podstawy</Text></Pressable>}
-       {sectionIndex>0&&<Pressable accessibilityRole="button" style={s.backButton} onPress={()=>changePart('section',sectionIndex-1)}><Text style={s.buttonText}>← Poprzednia część</Text></Pressable>}
-       {shown<blocks.length?null:sectionIndex<sections.length-1?<Pressable accessibilityRole="button" style={s.primaryButton} onPress={()=>changePart('section',sectionIndex+1)}><Text style={s.primaryButtonText}>Następna część →</Text></Pressable>:
-        <Pressable accessibilityRole="button" style={s.primaryButton} onPress={()=>goStep('example')}><Text style={s.primaryButtonText}>Zobacz przykład →</Text></Pressable>}
-    </View>}
-   </View>}
-   {step==='example'&&<View style={s.stageBody}>
-    {!example&&currentTable&&<Text style={s.bodySmall}>Sprawdź, co oznaczają nagłówki, a następnie przeczytaj jeden wiersz od lewej do prawej.</Text>}
-    {example&&<WorkedExample key={lesson.topic_no+'-'+exampleIndex} example={example} index={exampleIndex} total={examples.length}/>}
-    {currentTable&&<Fold key={exampleIndex} title="Zobacz tabelę do przykładu"><View style={s.card}><Text style={s.label}>{currentTable.title}</Text>
-     <ScrollView horizontal><View><View style={s.tableRow}>{(currentTable.columns||currentTable.headers||[]).map((v:string,i:number)=><Text key={i} style={[s.cell,s.headCell]}>{v}</Text>)}</View>
-      {(currentTable.rows||[]).map((row:any[],i:number)=><View key={i} style={s.tableRow}>{row.map((value:any,j:number)=><Text key={j} style={s.cell}>{String(value)}</Text>)}</View>)}
-     </View></ScrollView>
-    </View></Fold>}
-    <View style={s.nextControls}>
-     {exampleIndex>0&&<Pressable accessibilityRole="button" style={s.backButton} onPress={()=>changePart('example',exampleIndex-1)}><Text style={s.buttonText}>← Poprzedni przykład</Text></Pressable>}
-     {exampleIndex<Math.max(examples.length,tables.length)-1?<Pressable accessibilityRole="button" style={s.primaryButton} onPress={()=>changePart('example',exampleIndex+1)}><Text style={s.primaryButtonText}>Następny przykład →</Text></Pressable>:
-      <Pressable accessibilityRole="button" style={s.primaryButton} onPress={()=>goStep('practice')}><Text style={s.primaryButtonText}>Teraz spróbuj sam →</Text></Pressable>}
     </View>
+    {sections.map((section:any,i:number)=>{
+     const photoIndex=(i-photoStart)*2;
+     const withDocument=lesson.topic_no===1?i===4:i===0;
+     return <View key={i} style={s.articleSection}>
+      <Text accessibilityRole="header" style={s.h2}>{i+1}. {String(section.heading||'Poznaj temat').replace(/^\d+\.\s*/,'')}</Text>
+      <Reading section={section}/>
+      {typeof section.curiosity?.text==='string'&&!!section.curiosity.text.trim()&&<View style={s.curiosityBox}>
+       <Text style={s.curiosityTitle}>💡 Ciekawostka</Text><Text selectable style={s.body}>{section.curiosity.text}</Text>
+      </View>}
+      <SectionPhoto photo={section.photo}/>
+      {!!section.reflection&&<Reflection value={section.reflection}/>}
+      <Terms entries={m.glossary} passage={[section.heading,...(section.paragraphs||[])].join(' ')}/>
+      {photoIndex>=0&&Array.isArray(m.photo_practice)&&<PhotoPractice cards={m.photo_practice.slice(photoIndex,photoIndex+2)}/>}
+      {withDocument&&!!m.document_decision&&<Fold title="Przećwicz decyzję na dokumencie"><DocumentDecision value={m.document_decision}/></Fold>}
+      {withDocument&&!!m.walkthrough&&<Fold title="Przejdź przez przykład z pomocą"><AccountingWalkthrough value={m.walkthrough}/></Fold>}
+     </View>;
+    })}
+    {!sections.length&&!!lesson.body_text&&<Text selectable style={s.body}>{lesson.body_text}</Text>}
+   </View>
+   <View {...anchor('example')} style={s.stageBody}>
+    <Text accessibilityRole="header" style={s.stageHeading}>Przykłady</Text>
+    {Array.from({length:Math.max(examples.length,tables.length)},(_,i)=><View key={i} style={s.card}>
+     {!!examples[i]&&<WorkedExample example={examples[i]} index={i} total={examples.length}/>}
+     {!!tables[i]&&<ExampleTable table={tables[i]}/>}
+    </View>)}
     <Fold title="Dodatkowe przykłady, dokumenty i warsztaty">
      {m.photo_practice&&<PhotoPractice key={lesson.topic_no+'-photos'} cards={m.photo_practice}/>}
      {m.worksheet_demo&&<WorksheetDemo key={lesson.topic_no} value={m.worksheet_demo}/>}
@@ -517,32 +504,29 @@ export default function TematKsiegowosci(){
      {extras.workshops.map((w,i)=><View key={i} style={s.gloss}>
        <Pressable accessibilityRole="button" accessibilityState={{expanded:workshopIndex===i}} aria-expanded={workshopIndex===i}
          onPress={()=>setWorkshopIndex(workshopIndex===i?null:i)} style={s.accordionButton}>
-         <Text style={[s.label,{flex:1}]}>{w.title}</Text><Text style={s.label}>{workshopIndex===i?'−':'+'}</Text>
+         <Text style={[s.label,{flex:1,minWidth:0}]}>{w.title}</Text><Text style={s.label}>{workshopIndex===i?'−':'+'}</Text>
        </Pressable>
        {workshopIndex===i&&<View style={{gap:10}}>
-         {w.steps.map((line,j)=><View key={j} style={s.guidedStep}><Text style={s.guidedNumber}>{j+1}</Text><Text selectable style={[s.body,{flex:1}]}>{line.replace(/^\d+[.)]\s+/,'')}</Text></View>)}
+         {w.steps.map((line,j)=><View key={j} style={s.guidedStep}><Text style={s.guidedNumber}>{j+1}</Text><Text selectable style={[s.body,{flex:1,minWidth:0}]}>{line.replace(/^\d+[.)]\s+/,'')}</Text></View>)}
          {!!w.result&&<View style={s.resultBox}><Text style={s.label}>Wynik warsztatu</Text><Text selectable style={s.body}>{w.result}</Text></View>}
        </View>}
      </View>)}
     </View>}
     </Fold>
-   </View>}
-   {step==='practice'&&<View style={s.stageBody}>
-    <View style={s.card}>
-     <Text accessibilityRole="header" style={s.label}>Tu rozwiązujesz ćwiczenia · {sectionProgress?.correct||0} poprawnych</Text>
-     <Text style={s.eyebrowDark}>ĆWICZENIE {exercises.length?quizIndex+1:0} Z {(m.exercises||[]).length}</Text>
-     {currentExercise?<Task key={lesson.topic_no+'-'+currentExercise.id} starter={starter} glossary={m.glossary} working={working[currentExercise.id]} onEdit={v=>setWorking(old=>({...old,[currentExercise.id]:v}))} onLock={setChecking} exercise={currentExercise} topicNo={lesson.topic_no} userId={userId} initial={answers[currentExercise.id]||''} onSaved={(id,answer)=>setAnswers(old=>({...old,[id]:answer}))}/>:<Text style={s.body}>W tym temacie nie ma ćwiczeń do zapisania.</Text>}
-    </View>
-    <View style={s.nextControls}>
-     {quizIndex>0&&<Pressable accessibilityRole="button" style={s.backButton} onPress={()=>changePart('quiz',quizIndex-1)}><Text style={s.buttonText}>← Poprzednie ćwiczenie</Text></Pressable>}
-     {currentPassed&&quizIndex<exercises.length-1&&<Pressable accessibilityRole="button" style={s.primaryButton} onPress={()=>changePart('quiz',quizIndex+1)}><Text style={s.primaryButtonText}>Następne ćwiczenie →</Text></Pressable>}
-     {currentPassed&&quizIndex===exercises.length-1&&(sectionProgress?.passed?
-      <Pressable accessibilityRole="button" style={s.primaryButton} onPress={()=>goStep('homework')}><Text style={s.primaryButtonText}>Przejdź do pracy domowej →</Text></Pressable>:
-      <Pressable accessibilityRole="button" style={s.primaryButton} onPress={()=>goStep('practice')}><Text style={s.primaryButtonText}>Uzupełnij ćwiczenie {firstMissing+1} →</Text></Pressable>)}
-    </View>
-    {!currentPassed&&<Text style={s.small}>Kolejne ćwiczenie pojawi się po zapisaniu poprawnej odpowiedzi. Możesz wrócić do przykładu bez utraty swojej próby.</Text>}
-   </View>}
-   {step==='homework'&&<View style={s.stageBody}>
+   </View>
+   <View {...anchor('practice')} style={{gap:4}}>
+    <Text accessibilityRole="header" style={s.stageHeading}>Ćwiczenia</Text>
+    <Text style={s.bodySmall}>Tu rozwiązujesz ćwiczenia · {sectionProgress?.correct||0} poprawnych</Text>
+    {!exercises.length&&<Text style={s.body}>W tym temacie nie ma ćwiczeń do zapisania.</Text>}
+   </View>
+   {exercises.map((exercise:any,i:number)=><View key={exercise.id} {...anchor(`question-${i}`)} style={s.card}>
+    <Text accessibilityRole="header" style={s.eyebrowDark}>ĆWICZENIE {i+1} Z {(m.exercises||[]).length}</Text>
+    <Task exercise={exercise} topicNo={lesson.topic_no} userId={userId} starter={starter} glossary={m.glossary}
+     initial={answers[exercise.id]||''}
+     onSaved={(id,answer)=>{if(serial.current===generation&&owner.current===userId)setAnswers(old=>({...old,[id]:answer}));}}/>
+   </View>)}
+   <View {...anchor('homework')} style={s.stageBody}>
+    <Text accessibilityRole="header" style={s.stageHeading}>Praca domowa</Text>
    {m.practice&&<View style={s.practice}>
     <Text accessibilityRole="header" style={s.h2}>Tu oddajesz rozwiązanie</Text>
     {!sectionProgress?.passed&&<View style={s.guideNotice}>
@@ -637,8 +621,9 @@ export default function TematKsiegowosci(){
 
     {!m.practice&&<Text style={s.body}>W tej lekcji nie przewidziano pisemnej pracy domowej.</Text>}
     {nextReady&&<Pressable accessibilityRole="button" style={s.primaryButton} onPress={()=>goStep('summary')}><Text style={s.primaryButtonText}>Przejdź do podsumowania →</Text></Pressable>}
-   </View>}
-   {step==='summary'&&<View style={s.stageBody}>
+   </View>
+   <View {...anchor('summary')} style={s.stageBody}>
+    <Text accessibilityRole="header" style={s.stageHeading}>Podsumowanie</Text>
     {extras.facts.length>0&&<View style={s.card} testID="accounting-additional-facts">
      <Pressable accessibilityRole="button" accessibilityState={{expanded:showFacts}} aria-expanded={showFacts} onPress={()=>setShowFacts(!showFacts)} style={s.accordionButton}>
       <Text style={s.h2}>Ciekawostki do tematu</Text><Text style={s.label}>{showFacts?'−':'+'}</Text>
@@ -650,7 +635,7 @@ export default function TematKsiegowosci(){
      </View>;})}
     </View>}
     <View style={s.card}><Text style={s.h2}>Co zapamiętać?</Text>
-     {(m.takeaways||[]).map((v:string,i:number)=><View key={i} style={s.takeawayRow}><Text style={s.checkIcon}>✓</Text><Text style={[s.body,{flex:1}]}>{v}</Text></View>)}
+     {(m.takeaways||[]).map((v:string,i:number)=><View key={i} style={s.takeawayRow}><Text style={s.checkIcon}>✓</Text><Text style={[s.body,{flex:1,minWidth:0}]}>{v}</Text></View>)}
      {!(m.takeaways||[]).length&&<Text style={s.body}>{lesson.learning_goal}</Text>}
     </View>
     {(m.glossary||[]).length>0&&<View style={s.card}>
@@ -671,7 +656,7 @@ export default function TematKsiegowosci(){
     </View>
     {!nextReady&&<View style={s.guideNotice}>
      <Text style={s.label}>Co zrobić, aby przejść dalej?</Text>
-     {sectionProgress?.passed!==true&&<Pressable accessibilityRole="button" onPress={()=>{const missing=exercises.findIndex((e:any)=>!checkExercise(e,answers[e.id]).correct);setQuizIndex(Math.max(0,missing));goStep('practice');}} style={s.coachButton}><Text style={s.coachButtonText}>✍️ Wróć i popraw ćwiczenia →</Text></Pressable>}
+     {sectionProgress?.passed!==true&&<Pressable accessibilityRole="button" onPress={()=>goStep('practice')} style={s.coachButton}><Text style={s.coachButtonText}>✍️ Wróć i popraw ćwiczenia →</Text></Pressable>}
      {!hasHomework&&<Pressable accessibilityRole="button" onPress={()=>goStep('homework')} style={s.coachButton}><Text style={s.coachButtonText}>🧰 Otwórz pracę domową →</Text></Pressable>}
      <Text style={s.small}>Następny temat odblokuje się po poprawnym zapisaniu wymaganych ćwiczeń i oddaniu pracy. Sama rozmowa z Anielką nie zalicza tematu.</Text>
     </View>}
@@ -685,18 +670,14 @@ export default function TematKsiegowosci(){
     <Link href={{pathname:'/program-ksiegowosci',params:topic===null?{}:{section:String(Math.ceil(topic/10))}}} style={s.link}>Wróć do programu i swoich wyników</Link>
    </View>
 
-   </View>}
-   <View style={s.bottomNav}>
-    {position>0&&<Pressable accessibilityRole="button" onPress={()=>goStep(LESSON_STEPS[position-1].id)} style={s.backButton}><Text style={s.buttonText}>← {LESSON_STEPS[position-1].label}</Text></Pressable>}
-
    </View>
+   <Pressable accessibilityRole="button" onPress={()=>goStep('learn')} style={s.backButton}><Text style={s.buttonText}>↑ Wróć na początek lekcji</Text></Pressable>
    <Text style={s.legalLine}>Ćwiczenia służą nauce i wykorzystują fikcyjne dane. Nie zastępują porady księgowej ani podatkowej.</Text>
-  </View>}
+  </React.Fragment>}
  </ScrollView>;
 }
 
 const s=StyleSheet.create({
- plan:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',minHeight:44,paddingHorizontal:12,borderRadius:10,backgroundColor:'#E4ECEF'},
  fold:{paddingHorizontal:12,borderRadius:10,backgroundColor:'#F0F4F5',borderWidth:1,borderColor:'#D9E3E6'},
  challenge:{borderLeftWidth:3,borderLeftColor:'#B77B20',paddingLeft:12,gap:9},
  topicLabel:{fontSize:18,lineHeight:25,color:'#17344A',fontWeight:'800'},
@@ -717,15 +698,17 @@ const s=StyleSheet.create({
  homeworkButtonPrimary:{backgroundColor:'#21485D'},
  homeworkButtonPrimaryText:{color:'white',fontSize:14,fontWeight:'900'},
 
- lessonBody:{gap:10},
+ article:{borderRadius:15,borderWidth:1,borderColor:'#D4DDE1',padding:16,backgroundColor:'white',gap:24},
+ articleSection:{borderTopWidth:1,borderTopColor:'#E1E7EC',paddingTop:20,gap:13},
+ tableRecord:{padding:12,gap:8,borderRadius:10,backgroundColor:'#F1F5F9'},
+ stageHeading:{fontSize:22,fontWeight:'900',lineHeight:30,color:'#14263B',paddingTop:10},
  topBar:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:10,paddingVertical:3},
  lessonHero:{padding:20,backgroundColor:'#17344A',borderRadius:16,gap:7},
  heroKicker:{fontSize:11,letterSpacing:1.2,color:'#F4CD8B',fontWeight:'800'},lessonTitle:{fontSize:24,lineHeight:31,fontWeight:'900',color:'#FFFFFF'},
  lessonGoal:{fontSize:15,lineHeight:23,color:'#DFEAF2'},
- stepRail:{flexDirection:'row',gap:6,flexWrap:'wrap'},
- stepTile:{flexGrow:1,flexBasis:90,alignItems:'center',justifyContent:'center',minHeight:44,paddingHorizontal:4,paddingVertical:9,borderWidth:1,borderColor:'#C9D4DD',borderRadius:9,backgroundColor:'#fff'},
- stepTileActive:{backgroundColor:'#21485D',borderColor:'#21485D'},
- stepTitle:{fontSize:13,fontWeight:'700',color:'#324D60'},stepTitleActive:{color:'#fff'},stepIntroHint:{fontSize:13,fontWeight:'600',color:'#415C6C'},
+ stepRail:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',gap:4,borderBottomColor:'#D4DDE1',borderBottomWidth:1},
+ stepTile:{flexGrow:1,alignItems:'center',justifyContent:'center',minHeight:44,paddingHorizontal:2},
+ stepTitle:{fontSize:13,fontWeight:'800',textAlign:'center',color:'#21485D'},
  stageBody:{gap:10},
  primerList:{gap:9,marginTop:4},primerCard:{backgroundColor:'#EFF3F4',borderRadius:12,padding:11,flexDirection:'row',gap:11,alignItems:'flex-start'},
  primerIcon:{fontSize:25},bodySmall:{fontSize:14,lineHeight:22,color:'#425969'},
