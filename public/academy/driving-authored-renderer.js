@@ -397,6 +397,30 @@ function chassisMatrix(M,body){
  }
  return out;
 }
+// Couple the impact to the sprung shell, not the wheels. A short initial
+// compression peaks during the impulse. Suspension then unloads and settles
+// while the permanent dent remains. Both render paths share this clock.
+function contactFrame(q,damage,body,now){
+ if(!damage||!Number.isFinite(damage.at)||!Number.isFinite(now)){
+  if(body)q.sprung=chassisMatrix(q.matrix,body);
+  return;
+ }
+ const t=Math.max(0,now-damage.at);
+ if(t>=1.2){if(body)q.sprung=chassisMatrix(q.matrix,body);return;}
+ const delta=Math.max(0,(damage.deltaKmh||0)/3.6);
+ const hit=damage.hitAngle??damage.angle??0;
+ const force=1-Math.exp(-delta/7),corner=clamp((damage.hitLever??damage.lever??0)*.43,-.65,.65);
+ const wave=force*Math.exp(-4.45*t)*(1-(t/1.2)**3);
+ const decay=Math.exp(-6*t);
+ const cornerRoll=(body?.cornerRoll||0)*decay-.153*wave*Math.sin(14*t)*(Math.sin(hit)+corner*Math.cos(hit));
+ const loadPitch=(body?.loadPitch||0)*decay-.076*wave*Math.sin(17*t)*Math.cos(hit);
+ q.sprung=chassisMatrix(q.matrix,{cornerRoll,loadPitch});
+ const crushTime=.105+.06*force;
+ if(t<crushTime){
+  const old=damage.priorSeverity||0,progress=1-(1-t/crushTime)**2;
+  q.compression={...damage,severity:old+(damage.severity-old)*progress};
+ }
+}
 function projection(env,x,y,a,L,W,H,actor){
  if(![x,y,a,L,W,H].every(Number.isFinite)||Math.min(L,W,H)<=0)return null;
  const ca=Math.cos(a),sa=Math.sin(a),world=q=>[x+q[0]*ca-q[1]*sa,y+q[0]*sa+q[1]*ca,q[2]+(actor?.towZ||0)+q[0]*Math.sin(actor?.towPitch||0)],p=q=>env.P(...world(q));
@@ -680,7 +704,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   colors.push(rgb(["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4]),rgb(["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4]),rgb(["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5]),rgb("#ded9d1"),rgb(["#494235","#324c59","#575d43","#292a29"][(person>>>10)%4]),rgb("#986359"),rgb(["#a97c60","#94674e","#b18b71","#805c45"][person%4]));
   const parked=!player&&actor?.site!==undefined,lightOn=!parked&&!env.preview&&(env.sunlight?.level<.65||env.weather?.rain>.05),brake=!parked&&(player?!!env.g?.braking:!!actor?.braking),amb=clamp(env.ambient??1,.1,1);
   const scale=[L/S.length,W/S.width,H/S.height],M=q.matrix,near=1e-5,steering=clamp(player?(env.g?.visualSteering??env.g?.steering??0):actor?.steering||0,-1,1),lim=Mesh.steeringFor(S),roll=wheelRoll(env,S,player,actor);
-  const damage=actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&!(player&&env.g?.playerAvatar?.outside)&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
+  const damage=q.compression||actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&!(player&&env.g?.playerAvatar?.outside)&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
   const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0,(person>>>12)%4,(!env.mirror&&!env.pressure&&(player||backing>115))?"high":"low"));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,S.trackOnly?"line:"+(actor?.name||"1"):id));
   const sprung=q.sprung||M;
   function clipCoord(x,y,z,M){return [M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14],M[3]*x+M[7]*y+M[11]*z+M[15]];}
@@ -961,7 +985,8 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
  env={...env,sunVector:localSun(env.sunlight,a),daylight:clamp(env.sunlight?.level??env.ambient??1,0,1),film,cloud:clamp((env.weather?.cloud||0)+.9*film+(env.weather?.mist||0),0,1)};
  const spec=visualModel(m.id).spec,boundH=spec.trackOnly?H*spec.pantographHeight/spec.height:H;
  const q=projection(env,x,y,a,L,W,boundH,actor);if(!q)return true; // known body outside the frustum, not a generic car
- if(player&&!env.preview&&!env.mirror)q.sprung=chassisMatrix(q.matrix,env.g?.suspension);
+ if(!env.preview&&(player||actor?.damage))
+  contactFrame(q,actor?.damage||(player?env.g?.damage:null),player&&!env.mirror?env.g?.suspension:null,env.visualT??env.g?.worldT);
  const sample=!env.preview&&typeof performance!=="undefined";
  if(sample&&preferRaster(env,player,performance.now()))
   return softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor);
@@ -990,7 +1015,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   gl.viewport(0,bottom,width,height);gl.scissor(0,bottom,width,height);gl.depthMask(true);gl.disable(gl.BLEND);gl.colorMask(true,true,true,true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
   const {model,parts}=get(m.id,q.complete&&extent*(env.dpr||1)<112?"traffic":!env.mirror&&(env.preview||(env.quality>0&&(close||extent>150)))?"high":!env.mirror&&(close||extent>95)?"low":"traffic"),S=model.spec;
   const id=actor?.id??(player?"player":m.id),person=occupantHash(id);
-  const damage=actor?.damage||(player?env.g?.damage:null),severity=clamp(damage?.severity||0,0,.98),damageAngle=Number.isFinite(damage?.angle)?damage.angle:0;
+  const damage=q.compression||actor?.damage||(player?env.g?.damage:null),severity=clamp(damage?.severity||0,0,.98),damageAngle=Number.isFinite(damage?.angle)?damage.angle:0;
   gl.uniform4fv(uniform.uDamage,[severity,Math.cos(damageAngle),Math.sin(damageAngle),Number.isFinite(damage?.lever)?damage.lever:0]);
   gl.uniform3fv(uniform.uDimensions,[L,W,H]);
   gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],vehiclePalette(color,person));gl.uniform1fv(uniform["uGloss[0]"],vehicleGloss());

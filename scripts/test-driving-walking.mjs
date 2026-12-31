@@ -37,3 +37,25 @@ const occupied=scene([{...saved,length:.4,width:.4}],(a,b)=>a.x===b.x);
 assert.equal(occupied.restore(g,saved).code,'occupied-save');
 assert.equal(occupied.active(g),false);
 console.log('PASS: narrow bays, crossing traffic, blocked ground and safe reload.');
+
+// A held stick moves in screen space, independently of the avatar's yaw.
+const movement=scene(),walk=fresh(),step=input=>movement.step(walk,{viewYaw:0,...input},.025);
+assert.ok(movement.exit(walk).ok);
+const start=movement.pose(walk);
+for(let i=0;i<8;i++)assert.ok(step({left:true}));
+const left=movement.pose(walk);
+assert.ok(left.y<start.y&&Math.abs(left.x-start.x)<1e-9);
+assert.ok(Math.abs(left.a+Math.PI/2)<1e-9);
+assert.ok(!step({run:true}));
+assert.equal(movement.pose(walk).v,0);
+for(const throttle of [.1,.5,1]){
+ assert.ok(step({run:true,stickX:-.6*throttle,stickY:.8*throttle}));
+ assert.ok(Math.abs(movement.pose(walk).v-3*throttle)<1e-9);
+}
+const before=movement.pose(walk);
+assert.ok(step({viewYaw:Math.PI/2,reverse:true,run:true}));
+assert.ok(Math.abs(movement.pose(walk).y-before.y+.075)<1e-9);
+assert.ok(!step({}));
+assert.equal(movement.pose(walk).v,0);
+assert.ok(movement.enter(walk).ok);
+console.log('PASS: camera-relative walking, analog diagonal speed, stopping and re-entry.');

@@ -46,6 +46,7 @@ for(const kind of actors)for(const speed of [-5,3,10,16])for(const side of [-1,1
  assert.equal(E.accidentQuestion(g).number,1);assert.ok(E.medicalCasualty(g));quiz(g);
  E.tickAccident(g,2);g=restore(g);
  const carry=E.medicalRescue(g);
+ for(const medic of carry.crew)assert.ok(E.playerBodies(g).every(b=>E.pedestrianClearance(medic,b)>.34));
  assert.ok(carry.showBed&&carry.patient.z>.6);
  assert.equal(carry.patient.id,'qa-patient');assert.ok(!g.accident.victim.collected);
  assert.equal(carry.crew.length,2);
@@ -69,3 +70,64 @@ assert.ok(E.medicalCasualty(early));assert.equal(early.accident.elapsed,0);
 assert.equal(E.medicalRescue(early).n.service,1);
 assert.ok(html.includes('medicalMesh(transport,medFaces')&&html.includes('E.ambulanceTiming.ready:1.45'));
 console.log('PASS 24 ambulance approaches, patient and crew, three save phases, stretcher transfer, departure, no timeout while reading, early answer');
+
+// The empty cot must exit through the open rear doors, reach the patient's
+// side and lower before the patient is lifted clear of the road.
+{
+ let g=scene('pedestrian',12,1);
+ E.tickAccident(g,T.park+.43);
+ const inside=E.medicalRescue(g);
+ const along=({tail,bed})=>(bed.x-tail.x)*Math.cos(tail.a)+(bed.y-tail.y)*Math.sin(tail.a);
+ assert.ok(inside.showBed&&along(inside)>1&&inside.wheels===0);
+ E.tickAccident(g,1.1);g=restore(g);
+ const out=E.medicalRescue(g);assert.ok(along(out)<-1&&out.wheels===1&&out.doors===1);
+ E.tickAccident(g,T.ready);const ready=E.medicalRescue(g);
+ const offset=r=>Math.hypot(r.bed.x-r.patient.x,r.bed.y-r.patient.y);
+ assert.ok(ready.patient.z===0&&offset(ready)>.65&&ready.bed.z<.3&&ready.crew.every(p=>p.crouch>.95));
+ quiz(g);E.tickAccident(g,.34);g=restore(g);
+ const raised=E.medicalRescue(g);
+ assert.ok(raised.patient.z>raised.bed.z&&offset(raised)<offset(ready)&&offset(raised)>.1);
+ E.tickAccident(g,.62);
+ const secured=E.medicalRescue(g);
+ assert.ok(offset(secured)<.01&&secured.strapped===1&&secured.patient.z===secured.bed.z);
+}
+function footprint(n,p){return {...p,length:E.actorLength(n),width:E.actorWidth(n)};}
+function blockedAt(g,p,d){
+ const pose={...E.orientedPoint(p.x,p.y,p.a,d,0),a:p.a};
+ const car={kind:'car',id:'qa-boxed',dir:1,road:rd.id,d:12,v:0,crashed:true,crashAt:g.worldT,contactPose:pose};
+ g.traffic.push(car);return footprint(car,pose);
+}
+function clear(g,b){
+ const r=E.medicalRescue(g);
+ if(!r?.visible)return;
+ assert.ok(!r.plan.offScene&& !E.playerContact(g,r.p,r.p.a,E.actorLength(r.n),E.actorWidth(r.n)));
+ assert.ok(!E.npcContact(footprint(r.n,r.p),b),'ambulance entered another vehicle');
+}
+// A blocker inserted *after* path selection invalidates the departure.
+// Repeat with long ticks so a vehicle cannot be skipped between samples.
+for(const dt of [.05,.25,1.05]){
+ let g=scene('pedestrian',10,1);
+ E.tickAccident(g,T.ready);const p=E.medicalRescue(g).plan;
+ assert.ok(p.exit>12);
+ const barrier=blockedAt(g,p,8);
+ quiz(g);
+ for(let i=0;i<240&&g.accident;i++){E.tickAccident(g,dt);clear(g,barrier);}
+ assert.equal(g.accident,null,'blocked departure must release the player');
+}
+// A live driver approaching the occupied lane must brake and yield while
+// the rear doors are open, including idle traffic during quiz reading.
+{
+ const g=scene('pedestrian',10,1),p=E.medicalRescue(g).plan;
+ const ahead=E.orientedPoint(p.x,p.y,p.a,27,0),pos=E.projection(rd,ahead.x,ahead.y);
+ const dir=-p.dir;
+ const car={id:'qa-yield',kind:'car',road:rd.id,dir,d:dir===1?pos.u:rd.len-pos.u,lateral:pos.side*dir,v:11,wait:0,signal:0};
+ g.traffic.push(car);let slowed=false;
+ for(let i=0;i<55;i++){
+  E.advanceWorld(g,.16);
+  const b=footprint(car,{...E.npcPoint(car),a:E.npcHeading(car)});
+  clear(g,b);if(car.braking&&car.v<8)slowed=true;
+ }
+ assert.ok(slowed&&!car.crashed&&car.v<.7,'oncoming driver must brake before reaching the crew');
+ assert.equal(E.medicalRescue(g).doors,1);
+}
+console.log('PASS empty stretcher extraction, side transfer, restrained pickup, live yielding and blocked ambulance departures');

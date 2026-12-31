@@ -11,7 +11,9 @@ handlers.get('blur')();assert.equal(sent.length,0,'focus entering iframe must no
 handlers.get('keydown')(key('ArrowUp'));handlers.get('keydown')(key('KeyD',{tagName:'BUTTON'}));
 assert.deepEqual(sent.map(s=>s.data.code),['ArrowUp','KeyD']);assert.ok(sent.every(s=>s.to===origin&&s.data.type==='trenerki-driving-key'));
 handlers.get('keyup')(key('KeyD'));handlers.get('keyup')(key('ArrowUp'));assert.deepEqual(sent.slice(-2).map(s=>s.data.action),['up','up']);
-for(const tagName of ['INPUT','TEXTAREA','SELECT'])for(const code of ['ArrowUp','KeyW','Space']){const n=sent.length;handlers.get('keydown')(key(code,{tagName}));assert.equal(sent.length,n);}
+handlers.get('keydown')(key('KeyP'));handlers.get('keyup')(key('KeyP'));
+assert.deepEqual(sent.slice(-2).map(s=>[s.data.code,s.data.action]),[['KeyP','down'],['KeyP','up']]);
+for(const tagName of ['INPUT','TEXTAREA','SELECT'])for(const code of ['ArrowUp','KeyW','Space','KeyP']){const n=sent.length;handlers.get('keydown')(key(code,{tagName}));assert.equal(sent.length,n);}
 for(const target of [{tagName:'DIV',isContentEditable:true},{tagName:'SPAN',closest:()=>({})}]){const n=sent.length;handlers.get('keydown')(key('KeyW',target));assert.equal(sent.length,n);}
 for(const extras of [{ctrlKey:true},{metaKey:true},{altKey:true},{isComposing:true}]){const n=sent.length;handlers.get('keydown')(key('KeyW',undefined,extras));assert.equal(sent.length,n);}
 for(const tagName of ['BUTTON','A']){const n=sent.length;handlers.get('keydown')(key('Space',{tagName}));assert.equal(sent.length,n,'Space keeps native toolbar activation');}

@@ -2656,7 +2656,7 @@ function worldEngine(options={}){
  }
  function rememberMedicalRemoval(g,id,now){
   if(typeof id!=="string"&&!Number.isInteger(id))return;
-  const until=now+(typeof id==="string"&&id.startsWith("cycle-column-")?1900:120);
+  const until=now+(typeof id==="string"&&(id.startsWith("cycle-column-")||id.startsWith("stagger-"))?1900:120);
   g.medicalRemoved=(g.medicalRemoved||[]).filter(s=>s.id!==id&&s.until>now).slice(-63);
   g.medicalRemoved.push({id,until});
  }
@@ -2686,8 +2686,65 @@ function worldEngine(options={}){
   }
   return out;
  }
+ // Fifty independent adult walkers, spread across towns. Choose long blocks
+ // with a sidewalk, away from junctions, the spawn and dedicated cycle routes.
+ // Only the local spatial cells are sampled by traffic and the two cameras.
+ const staggerRoutes=[],staggerCells=new Map();
+ const staggerBlocks=roads.filter(r=>{
+  const f=roadsideProfile(r);
+  return r.urban&&r.tag.highway==="residential"&&f?.sidewalk&&!f.cycle&&!f.village&&f.end-f.start>90&&
+   !r.oneway&&!r.station&&!r.ramp&&!r.feature.roundabout&&!r.feature.parking&&!r.feature.siteAisle&&!r.feature.bridge;
+ }).map(r=>({r,seed:pedestrianIdentity("walk-block-"+r.id),...lane(r,1,r.len/2,0)})).sort((a,b)=>a.seed-b.seed);
+ for(const town of towns){
+  let count=0;
+  for(const {r,seed,x,y} of staggerBlocks){
+   if(Math.hypot(x-town.x,y-town.y)>1900||Math.hypot(x-14002,y-22450)<240||staggerRoutes.some(q=>Math.hypot(q.x-x,q.y-y)<340))continue;
+   const f=roadsideProfile(r),half=Math.min(64,(f.end-f.start)/2-9),mid=(f.start+f.end)/2;
+   const route={id:"stagger-"+town.id+"-"+count,town:town.id,road:r.id,x,y,start:mid-half,length:half*2,
+    edge:seed%2?1:-1,speed:.72+(seed%39)*.01,phase:(seed%631)*.01,offset:(seed%997)/997,rate:.24+((seed>>>9)%10)*.011};
+   staggerRoutes.push(route);
+   const pad=half+r.width/2+4;
+   indexItem(staggerCells,route,boundsKeys(x-pad,y-pad,x+pad,y+pad,CELL));
+   if(++count>=(town.id===0||town.id===towns.length-1?5:4))break;
+  }
+ }
+ function staggerPose(route,t){
+  // Tangent half-circles turn the walker around without reversing their
+  // heading in one frame. Vary the pace, balance and occasional larger drift
+  // onto the adjacent lane independently, fading the latter before each turn.
+  const {road,id,start,length,edge,speed,phase,offset,rate}=route,r=roads[road],radius=.44,arc=Math.PI*radius,lap=length+arc;
+  const distance=t*speed+offset*lap*2+.26*Math.sin(t*.83+phase),u=mod(distance,2*lap);
+  const dir=u<lap?1:-1,s=u%lap,turn=Math.max(0,s-length)/radius;
+  const along=s<length?s:length+radius*Math.sin(turn),d=start+(dir>0?along:length-along);
+  const w=speed+.26*.83*Math.cos(t*.83+phase),forward=dir*w*Math.cos(turn);
+  const k=clamp(Math.min(s,length-s)/5,0,1),fade=k*k*(3-2*k),fadeV=6*k*(1-k)*w*(s<length/2?1:-1)/5;
+  const a=t*rate+phase,b=t*(rate*3.7)+phase*2,c=t*.67+phase,h=Math.max(0,Math.sin(a));
+  const incursion=Math.min(2.2,r.width*.21);
+  const drift=.26*Math.sin(b)+.21*Math.sin(c)-incursion*h**4;
+  const driftV=.26*rate*3.7*Math.cos(b)+.21*.67*Math.cos(c)-4*incursion*h**3*rate*Math.cos(a);
+  const side=edge*(r.width*.5+.14+dir*radius*Math.cos(turn)+fade*drift);
+  const sideV=edge*(-dir*w*Math.sin(turn)+fade*driftV+fadeV*drift);
+  return {...lane(r,1,d,side),id,road,d,side,sideV,dir,kind:"pedestrian",role:"adult",unsteady:true,
+   wobble:.69*Math.sin(b+.48)+.31*Math.sin(t*1.91+phase),a:ang(r.a+Math.atan2(sideV,forward)),
+   v:Math.hypot(forward,sideV),walkDistance:distance,walking:true,crossing:false,entering:false};
+ }
+ function staggerNear(g,d=130,raw=false){
+  const out=[],t=g.worldT??g.t??0;
+  for(const route of around(staggerCells,g.x,g.y,d)){
+   if(casualtyUnavailable(g,route.id))continue;
+   const p=staggerPose(route,t),q=raw?p:pedestrianPose(g,p);
+   if(Math.hypot(q.x-g.x,q.y-g.y)>d)continue;
+   if(q!==p){
+    const r=roads[q.road],at=projection(r,q.x,q.y);
+    q.d=at.u;q.side=at.side;q.sideV=q.v*Math.sin(q.a-r.a);
+   }
+   out.push(q);
+  }
+  return out;
+ }
  function walkersNear(g,d=130,raw=false){
   const t=g.worldT??g.t,out=footpathWalkers(g,d),visited=new Set();
+  out.push(...staggerNear(g,d,true));
   for(const r of roadsNear(g.x,g.y,d+15)){
    const f=roadsideProfile(r),root=urbanStreamParents.get(r.id)?.old.id??r.id;if(!f||visited.has(root))continue;visited.add(root);
    for(const dir of [1,-1]){
@@ -3273,13 +3330,41 @@ function worldEngine(options={}){
    body[key]=Math.abs(x)<.00002&&Math.abs(d)<.0002?0:x;body[rate]=d;
   };
   spring("cornerRoll",car?lateral*(wide?.010:.0082):0,wide?7.5:10.5);
+  // Fork dive under braking and rear squat under drive. Only sprung
+  // components move; the tyre contact patches stay on the road.
+  const bike=v.type==="motorcycle"||v.type==="moped";
   spring("loadPitch",car?accel*(wide?.0018:.0034):0,wide?8.5:12);
+  if(bike)spring("forkPitch",accel*(accel<0?.009:.006),14);
+  else if(body.forkPitch||body.forkPitchRate)body.forkPitch=body.forkPitchRate=0;
  }
  function surfaceTick(g,previous,dt,cur){
   g.suspension??={heave:0,roll:0,pitch:0};g.wheelDamage??=[0,0,0,0];if(vehicle(g.index).trailer)while(g.wheelDamage.length<6)g.wheelDamage.push(0);
   const body=g.suspension,decay=Math.exp(-9*dt);body.heave*=decay;body.roll*=decay;body.pitch*=decay;
   g.surfaceWarning="";const speed=Math.abs(g.v),length=playerLength(g),v=vehicle(g.index),two=["moped","motorcycle"].includes(v.type),track=two?0:v.width*.39;
+  if(body.railKick||body.railWet){
+   const fade=two?Math.exp(-22*dt):0;
+   body.railKick*=fade;body.railWet*=fade;
+   if(body.railKick<.00005)body.railKick=body.railWet=0;
+  }
   if(!cur||cur.propertyAccess)return;
+  // The two tram tracks are centred 2.2 m either side of the crossing.
+  // Sweep each tyre through both rails, even on a slow display. Front
+  // and rear fork loads act in opposite directions, never on the heading.
+  if(two&&speed>.8&&tramByRoad.has(cur.r.id))for(const c of crossingsOnRoad(cur.r)){
+   if(Math.abs(g.x-c.x)>6+speed*dt)continue;
+   const kick=clamp(speed/13,0,1);
+   for(const side of [1,-1]){
+    const axle=side*length*.36;
+    const from=previous.x+Math.cos(previous.a)*axle,to=g.x+Math.cos(g.a)*axle;
+    for(const offset of [-2.92,-1.48,1.48,2.92]){
+     const rail=c.x+offset;
+     if(!((from<rail&&to>=rail)||(from>rail&&to<=rail)))continue;
+     body.forkPitchRate=clamp((body.forkPitchRate||0)+side*.59*kick,-.86,.86);
+     body.railKick=Math.min(.031,(body.railKick||0)+.018*kick);
+     body.railWet=clamp((1-weatherGrip(g))*.38*kick,0,.12);
+    }
+   }
+  }
   const touched=[];
   for(const h of hazardsNear(g.x,g.y,180)){
    if(h.r!==cur.r)continue;
@@ -3582,7 +3667,200 @@ function worldEngine(options={}){
   const spill=.18*Math.max(0,1-ahead/105)*Math.max(0,1-lateral/7.5);
   return Math.min(1,(direct*1.25+spill)*Math.abs(facing.alignment));
  }
+ // Covered drive-through bays on existing, connected parking aisles. The
+ // numbered route graph, GPS access rules and legacy parking IDs stay intact.
+ const wordCentres=[0,1,2,3,4,5,7,8,10,11].map((town,i)=>{
+  const site=urbanSites.find(s=>s.town===town&&s.kind==="retail");
+  const r=roads.find(r=>r.feature.siteId===site.id&&r.feature.siteAisle);
+  const u=33,c=lane(r,1,u,4.5);
+  return {...c,town,id:"word-"+town,label:"WORD · "+towns[town].name,number:i+1,road:r.id,u,a:r.a};
+ });
+ function wordTarget(id,index=def){
+  const c=wordCentres.find(c=>c.id===id);if(!c)return null;
+  const r=roads[c.road];if(!gpsAllowed(r,1,index)&&!gpsAllowed(r,-1,index))return null;
+  return {x:c.x,y:c.y,u:c.u,road:r.id,site:id,label:c.label,station:null,gap:0,word:true};
+ }
+ function wordBay(g){
+  for(const c of wordCentres){
+   if(Math.abs(g.x-c.x)>8||Math.abs(g.y-c.y)>8)continue;
+   const f=Math.cos(c.a),s=Math.sin(c.a),dx=g.x-c.x,dy=g.y-c.y;
+   if(Math.abs(dx*f+dy*s)<=7.25&&Math.abs(dy*f-dx*s)<3.75)return c;
+  }
+  return null;
+ }
+ // Adapted scenarios with catalogue IDs, Ministry of Infrastructure, July 2026.
+ // https://www.gov.pl/web/infrastruktura/jak-uzyskac-prawo-jazdy.
+ // Text only. No referenced exam footage is necessary for the answer.
+ // Explanations below and shuffled distractors belong to this training game.
+ const wordBasics=[
+  [13404,3,1,"Osoba z widoczną trudnością w poruszaniu się wchodzi na przejście. Czy masz być gotowy się zatrzymać?","Trzeba umożliwić jej bezpieczne przejście."],
+  [13460,3,1,"Auto utknęło na torach i nie da się go usunąć. Czy należy niezwłocznie ostrzec maszynistę o zagrożeniu?","Jeśli usunięcie pojazdu jest niemożliwe, ostrzeż kierującego pojazdem szynowym."],
+  [13464,3,0,"Półzapora właśnie zaczęła opadać. Czy wolno jeszcze wjechać na przejazd?","Zakaz obowiązuje już od początku opuszczania zapór."],
+  [13522,3,1,"Poza pasami przechodzi osoba, która wyraźnie ma trudności z chodzeniem. Czy musisz się zatrzymać, żeby umożliwić jej przejście?","Szczególna ochrona tej osoby obowiązuje także poza przejściem."],
+  [13540,3,1,"Omijasz pieszego stojącego przy jezdni. Czy musisz zwolnić, jeśli wymaga tego bezpieczeństwo?","Dobierz prędkość i odległość do warunków."],
+  [13551,3,1,"Za miastem we mgle wyprzedzasz autem idącego pieszego. Czy należy dać krótkie sygnały klaksonem?","W takich warunkach poza obszarem zabudowanym ostrzega się podczas wyprzedzania i omijania."],
+  [13560,3,0,"Czy jadąc z prędkością zgodną z limitem, możesz zignorować ryzyko utraty panowania nad autem?","Nawet poniżej limitu trzeba zachować kontrolę."],
+  [13618,3,0,"Szlabany są podniesione. Czy możesz przejechać przez tory bez sprawdzenia, czy nadjeżdża pociąg?","Trzeba upewnić się, że nie zbliża się pojazd szynowy."],
+  [8320,3,1,"Czy na jednokierunkowej jezdni można wyprzedzić tramwaj z lewej strony, gdy pozostałe warunki na to pozwalają?","Na jezdni jednokierunkowej ten manewr jest dopuszczalny."],
+  [13553,3,0,"Na wspólnym przystanku bez wysepki stoi autobus. Czy wolno odciąć pasażerom dojście do niego przez jezdnię?","Zatrzymaj się tak, aby pozostawić pasażerom swobodne dojście."],
+  [13463,3,1,"Czy w razie uwięzienia auta między zamkniętymi rogatkami można ratować się, wyłamując rogatkę?","Trzeba jak najszybciej opuścić strefę zagrożenia na torach."],
+  [13623,3,1,"Czy przed wjazdem na tory należy również obserwować sygnały zapowiadające przejazd pociągu?","Zwróć uwagę na sygnalizację i inne oznaki zbliżania się pociągu."],
+  [3187,2,0,"Czy mała dawka narkotyku poprawia ocenę zagrożeń na jezdni?","Substancje odurzające zaburzają ocenę sytuacji."],
+  [3232,2,1,"Czy po alkoholu trudniej jednocześnie obserwować drogę i wykonywać manewry?","Alkohol zaburza podzielność uwagi."],
+  [6318,2,0,"Czy po alkoholu pole widzenia kierowcy zawsze pozostaje bez zmian?","Alkohol może ograniczać pole widzenia."],
+  [7465,2,1,"Parkujesz na pochyłości. Czy musisz zapobiec samoczynnemu zjazdowi pojazdu?","Zabezpiecz pojazd przed stoczeniem."],
+  [13580,2,0,"Czy na nieoświetlonych zakrętach nocą jazda z prędkością równą limitowi zawsze jest bezpieczna?","Dobierz prędkość do zasięgu widzenia i przebiegu drogi."],
+  [13592,2,1,"Czy przy dużej prędkości inni kierowcy mogą zauważyć Cię zbyt późno?","W krótkim czasie pokonujesz większą odległość."],
+  [13593,2,1,"Czy przy 120 km/h sekunda zwłoki w hamowaniu oznacza ponad 30 metrów dodatkowej jazdy?","120 km/h to około 33,3 m na sekundę."],
+  [13594,2,0,"Jedziesz 100 km/h. Czy w sekundę przejedziesz mniej niż 20 m?","Dzieląc 100 przez 3,6 otrzymujesz około 27,8 m/s."],
+  [14107,2,0,"Czy na urządzeniu transportu osobistego wolno jechać wzdłuż zwykłej zebry dla pieszych?","Aby skorzystać z samej zebry, zejdź z urządzenia."],
+  [3658,1,1,"Czy jako uczestnik wypadku musisz pomóc rannym, mimo że nie pracujesz w służbie zdrowia?","Udziel pomocy w granicach możliwości i wezwij służby."],
+  [10805,1,1,"Czy polecenia uprawnionego pilota prowadzącego przejazd pojazdu nienormatywnego są dla Ciebie wiążące?","Pilot może kierować ruchem podczas takiego przejazdu."],
+  [13604,1,0,"Czy na hulajnodze elektrycznej możesz zabrać drugą osobę?","Na hulajnodze elektrycznej nie wolno przewozić pasażera."],
+  [13609,1,0,"Czy za pojazdem wolno ciągnąć osobę na rolkach?","Zakaz obejmuje osoby używające urządzeń wspomagających ruch."]
+ ];
+ // First option is the key before randomisation. A family label is used
+ // for category-specific situations, * for common road safety skills.
+ const wordSpecial=[
+  [3573,3,"*","Widzisz potrącenie pieszego. Jak reagujesz?","Zatrzymuję się bezpiecznie, wzywam służby i pomagam.","Czekam na pierwszego świadka z apteczką.","Jadę dalej, jeżeli sprawca się zatrzymał."],
+  [4578,3,"*","Dzwonisz na 112 po zderzeniu. Co pomoże wysłać właściwe służby?","Dokładna lokalizacja oraz liczba i stan rannych.","Wyłącznie dane ubezpieczycieli.","Ocena kosztu naprawy obu pojazdów."],
+  [7461,3,"*","Na którym odcinku przy tej samej prędkości droga hamowania będzie na ogół najdłuższa?","Na lodzie.","Na suchym asfalcie.","Na suchym betonie."],
+  [3629,3,"*","Jaki boczny odstęp zostawiasz, wyprzedzając motocykl?","Bezpieczny, co najmniej 1 m.","Wystarczy pół metra.","Wystarczy 80 cm, jeśli jadę powoli."],
+  [3651,3,"*","Co wydłuży drogę zatrzymania, choć hamulce pozostają sprawne?","Dłuższa reakcja kierującego.","Wcześniejsze dostrzeżenie przeszkody.","Szybsza reakcja kierującego."],
+  [13570,3,"*","Jak prędkość w chwili zderzenia wpływa na ryzyko obrażeń?","Większa prędkość może pogorszyć skutki.","Nie ma wpływu po zapięciu pasów.","Ma znaczenie tylko przy zderzeniu bocznym."],
+  [2535,3,"*","Zaczyna padać, przyczepność maleje. Jaka reakcja jest właściwa?","Płynnie zwalniam.","Zbliżam się do poprzedzającego pojazdu.","Przyspieszam, aby skrócić czas jazdy w deszczu."],
+  [6361,3,"*","Nocą używasz świateł drogowych. Co robisz, gdy z przeciwka nadjeżdża auto, które możesz oślepić?","Zmieniam światła na mijania.","Przełączam na pozycyjne.","Zostawiam drogowe do chwili minięcia."],
+  [7446,3,"*","Stajesz w korku w tunelu. Ile wolnego miejsca musi pozostać przed Tobą do następnego pojazdu?","Minimum 5 m.","Minimum 1 m.","Minimum 3 m."],
+  [3634,3,"*","Podwajasz prędkość przy identycznej przyczepności i opóźnieniu. Jak zmienia się sama droga hamowania?","Rośnie około czterokrotnie.","Podwaja się.","Wydłuża się o połowę."],
+  [7447,2,"*","Która czynność podczas jazdy łamie zakaz używania telefonu?","Rozmowa z telefonem trzymanym w ręku.","Użycie sterowania głosowego bez trzymania telefonu.","Odsłuch komunikatu nawigacji."],
+  [7445,2,"*","Czego nie wolno robić na drodze publicznej zimą?","Ciągnąć pojazdem sanek z dziećmi.","Zmniejszyć prędkości przed zakrętem.","Zwiększyć odstępu przy oblodzeniu."],
+  [13561,2,"*","Jak rozpoznasz bezpieczną prędkość?","Pozwala panować nad pojazdem w danych warunkach.","Jest równa limitowi ze znaku.","Jest równa prędkości najszybszego pojazdu."],
+  [13684,2,"*","Który wybór świadczy o rozważnej jeździe?","Zwiększam uwagę przed przejściem.","Zawsze utrzymuję maksymalną dozwoloną prędkość.","Przyspieszam przed zebrą."],
+  [13569,1,"*","Co dzieje się z czasem dostępnym na reakcję na przeszkodę przy tej samej odległości i wyższej prędkości?","Jest krótszy.","Jest dłuższy.","Pozostaje taki sam."],
+  [13562,1,"*","Widoczność przed Tobą gwałtownie spada. Jak dobierasz prędkość?","Uwzględniam odległość, na jaką widzę drogę.","Kieruję się wyłącznie limitem.","Równam do najszybszych pojazdów."],
+  [6340,3,"B","Jak działają poduszki powietrzne?","Ograniczają obrażenia, współpracując z pasami.","Zastępują pasy.","Skracają hamowanie."],
+  [7463,3,"B","Co daje ABS przy gwałtownym hamowaniu?","Pomaga zachować sterowność, ograniczając blokowanie kół.","Zawsze skraca hamowanie na każdej nawierzchni.","Sam wybiera tor ominięcia przeszkody."],
+  [4362,3,"B","Kiedy po długim suchym okresie deszcz potrafi szczególnie zwiększyć ryzyko poślizgu?","Na początku, gdy woda miesza się z zabrudzeniami.","Dopiero po godzinie opadów.","Dopiero gdy deszcz ustanie."],
+  [3859,2,"B","Podczas hamowania awaryjnego pedał pulsuje, działa ABS. Co robisz?","Utrzymuję zdecydowany nacisk.","Puszczam hamulec.","Szybko pompuję pedałem."],
+  [3340,2,"B","Ruszanie autem z ręczną skrzynią. Jak używasz sprzęgła, żeby uniknąć szarpnięcia?","Stopniowo puszczam pedał.","Zdejmuję stopę gwałtownie.","Trzymam sprzęgło do końca wciśnięte."],
+  [4593,1,"B","W czasie jazdy zapaliła się czerwona kontrolka ciśnienia oleju. Co najpierw?","Bezpiecznie zatrzymuję auto i gaszę silnik.","Jadę do celu na niższym biegu.","Zwiększam obroty silnika."],
+  [7519,1,"B","Kiedy zwykle sprawdzasz olej bagnetem na równym podłożu?","Na zimnym silniku albo po odczekaniu zgodnie z instrukcją.","W trakcie przyspieszania.","Wyłącznie przy pracującym silniku."],
+  [7518,1,"B","Kierunkowskaz miga nagle znacznie szybciej. Co sprawdzisz najpierw?","Czy wszystkie lampy kierunkowskazów działają.","Poziom płynu chłodzącego.","Stan hamulca postojowego."],
+  [7592,3,"A","Jakie jest główne zadanie kombinezonu motocyklowego?","Ochrona ciała w razie upadku.","Usunięcie działania bocznego wiatru.","Zmniejszenie kąta pochylenia na łuku."],
+  [7581,3,"A","Wymijasz motocyklem duży autobus. Na co szczególnie uważać?","Na zmianę siły i kierunku bocznego podmuchu.","Na samoczynne zablokowanie skrzyni biegów.","Na zgaśnięcie silnika od podmuchu."],
+  [7577,3,"A","Musisz zdecydowanie zwolnić motocyklem na długim zjeździe. Jak to zrobisz?","Używam obu hamulców i korzystam z hamowania silnikiem.","Zjeżdżam na luzie i używam tylko tylnego hamulca.","Wyłączam silnik w trakcie jazdy."],
+  [7510,2,"A","Jak połączysz dwa motocykle przy dozwolonym holowaniu?","Elastycznie, z możliwością szybkiego rozłączenia.","Sztywnym dyszlem.","Przywiązując linę do kierującego."],
+  [7575,2,"A","Co zwykle dzieje się z użytecznym polem widzenia, gdy jedziesz motocyklem coraz szybciej?","Zawęża się.","Rozszerza się.","Rośnie tylko z prawej strony."],
+  [6623,1,"A","Co sprawdzisz, zanim ruszysz motocyklem?","Obejrzę opony pod kątem uszkodzeń.","Poluzuję osie kół.","Spuszczę część powietrza z obu kół bez pomiaru."],
+  [7553,1,"A","Co może spowodować zbyt wysokie ciśnienie w oponach motocykla?","Gorszą skuteczność hamowania.","Pewniejsze hamowanie w każdych warunkach.","Stały wzrost powierzchni styku z jezdnią."],
+  [13040,3,"AM","Do jakiej prędkości konstrukcyjnie ograniczony jest motorower?","45 km/h.","60 km/h.","70 km/h."],
+  [6527,3,"AM","Co silnie wpływa na długość hamowania motoroweru?","Stan i rodzaj podłoża.","Kolor klosza tylnej lampy.","Liczba lusterek."],
+  [6553,2,"AM","Gdzie patrzeć, skręcając motorowerem na łuku?","W kierunku dalszego toru jazdy.","Tuż pod przednie koło.","Na zewnętrzny krawężnik przez cały zakręt."],
+  [7573,2,"AM","Jak na prostej skutecznie zwolnić motorowerem z dwoma sprawnymi hamulcami?","Dozować siłę obu hamulców.","Użyć tylko tyłu.","Wyłącznie zamknąć gaz."],
+  [7558,1,"AM","Jakie ryzyko niosą zużyte amortyzatory motoroweru?","Utrata stabilności na nierównościach.","Lepsza przyczepność na wybojach.","Wyłącznie większe zużycie paliwa."],
+  [7731,3,"C","Co silnie wpływa na przyczepność ogumienia ciężarówki?","Stan i rodzaj nawierzchni.","Wysokość fotela.","Ustawienie lusterek."],
+  [7728,3,"C","Nadzorujesz rozładunek swojej ciężarówki. Co wybierasz w tachografie?","Inną pracę.","Odpoczynek.","Prowadzenie pojazdu."],
+  [7532,2,"C","Kiedy trzeba oznaczyć ładunek wystający przed obrys ciężarówki?","Przy każdym takim wystawaniu.","Tylko po zmroku.","Dopiero powyżej metra."],
+  [7533,2,"C","Jakiego koloru chorągiewki użyjesz do oznaczenia wystającego z przodu ładunku ciężarówki?","Pomarańczowej.","Niebieskiej.","Zielonej."],
+  [6827,1,"C","Jakie ryzyko stwarza ubytek oleju z ręcznej skrzyni biegów ciężarówki?","Uszkodzenie jej podzespołów.","Wzrost skuteczności hamowania.","Wzrost ciśnienia w ogumieniu."],
+  [11490,1,"C","Czym grozi nieszczelny amortyzator w ciężarówce na wybojach?","Gorszym kontaktem koła z jezdnią.","Krótszym hamowaniem.","Lepszym tłumieniem drgań."],
+  [6896,3,"D","Co powinien widzieć kierowca autobusu w ustawionych lusterkach bocznych?","Boki pojazdu i obszar za nim.","Jedynie boki nadwozia.","Wyłącznie tylne koła."],
+  [6886,3,"D","Jaki odstęp jest wymagany między zorganizowanymi kolumnami autobusów?","Co najmniej 500 m.","Co najmniej 50 m.","Co najmniej 200 m."],
+  [7536,2,"D","Ile gaśnic musi mieć autobus dłuższy niż 6 m?","Co najmniej dwie.","Wystarczy jedna.","Nie są wymagane."],
+  [7663,2,"D","Co określa limit osób w przegubowym autobusie miejskim?","Liczba miejsc w dowodzie rejestracyjnym.","Liczba uchwytów.","Liczba drzwi."],
+  [7767,1,"D","Po co w silniku Diesla autobusu stosuje się świece żarowe?","Aby ułatwić rozruch na zimno.","Aby chłodzić układ hamulcowy.","Aby zapalać mieszankę iskrą przy każdym cyklu."],
+  [7765,1,"D","Jak dodatkowo zabezpieczyć autobus przed przetoczeniem przy zmianie koła?","Zastosować kliny pod przeciwległym kołem.","Zwolnić hamulec postojowy.","Włączyć światła postojowe."],
+  [7607,3,"T","Cofasz ciągnikiem rolniczym z przyczepą. Jak kontrolujesz tor ruchu?","Obserwuję tył przez szybę oraz w lusterkach.","Patrzę wyłącznie na przednie koła.","Patrzę tylko w jedno lusterko."],
+  [7608,3,"T","Czy blokada mechanizmu różnicowego powinna być włączona podczas jazdy ciągnikiem po krętej szosie?","Nie, grozi to uszkodzeniem układu.","Tak, zawsze na łukach.","Tak, jeśli ciągnę przyczepę."],
+  [7635,2,"T","Których świateł w ciągniku należy unikać podczas gęstej mgły?","Drogowych.","Mijania.","Przednich przeciwmgłowych."],
+  [6678,2,"T","Jaki bieg wybrać, ruszając ciągnikiem na lodzie?","Pozwalający ruszyć z możliwie małą siłą napędową na kołach.","Zawsze zapewniający maksymalną siłę na kołach.","Bieg neutralny."],
+  [7626,1,"T","Który zestaw możesz prowadzić w Polsce z kategorią T?","Ciągnik rolniczy z dwiema przyczepami.","Autobus z przyczepą.","Samochód ciężarowy z naczepą."]
+ ];
+ const wordItems=new Map();
+ for(const [id,weight,yes,text,why] of wordBasics)wordItems.set(id,{id,weight,text,why,options:["Tak","Nie"],correct:yes?0:1,basic:true});
+ for(const [id,weight,family,text,...options] of wordSpecial)wordItems.set(id,{id,weight,family,text,options,correct:0,basic:false});
+ const wordCategory=index=>{const cat=vehicle(index).cat;return cat==="AM"?cat:cat[0];};
+ function wordExam(g,centre=null,now=Date.now(),rng=Math.random){
+  const family=wordCategory(g.index),items=[...wordItems.values()];
+  function mix(rows){
+   for(let i=rows.length-1;i>0;i--){const j=clamp(Math.floor(rng()*(i+1)),0,i);[rows[i],rows[j]]=[rows[j],rows[i]];}
+   return rows;
+  }
+  const pick=(filter,n)=>mix(items.filter(filter)).slice(0,n);
+  const part=(basic,counts)=>mix(counts.flatMap((n,k)=>{
+   const all=q=>q.basic===basic&&q.weight===3-k;
+   if(basic)return pick(all,n);
+   const specific=pick(q=>all(q)&&q.family===family,Math.min(n,k===2?1:2));
+   return specific.concat(pick(q=>all(q)&&q.family==="*",n-specific.length));
+  }));
+  const questions=centre?[...part(true,[10,6,4]),...part(false,[6,4,2])]:
+   mix([...pick(q=>[13540,13522,13404,13464,13560,13618,13580,13592,13593,13594,3658,7465].includes(q.id),5),
+    ...pick(q=>q.id===3573||q.id===4578,2),...pick(q=>q.family===family&&q.weight===3,1),
+    ...pick(q=>[7461,3651,13570,2535,6361,3634].includes(q.id),2)]);
+  return {centre:centre?.id||null,family,ids:questions.map(q=>q.id),orders:questions.map(q=>q.basic?[0,1]:mix([0,1,2])),
+   answers:[],start:now,since:now,reading:!!centre,selected:null};
+ }
+ function wordQuestion(a,index=a.answers.length){
+  const q=wordItems.get(a.ids[index]);if(!q)return null;
+  const order=a.orders[index];
+  return {...q,options:order.map(i=>q.options[i]),correct:order.indexOf(q.correct),points:a.centre?q.weight:1};
+ }
+ function wordScore(a){
+  let score=0,hits=0,base=0,missed=0;
+  a.answers.forEach((choice,i)=>{const q=wordQuestion(a,i);if(choice===q.correct){score+=q.points;hits++;if(q.basic)base+=q.points;}if(choice===-1)missed++;});
+  return {score,hits,base,missed,total:a.ids.length,max:a.centre?74:10,passed:a.centre?score>=68:null};
+ }
+ function wordTiming(a){
+  const q=wordQuestion(a);
+  if(!q||!a.centre)return null;
+  const end=a.start+1500000;
+  return {end,until:Math.min(end,a.since+(q.basic?a.reading?20000:15000:50000))};
+ }
+ function wordAdvance(a,now,manual=false){
+  let changed=false;
+  while(a.answers.length<a.ids.length){
+   const time=wordTiming(a),expired=time&&now>=time.until;
+   if(!manual&&!expired)break;
+   const at=expired?time.until:now;manual=false;
+   if(a.reading&&at<time.end){a.reading=false;}
+   else{
+    if(!expired&&a.selected==null)break;
+    a.answers.push(a.selected??-1);a.selected=null;
+    a.reading=!!(a.centre&&wordQuestion(a)?.basic);
+   }
+   changed=true;a.since=at;
+  }
+  return changed;
+ }
+ function restoreWord(g,state,now=Date.now()){
+  g.wordHistory={};
+  for(const c of [...wordCentres,{id:"review"}]){
+   const h=state?.wordHistory?.[c.id],max=c.id==="review"?10:74;
+   if(h&&Number.isInteger(h.score)&&h.score>=0&&h.score<=max&&["A","AM","B","C","D","T"].includes(h.family))g.wordHistory[c.id]={score:h.score,family:h.family};
+  }
+  const a=state?.wordQuiz;if(!a||g.accident||g.done)return;
+  const required=a.centre===null,n=required?10:32;
+  if(!required&&wordBay(g)?.id!==a.centre)return;
+  const valid=Array.isArray(a.ids)&&a.ids.length===n&&new Set(a.ids).size===n&&Array.isArray(a.orders)&&a.orders.length===n&&
+   Array.isArray(a.answers)&&a.answers.length<=n&&a.family===wordCategory(g.index)&&
+   a.ids.every((id,i)=>{
+    const q=wordItems.get(id),o=a.orders[i];
+    return q&&(required||q.basic===(i<20))&&(!q.family||q.family==="*"||q.family===a.family)&&Array.isArray(o)&&o.length===q.options.length&&
+     q.options.every((_,j)=>o.includes(j))&&(i>=a.answers.length||Number.isInteger(a.answers[i])&&a.answers[i]>=(required?0:-1)&&a.answers[i]<o.length);
+   })&&[a.start,a.since].every(Number.isFinite)&&a.since>=a.start&&a.since<=now+2000;
+  if(!valid){if(required)g.wordQuiz=wordExam(g,null,now);return;}
+  const q=wordQuestion(a),reading=!!(q?.basic&&!required&&a.reading);
+  const selected=!reading&&q&&Number.isInteger(a.selected)&&a.selected>=0&&a.selected<q.options.length?a.selected:null;
+  g.wordQuiz={centre:a.centre,family:a.family,ids:a.ids,orders:a.orders,answers:a.answers,start:a.start,since:a.since,reading,selected};
+  wordAdvance(g.wordQuiz,now);g.v=0;
+ }
+ function seriousCollision(a){
+  // This impact only. Accumulated dents or a high-speed grazing swipe
+  // must not turn a small parking scrape into a major accident.
+  return !!a?.impact&&a.impact.severity>=.65;
+ }
  function gpsSiteTarget(id,index=def){
+  if(typeof id==="string"&&id.startsWith("word-"))return wordTarget(id,index);
   const s=urbanSites.find(s=>s.id===id)||frontages.find(s=>s.id===id);if(!s)return null;
   if(s.kind==="cemetery"){const target=s.parentSite!=null?gpsSiteTarget(s.parentSite,index):gpsTarget(s.targetX,s.targetY,index);return target?{...target,label:s.label,site:s.id,gap:0}:null;}
   if(s.scenery&&s.homeAccesses?.length){const h=homeAccesses[s.homeAccesses[0]],r=roads[h.road],p=lane(r,1,h.entryU,0);if(gpsAllowed(r,1,index)||gpsAllowed(r,-1,index))return {road:r.id,u:h.entryU,...p,label:s.label||"Dom "+h.number,station:null,site:s.id,gap:0,propertyTarget:h.target};}
@@ -3906,16 +4184,32 @@ function worldEngine(options={}){
   return null;
  }
 
+ // Work crews and residents are generated by the scenery module. Query its
+ // world coordinates directly, independent of render culling, mirrors and FPS.
+ let streetActors=options.streetActors;
+ function registerStreetActors(source){streetActors=source;}
  function pedestrianTrafficTick(g,dt){
   const now=g.worldT??g.t??0;let old=pedestrianTrafficState.get(g);
   if(old&&(now<old.at||old.index!==g.index||Math.hypot(g.x-old.x,g.y-old.y)>25))old=null;
   if(old&&now-old.at<.075)return;
   const delta=old?clamp(now-old.at,.025,.20):Math.max(.025,dt),radius=72,bodies=pedestrianSceneBodies(g,g.x,g.y,radius+12);
+  // Keep the same full clearance for route planning as for a stationary
+  // vehicle. A walker may step away from a reversing trailer but cannot
+  // be projected away faster than a human step when a bumper closes in.
+  const playerCount=vehicle(g.index).trailer?2:1;
   const people=new Map(),raw=[...walkersNear(g,radius,true),...nearby(g,radius).filter(c=>!casualtyUnavailable(g,c.id)).map(c=>ped(c,now)),...schoolChildrenNear(g,g.x,g.y,radius),...neighborhoodPlayNear(g,radius).children];
   for(const p of raw){if(p.id==null||people.has(p.id)||casualtyUnavailable(g,p.id))continue;
    // A walking body must not advance through any solid vehicle. Unaffected
    // pedestrians keep their continuous authored route without extra work.
-   const prior=old?.people.get(p.id),adjusted=pedestrianAvoidance(p,prior,bodies,delta);people.set(p.id,adjusted);
+   const prior=old?.people.get(p.id),adjusted=pedestrianAvoidance(p,prior,bodies,delta);
+   if(prior&&adjusted.adjusted&&Math.abs(g.v)>.03){
+    const dx=adjusted.x-prior.x,dy=adjusted.y-prior.y,dist=Math.hypot(dx,dy);
+    const limit=delta*clamp(p.v||1.15,1.15,2.15);
+    if(dist>limit&&bodies.slice(0,playerCount).some(b=>pedestrianClearance(prior,b)<.4)){
+     adjusted.x=prior.x+dx*limit/dist;adjusted.y=prior.y+dy*limit/dist;
+    }
+   }
+   people.set(p.id,adjusted);
   }
   pedestrianTrafficState.set(g,{at:now,x:g.x,y:g.y,index:g.index,people,bodies,previous:old?{at:old.at,people:old.people}:null});
  }
@@ -3925,12 +4219,13 @@ function worldEngine(options={}){
  function pedestrianYield(r,dir,d,length,people,grip=1,width=1.85,lateral=null){
   let cap=Infinity,stop=Infinity;
   for(const p of people){
-   if(p.road!==r.id||!p.crossing&&!p.entering)continue;
-   if(p.player){
+   if(p.road!==r.id||!p.crossing&&!p.entering&&!p.unsteady)continue;
+   if(p.player||p.unsteady){
     // An avatar beside the road or in the other lane cannot hold all
     // traffic. Brake for their actual body in this vehicle's swept lane.
     const offset=Number.isFinite(lateral)?lateral:r.ramp||r.feature.roundabout||r.feature.homeDrive?0:r.feature.siteAisle?1.8:r.width*.25;
-    if(!Number.isFinite(p.side)||Math.abs(p.side*dir-offset)>width/2+.54)continue;
+    const gap=p.side*dir-offset,next=gap+(p.unsteady?p.sideV*dir*.65:0);
+    if(!Number.isFinite(gap)||gap*next>0&&Math.min(Math.abs(gap),Math.abs(next))>width/2+.54)continue;
    }
    const at=dir===1?p.d:r.len-p.d,remaining=at-d;
    if(remaining< -length/2||remaining>90)continue;
@@ -3958,7 +4253,7 @@ function worldEngine(options={}){
  }
  function fallSnapshot(victim,at){
   const shown=options.fallActor?.(victim,at)??victim,record={};
-  for(const key of ["residentId","outfitId","outfit","role","sex","child","backpack","work","officer","reflective","helmet","color","jogging","walking","v","walkDistance","gaitSpeed","gaitDistance","gestureBlend","gesture","z"]){
+  for(const key of ["residentId","outfitId","outfit","role","sex","child","backpack","work","officer","reflective","helmet","color","jogging","walking","v","walkDistance","gaitSpeed","gaitDistance","gaitPhase","unsteady","wobble","gestureBlend","gesture","z"]){
    const value=shown[key];
    if(typeof value==="string"||typeof value==="boolean"||Number.isFinite(value))record[key]=value;
   }
@@ -3979,18 +4274,29 @@ function worldEngine(options={}){
   const safe=(p,margin)=>{for(let i=0;i<4;i++)for(const b of bodies)p=pedestrianOutside(p,b,margin);return p;};
   // The two-wheeler loses speed while sliding. Sweep a short, conservative
   // visual path so the fallen machine cannot slide through the struck body.
-  const speed=Number.isFinite(victim.v)?Math.abs(victim.v):0,slideSpeed=Math.min(4.1,speed*.31);
+  const speed=Number.isFinite(victim.v)?Math.abs(victim.v):0,direction=victim.v<0?-1:1;
   const impactSpeed=Math.max(speed,Number.isFinite(victim.impactSpeed)?Math.abs(victim.impactSpeed):0);
-  const target=slideSpeed**2/(2*5.4),start=safe(origin,.18),direction=victim.v<0?-1:1;
+  // A bike hit at a standstill used to fall in place even in a broadside.
+  // Transfer the normal impulse in world space, retaining tangential speed.
+  const hit=victim.damage,impulse=(hit&&at===hit.at)?clamp((hit.deltaKmh||0)/3.6,0,36):0;
+  const bearing=a+(hit?.hitAngle??hit?.angle??0),ux=f*speed*direction-Math.cos(bearing)*impulse,uy=s*speed*direction-Math.sin(bearing)*impulse;
+  const travelA=Math.atan2(uy,ux),slideSpeed=Math.min(impulse>0?6.2:4.1,Math.hypot(ux,uy)*.31);
+  const target=slideSpeed**2/(2*5.4),start=safe(origin,.18);
   let machine=start;
   for(let i=1;i<=Math.ceil(target/.12);i++){
-   const u=direction*Math.min(target,i*.12),p={x:start.x+f*u,y:start.y+s*u};
+   const u=Math.min(target,i*.12),p={x:start.x+Math.cos(travelA)*u,y:start.y+Math.sin(travelA)*u};
    if(bodies.some(b=>pedestrianClearance(p,b)<.18||npcContact({...p,a,length:length+.1,width:width+.1},b)))break;
    machine=p;
   }
   const slide=Math.hypot(machine.x-start.x,machine.y-start.y),m={...machine,a,length,width};
-  const bikeX=machine.x,bikeY=machine.y,bikeA=ang(a-side*(.14+.12*slide));
-  const candidates=[side,-side].flatMap(sign=>[1.35,1.7,2.1].map(offset=>safe({x:bikeX-s*offset*sign+f*.22,y:bikeY+f*offset*sign+s*.22},.65)));
+  const bikeX=machine.x,bikeY=machine.y,twist=impulse?clamp((hit.yawRate||0)*.22,-.48,.48):0;
+  const yaw=twist-side*(.14+.12*slide);
+  let bikeA=ang(a+yaw);
+  // Prevent a wheel from rotating back through the car after the slide.
+  for(let i=0;i<5&&bodies.some(b=>npcContact({...m,a:bikeA},b));i++)bikeA=ang(a+yaw*(4-i)/5);
+  m.a=bikeA;
+  const lead=direction*(.18+Math.min(.9,speed*.056));
+  const candidates=[side,-side].flatMap(sign=>[1.35,1.7,2.1].map(offset=>safe({x:bikeX-s*offset*sign+f*lead,y:bikeY+f*offset*sign+s*lead},.65)));
   const clear=p=>bodies.every(b=>pedestrianClearance(p,b)>=.60)&&pedestrianClearance(p,m)>=.62;
   const landing=candidates.find(clear)||safe({x:bikeX-s*side*1.85+f*.25,y:bikeY+f*side*1.85+s*.25},.65);
   const dx=landing.x-bikeX,dy=landing.y-bikeY,fallA=Math.atan2(dy,dx),actualSide=Math.sign(-dx*s+dy*f)||side;
@@ -4001,8 +4307,11 @@ function worldEngine(options={}){
  function fallenMachinePose(v,elapsed){
   if(!v?.machine)return null;const m=v.machine,t=clamp(elapsed/((v.fallDuration||1.05)*.74),0,1),ease=t*t*(3-2*t);
   const remaining=m.slideTime?(1-clamp(elapsed/m.slideTime,0,1))**2:0;
+  // Small unload and return after the handlebar touches the ground.
+  const q=clamp((elapsed-(v.fallDuration||1.05)*.74)/.23,0,1);
+  const bounce=Math.sin(q*Math.PI)*(.025+.065*Math.min(1,(m.impactSpeed||0)/15));
   const x=m.x+((m.fromX??m.x)-m.x)*remaining,y=m.y+((m.fromY??m.y)-m.y)*remaining;
-  return {n:{...m,crashed:true,riderDetached:true,fallRoll:ease===0?0:m.side*ease*1.43,v:0},p:{x,y,a:ang(m.fromA+ang(m.a-m.fromA)*ease)}};
+  return {n:{...m,crashed:true,riderDetached:true,fallRoll:ease===0?0:m.side*(ease*1.43-bounce),v:0},p:{x,y,a:ang(m.fromA+ang(m.a-m.fromA)*ease)}};
  }
  function fallenPlayerBike(g){return fallenMachinePose(g.accident?.playerFall,g.accident?.arrivalElapsed||0);}
  function medicalCasualty(g){
@@ -4029,15 +4338,25 @@ function worldEngine(options={}){
  // Situation-based questions; stable IDs and original legal references.
  const roadQuizBank=[["Zatrzymałeś się na czerwonym S-1 przed linią P-14. Droga poprzeczna jest pusta. Kiedy możesz ruszyć za sygnalizator?","Po sygnale zezwalającym na wjazd lub odpowiednim poleceniu kierującego ruchem.","Po upewnieniu się, że nie ma ruchu poprzecznego ani pieszych.","Po odczekaniu jednego cyklu, jeśli sygnalizacja nadal nie zmienia koloru.","§95 ust. 1 pkt 3","Pusty wlot nie uchyla zakazu wjazdu na czerwonym."],["S-1 pokazuje jednocześnie czerwone i żółte światło. Jak przygotujesz dalszy przejazd?","Przygotuję pojazd do ruszenia, ale nie wjadę za sygnalizator do zielonego.","Wjadę za sygnalizator, jeśli skrzyżowanie jest już wolne.","Przekroczę linię zatrzymania i poczekam przed środkiem skrzyżowania.","§95 ust. 1 pkt 4","Czerwone z żółtym zapowiada zielone, lecz nadal zabrania wjazdu."],["Przed skrzyżowaniem masz zielone, a za nim luka jest krótsza od Twojego pojazdu. Gdzie czekasz?","Przed skrzyżowaniem do czasu, aż zmieszczę się za nim.","W obrębie skrzyżowania, jeśli nie zmienię zajmowanego pasa.","Za linią zatrzymania na przejściu, aby skorzystać z zielonego.","art. 25 ust. 4 pkt 1; §95 ust. 2","Zielone nie zezwala na wjazd bez możliwości opuszczenia skrzyżowania."],["STOP z linią P-12 znajduje się przed miejscem, z którego dobrze widać drogę poprzeczną. Jak wykonasz manewr?","Zatrzymam się przed linią, potem ostrożnie podjadę i ustąpię pierwszeństwa.","Zatrzymam się wyłącznie dalej, gdzie widzę drogę poprzeczną.","Zwolnię przy linii i zatrzymam się tylko przy nadjeżdżającym pojeździe.","§21 ust. 1–2; §89 ust. 1","Linia P-12 wyznacza miejsce obowiązkowego zatrzymania."],["Poza obszarem zabudowanym nie ma drogi dla pieszych, a pieszy korzysta z pobocza. Po której stronie powinien iść?","Lewą stroną drogi względem własnego kierunku marszu.","Prawą, tak jak pojazdy na sąsiednim pasie.","Stroną lepiej widoczną z miejsca, w którym wchodzi na pobocze.","art. 11 ust. 2","Przy korzystaniu z pobocza lub jezdni pieszy zasadniczo porusza się lewą stroną."],["Po zmierzchu pieszy idzie poboczem poza obszarem zabudowanym, pod latarniami. Nie korzysta z drogi dla pieszych ani drogi dla rowerów. Czy potrzebuje odblasku?","Tak, musi używać odblasku widocznego dla innych uczestników.","Nie, jeśli odcinek pobocza jest oświetlony latarniami.","Nie, jeśli ma jasną kurtkę dobrze widoczną z przodu.","art. 11 ust. 4a","Oświetlenie pobocza nie zastępuje obowiązkowego odblasku."],["Wyprzedzasz rower na wąskiej jezdni. Zmierzony odstęp boczny wyniósłby 0,9 m. Co robisz?","Czekam na warunki pozwalające zachować co najmniej 1 m.","Wyprzedzam po zmniejszeniu prędkości do 20 km/h.","Wyprzedzam, jeżeli rowerzysta utrzymuje stabilny tor.","art. 24 ust. 2","Prędkość i zachowanie rowerzysty nie obniżają ustawowego minimum odstępu."],["Pieszy wchodzi na przejście bez sygnalizacji z lewej strony i jeszcze nie dotarł do Twojego pasa. Jak postępujesz?","Zwalniam i ustępuję mu, jeśli przejazd naruszyłby jego pierwszeństwo.","Przejeżdżam przed nim, skoro nie dotarł jeszcze do mojego pasa.","Przejeżdżam, jeśli pieszy jest po przeciwnej stronie osi jezdni.","art. 26 ust. 1","Pierwszeństwo pieszego wchodzącego na przejście nie zależy od zajęcia Twojego pasa."],["Na dwupasowej jezdni zbliżasz się do niekierowanego przejścia; samochód obok jedzie wolniej. Czy możesz go wyprzedzić bez zmiany pasa?","Nie, zakaz obejmuje również wyprzedzanie bez zmiany pasa.","Tak, gdy nie przekraczam linii między pasami.","Tak, jeżeli na przejściu aktualnie nie ma pieszych.","art. 26 ust. 3 pkt 1","Wyprzedzanie nie wymaga zmiany pasa; zakaz przed przejściem nadal obowiązuje."],["Zamierzasz zmienić pas, a 10 m wcześniej znajduje się wjazd do posesji. Jak zasygnalizujesz manewr?","Zawczasu i wyraźnie, w sposób niebudzący wątpliwości co do zamiaru.","Po rozpoczęciu zmiany pasa, by nikt nie pomylił manewru z wjazdem.","Włączę sygnał dużo wcześniej i rozpocznę zmianę bez ponownej obserwacji.","art. 22 ust. 5","Sygnał ma być odpowiednio wczesny i czytelny; nie zastępuje kontroli otoczenia."],["Na równorzędnym skrzyżowaniu jedziesz prosto szerszą jezdnią, a z prawej wyjeżdża samochód węższą asfaltową drogą. Komu ustępujesz?","Samochodowi z prawej.","Samochód z węższej drogi ustępuje jadącemu prosto.","Ustępuję tylko, jeśli samochód z prawej wjechał pierwszy.","art. 25 ust. 1","Szerokość jezdni nie rozstrzyga pierwszeństwa na skrzyżowaniu równorzędnym."],["Skręcasz w lewo na równorzędnym skrzyżowaniu, z przeciwka samochód jedzie prosto. Twój kierunkowskaz działa od kilku sekund. Kto przejeżdża pierwszy?","Samochód jadący prosto.","Ja, jeżeli wcześniej zasygnalizowałem skręt.","Ja, jeśli dotarłem do skrzyżowania przed nim.","art. 25 ust. 1 PoRD","Sygnał kierunkowskazu nie zmienia obowiązku ustąpienia pojazdowi z przeciwka jadącemu prosto."],["Przy drodze leśnej widzisz A-18b. Jakiego zagrożenia dotyczy?","Możliwości pojawienia się dzikich zwierząt na drodze.","Miejsca przepędzania zwierząt gospodarskich.","Odcinka, na którym poruszają się wyłącznie pojazdy leśne.","§9","A-18b ostrzega o dzikich zwierzętach; A-18a dotyczy gospodarskich."],["Przed przejazdem przez wieś widzisz A-18a. Jak interpretujesz znak?","Ostrzega przed zwierzętami gospodarskimi mogącymi znaleźć się na drodze.","Ostrzega wyłącznie przed dziką zwierzyną na skraju lasu.","Ostrzega przed powolnymi pojazdami rolniczymi.","§9","Znak dotyczy zwierząt gospodarskich, nie maszyn rolniczych."],["Na drodze z dopuszczalną prędkością 90 km/h ustawiono zwykły znak ostrzegawczy inny niż A-7, bez tabliczki T-1. Jaka jest zasadnicza odległość od zagrożenia?","150–300 m.","50–150 m.","300–500 m.","§3 ust. 2–4","Dla limitu powyżej 60 km/h zasadniczy zakres wynosi 150–300 m."],["Na ulicy z limitem 50 km/h ustawiono A-7. Jaka jest typowa maksymalna odległość znaku od skrzyżowania?","25 m.","50 m.","100 m.","§3 ust. 3","Dla A-7 przy prędkości do 60 km/h obowiązuje odrębna reguła do 25 m."],["Pod znakiem ostrzegającym o nierównościach widzisz T-1 z napisem 300 m. Co oznacza ta liczba?","Odległość od znaku do miejsca niebezpiecznego.","Długość nierównego odcinka od miejsca ustawienia znaku.","Odległość do końca ograniczenia prędkości.","§3 ust. 4","T-1 wskazuje odległość do początku zagrożenia, a nie długość odcinka."],["Po deszczu widzisz mokrą jezdnię i poprzedzający samochód hamujący przed zakrętem. Jak zmieniasz jazdę?","Płynnie zmniejszam prędkość i zwiększam odstęp.","Zmniejszam prędkość, ale zostawiam suchy odstęp, bo oboje zwalniamy.","Utrzymuję prędkość, zwiększając odstęp dopiero po zakręcie.","art. 19 ust. 1–2","Ograniczona przyczepność i widoczność wymagają większego zapasu."],["Podczas powolnej jazdy w korku chcesz zmienić trasę, trzymając telefon w ręku. Kiedy możesz to zrobić?","Po zatrzymaniu w bezpiecznym miejscu poza sytuacją prowadzenia pojazdu.","Podczas toczenia się z prędkością pieszego.","W czasie chwilowego postoju w kolejce, trzymając telefon do kolejnego ruszenia.","art. 45 ust. 2 pkt 1","Zakaz dotyczy korzystania podczas jazdy z telefonu wymagającego trzymania go w ręku."],["Żółty S-1 zapala się, gdy jesteś 8 m od sygnalizatora i zatrzymanie wymagałoby gwałtownego hamowania. Co oznacza ten sygnał?","Zakaz wjazdu z wyjątkiem sytuacji, gdy bez gwałtownego hamowania nie można się zatrzymać.","Bezwzględny obowiązek zatrzymania niezależnie od odległości i możliwości.","Zezwolenie na wjazd, jeśli zdążę przed zapaleniem czerwonego.","§95 ust. 1 pkt 2","Wyjątek dotyczy sytuacji w momencie zapalenia żółtego, nie dowolnego przyspieszania."],["Wyjeżdżasz z posesji, z lewej samochód jedzie po drodze publicznej. Brak A-7. Kto ustępuje?","Ja, ponieważ włączam się do ruchu.","Kierowca samochodu, bo nadjeżdżam z jego prawej strony.","Ja tylko wtedy, gdy wyjazd ma nawierzchnię nieutwardzoną.","art. 17 ust. 1–2 PoRD","Wyjazd z posesji jest włączaniem się do ruchu niezależnie od znaku."],["Skręcasz w prawo w ulicę bez przejścia dla pieszych. Pieszy już przechodzi przez jej jezdnię. Co robisz?","Ustępuję pieszemu przed przecięciem jego toru.","Przejeżdżam, jeżeli pieszy nie jest na mojej połowie jezdni.","Zatrzymuję się tylko wtedy, gdy pieszy przechodzi po wyznaczonych pasach.","art. 26 ust. 2 PoRD","Przy skręcie w drogę poprzeczną obowiązek dotyczy także pieszego poza przejściem."],["Przed przejściem auto na sąsiednim pasie stoi, przepuszczając pieszego. Twój pas jest pusty. Jak jedziesz?","Nie omijam auta, czekam na możliwość zgodnego z prawem przejazdu.","Omijam powoli, jeśli dostrzegam pieszego po drugiej stronie.","Omijam, jeśli nie zmieniam pasa i nie przekraczam linii ciągłej.","art. 26 ust. 3 pkt 2 PoRD","Zakaz omijania pojazdu ustępującego pieszemu obejmuje tę sytuację."],["Masz zielony S-1, skręcasz w lewo, a z przeciwka na zielonym jedzie auto prosto. Czy możesz zakończyć skręt przed nim, jeśli wymagałoby to jego hamowania?","Nie, ustępuję mu pierwszeństwa.","Tak, gdy znajduję się już na środku skrzyżowania.","Tak, jeśli wcześniej zasygnalizowałem skręt.","art. 25 ust. 1 PoRD; §95","Ogólny zielony sygnał nie usuwa obowiązku ustąpienia pojazdowi jadącemu z przeciwka prosto."],["Rondo C-12 i A-7. Nadjeżdżający po obwiedni samochód nie sygnalizuje zjazdu. Jak oceniasz lukę?","Wjeżdżam tylko wtedy, gdy nie wymuszę istotnej zmiany jego prędkości lub toru.","Wjeżdżam, jeśli jego lewy kierunkowskaz nie jest włączony.","Wjeżdżam, gdy mój wlot leży z jego prawej strony.","§36 ust. 2; definicja ustąpienia pierwszeństwa PoRD","Pierwszeństwo na oznakowanym rondzie wynika z C-12 i A-7."],["Jedziesz w płynnym ruchu, bez zwężenia. Na docelowym pasie auto jest obok Ciebie. Kiedy możesz zmienić pas?","Po ustąpieniu temu pojazdowi i uzyskaniu bezpiecznej luki.","Gdy włączę kierunkowskaz na kilka sekund.","Gdy moja prędkość jest wyższa i mogę wjechać przed jego przód.","art. 22 ust. 4–5 PoRD","Zwykła zmiana pasa wymaga ustąpienia pojazdom jadącym po pasie docelowym."],["Na mokrej ekspresówce jedziesz 90 km/h, poza wyprzedzaniem, w odległości 45 m od auta. Jak oceniasz odstęp?","To minimum ustawowe, ale mokra nawierzchnia może wymagać większego odstępu.","45 m gwarantuje bezpieczne zatrzymanie przy każdej przyczepności.","Można zmniejszyć do 30 m, jeśli oba pojazdy jadą równie szybko.","art. 19 ust. 1–2 PoRD","Ustawowe minimum nie zastępuje odstępu odpowiedniego do warunków."],["Sarna stoi przy skraju lasu za A-18b. Druga sarna może być w pobliżu. Jak postąpisz?","Zwolnię przed miejscem zagrożenia i przygotuję się do zatrzymania.","Utrzymam prędkość, dopóki pierwsza sarna pozostaje poza jezdnią.","Przyspieszę po minięciu pierwszej sarny, zakładając że ryzyko minęło.","art. 3 i 19 PoRD; §9","Zwierzęta mogą pojawić się nagle lub grupowo."],["Kot wbiega na jezdnię, z przeciwka nadjeżdża pojazd. Jak ograniczasz ryzyko?","Hamuję z kontrolą toru; omijam tylko przy bezpiecznej przestrzeni.","Natychmiast skręcam na przeciwny pas, bo hamowanie potrwa dłużej.","Zachowuję prędkość do ostatniego momentu, licząc na ucieczkę zwierzęcia.","art. 3 i 19 PoRD — bezpieczna reakcja na zagrożenie","Unikanie przeszkody nie może tworzyć większego zagrożenia."],["Zapory kolejowe są podniesione, ale za torami mieści się tylko połowa zestawu. Gdzie czekasz?","Przed przejazdem, aż cały zestaw będzie mógł go opuścić.","Na torach, jeśli przód zestawu zmieści się za nimi.","Za rogatką, jeżeli ostatni wagon przejechał przed chwilą.","art. 28 ust. 3 pkt 2 PoRD","Zakaz wjazdu przy braku miejsca dotyczy całego pojazdu lub zestawu."],["Na ekspresówce minąłeś zjazd o 30 m; pas awaryjny jest wolny. Jak skorygujesz trasę?","Do kolejnego dozwolonego zjazdu jadę dalej.","Cofnę pasem awaryjnym, obserwując lusterka.","Zatrzymam się i zawrócę na najbliższej przerwie technicznej.","art. 23 ust. 2 PoRD","Cofanie i zawracanie na drodze ekspresowej są zabronione."],["Autobus na oznaczonym przystanku w obszarze zabudowanym sygnalizuje wyjazd, a jesteś za nim. Jak reagujesz?","Zwalniam, a w razie potrzeby zatrzymuję się, żeby umożliwić bezpieczny wyjazd.","Utrzymuję prędkość, bo autobus zawsze ma obowiązek czekać.","Omijam autobus, dopóki nie przekroczył krawędzi swojego pasa.","art. 18 ust. 1 PoRD","Przepis wymaga umożliwienia autobusowi wyjazdu bez tworzenia zagrożenia."],["Na równorzędnym skrzyżowaniu bez świateł z lewej nadjeżdża tramwaj, Ty jedziesz prosto. Kto ma pierwszeństwo?","Tramwaj, jako pojazd szynowy w tej sytuacji.","Ja, bo tramwaj nadjeżdża z lewej strony.","Ja, jeśli tramwaj skręca, a mój kierunek jest prosty.","art. 25 ust. 2 PoRD","Pojazd szynowy ma szczególną pozycję na skrzyżowaniu równorzędnym."],["Pieszy jest już na niekierowanym przejściu przed tramwajem. Jak powinien zachować się motorniczy?","Ustąpić pieszemu znajdującemu się na przejściu.","Przejechać, bo wyjątek dla tramwaju obejmuje wszystkich pieszych.","Ustąpić tylko wtedy, gdy pieszy znajduje się dokładnie na szynie.","art. 26 ust. 1a PoRD","Wyjątek dotyczący wchodzącego na przejście nie znosi pierwszeństwa pieszego już na nim."],["Cofasz furgonetką, a kamera nie obejmuje obszaru tuż za jednym narożnikiem. Jak zapewnisz widoczność?","Zapewnię pomoc innej osoby, jeśli nie mogę dostatecznie widzieć przestrzeni.","Zastosuję bardzo małą prędkość zamiast pomocy.","Będę cofał tylko na podstawie czujników i sygnału dźwiękowego.","art. 23 ust. 1 pkt 3 PoRD","Przy braku dostatecznej widoczności przepisy wymagają pomocy innej osoby."],["Auto z tyłu wyprzedza Cię, a ograniczenie prędkości właśnie się kończy. Czy możesz przyspieszyć?","Nie zwiększam prędkości podczas wyprzedzania ani bezpośrednio po nim.","Przyspieszam do nowego limitu, skoro nie wymuszam zmiany pasa.","Przyspieszam, gdy przednia oś wyprzedzającego minęła moje auto.","art. 24 ust. 6 PoRD","Zakaz zwiększania prędkości dotyczy trwania i bezpośredniego zakończenia manewru."],["Na drodze z P-4 jedzie powolny ciągnik. Z przeciwka nic nie nadjeżdża. Jak wyprzedzisz?","Poczekam na odcinek, gdzie manewr jest legalny i bezpieczny.","Przekroczę linię, jeśli całą jezdnię widać na wystarczającą odległość.","Przekroczę linię tylko kołami po lewej stronie pojazdu.","§86 ust. 5","P-4 zakazuje przejeżdżania przez linię i najeżdżania na nią."],["Rowerzysta znajduje się już na niekierowanym przejeździe, ale jeszcze nie na Twoim pasie. Co robisz?","Zachowuję szczególną ostrożność i ustępuję mu pierwszeństwa.","Jadę przed nim, jeśli na moim pasie przejazd jest jeszcze pusty.","Ustępuję tylko przy znakach A-7 i D-6b razem.","art. 27 ust. 1 PoRD","Pierwszeństwo rowerzysty na przejeździe nie ogranicza się do pojedynczego pasa."],["We mgle limit wynosi 90 km/h, lecz widoczność jest znacznie krótsza. Na czym opierasz decyzję?","Na możliwości zatrzymania w widocznej przestrzeni, przyczepności i innych warunkach.","Na samym limicie, jeśli jadę z włączonymi światłami mijania.","Na prędkości poprzedzającego pojazdu, jeśli jego światła są widoczne.","art. 19 ust. 1 i art. 30 PoRD","Dopuszczalna prędkość nie jest automatycznie bezpieczna."],["Masz pierwszeństwo, ale auto z drogi podporządkowanej nie zwalnia i widać ryzyko kolizji. Jak reagujesz?","Podejmuję bezpieczne działanie zapobiegające zderzeniu.","Kontynuuję jazdę, bo drugi kierowca ma obowiązek się zatrzymać.","Zwiększam prędkość, aby wcześniej opuścić jego tor.","art. 3 i 4 PoRD","Zasada ograniczonego zaufania i obowiązek unikania zagrożenia obowiązują także mającego pierwszeństwo."]];
  const practiceExamBank=[["Po użyciu nawiewu widzisz drogę przez środek przedniej szyby, ale boczne szyby są nadal zaparowane. Czy pojazd jest gotowy do ruszenia?","Nie, trzeba przywrócić widoczność niezbędną do obserwacji drogi.","Tak, jeśli przed wyjazdem sprawdzę tylko wewnętrzne lusterko.","Tak, pod warunkiem pozostawienia nawiewu na najwyższym biegu.","art. 66 PoRD","Widoczność jest potrzebna już przy wyjeździe, także podczas skręcania."],["Pod pojazdem widzisz świeży wyciek, poziom płynu hamulcowego jest poniżej MIN. Co zrobisz?","Nie rozpocznę jazdy do usunięcia przyczyny wycieku.","Uzupełnię płyn i pojadę, jeżeli kontrolka zgaśnie.","Sprawdzę hamowanie przy małej prędkości i podejmę decyzję w trasie.","art. 66 PoRD","Uzupełnienie płynu nie usuwa nieszczelności."],["Opona ma prawidłowe ciśnienie i bieżnik, ale na boku widać wybrzuszenie. Jak oceniasz jej stan?","Nie jest gotowa do jazdy; wymaga fachowego sprawdzenia i wymiany.","Jest bezpieczna, dopóki ciśnienie pozostaje zgodne z tabliczką.","Można jej używać na krótkich odcinkach przy niższej prędkości.","art. 66 PoRD","Wybrzuszenie może oznaczać uszkodzenie struktury opony."],["Po dłuższej jeździe ciśnienie w ciepłej oponie jest wyższe od wartości dla zimnej. Kiedy porównasz je z zaleceniem producenta?","Po ostygnięciu opony, zgodnie z instrukcją.","Od razu spuszczę powietrze do wartości podanej dla zimnej opony.","Porównam z maksymalnym ciśnieniem na boku opony.","Bezpieczne przygotowanie pojazdu","Temperatura wpływa na ciśnienie; nie należy korygować rozgrzanej opony według wartości dla zimnej."],["Czerwona kontrolka ciśnienia oleju nie gaśnie po uruchomieniu silnika. Jaka jest właściwa reakcja?","Wyłączę silnik w bezpiecznym miejscu i wyjaśnię przyczynę.","Pozostawię silnik na biegu jałowym, dopóki kontrolka sama nie zgaśnie.","Uzupełnię olej przy pracującym silniku i od razu ruszę.","Bezpieczne przygotowanie pojazdu","Czerwona kontrolka może sygnalizować brak właściwego smarowania."],["Samochód stoi na pochyłości po długiej jeździe. Jak wiarygodnie sprawdzisz olej bagnetem?","Ustawię go na równym podłożu i zastosuję czas oraz metodę z instrukcji.","Odczytam poziom na pochyłości zaraz po wyłączeniu silnika.","Odczytam poziom przy pracującym silniku, żeby pompa rozprowadzała olej.","Zał. 1, tabela 2 — przygotowanie do jazdy","Warunki pomiaru wpływają na wynik; stosuj instrukcję producenta."],["Po przegrzaniu silnika zbiornik płynu chłodzącego jest gorący. Jak sprawdzisz poziom?","Poczekam na ostygnięcie i zastosuję bezpieczną procedurę producenta.","Odkręcę korek stopniowo, gdy wskaźnik zacznie spadać.","Odkręcę korek przy pracującym silniku, aby wyrównać ciśnienie.","Zał. 1, tabela 2 — przygotowanie do jazdy","Gorący układ może być pod ciśnieniem i powodować oparzenia."],["Spryskiwacze nie działają, choć zbiornik jest pełny. Na trasie jest błoto pośniegowe. Co robisz?","Usuwam usterkę przed jazdą, bo widoczność może szybko się pogorszyć.","Ruszam, jeśli szyby są obecnie czyste.","Używam samych wycieraczek, ponieważ płynu w zbiorniku nie brakuje.","Zał. 1, tabela 2 — przygotowanie do jazdy","Pełny zbiornik nie gwarantuje działania układu spryskiwaczy."],["Po ustawieniu fotela w lewym lusterku widzisz głównie własne drzwi. Jak ustawisz lustro?","Tak, by obejmowało obszar obok i za pojazdem, z niewielkim odniesieniem do boku.","Tak, by widzieć połowę własnego pojazdu dla kontroli jego szerokości.","Tak, by oba lusterka boczne pokazywały ten sam środkowy obszar za autem.","Zał. 1, tabela 2 — przygotowanie do jazdy","Lusterka boczne uzupełniają wzajemnie pole obserwacji."],["Przed rozpoczęciem cofania człowiek stoi za samochodem, ale sygnalizuje, że widzi kierowcę. Co robisz?","Czekam, aż tor cofania będzie wolny i bezpieczny.","Cofam powoli, bo pieszy potwierdził, że mnie widzi.","Rozpoczynam cofanie, gdy osoba stoi poza obrazem kamery.","art. 23 ust. 1 pkt 3 PoRD","Kontakt wzrokowy nie zastępuje wolnego toru manewru."],["Cofając zestawem nie widzisz przeszkód przy prawym tylnym narożniku. Co zapewnisz?","Pomoc innej osoby, jeśli sam nie mogę zapewnić dostatecznej widoczności.","Sygnał awaryjny i prędkość poniżej 5 km/h zamiast pomocy.","Obserwację wyłącznie lewego lusterka, bo pokazuje dalszą część placu.","art. 23 ust. 1 pkt 3 PoRD","Pomoc jest wymagana, gdy obserwacja za pojazdem jest niewystarczająca."],["Wyjeżdżasz z placu manewrowego na drogę publiczną; z prawej samochód, z lewej rowerzysta. Komu ustąpisz?","Obu, jeśli mój wyjazd wpływa na ich ruch.","Tylko samochodowi z prawej, zgodnie z regułą prawej strony.","Tylko rowerzyście, ponieważ jest niechronionym uczestnikiem ruchu.","art. 17 PoRD","Włączanie się do ruchu wymaga ustąpienia innym uczestnikom."],["Ruszając na wzniesieniu masz samochód blisko z tyłu. Jak wykonasz ruszenie?","Przygotuję napęd i zwolnię hamulec w sposób zapobiegający stoczeniu.","Zwolnię hamulec wcześniej, żeby znaleźć punkt pracy napędu podczas staczania.","Utrzymam samochód przez dłuższy czas wyłącznie napędem i bez hamulca.","Zał. 1 — ruszanie na wzniesieniu","Celem jest kontrolowane ruszenie bez niebezpiecznego cofnięcia."],["Pas bezpieczeństwa jest zapięty, ale część barkowa przebiega pod pachą. Co poprawisz?","Poprowadzę ją przez bark, usunę luz i skręcenie pasa.","Pozostawię tak, jeśli część biodrowa przebiega prawidłowo.","Przesunę część barkową za plecy, aby nie uciskała.","art. 39 PoRD","Prawidłowy przebieg obu części pasa decyduje o jego działaniu."],["Zagłówek jest nisko, a górna krawędź sięga tylko karku. Jak go ustawisz?","Zgodnie z instrukcją, blisko tyłu głowy i na odpowiedniej wysokości.","Najniżej, aby nie ograniczał widoczności do tyłu.","Jak najdalej od głowy, aby pozostawić miejsce na jej ruch.","Zał. 1, tabela 2","Zagłówek ogranicza ruch głowy podczas uderzenia, gdy jest prawidłowo ustawiony."],["Sprawdzając światła STOP widzisz odbicie tylko jednej lampy. Jak potwierdzisz sprawność?","Włączę hamulec i sprawdzę wszystkie wymagane światła, np. z pomocą osoby.","Uznaję, że działają, jeżeli na desce nie ma kontrolki usterki.","Sprawdzę światła pozycyjne zamiast STOP, bo używają podobnych lamp.","Zał. 1, tabela 2","Działanie jednego światła nie potwierdza działania pozostałych."],["Światła awaryjne działają, lecz prawy kierunkowskaz nie. Czy wystarczą do sygnalizowania skrętów?","Nie, trzeba usunąć niesprawność kierunkowskazu.","Tak, gdy przed skrętem włączę je na krótko.","Tak, jeśli dodatkowo sygnalizuję zamiar położeniem pojazdu.","art. 22 ust. 5 PoRD","Awaryjne nie wskazują jednoznacznie kierunku zamierzonego manewru."],["Pachołek znika z prawego lusterka podczas parkowania. Jak oceniasz sytuację?","Zwalniam lub zatrzymuję się i ponownie sprawdzam odległość.","Kontynuuję, bo zniknięcie oznacza minięcie pachołka.","Zwiększam skręt, zakładając że pachołek znajduje się za pojazdem.","Bezpieczne wykonanie manewru","Przeszkoda może znaleźć się w martwym polu."],["Parkujesz na pochyłym stanowisku i zamierzasz wysiąść. Co zapewniasz?","Zabezpieczenie przed samoczynnym przemieszczeniem zgodnie z pojazdem.","Wyłącznie wyłączenie silnika, jeśli auto stało bez ruchu.","Pozostawienie skrzyni w położeniu neutralnym bez hamulca, jeśli koła są prosto.","art. 46 PoRD","Pojazd musi być zabezpieczony przed samoczynnym ruchem."],["Ruszając od prawej krawędzi jezdni widzisz w lusterku nadjeżdżający samochód. Jak postąpisz?","Ustąpię mu, zasygnalizuję zamiar i ruszę po uzyskaniu bezpiecznej luki.","Ruszam, bo mój pojazd jest ustawiony równolegle do ruchu.","Ruszam, jeśli samochód może zmienić pas, aby mnie ominąć.","art. 17 PoRD","Ruszanie po postoju oznacza włączanie się do ruchu."],["Skręcasz w prawo, a pieszy przechodzi przez jezdnię drogi docelowej poza pasami. Kiedy możesz skręcić?","Gdy ustąpię pieszemu i nie przetnę jego toru w sposób naruszający pierwszeństwo.","Od razu, jeżeli pieszy jest jeszcze na lewej połowie drogi.","Po sygnale kierunkowskazu, jeżeli brak znaku D-6.","art. 26 ust. 2 PoRD","Przepis przy skręcie dotyczy także pieszego poza wyznaczonym przejściem."],["Rowerzysta jedzie już po przejeździe rowerowym, zbliżając się do Twojego pasa. Co zrobisz?","Zwolnię i ustąpię jego pierwszeństwa.","Przejadę przed nim, bo znajduje się jeszcze poza moim pasem.","Zatrzymam się tylko wtedy, gdy do przejazdu prowadzi A-7.","art. 27 ust. 1 PoRD","Pierwszeństwo rowerzysty na przejeździe nie zależy od położenia na pasie."],["Samochód obok zatrzymał się przed przejściem, aby ustąpić pieszemu. Czy wolny pas pozwala go ominąć?","Nie, poczekam na legalny przejazd.","Tak, jeśli widzę całą prawą część przejścia.","Tak, jeśli nie zmieniam pasa podczas omijania.","art. 26 ust. 3 pkt 2 PoRD","Zakaz omijania tak zatrzymanego pojazdu obejmuje także sąsiedni pas."],["Pasażer prosi o wysadzenie na przejściu, gdzie ruch jest chwilowo zatrzymany. Co zrobisz?","Wysadzę go dopiero w dozwolonym i bezpiecznym miejscu.","Wysadzę go, jeśli już stoję z powodu ruchu.","Wysadzę go po włączeniu świateł awaryjnych.","art. 49 PoRD","Nie wolno wykorzystywać przejścia jako miejsca zatrzymania w celu wysadzenia pasażera."],["Rogatki są opuszczone, ale nie widzisz pociągu. Co oznacza ta sytuacja?","Zatrzymuję się i czekam, aż przejazd będzie dozwolony.","Omijam rogatkę, jeżeli tory są widoczne w obu kierunkach.","Wjeżdżam, gdy rogatka po przeciwnej stronie jest już podniesiona.","art. 28 PoRD","Brak widocznego pociągu nie uchyla zakazu."],["Kolejka za przejazdem zaczyna się przesuwać, ale luka nadal jest krótsza od pojazdu. Kiedy wjedziesz?","Dopiero gdy istnieje możliwość całkowitego opuszczenia torów.","Gdy pojazd poprzedzający zacznie ruszać, nawet bez odpowiedniej luki.","Gdy przód mojego samochodu będzie mógł minąć ostatnią szynę.","art. 28 ust. 3 PoRD","Trzeba zapewnić możliwość opuszczenia przejazdu całym pojazdem."],["Słyszysz sygnał karetki i widzisz ją w lusterku na zatłoczonej ulicy. Jak reagujesz?","Ułatwiam przejazd, bezpiecznie usuwając się z drogi i w razie potrzeby zatrzymując.","Zatrzymuję się natychmiast na swoim pasie, niezależnie od położenia karetki.","Przyspieszam do najbliższego skrzyżowania, nie zmieniając dotąd toru.","art. 9 PoRD","Ustąpienie wymaga skutecznego i bezpiecznego stworzenia miejsca."],["Na dwupasowej jezdni w korku jedziesz lewym pasem. Jak utworzysz korytarz życia?","Zjadę możliwie bezpiecznie w lewo.","Zjadę w prawo, tak samo jak kierowcy z prawego pasa.","Pozostanę pośrodku lewego pasa, gdy prawy pas już zjechał.","art. 9 ust. 2 PoRD","Skrajny lewy pas przesuwa się w lewo, pozostałe w prawo."],["Podczas wyprzedzania Twojego auta zaczyna się odcinek z wyższym limitem. Jak zmienisz prędkość?","Nie zwiększę jej w czasie i bezpośrednio po wyprzedzaniu.","Zwiększę ją do limitu, gdy wyprzedzający jest już obok.","Zwiększę ją po minięciu mojego przodu przez wyprzedzający pojazd.","art. 24 ust. 6 PoRD","Zakaz zwiększania prędkości umożliwia bezpieczne zakończenie manewru."],["Przed wyprzedzeniem ciężarówki widzisz prostą jezdnię i pojazd w dużej odległości z przeciwka. Co jeszcze sprawdzisz?","Czy jest odpowiednia widoczność, miejsce na cały manewr i czy nikt za mną nie wyprzedza.","Czy pojazd z przeciwka nie przekracza limitu; to wystarcza do decyzji.","Czy moja prędkość przewyższa prędkość ciężarówki, bez ponownej kontroli lusterek.","art. 24 ust. 1 PoRD","Trzeba ocenić warunki z przodu i z tyłu oraz możliwość powrotu na pas."],["Widzisz P-4; pojazd przed Tobą porusza się bardzo powoli, a przeciwny pas jest pusty. Co robisz?","Nie najeżdżam na linię ani jej nie przekraczam.","Przekraczam ją, jeśli nie widać innych pojazdów.","Najeżdżam na linię tylko lewymi kołami, zachowując odstęp.","Rozporządzenie o znakach i sygnałach — P-4","P-4 nie dopuszcza takiego przekraczania ani najeżdżania."],["Przy tej samej prędkości suchy odcinek zmienia się w śliski. Jak zmieniasz odstęp?","Zwiększam go zależnie od pogorszonej przyczepności.","Pozostawiam ten sam, jeśli pojazd z przodu także ma ABS.","Zmniejszam go, ponieważ na śliskim odcinku oboje jadą wolniej.","art. 19 PoRD","Systemy wspomagające nie gwarantują jednakowej drogi hamowania."],["Na rondzie C-12 i A-7 samochód na obwiedni zbliża się do Twojego wlotu. Kiedy ruszysz?","Gdy mój wjazd nie wymusi istotnej zmiany jego prędkości lub toru.","Gdy ustawię się przy prawej krawędzi wlotu.","Gdy samochód na rondzie nie sygnalizuje skrętu w lewo.","Rozporządzenie o znakach i sygnałach — C-12 z A-7","Pierwszeństwo pojazdu na rondzie wynika z oznakowania."],["Na autostradzie widzisz przejazd techniczny w barierze i pustą przeciwną jezdnię. Możesz nim zawrócić?","Nie, zwykły kierowca kontynuuje jazdę do dozwolonego zjazdu.","Tak, jeśli przejazd jest otwarty i nie ma ruchu.","Tak, jeśli po zawróceniu nie przekroczę prędkości minimalnej.","art. 22 ust. 6 PoRD","Zawracanie na autostradzie jest zabronione."],["Na drodze ekspresowej przejechałeś wjazd do MOP i widzisz wolne pobocze. Jak wrócisz?","Pojadę dalej do kolejnego dozwolonego zjazdu.","Cofnę poboczem, jeśli odległość jest krótsza niż 50 m.","Cofnę po zatrzymaniu, jeśli mogę obserwować cały tor.","art. 23 ust. 2 PoRD","Zakaz cofania na ekspresówce nie zależy od odległości."],["Nocą widzisz światła auta z przeciwka za łagodnym zakrętem. Kiedy przełączysz drogowe na mijania?","Odpowiednio wcześnie, aby nie oślepić kierującego.","Dopiero gdy oba pojazdy będą na tej samej prostej.","Gdy samochód z przeciwka pierwszy przełączy swoje światła.","art. 51 PoRD","Wymóg uniknięcia oślepienia nie zależy od reakcji drugiego kierowcy."],["Widoczność we mgle wzrosła z 35 m do 70 m. Co z tylnym przeciwmgłowym?","Wyłączam je, ponieważ przejrzystość powietrza się poprawiła.","Pozostawiam włączone do całkowitego ustąpienia mgły.","Wyłączam dopiero po przekroczeniu 100 m widoczności.","art. 30 ust. 3 PoRD","Tylne przeciwmgłowe służy przy widoczności poniżej 50 m."],["Na wlocie ulicy widzisz B-2 i żadnej tabliczki dotyczącej Twojego auta. Ulica jest pusta. Co robisz?","Nie wjeżdżam od strony tego znaku.","Wjeżdżam na krótko, jeśli zachowam prawą stronę.","Wjeżdżam, gdy na ulicy nie pojawi się ruch z przeciwka.","Rozporządzenie o znakach i sygnałach — B-2","B-2 zabrania wjazdu od strony jego ustawienia."],["Widzisz B-1 bez tabliczki zezwalającej na ruch Twojego pojazdu. Co oznacza?","Nie wjeżdżam na drogę objętą zakazem ruchu.","Zakaz dotyczy tylko kierunku, z którego nadjeżdżam, jak przy B-2.","Zakaz dotyczy tylko pojazdów silnikowych powyżej 3,5 t.","Rozporządzenie o znakach i sygnałach — B-1","B-1 dotyczy ruchu w obu kierunkach, z uwzględnieniem ewentualnych wyjątków."],["Po A-11 dostrzegasz nierówności jezdni przed zakrętem. Kiedy i jak zwolnisz?","Przed nierównościami płynnie dobiorę prędkość do nawierzchni.","Dopiero po pierwszej nierówności, gdy ocenię zawieszenie.","Utrzymam prędkość ze znaku, jeśli koła nie tracą przyczepności.","Rozporządzenie o znakach i sygnałach — A-11","Wyprzedzające dostosowanie jazdy ogranicza utratę kontroli."],["Przed skrzyżowaniem masz D-1, a sygnalizator S-1 pokazuje czerwone. Który sygnał rozstrzyga przejazd?","Czerwone S-1, muszę się zatrzymać.","D-1, bo ustanawia pierwszeństwo na drodze.","D-1, jeśli na drodze poprzecznej nie ma pojazdów.","Rozporządzenie o znakach i sygnałach — D-1","Sygnalizacja ma pierwszeństwo przed znakami regulującymi pierwszeństwo."],["Jedziesz płynnie, bez zwężenia. Pojazd na docelowym pasie znajduje się na wysokości Twojego tyłu. Jak zmienisz pas?","Ustąpię mu i zmienię pas dopiero po uzyskaniu bezpiecznej luki.","Zastosuję suwak i zmienię pas, gdy włączę kierunkowskaz.","Rozpocznę zmianę, jeśli mój przód jest przed jego przodem.","art. 22 ust. 4 PoRD","Przy zwykłej zmianie pasa pierwszeństwo ma jadący po pasie docelowym."],["Masz limit 50 km/h, lecz 40 km/h nie pozwala Ci zatrzymać się przed widoczną przeszkodą. Jak oceniasz tę prędkość?","Jest niedostosowana mimo pozostawania poniżej limitu.","Jest dopuszczalna i bezpieczna, bo nie przekracza 50 km/h.","Jest bezpieczna, jeśli układ ABS jest sprawny.","art. 19 ust. 1 PoRD","Kierowca musi dostosować prędkość do warunków, nie tylko limitu."],["Po awarii pojazd zatrzymał się na pasie autostrady. Co robisz z miejscem postoju?","Zabezpieczam siebie i miejsce zgodnie z warunkami, wzywając potrzebną pomoc.","Czekam przy pojeździe bez oznaczenia, jeśli włączyłem wcześniej kierunkowskaz.","Pozostawiam pojazd bez sygnalizacji, jeśli ruch może ominąć go drugim pasem.","art. 50 PoRD","Awaria wymaga odpowiedniego zabezpieczenia, z uwzględnieniem własnego bezpieczeństwa."],["W wypadku są ranni, ruch stwarza dodatkowe zagrożenie. Jakie działanie ma pierwszeństwo przed formalnościami?","Zabezpieczenie, wezwanie służb i niezbędna pierwsza pomoc.","Ustalenie sprawcy i sporządzenie oświadczenia przed wezwaniem pomocy.","Przestawienie wszystkich pojazdów przed oceną stanu rannych.","art. 44 ust. 2 PoRD","Przy rannych należy udzielić niezbędnej pomocy i zawiadomić służby."],["Po kilku godzinach jazdy zauważasz opóźnione reakcje mimo kawy. Jak postąpisz?","Zatrzymam się w bezpiecznym miejscu i odpocznę.","Będę kontynuował przy mniejszej prędkości do zaplanowanego postoju.","Zwiększę wentylację i pojadę, jeśli uda się utrzymać pas.","art. 3 i 19 PoRD","Zmęczenie nie jest usuwane przez samą kawę lub zmniejszenie prędkości."],["Ładunek blokuje część widoczności i może przesunąć się podczas hamowania. Jak go przygotujesz?","Rozmieszczę i zabezpieczę go zgodnie z wymogami widoczności oraz bezpieczeństwa.","Zabezpieczę go wyłącznie przed ruchem na boki.","Pozostawię tak, jeśli masa ładunku nie przekracza dopuszczalnej.","art. 61 PoRD","Dopuszczalna masa nie zwalnia z zabezpieczenia ładunku ani zapewnienia widoczności."],["Przy próbie hamowania na placu pedał zachowuje się inaczej niż zwykle, lecz kontrolki nie świecą. Co zrobisz?","Nie rozpocznę jazdy przed wyjaśnieniem niesprawności.","Pojadę, ponieważ system nie zgłasza błędu.","Sprawdzę hamulec dopiero w ruchu drogowym przy większej prędkości.","art. 66 PoRD","Brak kontrolki nie potwierdza mechanicznej sprawności hamulców."],["Podczas manewru gęsta mgła ogranicza widoczność granic stanowiska. Jak działasz?","Zatrzymuję się, gdy nie mogę bezpiecznie kontynuować.","Jadę według zapamiętanego położenia linii, nie zmieniając prędkości.","Kończę manewr na podstawie samej odległości obliczonej z prędkości.","Bezpieczne wykonanie manewru","Tor jazdy trzeba rzeczywiście kontrolować, nie tylko szacować."],["Na torze ćwiczenia pojawia się przedmiot niewiadomej wielkości. Co zrobisz przed ruszeniem?","Wstrzymam manewr, ocenię przeszkodę i zapewnię wolny tor.","Przejadę obok, jeśli przeszkoda jest niższa od maski.","Rozpocznę jazdę, aby lepiej ocenić położenie przeszkody z bliska.","art. 3 PoRD","Nie rozpoczynaj manewru bez zapewnienia bezpieczeństwa toru."]];
- function practiceExamTick(g,random=Math.random){
-  if(g.practicalExamActive||hasDrivingLicence(g))return false;
+ // Visual checks need the two diagram modules. Legacy text-only clients still
+ // receive their normal five scored questions and retain the same saved IDs.
+ const yardCoach=globalThis.DrivingPracticalVisuals?.scene&&globalThis.DrivingPracticalExam?.startInspection?globalThis.DrivingPracticalExam:null;
+ function practiceExamTick(g,random=Math.random,manual=false){
+  if(g.practicalExamActive||!manual&&hasDrivingLicence(g))return false;
   const p=practiceSite,inside=g.x>=p.x&&g.x<=p.x+p.w&&g.y>=p.y&&g.y<=p.y+p.h;
   if(!inside){if(g.x<p.x-8||g.x>p.x+p.w+8||g.y<p.y-8||g.y>p.y+p.h+8)g.practiceExamInside=false;return false;}
-  if(g.pursuit||g.practiceExamInside||g.roadQuiz||g.practiceExam||g.done||accidentActive(g)||policeHold(g)||g.mission?.phase==="quiz")return false;
+  if(g.pursuit||!manual&&g.practiceExamInside||g.roadQuiz||g.practiceExam||g.done||g.fuelQuiz||g.playerAvatar?.outside||accidentActive(g)||policeHold(g)||g.mission?.phase==="quiz")return false;
+  if(manual&&(!yardCoach||Math.abs(g.v)>.1))return false;
+  if(yardCoach){
+   // Rotate each bank independently. No repeat until each fluid has appeared.
+   g.inspectionVisit=Number.isInteger(g.inspectionVisit)?(g.inspectionVisit+1)%360:Math.min(359,Math.floor(random()*360));
+   if(manual){g.practiceExam={manual:true,inspection:yardCoach.startInspection(vehicle(g.index),g.inspectionVisit)};g.v=0;return true;}
+  }
   let seen=g.practiceExamSeen??=[],pool=practiceExamBank.map((_,i)=>i).filter(i=>!seen.includes(i));
   if(pool.length<5){const last=seen.slice(-5);seen=g.practiceExamSeen=[];pool=practiceExamBank.map((_,i)=>i).filter(i=>!last.includes(i));}
   const ids=[],orders=[];for(let i=0;i<5;i++){ids.push(pool.splice(Math.min(pool.length-1,Math.floor(random()*pool.length)),1)[0]);const order=[0,1,2];for(let j=2;j>0;j--){const k=Math.min(j,Math.floor(random()*(j+1)));[order[j],order[k]]=[order[k],order[j]];}orders.push(order);}
   g.practiceExamInside=true;g.practiceExamSeen.push(...ids);g.practiceExam={ids,orders,index:0,correct:0};g.v=0;
+  if(yardCoach)g.practiceExam.inspection=yardCoach.startInspection(vehicle(g.index),g.inspectionVisit);
   return true;
  }
  const legacyPreparationLessons=[{"art":"seat","scope":"cabin","title":"Pożyczone auto","steps":["Usiądź plecami do oparcia.","Ustaw fotel tak, by pewnie wciskać pedały z lekko ugiętą nogą.","Ustaw zagłówek i kierownicę; dopiero potem lusterka."],"row":["Po zmianie ustawienia fotela przestajesz widzieć skraj pojazdu w lusterku. W jakiej kolejności przygotujesz miejsce kierowcy?","Najpierw pozycja, zagłówek i kierownica, następnie wszystkie lusterka.","Najpierw lusterka, potem dopasowanie fotela do ich obrazu.","Najpierw kierownica i lusterko wewnętrzne, fotel dopiero po ruszeniu.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Usiądź plecami do oparcia. Ustaw fotel tak, by pewnie wciskać pedały z lekko ugiętą nogą. Ustaw zagłówek i kierownicę; dopiero potem lusterka."]},{"art":"belt","scope":"cabin","title":"Pas bez luzu","steps":["Zdejmij grubą kurtkę, jeśli utrudnia dociągnięcie pasa.","Przełóż taśmę przez bark i biodra.","Zapnij klamrę i usuń luz."],"row":["Pas barkowy przebiega pod pachą i jest skręcony. Jak przywrócisz prawidłowe działanie?","Wyprostuję taśmę, poprowadzę ją przez bark i nisko po biodrach.","Usunę skręcenie, zostawiając część barkową pod pachą.","Dociągnę pas, pozostawiając skręcenie, jeśli klamra jest zapięta.","art. 39 ust. 1 PoRD; instrukcja producenta","Zdejmij grubą kurtkę, jeśli utrudnia dociągnięcie pasa. Przełóż taśmę przez bark i biodra. Zapnij klamrę i usuń luz."]},{"art":"mirrors","scope":"all","title":"Zmiana pasa po wyjeździe","steps":["Zajmij prawidłową pozycję kierowcy.","Ustaw każde lusterko osobno, z niewielkim odniesieniem do boku pojazdu.","Sprawdź otoczenie także bezpośrednio, gdy wymaga tego manewr."],"row":["W bocznym lusterku widzisz przede wszystkim własne drzwi. Jak je ustawisz?","Na obszar obok i za pojazdem z niewielkim odniesieniem do boku.","Na jak największą część własnych drzwi i tylnego błotnika.","Na ten sam środkowy obszar co lusterko wewnętrzne.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Zajmij prawidłową pozycję kierowcy. Ustaw każde lusterko osobno, z niewielkim odniesieniem do boku pojazdu. Sprawdź otoczenie także bezpośrednio, gdy wymaga tego manewr."]},{"art":"tyre","scope":"all","title":"Miękka opona rano","steps":["Obejrzyj boki opony, bieżnik i felgę.","Zmierz ciśnienie na zimnej oponie.","Porównaj z tabliczką pojazdu, a nie maksymalnym ciśnieniem na boku opony."],"row":["Jedno koło wygląda na niedopompowane, a kontrolka ciśnienia nie świeci. Co zrobisz?","Sprawdzę oponę i zmierzę ciśnienie według instrukcji; usunę usterkę.","Ruszam, bo brak kontrolki oznacza prawidłowy stan.","Dopompuję do maksymalnego ciśnienia podanego na boku opony.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Obejrzyj boki opony, bieżnik i felgę. Zmierz ciśnienie na zimnej oponie. Porównaj z tabliczką pojazdu, a nie maksymalnym ciśnieniem na boku opony."]},{"art":"glass","scope":"cabin","title":"Zaparowane szyby","steps":["Włącz nawiew na szybę i odpowiednie ogrzewanie.","W razie potrzeby użyj klimatyzacji do osuszania.","Rusz dopiero z dostateczną widocznością."],"row":["Szyba odparowała w środku, ale nie przy bocznych krawędziach i lusterkach. Co robisz?","Przywracam pełną potrzebną widoczność przed ruszeniem.","Ruszam powoli, jeśli widzę środek jezdni.","Ruszam po uruchomieniu ogrzewania lusterek, zanim odzyskam widoczność.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Włącz nawiew na szybę i odpowiednie ogrzewanie. W razie potrzeby użyj klimatyzacji do osuszania. Rusz dopiero z dostateczną widocznością."]},{"art":"snow","scope":"cabin","title":"Zimowy wyjazd","steps":["Odśnież nadwozie i dach bez zrzucania śniegu na przechodniów.","Oczyść wszystkie szyby, lusterka, lampy i tablice.","Sprawdź, czy wycieraczki nie są przymarznięte."],"row":["Po odśnieżeniu szyb śnieg pozostał na dachu i lampach. Co robisz?","Usuwam go również z dachu, świateł i tablic przed ruszeniem.","Usuwam tylko ze świateł, bo śnieg z dachu zsunie się sam.","Pozostawiam śnieg na dachu, jeśli jest ubity.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Odśnież nadwozie i dach bez zrzucania śniegu na przechodniów. Oczyść wszystkie szyby, lusterka, lampy i tablice. Sprawdź, czy wycieraczki nie są przymarznięte."]},{"art":"daylight","scope":"all","title":"Wyjazd w słoneczny dzień","steps":["Sprawdź, jakie lampy rzeczywiście świecą.","Jeśli auto nie ma świateł dziennych, użyj mijania.","Nie myl podświetlonej deski rozdzielczej z włączonymi lampami."],"row":["W pogodny dzień podczas jazdy samochodem możesz stosować jakie oświetlenie?","Mijania albo homologowane światła dzienne.","Światła pozycyjne, jeśli jedziesz poza obszarem zabudowanym.","Wyłącznie światła drogowe przy braku ruchu z przeciwka.","art. 51 ust. 1–2 PoRD","Sprawdź, jakie lampy rzeczywiście świecą. Jeśli auto nie ma świateł dziennych, użyj mijania. Nie myl podświetlonej deski rozdzielczej z włączonymi lampami."]},{"art":"rain","scope":"all","title":"Deszcz i ciemny tył auta","steps":["Włącz światła mijania przy ograniczonej widoczności.","Sprawdź pracę wycieraczek i spryskiwaczy.","Zwiększ odstęp i dobierz prędkość do widoczności."],"row":["W dzień pojawia się ulewa, a auto na światłach dziennych ma z tyłu ciemne lampy. Co robisz?","Włączam właściwe światła do jazdy przy ograniczonej przejrzystości, np. mijania.","Pozostawiam dzienne, bo jest jeszcze jasno.","Włączam pozycyjne zamiast mijania, żeby uruchomić tylne lampy.","art. 30 ust. 1 PoRD","Włącz światła mijania przy ograniczonej widoczności. Sprawdź pracę wycieraczek i spryskiwaczy. Zwiększ odstęp i dobierz prędkość do widoczności."]},{"art":"dashboard","scope":"all","title":"Czerwona kontrolka oleju","steps":["Rozróżniaj test kontrolek po włączeniu zapłonu od ostrzeżenia przy pracującym silniku.","Nie kontynuuj pracy silnika z takim ostrzeżeniem.","Sprawdź instrukcję i zorganizuj pomoc."],"row":["Kontrolka ciśnienia oleju pozostaje czerwona po starcie silnika. Co robisz?","Wyłączam silnik i wyjaśniam przyczynę zgodnie z instrukcją.","Czekam z pracującym silnikiem, aż kontrolka sama zgaśnie.","Ruszam po sprawdzeniu poziomu oleju, mimo utrzymującej się kontrolki.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Rozróżniaj test kontrolek po włączeniu zapłonu od ostrzeżenia przy pracującym silniku. Nie kontynuuj pracy silnika z takim ostrzeżeniem. Sprawdź instrukcję i zorganizuj pomoc."]},{"art":"brake","scope":"all","title":"Hamulce przed wyjazdem","steps":["Sprawdź komunikaty i kontrolki.","Próby wykonuj w bezpiecznym miejscu zgodnie z instrukcją pojazdu.","Nie rozpoczynaj jazdy z podejrzeniem niesprawnych hamulców."],"row":["Pedał hamulca zapada się bez normalnego oporu, choć zbiornik płynu wygląda na pełny. Co robisz?","Nie wyjeżdżam, dopóki układ nie będzie sprawdzony i sprawny.","Ruszam, bo poziom płynu jest prawidłowy.","Sprawdzam hamowanie dopiero na pierwszej ulicy.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Sprawdź komunikaty i kontrolki. Próby wykonuj w bezpiecznym miejscu zgodnie z instrukcją pojazdu. Nie rozpoczynaj jazdy z podejrzeniem niesprawnych hamulców."]},{"art":"bottle","scope":"cabin","title":"Butelka pod pedałem","steps":["Sprawdź przestrzeń pod pedałami.","Zamocuj właściwy dywanik bez układania kilku warstw.","Przewoź drobiazgi w zamykanych schowkach."],"row":["Butelka może przetoczyć się pod pedał hamulca. Jak przygotujesz kabinę?","Usunę przedmiot i zabezpieczę także dywanik oraz inne luźne rzeczy.","Przesunę butelkę pod siedzenie bez sprawdzania, czy może wrócić.","Pozostawię ją obok pedału, jeśli nie utrudnia obecnie ruchu.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Sprawdź przestrzeń pod pedałami. Zamocuj właściwy dywanik bez układania kilku warstw. Przewoź drobiazgi w zamykanych schowkach."]},{"art":"door","scope":"cabin","title":"Niedomknięte drzwi","steps":["Zanim ruszysz, sprawdź zamknięcie drzwi i pokryw.","Upewnij się, że pasażerowie są przygotowani do jazdy.","Wyjaśnij aktywne ostrzeżenia."],"row":["Kontrolka drzwi informuje o niedomknięciu drzwi pasażera, który twierdzi, że są zamknięte. Co robisz?","Sprawdzam i zapewniam ich prawidłowe zamknięcie przed jazdą.","Ruszam, jeśli pasażer trzyma klamkę.","Ruszam po zapięciu przez pasażera pasa, mimo ostrzeżenia.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Zanim ruszysz, sprawdź zamknięcie drzwi i pokryw. Upewnij się, że pasażerowie są przygotowani do jazdy. Wyjaśnij aktywne ostrzeżenia."]},{"art":"child","scope":"motorcar","title":"Codzienny dojazd z dzieckiem","steps":["Dobierz urządzenie do dziecka i pojazdu.","Sprawdź mocowanie i przebieg pasów.","Nie ustawiaj fotelika tyłem przed aktywną poduszką czołową."],"row":["Dziecko wymaga urządzenia przytrzymującego. Jak dobierzesz i sprawdzisz fotelik?","Według wzrostu, wymogów i instrukcji sprawdzę montaż oraz zapięcie.","Wyłącznie według wieku, bez sprawdzania zakresu producenta.","Według tego, czy fotelik fizycznie mieści się na siedzeniu.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Dobierz urządzenie do dziecka i pojazdu. Sprawdź mocowanie i przebieg pasów. Nie ustawiaj fotelika tyłem przed aktywną poduszką czołową."]},{"art":"load","scope":"all","title":"Zakupy i narzędzia","steps":["Sprawdź miejsce i dopuszczalną masę bagażu.","Rozłóż i zabezpiecz bagaż zgodnie z konstrukcją pojazdu.","Upewnij się, że nie ogranicza sterowania ani widoczności."],"row":["Narzędzia leżą w bagażniku bez mocowania. Co sprawdzisz przed wyjazdem?","Czy ładunek jest rozmieszczony i zabezpieczony przed przemieszczaniem.","Czy narzędzia mają łączną masę niższą od limitu, bez ich mocowania.","Czy narzędzia są za oparciem, niezależnie od możliwości jego uszkodzenia.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Sprawdź miejsce i dopuszczalną masę bagażu. Rozłóż i zabezpiecz bagaż zgodnie z konstrukcją pojazdu. Upewnij się, że nie ogranicza sterowania ani widoczności."]},{"art":"reverse","scope":"cabin","title":"Dziecko za zaparkowanym autem","steps":["Obejdź pojazd, gdy wymaga tego widoczność.","Sprawdź lusterka, kamerę i obszary, których urządzenia nie obejmują.","Cofaj powoli; w razie braku widoczności skorzystaj z pomocy."],"row":["Kamera cofania pokazuje wolny środek, ale za bokiem pojazdu jest chodnik. Co sprawdzisz?","Cały tor cofania, również boki i strefy poza kamerą.","Tylko obszar kamery, jeśli czujniki działają.","Tylko lusterko od strony jezdni, ponieważ cofasz z parkingu.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Obejdź pojazd, gdy wymaga tego widoczność. Sprawdź lusterka, kamerę i obszary, których urządzenia nie obejmują. Cofaj powoli; w razie braku widoczności skorzystaj z pomocy."]},{"art":"washer","scope":"cabin","title":"Brudna szyba po deszczu","steps":["Uzupełnij odpowiedni płyn.","Sprawdź dysze i pióra wycieraczek.","Usuń przyczynę braku sprawności, jeśli widoczność może ucierpieć."],"row":["Zbiornik spryskiwacza jest pełny, ale dysze nie podają płynu. Co robisz?","Sprawdzę i usunę niesprawność przed jazdą.","Ruszam z czystą szybą, bo zbiornik jest pełny.","Sprawdzę dysze dopiero po pierwszym zabrudzeniu szyby.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Uzupełnij odpowiedni płyn. Sprawdź dysze i pióra wycieraczek. Usuń przyczynę braku sprawności, jeśli widoczność może ucierpieć."]},{"art":"phone","scope":"all","title":"Wyjazd w nieznane miejsce","steps":["Ustaw trasę na postoju.","Umieść urządzenie w odpowiednim uchwycie.","Zmiany wymagające obsługi ręką wykonuj po bezpiecznym zatrzymaniu."],"row":["Telefon z nawigacją leży luźno w dłoni. Jak przygotujesz podróż?","Ustawię trasę przed ruszeniem i zamocuję urządzenie bez ograniczania widoczności.","Ułożę go na kolanach, żeby móc szybko poprawić trasę.","Ustawię trasę podczas wolnej jazdy, trzymając telefon nisko.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Ustaw trasę na postoju. Umieść urządzenie w odpowiednim uchwycie. Zmiany wymagające obsługi ręką wykonuj po bezpiecznym zatrzymaniu."]},{"art":"fatigue","scope":"all","title":"Zmęczenie przed trasą","steps":["Oceń swoją zdolność do bezpiecznego kierowania.","Zaplanuj odpoczynek i przerwy.","Nie traktuj kofeiny jako zamiennika snu."],"row":["Po nieprzespanej nocy kawa nie usuwa problemów z koncentracją. Co zrobisz?","Odłożę jazdę, odpocznę lub wybiorę innego sprawnego kierowcę.","Pojadę wolniej z otwartym oknem do najbliższego celu.","Pojadę po kolejnej kawie, jeśli trasa jest dobrze znana.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Oceń swoją zdolność do bezpiecznego kierowania. Zaplanuj odpoczynek i przerwy. Nie traktuj kofeiny jako zamiennika snu."]},{"art":"helmet","scope":"two","title":"Krótki przejazd motocyklem","steps":["Sprawdź dopasowanie i stan kasku.","Zapnij go zgodnie z instrukcją.","Dobierz odzież i obuwie ochronne do jazdy."],"row":["Kask homologowany jest odpowiedni rozmiarem, ale pasek nie jest zapięty. Co robisz?","Prawidłowo zapinam i dopasowuję zapięcie przed jazdą.","Pozostawiam niezapięty na krótką jazdę po mieście.","Dociągam sam kask, pozostawiając zapięcie luźne.","art. 40 ust. 1 PoRD","Sprawdź dopasowanie i stan kasku. Zapnij go zgodnie z instrukcją. Dobierz odzież i obuwie ochronne do jazdy."]},{"art":"chain","scope":"two","title":"Kontrola motocykla","steps":["Obejrzyj napęd właściwy dla swojego motocykla.","Dla łańcucha sprawdź stan i luz według instrukcji.","Kontroluj też opony, hamulce i lampy."],"row":["W jednośladzie widzisz niepokojący luz napędu przed startem. Jak postąpisz?","Sprawdzę go według instrukcji i usunę usterkę przed jazdą.","Skoryguję dopiero po rozgrzaniu napędu podczas przejazdu.","Ruszam, jeśli luz nie powoduje obecnie hałasu.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Obejrzyj napęd właściwy dla swojego motocykla. Dla łańcucha sprawdź stan i luz według instrukcji. Kontroluj też opony, hamulce i lampy."]},{"art":"hitch","scope":"trailer","title":"Podłączenie przyczepy","steps":["Sprawdź zamknięcie i blokadę zaczepu.","Zastosuj właściwą linkę lub zabezpieczenie zgodnie z konstrukcją.","Podłącz przewód i sprawdź światła przyczepy."],"row":["Przyczepa jest podłączona elektrycznie, ale nie sprawdziłeś blokady zaczepu. Co jeszcze zrobisz?","Sprawdzę sprzęgnięcie, zabezpieczenia i działanie instalacji.","Ruszam, jeśli kontrolka przyczepy świeci na zielono.","Sprawdzę mechaniczne zabezpieczenie po pierwszych metrach.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Sprawdź zamknięcie i blokadę zaczepu. Zastosuj właściwą linkę lub zabezpieczenie zgodnie z konstrukcją. Podłącz przewód i sprawdź światła przyczepy."]},{"art":"trailer-lights","scope":"trailer","title":"Kontrola oświetlenia przyczepy","steps":["Poproś drugą osobę o pomoc lub użyj bezpiecznego odbicia.","Sprawdź wymagane lampy i kierunkowskazy.","Upewnij się, że przewód nie szoruje po drodze."],"row":["Lewy kierunkowskaz przyczepy nie działa, ale kierunkowskaz auta działa. Czy zestaw jest gotowy?","Nie, sprawdzę połączenie i usunę usterkę.","Tak, jeżeli kierunkowskaz pojazdu ciągnącego jest widoczny z boku.","Tak, jeśli przed zmianą kierunku zwolnię i użyję świateł awaryjnych.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Poproś drugą osobę o pomoc lub użyj bezpiecznego odbicia. Sprawdź wymagane lampy i kierunkowskazy. Upewnij się, że przewód nie szoruje po drodze."]},{"art":"cargo-straps","scope":"hgv","title":"Zabezpieczenie dostawy","steps":["Sprawdź rozkład i masę ładunku.","Dobierz oraz sprawdź środki mocujące.","Nie ruszaj z uszkodzonym lub luźnym zabezpieczeniem."],"row":["W ciężarówce jeden pas ładunku jest luźny mimo prawidłowej masy. Co robisz?","Sprawdzam stan i poprawiam zabezpieczenie przed jazdą.","Pozostawiam go, gdy pozostałe pasy są napięte.","Dociągam dopiero po pierwszym zakręcie, gdy ładunek się ułoży.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Sprawdź rozkład i masę ładunku. Dobierz oraz sprawdź środki mocujące. Nie ruszaj z uszkodzonym lub luźnym zabezpieczeniem."]},{"art":"passengers","scope":"bus","title":"Odjazd z przystanku","steps":["Sprawdź strefę drzwi i otoczenie.","Zamknij drzwi i potwierdź ich stan.","Rusz płynnie, uwzględniając bezpieczeństwo pasażerów."],"row":["Autobus ma zamknięte drzwi, ale pasażer stoi w strefie utrudniającej bezpieczne ruszenie. Co robisz?","Upewniam się, że pasażerowie są bezpieczni i dopiero ruszam.","Ruszam powoli, skoro drzwi już się zamknęły.","Ruszam po sygnale dźwiękowym, niezależnie od położenia pasażera.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Sprawdź strefę drzwi i otoczenie. Zamknij drzwi i potwierdź ich stan. Rusz płynnie, uwzględniając bezpieczeństwo pasażerów."]},{"art":"tractor","scope":"agricultural","title":"Z pola na drogę","steps":["Ustaw i zabezpiecz osprzęt w pozycji transportowej.","Oczyść pojazd, lampy i oznaczenia.","Oceń widoczność przed włączeniem się do ruchu."],"row":["Ciągnik z osprzętem wyjeżdża z gospodarstwa. Osprzęt ogranicza widoczność i może przysłaniać lampę. Co robisz?","Zapewniam prawidłowe zabezpieczenie, widoczność, światła i oznaczenie.","Ruszam, jeśli osprzęt nie dotyka nawierzchni.","Ruszam w dzień, gdy inni widzą dużą sylwetkę ciągnika.","Zasady bezpiecznego przygotowania pojazdu; instrukcja producenta","Ustaw i zabezpiecz osprzęt w pozycji transportowej. Oczyść pojazd, lampy i oznaczenia. Oceń widoczność przed włączeniem się do ruchu."]}];
@@ -4048,10 +4367,16 @@ function worldEngine(options={}){
  function restoreRoadQuiz(g,s){
   g.practiceExamSeen=Array.isArray(s?.practiceExamSeen)?[...new Set(s.practiceExamSeen.filter(i=>Number.isInteger(i)&&i>=0&&i<practiceExamBank.length))]:[];
   g.practiceExamInside=s?.practiceExamInside===true;
+  if(Number.isInteger(s?.inspectionVisit)&&s.inspectionVisit>=0&&s.inspectionVisit<360)g.inspectionVisit=s.inspectionVisit;
+  const check=yardCoach?.restoreInspection(vehicle(g.index),s?.practiceExam?.inspection);
+  if(check&&s.practiceExam.manual===true&&!g.practicalExamActive&&g.x>=practiceSite.x&&g.x<=practiceSite.x+practiceSite.w&&g.y>=practiceSite.y&&g.y<=practiceSite.y+practiceSite.h){
+   g.practiceExam={manual:true,inspection:check};g.roadQuiz=null;g.v=0;return;
+  }
   if(hasDrivingLicence(g)){g.practiceExam=null;g.roadQuiz=null;return;}
   const p=s?.practiceExam;
   if(p&&Array.isArray(p.ids)&&p.ids.length===5&&new Set(p.ids).size===5&&p.ids.every(i=>Number.isInteger(i)&&practiceExamBank[i])&&Array.isArray(p.orders)&&p.orders.length===5&&p.orders.every(o=>Array.isArray(o)&&o.length===3&&[0,1,2].every(i=>o.includes(i)))&&Number.isInteger(p.index)&&p.index>=0&&p.index<5){
    g.practiceExam={ids:p.ids.slice(),orders:p.orders.map(o=>o.slice()),index:p.index,correct:clamp(Number(p.correct)||0,0,p.index)};g.practiceExamInside=true;g.v=0;
+   if(check&&p.index===0)g.practiceExam.inspection=check;
   }
   g.roadQuizSeen=Array.isArray(s?.roadQuizSeen)?[...new Set(s.roadQuizSeen.filter(i=>Number.isInteger(i)&&i>=0&&i<roadQuizBank.length))]:[];
   const q=s?.roadQuiz;
@@ -4067,6 +4392,10 @@ function worldEngine(options={}){
   g.roadQuiz={kind,id,order};g.roadQuizSeen.push(id);return true;
  }
  function roadQuizQuestion(g){
+  if(g.practiceExam?.inspection&&yardCoach){
+   const s=g.practiceExam.inspection,q=yardCoach.inspectionQuestion(s);
+   if(q)return {kind:"practice",number:s.step+1,total:2,text:q.prompt,diagram:q};
+  }
   if(g.practiceExam){const p=g.practiceExam,row=practiceExamBank[p.ids[p.index]],order=p.orders[p.index];if(!row)return null;return {kind:"practice",number:p.index+1,total:5,correctCount:p.correct,text:row[0],options:order.map(i=>row[i+1]),correct:order.indexOf(0),explanation:row[1]+(row[5]?" "+row[5]:""),law:row[4]};}
   const q=g.roadQuiz,row=q&&roadQuizBank[q.id];if(!row)return null;
   return {kind:q.kind,lesson:preparationLessons[q.id-preparationOffset]||null,text:row[0],options:q.order.map(i=>row[i+1]),correct:q.order.indexOf(0),explanation:row[1]+(row[5]?" "+row[5]:""),law:row[4]};
@@ -4079,6 +4408,7 @@ function worldEngine(options={}){
   return {key:n.id+":"+l.r.id+":"+l.dir,red:light(n,g.worldT,l.r)==="red",stopped:Math.abs(g.v)<.12};
  }
  function roadQuizTick(g,dt,random=Math.random){
+  if(g.practiceExam?.manual&&g.practiceExam.inspection)return false;
   if(g.practicalExamActive||hasDrivingLicence(g)){g.roadQuiz=null;g.practiceExam=null;return false;}
   if(g.fuelQuiz)return false;
   if(practiceExamTick(g,random))return true;
@@ -4092,6 +4422,7 @@ function worldEngine(options={}){
   return false;
  }
  function answerRoadQuiz(g,choice){
+  if(g.practiceExam?.inspection)return null;
   const q=roadQuizQuestion(g);if(!q||!Number.isInteger(choice)||choice<0||choice>2)return null;
   if(q.kind==="red"){const at=redQuizApproach(g);if(!at?.red||!at.stopped){g.roadQuiz=null;return null;}}
   if(g.done||accidentActive(g)||policeHold(g)||g.mission?.phase==="quiz")return null;
@@ -5109,14 +5440,22 @@ function worldEngine(options={}){
   // Release accelerator brakes normally on PC and mobile; Space is the separate handbrake.
   // The parking brake remains a firm stop in a straight line. A car
   // cornering under rear lock spends part of its tyre force sideways.
-  const car=v.type==="motorcar"&&!v.trailer;
+  const car=v.type==="motorcar"&&!v.trailer,bike=v.type==="motorcycle"||v.type==="moped";
   const blend=car&&g.handbrake?clamp((g.v-4.2)/6,0,1):0,lock=blend*blend*(3-2*blend);
   if((!car||g.v<.8)&&(g.driftSlip||g.driftYaw))stopSlide(g);
   if(!gas&&g.gasManual){g.gasManual=false;g.gasReady=false;g.gasRepress=false;}
   if(g.handbrake)g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),(8.5-3.55*lock*Math.abs(g.steering||0))*grip*dt);
   else if(k.brake)g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),6*grip*dt);
   else if(gas&&g.v>=0){
-   const acceleration=(authoredAcceleration(v,Math.abs(g.v))??v.acceleration??(["hgv","bus","agricultural"].includes(v.type)?1.25:2.1))*(wetRaceAt(g)?1/3:1);
+   let acceleration=authoredAcceleration(v,Math.abs(g.v))??v.acceleration??(["hgv","bus","agricultural"].includes(v.type)?1.25:2.1);
+   if(bike){
+    // Separate small mopeds, period machines and the training fleet.
+    // Roll on progressively from a standstill, then lose drive to drag.
+    const peak=v.acceleration??(v.type==="moped"?1.65:v.model?2.25:v.cat==="A1"?2.95:v.cat==="A2"?3.8:4.8);
+    const ratio=clamp(g.v*3.6/v.top,0,1);
+    acceleration=Math.min(peak,1.98+g.v*.67)*Math.max(.06,1-ratio**3)*Math.sqrt(weatherGrip(g));
+   }
+   if(wetRaceAt(g))acceleration/=3;
    const cap=Number.isFinite(limit)&&limit>0?Math.min(v.top,limit)/3.6:null;
    if(cap===null||g.gasLimit!==limit){g.gasManual=false;g.gasReady=false;}
    // Deliberate second accelerator press after moving in LIMIT mode,
@@ -5128,7 +5467,10 @@ function worldEngine(options={}){
    }else g.v=Math.min(v.top/3.6,g.v+acceleration*dt);
   }
   else if(reverse&&g.v<=0)g.v=Math.max(-3.8,g.v-1.1*dt);
-  else g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),3.5*grip*dt);
+  else{
+   const drag=bike&&!reverse&&!gas&&g.v>1?Math.min(3.35,1.6+.058*g.v):3.5;
+   g.v-=Math.sign(g.v)*Math.min(Math.abs(g.v),drag*grip*dt);
+  }
   const cap=Number.isFinite(limit)&&limit>0?Math.min(v.top,limit)/3.6:null;
   if(k.brake||k.handbrake||reverse||cap===null||(!gas&&g.gasLimit!==limit)||(!gas&&g.v<=.5)){g.gasReady=false;g.gasManual=false;}
   if(g.gasManual&&!gas&&g.v<=.5){g.gasManual=false;g.gasReady=false;}
@@ -5137,7 +5479,7 @@ function worldEngine(options={}){
   // Digital controls move the steering rack over time. Never jump from
   // one lock to the other when a second finger takes over the controls.
   const turn=Number(!!k.right)-Number(!!k.left),prev=clamp(Number.isFinite(g.steering)?g.steering:0,-1,1);
-  const speed=Math.abs(g.v),slow=clamp((12-speed)/5,0,1),bike=v.type==="motorcycle"||v.type==="moped";
+  const speed=Math.abs(g.v),slow=clamp((12-speed)/5,0,1);
   const compact=!v.trailer&&(v.type==="motorcar"||v.type==="quad"||bike),boost=compact?slow:slow*.40;
   if(speed<=.04){g.steering=0;g.touchTurn=0;stopSlide(g);return 0;}
   if(k.touchSteerStart||turn!==g.touchTurn)g.touchTurn=k.touchSteerStart?turn:0;
@@ -5147,8 +5489,8 @@ function worldEngine(options={}){
   }else{
    // A 125 ms touch remains perceptible at road speed. At parking speed
    // there is no longer an initial 38% lock followed by a rapid ramp.
-   const touchGain=g.touchTurn?7.2*clamp((speed-6)/7,0,1)*clamp((23-speed)/7,0,1):0;
-   const gain=3+boost*(bike?1.15:1.65)+touchGain;
+   const roadSpeed=clamp((speed-6)/7,0,1)*clamp((27-speed)/11,0,1);
+   const gain=3+boost*(bike?1.6:1.85)+(g.touchTurn?7.2:compact?.95:0)*roadSpeed;
    // At 20 Hz the rack can reach centre partway through a tick. Apply
    // only the unused time to the new lock, with the same slew limit.
    const reverseLock=prev*turn<0,remain=reverseLock?dt-Math.abs(prev)/8:dt;
@@ -5163,8 +5505,19 @@ function worldEngine(options={}){
   // Keep the vehicle-specific turning circle, with less lateral acceleration
   // available for a full-lock turn in the urban speed range.
   const lockCurvature=car&&!v.physical?Math.tan(.65)/(v.length*.59):bike?.34:.40+.08*boost;
-  const yaw=Math.min(1.05+.50*boost,speed*lockCurvature,(4.8+(compact?1.55:3)*boost)/Math.max(5,speed),v.trailer?speed/Math.max(2,trailerGeometry(v).towLength*.60)*Math.tan(.58):Infinity,authoredYaw(v,speed));
-  const rackYaw=g.steering*Math.sign(g.v)*yaw*(g.handbrake?.55+.45*lock:1);
+  const force=bike?(v.type==="moped"?5.55:6.95):car&&!g.handbrake&&!g.driftSlip?5.55:4.8;
+  const lateral=force+((compact?6.35:7.8)-force)*boost;
+  const yaw=Math.min(1.05+.50*boost,speed*lockCurvature,lateral/Math.max(5,speed),v.trailer?speed/Math.max(2,trailerGeometry(v).towLength*.60)*Math.tan(.58):Infinity,authoredYaw(v,speed));
+  let rackYaw=g.steering*Math.sign(g.v)*yaw*(g.handbrake?.55+.45*lock:1);
+  if(bike&&g.v>0){
+   // At road speed an upright machine has to roll in before reaching
+   // steady yaw. Hard braking and low grip reserve less force for cornering.
+   const balance=clamp((speed-2)/7,0,1);
+   const settled=Math.abs(rackYaw)>.0001?clamp(Math.tan(g.bikeBank||0)*9.81/(g.v*rackYaw),0,1):0;
+   rackYaw*=(1-.34*balance*(1-settled))*(1-(g.suspension?.railWet||0));
+   const traction=((k.brake||k.handbrake)?.61:1)*weatherGrip(g)*7.2/speed;
+   rackYaw=clamp(rackYaw,-traction,traction);
+  }
   if(car&&g.v>.8&&(lock&&g.steering||g.driftSlip||g.driftYaw))slideStep(g,v,dt,grip,lock,rackYaw);
   else g.a=ang(g.a+rackYaw*dt);
   return rackYaw;
@@ -5494,7 +5847,7 @@ function worldEngine(options={}){
   for(const a of recoveryActors(g))actors.push(a);
   if(g.accident?.victim){
    const rescue=medicalRescue(g);
-   if(rescue?.visible){
+   if(rescue?.visible&&!rescue.plan.offScene){
     const {n,p,plan}=rescue;
     actors.push({...p,id:n.id,kind:n.kind,road:plan.road,dir:plan.dir,length:6,width:2.1,v:n.v});
     if(!g.accident.victim.collected)actors.push({...rescue.patient,kind:"pedestrian",v:0,length:2,width:1.6,road:-1,dir:1});
@@ -6252,7 +6605,7 @@ function worldEngine(options={}){
  }
  function recoveryObstacles(g,scene,truckToIgnore=null){
   const w=scene.wreck;
-  return [...playerBodies(g),...yardVehicles(g).map(({n,p})=>({...p,length:n.length,width:n.width})),...recoveryActors(g).filter(o=>o.id!==truckToIgnore&&o.id!==w.id&&o.id!=="recovery-truck-"+w.id),
+  return [...playerBodies(g),...(g.accident?.victim?ambulanceZones(g):[]),...yardVehicles(g).map(({n,p})=>({...p,length:n.length,width:n.width})),...recoveryActors(g).filter(o=>o.id!==truckToIgnore&&o.id!==w.id&&o.id!=="recovery-truck-"+w.id),
    ...g.traffic.filter(n=>n.id!==w.id).flatMap(n=>{
     const p={...npcPoint(n),a:npcHeading(n)},v=n.serviceType==="freight"?vehicle(truckIndex):n.learner!==undefined?vehicle(n.trainingIndex):null;
     return v?.trailer?combinationBodies(p,v,n.trailerState):[{...p,length:actorLength(n),width:actorWidth(n)}];
@@ -7001,6 +7354,7 @@ function worldEngine(options={}){
  }
  function syncServices(g,now,dt){
   if(options.population===false)return;
+  const medical=g.accident?.victim?ambulanceZones(g):null;
   if(g.serviceScan===undefined||now-g.serviceScan>=.6||now<g.serviceScan){
    g.serviceScan=now;
    for(const n of serviceFleet(now,g)){
@@ -7009,6 +7363,7 @@ function worldEngine(options={}){
     // Newly streamed service vehicles must clear both physical player bodies,
     // not just the legacy short-car exclusion around the player centre.
     const heading=npcHeading(n),length=actorLength(n),width=actorWidth(n);
+    if(medical?.some(o=>npcContact(trafficBody(n,p,heading),o)))continue;
     if(hitActor(g,p,heading,length,width)||playerContact(g,p,heading,length,width)||avatarOccupies(g,p,heading,length,width))continue;
     if(g.traffic.some(a=>npcContact({...p,a:npcHeading(n),length:actorLength(n),width:actorWidth(n)},{...npcPoint(a),a:npcHeading(a),length:actorLength(a),width:actorWidth(a)})))continue;
     g.traffic.push({...n,serviceClock:n.serviceType==="freight"?freightClock(g,n.fleet,now,nominalServiceTime(g,n.id,now)):nominalServiceTime(g,n.id,now),wait:0});
@@ -7036,6 +7391,9 @@ function worldEngine(options={}){
    if(incident){pose.lateral=incident.lateral;pose.signal=incident.signal;}
    const q=npcPoint(pose),dist=Math.hypot(q.x-p.x,q.y-p.y);
    const lags=g.serviceLags??={};
+   if(medical?.some(o=>npcContact(trafficBody(pose,q,npcHeading(pose)),o)&&!npcContact(trafficBody(n,p,npcHeading(n)),o))){
+    n.braking=true;n.v=0;lags[n.id]=[now,now-n.serviceClock];continue;
+   }
    if(dist>.001&&actors.some(o=>o.id!==n.id&&Math.hypot(o.x-q.x,o.y-q.y)<actorLength(n)+o.length&&npcContact({...q,a:npcHeading(pose),length:actorLength(n)+1,width:actorWidth(n)},o)&&!npcContact({...p,a:npcHeading(n),length:actorLength(n)+1,width:actorWidth(n)},o))){n.braking=true;n.v=0;lags[n.id]=[now,now-n.serviceClock];continue;}
    if(n.serviceType==="freight"&&n.loading!==pose.loading){
     if(pose.loading)recordCargo(g,pose.depot,Math.round(pose.arrivalAt),"at",now);
@@ -7384,7 +7742,7 @@ function worldEngine(options={}){
    }
   }
   const crossingRiders=cyclePathRidersNear(g,210).filter(p=>p.crossing||p.entering);
-  const localHazards=hazardsNear(g.x,g.y,240),rough=localHazards.filter(h=>h.type==="rough"),people=crossingPeopleNear(g).concat(neighborhoodPlayNear(g,170).children.filter(p=>p.parkingFootball),playerPedestriansNear(g)),animals=localHazards.filter(h=>(h.type==="wildlife"||h.type==="pet")).map(h=>({h,animal:wildlife(h,now)})).filter(x=>x.animal.visible),trams=tramsNear(g,230),actors=localActors(g),claims=courtesyClaims(g,actors,now,dt);
+  const localHazards=hazardsNear(g.x,g.y,240),rough=localHazards.filter(h=>h.type==="rough"),people=crossingPeopleNear(g).concat(neighborhoodPlayNear(g,170).children.filter(p=>p.parkingFootball),playerPedestriansNear(g),staggerNear(g,185)),animals=localHazards.filter(h=>(h.type==="wildlife"||h.type==="pet")).map(h=>({h,animal:wildlife(h,now)})).filter(x=>x.animal.visible),trams=tramsNear(g,230),actors=localActors(g),claims=courtesyClaims(g,actors,now,dt);
   const zones=incidentZones(g);
   for(const p of actors)if(p.n&&p.v<.7){
    p.priorD=p.n.d;p.priorLateral=p.n.lateral;p.priorTurn=p.n.turn?.s;
@@ -7393,8 +7751,19 @@ function worldEngine(options={}){
   const turnObstacles=crossingRiders.length?actors.concat(crossingRiders):actors,player=actors.find(o=>o.id==="player");
   // During a menu, quiz or walk the simulator still moves traffic, but it
   // cannot open another collision. The unattended vehicle remains solid.
+  const medical=g.accident?.victim?ambulanceZones(g):null;
   const fixed=idle?[player]:[];
+  if(medical)fixed.push(...medical);
   for(const o of actors)if(o.street)fixed.push(o);
+  // Junction turns and manoeuvres follow curved paths. Save only vehicles
+  // near the reserved corridor so a sideways step cannot clip a medic.
+  const medicalMoves=medical?[]:null;
+  if(medical)for(const p of actors){
+   const n=p.n;if(!n||n.crashed||n.serviceType||n.kind==="farm"||Math.hypot(p.x-g.x,p.y-g.y)>78)continue;
+   const b=trafficBody(n,p,p.a),before={...n};
+   for(const key of ["turn","parkingTrip","supportPass"])if(n[key])before[key]={...n[key]};
+   medicalMoves.push({n,b,before});
+  }
   for(const n of g.traffic){
    if(n.kind==="farm"||n.serviceType)continue;
    if(n.crashed){n.v=0;n.braking=true;continue;}
@@ -7541,7 +7910,7 @@ function worldEngine(options={}){
    const opposing=opposingPlayerGap(r,n,lanePoint,player);
    let clearance=Math.max(0,opposing-opposingSpace(player.length));
    for(const parked of fixed){
-    const reach=actorLength(n)*.5+parked.length*.5+Math.max(6,n.v*dt+1)+2;
+    const reach=actorLength(n)*.5+parked.length*.5+Math.max(medical?.includes(parked)?12+n.v*n.v/8:6,n.v*dt+1)+2;
     if(Math.abs(parked.x-lanePoint.x)>reach||Math.abs(parked.y-lanePoint.y)>reach)continue;
     const heading=npcHeading(n),body=trafficBody(n,lanePoint,heading);
     for(const b of body.bodies||[body])for(const wall of parked.bodies||[parked]){
@@ -7570,6 +7939,12 @@ function worldEngine(options={}){
     const next=exit||plannedExit(n,q,now);n.nextRoad=null;
     if(next){const remaining=Math.max(0,n.d-r.len);enterRoad(n,next,remaining);}
     else if(!r.oneway){n.dir=-n.dir;n.d=0;n.wait=0;n.pass=null;n.signal=0;n.lateral=defaultOffset(r,n);}else{n.d=r.len;n.v=0;}
+   }
+  }
+  if(medicalMoves)for(const {n,b,before} of medicalMoves){
+   const to=trafficBody(n,npcPoint(n),npcHeading(n));
+   if(medical.some(o=>!npcContact(b,o)&&npcContact(to,o))){
+    Object.assign(n,before,{turn:before.turn,parkingFinished:before.parkingFinished,v:0,braking:true});
    }
   }
   g.traffic=g.traffic.filter(n=>!n.parkingFinished);
@@ -7787,7 +8162,7 @@ function worldEngine(options={}){
   return clamp((v?.mass||profile?.physical?.curbMassKg/1000||profile?.mass||
    (o.kind==='bus'?10:o.kind==='freight'?24:o.kind==='tow'?4.5:o.kind==='farm'?7:o.kind==='cycle'?.1:1.2))*1000,70,60000);
  }
- function impactRecord(a,b){
+ function impactRecord(a,b,bearing=null){
   const aa=a.a||0,ba=b.a||0,dx=b.x-a.x,dy=b.y-a.y;
   let axis={x:Math.cos(aa),y:Math.sin(aa)},least=Infinity;
   for(const t of [aa,aa+Math.PI/2,ba,ba+Math.PI/2]){
@@ -7795,6 +8170,7 @@ function worldEngine(options={}){
    const overlap=span(a)+span(b)-Math.abs(dx*x+dy*y);
    if(overlap<least){least=overlap;const sign=dx*x+dy*y<0?-1:1;axis={x:x*sign,y:y*sign};}
   }
+  if(Number.isFinite(bearing))axis={x:Math.cos(bearing),y:Math.sin(bearing)};
   // A sliding car is still tested against its rotated footprint, while
   // the impulse depends on the velocity vector at the instant of contact.
   const va=aa-(a.driftSlip||0),vb=ba-(b.driftSlip||0);
@@ -7824,17 +8200,20 @@ function worldEngine(options={}){
   if(Number.isFinite(raw.yawRate))d.yawRate=clamp(raw.yawRate,-2.6,2.6);
   if(Number.isFinite(raw.lever))d.lever=clamp(raw.lever,-12,12);
   if(Number.isFinite(raw.hitLever))d.hitLever=clamp(raw.hitLever,-12,12);
+  if(Number.isFinite(raw.priorSeverity))d.priorSeverity=clamp(raw.priorSeverity,0,d.severity);
   for(const [key,lo,hi] of [['angle',-Math.PI,Math.PI],['hitAngle',-Math.PI,Math.PI],['hitSeverity',0,.98],['impactKmh',0,600],['normalKmh',0,600],['deltaKmh',0,600],['energyKJ',0,200000],['at',0,1e12],['x',0,SIZE],['y',0,SIZE],['a',-Math.PI,Math.PI],['vx',-65,65],['vy',-65,65]])
    if(Number.isFinite(raw[key]))d[key]=clamp(raw[key],lo,hi);
   if(raw.skid===true)d.skid=true;
   const m=raw.motion;
   if(m&&[m.x,m.y,m.a,m.seconds,d.x,d.y,d.a,d.at].every(Number.isFinite)&&Math.hypot(m.x,m.y)<=5&&Math.abs(m.a)<=.6&&m.seconds>0&&m.seconds<=1.25)d.motion={x:m.x,y:m.y,a:m.a,seconds:m.seconds};
+  if(d.motion&&Number.isFinite(m.drag))d.motion.drag=clamp(m.drag,2,15);
   return d;
  }
  function applyImpact(o,record,point,now){
   const old=cleanDamage(o.damage),d={...record,hitSeverity:record.severity,hitAngle:record.angle,...(point.braking?{skid:true}:{}),at:now,x:point.x,y:point.y,a:point.a||0,vx:point.vx||0,vy:point.vy||0};
   // Keep earlier severe body damage when a later parking bump is weaker.
   if(old&&old.severity>d.severity){d.severity=old.severity;d.angle=old.angle??0;d.hitLever=d.lever||0;d.lever=old.lever||0;}
+  if(old)d.priorSeverity=old.severity;
   o.damage=d;return d;
  }
  // Integrate a short two-body skid once at contact. Reserve the resting
@@ -7898,17 +8277,22 @@ function worldEngine(options={}){
    s=i/steps;
   }
   if(!s)return null;
+  // Bound the *distance*, not the initial impulse. The original fixed ease
+  // capped even motorway impacts at walking speed on the first frame.
+  // Use one drag coefficient for both bodies so their clearance is preserved.
+  const duration=seconds*Math.sqrt(s),drag=clamp(duration/(travel*s),2,15);
   return [[a,da],[b,db]].map(([o,d])=>{
-   o.actor.damage.motion={x:d.x*s,y:d.y*s,a:d.a*s,seconds:seconds*Math.sqrt(s)};
+   o.actor.damage.motion={x:d.x*s,y:d.y*s,a:d.a*s,seconds:duration,drag};
    return at(o,d,s);
   });
  }
+ function impactProgress(m,t){return 1-(1-clamp(t/m.seconds,0,1))**(m.drag||2);}
  function impactPose(p,d,now){
   if(!d||!Number.isFinite(d.at))return p;
   const t=now-d.at;if(t<0||t>1.4)return p;
   if(d.motion){
-   const m=d.motion,u=Math.min(1,t/m.seconds),s=u*(2-u);
-   if(u>=1||Math.hypot(p.x-d.x,p.y-d.y)>6)return p;
+   const m=d.motion,s=impactProgress(m,t);
+   if(s>=1||Math.hypot(p.x-d.x,p.y-d.y)>6)return p;
    return {...p,x:d.x+m.x*s,y:d.y+m.y*s,a:ang(d.a+m.a*s)};
   }
   // Bounded compliance and damped rebound around the authoritative contact
@@ -7965,12 +8349,18 @@ function worldEngine(options={}){
     const z=t<flight?.48+vz*t-4.905*t*t:.04+Math.max(0,hitSpeed*.28*after-4.905*after*after);
     out.debris.push({x:x+Math.cos(a)*v*q+(d.vx||0)*q*.1,y:y+Math.sin(a)*v*q+(d.vy||0)*q*.1,z:Math.max(.035,z),angle:a+t*(i%2?5:-4),size:i===0&&sev>.58?.8:.04+r*.10,kind:i===0&&sev>.58?'bumper':i%7===1&&sev>.25?(Math.cos(d.angle||0)<-.4?'tail-lens':'lens'):i%5===2&&sev>.42?'trim':i%3?'glass':'metal',fade:age>18?(25-age)/7:1});
    }
-   const m=d.motion,q=m?1-(1-Math.min(1,age/m.seconds))**2:0;
-   if(m&&sev>.12&&Math.hypot(m.x,m.y)>.65&&weatherGrip(g)>.75){
-    for(const side of [-1,1]){
-     const off=side*(item.width||1.85)*.37;
-     const p=orientedPoint(d.x,d.y,d.a,0,off),end=orientedPoint(d.x+q*m.x,d.y+q*m.y,d.a+m.a*q,0,off);
-     out.skids.push({x:p.x,y:p.y,ex:end.x,ey:end.y});
+   const m=d.motion,q=m?impactProgress(m,age):0;
+   if(m&&sev>.12&&q>.001&&Math.hypot(m.x,m.y)>.65&&weatherGrip(g)>.75){
+    // Follow actual axle paths around the rotating body. A scuff must
+    // remain behind a tyre instead of extending to the eventual resting spot.
+    const arc=Math.abs(m.a)>.12,span=arc?4:1;
+    for(const side of [-1,1])for(const axle of arc?[-1,1]:[-1]){
+     const off=side*(item.width||1.85)*.37,u=axle*(item.length||4.5)*.295;
+     let p=orientedPoint(d.x,d.y,d.a,u,off);
+     for(let i=1;i<=span;i++){
+      const k=q*i/span,end=orientedPoint(d.x+k*m.x,d.y+k*m.y,d.a+m.a*k,u,off);
+      out.skids.push({x:p.x,y:p.y,ex:end.x,ey:end.y});p=end;
+     }
     }
    }
    if(sev>.48&&Math.abs(Math.cos(angle))>.5&&age<20){
@@ -7983,6 +8373,62 @@ function worldEngine(options={}){
  }
 
  function accidentActive(g){return !!g.accident&&["arrival","quiz","departure"].includes(g.accident.phase);}
+ function recordRoadUserContact(g,victim,b,impact){
+  g.accident.contact={v:g.v,other:victim.v||0,braking:!!g.braking,angle:impact.a.angle,normal:impact.normal,
+   relativeAngle:ang((victim.a||0)-b.a+(g.driftSlip||0)),offset:impact.a.lever,trailer:b.part==="trailer",roadUser:victim.kind};
+  g.accident.impact={speedKmh:Math.round(impact.relative*3.6),energyKJ:Math.round(impact.energyKJ),severity:Math.max(impact.a.severity,impact.b.severity)};
+ }
+ function struckPedestrian(g,victim){
+  const x=Number.isFinite(victim.x)?victim.x:g.x,y=Number.isFinite(victim.y)?victim.y:g.y;
+  const actor=fallSnapshot(victim,g.worldT),origin={x,y},bodies=playerBodies(g);
+  const body=bodies.slice().sort((a,b)=>pedestrianClearance(origin,a)-pedestrianClearance(origin,b))[0];
+  const walk=victim.walking===false?0:clamp(victim.v??actor.gaitSpeed??0,0,3.5);
+  const walker={...victim,x,y,v:walk,a:victim.a||0,length:.55,width:.55,massKg:75};
+  const car={...body,v:g.v,massKg:impactMass(g),driftSlip:g.driftSlip};
+  // The nearest bumper, door or trailer edge supplies the outward normal.
+  // At a corner, the contact direction blends both axes continuously.
+  const c=Math.cos(body.a),s=Math.sin(body.a),u=(x-body.x)*c+(y-body.y)*s,w=-(x-body.x)*s+(y-body.y)*c;
+  const du=u-clamp(u,-body.length*.5,body.length*.5),dw=w-clamp(w,-body.width*.5,body.width*.5);
+  const dir=Math.hypot(du,dw)>.001?Math.atan2(dw,du):
+   Math.abs(u)-body.length*.5>Math.abs(w)-body.width*.5?(u<0?Math.PI:0):(w<0?-1:1)*Math.PI/2;
+  // Keep the pedestrian's walking velocity independent of the normal.
+  const hit=impactRecord(car,walker,body.a+dir);
+  recordRoadUserContact(g,victim,body,hit);
+  const nx=hit.nx,ny=hit.ny,motion=g.a-(g.driftSlip||0),side=w<0?-1:1;
+  const along=(Math.sin(motion)*nx-Math.cos(motion)*ny)*g.v;
+  const carry=walk*Math.sin(walker.a-body.a-dir);
+  const speed=Math.hypot(hit.normal,.22*along);
+  const step=Math.min(3.8,.62+.058*speed+.0026*speed*speed);
+  const tangent=clamp(along*.058+carry*.18,-1.1,1.1);
+  // Keep the patient off the vehicle and avoid sending them through a
+  // parked car or a solid wall while the ambulance approaches.
+  const obstacles=pedestrianSceneBodies(g,x,y,6).slice(bodies.length);
+  const point=(normal,t)=>({x:x+nx*normal-ny*t,y:y+ny*normal+nx*t});
+  const place=(n,t)=>{
+   let p=point(n,t);
+   for(let i=0;i<3;i++)for(const b of bodies)p=pedestrianOutside(p,b,.86);
+   return p;
+  };
+  let landed=place(step,tangent);
+  const clear=q=>obstacles.every(b=>pedestrianClearance(q,b)>.35);
+  if(obstacles.length){
+   const free=q=>{
+    const steps=Math.ceil(Math.hypot(q.x-x,q.y-y)/.17);
+    for(let i=1;i<=steps;i++)if(!clear({x:x+(q.x-x)*i/steps,y:y+(q.y-y)*i/steps}))return false;
+    return true;
+   };
+   if(!free(landed)){
+    outer:for(const scale of [.7,.4,.15,0])for(const offset of [0,.5,-.5,1,-1,1.65,-1.65]){
+     const q=place(step*scale,tangent*scale+offset);
+     if(free(q)){landed=q;break outer;}
+    }
+    if(!free(landed))landed=place(0,0);
+   }
+  }
+  const fallA=Math.atan2(landed.y-y,landed.x-x);
+  return {id:victim.id,kind:victim.kind,x:landed.x,y:landed.y,a:walker.a,fallA,fallFromX:x,fallFromY:y,...actor,
+   impactSpeed:speed,fallDuration:clamp(1.06-speed*.015,.76,1.06),fallSide:side,at:g.worldT,collected:false};
+ }
  function startAccident(g,safe,random=Math.random,hit=null,victim=null,fixture=null){
   if(accidentActive(g)||g.done)return false;
   g.turnAssist=null;g.turnHeld=0;
@@ -8001,24 +8447,13 @@ function worldEngine(options={}){
    const bike={...victim,x:Number.isFinite(victim.x)?victim.x:g.x,y:Number.isFinite(victim.y)?victim.y:g.y,
     length:victim.length||1.8,width:victim.width||.65,massKg:victim.kind==="cyclist"?95:220};
    const impact=impactRecord({...g,length:playerLength(g),width:ride.width,massKg:impactMass(g)},bike);
+   recordRoadUserContact(g,bike,g,impact);
+   applyImpact(g,impact.a,{...g,vx:impact.vx,vy:impact.vy},g.worldT);
    applyImpact(bike,impact.b,{...bike,vx:impact.vx,vy:impact.vy},g.worldT);
    bike.impactSpeed=Math.max(Math.abs(g.v),Math.abs(bike.v||0),impact.normal);
    g.accident.victim=makeTwoWheelFall(bike,playerBodies(g),g.worldT);
   }else if(victim?.kind==="pedestrian"){
-   const origin={x:Number.isFinite(victim.x)?victim.x:g.x,y:Number.isFinite(victim.y)?victim.y:g.y};
-   const actor=fallSnapshot(victim,g.worldT);
-   const speed=Math.abs(g.v),motion=g.a-(g.driftSlip||0)+(g.v<0?Math.PI:0);
-   const side=(origin.y-g.y)*Math.cos(motion)-(origin.x-g.x)*Math.sin(motion)<0?-1:1;
-   // Allow space for the trailing leg at low speeds. A glancing impact
-   // deflects the pelvis outwards while retaining some walking momentum.
-   const step=Math.min(2.55,.52+.047*speed+.0028*speed*speed);
-   const walk=(actor.gaitSpeed??(actor.walking?actor.v:0))||0;
-   const lateral=side*Math.min(.9,.15+speed*.044)+clamp(walk*.13,-.32,.32)*Math.sin((actor.a??motion)-motion);
-   let landed=orientedPoint(origin.x,origin.y,motion,step,lateral);
-   const bodies=playerBodies(g);
-   for(let i=0;i<3;i++)for(const b of bodies)landed=pedestrianOutside(landed,b,.85);
-   const dx=landed.x-origin.x,dy=landed.y-origin.y,fallA=Math.hypot(dx,dy)>.01?Math.atan2(dy,dx):g.a+(g.v<0?Math.PI:0);
-   g.accident.victim={id:victim.id,kind:victim.kind,x:landed.x,y:landed.y,a:Number.isFinite(victim.a)?victim.a:fallA,fallA,fallFromX:origin.x,fallFromY:origin.y,...actor,impactSpeed:speed,fallDuration:clamp(1.06-speed*.015,.76,1.06),fallSide:side,at:g.worldT,collected:false};
+   g.accident.victim=struckPedestrian(g,victim);
   }
   if(hit||fixture){
    // A responder, a tram and a vehicle already on a tow truck belong to
@@ -8093,7 +8528,7 @@ function worldEngine(options={}){
   if(a.wreck&&twoWheelKind(a.wreck)&&!a.wreck.parked){const w=a.wreck;a.victim={...makeTwoWheelFall({...w,kind:twoWheelKind(w)},playerBodies(g),g.worldT),collected:!!w.loaded};delete a.wreck;delete a.towPlan;}
   if(a.victim){
    const p=a.ambulance;
-   if(p&&(![p.x,p.y,p.a,p.exit,p.run].every(Number.isFinite)||Math.hypot(p.x-a.victim.x,p.y-a.victim.y)>15||Math.abs(p.run)>35||p.exit<0||p.exit>35||![-1,1].includes(p.side)))delete a.ambulance;
+   if(p&&(![p.x,p.y,p.a,p.exit,p.run].every(Number.isFinite)||Math.hypot(p.x-a.victim.x,p.y-a.victim.y)>34||p.limit!=null&&(!Number.isFinite(p.limit)||p.limit<0||p.limit>p.exit)||Math.abs(p.run)>35||p.exit<0||p.exit>35||![-1,1].includes(p.side)))delete a.ambulance;
    a.arrivalElapsed=clamp(Number.isFinite(a.arrivalElapsed)?a.arrivalElapsed:0,0,ambulanceTiming.ready);
    if(a.phase==="departure"&&a.victim.collected){
     a.arrivalElapsed=ambulanceTiming.ready;a.elapsed=Math.max(ambulanceTiming.loaded,a.elapsed);
@@ -8143,6 +8578,27 @@ function worldEngine(options={}){
   }
   return hi;
  }
+ // A walker can pass between two physics samples, or a rotating corner can
+ // sweep past a shoulder without overlapping it at the end of the step.
+ // Use the same time of contact as vehicles, including trailer articulation.
+ const streetHistory=new WeakMap();
+ function personSweep(a0,a,b0,b){
+  const end=npcContact(a,b);
+  if(!a0)return end?1:null;
+  if(npcContact(a0,b0))return end?1:null;
+  const t=touchDuringStep(a0,a,b0,b,end);
+  if(t!=null)return t;
+  const spin=Math.abs(ang(a.a-a0.a))*a.length+Math.abs(ang(b.a-b0.a))*b.length;
+  if(spin<.018)return null;
+  const hit=u=>npcContact({...a,...contactPoseAt(a0,a,u)},{...b,...contactPoseAt(b0,b,u)});
+  const count=clamp(Math.ceil((spin+Math.hypot(a.x-a0.x,a.y-a0.y))/.09),3,36);
+  for(let i=1;i<=count;i++)if(hit(i/count)){
+   let lo=(i-1)/count,hi=i/count;
+   for(let j=0;j<8;j++){const m=(lo+hi)/2;if(hit(m))hi=m;else lo=m;}
+   return hi;
+  }
+  return null;
+ }
  function playerContacts(g,trams,bodyPose=g,prior=null){
   const contacts=[],v=vehicle(bodyPose.index),radius=19;
   const own={x:bodyPose.x,y:bodyPose.y,a:bodyPose.a,length:v.length,width:v.width};
@@ -8176,8 +8632,9 @@ function worldEngine(options={}){
    if(Math.abs(s.x-own.x)>radius||Math.abs(s.y-own.y)>radius||!enforcementActive(s,g.worldT)||streetInUse(g,"laser-"+s.id))continue;
    inspect({id:"laser-"+s.id,kind:"emergency",service:0,parkedPatrol:true},s);
   }
-  if(g.roadSupport){
-   const truck=roadSupportView(g).truck;
+  const support=g.roadSupport&&roadSupportView(g);
+  if(support){
+   const truck=support.truck;
    inspect({...truck,id:"road-support",v:g.roadSupport.phase==="arrival"?26/3:g.roadSupport.phase==="departure"?26/5:0},truck);
   }
   // Harvesters at work are rendered in fields before joining lane traffic.
@@ -8186,59 +8643,163 @@ function worldEngine(options={}){
    const age=(g.worldT??g.t)-scene.at;
    if(age>=0&&age<5)inspect({id:"medical-"+scene.id,kind:"emergency",service:1,v:4},towShoulderPose(scene.plan,age+5,true));
   }
-  for(const [people,radius,kind] of [[cyclePathRidersNear(g,playerLength(bodyPose)+12),1.4,"cyclist"],[crossingPeopleNear(g,playerLength(bodyPose)+15),1.4,"pedestrian"],[walkersNear(g,playerLength(bodyPose)+12),1.2,"pedestrian"],[streetWitnesses(g),1.2,"pedestrian"],[recoveryDetails(g).workers,1.2,"pedestrian"]])
-   for(const p of people)if(playerContact(bodyPose,p,Number.isFinite(p.a)?p.a:0,kind==="cyclist"?1.65:.55,kind==="cyclist"?.65:.55))contacts.push({id:p.id,victim:{...p,kind}});
+  const reach=v.length+14,previous=prior&&streetHistory.get(g),next=prior&&bodyPose===g&&prior.dt>0?new Map():null;
+  const oldBodies=prior&&v.trailer?combinationBodies(prior,v,prior.trailerState):null;
+  const step=prior?Math.hypot(prior.x-own.x,prior.y-own.y):0;
+  const extras=streetActors?.(g,reach)||[];
+  const people=[cyclePathRidersNear(g,reach),crossingPeopleNear(g,reach),walkersNear(g,reach),
+   streetWitnesses(g),recoveryDetails(g).workers,garbageWorkers(g),support?.workers||[],extras];
+  for(const group of people)for(const p of group){
+   if(!p||p.seated||p.sunbathing||p.id==null||casualtyUnavailable(g,p.id))continue;
+   const rider=p.kind==="cycle",size=rider?1.65:.55;
+   if(Math.hypot(p.x-own.x,p.y-own.y)>v.length*.5+v.width+step+size+1)continue;
+   const body={x:p.x,y:p.y,a:Number.isFinite(p.a)?p.a:0,length:size,width:rider?.65:.55};
+   next?.set(p.id,body);
+   const old=previous?.people.get(p.id),ago=(g.worldT??g.t)-previous?.time;
+   // Never sweep an actor through a road when its procedural trip restarts.
+   const from=old&&ago>=0&&ago<=.1&&Math.hypot(old.x-body.x,old.y-body.y)<.15+ago*8?old:body;
+   let t=null;
+   if(own.bodies){
+    for(const [i,b] of own.bodies.entries()){
+     const u=personSweep(oldBodies?.[i],b,from,body);
+     if(u!=null&&(t==null||t>u))t=u;
+    }
+   }else t=personSweep(prior,own,from,body);
+   if(t==null)continue;
+   contacts.push({id:p.id,t,victim:{...p,...contactPoseAt(from,body,t),kind:rider?"cyclist":"pedestrian"}});
+  }
+  if(next)streetHistory.set(g,{time:g.worldT??g.t,people:next});
   if(prior&&contacts.length>1)contacts.sort((a,b)=>(a.t??1)-(b.t??1));
   return contacts;
  }
  const rescueDepartureSeconds=5;
  // All rescue participants share this clock, including a reload midway through
  // the lift. Time spent reading the questions never consumes transport time.
- const ambulanceTiming={park:3,ready:5.15,lift:1,atDoor:3.35,loaded:4.65,leave:5.5,end:8.8};
+ const ambulanceTiming={park:3,ready:6.55,lift:1,atDoor:3.35,loaded:4.65,leave:5.5,end:8.8};
  function ambulanceStep(t,start,end){const u=clamp((t-start)/(end-start),0,1);return u*u*(3-2*u);}
+ // A straight sweep is itself an oriented rectangle. Keep clearance on
+ // both mirrors and bumpers, including between frames and on large ticks.
+ function ambulanceSweep(p,from,to){
+  return {...orientedPoint(p.x,p.y,p.a,(from+to)/2,0),a:p.a,length:6.4+Math.abs(to-from),width:2.56};
+ }
+ function ambulanceObstacles(g,v,planning){
+  const traffic=g.traffic.filter(n=>n.id!==v.id&&!recoveryControls(g,n.id));
+  const bodies=planning?pedestrianSceneBodies(g,v.x,v.y,50,[]):playerBodies(g);
+  for(const n of traffic){
+   const p=npcPoint(n);if(Math.hypot(p.x-v.x,p.y-v.y)>72)continue;
+   const b=trafficBody(n,p,npcHeading(n));bodies.push(...(b.bodies||[b]));
+  }
+  if(!planning)for(const n of parkedNear(v.x,v.y,50,g))if(!recoveryControls(g,n.id))bodies.push(trafficBody(n,n,n.a));
+  for(const {n,p} of yardVehicles(g))bodies.push({...p,length:n.length,width:n.width});
+  bodies.push(...recoveryActors(g));
+  if(v.machine)bodies.push({...v.machine,length:2,width:1});
+  return bodies;
+ }
  function ambulanceRoute(g){
-  const a=g.accident,v=a.victim;
-  // Search an adjacent corridor in either street direction. Prefer a
-  // straight approach, with a short reversing manoeuvre on a blocked lane.
+  const a=g.accident,v=a.victim,obstacles=ambulanceObstacles(g,v,true);
   const road=locate(v.x,v.y,a.a)?.r||locate(a.x,a.y,a.a)?.r;
   const forward=road?road.a+(Math.cos(road.a-a.a)<0?Math.PI:0):a.a;
-  const traffic=g.traffic.filter(n=>n.id!==v.id).map(n=>({n,p:{...npcPoint(n),a:npcHeading(n)}}));
-  const obstacles=pedestrianSceneBodies(g,v.x,v.y,44,traffic);
-  if(v.machine)obstacles.push({...v.machine,length:2,width:1});
-  const width=rescueServices[1].width,length=rescueServices[1].length;
+  const fall=v.fallA??v.a??forward;
+  const patient={x:v.x,y:v.y,a:fall,length:2.15,width:.93};
+  const blocked=b=>obstacles.some(o=>npcContact(b,o));
+  const terrain=p=>["water","boundary"].includes(landAt(p.x,p.y))||railCorridor(p.x,p.y);
   let best=null,cost=Infinity;
-  for(const reverse of [0,1]){
-   const heading=ang(forward+reverse*Math.PI),dir=road&&Math.cos(heading-road.a)<0?-1:1;
-   const prefer=road&&projection(road,v.x,v.y).side*dir>0?-1:1;
-   for(const side of [prefer,-prefer]){
-    const laneOffset=road?side*road.width*.25-projection(road,v.x,v.y).side*dir:side*3;
-    for(const sideGap of [clamp(laneOffset*side,2.65,3.45),2.3,3.95,.1,5.2])for(const rearGap of [1.95,3.5]){
-     const p=orientedPoint(v.x,v.y,heading,length*.5+rearGap,side*sideGap);
-     const body={...p,length:length+.3,width:width+.2,a:heading};
-     const collision=o=>obstacles.some(b=>npcContact(o,b))||["water","boundary"].includes(landAt(o.x,o.y))||railCorridor(o.x,o.y);
-     if(collision(body))continue;
-     const clearance=sign=>{
-      let d=0;
-      for(;d<30;d+=2){
-       const q=orientedPoint(p.x,p.y,heading,sign*(d+2),0);
-       if(collision({...body,...q})||sign<0&&sideGap<2.15)break;
-      }
-      return d;
-     };
-     const back=clearance(-1),exit=clearance(1),run=back>=8?Math.min(back,18):-Math.min(exit,12);
-     const verge=road?Math.max(0,Math.abs(projection(road,p.x,p.y).side)+width*.5-road.width*.5):0;
-     const score=Math.hypot(rearGap,sideGap)+verge*4+(exit<8?10:0)+(run<=0?4:0)+Math.max(0,12-Math.abs(run))*.75+reverse*.7;
-     if(score<cost){best={...p,a:heading,side,run,exit,road:road?.id??-1,dir};cost=score;}
+  // Avoid crossing the patient on entry. Also budget for opening the
+  // doors, rolling out a full-length stretcher and working beside it.
+  function candidate(heading,side,offset,rearGap){
+   const dir=road&&Math.cos(heading-road.a)<0?-1:1;
+   const p={...orientedPoint(v.x,v.y,heading,3+rearGap,side*offset),a:heading};
+   const body=ambulanceSweep(p,0,0);
+   if(blocked(body)||terrain(p)||npcContact(body,patient))return;
+   const dock={...orientedPoint(p.x,p.y,heading,-4.22,0),a:heading,length:2.48,width:2.54};
+   const narrow=blocked({...dock,width:3.85});
+   const clearance=sign=>{
+    let d=0;
+    for(;d<(sign>0?30:18);d+=2){
+     const q=orientedPoint(p.x,p.y,heading,sign*(d+2),0);
+     const sweep=ambulanceSweep(p,sign*d,sign*(d+2));
+     if(blocked(sweep)||npcContact(sweep,patient)||terrain(q))break;
     }
+    return d;
+   };
+   const back=clearance(-1),front=clearance(1),run=back>=8?back:-Math.min(front,10);
+   const backOut=front<6&&back>front,exit=backOut?Math.min(back,10):front;
+   const verge=road?Math.max(0,Math.abs(projection(road,p.x,p.y).side)+1.05-road.width*.5):0;
+   const score=Math.hypot(rearGap,offset)+verge*2+(exit<8?10:0)+(run<=0?3:0)+Math.max(0,12-Math.abs(run))*.75+
+    (Math.cos(heading-forward)<0?.7:0)+(blocked(dock)||npcContact(dock,patient)?32:0)+(narrow?7:0);
+   if(score>=cost)return;
+   // Turn the empty frame by at most 90 degrees. Its two ends are
+   // interchangeable. Carry the patient head or feet first accordingly.
+   const flip=Math.cos(fall-heading)<0?Math.PI:0;
+   const swivel=ang(fall+flip-heading);
+   for(const flank of [1,-1]){
+    const beside=orientedPoint(v.x,v.y,fall,0,flank*.78);
+    const distance=Math.hypot(dock.x-beside.x,dock.y-beside.y);
+    let penalty=0;
+    for(let i=1;i<=7;i++){
+     const u=i/7,bed={x:dock.x+(beside.x-dock.x)*u,y:dock.y+(beside.y-dock.y)*u,a:heading+swivel*u,length:2.29,width:.82};
+     if(blocked(bed)||npcContact(bed,patient)){penalty+=18;break;}
+     if(blocked({...bed,width:1.95,length:2.57}))penalty+=1;
+    }
+    const total=score+penalty+distance*.72+Math.abs(swivel)*.42;
+    if(total<cost){best={...p,side,flank,run,exit,backOut,narrow,road:road?.id??-1,dir};cost=total;}
    }
   }
-  // A confined off-road scene may only have a stopping point beyond
-  // the incident. Keep the patient and crew in view in that case too.
-  if(!best){
-   const heading=Math.atan2(v.y-a.y,v.x-a.x);
-   best={...orientedPoint(v.x,v.y,heading,6,0),a:heading,side:1,run:-6,exit:10,dir:1,road:-1};
+  for(const reverse of [0,1]){
+   const heading=ang(forward+reverse*Math.PI);
+   for(const side of [1,-1])for(const offset of [2.4,3,3.85,5.15,.12])for(const gap of [2.2,3.65])candidate(heading,side,offset,gap);
   }
-  return best;
+  // A narrow courtyard can require stopping on the crossing street.
+  // Never replace a failed search with an unchecked path through cars.
+  if(!best||cost>26)for(const gap of [3,5,8])for(let i=0;i<12;i++)candidate(ang(forward+i*Math.PI/6),1,2.6,gap);
+  return best||{...orientedPoint(v.x,v.y,forward,9,0),a:forward,side:1,flank:1,run:0,exit:0,dir:1,road:-1,offScene:true};
+ }
+ function ambulanceZones(g){
+  const a=g.accident,v=a?.victim;
+  if(!v||!accidentActive(g))return [];
+  const p=a.ambulance??=ambulanceRoute(g);
+  if(p.offScene)return [];
+  const arriving=(a.arrivalElapsed||0)<ambulanceTiming.park;
+  // Reserve only the first few metres on departure while the user
+  // reads, so traffic at a distant crossing is free to keep moving.
+  const exit=(p.backOut?-1:1)*(a.phase==="departure"?p.exit:Math.min(p.exit,7));
+  const areas=[ambulanceSweep(p,Math.min(0,arriving?-p.run:0,exit),Math.max(0,arriving?-p.run:0,exit))];
+  const current=medicalRescue(g);
+  if(current?.visible)areas.push(ambulanceSweep(current.p,0,0));
+  if(!v.collected){
+   const dock=orientedPoint(p.x,p.y,p.a,-4.22,0),dx=v.x-dock.x,dy=v.y-dock.y;
+   areas.push({...dock,a:p.a,length:2.55,width:p.narrow?2.55:3.85});
+   areas.push({x:dock.x+dx/2,y:dock.y+dy/2,a:Math.atan2(dy,dx),length:Math.hypot(dx,dy)+2.9,width:3.25});
+  }
+  return areas;
+ }
+ // Re-check moving hazards even after the route is picked. A late
+ // obstruction should shorten the manoeuvre, never drag the van backwards
+ // to a different point on its animation curve.
+ function guardAmbulance(g,arrival,elapsed){
+  const a=g.accident,v=a.victim,p=a.ambulance??=ambulanceRoute(g),T=ambulanceTiming;
+  const time=a.arrivalElapsed||0,t=a.phase==="departure"?a.elapsed:0;
+  if(p.offScene||((time>=T.park||arrival<=.62)&&elapsed<=T.leave))return;
+  const obstacles=ambulanceObstacles(g,v,false);
+  const clear=(from,to)=>!obstacles.some(o=>npcContact(ambulanceSweep(p,from,to),o));
+  if(time<T.park&&arrival>.62){
+   const here=-p.run*(1-clamp((time-.62)/(T.park-.62),0,1))**2;
+   if(!clear(here,0)){
+    if(time<=.62){a.ambulance=ambulanceRoute(g);return;}
+    Object.assign(p,orientedPoint(p.x,p.y,p.a,here,0),{run:0,exit:Math.min(10,Math.abs(here)),backOut:here<0});
+   }
+  }
+  if(elapsed<=T.leave||!p.exit)return;
+  if(t<=T.leave&&!clear(0,p.backOut?-p.exit:p.exit)){
+   let forward=0,back=0;
+   for(;forward<p.exit&&clear(0,forward+1);forward++);
+   // Only reverse over ground already swept during the approach.
+   for(;back<Math.min(10,p.run)&&clear(0,-back-1);back++);
+   p.backOut=forward<5&&back>forward;p.exit=p.backOut?back:forward;
+  }
+  const direction=p.backOut?-1:1,here=p.exit*clamp((t-T.leave)/(T.end-T.leave),0,1)**2;
+  const target=p.exit*clamp((elapsed-T.leave)/(T.end-T.leave),0,1)**2;
+  if(p.limit==null&&!clear(direction*here,direction*target))p.limit=here;
  }
  function medicalRescue(g){
   const a=g.accident,v=a?.victim;
@@ -8246,33 +8807,54 @@ function worldEngine(options={}){
   const plan=a.ambulance??(a.ambulance=ambulanceRoute(g)),T=ambulanceTiming;
   const time=a.arrivalElapsed||0,t=a.phase==="departure"?a.elapsed:0;
   const incoming=clamp((time-.62)/(T.park-.62),0,1),depart=clamp((t-T.leave)/(T.end-T.leave),0,1);
-  const travel=-plan.run*(1-incoming)**2+plan.exit*depart*depart;
+  const travel=-plan.run*(1-incoming)**2+(plan.backOut?-1:1)*Math.min(plan.limit??Infinity,plan.exit*depart*depart);
   const p={...orientedPoint(plan.x,plan.y,plan.a,travel,0),a:plan.a};
-  const speed=2*Math.abs(plan.run)*(1-incoming)/(T.park-.62)+2*plan.exit*depart/(T.end-T.leave);
+  const speed=2*Math.abs(plan.run)*(1-incoming)/(T.park-.62)+(plan.limit==null?2*plan.exit*depart/(T.end-T.leave):0);
   const doors=ambulanceStep(time,T.park-.08,T.park+.45)*(1-ambulanceStep(t,T.loaded+.2,T.leave));
-  const n={kind:"emergency",service:1,id:"medical-ambulance",color:rescueServices[1].color,medical:true,v:speed,hazardLights:true,braking:time>2.25&&t<T.leave,doors};
+  const n={kind:"emergency",service:1,id:"medical-ambulance",color:rescueServices[1].color,medical:true,v:speed,hazardLights:true,
+   braking:time>2.25&&t<T.leave||plan.limit!=null,reversing:incoming<1&&plan.run<0||depart>0&&!!plan.backOut,doors};
   const tail={...orientedPoint(plan.x,plan.y,plan.a,-3,0),a:plan.a};
-  const meet=orientedPoint(tail.x,tail.y,plan.a,-1.18,0),inside=orientedPoint(tail.x,tail.y,plan.a,1.22,0);
-  const reach=ambulanceStep(time,T.park+.26,T.ready),lift=ambulanceStep(t,.1,T.lift);
-  const carry=ambulanceStep(t,T.lift-.1,T.atDoor),load=ambulanceStep(t,T.atDoor,T.loaded);
-  const at=(u,x,y)=>x+u*(y-x);
-  const fallAngle=v.fallA??v.a??plan.a,turn=ang(plan.a-fallAngle)*ambulanceStep(t,.62,T.atDoor-.15);
-  const bed={x:at(load,at(carry,v.x,meet.x),inside.x),y:at(load,at(carry,v.y,meet.y),inside.y),a:fallAngle+turn,z:.72*lift+.08*ambulanceStep(t,T.atDoor-.35,T.atDoor)};
-  const patient={...v,x:bed.x,y:bed.y,z:bed.z,fallElapsed:time,a:(v.a??fallAngle)+turn,fallA:bed.a};
-  const crew=[];
-  if(time>T.park+.28&&t<T.leave)for(const side of [-1,1]){
-   const door=orientedPoint(tail.x,tail.y,plan.a,.27+1.2*ambulanceStep(t,T.loaded-.25,T.leave),side*.67);
-   const station=orientedPoint(bed.x,bed.y,bed.a,-.18,side*.61);
-   const intoCab=ambulanceStep(t,T.atDoor+.14,T.loaded+.27);
-   const walk=reach*(1-intoCab);
-   const x=at(walk,door.x,station.x),y=at(walk,door.y,station.y);
-   const to=Math.atan2(v.y-door.y,v.x-door.x),gait=Math.max(Math.sin(reach*Math.PI),Math.sin(carry*Math.PI),Math.sin(intoCab*Math.PI));
-   const bearing=to+ang(bed.a-side*Math.PI*.5-to)*ambulanceStep(reach,.60,1);
-   crew.push({id:"medic-"+side,x,y,a:bearing+ang(plan.a-bearing)*intoCab,z:.69*(1-walk),role:"service",medic:true,reflective:true,
-    color:"#f2602f",walking:gait>.01,gaitDistance:reach*Math.hypot(v.x-door.x,v.y-door.y)+carry*Math.hypot(meet.x-v.x,meet.y-v.y)+intoCab,
-    gaitSpeed:gait*1.5,crouch:ambulanceStep(reach,.83,1)*(1-lift),hold:ambulanceStep(reach,.8,1)*(1-intoCab)});
+  const dock=orientedPoint(tail.x,tail.y,plan.a,-1.22,0),inside=orientedPoint(tail.x,tail.y,plan.a,1.22,0);
+  const fall=v.fallA??v.a??plan.a,flip=Math.cos(fall-plan.a)<0?Math.PI:0;
+  const beside=orientedPoint(v.x,v.y,fall,0,(plan.flank||1)*.78);
+  const pull=ambulanceStep(time,T.park+.42,T.park+1.51),reach=ambulanceStep(time,T.park+1.51,T.ready-.16);
+  const lower=ambulanceStep(time,T.ready-.69,T.ready),lift=ambulanceStep(t,.54,T.lift+.24);
+  const carry=ambulanceStep(t,T.lift+.08,T.atDoor),load=ambulanceStep(t,T.atDoor,T.loaded);
+  const toward=reach*(1-carry),onGround=lower*(1-lift),roll=pull*(1-load);
+  const x=inside.x+(dock.x-inside.x)*roll+(beside.x-dock.x)*toward;
+  const y=inside.y+(dock.y-inside.y)*roll+(beside.y-dock.y)*toward;
+  const swivel=ang(fall+flip-plan.a);
+  const bed={x,y,a:plan.a+swivel*toward,z:.88-.635*onGround};
+  // Kneel, raise clear of the ground, move laterally, then settle onto
+  // the mattress before extending the undercarriage under the patient.
+  const transfer=ambulanceStep(t,.15,.61);
+  const patient={...v,x:v.x+(x-v.x)*transfer,y:v.y+(y-v.y)*transfer,
+   z:.35*ambulanceStep(t,0,.26)+(bed.z-.35)*ambulanceStep(t,.43,.65),
+   fallElapsed:time,onStretcher:ambulanceStep(t,.05,.6),a:(v.a??fall)+swivel*(toward-1)*transfer,fallA:fall+swivel*(toward-1)*transfer};
+  const crew=[],unloading=time>T.park+.22&&t<T.leave;
+  const vehicles=unloading?playerBodies(g):[];
+  if(unloading)for(const side of [-1,1]){
+   const out=ambulanceStep(time,T.park+.22,T.park+.96),board=ambulanceStep(t,T.loaded-.58,T.leave-.08);
+   const walk=out*(1-board),door=orientedPoint(tail.x,tail.y,plan.a,.69,side*.66);
+   // The nearer medic takes the shoulders. The second goes around
+   // the foot of the frame instead of kneeling through the mattress.
+   const handling=lower*(1-transfer),feet=side===(plan.flank||1)*(flip?-1:1);
+   const end=feet?-1.17:.32,sign=flip?-1:1;
+   const along=-.87*(1-toward)+sign*toward*((feet?-.45:.32)*(1-handling)+end*handling);
+   const round=feet?ambulanceStep(handling,.48,1):handling;
+   const lateral=side*(.62+(feet?-.98:.59)*round);
+   let at=orientedPoint(x,y,bed.a,along,lateral);
+   for(const b of vehicles)at=pedestrianOutside(at,b,.43);
+   const gait=Math.max(Math.sin(Math.PI*out),Math.sin(Math.PI*pull),Math.sin(Math.PI*reach),Math.sin(Math.PI*carry),Math.sin(Math.PI*load),Math.sin(Math.PI*board));
+   const facing=bed.a-side*Math.PI*.5+(feet?side*sign*Math.PI*.47*handling:0);
+   crew.push({id:"medic-"+side,x:door.x+(at.x-door.x)*walk,y:door.y+(at.y-door.y)*walk,a:facing+ang(plan.a-facing)*board,z:.69*(1-walk),
+    role:"service",medic:true,reflective:true,color:"#f2602f",walking:gait>.01,gaitDistance:out*.8+pull*2.4+(reach+carry)*Math.hypot(beside.x-dock.x,beside.y-dock.y)+load*2.4+board*.8,
+    gaitSpeed:gait*1.55,crouch:onGround,hold:out*(1-board),gripZ:(patient.z+.16)*handling+(bed.z-.045)*(1-handling)});
   }
-  return {n,p,plan,tail,doors,crew,patient,bed,standHeight:.72*lift*(1-ambulanceStep(t,T.atDoor-.1,T.atDoor+.45)),visible:incoming>0&&depart<1,showBed:time>=T.ready&&t<T.leave,
+  const status=time<T.park?"Karetka w drodze":pull<1?"Ratownicy wysuwają nosze":time<T.ready?"Ratownicy podjeżdżają z noszami":
+   t<.65?"Ratownicy układają pacjenta na noszach":carry<1?"Transport do karetki":load<1?"Wprowadzanie noszy do karetki":"Odjazd karetki";
+  return {n,p,plan,tail,doors,crew,patient,bed,status,strapped:ambulanceStep(t,.53,.91),standHeight:bed.z-.15,
+   wheels:ambulanceStep(roll,.33,.95),visible:incoming>0&&depart<1,showBed:time>T.park+.14&&t<T.leave,
    siren:incoming>0&&incoming<1?.28+.53*incoming:depart>0?.68*(1-depart):0};
  }
 
@@ -8317,11 +8899,12 @@ function worldEngine(options={}){
  function tickAccident(g,dt){
   const a=g.accident;if(!accidentActive(g))return;g.v=0;dt=Number.isFinite(dt)?Math.max(0,dt):0;
   const arrival=a.arrivalElapsed||0,ready=a.victim?ambulanceTiming.ready:4;
-  a.arrivalElapsed=Math.min(ready,arrival+dt);
   // A very quick answer or an old save cannot make the ambulance leave
   // before it has actually arrived and the medics have reached the patient.
   const wait=a.victim&&a.phase==="departure"?Math.max(0,ready-arrival):0;
-  a.elapsed=Math.min(3600,(Number.isFinite(a.elapsed)?a.elapsed:0)+Math.max(0,dt-wait));
+  const elapsed=Math.min(3600,(Number.isFinite(a.elapsed)?a.elapsed:0)+Math.max(0,dt-wait));
+  if(a.victim)guardAmbulance(g,arrival+dt,a.phase==="departure"?elapsed:0);
+  a.arrivalElapsed=Math.min(ready,arrival+dt);a.elapsed=elapsed;
   if(a.phase==="arrival"){a.phase="quiz";a.elapsed=0;}
   if(a.phase==="departure"&&a.victim&&!a.victim.collected&&a.elapsed>=ambulanceTiming.loaded){
    a.victim.collected=true;rememberMedicalRemoval(g,a.victim.id,g.worldT??g.t);g.traffic=g.traffic.filter(n=>n.id!==a.victim.id);
@@ -8337,6 +8920,10 @@ function worldEngine(options={}){
    else g.handoverContacts=playerContacts(g,tramsNear(g,90)).map(c=>c.id);
    if(a.recovery){g.npcRecovery??=[];if(!g.npcRecovery.some(s=>s.id===a.recovery.id))g.npcRecovery.push(a.recovery);a.recovery.lastAt=g.worldT??g.t;}
    g.v=0;g.done=false;g.accident=null;
+   if(seriousCollision(a)){
+    g.wordQuiz=wordExam(g);g.roadQuiz=null;
+    g.events.push({msg:"Po ciężkim wypadku odpowiedz na 10 pytań przed powrotem na drogę.",t:g.t});
+   }
    g.approach=null;g.pendingTurn=null;g.turnApproach=null;g.pass=null;g.off=false;g.steering=0;g.touchTurn=0;
    if(service)g.events.push({msg:"Warsztat w Owidzu · naprawa zakończona. Kontynuuj swoją trasę.",t:g.t});
    else g.events.push({msg:a.wreck?"Możesz bezpiecznie kontynuować jazdę. Pomoc drogowa zabezpiecza i zabiera uszkodzony pojazd.":"Ratownicy przejęli pacjenta. Służby zakończyły działania. Możesz kontynuować jazdę.",t:g.t});
@@ -8384,7 +8971,7 @@ function worldEngine(options={}){
   return !g.traffic.some(n=>n.id!==w.id&&npcContact(pose,{...npcPoint(n),a:npcHeading(n),length:actorLength(n),width:actorWidth(n)}))&&!parkedNear(p.x,p.y,12,g).some(n=>n.id!==w.id&&npcContact(pose,{...n,length:actorLength(n),width:actorWidth(n)}));
  }
  function accidentVehicles(g){const a=g.accident;if(!accidentActive(g))return [];const f=Math.cos(a.a),s=Math.sin(a.a),out=[];
-  if(a.victim){const transport=medicalRescue(g);return transport?.visible?[{n:transport.n,p:transport.p}]:[];}
+  if(a.victim){const transport=medicalRescue(g);return transport?.visible&&!transport.plan.offScene?[{n:transport.n,p:transport.p}]:[];}
   for(let i=0;i<3;i++){const info=rescueServices[i],progress=clamp(((a.arrivalElapsed??(a.phase==="arrival"?a.elapsed:4))-i*.6)/2.8,0,1),departure=a.phase==="departure"&&progress>=1?clamp((a.elapsed-i*.4-1)/3.5,0,1):0;if(progress<=0||departure>=1)continue;
    const longitudinal=-13-i*8-(1-progress)*45-departure*60,side=5;
    out.push({n:{kind:"emergency",service:i,color:info.color,v:progress<1||departure>0?8:0},p:{x:a.x+f*longitudinal-s*side,y:a.y+s*longitudinal+f*side,a:a.a}});
@@ -8706,7 +9293,7 @@ function worldEngine(options={}){
   const loc=drivableLocation(g);
   if(!loc||loc.detour||loc.propertyAccess||loc.r.feature.raceTrack||loc.r.feature.roundabout)return [];
   const left=loc.dir===1?loc.r.len-loc.u:loc.u;
-  if(left>42||direct(loc.r,loc.dir).to.edges.length<2)return [];
+  if(left>65||direct(loc.r,loc.dir).to.edges.length<2)return [];
   const result=[];
   for(const sign of g.signal?[g.signal]:[-1,1]){
    const guide=junctionGuide(g,{left:sign<0,right:sign>0},loc,g.a,true);
@@ -8718,7 +9305,7 @@ function worldEngine(options={}){
   const sign=Number(!!k.right)-Number(!!k.left);
   if(!sign||g.signal&&g.signal!==sign||!loc||(!ordinaryApproach(loc.r)&&!loc.r.ramp&&!loc.r.feature.roundabout)||!gpsAllowed(loc.r,loc.dir,g.index))return null;
   const q=direct(loc.r,loc.dir),node=q.to,d=loc.dir===1?loc.u:q.r.len-loc.u,left=q.r.len-d;
-  const reach=clamp(10+g.v*(g.signal===sign?2.1:1.25),14,g.signal===sign?42:26);
+  const reach=g.signal===sign?clamp(12+g.v*.8+g.v*g.v/(7.4*roadGrip(g)),16,65):clamp(10+g.v*1.25,14,26);
   if(left>reach||node.edges.length<2||Math.abs(ang(heading-q.a))>.55)return null;
   const offset=loc.side*loc.dir;
   if(offset<(q.r.ramp?-q.r.width*.4:-.2)||offset>q.r.width/2+.2||rule(q.r,q.dir)==="light"&&light(node,g.worldT,q.r)!=="green")return null;
@@ -8793,7 +9380,7 @@ function worldEngine(options={}){
   }
   return loc;
  }
- function assistJunctionTurn(g,k,loc,dt,headingBefore=g.a){
+ function assistJunctionTurn(g,k,loc,dt,headingBefore=g.a,before=g.v){
   const sign=Number(!!k.right)-Number(!!k.left);
   if(g.turnManualNode!=null){
    const node=nodes[g.turnManualNode];
@@ -8812,8 +9399,13 @@ function worldEngine(options={}){
   if(loc?.propertyAccess||loc?.detour||g.turnHelp===false||g.v<=0||k.reverse||k.brake||k.handbrake||g.pass){
    g.turnAssist=null;return false;
   }
+  // A single lane correction in front of a distant junction is not
+  // consent to take that exit. Signalling removes this short delay.
+  if(!g.turnAssist&&!g.signal&&sign&&loc&&(loc.dir===1?loc.r.len-loc.u:loc.u)>14&&
+     Math.abs(g.steering||0)<.34)return false;
   const a=g.turnAssist||(g.turnAssist=junctionGuide(g,k,loc,headingBefore));
   if(!a)return false;
+  g.bendAssist=null;g.laneAssist=false;
   if(a.progress<0){
    const r=roads[a.inRoad],q=direct(r,a.inDir);
    if(rule(r,a.inDir)==="light"&&light(q.to,g.worldT,r)!=="green"){g.turnAssist=null;return false;}
@@ -8826,10 +9418,13 @@ function worldEngine(options={}){
   p=junctionGuidePoint(a,a.progress);
   const lateral=-(g.x-p.x)*Math.sin(p.a)+(g.y-p.y)*Math.cos(p.a);
   if(Math.hypot(g.x-p.x,g.y-p.y)>Math.max(7,roads[a.outRoad].width)){g.turnAssist=null;return false;}
-  const grip=roadGrip(g),cornerSpeed=Math.sqrt(a.radius*4.2*grip);
-  const target=Math.sqrt(cornerSpeed**2+2*3.8*grip*Math.max(0,-a.progress));
+  const grip=roadGrip(g),cornerSpeed=Math.sqrt(a.radius*4*grip);
+  a.advisory=Math.floor(cornerSpeed*3.6);
+  const target=Math.sqrt(cornerSpeed**2+2*3.45*grip*Math.max(0,-a.progress-Math.min(2,cornerSpeed*.24)));
   if(a.progress<a.length&&g.v>target){
-   g.v=Math.max(target,g.v-5.3*grip*dt);g.braking=true;
+   // Brake from the measured approach speed; subtracting from a fresh
+   // throttle step used to let powerful engines overpower the guide.
+   g.v=Math.min(g.v,Math.max(target,before-6.55*grip*dt));g.braking=true;
   }
   const s=a.progress+g.v*dt*.5;
   let tangent=junctionGuidePoint(a,s).a;
@@ -8852,17 +9447,66 @@ function worldEngine(options={}){
   // mean radius suggests. Follow its local tangent before drifting across the exit.
   const lookDist=Math.max(.25,g.v*dt),ahead=junctionGuidePoint(a,a.progress+lookDist);
   const curvature=Math.max(1/a.radius,Math.abs(ang(ahead.a-p.a))/lookDist);
-  const cap=Math.max(1.65,g.v*curvature*1.65);
+  // Do not jump straight to a lane tangent when entering at an angle.
+  // Only the curved section needs the full wheelbase-specific yaw.
+  const approach=a.progress<-span;
+  const cap=approach?clamp(5.1*grip/Math.max(2,g.v),.24,1.15):Math.max(1.12,g.v*curvature*1.38);
   g.a=ang(headingBefore+clamp(ang(desired-headingBefore),-cap*dt,cap*dt));g.steering=0;g.touchTurn=0;
   if(a.progress>=a.length+a.runout){
    g.turnAssist=null;g.turnHeld=sign===a.sign?sign:0;g.turnHeldNode=direct(roads[a.inRoad],a.inDir).to.id;
   }
   return true;
  }
- // Limited heading assistance for an unambiguous continuation of the same road.
- // It never selects an intersection branch or moves the vehicle position.
- function assistRoadBend(g,k,loc,dt){
-  if(g.turnHelp===false||g.turnManualNode!=null||k.left||k.right||k.reverse||k.brake||k.handbrake||g.pass||!loc||loc.propertyAccess||loc.detour||g.v<.8){g.bendAssist=null;g.bendManualUntil=g.t+.65;return;}
+ // Fit an arc to the right-hand lane on either side of a change in
+ // bearing. The midpoint moves R * (1 - cos(angle / 2)) inward, so the
+ // available width determines both the radius and the approach speed.
+ function bendPath(g,q,b,offset,left){
+  const angle=ang(b.a-q.a),half=Math.abs(angle)*.5,sign=Math.sign(angle);
+  if(half<.018||half>.88||b.r.feature.raceTrack||q.r.feature.siteAisle||q.r.feature.homeDrive)return null;
+  const width=Math.min(q.r.width,b.r.width),track=vehicle(g.index).width;
+  const laneOffset=clamp(offset,width*.25-.30,width*.25+.30),tangent=Math.tan(half);
+  const clearance=sign>0?width*.5-laneOffset:laneOffset;
+  const allowance=clamp(clearance-track*.5-.18,.68,1.55);
+  const radius=Math.min(allowance/(1-Math.cos(half)),Math.min(32,q.r.len*.47,b.r.len*.47)/tangent-sign*laneOffset);
+  if(radius<2.65)return null;
+  const lead=(radius+sign*laneOffset)*tangent;
+  if(lead<0||left<lead-Math.min(lead*.45,3.5))return null;
+  const grip=roadGrip(g),speed=Math.sqrt(radius*3.65*grip);
+  const slowing=Math.max(0,(g.v*g.v-speed*speed)/(2*3.45*grip));
+  if(left>lead+slowing+Math.max(5,g.v*.7))return null;
+  const p=lane(q.r,q.dir,q.r.len-lead,laneOffset);
+  return {inRoad:q.r.id,inDir:q.dir,outRoad:b.r.id,outDir:b.dir,sign,radius,
+   x:p.x,y:p.y,heading:q.a,length:radius*Math.abs(angle),progress:lead-left,
+   runout:clamp((b.r.len-lead)*.28,.8,6)};
+ }
+ // Steering only. Integrate the actual distance travelled on the arc
+ // so the location lookup can switch roads at any point in the bend.
+ function followBend(g,a,dt,before){
+  let p=junctionGuidePoint(a,a.progress);
+  const forward=(g.x-p.x)*Math.cos(p.a)+(g.y-p.y)*Math.sin(p.a);
+  a.progress+=clamp(forward,0,Math.max(1,g.v*dt*2));
+  p=junctionGuidePoint(a,a.progress);
+  const lateral=(g.y-p.y)*Math.cos(p.a)-(g.x-p.x)*Math.sin(p.a);
+  if(Math.abs(lateral)>2.5||a.progress>a.length+a.runout){g.bendAssist=null;return;}
+  const grip=roadGrip(g),corner=Math.sqrt(a.radius*3.65*grip);
+  a.advisory=Math.floor(corner*3.6);
+  const entry=Math.max(0,-a.progress-Math.min(corner*.23,2));
+  const target=Math.sqrt(corner*corner+2*3.45*grip*entry);
+  if(a.progress<a.length&&g.v>target){
+   g.v=Math.min(g.v,Math.max(target,before-5.1*grip*dt));g.braking=true;
+  }
+  const span=Math.min(g.v*.34,a.radius*.31,a.length*.28);
+  const s=a.progress+g.v*dt*.5;
+  const ramp=d=>{const t=clamp((span-Math.abs(d))/(2*span),0,.5);return t**3*(2-t);};
+  const tangent=junctionGuidePoint(a,s).a+a.sign*span*(ramp(s)-ramp(s-a.length))/a.radius;
+  const error=ang(tangent-Math.atan2(lateral,clamp(g.v*.65,2,12))-g.a);
+  const cap=dt*Math.min(1.28,5.9*grip/Math.max(2,g.v));
+  g.a=ang(g.a+clamp(error,-cap,cap));
+ }
+ // Only an unambiguous continuation of the same road can receive bend
+ // assistance. Manual input always takes over, including at a junction.
+ function assistRoadBend(g,k,loc,dt,before){
+  if(g.turnHelp===false||g.turnManualNode!=null||k.left||k.right||k.reverse||k.brake||k.handbrake||g.pass||!loc||loc.propertyAccess||loc.detour||g.v<.8){g.bendAssist=null;g.bendManualUntil=g.t+.38;return;}
   if(g.t<(g.bendManualUntil||0)||Math.abs(g.steering||0)>.06){g.bendAssist=null;return;}
   const q=direct(loc.r,loc.dir);
   if(loc.r.ring){
@@ -8877,11 +9521,16 @@ function worldEngine(options={}){
   if(a&&!(loc.r.id===a.inRoad&&loc.dir===a.inDir||loc.r.id===a.outRoad&&loc.dir===a.outDir)){a=g.bendAssist=null;}
   if(!a){
    const b=bendContinuation(q),d=q.dir===1?loc.u:q.r.len-loc.u,left=q.r.len-d,offset=loc.side*q.dir;
-   if(!b||!gpsAllowed(b.r,b.dir,g.index)||Math.abs(ang(g.a-q.a))>.15||offset<.3||offset>q.r.width/2-.4)return;
+   if(!b||!gpsAllowed(b.r,b.dir,g.index)||Math.abs(ang(g.a-q.a))>.20||offset<.3||offset>q.r.width/2-.4)return;
+   if(left<=Math.min(170,38+g.v*g.v/4)){
+    const path=bendPath(g,q,b,offset,left);
+    if(path){g.bendAssist=path;return followBend(g,path,dt,before);}
+   }
    const delta=Math.abs(ang(b.a-q.a)),look=clamp(g.v*.9,5,15);
    if(delta<.07||delta>.60||left>look||left<0||g.v*delta>5.5)return;
    a=g.bendAssist={inRoad:q.r.id,inDir:q.dir,outRoad:b.r.id,outDir:b.dir,offset:Math.min(offset,b.r.width/2-.5)};
   }
+  if(a.radius)return followBend(g,a,dt,before);
   const out=roads[a.outRoad],dir=a.outDir;
   const d=loc.r===out?(dir===1?loc.u:out.len-loc.u):0;
   const look=clamp(g.v*.9,5,15),target=lane(out,dir,Math.min(out.len,d+look),a.offset);
@@ -8897,7 +9546,7 @@ function worldEngine(options={}){
   g.laneAssist=false;
   if(loc?.propertyAccess)return;
   if(g.turnHelp===false||g.turnManualNode!=null||k.left||k.right||k.reverse||k.brake||k.handbrake||g.signal||g.turnAssist||g.pass){
-   g.laneManualUntil=g.t+.45;return;
+   g.laneManualUntil=g.t+.24;return;
   }
   if(loc?.detour){
    const p=travelPose(g.roadSupport.path,loc.pathD+Math.max(4,g.v*.9)),target=Math.atan2(p.y-g.y,p.x-g.x);
@@ -8914,12 +9563,12 @@ function worldEngine(options={}){
   // Do not recenter in the overlap of a junction. Resume once on the road.
   const margin=Math.max(8,g.v*.65);
   if(Math.min(loc.u,r.len-loc.u)<margin)return;
-  const centre=r.width*.25,desired=clamp(offset,centre-(g.v<14?.35:.60),centre+(g.v<14?.35:.60));
-  const look=clamp(g.v*1.3,8,24),targetAngle=heading+Math.atan2(desired-offset,look);
+  const centre=r.width*.25,desired=clamp(offset,centre-.24,centre+.24);
+  const look=clamp(g.v*1.12,7,28),targetAngle=heading+Math.atan2(desired-offset,look);
   const error=ang(targetAngle-g.a);
   if(Math.abs(error)<.0005)return;
-  const cap=Math.min(.32,3.0/Math.max(5,g.v));
-  g.a=ang(g.a+clamp(error*2.1,-cap,cap)*dt);g.laneAssist=true;
+  const cap=Math.min(.36,3.4*roadGrip(g)/Math.max(5,g.v));
+  g.a=ang(g.a+clamp(error*2.55,-cap,cap)*dt);g.laneAssist=true;
  }
  // Distant AI can use the world's coarser clock on slow devices. Contacts,
  // player controls and the trailer stay on the original 25 ms clock. As soon
@@ -8940,8 +9589,32 @@ function worldEngine(options={}){
   deferredTraffic.delete(g);
   return traffic(g,seconds,idle);
  }
+ // A nearby moving bus or lorry first pushes air aside at its nose,
+ // then draws the rider back toward its wake. Apply only a bounded
+ // roll demand, never a scripted lane change or lateral displacement.
+ function bikeWake(g){
+  if(g.v<2.5||g.practice||!g.traffic.length)return 0;
+  const f=Math.cos(g.a),s=Math.sin(g.a);
+  let roll=0;
+  for(const n of g.traffic){
+   if(n.crashed||!(n.v>3)||!(n.kind==="bus"||n.kind==="freight"||n.serviceType==="freight"||n.kind==="garbage"||n.learner!==undefined&&vehicle(n.trainingIndex).type==="hgv"))continue;
+   const p=npcPoint(n),dx=p.x-g.x,dy=p.y-g.y;
+   if(Math.abs(dx)>22||Math.abs(dy)>22)continue;
+   const side=dy*f-dx*s,gap=Math.abs(side)-actorWidth(n)*.5;
+   if(gap<.45||gap>=5.75)continue;
+   const alignment=Math.cos(npcHeading(n)-g.a);
+   if(Math.abs(alignment)<.86)continue;
+   const speed=Math.abs(g.v-n.v*alignment);
+   if(speed<4)continue;
+   const along=dx*f+dy*s,half=alignment*actorLength(n)*.5;
+   const nose=Math.max(0,1-Math.abs(along+half)/4.6);
+   const tail=Math.max(0,1-Math.abs(along-half)/6);
+   roll+=Math.sign(side)*(.052*tail-.077*nose)*clamp((speed-4)/18,0,1)*(5.75-gap)/5.3;
+  }
+  return clamp(roll,-.063,.063);
+ }
  function step(g,k,dt,withTraffic=true,constrained=false){
-  if(g.done)return;if(g.fuelQuiz||accidentActive(g)||policeHold(g)||g.practiceExam||g.roadQuiz?.kind==="start"||g.mission?.phase==="quiz"){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=turnLocation(g,drivableLocation(g)),ox=g.x,oy=g.y,oa=g.a,oldTrailer=g.trailerState?{...g.trailerState}:null,v=vehicle(g.index);if(withTraffic&&!pedestrianTrafficState.has(g))pedestrianTrafficTick(g,dt);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);
+  if(g.done)return;if(g.wordQuiz){g.v=0;return;}if(g.fuelQuiz||accidentActive(g)||policeHold(g)||g.practiceExam||g.roadQuiz?.kind==="start"||g.mission?.phase==="quiz"){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=turnLocation(g,drivableLocation(g)),ox=g.x,oy=g.y,oa=g.a,oldTrailer=g.trailerState?{...g.trailerState}:null,v=vehicle(g.index);if(withTraffic&&!pedestrianTrafficState.has(g))pedestrianTrafficTick(g,dt);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);
   // A held button finishes one turn. Its release or an opposite press restores free steering.
   if(g.turnHeld){
    const same=g.turnHeld===1?"right":"left",other=g.turnHeld===1?"left":"right";
@@ -8964,7 +9637,7 @@ function worldEngine(options={}){
   }
   // A corner entered on the handbrake remains manual while the rear axle
   // is still settling, even if a lane or junction guide is under the car.
-  if(g.driftSlip||g.driftYaw||old?.r.feature.raceTrack||Number.isInteger(old?.r.feature.practicePad)){g.turnAssist=null;g.turnHeld=0;g.bendAssist=null;g.laneAssist=false;}else if(!assistJunctionTurn(g,k,old,dt,oa)){assistRoadBend(g,k,old,dt);assistStraightLane(g,k,old,dt);}
+  if(g.driftSlip||g.driftYaw||old?.r.feature.raceTrack||Number.isInteger(old?.r.feature.practicePad)){g.turnAssist=null;g.turnHeld=0;g.bendAssist=null;g.laneAssist=false;}else if(!assistJunctionTurn(g,k,old,dt,oa,beforeSlopeSpeed)){assistRoadBend(g,k,old,dt,beforeSlopeSpeed);assistStraightLane(g,k,old,dt);}
   // The rendered rack also follows a guided turn. For a rolling tyre,
   // steering is set by wheelbase and curvature rather than raw key travel.
   // While sliding the driver can visibly countersteer against the yaw.
@@ -8976,13 +9649,24 @@ function worldEngine(options={}){
   const demand=v.trailer?g.steering||0:rolling+(g.steering-rolling)*slideWeight;
   const rack=g.visualSteering||0;
   g.visualSteering=Math.abs(g.v)<.04?0:rack+clamp(demand-rack,-8*dt,8*dt);
-  // Bank from actual lateral acceleration, including bend and lane assistance.
-  if(v.type==="motorcycle"||v.type==="moped"){
+  // Lateral acceleration sets equilibrium lean, but roll has inertia.
+  // A short opposite steering input initiates a change of bank at speed.
+  if(singleTrack){
    const lateral=g.v*ang(g.a-oa)/Math.max(.001,dt);
-   const target=g.v>.5?clamp(Math.atan2(lateral,9.81),-.72,.72):0;
-   const bank=g.bikeBank||0;
-   g.bikeBank=bank+(target-bank)*(-Math.expm1(-dt*(target?7:10)));
-  }else g.bikeBank=0;
+   const target=g.v>.5?clamp(Math.atan2(lateral,9.81)+bikeWake(g),-.72,.72):0;
+   let bank=g.bikeBank||0,rate=g.bikeRollRate||0;
+   const freq=g.v<.6?20:clamp(17-v.mass*13-g.v*.1,10,16);
+   const n=Math.ceil(dt/.0125);
+   for(let i=0;i<n;i++){
+    rate+=((target-bank)*freq*freq-1.62*freq*rate)*dt/n;
+    bank=clamp(bank+rate*dt/n,-.72,.72);
+   }
+   g.bikeRollRate=rate;
+   g.bikeBank=bank;
+   g.bikeCounter=clamp(-.085*rate,-.22,.22)*clamp((g.v-3)/6,0,1);
+  }else if(g.bikeBank||g.bikeRollRate||g.bikeCounter){
+   g.bikeBank=g.bikeRollRate=g.bikeCounter=0;
+  }
   // The driving aid brakes at a set deceleration on pedal release.
   // Under power, include gravity before computing the distance travelled.
   if((k.gas||k.reverse)&&!practiceSlope&&old?.r&&!old.propertyAccess&&!k.brake&&!k.handbrake&&Math.abs(g.v)>.08){
@@ -9111,7 +9795,7 @@ function worldEngine(options={}){
     if(Math.abs(newSide)<7&&Math.abs(oldSide)>=7&&Math.abs(g.y-c.y)<7&&trams.some(t=>t.line===c.line&&Math.abs(t.y-c.y)<12+t.v*2)&&g.railFlag!==c.id){fault(g,30,"Nieustąpienie pierwszeństwa tramwajowi na przejeździe (art. 25 PoRD)","Poczekaj przed torowiskiem, aż tramwaj przejedzie.");g.railFlag=c.id;}
     if(Math.abs(newSide)>18&&g.railFlag===c.id)g.railFlag=null;
    }
-   const prior={x:ox,y:oy,a:oa,length:v.length,width:v.width,actors:priorTraffic};
+   const prior={x:ox,y:oy,a:oa,length:v.length,width:v.width,actors:priorTraffic,dt,trailerState:oldTrailer};
    const contacts=playerContacts(g,trams,g,prior);
    if(g.handoverContacts?.length){
     g.handoverContacts=g.handoverContacts.filter(id=>contacts.some(c=>c.id===id));
@@ -9131,6 +9815,9 @@ function worldEngine(options={}){
    if(contact){
     if(contact.t<1){
      Object.assign(g,contactPoseAt(prior,g,contact.t));
+     if(contact.victim&&oldTrailer&&g.trailerState){
+      g.trailerState={...g.trailerState,angle:ang(oldTrailer.angle+ang(g.trailerState.angle-oldTrailer.angle)*contact.t),pose:{x:g.x,y:g.y,a:g.a}};
+     }
      if(contact.hit&&contact.prev!==contact.body){
       contact.hit.contactPose=contactPoseAt(contact.prev,contact.body,contact.t);
       contact.hit.crashed=true;
@@ -10034,7 +10721,7 @@ function worldEngine(options={}){
   }
  }
  if(options.panelEstates!==false){buildPanelCatalog();installPanelEstates();}
- return {GAME_LICENCE_POINTS,drivingLicence,hasDrivingLicence,drivingLicenceLabel,restoreDrivingLicences,awardDrivingLicence,panelHouseSpec,panelEstateCatalog,panelEstateGroups,worldRegistry,buildingLayoutRepairs,settlementDetails,settlementDetailsNear,pedestrianSceneBodies,pedestrianGroundPose,cemeteries,playerExitStorage,playerQueueAssess,cpnGeometry,fuelQuizStart,fuelQuizQuestion,fuelQuizAnswer,fuelQuizCancel,restoreFuelQuiz,fuelQuizAvailable,practiceElevation,practiceGradient,raceTrack,raceTracks,coastalRaceTrack,coastalCircuitSand,coastPoint,coastDepth,coastBands,coastWaves,bathingSites,beachResorts,beachActive,beachPopulationNear,beachBuoysNear,raceSprinklersNear,wetRaceAt,terrainTracksNear,recordTerrainTracks,neighborhoodPlaygrounds,parkingFootball,neighborhoodPlayActive,neighborhoodPlayNear,playgroundGeometry,roadQuizBank,aidBank,missionGeneral,missionCategoryChallenges,legacyPreparationLessons,pineHive,borkiTrailMap,oldRoadStone,hillsCemetery,wierzbicaKiosk,junctionWorks,junctionChanges,bypassGeometry,owidzPhone,owidzFootway,garageBalance,yardVehicles,yardStage,dealers,salvageYard,ownsVehicle,buyVehicle,sellVehicle,restoreGarage,dealerAt,pendingWrecks,signSiteClear,cycleRoutes,cyclePoint,cycleSegmentsNear,recoveryDetails,createRecovery,recoveryTick,recoveryPhase,recoveryTruckPose,recoveryWreckPose,recoverySceneView,recoveryControls,recoveryActors,restoreRecoveryState,adrLoads,tankerLoad,adrCargo,adrMarkings,adrEncounterTick,adrNotice,footpaths,footpathsNear,footpathAt,footpathWalkers,homeAccesses,homeAccessWidth,homeAccessMesh,homeAccessNear,homeAccessLocation,inaccessibleHomes,propertySegmentClear,roadDashPhase,dashIntervals,vehicleLighting,roadSurfaceDetails,roadSurfaceMesh,preparationLessons,preparationPool,combinationSelfContact,trailerGeometry,combinationBodies,trailerStep,restoreTrailer,playerBodies,playerContact,combinationWheels,playerContacts,drivingLimit,workLane,groundRibbon,sideMirror,workZones,surfaceSites,workPhase,workControl,surfaceTick,repairWheels,missionMarker,missionDistance,pauseMission,carryMissions,missionStage,missionStageHint,missionInteract,missionCanInteract,missionAtTarget,OVERVIEW_MAX_ZOOM,nearbyTrafficSave,restoreNearbyTraffic,restoreServiceState,warehouses,wasteBins,housingRoutes,beginParkingDeparture,beginParkingArrival,parkingMove,garbageWorkers,garbageBinPose,drivableLocation,roadSupportView,roadSupportLocation,roadSupportTick,restoreRoadSupport,travelPose,truckIndex,serviceFleet,dockStock,cargoColors,truckAt,schoolLines,schoolRun,schoolBusAt,schoolChildrenNear,rescueDepartureSeconds,medicalRescue,ambulanceTiming,hamlets,farmSave,restoreFarms,syncRuralWorld,crops,cropAt,learnerCatalog,initLearners,worldPopulationSave,restoreWorldPopulation,switchVehicle,farmSites,farmPose,farmMachinesNear,trainingWorldReport,npcTrainingVehicle,pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,urbanSplits,junctionGuidePoint,junctionPreview,assistJunctionTurn,playerTurnChoices,faunaNear,livingAnimalsNear,forestPlants,animalDimensions,animalContact,animalYield,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signWorldUnit,signFacePixels,planarArtMesh,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,streetIndex,takeStreetVehicle,streetInUse,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,trafficSpawnBand,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,streetWitnesses,startPursuit,pursuitActor,restorePursuit,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,junctionFillets,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,twoWheelKind,makeTwoWheelFall,fallenPlayerBike,fallenTwoWheelers,fallenRiders,pedestrianPose,pedestrianVisualPose,gaitFoot,gaitJoint,pedestrianAvoidance,pedestrianTrafficTick,pedestrianClearance,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4,roadTerrain,roadHeight,roadSlope,impactRecord,needsWorkshop,workshopExit,cleanDamage,impactPose,impactEffects,visualMaterials,lampShadow,chassisMotion};
+ return {GAME_LICENCE_POINTS,drivingLicence,hasDrivingLicence,drivingLicenceLabel,restoreDrivingLicences,awardDrivingLicence,panelHouseSpec,panelEstateCatalog,panelEstateGroups,worldRegistry,buildingLayoutRepairs,wordCentres,wordBay,wordTarget,wordExam,wordQuestion,wordScore,wordTiming,wordAdvance,restoreWord,seriousCollision,settlementDetails,settlementDetailsNear,pedestrianSceneBodies,pedestrianGroundPose,cemeteries,playerExitStorage,playerQueueAssess,cpnGeometry,fuelQuizStart,fuelQuizQuestion,fuelQuizAnswer,fuelQuizCancel,restoreFuelQuiz,fuelQuizAvailable,practiceElevation,practiceGradient,raceTrack,raceTracks,coastalRaceTrack,coastalCircuitSand,coastPoint,coastDepth,coastBands,coastWaves,bathingSites,beachResorts,beachActive,beachPopulationNear,beachBuoysNear,raceSprinklersNear,wetRaceAt,terrainTracksNear,recordTerrainTracks,neighborhoodPlaygrounds,parkingFootball,neighborhoodPlayActive,neighborhoodPlayNear,playgroundGeometry,roadQuizBank,aidBank,missionGeneral,missionCategoryChallenges,legacyPreparationLessons,pineHive,borkiTrailMap,oldRoadStone,hillsCemetery,wierzbicaKiosk,junctionWorks,junctionChanges,bypassGeometry,owidzPhone,owidzFootway,garageBalance,yardVehicles,yardStage,dealers,salvageYard,ownsVehicle,buyVehicle,sellVehicle,restoreGarage,dealerAt,pendingWrecks,signSiteClear,cycleRoutes,cyclePoint,cycleSegmentsNear,recoveryDetails,createRecovery,recoveryTick,recoveryPhase,recoveryTruckPose,recoveryWreckPose,recoverySceneView,recoveryControls,recoveryActors,restoreRecoveryState,adrLoads,tankerLoad,adrCargo,adrMarkings,adrEncounterTick,adrNotice,footpaths,footpathsNear,footpathAt,footpathWalkers,staggerRoutes,staggerPose,staggerNear,homeAccesses,homeAccessWidth,homeAccessMesh,homeAccessNear,homeAccessLocation,inaccessibleHomes,propertySegmentClear,roadDashPhase,dashIntervals,vehicleLighting,roadSurfaceDetails,roadSurfaceMesh,preparationLessons,preparationPool,combinationSelfContact,trailerGeometry,combinationBodies,trailerStep,restoreTrailer,playerBodies,playerContact,combinationWheels,registerStreetActors,playerContacts,drivingLimit,workLane,groundRibbon,sideMirror,workZones,surfaceSites,workPhase,workControl,surfaceTick,repairWheels,missionMarker,missionDistance,pauseMission,carryMissions,missionStage,missionStageHint,missionInteract,missionCanInteract,missionAtTarget,OVERVIEW_MAX_ZOOM,nearbyTrafficSave,restoreNearbyTraffic,restoreServiceState,warehouses,wasteBins,housingRoutes,beginParkingDeparture,beginParkingArrival,parkingMove,garbageWorkers,garbageBinPose,drivableLocation,roadSupportView,roadSupportLocation,roadSupportTick,restoreRoadSupport,travelPose,truckIndex,serviceFleet,dockStock,cargoColors,truckAt,schoolLines,schoolRun,schoolBusAt,schoolChildrenNear,rescueDepartureSeconds,medicalRescue,ambulanceTiming,hamlets,farmSave,restoreFarms,syncRuralWorld,crops,cropAt,learnerCatalog,initLearners,worldPopulationSave,restoreWorldPopulation,switchVehicle,farmSites,farmPose,farmMachinesNear,trainingWorldReport,npcTrainingVehicle,pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,urbanSplits,junctionGuidePoint,junctionPreview,assistJunctionTurn,playerTurnChoices,faunaNear,livingAnimalsNear,forestPlants,animalDimensions,animalContact,animalYield,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signWorldUnit,signFacePixels,planarArtMesh,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,streetIndex,takeStreetVehicle,streetInUse,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,trafficSpawnBand,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,streetWitnesses,startPursuit,pursuitActor,restorePursuit,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,junctionFillets,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,twoWheelKind,makeTwoWheelFall,fallenPlayerBike,fallenTwoWheelers,fallenRiders,pedestrianPose,pedestrianVisualPose,gaitFoot,gaitJoint,pedestrianAvoidance,pedestrianTrafficTick,pedestrianClearance,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4,roadTerrain,roadHeight,roadSlope,impactRecord,needsWorkshop,workshopExit,cleanDamage,impactPose,impactEffects,visualMaterials,lampShadow,chassisMotion};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

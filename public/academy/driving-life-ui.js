@@ -15,7 +15,7 @@
     if(now<b.seen||now-b.seen>6){byPath.delete(id);taken.delete(b.r.id);}
    }
    // A person stays the same while in sight, even across a shift change.
-   const nearby=people.filter(p=>p.id!=null&&!p.falling&&!p.riding&&Math.hypot(p.x-pos.x,p.y-pos.y)<=155);
+   const nearby=people.filter(p=>p.id!=null&&!p.falling&&!p.riding&&!p.unsteady&&Math.hypot(p.x-pos.x,p.y-pos.y)<=155);
    nearby.sort((a,b)=>Math.hypot(a.x-pos.x,a.y-pos.y)-Math.hypot(b.x-pos.x,b.y-pos.y));
    const hour=date.getHours(),size=roster.cellSize;
    for(const p of nearby.slice(0,40)){
@@ -317,7 +317,7 @@
   const wardrobe=el('button','Zmień ubranie');wardrobe.id='drive-life-wardrobe';box.append(wardrobe);
   wardrobe.onclick=()=>{if(open&&foot()&&o.wardrobe){closePanel();o.wardrobe();}};
   const brake=el('button','Zaciągnij hamulec postojowy');brake.id='drive-life-brake';box.append(brake);brake.onclick=()=>{const g=getGame();if(Math.abs(g.v)>.05){tell('Najpierw zatrzymaj pojazd.');return;}g.handbrake=true;tell('Hamulec postojowy włączony.');save();};
-  const hint=el('p','Wysiądź lub wsiądź klawiszem E. Pieszo użyj W i S do chodzenia, A i D do obrotu. Przytrzymaj „Biegnij” lub Shift, aby biec. „Do auta” lub spacja obraca postać w stronę pojazdu. Zielone punkty na minimapie oznaczają zaparkowane pojazdy. Podejdź do drzwi dowolnego auta. WSIĄDŹ pozwala odjechać z parkingu. UKRADNIJ przejmuje auto z kierowcą i uruchamia pościg policji. Zatrzymaj się do kontroli lub zgub radiowóz.');box.append(hint);
+  const hint=el('p','Wysiądź lub wsiądź klawiszem E. Drążkiem wybierasz kierunek i tempo. Przesuń go do krawędzi, żeby biec, lub przytrzymaj „Biegnij”. Na komputerze chodź klawiszami WASD albo strzałkami, a z Shiftem biegnij. Przeciągnij palcem lub myszą po widoku ulicy, aby obrócić kamerę. „Do auta” lub spacja obraca postać w stronę pojazdu. Zielone punkty na minimapie oznaczają zaparkowane pojazdy. Podejdź do drzwi dowolnego auta. WSIĄDŹ pozwala odjechać z parkingu. UKRADNIJ przejmuje auto z kierowcą i uruchamia pościg policji. Zatrzymaj się do kontroli lub zgub radiowóz.');box.append(hint);
   const balance=el('p');balance.id='drive-life-balance';box.append(balance);
   const licence=el('p');licence.id='drive-life-licence';box.append(licence);
   box.append(el('h3','Zlecenia kierowcy'));const jobs=el('div');jobs.id='drive-life-jobs';box.append(jobs);
@@ -427,7 +427,7 @@
     seenCall=null;assistance.scan(getGame(),0,true);
     o.transferred?.(r.code,r.speed);
    }
-   const message=foot()?'Idziesz pieszo. Pojazd pozostaje zaparkowany.':r.reason;
+   const message=foot()?(root.matchMedia?.('(pointer:fine) and (hover:hover)').matches?'WASD · Shift do biegu · przeciągnij myszą, aby się rozejrzeć':'Drążek do krawędzi, aby biec. Przeciągnij po ulicy, aby się rozejrzeć.'):r.reason;
    status(message);o.notice?.(message);
    return r;
   }
