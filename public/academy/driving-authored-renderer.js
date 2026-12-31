@@ -373,25 +373,53 @@ function get(id,lod){
    for(let j=0;j<detailK;j++)for(let i=0;i<detailN;i++){const a=pt(i,j),b=pt(i+1,j),c=pt(i+1,j+1),d=pt(i,j+1);smooth(a,b,c);smooth(a,c,d);}}
   function tube(a,b,r1,r2,m,flat=1){const d=norm(sub(b,a)),u=norm(cross(d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0])),v=cross(d,u),n=high?12:7,pt=(p,r,i)=>add(p,add(mul(u,r*Math.cos(i*Math.PI*2/n)*flat),mul(v,r*Math.sin(i*Math.PI*2/n))));for(let i=0;i<n;i++)quad(pt(a,r1,i),pt(a,r1,i+1),pt(b,r2,i+1),pt(b,r2,i),m);}
   function contour(rows,mat){const rings=rows.map(([x,y,z,rx,ry])=>Array.from({length:N},(_,i)=>{const t=i*Math.PI*2/N;return [x+rx*Math.cos(t),y+ry*Math.sin(t),z];}));for(let j=0;j<rings.length-1;j++)for(let i=0;i<N;i++){const k=(i+1)%N;quad(rings[j][i],rings[j][k],rings[j+1][k],rings[j+1][i],typeof mat==="function"?mat(j,Math.cos((i+.5)*Math.PI*2/N)):mat);}for(let i=1;i<N-1;i++){tri(rings[0][0],rings[0][i+1],rings[0][i],typeof mat==="function"?14:mat);tri(rings.at(-1)[0],rings.at(-1)[i],rings.at(-1)[i+1],typeof mat==="function"?15:mat);}}
-  const small=S.id==="126p",van=S.id==="zuk"||S.shape==="van",seat=S.seat,x=seat?seat[0]:van?.94:small?-.09:-.05,y=seat?seat[1]:van?.38:small?.30:.37,headZ=seat?seat[3]:van?1.91:S.height-.164,shoulderZ=headZ-.20,hipZ=seat?seat[2]:van?1.15:small?.57:.61;
+  // The vehicle mesh records the hip and wheel hub in body coordinates.
+  // Clear the headliner before posing the spine, rather than flattening hair
+  // or hands against the roof after the pose has been assembled.
+  const small=S.id==="126p",zuk=S.id==="zuk",bus=S.shape==="bus",van=zuk||S.shape==="van";
+  const seat=S.seat,training=S.id==="training-car",retro=!!seat&&!training;
+  const x=seat?seat[0]:zuk?.94:small?-.105:-.094,y=seat?seat[1]:zuk?.38:small?.289:.363;
+  const ceiling=S.height-(van?.23:small?.203:.207);
+  const hipZ=seat?seat[2]+.027:zuk?1.173:small?.59:.626;
+  const headZ=Math.min(ceiling,seat?seat[3]:zuk?1.91:S.height-.19),shoulderZ=headZ-.191;
+  const floor=retro?(bus?.915:van?.545:.345):zuk?.46:small?.32:.34;
+  const hub=retro?[x+.32,-y,seat[3]-.39]:zuk?[1.28,-.38,1.49]:small?[.30,-.31,.96]:[.38,-S.width*.24,S.height-.47];
+  const radius=bus?.23:zuk?.18:retro?.17:small?.145:.155;
   function person(side,drive){
-   const form=(variant+(drive?0:2))%4,c=side*y,hip=[x,c,hipZ],shoulder=[x+.018,c,shoulderZ],head=[x+.027,c,headZ-(form%2)*.012],hx=head[0],hz=head[2],size=[1,.96,1.035,.99][form],wide=[1,.90,1.06,.97][form];
+   const form=(variant+(drive?0:2))%4,c=side*y,hip=[x,c,hipZ],shoulder=[x-.012,c,shoulderZ],head=[x+.008,c,headZ-(form%2)*.012],hx=head[0],hz=head[2],size=[1,.96,1.035,.99][form],wide=[1,.90,1.06,.97][form];
    oval(hip,[.105,.151,.095],13,high?14:8,6);
    contour([[x,c,hipZ,.095,.13],[x+.008,c,hipZ+.07,.115,.145],[x+.012,c,shoulderZ-.05,.121,.174*wide],[x+.012,c,shoulderZ,.102,.168*wide],[x+.022,c,shoulderZ+.039,.063,.096]],16);
    tube([x+.025,c,shoulderZ+.015],[hx,c,hz-.065],.047,.037,14);
    const rows=[[-.002,-.092,.045,.038],[.013,-.072,.068,.051],[.009,-.036,.083,.071],[.001,.005,.090,.078],[-.006,.046,.088,.075],[-.013,.081,.065,.059],[-.015,.104,.024,.028],[-.015,.109,.004,.005]].map(([dx,dz,rx,ry])=>[hx+dx*size,c,hz+dz*size,rx*size,ry*size*wide]);
-   contour(rows,(j,front)=>j>=5||j>=2&&front<-.35||j>=4&&front<.48?15:13);
+   contour(rows,(j,front)=>j>=5||j>=2&&front<-.35||j>=4&&front<.48?15:14);
    // Anonymous occupants behind tinted glass, including in close mirrors.
    if(form===1||form===3){oval([hx-.052,c,hz+.043],[.041,.078,.062],15,high?14:8,6);if(form===3)oval([hx-.066,c,hz-.058],[.034,.061,.077],15,high?12:8,6);}
    // Open collar, seat belt and bent arms; hands lie on the steering wheel.
    if(high){quad([x+.10,c-.065,shoulderZ+.018],[x+.116,c-.022,shoulderZ-.063],[x+.116,c+.022,shoulderZ-.063],[x+.10,c+.065,shoulderZ+.018],20);
-    quad([x+.104,c-.113,shoulderZ+.014],[x+.118,c-.082,shoulderZ+.014],[x+.13,c+.123,hipZ+.055],[x+.13,c+.091,hipZ+.055],5);}
+    // Mirror the passenger belt at the outboard shoulder. Follow the
+    // chest and lap so neither end floats in the window opening.
+    const belt=[[.098,.112,shoulderZ+.013],[.129,.043,shoulderZ-.063],[.128,-.038,hipZ+.17],[.115,-.108,hipZ+.042]];
+    const anchor=([f,b,h],offset)=>[x+f,c+side*(b+offset),h];
+    for(let i=1;i<belt.length;i++)quad(anchor(belt[i-1],-.019),anchor(belt[i-1],.019),anchor(belt[i],.019),anchor(belt[i],-.019),5);
+    for(const ear of [-1,1])oval([hx-.008,c+ear*.075*wide,hz-.012],[.014,.009,.022],14,8,4);
+   }
    for(const sign of [-1,1]){
-    const sh=[shoulder[0],c+sign*.143*wide,shoulderZ-.012],el=[x+.18,c+sign*.15,shoulderZ-.14],hand=drive?[seat?x+.32:van?1.28:small?.30:.38,c+sign*.12,seat?headZ-.39:van?1.49:small?.96:shoulderZ-.05]:[x+.20,c+sign*.10,hipZ+.08];
+    // Hands sit at ten and two on the inclined wheel rim. The front
+    // passenger rests both forearms on the thighs instead.
+    const upper=radius*.51;
+    const sh=[shoulder[0],c+sign*.143*wide,shoulderZ-.012];
+    const hand=drive?[hub[0]-.31*upper,hub[1]+sign*.86*radius,hub[2]+.95*upper]:[x+.227,c+sign*.078,hipZ+.084];
+    const el=[x+(drive?.132:.044),c+sign*(drive?.171:.181),Math.max(hipZ+.093,shoulderZ-(drive?.196:.247))];
     oval(sh,[.060,.057,.072],16,high?12:8,6);tube(sh,el,.051,.041,16);tube(el,hand,.039,.027,16);
     oval(hand,[.039,.027,.021],14,high?12:8,5);
+    if(high){
+     tube(add(el,mul(sub(hand,el),.78)),add(el,mul(sub(hand,el),.88)),.035,.032,17);
+     oval([hand[0]+.011,hand[1]-.022*sign,hand[2]+.013],[.019,.012,.013],14,8,4);
+    }
     if(high)for(let k=0;k<4;k++){const dy=(k-1.5)*.010;tube([hand[0]+.018,hand[1]+dy,hand[2]],[hand[0]+.033,hand[1]+dy,hand[2]-.012],.0054,.0045,14);}
-    const knee=[x+.28,c+sign*.095,hipZ-.02],foot=[x+.35,c+sign*.095,seat?(S.shape==="bus"?.86:van?.49:.29):van?.53:.28];tube([x,c+sign*.08,hipZ],knee,.073,.053,13);tube(knee,foot,.053,.037,13);
+    const knee=[x+(small?.263:.292),c+sign*.089,hipZ+(drive?.03:.007)];
+    const foot=[x+(small?.324:retro?.358:.395)+(drive?.013*sign:0),c+sign*.085,floor+.038];
+    tube([x,c+sign*.08,hipZ],knee,.073,.053,13);tube(knee,foot,.053,.037,13);
     if(high)oval([foot[0]+.044,foot[1],foot[2]-.006],[.081,.044,.028],5,10,5);
    }
   }

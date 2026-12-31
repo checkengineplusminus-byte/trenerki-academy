@@ -673,6 +673,24 @@ function polandSchedule(p,now,weather={}){
  const active=seconds<duration&&(!storm||weather.rain>.04||weather.wet>.38||weather.wind>.48);
  return {id:100+n,index,duration,u:Math.min(1,seconds/duration),active,variation,storm};
 }
+// Rounded warning domes. Sector brightness follows the reflector angle,
+// so a beacon on the far side turns away before the near one lights up.
+function polandBeacon(s,x,y,z,amber,phase,enabled=true){
+ if(!s.draw)return;
+ const count=s.detail?20:10;
+ const profile=s.detail?[[.002,.151],[.047,.15],[.061,.133],[.132,.124],[.164,.112],[.185,.079],[.191,.003]]:[[0,.15],[.05,.15],[.145,.117],[.19,.01]];
+ const lens=amber?['#ac550c','#f5971b','#ffd069','#fff3ba']:['#164e9b','#197cdf','#67d2ff','#e1fcff'];
+ const ring=([h,r],a)=>[x+r*Math.cos(a),y+r*Math.sin(a),z+h];
+ for(let i=0;i<count;i++){
+  const a=i*TAU/count,b=(i+1)*TAU/count;
+  const facing=Math.cos((a+b)*.5-phase);
+  for(let j=1;j<profile.length;j++){
+   const bottom=profile[j-1],top=profile[j];
+   const level=!enabled?0:facing>.86?3:facing>.59?2:facing>0||j===profile.length-1?1:0;
+   s.quad(ring(bottom,a),ring(bottom,b),ring(top,b),ring(top,a),j===1?'#263543':lens[level]);
+  }
+ }
+}
 function polandEvent(s){
  const {place:p,job,t,person,box,rod,ball,quad,solid,detail,draw}=s;
  const {n,motion:m,prop:k}=p;
@@ -726,7 +744,10 @@ function polandEvent(s){
    }
   }
   if(plow){box(x+2.7,y,.34,.25,2.8,.62,orange,.28);box(x+2.69,y,.08,.3,2.83,.1,dark,.28);mist(x+2.5,y+.93,.09);}
-  if(type==='fire'||type==='police'||plow)part(cab,0,H+.15,.4,1.05,.19,sin(clock*12)>0?plow?yellow:'#329dff':dark);
+  if(type==='fire'||type==='police'||plow){
+   part(cab,0,H+.062,.25,1.31,.045,dark);
+   for(const j of [-1,1])polandBeacon(s,x+c*cab-d*j*.55,y+d*cab+c*j*.55,H+.078,plow,clock*10+j*1.54);
+  }
   if(type==='taxi')part(0,0,H+.15,.32,.62,.16,yellow);
   if(type==='loader'){
    const h=.6+1.64*w;
@@ -1094,7 +1115,6 @@ function polandEvent(s){
   const patrol=(x,y)=>{
    vehicle('police',x,y,0,'patrol');
    box(x,y-.895,.72,3.75,.04,.23,blue);box(x,y-.916,.86,3.75,.02,.047,hiVis);
-   for(const j of [-1,1])box(x-.03,y+j*.45,1.65,.27,.29,.16,flash===(j>0)?'#43ceff':blue);
   };
   const cable=(a,b,h,r,c)=>{
    const middle=[(a[0]+b[0])*.5,(a[1]+b[1])*.5,h];
@@ -2275,7 +2295,8 @@ function polandVenue(s,n,active){
   solid('venue'+count++,0,3.76,2.24,2.98,2.91);
   box(0,3.76,1.65,2.24,2.98,2.51,'#efc648');
   box(0,3.76,1.17,2.27,2.99,.24,red);
-  box(0,3.76,2.93,1.62,.38,.17,blue);
+  box(0,3.76,2.925,1.62,.23,.053,dark);
+  for(const j of [-1,1])polandBeacon(s,j*.69,3.76,2.951,false,t*10+j*1.57,active);
   face(0,2.23,1.68,1.98,2.17,dark);
   face(0,2.214,1.77,1.78,1.75,'#6f8a8e');
   box(0,2.19,.61,1.96,.40,.08,metal);
