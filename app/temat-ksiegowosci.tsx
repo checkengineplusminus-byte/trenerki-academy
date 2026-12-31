@@ -82,7 +82,7 @@ function Fold({title,children}:{title:string;children:React.ReactNode}){
  const [open,setOpen]=useState(false);
  return <View style={s.fold}>
   <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} aria-expanded={open} style={s.accordionButton} onPress={()=>setOpen(v=>!v)}>
-   <Text style={[s.label,{flex:1}]}>{title}</Text><Text style={s.label}>{open?'−':'+'}</Text>
+   <Text style={[s.label,{flex:1,minWidth:0}]}>{title}</Text><Text style={s.label}>{open?'−':'+'}</Text>
   </Pressable>
   {open&&<View style={{gap:9,paddingBottom:10}}>{children}</View>}
  </View>;
@@ -108,7 +108,7 @@ function WorkedExample({example,index,total}:{example:{title:string;steps?:strin
   <Text style={s.eyebrowDark}>PRZYKŁAD {index+1} / {total}</Text>
   <Text accessibilityRole="header" style={s.h2}>{example.title}</Text>
   {!!example.prediction&&<Text selectable style={s.body}>{example.prediction}</Text>}
-  {steps.map((part,i)=><View key={i} style={s.guidedStep}><Text style={s.guidedNumber}>{i+1}</Text><Text selectable style={[s.body,{flex:1}]}>{part}</Text></View>)}
+  {steps.map((part,i)=><View key={i} style={s.guidedStep}><Text style={s.guidedNumber}>{i+1}</Text><Text selectable style={[s.body,{flex:1,minWidth:0}]}>{part}</Text></View>)}
   {!!example.result&&<View style={s.resultBox}><Text style={s.label}>Wynik przykładu</Text><Text selectable style={s.body}>{example.result}</Text></View>}
  </View>;
 }
@@ -121,8 +121,8 @@ function ExampleTable({table}:{table:any}){
   {!!table.title&&<Text style={s.label}>{table.title}</Text>}
   {narrow?rows.map((row:any[],i:number)=><View key={i} style={s.tableRecord}>
     {row.map((v:any,j:number)=><View key={j} style={{flexDirection:'row',gap:8}}>
-     <Text style={[s.small,{flex:1}]}>{columns[j]}</Text>
-     <Text selectable style={[s.bodySmall,{flex:1.5,fontWeight:'600'}]}>{String(v)}</Text>
+     <Text style={[s.small,{flex:1,minWidth:0}]}>{columns[j]}</Text>
+     <Text selectable style={[s.bodySmall,{flex:1.5,minWidth:0,fontWeight:'600'}]}>{String(v)}</Text>
     </View>)}
    </View>):<ScrollView horizontal><View>
     <View style={s.tableRow}>{columns.map((v:string,i:number)=><Text key={i} style={[s.cell,s.headCell]}>{v}</Text>)}</View>
@@ -504,10 +504,10 @@ export default function TematKsiegowosci(){
      {extras.workshops.map((w,i)=><View key={i} style={s.gloss}>
        <Pressable accessibilityRole="button" accessibilityState={{expanded:workshopIndex===i}} aria-expanded={workshopIndex===i}
          onPress={()=>setWorkshopIndex(workshopIndex===i?null:i)} style={s.accordionButton}>
-         <Text style={[s.label,{flex:1}]}>{w.title}</Text><Text style={s.label}>{workshopIndex===i?'−':'+'}</Text>
+         <Text style={[s.label,{flex:1,minWidth:0}]}>{w.title}</Text><Text style={s.label}>{workshopIndex===i?'−':'+'}</Text>
        </Pressable>
        {workshopIndex===i&&<View style={{gap:10}}>
-         {w.steps.map((line,j)=><View key={j} style={s.guidedStep}><Text style={s.guidedNumber}>{j+1}</Text><Text selectable style={[s.body,{flex:1}]}>{line.replace(/^\d+[.)]\s+/,'')}</Text></View>)}
+         {w.steps.map((line,j)=><View key={j} style={s.guidedStep}><Text style={s.guidedNumber}>{j+1}</Text><Text selectable style={[s.body,{flex:1,minWidth:0}]}>{line.replace(/^\d+[.)]\s+/,'')}</Text></View>)}
          {!!w.result&&<View style={s.resultBox}><Text style={s.label}>Wynik warsztatu</Text><Text selectable style={s.body}>{w.result}</Text></View>}
        </View>}
      </View>)}
@@ -635,7 +635,7 @@ export default function TematKsiegowosci(){
      </View>;})}
     </View>}
     <View style={s.card}><Text style={s.h2}>Co zapamiętać?</Text>
-     {(m.takeaways||[]).map((v:string,i:number)=><View key={i} style={s.takeawayRow}><Text style={s.checkIcon}>✓</Text><Text style={[s.body,{flex:1}]}>{v}</Text></View>)}
+     {(m.takeaways||[]).map((v:string,i:number)=><View key={i} style={s.takeawayRow}><Text style={s.checkIcon}>✓</Text><Text style={[s.body,{flex:1,minWidth:0}]}>{v}</Text></View>)}
      {!(m.takeaways||[]).length&&<Text style={s.body}>{lesson.learning_goal}</Text>}
     </View>
     {(m.glossary||[]).length>0&&<View style={s.card}>
