@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import worldEngine from '../public/academy/driving-world-engine.js';
-const E=worldEngine({population:false});
+const E=worldEngine({population:false,panelEstates:false});
 const html=readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8');
 const code=html.slice(html.indexOf('  function vehicleIndicatorState('),html.indexOf('  function trailerLampActor('));
 const field=new Function('E',code+';return carLightField;')(E);
@@ -37,6 +37,24 @@ const tail=sample(-5.8,0);g.braking=true;
 const brake=sample(-5.8,0);
 assert.ok(brake?.length&&brake[0].power>tail[0].power&&brake.stamp!==tail.stamp);
 g.braking=false;
+// The brake must stay on at zero velocity without honking or an accident.
+{
+ const road=E.roads.find(r=>!r.oneway&&r.urban&&r.len>60&&r.width>=8&&r.B.edges.length>=4&&E.rule(r,1)==='light');
+ const clock=Array.from({length:44},(_,i)=>50+i).find(t=>E.light(road.B,t,road)==='red'&&E.light(road.B,t+6,road)==='red');
+ const d=road.len-E.approachStopDistance(road,1),state=E.fresh(E.defaultVehicle);
+ const car={id:'waiting',kind:'car',road:road.id,dir:1,d,v:0,wait:0,nextRoad:E.straightExit(road,1).r.id};
+ Object.assign(state,E.lane(road,1,d-6.4),{a:road.a,v:0,t:clock,worldT:clock,traffic:[car],roadQuiz:null});
+ for(let i=0;i<25;i++){
+  E.advanceWorld(state,.1);
+  assert.ok(car.braking&&car.v===0&&!state.accident,'pedal must remain held at red');
+ }
+ const p={...E.npcPoint(car),a:E.npcHeading(car)};
+ const reflected=field(state,state,[{p,n:car}],[],true,0,{},state.worldT)(state.x,state.y,state.a,v.length,v.width,true,null);
+ assert.ok(reflected?.length===2&&reflected.every(l=>l.tint[1]<.1&&l.power>1),'two stop lamps on following vehicle');
+ state.worldT=Array.from({length:44},(_,i)=>clock+i).find(t=>E.light(road.B,t,road)==='green');
+ E.advanceWorld(state,.1);
+ assert.ok(car.v>0&&!car.braking,'release on pulling away');
+}
 const incoming={n:{id:'traffic',kind:'car',model:'125p',signal:1},p:{x:g.x,y:g.y-2.85,a:0}};
 const traffic=t=>field({...g,worldT:t},g,[incoming],[],true,0,{},t)(g.x,g.y,0,v.length,v.width,true,null);
 assert.ok(traffic(12.12)?.length);assert.equal(traffic(12.62),null);
@@ -66,14 +84,25 @@ try{
    const ctx=document.querySelector('canvas').getContext('2d',{willReadFrequently:true}),M=DrivingAuthoredMesh,R=DrivingAuthoredRenderer;
    function draw(id,yaw,name,scale){
     const S=id==='training-car'?M.trainingSpec:M.models[id].spec,c=Math.cos(yaw),s=Math.sin(yaw);
-    const P=(x,y,z=0)=>[200+(-x*s+y*c)*scale,160-((x*c+y*s)*.35+z)*scale];
-    const camera={width:400,height:240,eye:{x:-c*10,y:-s*10,z:4},project:P,scaleAt:()=>scale,tilt:.35};
+    const viewDepth=(x,y,z=0)=>12+x*c+y*s-.14*z;
+    const P=(x,y,z=0)=>[200+(-x*s+y*c)*scale*12/viewDepth(x,y,z),120-((x*c+y*s)*.14+z-.7)*scale*12/viewDepth(x,y,z)];
+    const camera={width:400,height:240,viewDepth,near:.35,eye:{x:-c*12,y:-s*12,z:2.38},project:P,scaleAt:()=>scale,tilt:.14};
     ctx.clearRect(0,0,400,240);
     const incident=name?Object.assign(data[name].items,{stamp:data[name].stamp}):null;
     const ok=R.draw({ctx,camera,P,oblique:true,incident,pressure:2,ambient:.44,yaw,quality:0,dpr:1,sunlight:{level:0},weather:{},indicators:[0,0]},0,0,0,{id},S.length,S.width,S.height,'#6a727a',false,{id:'static',site:1});
     if(!ok)throw Error('No car '+R.status.error);
     return ctx.getImageData(0,0,400,240).data;
    }
+   // Test a flat clear-coated panel without any geometry or albedo changes.
+   // An overexposed solid patch would fail the two-peak test.
+   const response=(key,y,angle=0)=>{
+    const lights=data[key].items,lamp=lights[0],sign=Math.sign(lamp.x);
+    return R.spillAt([0,0,0],lights,[sign*2.3,y,lamp.z],sign,0,0,sign*Math.cos(angle),Math.sin(angle),0,Math.cos(angle),false,.28,.33,.37);
+   };
+   const peaks=['white','brake'].map(key=>{
+    const y=Math.abs(data[key].items[0].y);
+    return {key,left:response(key,-y)[0],right:response(key,y)[0],middle:response(key,0)[0],side:response(key,y,.5)[0]};
+   });
    const rows=[];
    for(const id of ['training-car','125p','126p'])for(const [name,yaw] of [['amber',1.1],['white',.11],['brake',3.1]])for(const scale of [22,58]){
     const plain=draw(id,yaw,null,scale),lit=draw(id,yaw,name,scale),again=draw(id,yaw,null,scale);
@@ -86,11 +115,14 @@ try{
     }
     rows.push({id,name,scale,changed,outside,restored,red,green,blue});
    }
-   return {rows,status:R.status};
+   return {rows,peaks,status:R.status};
   },{amber:pack(amber),white:pack(white),brake:pack(brake)});
   assert.deepEqual(errors,[]);assert.equal(result.status.fallbacks,0,JSON.stringify(result.status));
   if(cpu)assert.ok(result.status.softwareDraws.main>0);
   else assert.equal(result.status.state,'ready',JSON.stringify(result.status));
+  for(const p of result.peaks){
+   assert.ok(Math.min(p.left,p.right)>p.middle*1.35&&p.side<p.right*.80,JSON.stringify(p));
+  }
   for(const r of result.rows){
    assert.ok(r.changed>12&&!r.outside&&!r.restored,JSON.stringify(r));
    if(r.name==='amber')assert.ok(r.red>r.green&&r.green>r.blue,JSON.stringify(r));

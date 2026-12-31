@@ -205,7 +205,7 @@ void main(){
    // A bus or panel van has a more diffuse finish. Keep its livery under
    // grazing sky reflections, but retain the surface film when it rains.
    float enamel=1.-.46*smoothstep(2.,2.7,uDimensions.z);
-   float coat=((.19+.32*fresnel+.14*fresnel*fresnel+.07*max(n.z,0.))*enamel+.085*film)*(.65+.68*gloss);
+   float coat=((.235+.34*fresnel+.14*fresnel*fresnel+.085*max(n.z,0.))*enamel+.085*film)*(.65+.68*gloss);
    // Paint remains visible under the varnish, with a darker lower sill.
    color*=.75+.25*smoothstep(.24,.66,vPosition.z);
    color=color*(1.-.76*coat)+environment*coat+vec3(1.,.965,.88)*sun;
@@ -234,7 +234,7 @@ void main(){
    color+=warm*lobe*(.53+2.42*lobe*lobe*lobe)*fall;
   }
  }
- if(polished||vMaterial==9||vMaterial==10||(vMaterial==6&&uLights<.5)){
+ if(polished||vMaterial==9||vMaterial==10||vMaterial==7||(vMaterial==6&&uLights<.5)){
   for(int i=0;i<4;i++){
    vec4 lamp=uEmit[3*i];if(lamp.w<=0.)break;
    vec4 axis=uEmit[3*i+1],tint=uEmit[3*i+2];
@@ -244,12 +244,30 @@ void main(){
    float incidence=dot(n,L),cone=clamp((-dot(axis.xy,L.xy)-axis.z)*axis.w,0.,1.);
    float reach=1.-d*tint.w;
    if(incidence<=0.||cone<=0.||reach<=0.)continue;
-   float fall=cone*cone*(3.-2.*cone)*reach*reach*lamp.w/(1.+.16*d2);
+   // Project the mirror ray onto a finite lamp, in the emitter's own
+   // transverse / vertical axes. A pair of lights moves across the finish
+   // independently, even on a flat panel whose normal is constant.
+   float fall=cone*cone*(3.-2.*cone)*reach*reach*lamp.w/(1.+.078*d2);
    float h=clamp((incidence+dot(n,v))*inversesqrt(max(.0001,2.+2.*dot(L,v))),0.,1.);
    float h2=h*h,h4=h2*h2,h8=h4*h4,h16=h8*h8;
-   float coat=h16*(.38+1.34*h16*h16);
-   vec3 spill=vMaterial==4?vec3(.15):vec3(.28)+base*.58;
-   color+=tint.rgb*fall*(incidence*spill+coat)*(vMaterial==10?.21:1.);
+   vec2 side=vec2(-axis.y,axis.x);
+   vec2 offset=vec2(dot(delta.xy,side),delta.z);
+   vec3 ray=reflect(-v,n);
+   vec2 miss=(offset-d*vec2(dot(ray.xy,side),ray.z))/(vec2(.132,.049)+vec2(.036,.024)*d);
+   float lensImage=1./(1.+dot(miss,miss));
+   vec2 spread=offset/(vec2(.255,.126)+vec2(.082,.055)*d);
+   float pool=1./(1.+dot(spread,spread));
+   if(vMaterial==7){
+    // A red reflex reflector returns incident white light predominantly
+    // towards its source. It must also work when the car is parked.
+    float alignment=max(0.,dot(v,L));
+    color+=vec3(.32,.047,.013)*tint.b*fall*pool*incidence*alignment*alignment;
+    continue;
+   }
+   float coat=h16*(.018+.083*pool+(.21+.42*lensImage)*lensImage);
+   float spec=vMaterial==10?.09:vMaterial==9?.26:vMaterial==4?1.32:1.;
+   vec3 spill=vMaterial==4?vec3(.022):vec3(.116)+base*.18;
+   color+=tint.rgb*fall*(incidence*spill*(.12+1.09*pool)+coat*spec)*(vMaterial==10?.35:1.);
   }
  }
  // Compress only bright peaks and preserve hue in sunlight and under lamps.
@@ -261,6 +279,13 @@ void main(){
  if(vMaterial==7&&uLights>.5)color=max(color,vec3(.53,.055,.035));
  if(vMaterial==7&&uBrake>.5)color=max(color,vec3(.98,.10,.055));
  if(vMaterial==6&&uLights>.5&&vPosition.x>0.)color=max(color,vec3(.95,.91,.77));
+ if(lens){
+  // Moulded optics. Fade out the ribs below pixel scale to avoid shimmer.
+  float phase=(vPosition.y*.41+vPosition.z)*218.;
+  float rib=(.5+.5*cos(phase))*(1.-smoothstep(.65,2.8,fwidth(phase)));
+  color+=vec3(.102,.069,.041)*rib;
+  if(vMaterial==7&&uBrake>.5)color.gb+=vec2(.055,.012)*rib;
+ }
  if(vMaterial==8&&(vPosition.y<0.?uIndicators.x:uIndicators.y)>.5)color=vec3(1.,.675,.137);
  if(vMaterial==14||vMaterial>=17)color=max(color,base*(.61+.15*ambient));
  // The relatively soft primer halo and the thin bright exposed metal
@@ -349,19 +374,8 @@ function get(id,lod){
    contour([[x,c,hipZ,.095,.13],[x+.008,c,hipZ+.07,.115,.145],[x+.012,c,shoulderZ-.05,.121,.174*wide],[x+.012,c,shoulderZ,.102,.168*wide],[x+.022,c,shoulderZ+.039,.063,.096]],16);
    tube([x+.025,c,shoulderZ+.015],[hx,c,hz-.065],.047,.037,14);
    const rows=[[-.002,-.092,.045,.038],[.013,-.072,.068,.051],[.009,-.036,.083,.071],[.001,.005,.090,.078],[-.006,.046,.088,.075],[-.013,.081,.065,.059],[-.015,.104,.024,.028],[-.015,.109,.004,.005]].map(([dx,dz,rx,ry])=>[hx+dx*size,c,hz+dz*size,rx*size,ry*size*wide]);
-   contour(rows,(j,front)=>j>=5||j>=2&&front<-.35||j>=4&&front<.48?15:14);
-   for(const sign of [-1,1]){
-    oval([hx-.008,c+sign*.077*wide,hz-.018],[.019,.013,.030],14,high?12:8,6);
-    if(high)oval([hx-.003,c+sign*.083*wide,hz-.018],[.009,.004,.016],20,8,4);
-    const ey=c+sign*.031*wide,ex=hx+.077*size,ez=hz+.021*size;
-    oval([ex,ey,ez],[.009,.016,.006],17,high?12:8,4);
-    oval([ex+.007,ey,ez],[.004,.006,.005],18,8,4);
-    if(high){tube([ex-.002,ey-.017,ez+.012],[ex+.001,ey+.014,ez+.014],.0027,.0024,15);oval([hx+.064*size,c+sign*.043,hz-.012],[.016,.018,.020],14,10,5);}
-   }
-   oval([hx+.091*size,c,hz-.009],[.019,.015,.022],14,high?12:8,6);
-   oval([hx+.096*size,c,hz-.023],[.012,.017,.009],14,8,4);
-   if(high){oval([hx+.101*size,c-.008,hz-.025],[.003,.004,.003],20,6,4);oval([hx+.101*size,c+.008,hz-.025],[.003,.004,.003],20,6,4);}
-   oval([hx+.071*size,c,hz-.049],[.007,.024,.004],19,high?12:8,4);
+   contour(rows,(j,front)=>j>=5||j>=2&&front<-.35||j>=4&&front<.48?15:13);
+   // Anonymous occupants behind tinted glass, including in close mirrors.
    if(form===1||form===3){oval([hx-.052,c,hz+.043],[.041,.078,.062],15,high?14:8,6);if(form===3)oval([hx-.066,c,hz-.058],[.034,.061,.077],15,high?12:8,6);}
    // Open collar, seat belt and bent arms; hands lie on the steering wheel.
    if(high){quad([x+.10,c-.065,shoulderZ+.018],[x+.116,c-.022,shoulderZ-.063],[x+.116,c+.022,shoulderZ-.063],[x+.10,c+.065,shoulderZ+.018],20);
@@ -515,8 +529,10 @@ function localSun(light,a){
 }
 // Keep the software renderer and polygonal service vehicles on the same
 // angular distribution as the fragment shader. No per-vertex allocations.
-function spillAt(out,lamps,p,nx,ny,nz,vx,vy,vz,dot,glass,r,g,b){
+function spillAt(out,lamps,p,nx,ny,nz,vx,vy,vz,dot,glass,r,g,b,material=0){
  out[0]=out[1]=out[2]=0;
+ const rx=2*dot*nx-vx,ry=2*dot*ny-vy,rz=2*dot*nz-vz;
+ const spec=glass?1.32:material===10?.09:material===9?.26:1;
  for(let i=0;i<lamps.length;i++){
   const l=lamps[i],x=l.x-p[0],y=l.y-p[1],z=l.z-p[2],d2=x*x+y*y+z*z;
   const d=Math.sqrt(Math.max(.035,d2)),reach=1-d*l.inv;
@@ -525,10 +541,18 @@ function spillAt(out,lamps,p,nx,ny,nz,vx,vy,vz,dot,glass,r,g,b){
   if(facing<=0)continue;
   const cone=Math.min(1,(-(x*l.fx+y*l.fy)/d-l.cut)*l.focus);
   if(cone<=0)continue;
-  const fall=cone*cone*(3-2*cone)*reach*reach*l.power/(1+.16*d2);
+  const fall=cone*cone*(3-2*cone)*reach*reach*l.power/(1+.078*d2);
   const h=clamp((facing+dot)/Math.sqrt(Math.max(.0001,2+2*(x*vx+y*vy+z*vz)/d)),0,1);
-  const h2=h*h,h4=h2*h2,h8=h4*h4,h16=h8*h8,coat=h16*(.38+1.34*h16*h16);
-  const lit=fall*((glass?.15:.28)*facing+coat),bounce=glass?0:.58*fall*facing;
+  const h2=h*h,h4=h2*h2,h8=h4*h4,h16=h8*h8;
+  const across=y*l.fx-x*l.fy,mx=(across-d*(ry*l.fx-rx*l.fy))/(.132+.036*d),mz=(z-d*rz)/(.049+.024*d);
+  const lensImage=1/(1+mx*mx+mz*mz),sx=across/(.255+.082*d),sz=z/(.126+.055*d),pool=1/(1+sx*sx+sz*sz);
+  if(material===7){
+   const alignment=Math.max(0,(vx*x+vy*y+vz*z)/d),retro=l.tint[2]*fall*pool*facing*alignment*alignment;
+   out[0]+=.32*retro;out[1]+=.047*retro;out[2]+=.013*retro;continue;
+  }
+  const coat=h16*(.018+.083*pool+(.21+.42*lensImage)*lensImage);
+  const diffuse=facing*(.12+1.09*pool);
+  const lit=fall*((glass?.022:.116)*diffuse+coat*spec),bounce=glass?0:.18*fall*diffuse;
   out[0]+=l.tint[0]*(lit+r*bounce);
   out[1]+=l.tint[1]*(lit+g*bounce);
   out[2]+=l.tint[2]*(lit+b*bounce);
@@ -758,7 +782,21 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
      red=(wa*a[4]+wb*b[4]+wc*c[4])*k;
      green=(wa*a[5]+wb*b[5]+wc*c[5])*k;
      blue=(wa*a[6]+wb*b[6]+wc*c[6])*k;
-     if(scuffs&&a.length===10&&b.length===10&&c.length===10){
+     // Large flat bumpers may have only two triangles. Evaluate reflections
+     // after the depth test, in local space, so both lamps survive even
+     // when no vertex is near either specular peak.
+     if(a.length===13&&b.length===13&&c.length===13){
+      const inv=1/(wa+wb+wc);
+      for(let j=0;j<3;j++)point[j]=(wa*a[j+7]+wb*b[j+7]+wc*c[j+7])*inv;
+      const x=eyeLocal[0]-point[0],y=eyeLocal[1]-point[1],z=eyeLocal[2]-point[2],iv=1/(Math.sqrt(x*x+y*y+z*z)||1);
+      const nx=wa*a[10]+wb*b[10]+wc*c[10],ny=wa*a[11]+wb*b[11]+wc*c[11],nz=wa*a[12]+wb*b[12]+wc*c[12];
+      const nr=1/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1),paint=colors[0];
+      spillAt(spill,env.incident,point,nx*nr,ny*nr,nz*nr,x*iv,y*iv,z*iv,(x*nx+y*ny+z*nz)*iv*nr,false,paint[0],paint[1],paint[2]);
+      red+=255*spill[0];green+=255*spill[1];blue+=255*spill[2];
+      const peak=Math.max(red,green,blue);
+      if(peak>219.3){const gain=(219.3+35.7*(peak-219.3)/(peak-183.6))/peak;red*=gain;green*=gain;blue*=gain;}
+     }
+     if(scuffs&&a.length>=10&&b.length>=10&&c.length>=10){
       // Perspective-correct local coordinates on painted triangles only.
       const inv=1/(wa+wb+wc),height=(wa*a[9]+wb*b[9]+wc*c[9])*inv;
       if(height>.16&&height<.94){
@@ -801,6 +839,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   const lx=source[0]*sunScale,ly=source[1]*sunScale,lz=source[2]*sunScale;
   const detailedMetal=!env.mirror&&(env.preview||(!env.pressure&&backing>120));
   const spill=env.incident?[0,0,0]:null;
+  const pixelPaint=spill&&backing>=50,point=pixelPaint?[0,0,0]:null;
   function surfaceLighting(q,n,p,mat,c){
    const nl=1/(Math.sqrt(n[0]*n[0]+n[1]*n[1]+n[2]*n[2])||1),nx=n[0]*nl,ny=n[1]*nl,nz=n[2]*nl;
    const dx=eyeLocal[0]-p[0],dy=eyeLocal[1]-p[1],dz=eyeLocal[2]-p[2],iv=1/(Math.sqrt(dx*dx+dy*dy+dz*dz)||1);
@@ -831,7 +870,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
     green=.078*(1-weight)+eg*weight+.11*upper*day+.978*sun;
     blue=.11*(1-weight)+eb*weight+.155*upper*day+.932*sun;
    }else{
-    const coat=mat===3?.66:mat===2?.36:(.19+.32*fresnel+.14*fresnel*fresnel+.07*Math.max(nz,0))*enamel+.085*film;
+    const coat=mat===3?.66:mat===2?.36:(.235+.34*fresnel+.14*fresnel*fresnel+.085*Math.max(nz,0))*enamel+.085*film;
     const diffuse=mat===0?(.75+.25*smooth(.24,.66,p[2]))*(1-.76*coat):1-coat;
     const base=(.425+.22*Math.max(0,nz)+.345*diff+.19*soft)*(.55+.45*amb)*(.73+.27*smooth(.12,.62,p[2]))*diffuse+(mat===0?0:(.08+.08*day)*(1-sky));
     red=c[0]*base+er*coat+sun;green=c[1]*base+eg*coat+.965*sun;blue=c[2]*base+eb*coat+.88*sun;
@@ -845,7 +884,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
     const diffuse=.36*fall*Math.max(0,facing);
     red+=c[0]*diffuse+spot;green+=.835*(c[1]*diffuse+spot);blue+=.57*(c[2]*diffuse+spot);
    }
-   if(spill){
+   if(spill&&!(pixelPaint&&mat===0)){
     spillAt(spill,env.incident,p,nx,ny,nz,vx,vy,vz,dot,mat===4,c[0],c[1],c[2]);
     red+=spill[0];green+=spill[1];blue+=spill[2];
    }
@@ -892,13 +931,13 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
      // Under load, the bumper, unlit headlamp glass and grille still
      // receive the brake lights of the car ahead. Use one sample per
      // small rigid face instead of changing the metal LOD on every blink.
-     if(spill&&!part.wheel&&(mat===2||mat===3||mat===9||mat===10||mat===6&&!lightOn)){
+     if(spill&&!part.wheel&&(mat===2||mat===3||mat===7||mat===9||mat===10||mat===6&&!lightOn)){
       const p=[0,1,2].map(k=>((V[i+k]+V[i+k+7]+V[i+k+14])/3+part.center[k])*scale[k]);
       const dx=eyeLocal[0]-p[0],dy=eyeLocal[1]-p[1],dz=eyeLocal[2]-p[2],inv=1/(Math.sqrt(dx*dx+dy*dy+dz*dz)||1);
       const dot=(norm[0]*dx+norm[1]*dy+norm[2]*dz)*inv;
       if(dot>0){
-       spillAt(spill,env.incident,p,norm[0],norm[1],norm[2],dx*inv,dy*inv,dz*inv,dot,false,c[0],c[1],c[2]);
-       const strength=mat===10?54:255;
+       spillAt(spill,env.incident,p,norm[0],norm[1],norm[2],dx*inv,dy*inv,dz*inv,dot,false,c[0],c[1],c[2],mat);
+       const strength=mat===10?89:255;
        co[0]+=spill[0]*strength;co[1]+=spill[1]*strength;co[2]+=spill[2]*strength;
       }
      }
@@ -936,7 +975,10 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
       const dish=part.wheel&&part.center[2]>.1&&(mat===2||mat===3)&&Math.abs(V[k+4])>.8?.64/part.center[2]:0;
       const n=transform(V[k+3]+dish*V[k],V[k+4],V[k+5]+dish*V[k+2]);
       n[0]/=scale[0];n[1]/=scale[1];n[2]/=scale[2];surfaceLighting(q,n,p,mat,c);
-      if(scuffs&&mat===0&&!part.wheel&&!part.rigid)q.push(p[0],p[1],p[2]);
+      if(mat===0){
+       if(pixelPaint)q.push(p[0],p[1],p[2],n[0],n[1],n[2]);
+       else if(scuffs&&!part.wheel&&!part.rigid)q.push(p[0],p[1],p[2]);
+      }
      }
      projected[index]=q;pts.push(q);
     }
@@ -944,7 +986,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
     drawTriangle(pts,co,1,co?0:scraped?.60:1);
    }
   }
-  glass.sort((a,b)=>b.d-a.d);for(const f of glass)drawTriangle(f.pts,f.co,.43,f.co?0:1);
+  glass.sort((a,b)=>b.d-a.d);for(const f of glass)drawTriangle(f.pts,f.co,.54,f.co?0:1);
   // Upload cacheable rasters straight to their retained surface.
   let sprite=null;
   if(spriteKey){try{const copy=document.createElement("canvas");copy.width=w;copy.height=h;const brush=copy.getContext("2d",{alpha:true});if(brush){brush.putImageData(img,0,0);sprite=copy;}}catch{/* Shared raster remains available. */}}
@@ -1094,7 +1136,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   for(const part of drawParts){
    const matrix=part.wheel?q.matrix:q.sprung||q.matrix;
    if(matrix!==currentProjection){gl.uniformMatrix4fv(uniform.uClip,false,matrix);currentProjection=matrix;}
-   if(part.glass){gl.enable(gl.BLEND);gl.blendColor(0,0,0,.43);gl.blendFuncSeparate(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ONE,gl.ZERO);gl.depthMask(false);}
+   if(part.glass){gl.enable(gl.BLEND);gl.blendColor(0,0,0,.54);gl.blendFuncSeparate(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ONE,gl.ZERO);gl.depthMask(false);}
    let delta=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?limits.innerAngle:limits.outerAngle):0;
    gl.uniform1f(uniform.uDeform,part.wheel||part.rigid?0:1);
    let center=part.center;
