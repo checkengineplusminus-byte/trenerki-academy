@@ -168,12 +168,12 @@ export default function ProgramKsiegowosci(){
  const startedHere=!!work&&(work.attempted>0||submittedHomeworks.some(row=>row.topic_no===nextLesson&&row.response?.trim()));
  const firstStart=navigation.known&&nextLesson===1&&!startedHere;
  const startTitle=navigation.complete?'Ćwiczenia i prace domowe wykonane':
-  firstStart?'Czyj to zakup?':resume?.title_pl||'Program kursu';
+  firstStart?'Czym jest księgowość? Zacznijmy od zera':resume?.title_pl||'Program kursu';
  function guidance(){
   if(navigation.complete)return 'Teraz sprawdź, czy masz za sobą praktykę w biurze i możesz rozpocząć egzamin.';
   if(!navigation.known)return 'Nie udało się ustalić miejsca powrotu. Możesz otworzyć dostępną lekcję albo wybrać temat z listy.';
   if(!resume)return 'Na koncie nie ma kolejnej dostępnej lekcji. Możesz wrócić do wcześniejszych tematów poniżej.';
-  if(firstStart)return 'Księgowość polega na zapisywaniu tego, co dzieje się w firmie. Masz przed sobą fakturę za papier do drukarki. Sprawdź, kogo wpisano w polu „Nabywca”.';
+  if(firstStart)return 'Poznasz historię księgowości i dowiesz się, do czego służą zapisy. Na przykładzie piekarni sprawdzisz, czym różnią się pieniądze w kasie od zysku.';
   if(work?.passed)return 'Wszystkie ćwiczenia w tej lekcji są poprawne. Została praca domowa. Opisz własnymi słowami, jak doszedłeś do rozwiązania.';
   if(work&&startedHere){
    const hint=work.attempted>work.correct?'Wróć do pierwszej pomyłki. Przeczytaj wyjaśnienie i spróbuj ponownie.':'Dokończ ćwiczenia w tej lekcji.';
@@ -194,7 +194,7 @@ export default function ProgramKsiegowosci(){
         {navigation.done[topic.topic_no]?<Text style={s.lessonDone}>✓ Ćwiczenia wykonane, praca oddana</Text>:
          exercise&&(exercise.attempted>0||submittedSet.has(topic.topic_no))&&<Text style={s.small}>{exercise.correct}/{exercise.total} poprawnych odpowiedzi{homeworks?(submittedSet.has(topic.topic_no)?' · Praca oddana':' · Praca do oddania'):''}</Text>}
         {stats
-         ?<Link href={{pathname:'/temat-ksiegowosci',params:{temat:String(topic.topic_no)}}} accessibilityLabel={'Otwórz lekcję '+topic.topic_no+': '+topic.title_pl} style={s.lessonLink}>Otwórz lekcję →</Link>
+         ?<Link href={{pathname:'/temat-ksiegowosci',params:topic.topic_no===1?{temat:'1',start:'wstep'}:{temat:String(topic.topic_no)}}} accessibilityLabel={'Otwórz lekcję '+topic.topic_no+': '+topic.title_pl} style={s.lessonLink}>{topic.topic_no===1?'Otwórz od początku':'Otwórz lekcję →'}</Link>
          :<Text style={s.lessonUnavailable}>{materialsReady?'Lekcja obecnie niedostępna':'Nie udało się wczytać lekcji'}</Text>}
         {isEditor&&showEditorial&&<Text style={s.small}>Redakcja: {statusLabels[topic.status]} · {stats?stats.sections+' części opracowania':'brak odczytu materiału'}</Text>}
        </View>
@@ -220,6 +220,7 @@ export default function ProgramKsiegowosci(){
      <Text accessibilityRole="header" style={s.startTitle}>{startTitle}</Text>
      <Text style={s.startBody}>{guidance()}</Text>
      {nextLesson!==null&&<Link href={{pathname:'/temat-ksiegowosci',params:{temat:String(nextLesson)}}} style={s.startLink}>{action} →</Link>}
+     {!firstStart&&!!materialStats[1]&&<Link href={{pathname:'/temat-ksiegowosci',params:{temat:'1',start:'wstep'}}} style={s.readIntro}>Przeczytaj wstęp od początku</Link>}
      {navigation.complete&&<Pressable accessibilityRole="button" onPress={goToExam} style={s.startLink}><Text style={s.startActionText}>Sprawdź gotowość do egzaminu →</Text></Pressable>}
     </View>
    </View>}
@@ -338,6 +339,7 @@ const s=StyleSheet.create({
  notice:{padding:17,borderRadius:14,backgroundColor:'#EFF3F8',gap:8},
  card:{backgroundColor:'white',borderWidth:1,borderColor:'#DDE4EC',padding:14,borderRadius:14,gap:8},
  startCard:{backgroundColor:'#17344A',borderRadius:18,overflow:'hidden'},
+ readIntro:{color:'#F4D293',fontSize:15,fontWeight:'700',paddingVertical:12,textDecorationLine:'underline'},
  searchCard:{backgroundColor:'white',padding:9,borderRadius:14,borderWidth:1,borderColor:'#DDE4EC',gap:5},
  startLink:{alignSelf:'flex-start',maxWidth:'100%',minHeight:44,backgroundColor:'#F4CD8B',color:'#192E3F',fontWeight:'900',fontSize:15,padding:12,borderRadius:12,overflow:'hidden'},
  progressToggle:{alignSelf:'flex-start',minHeight:44,justifyContent:'center',paddingHorizontal:5},

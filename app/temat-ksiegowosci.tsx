@@ -37,10 +37,10 @@ const LESSON_STEPS:{id:LearningStep;icon:string;label:string;hint:string}[]=[
  {id:'summary',icon:'✅',label:'Sprawdź',hint:'Podsumuj wyniki'},
 ];
 const BEGINNER_GUIDES:Record<number,{intro:string;items:{icon:string;title:string;description:string}[]}>={
- 1:{intro:'Najpierw ustalamy, czyj jest dokument. Dopiero później zajmiemy się kwotami i księgowaniem.',items:[
-  {icon:'👤',title:'JDG',description:'Jednoosobowa działalność gospodarcza — firmę prowadzi konkretna osoba fizyczna.'},
-  {icon:'🏢',title:'Spółka z o.o.',description:'Spółka jest odrębnym podmiotem. Faktura wystawiona na jej wspólnika nie staje się automatycznie fakturą spółki.'},
-  {icon:'🤝',title:'Fundacja',description:'Organizacja z własnymi dokumentami i celami. Jej pieniądze nie są prywatnymi środkami członków zarządu.'}
+ 1:{intro:'Najpierw poznaj definicję, historię i znaczenie księgowości, potem prosty przykład i dokumenty.',items:[
+  {icon:'📘',title:'Księgowość',description:'Uporządkowany zapis zdarzeń gospodarczych oparty na dowodach.'},
+  {icon:'📊',title:'Rachunkowość',description:'Szerszy system pomiaru, ewidencji i przedstawiania informacji finansowych.'},
+  {icon:'💡',title:'Zdarzenie gospodarcze',description:'To, co dzieje się w działalności, np. sprzedaż, zakup lub powstanie długu.'}
  ]},
  2:{intro:'Jedna faktura może mieć kilka ważnych dat. Zanim zrobisz zapis, dowiedz się, kiedy nastąpiło zdarzenie.',items:[
   {icon:'📦',title:'Zdarzenie',description:'Co rzeczywiście się stało, np. firma odebrała towar.'},
@@ -190,9 +190,28 @@ function Task({exercise,topicNo,userId,initial,onSaved,starter,glossary,working,
   {!!saveError&&<Text accessibilityRole="alert" style={s.warning}>{saveError}</Text>}
  </View>;
 }
+// Short, ungraded checks stay local. They never write to the exercise or homework tables.
+function Reflection({value}:{value:any}){
+ const [choice,setChoice]=useState<number|null>(null);
+ if(!value||typeof value.prompt!=='string'||!Array.isArray(value.options)||value.options.length<2||
+    !Number.isInteger(value.correct)||!value.options[value.correct]||
+    !value.options.every((x:any)=>typeof x?.text==='string'&&typeof x?.feedback==='string'))return null;
+ return <View style={s.guideNotice}>
+  <Text style={s.label}>Sprawdź się bez oceny</Text>
+  <Text style={s.body}>{value.prompt}</Text>
+  {value.options.map((opt:{text:string},i:number)=><Pressable key={i} accessibilityRole="button" accessibilityState={{selected:choice===i}} style={[s.option,choice===i&&s.selected]} onPress={()=>setChoice(i)}>
+   <Text style={s.body}>{opt.text}</Text>
+  </Pressable>)}
+  {choice!==null&&<View accessibilityLiveRegion="polite" style={choice===value.correct?s.success:s.warning}>
+   <Text style={s.label}>{choice===value.correct?'Dobrze!':'Spróbuj jeszcze raz'}</Text>
+   <Text style={s.body}>{value.options[choice].feedback}</Text>
+  </View>}
+ </View>;
+}
 export default function TematKsiegowosci(){
- const params=useLocalSearchParams<{temat?:string}>(),router=useRouter();
+ const params=useLocalSearchParams<{temat?:string;start?:string}>(),router=useRouter();
  const raw=typeof params.temat==='string'?params.temat:'',topic=/^(?:[1-9]|[1-9][0-9]|100)$/.test(raw)?Number(raw):null;
+ const readIntro=topic===1&&params.start==='wstep';
  const [lesson,setLesson]=useState<Lesson|null>(null);
  const [answers,setAnswers]=useState<Record<string,string>>({});
  const [userId,setUserId]=useState('');
@@ -255,13 +274,14 @@ export default function TematKsiegowosci(){
    const firstOpen=exercises.findIndex((exercise:any)=>!checkExercise(exercise,previousAnswers[exercise.id]).correct);
    if(exercises.length && (Object.keys(previousAnswers).length || h.data)){
     setQuizIndex(Math.max(0,firstOpen));
-    if(firstOpen<0)setStep(homeworkSubmitted(h.data)?'summary':'homework');
+    if(readIntro)setStep('learn');
+    else if(firstOpen<0)setStep(homeworkSubmitted(h.data)?'summary':'homework');
     else setStep(Object.keys(previousAnswers).length?'practice':'learn');
    }
   }catch(e:any){if(run===serial.current)setError(e?.message||'Błąd odczytu lekcji.');}
   finally{if(run===serial.current)setBusy(false);}
- },[topic,router]);
- useEffect(()=>{setStep('learn');setSectionIndex(0);setExampleIndex(0);setQuizIndex(0);setIntroComplete(false);setShowExtraHomework(false);setShowGlossary(false);setShowSources(false);setShowFacts(false);setWorkshopIndex(null);},[topic]);
+ },[topic,router,readIntro]);
+ useEffect(()=>{setStep('learn');setSectionIndex(0);setExampleIndex(0);setQuizIndex(0);setIntroComplete(false);setShowExtraHomework(false);setShowGlossary(false);setShowSources(false);setShowFacts(false);setWorkshopIndex(null);},[topic,readIntro]);
  useEffect(()=>{void load();return()=>{++serial.current;};},[load]);
  useEffect(()=>{
   const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
@@ -383,6 +403,10 @@ export default function TematKsiegowosci(){
  const currentSection=sections[Math.min(sectionIndex,Math.max(0,sections.length-1))];
  const blocks=readingBlocks(currentSection);
  const shown=readThrough[sectionIndex]||1;
+ const sectionRead=shown>=blocks.length;
+ const documentPractice=topic===1?introComplete&&sectionIndex===4&&sectionRead:!introComplete;
+ const photoStart=Number.isInteger(m.photo_start_section)&&m.photo_start_section>0?m.photo_start_section-1:0;
+ const photoIndex=(sectionIndex-photoStart)*2;
  const examples=Array.isArray(m.examples)?m.examples:[];
  const example=examples[exampleIndex];
  const tables=Array.isArray(m.tables)?m.tables:[];
@@ -415,7 +439,7 @@ export default function TematKsiegowosci(){
   {!busy&&lesson&&!error&&<View style={s.lessonBody}>
    {step==='learn'&&!introComplete?<View style={s.lessonHero}>
     <Text style={s.heroKicker}>KSIĘGOWOŚĆ OD PODSTAW</Text>
-    <Text accessibilityRole="header" style={s.lessonTitle}>{starter?.focus||(lesson.topic_no===1?'Czyj to dokument?':lesson.title_pl)}</Text>
+    <Text accessibilityRole="header" style={s.lessonTitle}>{starter?.focus||(lesson.topic_no===1?'Czym jest księgowość? Zacznijmy od zera':lesson.title_pl)}</Text>
     <Text style={s.lessonGoal}>{starter?.scene||guide?.intro||lesson.learning_goal}</Text>
    </View>:<Text accessibilityRole="header" style={s.topicLabel}>{lesson.title_pl}</Text>}
    {compact&&<Pressable accessibilityRole="button" accessibilityState={{expanded:plan}} aria-expanded={plan} style={s.plan} onPress={()=>setPlan(v=>!v)}>
@@ -432,11 +456,14 @@ export default function TematKsiegowosci(){
     {!introComplete&&<View style={s.card}>
      {starter?<><Text style={s.eyebrowDark}>JAK TO ROZUMIEĆ</Text>
       <Text selectable style={s.body}>{starter.why}</Text>
-      <View style={s.challenge}>
+      {lesson.topic_no===1?<View style={s.challenge}>
+       <Text style={s.label}>Na początek</Text>
+       {sections.slice(0,4).map((part:any,i:number)=><Text key={i} style={s.bodySmall}>{part.heading}</Text>)}
+      </View>:<View style={s.challenge}>
        <Text style={s.label}>A gdy zmieni się jeden szczegół?</Text>
        <Text style={s.body}>{starter.check}</Text>
        <Fold key={lesson.topic_no} title="Porównaj swój tok myślenia"><Text selectable style={s.body}>{starter.answer}</Text></Fold>
-      </View></>:<>
+      </View>}</>:<>
        <Text style={s.h2}>Najpierw zrozum, o co chodzi</Text>
        <Text style={s.body}>{m.intro||lesson.learning_goal}</Text>
      </>}
@@ -447,8 +474,6 @@ export default function TematKsiegowosci(){
     {!introComplete&&<View style={s.nextControls}>
       <Pressable accessibilityRole="button" style={s.primaryButton} onPress={()=>{setIntroComplete(true);setSectionIndex(0);scroll.current?.scrollTo({y:0,animated:false});}}><Text style={s.primaryButtonText}>Rozumiem — pokaż pierwszą część →</Text></Pressable>
     </View>}
-    {!introComplete&&!!m.document_decision&&<Fold title="Przećwicz decyzję na dokumencie"><DocumentDecision key={lesson.topic_no} value={m.document_decision}/></Fold>}
-    {!introComplete&&!!m.walkthrough&&<Fold title="Przejdź przez przykład z pomocą"><AccountingWalkthrough key={lesson.topic_no} value={m.walkthrough}/></Fold>}
     {introComplete&&currentSection&&<View style={s.card}>
      <Text style={s.eyebrowDark}>CZĘŚĆ {sectionIndex+1} / {sections.length}</Text>
      <Text accessibilityRole="header" style={s.h2}>{String(currentSection.heading||'Poznaj temat').replace(/^\d+\.\s*/,'')}</Text>
@@ -459,8 +484,11 @@ export default function TematKsiegowosci(){
       <Text style={s.curiosityTitle}>💡 Ciekawostka</Text><Text style={s.body}>{currentSection.curiosity.text}</Text>
      </View>}
      <SectionPhoto photo={currentSection.photo}/>
-     {Array.isArray(m.photo_practice)&&<PhotoPractice key={lesson.topic_no+'-section-'+sectionIndex} cards={m.photo_practice.slice(sectionIndex*2,sectionIndex*2+2)}/>}
+     {sectionRead&&currentSection.reflection&&<Reflection key={lesson.topic_no+'-review-'+sectionIndex} value={currentSection.reflection}/>}
+     {photoIndex>=0&&Array.isArray(m.photo_practice)&&<PhotoPractice key={lesson.topic_no+'-section-'+sectionIndex} cards={m.photo_practice.slice(photoIndex,photoIndex+2)}/>}
     </View>}
+    {documentPractice&&!!m.document_decision&&<Fold title="Przećwicz decyzję na dokumencie"><DocumentDecision key={lesson.topic_no} value={m.document_decision}/></Fold>}
+    {documentPractice&&!!m.walkthrough&&<Fold title="Przejdź przez przykład z pomocą"><AccountingWalkthrough key={lesson.topic_no} value={m.walkthrough}/></Fold>}
     {introComplete&&<View style={s.nextControls}>
        {sectionIndex===0&&<Pressable accessibilityRole="button" style={s.backButton} onPress={()=>{setIntroComplete(false);scroll.current?.scrollTo({y:0,animated:false});}}><Text style={s.buttonText}>← Podstawy</Text></Pressable>}
        {sectionIndex>0&&<Pressable accessibilityRole="button" style={s.backButton} onPress={()=>changePart('section',sectionIndex-1)}><Text style={s.buttonText}>← Poprzednia część</Text></Pressable>}
