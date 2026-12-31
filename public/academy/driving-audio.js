@@ -192,6 +192,11 @@ var TrenerkiDrivingAudio=(function(){
    src.buffer=clip;
    if(pan)pan.pan.value=clamp(Math.sin(angle)*.72+(offset||0)*Math.cos(angle)*.35,-.85,.85);
    src.connect(gain);gain.connect(pan||ctx.destination);pan?.connect(ctx.destination);
+   if(!soft&&event.contact.static){
+    const material=event.contact.material;
+    const key=material==='metal'?'panel':material==='wood'?'splinter':material==='plastic'?'hollow':null;
+    if(key)fx(key,ctx.currentTime+.009,.085+.11*thud,1.07-.32*crush,pan?.pan.value||0);
+   }
    collision={src,gain};
    src.onended=()=>{src.disconnect();gain.disconnect();pan?.disconnect();if(collision?.src===src)collision=null;};
    src.start(ctx.currentTime);
@@ -200,7 +205,7 @@ var TrenerkiDrivingAudio=(function(){
   // play at different rates and positions without allocating PCM per step.
   const oneShots=new Set(),sampleBank=new Map();
   const timings={mower:.55,bark:.48,latch:.175,close:.34,clink:.26,roll:.45,slide:.49,lift:.32,
-   graze:.245,knock:.155,winch:.48,pump:.43,
+   graze:.245,knock:.155,panel:.66,shards:.76,hollow:.245,splinter:.24,winch:.48,pump:.43,
    step:.19,turf:.23,grit:.22,splash:.24,ratchet:.21,horn:.35,truck:.41,bike:.27,beep:.11};
   function contactSample(key){
    if(sampleBank.has(key))return sampleBank.get(key);
@@ -237,6 +242,24 @@ var TrenerkiDrivingAudio=(function(){
      }
      case "graze":
       v=env*(band*(.65+grain*1.65+.16*sine(46,t))+.22*body+.115*sine(721+16*sine(9,t),t))+.21*knock(t-.07,166,23,3);
+      break;
+     // Layer a short impulse with the plate's inharmonic vibration, a hollow
+     // bin wall, wood fibres or a shower of short, irregular glass impacts.
+     case "panel":
+      v=knock(t,219,10,1.28)+.59*knock(t-.006,633,7,.5)+.29*knock(t-.003,1537,14,.36)+.22*knock(t-.034,442,22,1.4);
+      break;
+     case "hollow":
+      v=knock(t,92,28,1.55)+.67*knock(t-.012,358,33,2)+.44*knock(t-.08,176,37,1.2);
+      break;
+     case "splinter":
+      v=knock(t,128,23,2.3)+.54*knock(t-.021,822,87,4)+.32*knock(t-.049,541,66,3.3);
+      break;
+     case "shards":
+      v=knock(t,547,46,3.8)+band*(.45+grain*7)*Math.exp(-4*t);
+      for(let j=1;j<=17;j++){
+       const u=t-.014*j-.00143*j*j;
+       if(u>=0&&u<.09)v+=knock(u,1750+(j*1381)%3419,48,2.5)*(.68-.028*j);
+      }
       break;
      case "knock":v=knock(t,121,31,1.5)+.43*knock(t-.013,277,45,1.8);break;
      case "winch":{
@@ -344,7 +367,16 @@ var TrenerkiDrivingAudio=(function(){
    const pan=clamp(Math.sin(s.angle)*.76,-.8,.8);
    if(!brush||brush.at!==s.at||brush.id!==s.id){
     brush={at:s.at,id:s.id,next:t,last:-Infinity};
-    if(s.normal>.12)fx("knock",t,.057+.081*Math.min(1,s.normal),.89,pan);
+    if(s.normal>.12){
+     const intensity=Math.min(1,s.normal/4),level=.048+.122*intensity;
+     fx("knock",t,.057+.081*Math.min(1,s.normal),.89,pan);
+     const key=s.material==="metal"?"panel":s.material==="plastic"?"hollow":s.material==="wood"?"splinter":
+      s.material==="glass"?(s.broken?"shards":"clink"):null;
+     if(key){
+      fx(key,t+.004,level,1.12-.21*intensity,pan);
+      if(s.fallTime>0)fx(key,t+s.fallTime,.71*level,.76,pan);
+     }
+    }
    }
    if(brush.last===s.last)return;
    brush.last=s.last;
