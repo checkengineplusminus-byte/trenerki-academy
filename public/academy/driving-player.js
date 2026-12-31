@@ -22,7 +22,7 @@
       return land!=="water"&&land!=="boundary";
     };
     const withinWalkRadius = (p, parked) => Math.hypot(p.x-parked.x,p.y-parked.y)<=WALK_RADIUS;
-    const bodiesAt = (g,p,radius=12) => E.pedestrianSceneBodies(g,p.x,p.y,radius);
+    const bodiesAt = (g,p,radius=12) => (E.walkingBodies||E.pedestrianSceneBodies)(g,p.x,p.y,radius);
     const clear = (p,bodies) => landSafe(p) && bodies.every(b => E.pedestrianClearance(p,b) >= RADIUS-.00001);
     const carUnchanged = g => {
       const p=g.playerAvatar?.parked;
