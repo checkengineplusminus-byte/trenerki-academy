@@ -991,7 +991,7 @@ function buildKonstal105Na(detail="high"){
 
 // A visual model for the category B/B+E tow car. No driving parameters change.
 const trainingSpec=Object.freeze({id:"training-car",length:4.6,width:1.9,height:1.55,wheelbase:2.7,frontOverhang:.93,rearOverhang:.97,frontTrack:1.61,rearTrack:1.60,tireWidth:.205,tireRadius:.32,clearance:.16,turnCircleM:10.8,registrationMount:true,plateZ:.445,seat:[-.10,.37,.63,1.36]});
-function buildTrainingCar(){
+function buildTrainingCar(lod="high"){
  // This car is shared by the chase, cockpit mirrors and garage. A single
  // mesh keeps the panel gaps, lights and wheel design stable under load.
  const detail="traffic";
@@ -1056,6 +1056,20 @@ function buildTrainingCar(){
    if(y===-1.89)B.strip(pane(y,a,.003),pane(y,b,.003),.011,M.steel,[-.5,0,1]);
   }
  }
+ // High-mounted stop lens follows the curvature of the hatch. Use the
+ // same red material as the tail lamps for braking and interrupted power.
+ for(let j=-3;j<3;j++){
+  const a=j*.093,b=(j+1)*.093;
+  B.quad(pane(-1.259,a,.009),pane(-1.259,b,.009),pane(-1.196,b,.009),pane(-1.196,a,.009),M.seal,[-.7,0,1]);
+  B.quad(pane(-1.246,a+.003,.014),pane(-1.246,b-.003,.014),pane(-1.214,b-.003,.014),pane(-1.214,a+.003,.014),M.red,[-.7,0,1]);
+ }
+ // Rolled lower lip and raised shoulder lines give the boot a second
+ // highlight and catch the sky when turning across a lit intersection.
+ for(let i=1;i<cuts.length;i++){
+  const a=cuts[i-1],b=cuts[i];
+  B.quad(pane(-2.246,a,.003),pane(-2.246,b,.003),pane(-2.211,b,.022),pane(-2.211,a,.022),M.paint,[-.8,0,.6]);
+  B.quad(pane(-2.211,a,.022),pane(-2.211,b,.022),pane(-2.143,b,.001),pane(-2.143,a,.001),M.paint,[.1,0,1]);
+ }
  // Heater traces are in the glass and follow its transverse crown.
  for(const x of [-1.79,-1.647,-1.504,-1.361])for(let j=2;j<8;j++)
   B.strip(pane(x,cuts[j-1],.002),pane(x,cuts[j],.002),.004,M.steel,[-.7,0,1]);
@@ -1104,6 +1118,20 @@ function buildTrainingCar(){
    panel(-.054,.054,.697,.008,.006,M.chrome);
    panel(-.55,-.39,.201,.057,.007,M.chrome);
    panel(-.54,-.40,.212,.036,.008,M.vent);
+   panel(-.273,.273,.548,.009,.008,M.seal);
+   for(const side of [-1,1]){
+    panel(.135*side,.202*side,.557,.013,.008,M.plate);
+    panel(.284*side,.291*side,.409,.143,.005,M.steel);
+    panel(.365*side,.628*side,.378,.015,.006,M.seal,.027);
+    // Circular parking sensors with inset, body-coloured caps.
+    if(lod!=="traffic")for(const cy of [.33,.586]){
+     const pt=(k,r,d)=>point(cy*side+r*Math.cos(k*Math.PI/4),.452+r*Math.sin(k*Math.PI/4),d);
+     for(let k=0;k<8;k++){
+      B.quad(pt(k,.015,.005),pt(k+1,.015,.005),pt(k+1,.010,.007),pt(k,.010,.007),M.seal,n);
+      B.tri(pt(k,.010,.007),pt(k+1,.010,.007),pt(0,0,.006),M.paint,n);
+     }
+    }
+   }
   }
   for(const side of [-1,1]){
    const lens=(a,b,z,h,d,m)=>panel(a*side,b*side,z,h,d,m,.022*(b-a)/.4);
@@ -1122,6 +1150,13 @@ function buildTrainingCar(){
     }
    }else{
     for(let i=1;i<6;i++)lens(.333+i*.038,.336+i*.038,low+.033,.102,.008,M.seal);
+    lens(.327,.566,low+.127,.006,.010,M.steel);
+    lens(.413,.561,low+.024,.009,.010,M.seal);
+    if(lod!=="traffic")for(let k=0;k<7;k++){
+     const y=.349+.031*k;
+     lens(y,y+.021,low+.101+k*.0016,.014,.011,M.red);
+     lens(y,y+.019,low+.115+k*.0016,.004,.012,M.chrome);
+    }
    }
    lens(.572,.648,low+.033,.106,.008,M.amber);
    lens(.318,.396,low+.024,.046,.008,M.lamp);

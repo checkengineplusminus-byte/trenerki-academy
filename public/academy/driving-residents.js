@@ -345,21 +345,36 @@ function perform(s){
 }
 // Build a common list of world-space solid faces. The pedestrian depth
 // rasterizer then resolves fingers, tools and props together in both cameras.
-function scene(place,job,detail=true,draw=true,profile=null){
+function scene(place,job,detail=true,draw=true,profile=null,poses=null){
  const {x,y,a,seed}=place,{id,duration,u}=job,t=duration*u,ca=Math.cos(a),sa=Math.sin(a);
- const coord=(f,l,z=0)=>[x+ca*f-sa*l,y+sa*f+ca*l,z],people=[],cars=[],faces=[];
+ const coord=(f,l,z=0)=>[x+ca*f-sa*l,y+sa*f+ca*l,z],people=[],cars=[],faces=[],solids=[];
  const key='daily-'+place.key;
  function person(f,l,angle,opt={}){
+  // The same corrected root transforms the graphics for bikes, parcels,
+  // hands and tools, so the prop doesn't continue through a stopped walker.
+  const root=poses?.find(p=>p.id===key+'-'+people.length);
+  if(root?.avoiding){
+   const dx=root.x-x,dy=root.y-y;
+   f=ca*dx+sa*dy;l=ca*dy-sa*dx;angle=root.a-a;
+  }
   const [px,py]=coord(f,l),r=a+angle,c=Math.cos(angle),s=Math.sin(angle);
   const world=(forward,side,z=0)=>[f+c*forward-s*side,l+s*forward+c*side,z+(opt.z||0)];
   const identity=key+'-'+people.length;
   Object.assign(opt,{id:identity,residentId:place.kind==='home'?identity:identity+'-'+job.index,x:px,y:py,a:r,daily:id,scene:key});
   opt.outfitId??=opt.residentId;people.push(opt);
+  world.angle=angle;
   world.height=profile&&!opt.dog?profile(opt).height:opt.child?1.24:1.72;
   return world;
  }
  function car(f,l,angle,model='125p',color='#6c7c83'){
   const [px,py]=coord(f,l);cars.push({id:key+'-vehicle-'+cars.length,site:key,x:px,y:py,a:a+angle,kind:'car',color,model,daily:id});
+ }
+ // Ground footprints share the prop transform and exist even on a physics-only
+ // frame. Leave the space under elevated objects open and model individual
+ // walls instead of blocking an entire courtyard or the open side of a shelter.
+ function solid(name,f,l,length,width,height,angle=0,seat=false){
+  const [px,py]=coord(f,l);
+  solids.push({id:key+'-fixture-'+name,site:key,x:px,y:py,a:a+angle,length,width,height,v:0,seat,occluderKind:'fixture',dailyProp:true});
  }
  function poly(points,color,k=1){faces.push({points:points.map(v=>coord(...v)),color,k});}
  function quad(a,b,c,d,col){poly([a,b,c,d],col);}
@@ -388,8 +403,8 @@ function scene(place,job,detail=true,draw=true,profile=null){
   poly(low,color,.7);poly(top,color,1.08);
  }
  const nil=()=>{};
- perform({id,t,u,seed,duration,yard:yardType(place),bus:job.bus,person,car,draw,detail,smooth,mix,box:draw?box:nil,rod:draw?rod:nil,ball:draw?ball:nil,quad:draw?quad:nil});
- return {people,cars,faces,place,job};
+ perform({id,t,u,seed,duration,yard:yardType(place),bus:job.bus,person,car,solid,draw,detail,smooth,mix,box:draw?box:nil,rod:draw?rod:nil,ball:draw?ball:nil,quad:draw?quad:nil});
+ return {people,cars,faces,place,job,solids};
 }
 // A yard is eight metres along the street and five metres deep. Object
 // references, hand grips and body travel all use that same metric frame.
@@ -421,6 +436,7 @@ function dailyHome(s){
  }
  function walker(p,opts){return person(p[0],p[1],p[2],{walking:p[3]>.06,v:p[3],...opts});}
  function shed(x,open,window=false){
+  s.solid('shed',x,1.79,3.12,1.39,2.09);
   if(!draw)return;
   box(x,2.43,1,3.12,.12,2,"#866c51");
   for(const k of [-1,1])box(x+k*1.5,1.81,1,.1,1.34,2,"#957358");
@@ -440,7 +456,9 @@ function dailyHome(s){
  }
  // Keep structures fixed after putting the mower away, across other
  // daytime chores, in mirrors and throughout the overnight quiet period.
- if(s.yard==="lawn"&&draw){
+ if(s.yard==="lawn"){
+  s.solid('bench',3.57,2.065,.68,.45,.47,0,true);
+  s.solid('rail',1.575,1.02,2.56,.082,.98);
   if(id!==1){
    shed(-2.22,0);
    box(3.57,2.065,.42,.68,.45,.09,wood);
@@ -539,6 +557,7 @@ function dailyHome(s){
  }
  function fence(x,y,done=0,count=11){
   const span=count*.294;
+  s.solid('fence',x,y-.024,span+.10,.157,1.21);
   for(const side of [-1,1])box(x+side*span/2,y,.607,.102,.116,1.21,"#795e44");
   for(const z of [.26,.82])box(x,y,z,span,.058,.121,wood);
   for(let i=0;i<count;i++)box(x+(i-(count-1)/2)*.294,y-.073,.604,.244,.064,1.116,i<done?"#f2ead5":"#b99164");
@@ -571,6 +590,7 @@ function dailyHome(s){
   break;
  }
  case 3:{ // Two blades rotate about the same rivet.
+  s.solid('hedge',0,1.07,3.98,.61,1.1);
   const x=mix(-1.65,1.63,progress),cut=wave(5.2)*lift;
   const h=.96+.07*sw,g=chore(x,-.08,N,{left:[.4,-.19+.115*cut,h],right:[.4,.19-.115*cut,h],walking:w>0&&w<1,v:.16,look:-.24},true);
   for(let j=-4;j<=4;j++){
@@ -621,6 +641,7 @@ function dailyHome(s){
   break;
  }
  case 7:{
+  s.solid('bin',2.72,-1,.696,.75,.9);
   const flip=S(.57,.64,u)-S(.77,.86,u),drop=S(.58,.655,u);
   const p=path([[0,-3.4,1.94,-N],[.17,-3.4,-1,0],[.5,1.97,-1,0],[.72,1.97,-1,0],[.77,1.97,-1,pi],[.91,-3.4,-1,pi],[1,-3.4,1.94,N]],u);
   p[3]/=duration;
@@ -647,7 +668,9 @@ function dailyHome(s){
  }
  case 10:case 11:{
   const chop=id===10,[j,q]=series(chop?9:5);
-  const stack=(x,count)=>{for(let i=0;i<count;i++)rod([x+(i%5)*.212,.46,.107+.207*Math.floor(i/5)],[x+(i%5)*.212,1.17,.107+.207*Math.floor(i/5)],.106,i%2?wood:pale);};
+  if(chop)s.solid('stump',0,.634,.47,.47,.36);
+  else s.solid('woodwall',0,1.34,4.72,.146,1.28);
+  const stack=(x,count)=>{s.solid('logs'+x,x+.424,.815,1.04,.71,.52);for(let i=0;i<count;i++)rod([x+(i%5)*.212,.46,.107+.207*Math.floor(i/5)],[x+(i%5)*.212,1.17,.107+.207*Math.floor(i/5)],.106,i%2?wood:pale);};
   if(chop){
    post(0,.634,.358,.27,"#745539");if(q<.43)post(0,.634,.338,.102,pale,.358);
    const drop=S(.26,.43,q)-S(.58,.95,q),swing=.13+2.15*drop;
@@ -711,6 +734,7 @@ function dailyHome(s){
   break;
  }
  case 16:{
+  s.solid('grill',0,.524,.86,.45,.94);
   const flip=wave(2.74),h=[.358,.133,.997+.102*flip],g=chore(.22,-.22,N,{right:h,left:[.16,-.22,1.026],bend:.14*flip,look:.49*Math.sin(t*.71)});
   for(const k of [-1,1])for(const l of [-1,1])rod([k*.38,.524+l*.223,.006],[k*.25,.524+l*.146,.79],.022,iron);
   box(0,.524,.758,.856,.387,.257,iron);box(0,.524,.894,.76,.337,.038,"#c5662f");
@@ -721,6 +745,7 @@ function dailyHome(s){
   const talk=wave(1.67);
   person(1.68,-.13,pi,{family:true,role:"woman",right:[.248,.204,.76+.546*talk],look:.56*Math.sin(t*.65)});
   person(2.46,.703,pi+.75,{family:true,role:"child",child:true,right:[.19,.129,.62+.236*wave(3)],look:sw*.27});
+  s.solid('table',1.67,1.25,1.01,.676,.78);
   box(1.67,1.25,.737,1.01,.676,.067,pale);post(1.67,1.25,.72,.085,iron);
   for(const i of [-1,1])post(1.67+i*.248,1.25,.038,.16,cream,.772);
   break;
@@ -732,6 +757,7 @@ function dailyHome(s){
   p[3]/=duration;
   const g=walker(p,{seated:seat>.64,crouch:.47*Math.min(seat,1-seat)*2,right:seat>.64?h:[.208,.211,.964],left:seat>.64?[.31,-.21,.673]:null,look:.76*Math.sin(t*.39)});
   box(0,.55,.014,3.29,2.93,.028,"#b5906b");
+  s.solid('chair',0,sun?.43:.34,sun?.78:.42,sun?1.76:.4,sun?1.1:.79,0,true);
   if(sun){
    for(const k of [-1,1]){
     rod([k*.392,-.378,.034],[k*.392,1.314,.53],.028,pale);
@@ -748,6 +774,7 @@ function dailyHome(s){
     const A=tip(i*pi/4),B=tip((i+1)*pi/4);quad(A,B,[1.102,.71,2.208],[1.078,.71,2.208],i%2?cream:blue);
    }
   }else{
+   s.solid('garden-table',-.718,.77,.72,.72,.77);
    chair(0,.34);post(-.718,.77,.72,.041,iron);post(-.718,.77,.054,.414,pale,.72);
    post(-.726,.81,.019,.144,cream,.776);
    const hand=seat>.64?h:[.208,.211,.964];
@@ -767,6 +794,7 @@ function dailyHome(s){
   shrub(2.92,.41,.81);break;
  }
  case 20:{
+  s.solid('mail',0,.537,.492,.367,1.29);
   const open=S(.06,.17,w)-S(.69,.79,w),take=S(.22,.32,w),read=S(.335,.46,w)-S(.747,.96,w);
   const h=[.479-.248*take,.116+.052*sw,1.02+.209*read];
   const g=chore(.03,-.184,N,{right:h,left:[.368,-.184,1.058+.241*open],look:-.135*sw},true);
@@ -958,6 +986,7 @@ function dailyHome(s){
   }
   case 30:case 31:{
    const electric=id===31,plug=S(.203,.32,w)-S(.667,.752,w);
+   s.solid('pump',-2.68,-1.08,.548,.493,1.66);
    const station=-2.68,y=-1.08;
    box(station,y,.818,.548,.493,1.603,electric?"#59777c":"#ac5741");
    box(station,y,1.62,.639,.556,.084,cream);box(station,y-.248,1.224,.425,.039,.288,black);
@@ -966,7 +995,7 @@ function dailyHome(s){
    else if(fine)for(let j=-2;j<=2;j++)box(station+j*.059,y-.292,1.208,.026,.015,.072,iron);
    const phase=S(.033,.195,w)-S(.774,.95,w);
    const x=mix(-2.126,-1.234,phase),a=mix(pi,N+.51,phase);
-   const h=[.341,.079,.983-.291*plug],g=chore(x,-1.024,a,{right:h,left:[.179,-.246,.921],bend:.207*plug,look:-.564*wave(1)},true,[-3.38,-2.06]);
+   const h=[.341,.079,.983-.291*plug],g=chore(x,-1.024,a,{right:h,left:[.179,-.246,.921],bend:.207*plug,look:-.564*wave(1)},true,[-2.002,-2.06]);
    const grip=segment([station+.303,y,.957],g(...h),S(.056,.09,w)-S(.907,.971,w));
    const tip=segment([grip[0],grip[1]+.074,grip[2]+.093],[-1.63,side-.026,.744],plug);
    hose([station-.172,y-.26,.735],grip,black);
@@ -982,6 +1011,7 @@ function dailyHome(s){
    break;
   }
   case 33:{
+   s.solid('motorcycle',0,.272,1.93,.54,1.15);
    cycle(0,.272,0,true);
    const x=.144+.32*S(.524,.792,w),h=[.414,.084*sw,.294+.179*brush],g=chore(x,-.464,N,{right:h,left:[.41,-.216,.626],crouch:.941,bend:.535});
    const p=[.129+.453*S(.524,.792,w),.076,.418];
@@ -1013,8 +1043,9 @@ function dailyHome(s){
    // and close the coupling, then run the safety lead to the towbar.
    const roll=S(.094,.459,w),drop=S(.494,.621,w),lock=S(.673,.782,w);
    const x=mix(-3.148,-2.491,roll),join=[x+1.576,Y,.497-.136*drop];
+   s.solid('trailer',x,Y,1.57,1.426,.84);
    const h=[.41,.071,.76-.33*drop];
-   const g=chore(x+1.336,Y-.963,N,{left:[.416,-.147,.579],right:h,bend:.45,crouch:.337+.437*drop,walking:roll>.02&&roll<.98,v:.137},true,[-2.96,-1.67]);
+   const g=chore(x+1.244,Y-1.036,N,{left:[.416,-.147,.579],right:h,bend:.45,crouch:.337+.437*drop,walking:roll>.02&&roll<.98,v:.137},true,[-2.96,-1.67]);
    for(const j of [-1,1]){
     wheel(x,Y+j*.694,.273,.273,.143);
     box(x,Y+j*.627,.644,1.538,.061,.405,"#638087");
@@ -1091,7 +1122,7 @@ function dailyStreet(s){
   const leash=[.19+.19*tidy,.28,.93-.37*tidy],o={hasDog:true,right:leash,crouch:tidy,bend:.76*tidy,look:.46*focus};
   const w=person(path(0,-4.27,3.77),-.32,0,Object.assign(o,motion(0,-4.27,3.77)));
   const sniff=focus*(.5+.5*sin(t*1.7)),x=path(0,-4.27,3.77)+.91+.14*sin(3*t)*(1-focus)+sniff*.16,y=.22+.12*sniff;
-  person(x,y,.37*sniff,{...motion(0,-4.27,3.77),role:'dog',dog:true,look:.41*sniff});
+  const dog=person(x,y,.37*sniff,{...motion(0,-4.27,3.77),role:'dog',dog:true,look:.41*sniff});
   if(id===37){
    o.left=[.12+.28*tidy,-.16,.88-.71*tidy];
    const pick=r(T+1.9,T+2.35),bag=w(...o.left);
@@ -1099,7 +1130,7 @@ function dailyStreet(s){
    if(pick<1)ball(.40,-.48,.038,.068*(1-pick),.042,.036,'#604733');
   }
   if(draw){
-   const h=w(...leash),neck=[x+.15*cos(.37*sniff),y+.15*sin(.37*sniff),.48],slack=h.map((v,i)=>(v+neck[i])*.5);
+   const h=w(...leash),neck=dog(.15,0,.48),slack=h.map((v,i)=>(v+neck[i])*.5);
    slack[2]-=.15+.09*tidy;
    rod(h,slack,.012,rust);rod(slack,neck,.012,rust);
   }
@@ -1152,7 +1183,7 @@ function dailyStreet(s){
   // Friends pass one another after greeting. The argument instead ends
   // with the two people turning their backs and walking separate ways.
   for(const i of [-1,1]){
-   const fv=motion(.63),step=hug?r(T+6.8,duration):D,off=i*(.61-.45*close),x=mix(i*4.34,off,A)*(1-step)+(hug?-i:i)*4.34*step,y=i*(hug?.31-.184*close:.12);
+   const fv=motion(.63),step=hug?r(T+6.8,duration):D,off=i*(.61-.39*close),x=mix(i*4.34,off,A)*(1-step)+(hug?-i:i)*4.34*step,y=i*(hug?.31-.184*close:.12);
    const g=cl((t-T-6.8)/(duration-T-6.8)),v=hug&&t>T?6*g*(1-g)*4.95/(duration-T-6.8)+(close>0&&close<1?.36:0):fv.v;
    const a=(i<0?0:P)+(hug?-.27*i*focus*(1-part)*(1-close):i*P*part);
    const o={role:i<0?'woman':'adult',v,walking:v>.05,look:i*.23*sin(t*1.47)*focus};
@@ -1233,23 +1264,23 @@ function dailyStreet(s){
   if(id===58&&b){
    const distance=b===true?24*u:Math.max(0,b.departure??((b.d||0)-(s.stop?.d??s.stopD??(b.d||0)-24*u)));
    const q=cl(distance/9.8),give=smooth(9.8,15,distance),v=(1-smooth(8,10,distance))*Math.min(2.74,(b.v||2.3)*.565);
-   person(mix(-2.78,2.76,q),-.47,-.45*give,{jogging:true,v,walking:v>.05,backpack:true,
+   person(mix(-2.68,2.68,q),-.47,-.45*give,{jogging:true,v,walking:v>.05,backpack:true,
     bend:give*.38,left:give<.68?[.23,-.34,1.62+.13*sin(t*8)]:[.24,-.15,.92],look:-.5});return;
   }
   const board=id===59&&b,age=b===true?u*12:Math.max(0,b?.dwell||0);
   // One commuter stays inside the shelter. Passengers enter outside
   // the glazed end panels, using the front and back doors separately.
   if(id===57){
-   const into=gate(T-1,T+.27,duration-T-.27,duration-T+1);
-   const x=path(2.29,-2.68,2.79),o={...motion(2.29,-2.68,2.79),bend:.25*focus,look:.21*focus*sin(t*1.23)};
+   const into=gate(T-.48,T+.82,duration-T-.82,duration-T+.48);
+   const x=path(2.29,-2.68,2.68),o={...motion(2.29,-2.68,2.68),bend:.25*focus,look:.21*focus*sin(t*1.23)};
    person(x,mix(-.37,.42,into),turn*focus,o);
    if(focus>.2)o.right=[.43,.04+.121*sin(t*1.06),1.64-.43*((t-T+9)%8)/8];
   }else{
    const y=-.35+.052*focus*sin(t*1.14),check=focus*(.5+.5*cos(t*1.60));
    const o={look:board?.82:-.86*check};
    if(check>.64&&!board)o.left=[.27,-.073,1.18];
-   const x=board?-.73:path(-.73,-2.73,2.72);
-   person(x,y,board?-turn:-turn*focus,board?o:Object.assign(o,motion(-.73,-2.73,2.72)));
+   const x=board?-.73:path(-.73,-2.68,2.68);
+   person(x,y,board?-turn:-turn*focus,board?o:Object.assign(o,motion(-.73,-2.68,2.68)));
   }
   const front=b?.model==='jelcz043'?3.91:3.59,back=b?.model==='jelcz043'?-3.54:-3.43;
   if(!board||age<8.18){
@@ -1271,6 +1302,7 @@ function dailyStreet(s){
   const q=gate(T,T+.59,duration-T-1.02,duration-T-.2),out=duration-T-8.1,cash=r(out,out+.61);
   const swipe=gate(T+.15,T+1.08,T+1.52,T+2.19),keys=gate(T+2,T+2.65,out-2.54,out-1.61)*(.46+.54*Math.min(1,(1+sin(t*1.39))*1.24)),take=gate(out+.51,out+1.19,out+1.55,out+2.31);
   const o={bend:.25*q,look:-.09*keys},w=pause(o,0,.075,turn);
+  s.solid('atm',0,.826,.87,.45,2);
   box(0,.826,1,.87,.45,2,'#52697a');box(0,.578,1.87,.95,.094,.243,blue);
   box(0,.591,1.486,.58,.067,.407,rim);box(0,.551,1.486,.518,.018,.33,q>.5?'#9dc6b3':'#3d5556');
   box(0,.524,1.017,.663,.208,.106,metal);box(0,.405,1.145,.367,.039,.045,rim);
@@ -1296,6 +1328,7 @@ function dailyStreet(s){
   const q=cl((t-duration*.5+1.92)/3.84),at=q*q*(3-2*q),x=mix(mix(-3.76,-1.17,A),1.17,at)*(1-D)+3.76*D;
   const v=motion(-1.17,-3.76,1.42).v+2.34*6*q*(1-q)/3.84;
   person(x,-.032,turn*focus*(.87-.77*gate(duration*.5-2.27,duration*.5-1.46,duration*.5+1.46,duration*.5+2.27)),{walking:v>.03,v,role:'woman',look:.62*focus*sin(t*.98),bend:.16*focus});
+  s.solid('window',0,.792,3.72,.52,2.44);
   box(0,.98,1.22,3.69,.14,2.44,'#34495a');
   for(const h of [.27,1.045])box(0,.762,h,3.72,.467,.101,wood);
   for(const j of [-1,1])box(1.79*j,.762,1.24,.108,.474,2.44,wood);
@@ -1389,6 +1422,7 @@ function dailyStreet(s){
   const walk=motion(),w=person(x,y,a,Object.assign(o,walk));
   const z=.48+.436*height(w);
   if(news){
+   s.solid('newsbench',0,.235,2.13,.542,1.04,0,true);
    box(0,.208,.449,2.13,.487,.09,wood);
    for(const i of [-1,1]){
     box(i*.71,.196,.225,.12,.391,.45,rim);box(i*.71,.493,.703,.077,.067,.644,rim);
@@ -1411,11 +1445,13 @@ function dailyStreet(s){
     }
    }
   }else{
+   s.solid('cafe-chair',0,.177,.44,.439,.96,0,true);
    box(0,.177,.442,.44,.439,.087,wood);
    for(const i of [-1,1])for(const j of [-1,1])rod([i*.172,.17+j*.173,0],[i*.172,.17+j*.173,.451],.022,rim);
    box(-.213,.177,.715,.045,.41,.487,wood);
    rod([.83,.167,0],[.83,.167,.749],.052,rim);
    box(.83,.167,.043,.395,.39,.074,rim);
+   s.solid('cafe-table',.83,.167,.746,.754,.78);
    box(.83,.167,.744,.746,.754,.063,'#ac8055');
    if(detail)box(.83,.167,.779,.544,.73,.013,linen);
    const dt=t-T,ready=gate(T+.81,T+1.29,duration-T-1.29,duration-T-.81),cycle=dt%(coffee?5.75:3.95);
@@ -1513,6 +1549,7 @@ function dailyStreet(s){
   };
   // Compact cab and bed share the same load height and rear opening.
   function lorry(waste=false){
+   s.solid('lorry',-1.59,.86,4.48,1.83,2.16);
    if(!draw)return;
    box(-1.59,.86,.59,4.48,1.75,.24,iron);
    box(-3.05,.86,1.01,1.46,1.81,.67,waste?orange:blue);
@@ -1644,7 +1681,9 @@ function dailyStreet(s){
    case 75:{ // Painted vertical bands accumulate across a scaffold bay.
     const k=min(7,floor(u*8)),h=u*8-k,x=-1.75+.50*(k+smooth(.82,1,h)),stroke=sin(P*h)**2;
     const p=work(x,1.18,Q,{helmet:true,z:1.81,left:[.29,-.055,.99+.32*stroke],right:[.416,.034,1.03+.54*stroke],...moving(speed(.5,(k+.82)/8,(k+1)/8))});
+    s.solid('wall',0,2.18,4.45,.12,4.44);
     box(0,2.18,2.22,4.45,.12,4.44,'#afa799');box(0,1.19,1.75,4.50,1.12,.12,wood);
+    s.solid('scaffold',0,1.19,4.5,1.12,1.8);
     for(const i of [-2.18,2.18])for(const j of [.67,1.72])rod([i,j,0],[i,j,3.04],.041,iron);
     for(const H of [2.29,2.85])rod([-2.18,.67,H],[2.18,.67,H],.03,iron);
     for(const i of [-1,1])rod([2.18*i,.67,0],[-2.18*i,.67,1.71],.026,iron);
@@ -1716,6 +1755,7 @@ function dailyStreet(s){
    case 80:{ // Scissor lift: four crossed arms meet at each pin.
     const raised=f(.05,.30)-f(.69,.94),H=.67+2.12*raised;
     const fix=windowAt(.30,.69),twist=sin(t*4.2)*.042*fix;
+    s.solid('lift',-.23,.02,2.17,1.13,1.05);
     box(-.23,.02,.28,2.17,1.13,.38,yellow);
     for(const x of [-.94,.48])for(const y of [-.53,.57])wheel(x,y,.22,.22,.15);
     const span=.5*Math.sqrt(1.76**2-((H-.53)/2)**2);
@@ -1727,6 +1767,7 @@ function dailyStreet(s){
      rod([-1.23,y,H+1.02],[.77,y,H+1.02],.032,orange);
     }
     for(const x of [-1.23,.77])rod([x,-.525,H+1.02],[x,.565,H+1.02],.03,orange);
+    s.solid('pole',1.41,.01,.15,.15,4.72);
     rod([1.41,.01,0],[1.41,.01,4.72],.071,iron);rod([1.41,.01,4.72],[.43,.01,4.72],.055,iron);
     box(.53,.01,4.648,.53,.32,.13,steel);ball(.53,.01,4.564,.21,.146,.072,u>.634?'#fff2bc':'#9ea5a3');
     const p=work(.22,.02,0,{z:H,helmet:true,left:[.25,-.1,1.02+fix*.71],right:[.35,.10,1.05+fix*.55+twist]});
@@ -1753,10 +1794,11 @@ function dailyStreet(s){
     }else{
      const hop=skate&&!turn?max(0,1-((abs(x)-.66)/.43)**2)*.133:0;
      const kick=max(0,sin(travel*2.91))*min(1,v),z=hop+.12;
-     const p=at(x,y,0,a);
-     person(x,y,a,{role:'teen',z,helmet:true,crouch:.12+kick*.18,
+     const rig=person(x,y,a,{role:'teen',z,helmet:true,crouch:.12+kick*.18,
       ...skate?{left:[.03,-.55,1.21+hop],right:[-.084,.53,1.1+hop]}:carry(.39,.19,.88),
       ankles:[[-.151-.15*kick,-.079,.074],[.149,.054,.074]]});
+     [x,y]=rig(0,0);a=rig.angle;
+     const p=at(x,y,0,a);
      box(x,y,z-.025,.76,.235,.055,skate?blue:red,a);
      for(const k of [-1,1]){
       const end=.30*k;
@@ -1773,6 +1815,7 @@ function dailyStreet(s){
     break;
    }
    case 83:{ // Squeegee clears individual bands of the window.
+    s.solid('shop',0,1.43,3.64,.17,2.62);
     box(0,1.445,1.3,3.58,.13,2.62,'#52727e');
     for(const z of [.12,.53,2.55])box(0,1.357,z,3.64,.088,.07,iron);
     for(const x of [-1.77,0,1.77])box(x,1.36,1.32,.066,.083,2.49,iron);
@@ -1830,6 +1873,7 @@ function dailyStreet(s){
    }
    case 90:{ // Fixed-length chains give the seat its pendulum arc.
     const L=1.68,theta=.73*sin(t*Math.sqrt(9.81/L))*windowAt(.015,.985,.16),x=L*sin(theta),z=2.17-L*cos(theta);
+    for(const j of [-1,1])s.solid('swing'+j,0,j*.87,2.45,.10,2.17);
     for(const j of [-1,1])for(const k of [-1,1])rod([k*1.21,j*.87,.01],[0,j*.83,2.17],.044,red);
     rod([0,-.95,2.17],[0,.95,2.17],.056,blue);
     for(const j of [-1,1])rod([0,j*.227,2.17],[x,j*.227,z],.017,iron);
@@ -1838,6 +1882,7 @@ function dailyStreet(s){
     break;
    }
    case 91:{ // Ballistic flight and a flexible bed during compression.
+    s.solid('trampoline',0,0,2.5,2.5,.71);
     const r=(t*.98)%1,v=windowAt(0,1,.14),flight=min(1,r/.78),dip=.16*v*max(0,sin((r-.78)/.22*P))*(r>.78);
     const rise=.75*v*4*flight*(1-flight),h=.71;
     person(0,0,0,{role:'child',child:true,z:h-dip+rise,crouch:dip*2.5,left:[.064,-.33,.77+rise*.34],right:[.064,.33,.77+rise*.34]});
@@ -1976,6 +2021,7 @@ function dailyStreet(s){
     for(let j=1;j<=11;j++)rod([-.77,.24+j*.075,.267*j],[.77,.24+j*.075,.267*j],.029,wood);
     box(0,1.48,3.21,4.12,.21,.154,wood);
     // Porch columns support the beam and the plug, even away from the facade.
+    for(const j of [-1,1])s.solid('col'+j,1.86*j,1.56,.14,.14,3.14);
     for(const j of [-1,1])box(1.86*j,1.56,1.568,.139,.139,3.136,wood);
     box(0,1.84,3.31,4.12,.90,.087,iron);
     const v=speed(1.602,.07,.24)+speed(1.602,.715,.9)+speed(.93,.255,.682);
@@ -2000,7 +2046,7 @@ function dailyStreet(s){
 // Cache the local catchment, never a global scan of the address registry.
 function placesNear(E,x,y,r=90){
  const result=[],venues=E.urbanSitesNear(x,y,r+28),roads=E.roadsNear(x,y,r+30),stops=E.busStopsNear(x,y,r+14),
- boxes=venues.flatMap(s=>s.buildings||[]),parked=E.parkedNear(x,y,r+12);
+ boxes=venues.flatMap(s=>s.buildings||[]).concat(E.settlementDetailsNear(x,y,r+14)),parked=E.parkedNear(x,y,r+12);
  const near=(X,Y)=>Math.abs(X-x)<r&&Math.abs(Y-y)<r;
  function add(key,kind,X,Y,a,extra={}){
   if(!near(X,Y)||result.some(q=>Math.hypot(q.x-X,q.y-Y)<(q.kind==='walk'&&kind==='walk'?12:10)))return false;
@@ -2076,13 +2122,120 @@ function placesNear(E,x,y,r=90){
  for(const q of candidates)add(q.key,q.kind,q.x,q.y,q.a);
  return result;
 }
+// Sweep a short ground step against oriented footprints, including thin rails.
+// A hand or tool may reach over a fence. The torso cannot change sides simply
+// because both sampled endpoints are clear.
+function blockedWalk(x,y,X,Y,barriers){
+ for(const b of barriers){
+  const dx=x-b.x,dy=y-b.y,ux=X-x,uy=Y-y;
+  if(b.r){
+   const t=clamp(-(dx*ux+dy*uy)/(ux*ux+uy*uy||1));
+   if((dx+ux*t)**2+(dy+uy*t)**2<b.r*b.r)return true;
+   continue;
+  }
+  const f=dx*b.c+dy*b.s,l=dy*b.c-dx*b.s,v=ux*b.c+uy*b.s,w=uy*b.c-ux*b.s;
+  let from=0,to=1;
+  if(Math.abs(v)<1e-8){if(Math.abs(f)>=b.L)continue;}
+  else{
+   const m=-f/v,d=b.L/Math.abs(v);from=Math.max(0,m-d);to=Math.min(1,m+d);
+   if(from>to)continue;
+  }
+  if(Math.abs(w)<1e-8){if(Math.abs(l)>=b.W)continue;}
+  else{
+   const m=-l/w,d=b.W/Math.abs(w);from=Math.max(from,m-d);to=Math.min(to,m+d);
+   if(from>to)continue;
+  }
+  return true;
+ }
+ return false;
+}
+// Keep the original motion and animation cadence in free space. When an
+// obstruction appears, sidestep along its edge, then walk back to the route
+// at human speed. Never interpolate across a change of activity or identity.
+function guideResident(E,p,prior,dt,bodies,occupied){
+ if(p.inCar||(p.z||0)>.46)return p;
+ const walls=[],x=p.x,y=p.y;
+ const old=prior&&prior.residentId===p.residentId&&prior.daily===p.daily&&dt>=0&&dt<=.36&&!prior.inCar?prior:null;
+ const X=old?.x??x,Y=old?.y??y;
+ for(const b of bodies){
+  if(b.site===p.scene&&b.seat&&!p.reaction)continue;
+  const dx=b.x-x,dy=b.y-y,h=(b.length+b.width)/2+1.5;
+  if(dx>h&&b.x-X>h||dx< -h&&b.x-X< -h||dy>h&&b.y-Y>h||dy< -h&&b.y-Y< -h)continue;
+  const clearance=b.dailyProp?.266:.354;
+  walls.push({x:b.x,y:b.y,v:b.v||0,c:Math.cos(b.a),s:Math.sin(b.a),L:b.length*.5+clearance,W:b.width*.5+clearance});
+ }
+ for(const q of occupied){
+  if(Math.abs(q.x-x)>3||Math.abs(q.y-y)>3)continue;
+  const r=p.dog||q.dog?.44:p.child||q.child?.51:p.daily===45&&p.scene===q.scene?.50:.565;
+  walls.push({x:q.x,y:q.y,r});
+ }
+ const dx=x-X,dy=y-Y,d=Math.hypot(dx,dy),speed=p.jogging||p.riding||p.dog?Math.max(3.15,p.v||0):Math.max(1.48,Math.min(2.1,(p.v||0)*1.12));
+ const distance=dt*speed;
+ const blocked=blockedWalk(X,Y,x,y,walls);
+ if(!blocked&&(!old?.avoiding||d<=distance+.012))return p;
+ if(old&&d<=distance+.012&&d<=.18&&!blockedWalk(x,y,x,y,walls))return p;
+ const roadBlocked=(x,y)=>E.roadsNear(x,y,9).some(r=>E.projection(r,x,y).dist<r.width*.5+.16);
+ const safe=(x,y)=>!roadBlocked(x,y)&&!['water','boundary'].includes(E.landAt(x,y));
+ const position=(x,y,a,v)=>({...p,x,y,avoiding:true,walking:v>.05,v,a,walkDistance:(old?.walkDistance??p.walkDistance??0)+(old?Math.hypot(x-X,y-Y):0)});
+ if(old&&!blockedWalk(X,Y,X,Y,walls)){
+  // Keep a chosen corner until it is reached. A fresh left/right choice on
+  // every frame would make the resident oscillate against a long bumper.
+  const candidates=[];
+  if(!blocked)candidates.push({x,y,cost:0});
+  else{
+   const propose=(u,v)=>{
+    const length=Math.hypot(u-X,v-Y);
+    if(length<.04||length>4.6||blockedWalk(X,Y,u,v,walls)||!safe(u,v))return;
+    const goal=Math.hypot(u-x,v-y),turn=Math.abs(E.ang(Math.atan2(v-Y,u-X)-old.a));
+    // If the next corner is blocked by another obstacle, wait rather
+    // than pacing back and forth between two corners on this side.
+    if(old.avoiding&&turn>2.62&&goal>=d-.18)return;
+    candidates.push({x:u,y:v,cost:length+goal+.22*turn});
+   };
+   if(old.detour)propose(old.detour.x,old.detour.y);
+   if(!candidates.length)for(const b of walls){
+    if(!blockedWalk(X,Y,x,y,[b]))continue;
+    if(Math.abs(b.v)>.8)break;
+    if(b.r){
+     const a=Math.atan2(dy,dx);
+     for(const side of [-1,1])propose(b.x-side*Math.sin(a)*(b.r+.19),b.y+side*Math.cos(a)*(b.r+.19));
+    }else{
+     for(const q of [-1,1])for(const k of [-1,1]){
+      const f=q*(b.L+.13),l=k*(b.W+.13);
+      propose(b.x+f*b.c-l*b.s,b.y+f*b.s+l*b.c);
+     }
+    }
+   }
+   candidates.sort((a,b)=>a.cost-b.cost);
+  }
+  for(const q of candidates){
+   const a=Math.atan2(q.y-Y,q.x-X),step=Math.min(distance,Math.hypot(q.x-X,q.y-Y));
+   if(step<.001)continue;
+   const u=X+Math.cos(a)*step,v=Y+Math.sin(a)*step;
+   if(!safe(u,v))continue;
+   const result=position(u,v,a,step/dt);
+   if(blocked)result.detour=q;
+   return result;
+  }
+  return position(X,Y,old.a,0);
+ }
+ // Only spawning or a moving obstruction can invalidate an existing stance.
+ // Restore to the nearest free patch on the same side, never into traffic.
+ const a=old?Math.atan2(Y-y,X-x):p.a;
+ for(const r of [.08,.18,.30,.45,.62,.84,1.15,1.48,1.84,2.24,2.72,3.1])for(let j=0;j<16;j++){
+  const dir=a+TAU*j/16,qx=X+r*Math.cos(dir),qy=Y+r*Math.sin(dir);
+  if(!blockedWalk(qx,qy,qx,qy,walls)&&safe(qx,qy))return position(qx,qy,p.a,0);
+ }
+ return null;
+}
 function create(E,profile){
  let cache=null,frame=null,events=null;
  const clips=new Map(),memory=new Map(),audio=[];
  // Reading parking or pedestrians must never call the towing/ambulance
  // planner: those solvers are themselves clients of the parking grid.
- let rescue=null;
+ let rescue=null,observed=null;
  function observe(g,responders){
+  observed={g,responders,at:g.worldT};
   const ambulance=responders.find(o=>o.n.medical||o.n.service===1);
   rescue=ambulance?{g,p:ambulance.p}:null;
   if(events?.g===g&&ambulance)events.ambulance=ambulance.p;
@@ -2110,9 +2263,9 @@ function create(E,profile){
   if(!events||p.inCar||p.falling||p.riding||p.officer||p.medic||p.player||p.work||p.seated||(p.z||0)>.23||p.id==null)return p;
   const now=g.worldT??g.t??events.at,dx=p.x-g.x,dy=p.y-g.y,d=Math.hypot(dx,dy),alert=events.ambulance;
   if(d>37&&(!alert||Math.hypot(p.x-alert.x,p.y-alert.y)>23))return p;
-  const h=hash(p.id);
-  let r=memory.get(p.id);
-  if(!r){r={last:now,bark:-Infinity,splash:-Infinity,start:-Infinity,run:-Infinity};memory.set(p.id,r);}
+  const h=hash(p.id),memoryKey=p.daily?p.residentId+'-'+p.daily:p.id;
+  let r=memory.get(memoryKey);
+  if(!r){r={last:now,bark:-Infinity,splash:-Infinity,start:-Infinity,run:-Infinity};memory.set(memoryKey,r);}
   r.last=now;
   const car=E.vehicle(g.index),c=Math.cos(g.a),s=Math.sin(g.a),f=(c*dx+s*dy)*Math.sign(g.v||1),l=Math.abs(c*dy-s*dx),speed=Math.abs(g.v||0);
   const family=p.family||p.child||p.role==='mother',pet=p.dog||p.hasDog||p.onFootpath&&/^(wood|garden)-walk-.*-0$/.test(p.id);
@@ -2178,7 +2331,23 @@ function create(E,profile){
   if(!cache||Math.abs(x-cache.x)+Math.abs(y-cache.y)>18){
    cache={x,y,places:placesNear(E,x,y,98)};
   }
-  const list=[],cars=[],people=[];
+  const list=[],cars=[],people=[],parts=[],positions=new Map(),occupied=[];
+  const elapsed=frame?now-frame.now:Infinity;
+  // This opt-out path never calls our own parking, recovery or scenery
+  // callbacks. Emergency crews are read from the last observed render pass.
+  const world=E.pedestrianSceneBodies(g,x,y,86,null,g,true);
+  if(observed?.g===g&&Math.abs(observed.at-now)<.36)for(const {n,p} of observed.responders){
+   if(p&&n&&Number.isFinite(p.a))world.push({...p,length:E.actorLength(n),width:E.actorWidth(n)});
+  }
+  if(g.playerAvatar?.outside&&Number.isFinite(g.playerAvatar.x)&&Number.isFinite(g.playerAvatar.y)){
+   world.push({x:g.playerAvatar.x,y:g.playerAvatar.y,a:0,length:.56,width:.56});
+  }
+  // A closing bumper must be seen by the engine's contact sweep before a
+  // walker is displaced by the car; emergency escapes remain speed limited.
+  const moving=Math.abs(g.v)>.03&&!g.playerAvatar?.outside;
+  const ownCount=E.vehicle(g.index).trailer?2:1;
+  const bodies=world.slice();
+  const clipJobs=new Map();
   const currentWeather=weather||E.weatherAt(new Date(now*1000));
   for(const place of cache.places){
    const distance=Math.hypot(x-place.x,y-place.y);if(distance>76)continue;
@@ -2186,20 +2355,44 @@ function create(E,profile){
    let job=schedule(place,now,currentWeather,n&&{...n,departure:n.d-stop.d});
    const yard=yardType(place);
    if(!job&&(yard==='lawn'||yard==='workshop'))job={id:0,index:-1,u:0,duration:1};
-   if(!job)continue;
-   const item=scene(place,job,false,false,profile);
-   if(item.cars.length){
-    const blocked=clips.get(place.key);
-    if(blocked===job.index)continue;
-    if(blocked!==job.index+'-clear'){
-     const clash=item.cars.some(v=>Math.hypot(v.x-g.x,v.y-g.y)<(E.vehicle(g.index).length+5)/2||
-       g.streetParked?.some(c=>Math.hypot(v.x-c.x,v.y-c.y)<4));
-     if(clips.size>300)clips.clear();
-     clips.set(place.key,clash?job.index:job.index+'-clear');
-     if(clash)continue;
+   // Keep the parked vehicle between successive garage operations. The
+   // short pause in the schedule must never open a gap to drive through.
+   const prior=frame?.jobs.get(place.key);
+   if(!job&&prior?.cars.length&&elapsed<.4&&(place.kind==='garage'||place.kind==='station')&&now-prior.ended<=1.6){
+    const item={place,job:prior.job,people:[],cars:prior.cars,solids:[],distance,ended:prior.ended};
+    if(!item.cars.some(v=>v.id===g.accident?.wreck?.id||g.removedParked?.includes(v.id))){
+     cars.push(...item.cars);clipJobs.set(place.key,item);
+     for(const v of item.cars)bodies.push({...v,length:E.actorLength(v),width:E.actorWidth(v)});
     }
-    if(item.cars.some(v=>v.id===g.accident?.wreck?.id||g.removedParked?.includes(v.id)))continue;
-    cars.push(...item.cars);
+    continue;
+   }
+   if(!job)continue;
+   let item=scene(place,job,false,false,profile);
+   if(job.id===35&&prior?.job.id===35&&job.index===prior.job.index&&elapsed<.36&&prior.solids.length){
+    // The only translating rigid prop is the trailer being coupled. Hold its
+    // pose and operator together if anything occupies the next section.
+    const lastU=prior.job.u,travel=Math.min(job.u,lastU+Math.max(0,elapsed)*1.2/job.duration);
+    if(travel<job.u)item=scene(place,{...job,u:travel},false,false,profile);
+    const bed=item.solids[0];
+    if(world.some(b=>E.npcContact(bed,b)))item=scene(place,prior.job,false,false,profile);
+   }
+   item.ended=now;clipJobs.set(place.key,item);
+   if(item.cars.length||item.solids.length){
+    if(item.cars.some(v=>v.id===g.accident?.wreck?.id||g.removedParked?.includes(v.id))){clipJobs.delete(place.key);continue;}
+    const vehicles=item.cars.map(v=>({...v,length:E.actorLength(v),width:E.actorWidth(v)}));
+    const solids=[...vehicles,...item.solids];
+    const stamp=job.index+'/'+job.id,seen=clips.get(place.key);
+    if(seen?.stamp===stamp&&seen.blocked){clipJobs.delete(place.key);continue;}
+    if(seen?.stamp!==stamp||!prior){
+     const clash=solids.some(s=>{
+      const box={...s,length:s.length+.14,width:s.width+.14};
+      return world.some(b=>Math.abs(b.x-s.x)<b.length+b.width+4&&Math.abs(b.y-s.y)<b.length+b.width+4&&E.npcContact(box,b));
+     });
+     if(clips.size>300)clips.clear();
+     clips.set(place.key,{stamp,blocked:clash});
+     if(clash){clipJobs.delete(place.key);continue;}
+    }
+    cars.push(...item.cars);parts.push(...item.solids);bodies.push(...solids);
    }
    item.distance=distance;
    item.people=item.people.map(p=>react(g,p));
@@ -2212,11 +2405,33 @@ function create(E,profile){
      parent[l>0?'right':'left']=[.28,l*.36,1.01];parent.look=l*.94;kid.protected=true;
     }
    }
-   people.push(...item.people.filter(p=>!p.dog&&!p.inCar&&(p.z||0)<.46));
    list.push(item);
   }
+  // Resolve people after all fixtures and vehicles have been gathered. A
+  // scene near the edge of the cache has no priority over its neighbours.
+  for(const item of list){
+   const close=bodies.filter(b=>Math.abs(b.x-item.place.x)<8+(b.length+b.width)/2&&Math.abs(b.y-item.place.y)<8+(b.length+b.width)/2);
+   item.people=item.people.map(p=>{
+    const last=frame?.positions.get(p.id);
+    let obstacles=close;
+    if(moving&&last&&elapsed<.36&&Math.abs(last.x-g.x)+Math.abs(last.y-g.y)<26){
+     // Do not throw somebody out of the swept path if the player's bumper
+     // has just reached their previous position. The engine handles impact.
+     obstacles=close.filter(b=>b!==world[0]&&(ownCount<2||b!==world[1])||E.pedestrianClearance(last,b)>.36);
+    }
+    const q=guideResident(E,p,last,elapsed,obstacles,occupied);
+    if(!q)return null;
+    positions.set(q.id,q);
+    if(!q.inCar&&(q.z||0)<.46){occupied.push(q);if(!q.dog)people.push(q);}
+    return q;
+   }).filter(Boolean);
+  }
   list.sort((a,b)=>a.distance-b.distance);
-  frame={now,x,y,g,list,people,cars};return frame;
+  frame={now,x,y,g,list,people,cars,parts,positions,jobs:clipJobs};return frame;
+ }
+ function solids(g,radius=90){
+  if(!g||!Number.isFinite(g.worldT))return [];
+  return snapshot(g).parts.filter(b=>Math.abs(b.x-g.x)<=radius+4&&Math.abs(b.y-g.y)<=radius+4);
  }
  function parking(g){
   if(!g||g!==events?.g||!Number.isFinite(g.worldT))return [];
@@ -2227,7 +2442,7 @@ function create(E,profile){
   return snapshot(g).people.filter(p=>Math.hypot(p.x-g.x,p.y-g.y)<r);
  }
  function artwork(item,detail=true){
-  if(!item.art||item.full!==detail){item.full=detail;item.art=scene(item.place,item.job,detail,true,profile);}
+  if(!item.art||item.full!==detail){item.full=detail;item.art=scene(item.place,item.job,detail,true,profile,item.people);}
   return item.art.faces;
  }
  function sounds(g){
@@ -2236,7 +2451,7 @@ function create(E,profile){
   if(active)out.push({name:'mower',x:active.people[0]?.x??active.place.x,y:active.people[0]?.y??active.place.y});
   return out;
  }
- return {snapshot,react,horn,contact,parking,artwork,sounds,observe};
+ return {snapshot,react,horn,contact,parking,artwork,sounds,observe,solids};
 }
 root.DrivingDaily=Object.freeze({create,calendar,schedule,choices,placesNear,scene});
 })(globalThis);

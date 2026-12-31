@@ -207,7 +207,13 @@ void main(){
    float enamel=1.-.46*smoothstep(2.,2.7,uDimensions.z);
    float coat=((.235+.34*fresnel+.14*fresnel*fresnel+.085*max(n.z,0.))*enamel+.085*film)*(.65+.68*gloss);
    // Paint remains visible under the varnish, with a darker lower sill.
-   color*=.75+.25*smoothstep(.24,.66,vPosition.z);
+   // Lower doors reflect the darker road. At the belt line the lacquer
+   // catches the bright horizon even under a broad overcast sky.
+   float zBody=vPosition.z/max(.1,uDimensions.z);
+   float shoulder=(1.-smoothstep(.0,.095,abs(zBody-.56)))*(1.-abs(n.z));
+   color*=.64+.36*smoothstep(.18,.53,zBody);
+   color+=vec3(.083,.094,.101)*day*shoulder*enamel;
+   color+=vec3(.082,.091,.10)*day*horizon*enamel;
    color=color*(1.-.76*coat)+environment*coat+vec3(1.,.965,.88)*sun;
   }else if(vMaterial==4){
    float upper=smoothstep(.45,.95,vPosition.z/uDimensions.z);
@@ -871,9 +877,11 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
     blue=.11*(1-weight)+eb*weight+.155*upper*day+.932*sun;
    }else{
     const coat=mat===3?.66:mat===2?.36:(.235+.34*fresnel+.14*fresnel*fresnel+.085*Math.max(nz,0))*enamel+.085*film;
-    const diffuse=mat===0?(.75+.25*smooth(.24,.66,p[2]))*(1-.76*coat):1-coat;
+    const zBody=p[2]/Math.max(.1,H);
+    const diffuse=mat===0?(.64+.36*smooth(.18,.53,zBody))*(1-.76*coat):1-coat;
+    const highlight=mat===0?day*enamel*(1-.76*coat)*(horizon+(1-smooth(0,.095,Math.abs(zBody-.56)))*(1-Math.abs(nz))):0;
     const base=(.425+.22*Math.max(0,nz)+.345*diff+.19*soft)*(.55+.45*amb)*(.73+.27*smooth(.12,.62,p[2]))*diffuse+(mat===0?0:(.08+.08*day)*(1-sky));
-    red=c[0]*base+er*coat+sun;green=c[1]*base+eg*coat+.965*sun;blue=c[2]*base+eb*coat+.88*sun;
+    red=c[0]*base+er*coat+sun+.082*highlight;green=c[1]*base+eg*coat+.965*sun+.092*highlight;blue=c[2]*base+eb*coat+.88*sun+.10*highlight;
    }
    for(const l of lights){
     const dx=l.x-p[0],dy=l.y-p[1],dz=l.z-p[2],d2=dx*dx+dy*dy+dz*dz,d=Math.sqrt(Math.max(.01,d2));
