@@ -38,12 +38,14 @@ function* htmlFiles(dir){
 }
 let scanned=0,referenced=0,updated=0;
 for(const path of htmlFiles(root)){
+ // The simulator owns its dialog headers. Replacing one with the course
+ // menu removes required controls and breaks the release digest.
+ if(path===join(root,'driving-world.html'))continue;
  scanned++;
  const original=readFileSync(path,'utf8');
  let prepared=original;
  // Static academy documents do not load Expo's web shell.
- // The simulator's release digest is checked against unmodified GitHub sources.
- if(!path.endsWith('/driving-world.html')&&!path.includes('/forms/')&&!prepared.includes('/office-traffic.js')&&!/<meta\b[^>]*(?:content-security-policy|http-equiv=["']refresh)/i.test(prepared)){
+ if(!path.includes('/forms/')&&!prepared.includes('/office-traffic.js')&&!/<meta\b[^>]*(?:content-security-policy|http-equiv=["']refresh)/i.test(prepared)){
   prepared=prepared.replace(/<\/head>/i,'<script defer src="/office-traffic.js?v=2" referrerpolicy="no-referrer"></script></head>');
  }
  if(/<header\b/i.test(prepared)&&!prepared.includes('/academy/course-share.js')){
