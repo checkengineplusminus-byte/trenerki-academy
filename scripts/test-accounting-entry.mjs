@@ -83,18 +83,25 @@ test('Data odniesienia i link nie są bez dowodu potwierdzeniem aktualności pra
  assert.doesNotMatch(active,/Data sprawdzenia treści prawnej:/);
  assert.doesNotMatch(active,/>Otwórz urzędowe źródło<\/Text>/);
 });
-test('Lekcja księgowości ma pięć czytelnych ekranów i objaśnienia dla początkujących',()=>{
+test('Jeden przewijany temat księgowości zawiera pełne opracowanie, przykłady i ćwiczenia',()=>{
  const ui=readFileSync(new URL('../app/temat-ksiegowosci.tsx',import.meta.url),'utf8');
  for(const id of ["id:'learn'","id:'example'","id:'practice'","id:'homework'","id:'summary'"])
   assert.ok(ui.includes(id),'Brak kroku '+id);
  assert.match(ui,/BEGINNER_GUIDES/);
- assert.match(ui,/introComplete&&currentSection/);
- assert.match(ui,/!introComplete&&<View/);
- assert.ok(ui.includes('Rozumiem — pokaż pierwszą część'));
+ assert.doesNotMatch(ui,/introComplete|readThrough|sectionIndex|quizIndex|step===|Czytaj dalej|Następna część|Poprzednia część|pokaż pierwszą część|Następny przykład|Odkryj następny krok|Następne ćwiczenie/);
+ assert.ok(ui.includes('sections.map('),'Każda część należy do treści strony');
+ assert.ok(ui.includes('readingBlocks(section).flat().map('),'Wszystkie akapity bez odsłaniania fragmentów');
+ assert.ok(ui.includes('<Reading section={section}/>'));
+ assert.ok(ui.includes('Math.max(examples.length,tables.length)'));
+ assert.ok(ui.includes('steps.map(')&&ui.includes('<ExampleTable table={tables[i]}/>'));
+ assert.ok(ui.includes('exercises.map(')&&ui.includes('ĆWICZENIE {i+1}'));
+ assert.ok(ui.includes('onPress={()=>goStep(item.id)}'));
+ for(const section of ['example','practice','homework','summary'])assert.ok(ui.includes("anchor('"+section+"')"));
+ assert.ok(ui.includes('scrollIntoView(')&&ui.includes('scroll.current?.scrollTo('));
+ assert.ok(ui.includes('if(!readIntro)')&&ui.includes("resume.current=homeworkSubmitted(h.data)?'summary':'homework'"));
+ assert.ok(ui.includes('serial.current===generation&&owner.current===userId'));
  assert.ok(ui.includes('Tu rozwiązujesz ćwiczenia'));
- assert.ok(ui.includes('ĆWICZENIE {exercises.length?quizIndex+1:0}'));
  assert.ok(ui.includes('Tu oddajesz rozwiązanie'));
- assert.ok(ui.includes('Tu rozwiązujesz ćwiczenia'));
  assert.ok(ui.includes('goStep(\'summary\')'));
  assert.ok(ui.includes('showExtraHomework&&'));
  assert.ok(ui.includes('showGlossary&&(m.glossary||[]).map'));
