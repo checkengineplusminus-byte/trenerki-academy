@@ -8527,7 +8527,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  $("turn-help").onclick=()=>{g.turnHelp=g.turnHelp===false;g.turnAssist=null;g.turnHeld=0;g.turnManualNode=null;g.turnHeldNode=null;$("turn-help").setAttribute("aria-pressed",String(g.turnHelp));$("turn-help").textContent="Pomoc przy skręcie: "+(g.turnHelp?"włączona":"wyłączona");save();};
  $("tank").onclick=openFuel;
  function shareLabel(){const label=shared?"Udostępnij":"Udostępnij · +200 pkt";$("share").dataset.label=label;$("share").setAttribute("aria-label",label);}
- $("theory-panel").hidden=true;$("settings-panel").hidden=true;$("adr-notice").hidden=true;
+ $("wallet-panel").hidden=true;$("theory-panel").hidden=true;$("settings-panel").hidden=true;$("adr-notice").hidden=true;
  $("settings-toggle").onclick=()=>{if(!ready||garageMode||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"||overviewOpen||!$("mission-panel").hidden||!$("settings-panel").hidden||!$("theory-panel").hidden)return;pause();showFaultHistory();$("settings-panel").hidden=false;};
  $("theory-toggle").onclick=()=>{$("settings-panel").hidden=true;openTheory();};$("theory-current").onclick=()=>openTheory(E.roadQuizQuestion(g)?.lesson?.theoryLesson);$("theory-close").onclick=()=>{$("theory-panel").hidden=true;focusDriving();};
  $("settings-close").onclick=()=>{$("settings-panel").hidden=true;};
