@@ -69,3 +69,28 @@ for(const p of world.places){
 console.log({samples,vertices,casts,shapes,routes,encounters,repeated});
 assert.deepEqual(repeated,[]);
 if(!process.env.QUICK_POLAND)assert.equal(encounters,300);
+// Drive up in the lane nearest the event. Warnings have to track actual
+// bodies and the vehicle heading. The horn also moves the waiting car.
+if(!process.env.QUICK_POLAND){
+ for(const n of [9,129,228,253,260,286,291,292]){
+  const p=world.places[n-1],r=E.roads[p.road],dir=p.lateral>0?1:-1,d=dir===1?p.d:r.len-p.d;
+  let t=5000+n*150;
+  for(let i=0;i<1000;i++,t+=.1)if(D.polandSchedule(p,t,wet).u<.01)break;
+  Object.assign(g,E.lane(r,dir,Math.max(.3,d-12)),{a:E.direct(r,dir).a,worldT:t,v:0,traffic:[]});
+  let warning='',motor,fx=new Set();
+  for(let i=0;i<240;i++){
+   g.worldT=t+i*.1;
+   const item=daily.snapshot(g,wet).list.find(o=>o.place.key===p.key);
+   warning||=daily.roadNotice(g);
+   for(const k of daily.sounds(g))fx.add(k.name);
+   if(n===129&&i===6){motor=item.solids.find(b=>b.id.endsWith('-motor'));daily.horn(g);}
+   if(n===129&&i===36){
+    const b=item.solids.find(o=>o.id.endsWith('-motor'));
+    assert(Math.hypot(b.x-motor.x,b.y-motor.y)>3);
+   }
+  }
+  if([228,253,260,286,292].includes(n))assert(warning,'hazard '+n);
+  if(n===9||n===291||n===292)assert(fx.has(n===9?'bark':n===291?'graze':'grit'),'sound '+n);
+ }
+ console.log('PASS road notices, spatial sound triggers and response to horn');
+}
