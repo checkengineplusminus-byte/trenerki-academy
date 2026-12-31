@@ -675,7 +675,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261231-clearance3"></script><script src="./driving-authored-renderer.js?v=20261231-clearance3"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261231-clearance3"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js?v=20261231-clearance3"></script><script src="./driving-careers.js"></script><script src="./driving-residents.js?v=20261231-clearance3"></script><script src="./driving-life-ui.js?v=20261231-foot"></script><script src="./driving-audio.js?v=20261231-street"></script>
+<script src="./driving-authored-mesh.js?v=20261231-clearance3"></script><script src="./driving-authored-renderer.js?v=20261231-clearance3"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261231-habitat1"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js?v=20261231-clearance3"></script><script src="./driving-careers.js"></script><script src="./driving-residents.js?v=20261231-habitat1"></script><script src="./driving-life-ui.js?v=20261231-foot"></script><script src="./driving-audio.js?v=20261231-street"></script>
 <script src="./driving-practical-exam.js?v=20261231-yard"></script><script src="./driving-practical-routes.js?v=20261214"></script><script src="./driving-practical-visuals.js?v=20261231-yard"></script>
 <script>
 (function browser(){
@@ -752,7 +752,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  let practicalExamSession=null,practicalExamLoading=false,practicalExamMenu=false,practicalExamPanelKey="",practicalExamSpoken="",practicalExamBankValidated=null;
  let g=E.fresh(),running=false,ready=!embedded,restored=false,shared=false,sharing=false,zoom=1,last=0,carry=0,w=1,h=1,dpr=1,mode=matchMedia("(pointer:fine)").matches?"keyboard":"touch",saveAt=0,lastMessage="";
  let life=null,walkAvatar=null,walkYaw=0,walkStick=null,walkTap=null;
- const daily=globalThis.DrivingDaily?.create(E,p=>citizenProfile(p,p.color||"#697e92"));
+ const daily=globalThis.DrivingDaily?.create(E,p=>citizenProfile(p,p.color||"#697e92"),true);
  E.registerStreetActors((world,reach)=>[
   ...roadCrewNear(world,reach),...estateLife(world,reach).people,...E.beachPopulationNear(world,reach).people,
   ...(world===g?daily?.contact(world,reach)||[]:[])
@@ -5742,6 +5742,29 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  // Props, participants and animals share one depth test. Reuse the exact
  // trajectories in the two mirrors and the player's contact solver.
+ // Close furniture shares the articulated depth buffer with its user.
+ // Small distant objects use clipped, depth-sorted faces instead of one
+ // allocation of a full raster per flower. Mirrors use the same positions.
+ function paintHabitat(ctx,item,t,view,shade,ambient,bodies,occluderCache,mirror=false){
+  const o=item.place,scale=view.scaleAt(o.x,o.y),d=item.distance;
+  if(!Number.isFinite(scale)||scale<=0||scale*Math.max(o.height,o.length)<(mirror?1.9:1.06))return;
+  if(item.people.length){paintRoutine(ctx,item,t,view,shade,ambient,bodies,occluderCache,mirror);return;}
+  const fine=!mirror&&pressure!==2&&d<16&&scale>13,far=mirror||d>(pressure?17:27)||scale<6;
+  const raw=globalThis.DriveHabitat.geometry(item,fine,far);
+  for(const f of raw)f.color=shade(f.color,ambient*f.k);
+  if(fine||(!o.plant&&d<20&&!mirror&&pressure!==2)){
+   const projected=[],cover=citizenOccluderFaces({...o,sceneRadius:Math.max(1,o.width,o.length)},bodies,view,occluderCache,projected);
+   paintDepthFaces(ctx,raw,view,384,cover,projected,pressure?.72:1);return;
+  }
+  const faces=citizenProjectedFaces(raw,view);
+  for(const f of faces){let z=0;for(const p of f.points)z+=p[2];f.z=z/f.points.length;}
+  faces.sort((a,b)=>a.z-b.z);
+  for(const f of faces){
+   const pts=f.points;ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
+   for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);
+   ctx.closePath();ctx.fillStyle=f.color;ctx.fill();
+  }
+ }
  function paintRoutine(ctx,item,t,view,shade,ambient,bodies,occluderCache,mirror=false){
   const anchor=item.place,k=view.scaleAt(anchor.x,anchor.y);
   if(!(k>1.35))return;
@@ -6349,7 +6372,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     objects.push({depth:view.depth(truck.p.x,truck.p.y),paint:()=>{const raw=[];raw.loads=[];mirrorRecoveryFaces=raw;try{vehicle(truck.n,truck.p);vehicle(wreck.n,wreck.p);}finally{mirrorRecoveryFaces=null;}paintDepthFaces(c,raw,view,256);}});
    }
    for(const b of E.livingAnimalsNear(view.origin.x,view.origin.y,reach,g.worldT))if(view.sees(b,3,2)&&view.scaleAt(b.x,b.y)*Math.max(...E.animalDimensions(b.species))>.75)queue(b.x,b.y,()=>animalMesh(b,g.worldT,view.scaleAt(b.x,b.y),(x,y)=>view.depth(x,y),polygon,shade,ambient),3);
+   for(const item of daily?.snapshot(g,weather).decor||[]){
+    const o=item.place;
+    if(item.distance<(o.plant?22:38)&&view.sees(o,Math.max(o.length,2),Math.max(o.height,2)))
+     queue(o.x,o.y,()=>paintHabitat(c,item,visualT,view,shade,ambient,mirrorCitizenBodies,occluderCache,true),4);
+   }
    for(const item of daily?.snapshot(g,weather).list||[]){
+    if(item.decor)continue;
     const {x,y}=item.place;
     if(item.distance<=52&&view.sees(item.place,8,7))queue(x,y,()=>paintRoutine(c,item,visualT,view,shade,ambient,mirrorCitizenBodies,occluderCache,true),7);
    }
@@ -8616,6 +8645,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(oblique)add(q.x,q.y,()=>tree(q.x,q.y,2.8,true));else disc(q.x,q.y,2.8,"#577d51");
   }
   for(const p of E.parkingAreas){if(!visible(p.x,p.y,22))continue;box(p.x-13,p.y-11,26,20,"#626c72");for(let i=-3;i<=3;i++){line(p.x+i*3.3,p.y-9,p.x+i*3.3,p.y-3,"#f4f1dd",.12);line(p.x+i*3.3,p.y+2,p.x+i*3.3,p.y+7,"#f4f1dd",.12);}}
+  const activeWorks=new Set(streetFrame?.decor?.filter(q=>q.place.work!=null).map(q=>q.place.id)||[]);
   for(const zone of E.workZones){
    if(!span.includes(zone.r)||!visible(zone.x,zone.y,100))continue;
    const r=zone.r,controlled=zone.kind!=="shoulder",start=zone.d-zone.length/2,end=zone.d+zone.length/2;
@@ -8634,7 +8664,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     for(let d=5;d<=zone.length+70;d+=5){const u=dir===1?start-35+d:r.len-end-35+d,q=E.workLane(r,dir,u);line(p.x,p.y,q.x,q.y,"#29b5d0",.62);p=q;}
    }
    // The crew is rendered once below, using the shared human mesh.
-   for(let u=start-12;u<=end+12;u+=5){
+   for(let u=start-12,coneIndex=0;u<=end+12;u+=5,coneIndex++){
+    if(oblique&&activeWorks.has("cone-"+zone.id+"-"+coneIndex))continue;
     const off=controlled?(u<start?r.width*.25*(start-u)/12:u>end?r.width*.25*(u-end)/12:0):r.width/2+.35,p=E.lane(r,1,u,off);
     if(!visible(p.x,p.y,3))continue;
     add(p.x,p.y,()=>{const b=P(p.x,p.y),t=P(p.x,p.y,.85),k=camera.scaleAt(p.x,p.y);polygon([[b[0]-k*.28,b[1]],[t[0],t[1]],[b[0]+k*.28,b[1]]],"#df7c36");line(p.x-r.dx*.18,p.y-r.dy*.18,p.x+r.dx*.18,p.y+r.dy*.18,"#e8e4d4",.11);});
@@ -8643,7 +8674,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    add(machine.x,machine.y,()=>{solid(machine.x-1.6,machine.y-1.1,3.2,2.2,1.25,"#ce9b36");solid(machine.x-.7,machine.y-.7,1.4,1.4,2.5,"#536c70");const a=P(machine.x,machine.y,2),b=P(machine.x+Math.cos(r.a)*3,machine.y+Math.sin(r.a)*3,.4);ctx.strokeStyle="#c89b3b";ctx.lineWidth=Math.max(2,camera.scaleAt(machine.x,machine.y)*.35);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();});
    for(const dir of controlled?[1,-1]:[]){
     const u=zone.d-dir*(zone.length/2+47),p=E.lane(r,1,u,dir*(r.width/2+1.3)),phase=E.workPhase(zone,g.worldT),green=phase===dir;
-    add(p.x,p.y,()=>{const k=camera.scaleAt(p.x,p.y),a=P(p.x,p.y),b=P(p.x,p.y,2.7);ctx.strokeStyle="#737c79";ctx.lineWidth=Math.max(1,k*.12);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();solid(p.x-.17,p.y-.17,.34,.34,2.8,"#303c42");for(let i=0;i<2;i++){const q=P(p.x,p.y,2.55-i*.4);ctx.fillStyle=i===0?(green?"#632b27":"#ff4e3c"):(green?"#60e384":"#254a35");ctx.beginPath();ctx.arc(...q,Math.max(2,k*.18),0,Math.PI*2);ctx.fill();}});
+    if(!oblique||!activeWorks.has("lamp-"+zone.id+"-"+dir))add(p.x,p.y,()=>{const k=camera.scaleAt(p.x,p.y),a=P(p.x,p.y),b=P(p.x,p.y,2.7);ctx.strokeStyle="#737c79";ctx.lineWidth=Math.max(1,k*.12);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();solid(p.x-.17,p.y-.17,.34,.34,2.8,"#303c42");for(let i=0;i<2;i++){const q=P(p.x,p.y,2.55-i*.4);ctx.fillStyle=i===0?(green?"#632b27":"#ff4e3c"):(green?"#60e384":"#254a35");ctx.beginPath();ctx.arc(...q,Math.max(2,k*.18),0,Math.PI*2);ctx.fill();}});
     const a=E.lane(r,1,u,dir>0?-r.width/2+.2:-r.width/2+.2),b=E.lane(r,1,u,dir>0?r.width/2-.2:r.width/2-.2);line(a.x,a.y,b.x,b.y,"#efce60",.28);
    }
   }
@@ -9189,7 +9220,25 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   for(const buoy of E.beachBuoysNear(camera.x,camera.y,sight))if(visible(buoy.x,buoy.y,1)){const q=P(buoy.x,buoy.y,.15+Math.sin(visualT+buoy.x*.1)*.05);ctx.fillStyle="#eaa13c";ctx.beginPath();ctx.arc(...q,Math.max(1,camera.scaleAt(buoy.x,buoy.y)*.22),0,Math.PI*2);ctx.fill();}
   if(oblique&&streetFrame){
+   for(const item of streetFrame.decor||[]){
+    const o=item.place,{x,y}=o;
+    if(!visible(x,y,Math.max(o.length,o.height,1.4))||camera.viewDepth(x,y)<camera.near)continue;
+    const extent=Math.max(o.length,o.width,o.height);
+    if(o.plant&&item.distance>(pressure===2?28:52)&&extent<.94)continue;
+    const reach=o.signal?98:o.work!=null?85:o.plant?(o.height<.68?36:59):71;
+    if(item.distance<42&&o.height>.12){
+     const dark=o.plant?"rgba(31,42,17,.22)":"rgba(19,27,33,.19)";
+     const u=o.length*.54,v=o.width*.53,ca=Math.cos(o.a),sa=Math.sin(o.a),cast=Math.min(o.height*shadowLength,4.4);
+     const ring=[];
+     for(let i=0;i<8;i++){const angle=i*Math.PI/4,sx=u*Math.cos(angle),sy=v*Math.sin(angle);
+      const dx=sx*ca-sy*sa,dy=sx*sa+sy*ca,q=(dx*sunX+dy*sunY<0?cast*direct:0);
+      ring.push([x+dx-sunX*q,y+dy-sunY*q,.018]);}
+     polygon(camera.groundPolygon(ring),dark);
+    }
+    queueObject(x,y,()=>paintHabitat(ctx,item,visualT,camera,shade,ambient,citizenBodies,dailyOcclusion),reach);
+   }
    for(const item of streetFrame.list){
+    if(item.decor)continue;
     const {x,y}=item.place;
     if(!visible(x,y,7))continue;
     for(const p of item.people)if(!p.dog&&!E.casualtyUnavailable(g,p.id)&&(p.z||0)<.25)
