@@ -666,7 +666,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 </div>
 <div class="controls" id="drive-pad" role="group" aria-label="Sterowanie pojazdem"><div id="walk-stick" aria-hidden="true"><span></span></div><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny">RĘCZNY</button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div id="key-guide" aria-label="Sterowanie klawiaturą">
-<span class="car-keys"><kbd>WASD / ↑↓←→</kbd> jazda</span><span class="car-keys"><kbd>B</kbd> hamulec</span><span class="car-keys"><kbd>Spacja</kbd> ręczny</span><span class="car-keys optional"><i id="turn-left" class="turn-lamp" aria-hidden="true"></i> <kbd>Z / X</kbd> kierunki <i id="turn-right" class="turn-lamp" aria-hidden="true"></i></span><span class="car-keys medium"><kbd>E</kbd> wysiądź</span>
+<span class="car-keys"><kbd>WASD / ↑↓←→</kbd> jazda</span><span class="car-keys"><kbd>B</kbd> hamulec</span><span class="car-keys"><kbd>Spacja</kbd> ręczny</span><span class="car-keys optional"><i id="turn-left" class="turn-lamp" aria-hidden="true"></i> <kbd>Z / X</kbd> kierunki <i id="turn-right" class="turn-lamp" aria-hidden="true"></i></span><span class="car-keys optional"><kbd>K</kbd> klakson</span><span class="car-keys medium"><kbd>E</kbd> wysiądź</span>
 <span class="walk-keys"><kbd>WASD / ↑↓←→</kbd> ruch</span><span class="walk-keys"><kbd>Shift</kbd> bieg</span><span class="walk-keys optional"><kbd>Przeciągnij myszą</kbd> kamera</span><span class="walk-keys medium"><kbd>Spacja</kbd> zwrot do auta</span><span class="walk-keys"><kbd>E</kbd> wsiądź</span>
 <span class="optional"><kbd>M</kbd> mapa</span></div>
 <div class="tools" aria-hidden="true" hidden><span class="small" id="fps" aria-label="Płynność obrazu">— FPS</span></div>
@@ -2057,7 +2057,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   function trailerLampActor(g,actor,v,geometry){
    const own=!actor||actor.playerSignals===true;
    const damage=own?g.damage:actor.damage;
-   return {...actor,kind:"trailer",damage:damage?.panel?.part==="trailer"?damage:null,length:geometry.bodyLength,width:v.width,height:v.type==="hgv"?3.5:v.type==="agricultural"?1.5:1.65,
+   const dent=damage?.panel?.part==="trailer"?damage:null;
+   // A rubbed tail and a scraped cab keep independent paint histories.
+   const tail=damage?.trailerScuffs?.length?{...(dent||{severity:0}),scuffs:damage.trailerScuffs}:dent?.scuffs?{...dent,scuffs:null}:dent;
+   return {...actor,kind:"trailer",damage:tail,length:geometry.bodyLength,width:v.width,height:v.type==="hgv"?3.5:v.type==="agricultural"?1.5:1.65,
     trailerHeavy:v.type==="hgv",trailerBed:v.cat==="C+E"?1.4:.45,axleU:geometry.bodyOffset-geometry.axleDistance,
     braking:own?!!g.braking:!!actor.braking,signal:own?g.signal:(actor.signal||actor.junctionSignal||0),
     playerSignals:own};
@@ -2221,8 +2224,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    // A blow to the trailer must leave the tractor's bodywork intact in
    // the main view and mirrors, including the authored WebGL renderer.
    if(m.style!=="trailer"&&(actor?.damage||(player&&env.g?.damage))?.panel?.part==="trailer"){
-    if(actor)actor={...actor,damage:null};
-    if(player)env={...env,g:{...env.g,damage:null}};
+    const marks=(actor?.damage||env.g?.damage)?.scuffs,damage=marks?.length?{severity:0,scuffs:marks}:null;
+    if(actor)actor={...actor,damage};
+    if(player)env={...env,g:{...env.g,damage}};
    }
    if(!env.preview){const height=E.practiceElevation(x,y),pitch=Math.atan(E.practiceGradient(x,y,a));if(height||pitch)actor={...actor,towZ:(actor?.towZ||0)+height,towPitch:(actor?.towPitch||0)+pitch};}
    const {ctx,camera,P,ambient,shade,polygon,oblique,yaw,quality,weather,sunlight,g,visualT,glow}=env;
@@ -2317,7 +2321,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      if(!points.some(p=>p[0]*nx+p[1]*ny>reach))continue;
      const across=p=>nx*p[1]-ny*p[0]-mark.center;
      for(const offset of [0,-.066]){
-      const dist=p=>p[2]-Math.min(.59,H*.37)-.024*across(p)-offset;
+      const height=m.style==="trailer"?(actor?.trailerBed>1?.785:.76):Math.min(.59,H*.37);
+      const dist=p=>p[2]-height-.024*across(p)-offset;
       const ends=[];
       for(let j=0;j<points.length;j++){
        const A=points[j],B=points[(j+1)%points.length],sa=dist(A),sb=dist(B);
@@ -2343,7 +2348,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      fill=panelBounce(fill,points,env.incident,camera.eye,x,y,a,colour===glass);
     const layer=depth(points)-bias;
     mesh.push({points,colour:fill,depth:layer});
-    if(damage?.scuffs?.length&&sc>8&&!unsprung&&(colour===paint||colour===lightPaint||colour===dark))scrapePanel(points,layer);
+    if(damage?.scuffs?.length&&sc>8&&!unsprung&&(m.style==="trailer"||colour===paint||colour===lightPaint||colour===dark))scrapePanel(points,layer);
    };
    const stroke=(points,colour,size)=>{points=flex(points);mesh.push({points,colour,size,depth:depth(points)-.012});};
    const ellipse=(u,v,z,rx,ry,colour)=>{const points=Array.from({length:12},(_,i)=>{const t=i*Math.PI/6;return [u+rx*Math.cos(t),v+ry*Math.sin(t),z];});face(points,colour);};

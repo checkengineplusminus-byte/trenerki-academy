@@ -8533,10 +8533,10 @@ function worldEngine(options={}){
  }
  // Save contact in the car's local frame. Each strip covers the tangent
  // interval swept across the panel, so a scrape follows the car when it turns.
- function recordScuff(o,angle,lever,slide,normal,now){
+ function recordScuff(o,angle,lever,slide,normal,now,part){
   if(!o||![angle,lever,slide,normal,now].every(Number.isFinite)||Math.abs(slide)<.4)return;
   const d=o.damage??={severity:0,side:Math.sin(angle)<0?-1:1};
-  const marks=d.scuffs??=[],prev=marks[marks.length-1],u=clamp(lever,-12,12);
+  const marks=d[part==="trailer"?"trailerScuffs":"scuffs"]??=[],prev=marks[marks.length-1],u=clamp(lever,-12,12);
   const radius=.095+Math.min(.72,Math.abs(slide)*.062+normal*.02);
   if(prev&&Math.abs(ang(angle-prev.angle))<.19&&Math.abs(u-prev.center)<prev.span+radius+.2&&now>=prev.at&&now-prev.at<.55){
    const lo=Math.min(prev.center-prev.span,u-radius),hi=Math.max(prev.center+prev.span,u+radius);
@@ -8560,9 +8560,9 @@ function worldEngine(options={}){
   if(p&&["vehicle","trailer"].includes(p.part)&&[p.x,p.y,p.a,p.length,p.width].every(Number.isFinite)
    &&p.length>0&&p.length<=18&&p.width>0&&p.width<=4&&Math.hypot(p.x-d.x,p.y-d.y)<12)
    d.panel={part:p.part,x:p.x,y:p.y,a:p.a,length:p.length,width:p.width};
-  if(Array.isArray(raw.scuffs)){
-   const marks=raw.scuffs.slice(-3).filter(s=>s&&[s.angle,s.center,s.span,s.at].every(Number.isFinite)&&s.span>0);
-   if(marks.length)d.scuffs=marks.map(s=>({angle:clamp(s.angle,-Math.PI,Math.PI),center:clamp(s.center,-12,12),span:clamp(s.span,.05,12),at:clamp(s.at,0,1e12)}));
+  for(const key of ["scuffs","trailerScuffs"])if(Array.isArray(raw[key])){
+   const marks=raw[key].slice(-3).filter(s=>s&&[s.angle,s.center,s.span,s.at].every(Number.isFinite)&&s.span>0);
+   if(marks.length)d[key]=marks.map(s=>({angle:clamp(s.angle,-Math.PI,Math.PI),center:clamp(s.center,-12,12),span:clamp(s.span,.05,12),at:clamp(s.at,0,1e12)}));
   }
   const m=raw.motion;
   if(m&&[m.x,m.y,m.a,m.seconds,d.x,d.y,d.a,d.at].every(Number.isFinite)&&Math.hypot(m.x,m.y)<=5&&Math.abs(m.a)<=.6&&m.seconds>0&&m.seconds<=1.25)d.motion={x:m.x,y:m.y,a:m.a,seconds:m.seconds};
@@ -8575,9 +8575,10 @@ function worldEngine(options={}){
   if(old&&old.severity>d.severity){d.severity=old.severity;d.angle=old.angle??0;d.hitLever=d.lever||0;d.lever=old.lever||0;}
   if(old)d.priorSeverity=old.severity;
   if(old?.scuffs)d.scuffs=old.scuffs;
+  if(old?.trailerScuffs)d.trailerScuffs=old.trailerScuffs;
   o.damage=d;
   const slide=Math.sqrt(Math.max(0,record.impactKmh**2-record.normalKmh**2))/3.6;
-  if(slide>1&&slide>record.normalKmh/3.6*.7)recordScuff(o,record.angle,record.lever,slide,record.normalKmh/3.6,now);
+  if(slide>1&&slide>record.normalKmh/3.6*.7)recordScuff(o,record.angle,record.lever,slide,record.normalKmh/3.6,now,record.panel?.part);
   return d;
  }
  // Integrate a short two-body skid once at contact. Reserve the resting
@@ -9019,12 +9020,15 @@ function worldEngine(options={}){
  // speed, with friction proportional to the normal load.
  function fenderContact(g,c,trams){
   const n=c.hit,b=c.body,car=vehicle(g.index);
-  if(!n||n.crashed||n.serviceType||!b||b.bodies||car.trailer||twoWheelKind(n)||
-    ["motorcycle","moped"].includes(car.type)||!["car","pirate","bus","learner","tow"].includes(n.kind))return false;
+  if(!n||n.crashed||!b||twoWheelKind(n)||["motorcycle","moped"].includes(car.type)||
+    !["car","pirate","bus","learner","tow","freight","garbage","emergency","farm"].includes(n.kind))return false;
   const a={x:g.x,y:g.y,a:g.a,v:g.v,driftSlip:g.driftSlip,length:car.length,width:car.width};
+  if(car.trailer)a.bodies=playerBodies(g);
   const hit=impactRecord(a,{...b,v:n.v||0}),{nx,ny,normal,relative}=hit;
   if(normal>1.65||relative>8||Math.abs(g.v)>10||Math.abs(n.v||0)>10)return false;
-  const span=impactSpan(a,nx,ny),depth=span+impactSpan(b,nx,ny)-(b.x-g.x)*nx-(b.y-g.y)*ny;
+  // Translate the hitch and both axles together, using the panel that touched.
+  const own=hit.a.panel||a,otherBody=hit.b.panel||b;
+  const span=impactSpan(own,nx,ny),depth=span+impactSpan(otherBody,nx,ny)-(otherBody.x-own.x)*nx-(otherBody.y-own.y)*ny;
   if(depth<-.05||depth>.24)return false;
   const slide=Math.sqrt(Math.max(0,relative*relative-normal*normal)),now=g.worldT;
   const kind=slide>.45?'scrape':'touch',previous=g.scrape;
@@ -9035,14 +9039,15 @@ function worldEngine(options={}){
   if(homeBuildingContact(pose)||playerContacts(g,trams,pose).length)return false;
   const same=previous?.id===c.id&&previous.kind===kind&&now-previous.last<.28;
   g.scrape={id:c.id,at:same?previous.at:now,last:now,kind,side:hit.a.side,angle:hit.a.angle,
-   x:pose.x+nx*span-ny*hit.a.lever,y:pose.y+ny*span+nx*hit.a.lever,speed:relative,normal,slide};
+   x:own.x+nx*(span-correction)-ny*hit.a.lever,y:own.y+ny*(span-correction)+nx*hit.a.lever,speed:relative,normal,slide};
   if(kind==='scrape'){
    const parked=parkedById.has(n.id),other=parked?{...n,damage:cleanDamage(n.damage)}:n;
-   recordScuff(g,hit.a.angle,hit.a.lever,slide,normal,now);
-   recordScuff(other,hit.b.angle,hit.b.lever,slide,normal,now);
+   recordScuff(g,hit.a.angle,hit.a.lever,slide,normal,now,hit.partA);
+   recordScuff(other,hit.b.angle,hit.b.lever,slide,normal,now,hit.partB);
    if(parked)(g.parkedOverrides??={})[n.id]={color:n.color,model:n.model,damage:other.damage};
   }
-  const along=Math.cos(hit.a.angle+(g.driftSlip||0));
+  if(car.trailer&&g.trailerState)g.trailerState.pose={x:pose.x,y:pose.y,a:g.a};
+  const heading=g.a-(g.driftSlip||0),along=Math.cos(heading)*nx+Math.sin(heading)*ny;
   const loss=Math.max(0,Math.sign(g.v)*along)*normal+Math.min(slide,.22*normal);
   g.x=pose.x;g.y=pose.y;g.v=Math.sign(g.v)*Math.max(0,Math.abs(g.v)-loss);
   if(Math.abs(g.v)<.08){g.v=0;g.braking=true;}

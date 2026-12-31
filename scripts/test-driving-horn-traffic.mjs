@@ -139,8 +139,14 @@ for(const dir of [1,-1]){
  Object.assign(g,E.lane(road,dir,car.d,edge-(E.actorWidth(car)+E.playerBodies(g)[0].width)/2-.38));
  tick(g,33,o=>assert.ok(Math.abs(o.lateral-edge)<.01));
  assert.ok(car.hornResponse&&car.junctionSignal===-1);
- Object.assign(g,E.lane(road,dir,car.d+26));
- tick(g,51);
- assert.ok(!car.hornResponse&&Math.abs(car.lateral-road.width/4)<.01);
+ // Continue past the car. Stopping farther up the road would create a new obstacle and trigger an overtake.
+ const ahead=car.d+26;g.v=10;
+ Object.assign(g,E.lane(road,dir,ahead));
+ let frame=0,merged=false;
+ tick(g,51,o=>{
+  Object.assign(g,E.lane(road,dir,ahead+(++frame)));
+  if(!o.hornResponse){assert.ok(Math.abs(o.lateral-road.width/4)<.01);merged=true;}
+ });
+ assert.ok(merged);
 }
 console.log('PASS tangent, reload and occupied merge in both directions');
