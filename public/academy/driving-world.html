@@ -675,7 +675,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261231-fleet"></script><script src="./driving-authored-renderer.js?v=20261231-optics"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261231-stop-hold"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js?v=20261231-foot"></script><script src="./driving-careers.js"></script><script src="./driving-residents.js"></script><script src="./driving-life-ui.js?v=20261231-foot"></script><script src="./driving-audio.js?v=20261231-recovery"></script>
+<script src="./driving-authored-mesh.js?v=20261231-fleet"></script><script src="./driving-authored-renderer.js?v=20261231-optics"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261231-crossing"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js?v=20261231-foot"></script><script src="./driving-careers.js"></script><script src="./driving-residents.js?v=20261231-street"></script><script src="./driving-life-ui.js?v=20261231-foot"></script><script src="./driving-audio.js?v=20261231-street"></script>
 <script src="./driving-practical-exam.js?v=20261231-yard"></script><script src="./driving-practical-routes.js?v=20261214"></script><script src="./driving-practical-visuals.js?v=20261231-yard"></script>
 <script>
 (function browser(){
@@ -752,9 +752,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  let practicalExamSession=null,practicalExamLoading=false,practicalExamMenu=false,practicalExamPanelKey="",practicalExamSpoken="",practicalExamBankValidated=null;
  let g=E.fresh(),running=false,ready=!embedded,restored=false,shared=false,sharing=false,zoom=1,last=0,carry=0,w=1,h=1,dpr=1,mode=matchMedia("(pointer:fine)").matches?"keyboard":"touch",saveAt=0,lastMessage="";
  let life=null,walkAvatar=null,walkYaw=0,walkStick=null,walkTap=null;
+ const daily=globalThis.DrivingDaily?.create(E,p=>citizenProfile(p,p.color||"#697e92"));
  E.registerStreetActors((world,reach)=>[
-  ...roadCrewNear(world,reach),...estateLife(world,reach).people,...E.beachPopulationNear(world,reach).people
- ]);
+  ...roadCrewNear(world,reach),...estateLife(world,reach).people,...E.beachPopulationNear(world,reach).people,
+  ...(daily?.contact(world,reach)||[])
+ ],daily?.parking,daily?(_,p)=>daily.react(g,p):null);
  function registeredWalkers(world,reach){
   const people=E.walkersNear(world,reach);
   return life?.residents?.(people)??people;
@@ -1563,6 +1565,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  function honk(){
   if(drivingInputBlocked()||life?.foot()||g.roadQuiz||g.done)return;
+  daily?.horn(g);
   E.hornTraffic(g);
   playEffect("horn");
  }
@@ -2498,6 +2501,23 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const trainingBadge=()=>{
      const service=actor?.kind==="emergency"?actor.service:player?g?.streetCar?.serviceMark:actor?.serviceMark;
      if(service!==undefined)emergencyRoof(service);
+     // Late-shift taxi cabs remain ordinary, collision-tested traffic.
+     if(!player&&actor?.kind==="car"&&actor.learner===undefined&&actor.site===undefined&&
+        !actor.crashed&&!actor.loaded&&!env.recoveryFaces&&actor.id!=null&&oblique&&sc>3&&
+        (citizenHash(actor.id)%9===1)&&L>3.7&&L<5.2&&H<1.8){
+      const hh=new Date((g?.worldT??visualT)*1000).getHours();
+      if(hh>=23||hh<5){
+       const z=H+.095,w=.261,d=.093;
+       for(const side of [-1,1]){
+        const q=[[side*d,-w,z-.075],[side*d,w,z-.075],[side*d,w,z+.065],[side*d,-w,z+.065]].map(v=>at(...v));
+        if(q.every(p=>p&&p.every(Number.isFinite)))polygon(q,"#eac15d");
+       }
+       const top=[[-d,-w],[d,-w],[d,w],[-d,w]].map(v=>at(...v,z+.066));
+       if(top.every(p=>p&&p.every(Number.isFinite)))polygon(top,"#ffe7a0");
+       const centre=at(0,0,z+.028);
+       if(centre&&sc>35&&!env.mirror){ctx.save();ctx.font="bold "+Math.min(12,sc*.126)+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#292b2a";ctx.fillText("TAXI",centre[0],centre[1]);ctx.restore();}
+      }
+     }
      if((!player&&actor?.learner===undefined)||(player&&env.g?.streetCar)||env.mirror||env.recoveryFaces||!oblique)return;
      const half=Math.min(.15,L*.05),side=Math.min(.19,W*.16),z=H+.045;
      const p=[[-half,-side,z],[half,-side,z],[half,side,z],[-half,side,z]].map(q=>world(...q));
@@ -4847,7 +4867,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // limb lengths independent of pitch and permits world-space foot plants.
   const sx=ux*ct,sy=uy*ct;
   const roll=(p.initialRoll||0)*(1-releaseStep),cr=Math.cos(roll),sr=Math.sin(roll);
+  let lookPivot=null;
   const world=q=>{
+   if(p.bikeScale&&p.riding)q=q.map(n=>n*p.bikeScale);
+   if(lookPivot){
+    const [x,y,c,s]=lookPivot,dx=q[0]-x,dy=q[1]-y;
+    q=[x+c*dx-s*dy,y+s*dx+c*dy,q[2]];
+   }
    if(!p.falling)return [px+ca*q[0]-sa*q[1],py+sa*q[0]+ca*q[1],base+q[2]];
    const localY=cr*q[1]-sr*q[2],dz=sr*q[1]+cr*q[2]-pivot;
    const f=q[0]*sx+localY*sy+dz*st,r=localY*ux-q[0]*uy;
@@ -5079,8 +5105,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const wobble=p.unsteady?(p.wobble||0)*relaxed:0;
   const bob=H*stepStrength*(.010-.024*run-(.011+.011*run)*Math.cos(wave*2));
   const hip=seated?(p.playing==="swing"?.14:.48):H*.483+bob-(p.crouch||0)*H*.266;
-  const shoulder=hip+H*.31-(p.crouch||0)*.155+breath,head=shoulder+H*(.128-.021*brace);
-  const lean=(p.crouch||0)*.31+(p.work==="shovel"||p.work==="rake"?.10+.045*Math.sin(t*1.55+m.n%7):(old?.065:0)+H*(.011*idle+.026*stepStrength+.074*run+.036*Math.abs(wobble))+.52*breath)*(1-contact)+H*.048*yieldLeg;
+  const shoulder=hip+H*.31-(p.crouch||0)*.155+breath-H*.104*(p.bend||0),head=shoulder+H*(.128-.021*brace);
+  const lean=(p.crouch||0)*.31+H*.21*(p.bend||0)+(p.work==="shovel"||p.work==="rake"?.10+.045*Math.sin(t*1.55+m.n%7):(old?.065:0)+H*(.011*idle+.026*stepStrength+.074*run+.036*Math.abs(wobble))+.52*breath)*(1-contact)+H*.048*yieldLeg;
   const sway=H*(.027*weight+.031*rest+.028*wobble);
   const upperSway=sway*.67+H*(.012*rest+.071*wobble+.006*idle*Math.sin(clock*.59+m.n%7));
   const chestSway=sway+(upperSway-sway)*.65,rollHeight=H*(.009*weight-.014*rest-.036*wobble);
@@ -5093,6 +5119,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const q=(phase+(side>0?.5:0))%1,step=E.gaitFoot(q,strideLength,duty,H*(.072+.078*run),stepStrength);
    const lateral=side*H*(.066-.015*stepStrength+.012*Math.abs(wobble)),root=[side*hipTwist,sway+side*H*.049,hip];
    let ankle=[seated?H*.28:step.x+side*bias*H*.047*idle,lateral,seated&&p.playing==="swing"?-.18:.075+step.z];
+   if(!p.falling&&p.ankles?.[side>0?1:0])ankle=p.ankles[side>0?1:0];
    let knee=seated?[H*.22,lateral,hip-.02]:E.gaitJoint(root,ankle,H*.242,H*.242,1);
    if(p.falling)[ankle,knee]=fallLimb(side,root,ankle,knee,true,H*.242);
    const sh=[lean*.8+side*shoulderTwist,upperSway+side*width*.47,shoulder-H*.018+side*rollHeight];
@@ -5100,6 +5127,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const lift=.019*idle*(1+side*rest)+.092*run+.049*Math.abs(wobble);
    const reach=.021*idle+(.118+.025*run)*swing+.055*run+.012*idle*Math.sin(clock*1.27+side+m.n%5);
    const hand=[sh[0]+H*reach,upperSway*.68+side*(width*.70+H*(.078*Math.abs(wobble)+.014*run)),sh[2]-H*(.259-lift-.032*swing*swing-.025*Math.max(0,swing))];
+   const grip=side<0?p.left:p.right;
+   if(!p.falling&&Array.isArray(grip)){
+    const joint=E.gaitJoint(sh,grip,H*.175,H*.184,-1);joint[1]+=side*.037;
+    return {q,root,knee,ankle,sh,hand:grip,elbow:joint};
+   }
    const elbow=E.gaitJoint(sh,hand,H*.14,H*.142,-1);
    return {q,root,knee,ankle,sh,hand,elbow};
   }
@@ -5108,15 +5140,17 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // Below 24 projected pixels use a closed articulated mesh with the same
   // gait phase, shoe contacts, proportions and palette as the near actor.
   // Retain full geometry for all gestures, equipment, injuries and riders.
-  if(scale*H<24&&!seated&&!p.work&&!p.directing&&!p.gesture&&!p.gestureBlend&&!p.playing&&!p.helmet&&!p.reflective&&!p.backpack&&!p.flashlight&&m.role!=="mother"&&m.role!=="drunk"){
+  if(scale*H<24&&!p.phone&&!seated&&!p.work&&!p.directing&&!p.gesture&&!p.gestureBlend&&!p.playing&&!p.helmet&&!p.reflective&&!p.backpack&&!p.flashlight&&m.role!=="mother"&&m.role!=="drunk"){
    const ring=(x,y,z,rx,ry)=>[[x-rx,y-ry,z],[x+rx,y-ry,z],[x+rx,y+ry,z],[x-rx,y+ry,z]];
    const shell=(a,b,col)=>{
     for(let i=0;i<4;i++){const j=(i+1)%4;emit([a[i],a[j],b[j],b[i]],col,i===2?.78:i===1?1:.9);}
     emit(a,col,.8);emit(b,col,1.04);
    };
    const hx=lean+.008+.008*H*stepStrength*Math.cos(wave-.5),hy=upperSway;
+   if(p.look&&!p.falling)lookPivot=[hx,hy,Math.cos(p.look),Math.sin(p.look)];
    shell(ring(hx,hy,head-H*.065,H*.038,H*.034),ring(hx,hy,head+H*.023,H*.056,H*.053),m.skin);
    shell(ring(hx,hy,head+H*.023,H*.057,H*.054),ring(hx-.01,hy,head+H*.069,H*.039,H*.04),m.hair);
+   lookPivot=null;
    shell(ring(0,sway,hip-H*.045,H*.083*B,width*.45),ring(lean*.8,upperSway,shoulder+H*.05,H*.08*B,width*.5),m.cloth);
    if(coat||skirt)shell(ring(0,sway,hip-H*(mini?.13:.20),H*.115*B,width*.59),ring(0,sway,hip,H*.087*B,width*.46),coat||dress?m.cloth:m.skirtColor);
    for(const side of [-1,1]){
@@ -5158,8 +5192,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    [lean,upperSway,shoulder+H*.041,H*.050,width*.23]],topMaterial,.98,clothDetail?.067:.018);
   tube([lean,upperSway,shoulder+H*.027],[lean,upperSway,head-H*.052],H*.029,H*.031,m.skin);
   if(skirt){
-   const hem=hip-H*(mini?.13:dress?.32:.235),flare=mini?1.02:dress?1.19:1.09,skirtMaterial=patterned(dress?m.cloth:m.skirtColor,m.pattern);
+   const hem=seated?hip-.04:hip-H*(mini?.13:dress?.32:.235),flare=mini?1.02:dress?1.19:1.09,skirtMaterial=patterned(dress?m.cloth:m.skirtColor,m.pattern);
    contour([[-drift,sway+flutter,hem,H*.148*flare,width*.65*flare],[-drift*.65,sway+flutter*.5,hem+H*.025,H*.143*flare,width*.63*flare],[-drift*.25,sway,hip-H*.065,H*.121,width*.54],[0,sway,waist+H*.02,H*.092,width*.43]],skirtMaterial,.98,clothDetail?.12:.04);
+   if(seated){
+    const length=H*(mini?.14:.231),dy=width*.55,z=hip+.06;
+    for(const side of [-1,1])emit([[0,sway,z],[length,0,z-.008],[length,side*dy,z-.029],[0,sway+side*dy,z]],dress?m.cloth:m.skirtColor,.95);
+    emit([[length,-dy,z-.029],[length,dy,z-.029],[length,dy,hip-.055],[length,-dy,hip-.055]],dress?m.cloth:m.skirtColor,.8);
+   }
    if(scale>=8&&!dress)contour([[0,sway,waist+H*.012,H*.096,width*.45],[0,sway,waist+H*.025,H*.096,width*.45]],"#514237",.94);
   }
   if(scale>=8&&(m.style==="shirt"||dress||m.style==="denim")){
@@ -5216,6 +5255,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     let last=hand;
     for(let i=1;i<=6;i++){const next=lerp(hand,end,i/6);next[2]-=.13*Math.sin(Math.PI*i/6);tube(last,next,.011,.011,"#aa562c");last=next;}
    }
+   const grip=side<0?p.left:p.right;
+   if(!p.falling&&Array.isArray(grip)){
+    hand=grip;elbow=E.gaitJoint(sh,hand,H*.175,H*.184,-1);
+    elbow[1]+=side*.037;
+   }
    if(lamp){elbow=lamp.elbow;hand=lamp.wrist;}
    if(m.shortSleeves){
     const cuff=lerp(sh,elbow,.52);tube(lerp(sh,elbow,-.10),cuff,H*.048*B,H*.040*B,m.cloth);bareLimb(lerp(sh,cuff,.94),elbow,hand,H*.030,H*.028,H*.019,m.skin);
@@ -5237,7 +5281,20 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const headX=lean+.008+.008*H*stepStrength*Math.cos(wave-.5)+H*(.024*brace+.032*ux*contact);
   const glance=(!p.riding&&!seated)?(1-releaseStep)*Math.sin(clock*.91+m.n%13)*Math.pow(Math.max(0,Math.sin(clock*.68+m.n%19)),4):0;
   const headY=upperSway+H*.017*wobble+(seated?.018*Math.sin(t*.48+m.n):0)+H*(.012*glance+.041*uy*contact);
+  if(!p.falling&&p.look)lookPivot=[headX,headY,Math.cos(p.look),Math.sin(p.look)];
   headMesh(headX,headY,head,H);
+  lookPivot=null;
+  if(!p.falling&&p.phone){
+   const [x,y,z]=hands[1];box(x+.018,y,z+.047,.024,.088,.153,"#20262c");
+   box(x+.003,y,z+.05,.006,.074,.115,"#95cde0");
+  }
+  if(!p.falling&&p.spray>=0&&p.spray<.53){
+   const dt=p.spray;
+   for(let j=0;j<15;j++){
+    const side=j%2?1:-1,z=.08+dt*(2.8+(j%5)*.64)-4.91*dt*dt;
+    if(z>.03)volume((j%7-3)*.075,side*(.47-dt*.61),z,.014,.013,.045,"#a8c1c9");
+   }
+  }
   if(p.officer){
    volume(headX,headY,head+H*.049,H*.069,H*.066,H*.034,"#17304b","#27445f");
    box(headX+H*.055,headY,head+H*.036,H*.095,H*.105,.017,"#13263b");
@@ -5483,6 +5540,38 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     face([pt(x-.036,v,z),pt(x+.036,v,z),pt(x+.036,w,u),pt(x-.036,w,u)],"#eeb338");
    }
   }
+ }
+ // Props, participants and animals share one depth test. Reuse the exact
+ // trajectories in the two mirrors and the player's contact solver.
+ function paintRoutine(ctx,item,t,view,shade,ambient,bodies,occluderCache,mirror=false){
+  const anchor=item.place,k=view.scaleAt(anchor.x,anchor.y);
+  if(!(k>1.35))return;
+  const raw=[],depth=view.viewDepth||view.depth;
+  const fine=k>13&&!mirror&&pressure!==2;
+  const add=(points,color)=>raw.push({points,color});
+  const diverted=item.people.some(p=>['avoid','help','record','call','watch'].includes(p.reaction));
+  if(!diverted||!['walk','stop'].includes(anchor.kind)){
+   for(const f of daily.artwork(item,fine))add(f.points,shade(f.color,ambient*f.k));
+  }
+  for(const p of item.people){
+   if(E.casualtyUnavailable(g,p.id))continue;
+   const scale=view.scaleAt(p.x,p.y);
+   if(!(scale>.85))continue;
+   if(p.dog){
+    animalMesh({...p,species:'dog',visible:true,seed:citizenHash(p.id),behavior:p.walking?'walk':'idle',z:(p.z||0)+(p.barking?.035*Math.abs(Math.sin(t*18)):0)},t,scale,depth,add,shade,ambient);
+    continue;
+   }
+   const grounded=p.inCar||(p.z||0)>.35?p:E.pedestrianGroundPose(p,bodies);
+   if(!grounded)continue;
+   const q=visualCitizen(grounded,t);
+   // Tools are authored from the actor's current heading. Smoothing their
+   // location again would pull the hands away from a turning mower.
+   q.a=grounded.a;
+   citizenMesh(q,t,Math.min(scale,mirror?10:pressure?21:70),depth,add,shade,ambient,p.color||'#697e92');
+  }
+  if(!raw.length)return;
+  const projected=[],occluders=citizenOccluderFaces(anchor,bodies,view,occluderCache,projected);
+  paintDepthFaces(ctx,raw,view,mirror?172:fine?512:288,occluders,projected,pressure?.70:1);
  }
  function paintCitizen3D(ctx,p,t,camera,shade,ambient,fallback,bodies=null,occluderCache=null,prepared=null){
   const depth=camera.viewDepth||camera.depth,scale=camera.scaleAt(p.x,p.y),raw=prepared||[];
@@ -6061,6 +6150,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     objects.push({depth:view.depth(truck.p.x,truck.p.y),paint:()=>{const raw=[];raw.loads=[];mirrorRecoveryFaces=raw;try{vehicle(truck.n,truck.p);vehicle(wreck.n,wreck.p);}finally{mirrorRecoveryFaces=null;}paintDepthFaces(c,raw,view,256);}});
    }
    for(const b of E.livingAnimalsNear(view.origin.x,view.origin.y,reach,g.worldT))if(view.sees(b,3,2)&&view.scaleAt(b.x,b.y)*Math.max(...E.animalDimensions(b.species))>.75)queue(b.x,b.y,()=>animalMesh(b,g.worldT,view.scaleAt(b.x,b.y),(x,y)=>view.depth(x,y),polygon,shade,ambient),3);
+   for(const item of daily?.snapshot(g,weather).list||[]){
+    const {x,y}=item.place;
+    if(item.distance<=52&&view.sees(item.place,8,7))queue(x,y,()=>paintRoutine(c,item,visualT,view,shade,ambient,mirrorCitizenBodies,occluderCache,true),7);
+   }
    for(const b of estate.benches)queue(b.x,b.y,()=>estateBenchMesh(b,polygon,shade,ambient),3);
    for(const raw of people){if(E.casualtyUnavailable(g,raw.id)||!view.sees(raw,7,7))continue;const grounded=E.pedestrianGroundPose(E.pedestrianVisualPose(g,raw,visualT),mirrorCitizenBodies);if(!grounded)continue;const p=visualCitizen(grounded,visualT);queue(p.x,p.y,()=>paintCitizen3D(c,p,visualT,view,shade,ambient,p.color||"#646d66",mirrorCitizenBodies,occluderCache),p.role==="mother"?3:2.5);}
    for(const v of E.fallenRiders(g)){const p=fallingPerson(v);queue(p.x,p.y,()=>paintCitizen3D(c,p,g.worldT,view,shade,ambient,v.color||"#75818a"),3);}
@@ -6923,6 +7016,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  let queueHeight=0,queueGame=null;
  function draw(elapsed=1/60){
+  const streetFrame=daily?.snapshot(g,weather);
   const vehiclePose=E.impactPose(mixPose(beforeStep,{x:g.x,y:g.y,a:g.a}),g.damage,g.worldT),pose=life?.pose()||vehiclePose,visualT=beforeStep?beforeStep.worldT+(g.worldT-beforeStep.worldT)*renderBlend:g.worldT;
   const responders=E.accidentVehicles(g),patrol=E.pursuitActor(g);
   if(patrol)responders.push({n:patrol,p:patrol});
@@ -8785,6 +8879,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // detached bikes. Their moving silhouettes still belong on the road.
   for(const {n,p} of visualTraffic)if((n.kind==="cycle"||n.riderDetached)&&!n.towZ)
    lightCasters.push({...p,kind:n.kind,model:n.model,detached:n.riderDetached,length:n.length||1.8,width:n.width||.65,height:n.height||1.75});
+  const dailyOcclusion=new Map();
   function prepareWalker(p){
    if(E.casualtyUnavailable(g,p.id)||!visiblePedestrian(p,3.25))return null;
    const grounded=E.pedestrianGroundPose(E.pedestrianVisualPose(g,p,visualT),citizenBodies);
@@ -8819,6 +8914,15 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    };if(oblique)add(p.x,p.y,paint);else paint();
   }
   for(const buoy of E.beachBuoysNear(camera.x,camera.y,sight))if(visible(buoy.x,buoy.y,1)){const q=P(buoy.x,buoy.y,.15+Math.sin(visualT+buoy.x*.1)*.05);ctx.fillStyle="#eaa13c";ctx.beginPath();ctx.arc(...q,Math.max(1,camera.scaleAt(buoy.x,buoy.y)*.22),0,Math.PI*2);ctx.fill();}
+  if(oblique&&streetFrame){
+   for(const item of streetFrame.list){
+    const {x,y}=item.place;
+    if(!visible(x,y,7))continue;
+    for(const p of item.people)if(!p.dog&&!E.casualtyUnavailable(g,p.id)&&(p.z||0)<.25)
+     lightCasters.push({...p,length:.42,width:.43,height:citizenProfile(p,p.color).height,person:true});
+    queueObject(x,y,()=>paintRoutine(ctx,item,visualT,camera,shade,ambient,citizenBodies,dailyOcclusion),75);
+   }
+  }
   const estate=estateLife(actorView,sight+15);
   for(const b of estate.benches)if(visible(b.x,b.y,3)){const paint=()=>estateBenchMesh(b,(points,color)=>polygon(camera.groundPolygon(points),color),shade,ambient);if(oblique)add(b.x,b.y,paint);else paint();}
   for(const p of estate.people)pedestrian(p);
@@ -9861,6 +9965,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     // Keep the rescue scene audible while the pedals are locked. The turn
     // relay, engine and movement still respect the driving input state.
     vehicleAudio.effects?.(g,spatialAudio);
+    if(daily)vehicleAudio.neighborhood?.(g,daily.sounds(g),audible);
     const idling=audio?.state==="running"&&!g.done&&!g.accident&&!g.roadQuiz&&Math.abs(g.v)<.12;
     vehicleAudio.update(g,(running||fallen||idling)&&audible,held,audible);
     vehicleAudio.indicator(g,audible&&!fallen);

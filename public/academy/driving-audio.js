@@ -199,7 +199,7 @@ var TrenerkiDrivingAudio=(function(){
   // Short contact sounds. All envelopes use seconds, the same buffer can
   // play at different rates and positions without allocating PCM per step.
   const oneShots=new Set(),sampleBank=new Map();
-  const timings={latch:.175,close:.34,clink:.26,roll:.45,slide:.49,lift:.32,
+  const timings={mower:.55,bark:.48,latch:.175,close:.34,clink:.26,roll:.45,slide:.49,lift:.32,
    graze:.245,knock:.155,winch:.48,pump:.43,
    step:.19,turf:.23,grit:.22,splash:.24,ratchet:.21,horn:.35,truck:.41,bike:.27,beep:.11};
   function contactSample(key){
@@ -221,6 +221,20 @@ var TrenerkiDrivingAudio=(function(){
     const env=Math.sin(Math.PI*t/duration);
     let v=0;
     switch(key){
+     case "bark":{
+      for(const delay of [0,.207]){
+       const d=t-delay;
+       if(d<0||d>.184)continue;
+       const throat=Math.PI*2*(220*d+4.65*Math.sin(d*14));
+       v+=Math.sin(Math.PI*d/.184)**.7*Math.exp(-d*6)*Math.tanh(Math.sin(throat)+.87*Math.sin(throat*2)+.42*Math.sin(throat*3.96)+2.45*body+.28*band);
+      }
+      break;
+     }
+     case "mower":{
+      const crank=Math.PI*2*52*t+.15*sine(7,t);
+      v=(.48+.52*env)*(.28*Math.sin(crank)+.23*Math.sin(crank*2)+.14*Math.sin(crank*5)+.65*body+.13*band+.25*knock(t%.03846,129,74,.6));
+      break;
+     }
      case "graze":
       v=env*(band*(.65+grain*1.65+.16*sine(46,t))+.22*body+.115*sine(721+16*sine(9,t),t))+.21*knock(t-.07,166,23,3);
       break;
@@ -389,6 +403,21 @@ var TrenerkiDrivingAudio=(function(){
    if(g.accident?.recovery||g.npcRecovery?.length||towTrack)towingSounds(g,ctx.currentTime);
    if(g.accident?.victim)rescueEffects(g,ctx.currentTime);
    else if(rescueTrack)clearRescueEffects();
+  }
+  let nextMower=0,nextBark=0;
+  function neighborhood(g,events,enabled){
+   if(!enabled||retired||ctx.state!=="running")return;
+   const now=ctx.currentTime;
+   for(const e of events){
+    const bark=e.name==="bark";
+    if(bark?now<nextBark:now<nextMower)continue;
+    const p=g.playerAvatar?.outside?g.playerAvatar:g;
+    const x=e.x-p.x,y=e.y-p.y,d=Math.hypot(x,y);
+    if(!(d<25))continue;
+    if(bark)nextBark=now+1.65;else nextMower=now+.49;
+    const pan=(y*Math.cos(p.a||0)-x*Math.sin(p.a||0))/Math.max(5,d);
+    fx(e.name,now,(bark?.27:.126)*(1-d/25)/(1+.095*d),bark?.93+(d%1)*.12:1,pan);
+   }
   }
   function silence(){clearEffects();stopClick();stopImpact();relay=0;stopDrive();}
   function stopDrive(recovered=false){
@@ -654,7 +683,7 @@ var TrenerkiDrivingAudio=(function(){
   }
   function state(){return {active,stepCount,effectCount,lastEffect,model:own?.kind||null,sample:own?.p[0]||null,rpm:Math.round(own?.rpm||0),gear:own?.reverse?-1:own?own.gear+1:0,traffic:nearby.map(n=>n.id),slip,rings,church:!!bell,relayTicks,relayLit:!!relay};}
   function dispose(){silence();retired=true;sampleBank.clear();for(const key in cache)delete cache[key];}
-  return {update,indicator,impact,cue,effects,silence,state,dispose};
+  return {update,indicator,impact,cue,effects,neighborhood,silence,state,dispose};
  }
  // Packed mono clips are decoded once on first use and cached by family.
 const clips={
