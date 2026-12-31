@@ -82,14 +82,16 @@ try{
   for(const file of ['mesh','renderer'])await page.addScriptTag({path:fileURLToPath(new URL('../public/academy/driving-authored-'+file+'.js',import.meta.url))});
   const result=await page.evaluate(data=>{
    const ctx=document.querySelector('canvas').getContext('2d',{willReadFrequently:true}),M=DrivingAuthoredMesh,R=DrivingAuthoredRenderer;
-   function draw(id,yaw,name,scale){
+   // Keep the rendering backend fixed for each three-frame comparison.
+   // Constrained mode can adaptively switch GL to CPU on a long readback.
+   function draw(id,yaw,name,scale,mirror=false){
     const S=id==='training-car'?M.trainingSpec:M.models[id].spec,c=Math.cos(yaw),s=Math.sin(yaw);
     const viewDepth=(x,y,z=0)=>12+x*c+y*s-.14*z;
     const P=(x,y,z=0)=>[200+(-x*s+y*c)*scale*12/viewDepth(x,y,z),120-((x*c+y*s)*.14+z-.7)*scale*12/viewDepth(x,y,z)];
     const camera={width:400,height:240,viewDepth,near:.35,eye:{x:-c*12,y:-s*12,z:2.38},project:P,scaleAt:()=>scale,tilt:.14};
     ctx.clearRect(0,0,400,240);
     const incident=name?Object.assign(data[name].items,{stamp:data[name].stamp}):null;
-    const ok=R.draw({ctx,camera,P,oblique:true,incident,pressure:2,ambient:.44,yaw,quality:0,dpr:1,sunlight:{level:0},weather:{},indicators:[0,0]},0,0,0,{id},S.length,S.width,S.height,'#6a727a',false,{id:'static',site:1});
+    const ok=R.draw({ctx,camera,P,oblique:true,incident,mirror,pressure:data.cpu?2:0,ambient:.44,yaw,quality:0,dpr:1,sunlight:{level:0},weather:{},indicators:[0,0]},0,0,0,{id},S.length,S.width,S.height,'#6a727a',false,{id:'static',site:1});
     if(!ok)throw Error('No car '+R.status.error);
     return ctx.getImageData(0,0,400,240).data;
    }
@@ -115,11 +117,21 @@ try{
     }
     rows.push({id,name,scale,changed,outside,restored,red,green,blue});
    }
+   for(const yaw of [Math.PI-.32,Math.PI+.32]){
+    const tail=draw('training-car',yaw,'tail',48,true),stop=draw('training-car',yaw,'brake',48,true);
+    const release=draw('training-car',yaw,'tail',48,true);
+    let red=0,stale=0;
+    for(let i=0;i<tail.length;i+=4){
+     if(stop[i]-tail[i]>7&&stop[i+1]-tail[i+1]<5)red++;
+     if(release[i]!==tail[i])stale++;
+    }
+    if(red<20||stale)throw Error('Mirror brake reflection '+JSON.stringify({yaw,red,stale}));
+   }
    return {rows,peaks,status:R.status};
-  },{amber:pack(amber),white:pack(white),brake:pack(brake)});
+  },{cpu,amber:pack(amber),white:pack(white),brake:pack(brake),tail:pack(tail)});
   assert.deepEqual(errors,[]);assert.equal(result.status.fallbacks,0,JSON.stringify(result.status));
   if(cpu)assert.ok(result.status.softwareDraws.main>0);
-  else assert.equal(result.status.state,'ready',JSON.stringify(result.status));
+  else {assert.equal(result.status.state,'ready',JSON.stringify(result.status));assert.equal(result.status.softwareDraws.main,0);}
   for(const p of result.peaks){
    assert.ok(Math.min(p.left,p.right)>p.middle*1.35&&p.side<p.right*.80,JSON.stringify(p));
   }

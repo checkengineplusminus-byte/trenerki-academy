@@ -991,46 +991,55 @@ function buildKonstal105Na(detail="high"){
 
 // A visual model for the category B/B+E tow car. No driving parameters change.
 const trainingSpec=Object.freeze({id:"training-car",length:4.6,width:1.9,height:1.55,wheelbase:2.7,frontOverhang:.93,rearOverhang:.97,frontTrack:1.61,rearTrack:1.60,tireWidth:.205,tireRadius:.32,clearance:.16,turnCircleM:10.8,registrationMount:true,plateZ:.445,seat:[-.10,.37,.63,1.36]});
-function buildTrainingCar(detail="low"){
+function buildTrainingCar(){
+ // This car is shared by the chase, cockpit mirrors and garage. A single
+ // mesh keeps the panel gaps, lights and wheel design stable under load.
+ const detail="traffic";
  const S=trainingSpec,B=builder("body"),R=S.tireRadius,front=S.length/2-S.frontOverhang,rear=front-S.wheelbase,arch=R+.045;
  // The control stations, pillars and arch outline are shared by every LOD.
  const rows=[[-2.30,.72,.79,.64,.80],[-2.21,.85,.88,.75,.89],[-1.89,.92,.94,.82,.96],[-1.65,.94,.96,.76,1.15],[-1.18,.94,.98,.70,1.48],[-.81,.94,.98,.71,1.535],[-.20,.945,.98,.72,1.55],[.39,.94,.97,.70,1.51],[.66,.93,.96,.70,1.36],[1.13,.92,.94,.79,.985],[1.74,.89,.89,.79,.925],[2.15,.81,.80,.71,.83],[2.30,.70,.73,.62,.76]];
  const sample=(x,k)=>profileSample(rows,x,k),xs=new Set(rows.map(r=>r[0]));
- for(const axle of [front,rear])for(let i=0;i<=12;i++)xs.add(axle+arch*Math.cos(Math.PI*i/12));
- for(const x of [-1.38,-1.28,-1.16,-1.10,-.19,-.11,.39,.49,.79,.86])xs.add(x);
- if(detail!=="traffic")densify(xs,rows,detail==="high"?"low":"traffic");
+ for(const axle of [front,rear])for(let i=0;i<=10;i++)xs.add(axle+arch*Math.cos(Math.PI*i/10));
+ // Only the lower shell follows the arch. Subdividing the glass at
+ // each arch station wastes triangles and puts narrow slivers on the roof.
+ const panes=[...rows.map(r=>r[0]),-1.38,-1.28,-.19,-.11,.49,.79,.86].sort((a,b)=>a-b);
  const sorted=[...xs].sort((a,b)=>a-b),bottom=x=>{
   let z=.22;for(const axle of [front,rear])if(Math.abs(x-axle)<arch)z=Math.max(z,R+Math.sqrt(Math.max(0,arch*arch-(x-axle)**2)));return z;
  };
- const section=pressedWing([front,rear],arch,(x,side)=>{const w=sample(x,1),z=sample(x,2),lo=bottom(x),h=z-lo;
-  return [[x,side*w*.91,lo],[x,side*w,lo+h*.38],[x,side*w*.995,lo+h*.78],[x,side*w*.955,z],[x,side*sample(x,3),sample(x,4)]];
+ // Both tessellations meet on the same straight edges between rows.
+ const edge=(x,k)=>{
+  let i=1;while(i<rows.length-1&&x>rows[i][0])i++;
+  const a=rows[i-1],b=rows[i];
+  return mix(a[k],b[k],(x-a[0])/(b[0]-a[0]));
+ };
+ const section=pressedWing([front,rear],arch,(x,side)=>{const w=sample(x,1),z=edge(x,2),lo=bottom(x),h=z-lo;
+  return [[x,side*w*.91,lo],[x,side*w,lo+h*.38],[x,side*w*.995,lo+h*.78],[x,side*edge(x,1)*.955,z],[x,side*edge(x,3),Math.min(S.height-.013,edge(x,4))]];
  });
  const glass=(x)=>x>-.11&&x<.79||x>-1.28&&x<-.19;
  for(let i=1;i<sorted.length;i++)for(const side of [-1,1]){
-  const x=sorted[i-1],y=sorted[i],a=section(x,side),b=section(y,side),mid=(x+y)/2;
+  const a=section(sorted[i-1],side),b=section(sorted[i],side);
   for(let j=0;j<3;j++)B.quad(a[j],b[j],b[j+1],a[j+1],M.paint,[0,side,0]);
-  const cabin=mid>-1.65&&mid<1.13;
-  if(cabin){
+ }
+ for(let i=1;i<panes.length;i++)for(const side of [-1,1]){
+  const x=panes[i-1],y=panes[i],a=section(x,side),b=section(y,side),mid=(x+y)/2;
+  if(mid>-1.38&&mid<.86){
    const p=(r,t)=>{
     const q=lerp(r[3],r[4],t);
-    q[1]+=side*.022*Math.sin(Math.PI*t);
+    if(r[3][0]>-1.38&&r[3][0]<.86)q[1]+=side*.022*Math.sin(Math.PI*t);
     return q;
    };
    const panel=(u,v,m)=>B.quad(p(a,u),p(b,u),p(b,v),p(a,v),m,[0,side,.3]);
-   const opening=mid>-1.38&&mid<.86;
-   panel(0,.092,M.paint);panel(.092,.138,opening?M.seal:M.paint);
-   const m=glass(mid)?M.glass:opening?M.seal:M.paint;
+   panel(0,.092,M.paint);panel(.092,.138,M.seal);
+   const m=glass(mid)?M.glass:M.seal;
    panel(.138,.52,m);panel(.52,.881,m);
-   panel(.881,.922,opening?M.seal:M.paint);panel(.922,1,M.paint);
-   if(opening)B.strip(p(a,.09),p(b,.09),.012,M.chrome,[0,side,.35]);
+   panel(.881,.922,M.seal);panel(.922,1,M.paint);
+   B.strip(p(a,.09),p(b,.09),.012,M.chrome,[0,side,.35]);
   }else B.quad(a[3],b[3],b[4],a[4],M.paint,[0,side,1]);
  }
  // Roof spans follow the actual roof stations. Wheel-arch tessellation only
  // belongs on the flanks. This leaves room for the trim even on mobile.
- const roofXs=new Set([...rows.map(r=>r[0]),.49]);
- if(detail!=="traffic")densify(roofXs,rows,"traffic");
- const roof=[...roofXs].sort((a,b)=>a-b);
- const pane=(x,t,offset=0)=>[x,sample(x,3)*t,Math.min(S.height-.013*t*t,sample(x,4)+.035*(1-t*t))+offset];
+ const roof=[...rows.map(r=>r[0]),.49].sort((a,b)=>a-b);
+ const pane=(x,t,offset=0)=>[x,edge(x,3)*t,Math.min(S.height-.013*t*t,edge(x,4)+.035*(1-t*t))+offset];
  const cuts=[-1,-.91,-.64,-.32,0,.32,.64,.91,1];
  for(let i=1;i<roof.length;i++){
   const x=roof[i-1],y=roof[i],mid=(x+y)/2,frontGlass=mid>.49&&mid<1.13,rearGlass=mid>-1.89&&mid<-1.18,glazed=frontGlass||rearGlass;
@@ -1048,7 +1057,7 @@ function buildTrainingCar(detail="low"){
   }
  }
  // Heater traces are in the glass and follow its transverse crown.
- for(const x of [-1.81,-1.72,-1.61,-1.51,-1.41,-1.31])for(let j=2;j<8;j++)
+ for(const x of [-1.79,-1.647,-1.504,-1.361])for(let j=2;j<8;j++)
   B.strip(pane(x,cuts[j-1],.002),pane(x,cuts[j],.002),.004,M.steel,[-.7,0,1]);
  // Follow the glass rather than projecting the rear wiper onto the screen.
  const rearN=[-.7,0,1];
@@ -1102,7 +1111,15 @@ function buildTrainingCar(detail="low"){
    lens(.295,.657,low,.158,.004,M.seal);
    lens(.312,.646,low+.018,.124,.006,end>0?M.lamp:M.red);
    if(end>0){
-    for(const y of [.378,.505])projector(B,x+.006,side*y,low+.093,.058,detail);
+    // A single bevel on each projector preserves the twin reflector
+    // pattern at game scale without another coplanar disc behind it.
+    for(const y of [.378,.505]){
+     const p=(k,r,d)=>point(side*y+r*Math.cos(k*Math.PI/4),low+.093+r*Math.sin(k*Math.PI/4),d);
+     for(let k=0;k<8;k++){
+      B.quad(p(k,.058,.007),p(k+1,.058,.007),p(k+1,.048,.010),p(k,.048,.010),M.chrome,n);
+      B.tri(p(k,.048,.010),p(k+1,.048,.010),p(0,0,.012),M.lamp,n);
+     }
+    }
    }else{
     for(let i=1;i<6;i++)lens(.333+i*.038,.336+i*.038,low+.033,.102,.008,M.seal);
    }
@@ -1121,7 +1138,7 @@ function buildTrainingCar(detail="low"){
     if(!t)p[0]+=end*.005;
     return p;
    };
-   for(const [a,b] of [[-1,0],[0,.5],[.5,1]])for(const [u,v,m] of [[-.07,0,M.seal],[0,.87,M.amber],[.87,.94,M.chrome],[.94,1,M.seal]]){
+   for(const [a,b] of [[-1,0],[0,.5],[.5,1]])for(const [u,v,m] of [[-.07,0,M.seal],[0,.87,M.amber],[.87,1,M.chrome]]){
     B.quad(wrap(a,u),wrap(b,u),wrap(b,v),wrap(a,v),m,[end,side,0]);
    }
    if(end<0)B.strip(point(side*.353,.564,.004),point(side*.318,.354,.004),.009,M.steel,n);
