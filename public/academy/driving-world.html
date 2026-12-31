@@ -847,7 +847,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const guide=gpsGuide;$("gps-hud").dataset.kind=guide?.kind||"pending";$("gps-hud").setAttribute("aria-label",guide?(gpsInstructions[guide.kind]+" "+gpsDistance(guide.distance)):"Przeliczanie trasy");
   drawGpsArrow(guide?.kind);
   $("gps-instruction").textContent=guide?(guide.kind==="arrival"?"Cel":gpsDistance(guide.distance)):"Przeliczanie…";
-  $("gps-distance").textContent=guide?(guide.kind==="arrival"?(gpsDestination.word?"Wjedź pod napis WORD do 20 km/h.":gpsDestination.station?"Zatrzymaj się przy dystrybutorze.":"Jesteś na miejscu."):gpsInstructions[guide.kind]+" · Do celu "+gpsDistance(guide.remaining)):gpsRoute?"Wróć na wyznaczoną trasę":"Jedź zgodnie ze znakami — brak bezpiecznej trasy";
+  $("gps-distance").textContent=guide?(guide.kind==="arrival"?(gpsDestination.word?"Wjedź do garażu WORD. Zwolnij do 20 km/h.":gpsDestination.station?"Zatrzymaj się przy dystrybutorze.":"Jesteś na miejscu."):gpsInstructions[guide.kind]+" · Do celu "+gpsDistance(guide.remaining)):gpsRoute?"Wróć na wyznaczoną trasę":"Jedź zgodnie ze znakami — brak bezpiecznej trasy";
   $("gps-feedback").textContent=gpsDestination.label+" · "+(guide?gpsDistance(guide.remaining):gpsRoute?gpsDistance(gpsRoute.meters):"brak dostępnej trasy");
  }
  function gpsClear(){practiceMuted=!!E.practicePadAt(g.x,g.y);practiceNav=null;gpsDestination=null;gpsRoute=null;gpsCursor=0;gpsGuide=null;gpsLostAt=null;gpsArrived=false;gpsRetryAt=-Infinity;gpsUpdateUI();mapAt=-Infinity;}
@@ -1084,7 +1084,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const exams=document.createElement("optgroup");exams.label="WORD · egzaminy teoretyczne";
   for(const c of nearbyWord()){
    const o=document.createElement("option"),prev=g.wordHistory?.[c.id];o.value=c.id;
-   o.textContent=c.label+" · "+gpsDistance(Math.hypot(c.x-g.x,c.y-g.y))+(prev?" · "+prev.score+"/74":"");exams.append(o);
+   o.textContent=c.label+(prev?" · "+prev.score+"/74":"");exams.append(o);
   }
   select.append(exams);
   for(const s of E.urbanSites.slice().sort((a,b)=>Number(b.kind==="maneuver")-Number(a.kind==="maneuver")||Number(b.kind==="warehouse")-Number(a.kind==="warehouse")||Math.hypot(a.targetX-g.x,a.targetY-g.y)-Math.hypot(b.targetX-g.x,b.targetY-g.y))){const o=document.createElement("option");o.value=String(s.id);o.textContent=s.kind==="maneuver"?"Plac manewrowy · kat. "+E.vehicle(g.index).cat:s.label;select.append(o);}
@@ -1769,7 +1769,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   g.weather=weather;ready=true;resetFeedback();setControls(false);$("vehicle").disabled=$("category").disabled=!!life?.foot();lastSignLoc=E.locate(g.x,g.y,g.a);signAt=-Infinity;
   syncCategory(g.index);updateZoomLabel();shareLabel();startQuizDue=!g.wordQuiz&&!g.pursuit&&!life?.foot()&&!E.roadQuizQuestion(g)&&!E.accidentActive(g);hud();
  }
- function reset(ask=false){if(!g.done||fuelOpen||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}const previousRun=g,previousCareer=g.career,previousAid=g.aidPrevious,legal={outfit:validLook(g.outfit),licences:g.licences||{},ownedModels:g.ownedModels||[],yardStock:g.yardStock||[],yardSales:g.yardSales||0,npcRecovery:g.npcRecovery||[],turnHelp:g.turnHelp!==false,practiceExamSeen:g.practiceExamSeen||[],roadQuizSeen:g.roadQuizSeen||[],fuelQuizSeen:g.fuelQuizSeen||[],missionCompleted:g.missionCompleted||{},legalPoints:g.legalPoints||0,finesPLN:g.finesPLN||0,tickets:g.tickets||[]};gpsClear();clearInterpolation();setOverview(false);cameraState=null;furnitureCache.clear();running=false;clearHeld();const selected=Number($("vehicle").value),index=Number.isInteger(selected)&&E.ownsVehicle(g,selected)?selected:E.defaultVehicle;g=E.fresh(index,false,"city",g.bank+(g.gameWon?0:F.points(g)));resetFeedback();silence();g.aidPrevious=previousAid;Object.assign(g,legal);E.carryMissions?.(g,previousRun);syncCategory(index);globalThis.drivingCareers?.restore(E,g,previousCareer);g.weather=weather;g.worldT=Date.now()/1000;g.mode=mode;hidePassedSign();signAhead=[];signAt=-Infinity;lastSignLoc=E.locate(g.x,g.y,g.a);$("end").hidden=true;roadQuizResult=null;if(ask)startQuizDue=true;status("Naciśnij gaz, aby ruszyć.");hud();save();}
+ function reset(ask=false){if(!g.done||fuelOpen||!ready||E.accidentActive(g)||g.policeStop&&!g.done){syncCategory(g.index);return;}const previousRun=g,previousCareer=g.career,previousAid=g.aidPrevious,legal={wordHistory:g.wordHistory||{},inspectionVisit:g.inspectionVisit,outfit:validLook(g.outfit),licences:g.licences||{},ownedModels:g.ownedModels||[],yardStock:g.yardStock||[],yardSales:g.yardSales||0,npcRecovery:g.npcRecovery||[],turnHelp:g.turnHelp!==false,practiceExamSeen:g.practiceExamSeen||[],roadQuizSeen:g.roadQuizSeen||[],fuelQuizSeen:g.fuelQuizSeen||[],missionCompleted:g.missionCompleted||{},legalPoints:g.legalPoints||0,finesPLN:g.finesPLN||0,tickets:g.tickets||[]};gpsClear();clearInterpolation();setOverview(false);cameraState=null;furnitureCache.clear();running=false;clearHeld();const selected=Number($("vehicle").value),index=Number.isInteger(selected)&&E.ownsVehicle(g,selected)?selected:E.defaultVehicle;g=E.fresh(index,false,"city",g.bank+(g.gameWon?0:F.points(g)));resetFeedback();silence();g.aidPrevious=previousAid;Object.assign(g,legal);E.carryMissions?.(g,previousRun);syncCategory(index);globalThis.drivingCareers?.restore(E,g,previousCareer);g.weather=weather;g.worldT=Date.now()/1000;g.mode=mode;hidePassedSign();signAhead=[];signAt=-Infinity;lastSignLoc=E.locate(g.x,g.y,g.a);$("end").hidden=true;roadQuizResult=null;if(ask)startQuizDue=true;status("Naciśnij gaz, aby ruszyć.");hud();save();}
   // +X is forward and +Z up; a forward wheel/crank turns clockwise in X/Z.
   function bicycleMotion(actor,t,x,y){
    const tau=Math.PI*2,r=.34,gear=2.5,speed=Math.max(0,Number.isFinite(actor?.v)?actor.v:0);
@@ -2179,13 +2179,14 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const flex=points=>{
     if(unsprung||!suspension)return points;
     const r=banking?0:suspension.cornerRoll||0,pitch=(banking?suspension.forkPitch:suspension.loadPitch)||0;
-    if(!r&&!pitch)return points;
+    const bump=banking?suspension.railKick||0:0;
+    if(!r&&!pitch&&!bump)return points;
     if(banking){
      // Let the fork and swing arm telescope. Contact points, rims and
      // mudguards stay unsprung while the seat, tank and rider pitch.
      return points.map(([x,y,z=0])=>{
       const travel=Math.max(0,Math.min(1,(z-.33)/.32));
-      return [x-pitch*(z-.38)*travel,y,z+pitch*x*travel];
+      return [x-pitch*(z-.38)*travel,y,z+(pitch*x+bump)*travel];
      });
     }
     return points.map(([x,y,z=0])=>[x-pitch*(z-.38),y-r*(z-.38),z+r*y+pitch*x]);
@@ -3181,6 +3182,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  function wordRender(){
   const a=g.wordQuiz,c=wordLobby||E.wordCentres.find(c=>c.id===a?.centre);
   const panel=$("word-panel"),choices=$("word-options"),actions=$("word-actions"),review=$("word-review");
+  if(c)wordLast=c.id;
   wordView=a||c;panel.hidden=false;$("game").inert=true;panel.scrollTop=0;running=false;g.v=0;clearHeld();silence();
   $("word-place").textContent=c?c.label.split(" · ")[1]:"Powrót do jazdy";
   $("word-badge").textContent=c?"WORD":"10";
@@ -3331,7 +3333,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(approach)writeLabel(impactInfo,(a.arrivalElapsed||0)<E.ambulanceTiming.park?"Wezwano karetkę":"Ratownicy na miejscu");
   if(showImpact&&!approach){
    const scrape=a.contact&&a.contact.normal<2.6&&a.impact.speedKmh>12;
-   const type=scrape?"Otarcie":a.impact.severity>.65?"Silne zderzenie":a.impact.severity>.16?"Zderzenie":"Stłuczka";
+   const type=scrape?"Otarcie":E.seriousCollision(a)?"Silne zderzenie":a.impact.severity>.16?"Zderzenie":"Stłuczka";
    writeLabel(impactInfo,type+" · prędkość względna "+a.impact.speedKmh+" km/h");
   }
   $("accident").dataset.phase=active?a.phase:"";$("accident").dataset.medical=String(!!a?.victim);$("accident").dataset.answered=String(!!q?.result);$("accident").setAttribute("aria-modal",String(active&&a.phase!=="departure"));
@@ -8564,7 +8566,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(!$("settings-panel").hidden)writeLabel(info,lastMotionStats?"Ostatnia jazda · "+lastMotionStats:"Postój · "+timing);
  }
  function frame(t){
-  if(ready&&!practicalExamSession){
+  if(ready&&!g.accident&&!practicalExamSession){
    if(!wordOpen())wordArrive();
    if(wordOpen()){
     wordTick();last=t;carry=0;

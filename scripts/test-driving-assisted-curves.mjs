@@ -79,3 +79,40 @@ for(const cat of ['AM','A1','A2','A'])for(const dir of [-1,1]){
  assert.ok(g.v===0&&Math.abs(g.bikeBank)<.006&&g.bikeCounter===0);
 }
 console.log('PASS class-specific drive, transient countersteer, fork dive and return to balance');
+
+// Pressure at the nose, suction at the tail. Isolate the other lane's
+// longitudinal motion so that only the motorcycle is under player control.
+for(const side of [-1,1])for(const kind of ['bus','freight','car','stopped','distant']){
+ const g=moto('A',12),truck={id:'passing',kind:kind==='freight'?'freight':kind==='car'?'car':'bus',
+  road:straight.id,dir:-1,d:straight.len-317,v:kind==='stopped'?0:14,
+  lateral:-straight.width*.25-side*(kind==='distant'?9:3.55)};
+ g.traffic=[truck];
+ let pressure=0,suction=0;
+ for(let i=0;i<100;i++){
+  g.v=12;truck.d+=truck.v*dt;
+  E.step(g,{gas:true},dt,false);
+  pressure=Math.max(pressure,-side*g.bikeBank);suction=Math.max(suction,side*g.bikeBank);
+  assert.ok(Math.abs(g.bikeBank)<.07&&!g.accident);
+ }
+ if(kind==='bus'||kind==='freight')assert.ok(pressure>.009&&suction>.005);
+ else assert.equal(pressure+suction,0);
+ assert.ok(Math.abs(g.bikeBank)<.001&&Math.abs(E.ang(g.a-straight.a))<1e-6);
+}
+const crossing=E.tramCrossings[0],railRoad=E.roads[crossing.road];
+for(const dir of [-1,1])for(const grip of [1,.72]){
+ const g=moto('A',11,grip),a=E.direct(railRoad,dir).a;
+ const d=dir===1?crossing.u:railRoad.len-crossing.u;
+ Object.assign(g,E.lane(railRoad,dir,d-5),{a});
+ let kicks=0,slip=0;
+ for(let i=0;i<44;i++){
+  const previous={x:g.x,y:g.y,a:g.a};
+  Object.assign(g,E.lane(railRoad,dir,d-5+(i+1)*.275));
+  const last=g.suspension?.railKick||0;
+  E.surfaceTick(g,previous,dt,{r:railRoad,u:E.projection(railRoad,g.x,g.y).u});
+  if((g.suspension.railKick||0)>last)kicks++;
+  slip=Math.max(slip,g.suspension.railWet||0);
+ }
+ assert.ok(kicks>=4&&kicks<=8&&slip<=.12&&(grip===1?slip===0:slip>0));
+ assert.ok(g.suspension.railKick<.001&&g.a===a);
+}
+console.log('PASS passing bus and lorry wakes on either side, isolated rail contacts in both directions and wet-grip recovery');
