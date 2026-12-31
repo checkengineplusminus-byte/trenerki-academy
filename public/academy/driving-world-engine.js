@@ -2036,6 +2036,14 @@ function worldEngine(options={}){
  const parkedById=new Map(parkedCars.map(p=>[p.id,p]));
  const parkedNear=(x,y,d=10,g=null)=>{const result=around(parkedCells,x,y,d).filter(p=>Math.abs(p.x-x)<=d&&Math.abs(p.y-y)<=d&&!g?.removedParked?.includes(p.id)).map(p=>g?.parkedOverrides?.[p.id]?{...p,...g.parkedOverrides[p.id],model:classicProfile(g.parkedOverrides[p.id].model)?.cat==="B"?g.parkedOverrides[p.id].model:p.model}:p);
   if(g?.streetParked)for(const n of g.streetParked)if(Math.abs(n.x-x)<=d&&Math.abs(n.y-y)<=d)result.push(n);
+  const wreck=g?.accident?.wreck;
+  if(wreck?.parked&&wreck.damage?.motion&&parkedById.has(wreck.id)&&!recoveryControls(g,wreck.id)&&!g.removedParked?.includes(wreck.id)){
+   const i=result.findIndex(p=>p.id===wreck.id);
+   if(Math.abs(wreck.x-x)<=d&&Math.abs(wreck.y-y)<=d){
+    const source=i>=0?result[i]:parkedById.get(wreck.id);
+    result[i>=0?i:result.length]={...source,...wreck};
+   }else if(i>=0)result.splice(i,1);
+  }
   return result;
  };
  // Only known parked-car identifiers can be carried into a saved training session.
@@ -2053,6 +2061,8 @@ function worldEngine(options={}){
    const p=parkedById.get(w.id)||g.streetParked.find(n=>n.id===w.id);
    if(!p){delete g.accident.wreck;return;}
    g.accident.wreck={id:p.id,kind:p.kind,model:g.parkedOverrides[p.id]?.model||p.model,color:g.parkedOverrides[p.id]?.color||p.color,x:p.x,y:p.y,a:p.a,damage:cleanDamage(w.damage),parked:true,loaded:!!w.loaded};
+   const motion=g.accident.wreck.damage?.motion;
+   if(motion&&!p.street)Object.assign(g.accident.wreck,{x:p.x+motion.x,y:p.y+motion.y,a:ang(p.a+motion.a)});
    if(w.loaded&&!g.removedParked.includes(p.id))g.removedParked.push(p.id);
   }else if(typeof w.id!=="string"||!["car","pirate","bus","cycle","emergency","tow","freight","garbage","learner","farm"].includes(w.kind)||![w.x,w.y,w.a].every(Number.isFinite)||w.x<0||w.x>SIZE||w.y<0||w.y>SIZE){delete g.accident.wreck;}
  }
@@ -6149,10 +6159,16 @@ function worldEngine(options={}){
    }
    const impact=impactRecord({...pa,massKg:impactMass(a.n)},{...pb,massKg:impactMass(b.n)});
    contactBoundary(pa,pb,a,b);
-   // Keep the wrecks at the contact position; no impulses or invented legal penalties.
+   const bothFree=!a.n.crashed&&!b.n.crashed;
    for(const o of [a,b]){const other=o===a?b:a,kind=twoWheelKind(o.n),training=o.n.learner!==undefined?vehicle(o.n.trainingIndex):null;applyImpact(o.n,o===a?impact.a:impact.b,{...o,vx:impact.vx,vy:impact.vy},g.worldT);
     if(kind&&!o.n.riderFall)o.n.riderFall=makeTwoWheelFall({...o.n,x:o.x,y:o.y,a:o.a,kind,model:o.n.model||training?.model,height:training?.height,length:o.length,width:o.width,impactSpeed:impact.normal},[other],g.worldT);
     o.n.crashed=true;o.n.crashAt??=g.worldT;o.n.v=0;o.n.braking=true;o.n.signal=0;o.n.junctionSignal=0;o.n.pass=null;}
+   if(bothFree){
+    const ends=impactTravel(g,{...a,v:pa.v,actor:a.n},{...b,v:pb.v,actor:b.n},impact);
+    if(ends)for(const [o,p] of [[a,ends[0]],[b,ends[1]]]){
+     Object.assign(o,p);o.n.contactPose=p;
+    }
+   }
   }
  }
  function npcCrashAhead(g){
@@ -6192,7 +6208,12 @@ function worldEngine(options={}){
  // Wreck custody transfers to a persistent recovery scene; removal from the
  // traffic array is never a removal from the visible world.
  function clearNpcIncidents(g,now){
-  g.npcRecovery=(g.npcRecovery||[]).filter(scene=>{if(scene.medical)return now-scene.at<5;recoveryTick(g,scene,Math.max(0,Math.min(.25,now-(scene.lastAt??now))));scene.lastAt=now;return !scene.finished;});
+  if(g.npcRecovery?.length)scheduleWorkshop(g);
+  g.npcRecovery=(g.npcRecovery||[]).filter(scene=>{
+   if(scene.medical)return now-scene.at<5;
+   if(!scene.staged)recoveryTick(g,scene,Math.max(0,Math.min(.25,now-(scene.lastAt??now))));
+   scene.lastAt=now;return !scene.finished;
+  });
   g.traffic=g.traffic.filter(n=>{
    if(!n.crashed||g.accident?.wreck?.id===n.id||g.accident?.victim?.id===n.id)return true;
    if(!Number.isFinite(n.crashAt)||n.crashAt>now)n.crashAt=now;
@@ -6209,7 +6230,7 @@ function worldEngine(options={}){
  function npcRecoveryVehicles(g){
   const now=g.worldT??g.t;
   return (g.npcRecovery||[]).flatMap(scene=>scene.medical?
-   now>=scene.at&&now-scene.at<5?[{n:{kind:"emergency",service:1,color:rescueServices[1].color,v:4},p:towShoulderPose(scene.plan,now-scene.at+5,true)}]:[]:recoverySceneView(g,scene));
+   now>=scene.at&&now-scene.at<5?[{n:{kind:"emergency",service:1,color:rescueServices[1].color,v:4},p:towShoulderPose(scene.plan,now-scene.at+5,true)}]:[]:scene.staged?[]:recoverySceneView(g,scene));
  }
  function wreckSnapshot(n){
   return {id:n.id,kind:n.kind,model:n.model,serviceType:n.serviceType,trainingIndex:n.trainingIndex,learner:n.learner,combine:n.combine,container:n.container,line:n.line,color:n.color||"#78909a",road:n.road,dir:n.dir,...npcPoint(n),a:npcHeading(n),length:actorLength(n),width:actorWidth(n),damage:n.damage};
@@ -6224,7 +6245,7 @@ function worldEngine(options={}){
   scene.plan=recoveryPlan(g,scene);return scene;
  }
  function recoveryPhase(scene){return !scene.plan?"waiting":scene.elapsed<4?"arrival":scene.elapsed<6?"ramps":scene.elapsed<14?"winching":scene.elapsed<17?"securing":"departure";}
- function recoveryScenes(g){return [...(g.npcRecovery||[]).filter(s=>!s.medical),...(g.accident?.recovery?[g.accident.recovery]:[])];}
+ function recoveryScenes(g){return [...(g.npcRecovery||[]).filter(s=>!s.medical&&!s.staged),...(g.accident?.recovery?[g.accident.recovery]:[])];}
  function recoveryBody(scene,p){
   const w=scene.wreck;
   return {...orientedPoint(p.x,p.y,p.a,w.frontExtent-w.length/2,0),a:p.a,length:w.length,width:w.width};
@@ -6301,6 +6322,59 @@ function worldEngine(options={}){
   const curve={p0:start,p1:orientedPoint(start.x,start.y,plan.a,reach,0),p2:orientedPoint(end.x,end.y,end.a,-reach,0),p3:end};
   const path=travelPath([...Array.from({length:21},(_,i)=>({...turnSample(curve,i/20),road:r.id,dir:plan.dir})),{...end},...points.filter((_,i)=>route.arc[i]>joinD+.01)]);
   recoveryRoutes.set(plan,path);return path;
+ }
+ // There is just one workshop and one ramp serving the whole map. Keep the
+ // approach through Domowa clear by calling in one load at a time. Other
+ // loaded runs wait off-road outside the visible world, retaining the wreck,
+ // route and custody across saves. Never withdraw a visible truck in play.
+ const workshopDispatch=new WeakMap();
+ function scheduleWorkshop(g,restoring=false){
+  const now=g.worldT??g.t,previous=workshopDispatch.get(g);
+  if(!restoring&&now>=previous&&now-previous<.5)return;
+  workshopDispatch.set(g,now);
+  const runs=[];
+  for(const scene of g.npcRecovery){
+   if(scene.medical||scene.finished||!scene.plan||scene.elapsed<17||scene.delivered)continue;
+   const path=recoveryRoute(scene.plan);if(!path)continue;
+   const remaining=Math.max(0,path.length-scene.departed);
+   if(remaining>1600&&!scene.staged)continue;
+   runs.push({scene,path,remaining});
+  }
+  if(!runs.length||runs.length===1&&!runs[0].scene.staged)return;
+  // A saved convoy may already occupy the ramp's entire unloading corridor.
+  // Preserve the lead truck, including partially unloaded vehicles. Restage
+  // only fully loaded followers before restoring the first frame.
+  runs.sort((a,b)=>Number(!!a.scene.staged)-Number(!!b.scene.staged)||
+   (b.scene.unload||0)-(a.scene.unload||0)||a.remaining-b.remaining);
+  let occupied=false;
+  for(const {scene} of runs){
+   if(scene.staged)continue;
+   if(occupied&&!scene.unload&&scene.departed>0){
+    const p=recoveryTruckPose(scene);
+    if(restoring||scene.departed>50&&Math.hypot(p.x-g.x,p.y-g.y)>320){
+     scene.staged=true;scene.motionSpeed=0;scene.waiting=true;continue;
+    }
+   }
+   occupied=true;
+  }
+  if(occupied||g.yardStock?.some(w=>w.age<32))return;
+  for(const {scene,path} of runs){
+   // Resume on the previously travelled road. If the player is now close
+   // to an old queue, enter from farther up that road, beyond both cameras.
+   let d=Math.min(scene.departed,path.length);
+   for(let i=0;d>0&&i<10;i++,d-=100){
+    const p=travelPose(path,d);
+    if(Math.hypot(p.x-g.x,p.y-g.y)<=320)continue;
+    const others=recoveryObstacles(g,scene),previous=scene.departed;
+    scene.departed=d;
+    const cargo=recoveryBody(scene,recoveryWreckPose(scene));
+    if(recoveryClear(g,{...p,length:12,width:2.5},scene.wreck,others,null,true)&&
+       recoveryClear(g,cargo,scene.wreck,others,null,true)){
+     delete scene.staged;scene.waiting=false;return;
+    }
+    scene.departed=previous;
+   }
+  }
  }
  function recoveryTruckPose(scene,time=scene.elapsed){
   const p=scene.plan;if(!p)return null;
@@ -6386,7 +6460,7 @@ function worldEngine(options={}){
  const crewRoutes=new WeakMap();
  function crewRoute(scene){let c=crewRoutes.get(scene.plan);if(!c){c=crewStation(scene);crewRoutes.set(scene.plan,c);}return c;}
  function recoveryTick(g,scene,dt){
-  if(scene.finished||!(dt>0))return;
+  if(scene.finished||scene.staged||!(dt>0))return;
   if(dt>.101){while(dt>.101){recoveryTick(g,scene,.1);dt-=.1;}recoveryTick(g,scene,dt);return;}
   scene.motionSpeed=0;
   if(!scene.plan){scene.retry=(scene.retry||0)+dt;if(scene.retry>=1){scene.retry=0;scene.plan=recoveryPlan(g,scene);}scene.waiting=true;return;}
@@ -6420,6 +6494,18 @@ function worldEngine(options={}){
    }
    const current=recoveryTruckPose(scene),road=roads[current.road??scene.plan.road];
    let speed=scene.departed<24?5:road.feature.parking?4:road.urban?9:16;
+   if(road.feature.homeStreet)speed=Math.min(speed,20/3.6);
+   // A deck unloads backwards, beyond the normal following gap. A second
+   // local pickup in view must wait before the dock, not against the ramp.
+   const remaining=path.length-scene.departed;
+   if(remaining<90){
+    for(const other of recoveryScenes(g)){
+     if(other===scene||!other.plan||other.elapsed<17||other.delivered)continue;
+     const arrival=recoveryRoute(other.plan);if(!arrival)continue;
+     const ahead=arrival.length-other.departed;
+     if(ahead<remaining&&ahead<55)speed=Math.min(speed,Math.max(0,(remaining-55)*.85));
+    }
+   }
    if(scene.departed>=24){
     // A loaded truck shares the carriageway with slower traffic. Reserve a
     // bumper gap before the physical overlap check, including angled bodies.
@@ -6460,7 +6546,8 @@ function worldEngine(options={}){
  function recoverySceneView(g,scene){
   const phase=recoveryPhase(scene),truck=recoveryTruckPose(scene),p=recoveryWreckPose(scene),w=scene.wreck;
   const out=scene.delivered?[]:[{n:{recoveryBody:true,id:w.id,kind:w.kind,model:w.model,serviceType:w.serviceType,trainingIndex:w.trainingIndex,learner:w.learner,combine:w.combine,container:w.container,line:w.line,color:w.color,crashed:true,damage:w.damage,onRecoveryBed:scene.elapsed>=14&&!scene.unload,towed:scene.elapsed>=14&&!scene.unload,loading:scene.elapsed>=6&&scene.elapsed<14,towZ:p.z,towPitch:p.pitch,v:0,length:w.length,width:w.width},p}];
-  if(truck)out.push({n:{id:"recovery-truck-"+w.id,kind:"tow",color:"#d8a24b",v:phase==="arrival"||phase==="departure"?7:0,heavyRecovery:scene.heavy,recoveryPhase:phase,ramp:scene.unload&&!scene.delivered?1:phase==="ramps"?clamp((scene.elapsed-4)/2,0,1):phase==="winching"?1:phase==="securing"?1-clamp((scene.elapsed-14)/3,0,1):0,winch:phase==="winching"?{...orientedPoint(p.x,p.y,truck.a,scene.plan.flip?w.length-w.frontExtent:w.frontExtent,0),z:p.z}:null,loaded:scene.elapsed>=14&&!scene.delivered,load:scene.elapsed>=14&&!scene.unload?out[0]:null},p:truck});
+  const speed=phase==="arrival"&&!scene.waiting?-scene.plan.reverse/4:scene.motionSpeed||0;
+  if(truck)out.push({n:{id:"recovery-truck-"+w.id,kind:"tow",color:"#d8a24b",v:speed,braking:!speed,heavyRecovery:scene.heavy,recoveryPhase:phase,ramp:scene.unload&&!scene.delivered?1:phase==="ramps"?clamp((scene.elapsed-4)/2,0,1):phase==="winching"?1:phase==="securing"?1-clamp((scene.elapsed-14)/3,0,1):0,winch:phase==="winching"?{...orientedPoint(p.x,p.y,truck.a,scene.plan.flip?w.length-w.frontExtent:w.frontExtent,0),z:p.z}:null,loaded:scene.elapsed>=14&&!scene.delivered,load:scene.elapsed>=14&&!scene.unload?out[0]:null},p:truck});
   return out;
  }
  function recoveryActors(g){
@@ -6608,6 +6695,7 @@ function worldEngine(options={}){
     }else return scene;
     scene.elapsed=elapsed;scene.departed=Number.isFinite(p.reverse)?clamp(Number(row.departed)||0,0,400000):0;
     scene.unload=clamp(Number(row.unload)||0,0,8);scene.delivered=row.delivered===true&&scene.unload===8;scene.returned=clamp(Number(row.returned)||0,0,2000);
+    if(row.staged===true&&elapsed>=17&&scene.departed>0&&!scene.unload)scene.staged=true;
     scene.crew=clamp(Number.isFinite(row.crew)?row.crew:elapsed>=6&&elapsed<16?crewRoute(scene).path.length:0,0,crewRoute(scene).path.length);
    }
    scene.wreck.loaded=scene.elapsed>=14;return scene;
@@ -6623,6 +6711,7 @@ function worldEngine(options={}){
    const scene=read({wreck:w});if(scene)g.npcRecovery.push(scene);
   }
   if(accidentScene){const scene=read(accidentScene);if(scene)g.accident.recovery=scene;}
+  scheduleWorkshop(g,true);
   g.traffic=g.traffic.filter(n=>!recoveryControls(g,n.id));
  }
  // Timetables use elapsed seconds. Polish civil time is only used for the school bell.
@@ -7738,6 +7827,8 @@ function worldEngine(options={}){
   for(const [key,lo,hi] of [['angle',-Math.PI,Math.PI],['hitAngle',-Math.PI,Math.PI],['hitSeverity',0,.98],['impactKmh',0,600],['normalKmh',0,600],['deltaKmh',0,600],['energyKJ',0,200000],['at',0,1e12],['x',0,SIZE],['y',0,SIZE],['a',-Math.PI,Math.PI],['vx',-65,65],['vy',-65,65]])
    if(Number.isFinite(raw[key]))d[key]=clamp(raw[key],lo,hi);
   if(raw.skid===true)d.skid=true;
+  const m=raw.motion;
+  if(m&&[m.x,m.y,m.a,m.seconds,d.x,d.y,d.a,d.at].every(Number.isFinite)&&Math.hypot(m.x,m.y)<=5&&Math.abs(m.a)<=.6&&m.seconds>0&&m.seconds<=1.25)d.motion={x:m.x,y:m.y,a:m.a,seconds:m.seconds};
   return d;
  }
  function applyImpact(o,record,point,now){
@@ -7746,9 +7837,80 @@ function worldEngine(options={}){
   if(old&&old.severity>d.severity){d.severity=old.severity;d.angle=old.angle??0;d.hitLever=d.lever||0;d.lever=old.lever||0;}
   o.damage=d;return d;
  }
+ // Integrate a short two-body skid once at contact. Reserve the resting
+ // footprints for traffic and recovery, and replay the SAME path at any FPS.
+ // Articulated rigs, detached riders and fixed structures have separate poses.
+ function impactTravel(g,a,b,hit){
+  if(hit.relative<2.5||[a,b].some(o=>o.bodies||o.actor.trailerState||o.actor.serviceType==="freight"||twoWheelKind(o.actor)||
+   o.actor===g&&(vehicle(g.index).trailer||["motorcycle","moped"].includes(vehicle(g.index).type))))return null;
+  const {nx,ny,normal}=hit,ma=impactMass(a.actor),mb=impactMass(b.actor);
+  const velocity=o=>({x:o.v*Math.cos(o.a-(o.actor.driftSlip||0)),y:o.v*Math.sin(o.a-(o.actor.driftSlip||0))});
+  const u=velocity(a),v=velocity(b),tangent=(u.y-v.y)*nx-(u.x-v.x)*ny;
+  // A small, speed-dependent rebound and a friction-limited tangential
+  // impulse. Only the closing component crushes the panel in a sideswipe.
+  const restitution=.09+.23/(1+normal/6),j=normal*(1+restitution),friction=clamp(tangent,-.29*j,.29*j);
+  const ix=nx*j-ny*friction,iy=ny*j+nx*friction;
+  u.x-=ix*mb/(ma+mb);u.y-=iy*mb/(ma+mb);
+  v.x+=ix*ma/(ma+mb);v.y+=iy*ma/(ma+mb);
+  const speed=Math.max(Math.hypot(u.x,u.y),Math.hypot(v.x,v.y));
+  if(!Number.isFinite(speed)||speed<.08)return null;
+  const grip=weatherGrip(g),seconds=clamp((speed+.06*normal)/(8*grip),.24,1.14);
+  const travel=Math.min(.5*seconds,4.25/speed);
+  const delta=(w,d)=>({x:w.x*travel,y:w.y*travel,a:clamp(d.yawRate*travel,-.55,.55)});
+  const da=delta(u,hit.a),db=delta(v,hit.b);
+  // Rotating corners sweep toward each other. Limit spin to the separating
+  // space available along the shared normal instead of interlocking bonnets.
+  const span=(o,f,s)=>.5*(o.length*Math.abs(f*Math.cos(o.a)+s*Math.sin(o.a))+o.width*Math.abs(s*Math.cos(o.a)-f*Math.sin(o.a)));
+  const gap=(b.x-a.x)*nx+(b.y-a.y)*ny-span(a,nx,ny)-span(b,nx,ny);
+  if(gap<-.45||gap>.6)return null;
+  const correction=Math.max(0,.035-gap);
+  da.x-=nx*correction*mb/(ma+mb);da.y-=ny*correction*mb/(ma+mb);
+  db.x+=nx*correction*ma/(ma+mb);db.y+=ny*correction*ma/(ma+mb);
+  const sweep=Math.abs(da.a)*span(a,-ny,nx)+Math.abs(db.a)*span(b,-ny,nx);
+  if(sweep>0){
+   const spin=Math.min(1,(j-normal)*travel/sweep);
+   da.a*=spin;db.a*=spin;
+  }
+  const excluded=n=>n===a.actor||n===b.actor||n.id!=null&&(n.id===a.actor.id||n.id===b.actor.id);
+  const others=[];
+  if(a.actor!==g)others.push(...playerBodies(g));
+  for(const n of g.traffic)if(!excluded(n)&&!recoveryControls(g,n.id)){
+   const p=npcPoint(n);
+   if(Math.hypot(a.x-p.x,a.y-p.y)<34)others.push(trafficBody(n,p,npcHeading(n)));
+  }
+  for(const n of parkedNear(a.x,a.y,30,g))if(!excluded(n))others.push(trafficBody(n,n,n.a));
+  for(const n of recoveryActors(g))if(!excluded(n))others.push(n);
+  for(const n of tramsNear(g,60))others.push({...n,length:actorLength(n),width:actorWidth(n)});
+  for(const n of [...crossingPeopleNear(g,34),...walkersNear(g,34),...cyclePathRidersNear(g,34)])others.push({...n,a:n.a||0,length:1.4,width:.65});
+  const at=(o,d,s)=>({x:o.x+s*d.x,y:o.y+s*d.y,a:ang(o.a+s*d.a)});
+  const clear=(o,d,s)=>{
+   const p=at(o,d,s);
+   if(p.x<0||p.y<0||p.x>SIZE||p.y>SIZE)return false;
+   const body={...p,length:o.length,width:o.width};
+   if(others.some(n=>npcContact(body,n)))return false;
+   const end=sign=>orientedPoint(p.x,p.y,p.a,sign*o.length*.5);
+   return propertySegmentClear(end(-1),end(1),null,o.width*.5);
+  };
+  const steps=Math.max(2,Math.ceil((speed*travel+correction)/.16));
+  let s=0;
+  for(let i=1;i<=steps;i++){
+   if(!clear(a,da,i/steps)||!clear(b,db,i/steps))break;
+   s=i/steps;
+  }
+  if(!s)return null;
+  return [[a,da],[b,db]].map(([o,d])=>{
+   o.actor.damage.motion={x:d.x*s,y:d.y*s,a:d.a*s,seconds:seconds*Math.sqrt(s)};
+   return at(o,d,s);
+  });
+ }
  function impactPose(p,d,now){
   if(!d||!Number.isFinite(d.at))return p;
   const t=now-d.at;if(t<0||t>1.4)return p;
+  if(d.motion){
+   const m=d.motion,u=Math.min(1,t/m.seconds),s=u*(2-u);
+   if(u>=1||Math.hypot(p.x-d.x,p.y-d.y)>6)return p;
+   return {...p,x:d.x+m.x*s,y:d.y+m.y*s,a:ang(d.a+m.a*s)};
+  }
   // Bounded compliance and damped rebound around the authoritative contact
   // pose. Use this hit's change in velocity, never an older, deeper dent.
   const delta=Number.isFinite(d.deltaKmh)?d.deltaKmh/3.6:12*(d.hitSeverity??d.severity);
@@ -7789,7 +7951,8 @@ function worldEngine(options={}){
   for(const item of items){
    const d=item.damage,age=now-(d?.at??-1e8);if(!d||seen.has(item.id)||age<0||age>25||!Number.isFinite(d.x)||!Number.isFinite(d.y))continue;seen.add(item.id);
    const h=pedestrianIdentity(item.id+':'+d.at),theta=(d.a||0)+(d.hitAngle??d.angle??0),f=Math.cos(theta),s=Math.sin(theta),sev=d.hitSeverity??d.severity;
-   const reach=(Math.abs(Math.cos(d.angle||0))*(item.length||4.5)+Math.abs(Math.sin(d.angle||0))*(item.width||1.85))*.44;
+   const angle=d.hitAngle??d.angle??0;
+   const reach=(Math.abs(Math.cos(angle))*(item.length||4.5)+Math.abs(Math.sin(angle))*(item.width||1.85))*.44;
    const lever=d.hitLever??d.lever??0;
    const x=d.x+f*reach-s*lever,y=d.y+s*reach+f*lever,rand=i=>((Math.imul(h+i*137,1664525)+1013904223)>>>0)/4294967296;
    const count=sev<.04?0:Math.min(36,Math.floor(3+sev*34));
@@ -7802,8 +7965,17 @@ function worldEngine(options={}){
     const z=t<flight?.48+vz*t-4.905*t*t:.04+Math.max(0,hitSpeed*.28*after-4.905*after*after);
     out.debris.push({x:x+Math.cos(a)*v*q+(d.vx||0)*q*.1,y:y+Math.sin(a)*v*q+(d.vy||0)*q*.1,z:Math.max(.035,z),angle:a+t*(i%2?5:-4),size:i===0&&sev>.58?.8:.04+r*.10,kind:i===0&&sev>.58?'bumper':i%7===1&&sev>.25?(Math.cos(d.angle||0)<-.4?'tail-lens':'lens'):i%5===2&&sev>.42?'trim':i%3?'glass':'metal',fade:age>18?(25-age)/7:1});
    }
-   if(sev>.48&&Math.abs(Math.cos(d.angle||0))>.5&&age<20){
-    for(let i=0;i<5;i++){const t=(age*.63+i*.27)%1.9;out.steam.push({x:x+Math.sin(i*2.7+t)*.25+t*.14,y:y+Math.cos(i*1.9+t)*.25,z:.45+t*.8,size:.12+t*.25,alpha:(1-t/1.9)*.20*sev});}
+   const m=d.motion,q=m?1-(1-Math.min(1,age/m.seconds))**2:0;
+   if(m&&sev>.12&&Math.hypot(m.x,m.y)>.65&&weatherGrip(g)>.75){
+    for(const side of [-1,1]){
+     const off=side*(item.width||1.85)*.37;
+     const p=orientedPoint(d.x,d.y,d.a,0,off),end=orientedPoint(d.x+q*m.x,d.y+q*m.y,d.a+m.a*q,0,off);
+     out.skids.push({x:p.x,y:p.y,ex:end.x,ey:end.y});
+    }
+   }
+   if(sev>.48&&Math.abs(Math.cos(angle))>.5&&age<20){
+    const source=m?orientedPoint(d.x+q*m.x,d.y+q*m.y,theta+m.a*q,reach,lever):{x,y};
+    for(let i=0;i<5;i++){const t=(age*.63+i*.27)%1.9;out.steam.push({x:source.x+Math.sin(i*2.7+t)*.25+t*.14,y:source.y+Math.cos(i*1.9+t)*.25,z:.45+t*.8,size:.12+t*.25,alpha:(1-t/1.9)*.20*sev});}
    }
    if(sev>.12&&d.skid){const a=d.a||0,l=Math.min(17,(d.deltaKmh||0)**2/300),f=Math.cos(a),s=Math.sin(a);if(l>.25)for(const side of [-1,1])out.skids.push({x:d.x-s*side*(item.width||1.85)*.37,y:d.y+f*side*(item.width||1.85)*.37,ex:d.x-f*l-s*side*(item.width||1.85)*.37,ey:d.y-s*l+f*side*(item.width||1.85)*.37});}
   }
@@ -7874,7 +8046,15 @@ function worldEngine(options={}){
     if(parkedById.get(hit.id)===hit)hit={...hit};
     applyImpact(hit,impact.b,{...hp,vx:impact.vx,vy:impact.vy},g.worldT);
     const parked=hit.street?hit:parkedById.get(hit.id);
-    if(parked)g.accident.wreck={id:parked.id,kind:hit.kind,model:hit.model,color:hit.color,x:parked.x,y:parked.y,a:parked.a,damage:hit.damage,parked:true};
+    const ends=impactTravel(g,{x:g.x,y:g.y,a:g.a,v:g.v,length:player.length,width:player.width,actor:g},{...hp,actor:hit},impact);
+    if(ends){
+     Object.assign(g,ends[0]);Object.assign(g.accident,ends[0]);
+     if(!parked)hit.contactPose=ends[1];
+     // A street car belongs to this save, unlike a shared parking bay.
+     // Persist its new footprint before the restore overlap check.
+     else if(hit.street)Object.assign(hit,ends[1]);
+    }
+    if(parked)g.accident.wreck={id:parked.id,kind:hit.kind,model:hit.model,color:hit.color,x:parked.x,y:parked.y,a:parked.a,...ends?.[1],damage:hit.damage,parked:true};
     else{hit.crashed=true;hit.v=0;hit.braking=true;g.accident.wreck=wreckSnapshot(hit);}
    }
   }
@@ -7944,16 +8124,24 @@ function worldEngine(options={}){
  function contactPoseAt(a,b,t){
   return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,a:a.a+ang(b.a-a.a)*t};
  }
- function touchDuringStep(a0,a,b0,b){
+ function touchDuringStep(a0,a,b0,b,end){
   const vx=(b.x-b0.x)-(a.x-a0.x),vy=(b.y-b0.y)-(a.y-a0.y);
-  if(vx*vx+vy*vy<1e-8||npcContact(a0,b0))return null;
-  // A turn slightly varies each projected radius. Accept the slab estimate
-  // only after verifying a real overlap at the interpolated headings.
-  const range=contactInterval(a0,b0,vx,vy,1);
-  if(!range)return null;
-  const t=(range.enter+range.exit)*.5;
-  if(!npcContact({...a,...contactPoseAt(a0,a,t)},{...b,...contactPoseAt(b0,b,t)}))return null;
-  return t;
+  if(vx*vx+vy*vy<1e-8||npcContact(a0,b0))return end?1:null;
+  const overlap=t=>npcContact({...a,...contactPoseAt(a0,a,t)},{...b,...contactPoseAt(b0,b,t)});
+  let lo=0,hi=1;
+  if(!end){
+   const range=contactInterval(a0,b0,vx,vy,1);
+   if(!range)return null;
+   hi=(range.enter+range.exit)*.5;
+   if(!overlap(hi))return null;
+  }
+  // Rewind BOTH moving bodies to the same instant. Rewinding only the
+  // player's car fails when a fast oncoming car hits a stationary one.
+  for(let i=0;i<12;i++){
+   const t=(lo+hi)*.5;
+   if(overlap(t))hi=t;else lo=t;
+  }
+  return hi;
  }
  function playerContacts(g,trams,bodyPose=g,prior=null){
   const contacts=[],v=vehicle(bodyPose.index),radius=19;
@@ -7966,13 +8154,13 @@ function worldEngine(options={}){
    const b=trafficBody(n,p,p.a??npcHeading(n));
    const end=npcContact(own,b);
    let t=1,prev=null;
-   if(!end&&prior&&!own.bodies&&!b.bodies){
+   if((!end||moving)&&prior&&!own.bodies&&!b.bodies){
     prev=moving&&prior.actors?.find(o=>o.n===n)||b;
-    if(Math.abs(b.x-prev.x)>8||Math.abs(b.y-prev.y)>8)return;
+    if(Math.abs(b.x-prev.x)>8||Math.abs(b.y-prev.y)>8){if(!end)return;prev=b;}
     const max=(Math.hypot(own.length,own.width)+Math.hypot(b.length,b.width))*.5;
     if(Math.abs(b.x-own.x)>max+Math.abs(own.x-prior.x)+Math.abs(b.x-prev.x)||
        Math.abs(b.y-own.y)>max+Math.abs(own.y-prior.y)+Math.abs(b.y-prev.y))return;
-    t=touchDuringStep(prior,own,prev,b);
+    t=touchDuringStep(prior,own,prev,b,end);
     if(t==null)return;
    }else if(!end)return;
    const fixture=hit?null:{...b,v:n.v||0,massKg:impactMass(n),parked:!!n.parkedPatrol};
@@ -8000,6 +8188,7 @@ function worldEngine(options={}){
   }
   for(const [people,radius,kind] of [[cyclePathRidersNear(g,playerLength(bodyPose)+12),1.4,"cyclist"],[crossingPeopleNear(g,playerLength(bodyPose)+15),1.4,"pedestrian"],[walkersNear(g,playerLength(bodyPose)+12),1.2,"pedestrian"],[streetWitnesses(g),1.2,"pedestrian"],[recoveryDetails(g).workers,1.2,"pedestrian"]])
    for(const p of people)if(playerContact(bodyPose,p,Number.isFinite(p.a)?p.a:0,kind==="cyclist"?1.65:.55,kind==="cyclist"?.65:.55))contacts.push({id:p.id,victim:{...p,kind}});
+  if(prior&&contacts.length>1)contacts.sort((a,b)=>(a.t??1)-(b.t??1));
   return contacts;
  }
  const rescueDepartureSeconds=5;
