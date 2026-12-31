@@ -168,12 +168,12 @@ export default function ProgramKsiegowosci(){
  const startedHere=!!work&&(work.attempted>0||submittedHomeworks.some(row=>row.topic_no===nextLesson&&row.response?.trim()));
  const firstStart=navigation.known&&nextLesson===1&&!startedHere;
  const startTitle=navigation.complete?'Ćwiczenia i prace domowe wykonane':
-  firstStart?'Czyj to zakup?':resume?.title_pl||'Program kursu';
+  firstStart?'Czym jest księgowość? Zacznijmy od zera':resume?.title_pl||'Program kursu';
  function guidance(){
   if(navigation.complete)return 'Teraz sprawdź, czy masz za sobą praktykę w biurze i możesz rozpocząć egzamin.';
   if(!navigation.known)return 'Nie udało się ustalić miejsca powrotu. Możesz otworzyć dostępną lekcję albo wybrać temat z listy.';
   if(!resume)return 'Na koncie nie ma kolejnej dostępnej lekcji. Możesz wrócić do wcześniejszych tematów poniżej.';
-  if(firstStart)return 'Księgowość polega na zapisywaniu tego, co dzieje się w firmie. Masz przed sobą fakturę za papier do drukarki. Sprawdź, kogo wpisano w polu „Nabywca”.';
+  if(firstStart)return 'Zacznij od wprowadzenia, historii i znaczenia księgowości. Następnie rozwiąż prosty przykład, poznaj pojęcia i dopiero wtedy przejdź do dokumentów różnych jednostek.';
   if(work?.passed)return 'Wszystkie ćwiczenia w tej lekcji są poprawne. Została praca domowa. Opisz własnymi słowami, jak doszedłeś do rozwiązania.';
   if(work&&startedHere){
    const hint=work.attempted>work.correct?'Wróć do pierwszej pomyłki. Przeczytaj wyjaśnienie i spróbuj ponownie.':'Dokończ ćwiczenia w tej lekcji.';
