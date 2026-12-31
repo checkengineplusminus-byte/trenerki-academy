@@ -25,7 +25,7 @@ for(const route of E.staggerRoutes){
   const p=E.staggerPose(route,t);
   assert.ok(Math.hypot(p.x-prev.x,p.y-prev.y)<.46,'discontinuous walk '+route.id);
   assert.ok(Math.abs(E.ang(p.a-prev.a))<.96,'discontinuous turn '+route.id);
-  assert.ok(p.d>f.start&&p.d<f.end&&p.side*route.edge>0,JSON.stringify({p,route,f,width:r.width}));
+  assert.ok(p.d>f.start&&p.d<f.end&&p.side*route.edge>0,route.id);
   assert.ok(Math.abs(E.projection(r,p.x,p.y).side-p.side)<.001);
   min=Math.min(min,p.wobble);max=Math.max(max,p.wobble);
   const at=route.edge===1?p.d:r.len-p.d;
@@ -45,7 +45,7 @@ for(const route of E.staggerRoutes){
 }
 console.log('PASS 50 adult pedestrians across 12 towns, continuous turns, shoulder and lane-specific braking.');
 {
- const {p,t}=sample,g=Object.assign(E.fresh(0),{t,worldT:t,x:p.x,y:p.y,a:p.a,traffic:[],v:6});
+ const {p,t}=sample,index=E.R.vehicles.findIndex(v=>v.model==="125p"),g=Object.assign(E.fresh(index),{t,worldT:t,x:p.x,y:p.y,a:p.a,traffic:[],v:6});
  const victim=E.playerContacts(g,[]).find(o=>o.victim?.id===p.id)?.victim;
  assert.ok(victim);
  const shown=visualCitizen(p,t);
@@ -56,7 +56,7 @@ console.log('PASS 50 adult pedestrians across 12 towns, continuous turns, should
  g.accident.phase='departure';
  E.tickAccident(g,90);
  assert.ok(g.medicalRemoved.some(s=>s.id===p.id&&s.until>t+600));
- const resumed=Object.assign(E.fresh(0),{x:p.x,y:p.y,worldT:t+600});
+ const resumed=Object.assign(E.fresh(index),{x:p.x,y:p.y,worldT:t+600});
  E.restoreParkedDamage(resumed,JSON.parse(JSON.stringify(g)));
  assert.equal(E.staggerNear(resumed,200).length,0);
  resumed.worldT=g.medicalRemoved.find(s=>s.id===p.id).until+1;
