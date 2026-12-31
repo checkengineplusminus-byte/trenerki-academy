@@ -68,6 +68,33 @@ for(let i=0;i<24;i++){
  assert.ok(lit?.length===amber.length&&Math.abs(amber[0].rank-lit[0].rank)<1e-8);
 }
 console.log('PASS lamp direction, phase, hazards, occlusion, falloff, active traffic, parked receivers and rotation');
+// Verify actual perspective visibility of the brake lights just beyond the
+// learner's roof. Positions are in metres, not a screen-space light overlay.
+{
+ const section=(from,to)=>html.slice(html.indexOf(from),html.indexOf(to,html.indexOf(from)));
+ const chase=new Function(section(' function chaseCamera(',' // Batch the road surface')+';return chaseCamera')();
+ const queue=new Function('E',section(' function queueView(',' let queueHeight=')+';return queueView')(E);
+ const roadCar={length:4.6,width:1.9,height:1.55,type:'motorcar'},pose={x:0,y:0,a:0};
+ const n={kind:'car',model:'125p'},p={x:(roadCar.length+E.actorLength(n))/2+1.5,y:0,a:0};
+ const lift=queue(pose,roadCar,[{n,p}],0);
+ assert.equal(lift,1);
+ assert.equal(queue(pose,roadCar,[{n,p}],12),0);
+ for(const other of [{...p,y:3.6},{...p,x:-p.x},{...p,a:Math.PI},{...p,x:18}]){
+  assert.equal(queue(pose,roadCar,[{n,p:other}],0),0);
+ }
+ let count=0;
+ for(const [w,h] of [[320,480],[390,592],[844,245],[1280,726],[1920,964]])for(let zoom=0;zoom<=4;zoom++){
+  let last;
+  for(let i=0;i<=128;i++){
+   const camera=chase(0,0,0,w,h,zoom,roadCar,1,w<500,null,i/128);
+   const top=Math.min(...[[-1,1.51],[-.4,1.65],[1,1.52]].map(([x,z])=>camera.project(x,0,z)[1]));
+   if(last!=null)assert.ok(Math.abs(top-last)<h*.003,'smooth camera pitch during approach');
+   if(i===128)assert.ok(camera.project(3.8,0,.64)[1]<top,'lamp hidden by roof at '+w+' zoom '+zoom);
+   last=top;count++;
+  }
+ }
+ console.log('PASS',count,'camera projections, all five zooms, no response to other lanes or oncoming traffic');
+}
 const pack=arr=>({items:[...arr],stamp:arr.stamp});
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE_PATH||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{

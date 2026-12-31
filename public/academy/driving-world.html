@@ -6160,7 +6160,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   sky.addColorStop(0,rgb(high));sky.addColorStop(.58,rgb(mix(high,low,.40)));sky.addColorStop(1,rgb(low));
   ctx.fillStyle=sky;ctx.fillRect(0,0,w,camera.horizon+.5);
   const maps=streetMaterials.sky||(streetMaterials.sky=horizonMap());if(!maps)return;
-  const fov=2*Math.atan(w*.5/Math.max(w*.58,h*.86)),turn=Math.PI*2;
+  const fov=2*Math.atan(w*.5/(camera.focal??Math.max(w*.58,h*.86))),turn=Math.PI*2;
   const slice=(texture,alpha)=>{
    const width=texture.width*fov/turn,start=((yaw/turn*texture.width-width/2)%texture.width+texture.width)%texture.width;
    const first=Math.min(width,texture.width-start),cut=w*first/width;
@@ -6205,7 +6205,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  function groundGrain(ctx,camera,yaw,w,h,dpr,pattern,texels,rows=null){
   // Invert the pinhole camera at screen-row centres. One affine span per
   // band for the whole ground plane, regardless of the number of roads.
-  const focal=Math.max(w*.58,h*.86),cos=camera.depthCos,sin=camera.depthSin,top=h*.30;
+  const focal=camera.focal??Math.max(w*.58,h*.86),cos=camera.depthCos,sin=camera.depthSin,top=camera.lensHorizon??h*.30;
   const c=Math.cos(yaw),s=Math.sin(yaw),eye=camera.eye;
   ctx.fillStyle=pattern;
   for(let row=Math.ceil((top+focal*eye.z/(cos*33))*dpr);row<h*dpr;){
@@ -6305,7 +6305,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   ctx.fillStyle=sky;ctx.fillRect(0,camera.horizon,w,h);
   const delta=light.phase-yaw,forward=Math.cos(delta),altitude=Math.max(0,Math.sin(light.phase));
   if(light.direct>.08&&forward>.5&&altitude<.68){
-   const focal=Math.max(w*.58,h*.86),x=w*.5+focal*Math.sin(delta)/forward;
+   const focal=camera.focal??Math.max(w*.58,h*.86),x=w*.5+focal*Math.sin(delta)/forward;
    const y=camera.horizon+focal*altitude*.75/forward;
    glow("warm",x,y,w*(.37-wet*.22),h*.57,light.direct*(1-altitude/.68)*(.15+wet*.42));
   }
@@ -6501,7 +6501,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const relief=terrainRelief(camera.x,camera.y,camera.radius,pose);if(!relief)return camera;
   const {rise,point,dx,dy}=relief;
   const grade=dx*Math.cos(yaw)+dy*Math.sin(yaw);
-  const horizon=Math.max(camera.height*.14,Math.min(camera.height*.46,camera.horizon+grade*Math.max(camera.width*.58,camera.height*.86)));
+  const horizon=Math.max(camera.height*.14,Math.min(camera.height*.46,camera.horizon+grade*(camera.focal??Math.max(camera.width*.58,camera.height*.86))));
   const fx=Math.cos(yaw),fy=Math.sin(yaw),eye=camera.eye;
   // Find a crest that occludes the road beyond it. A single folded ribbon
   // would otherwise cancel its own fill and expose a triangular hole.
@@ -6542,30 +6542,30 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
   };
  }
- function chaseCamera(x,y,a,w,h,level,vehicle,quality,mobile,seatBlend=null){
-  const f=Math.cos(a),s=Math.sin(a),focal=Math.max(w*.58,h*.86),horizon=h*.30;
+ function chaseCamera(x,y,a,w,h,level,vehicle,quality,mobile,seatBlend=null,lift=0){
+  const baseFocal=Math.max(w*.58,h*.86),closeFocal=Math.max(w*.34,Math.min(w*.51,h*.9),h*.80);
+  const f=Math.cos(a),s=Math.sin(a),focal=baseFocal+(closeFocal-baseFocal)*lift,horizon=h*(.30-.16*lift);
   const pitch=Math.atan((h*.5-horizon)/focal),cos=Math.cos(pitch),sin=Math.sin(pitch);
-  const targetY=h*.71,screenSlope=(h*.5-targetY)/focal;
+  const targetY=h*(.71+.028*lift),screenSlope=(h*.5-targetY)/focal;
   const L=Math.max(1,vehicle.length||4.6),W=Math.max(.6,vehicle.width||1.9),H=Math.max(1.55,vehicle.height||1.55);
   const near=1.6,zoomFactor=[.42,.57,.72,.86,1][level]||.57;
-  let safe=Math.min(h*.18,w*.34/W,h*.27/H,focal/(L*.84+3));
   function eyeAt(scale){
    const d=focal/scale;
    return {back:d*(cos+screenSlope*sin),height:d*(sin-screenSlope*cos)};
   }
-  // Keep even an articulated 40-tonne vehicle inside the view at all zooms.
-  // Fit the bounding box at the maximum requested zoom, then interpolate the other levels.
-  for(let i=0;i<20;i++){
-   const e=eyeAt(safe);let fits=true;
-   for(const u of [-L*.5,L*.5])for(const v of [-W*.5,W*.5])for(const z of [0,H+.2]){
-    const forward=e.back+u,vertical=z-e.height,depth=forward*cos-vertical*sin,up=forward*sin+vertical*cos;
-    const px=w*.5+focal*v/Math.max(near,depth),py=h*.5-focal*up/Math.max(near,depth);
-    if(depth<near+.5||px<w*.08||px>w*.92||py<h*.24||py>h*.94)fits=false;
-   }
-   if(fits)break;safe*=.92;
+  // Fit the full box including the roof sign at maximum zoom. Each plane
+  // imposes a lower bound on the eye distance. A continuous fit avoids
+  // the old eight-percent zoom steps as the pitch changes near a queue.
+  const cap=Math.min(h*.18,w*.34/W,h*.27/H,focal/(L*.84+3));
+  let distance=focal/cap;
+  for(const u of [-L*.5,L*.5])for(const z of [0,H+.2]){
+   const depth=u*cos-z*sin,up=u*sin+z*cos;
+   distance=Math.max(distance,near+.5-depth,focal*W/(w*.84)-depth,
+    (focal*up-h*.26*depth)/(targetY-h*.24),(-focal*up-h*.44*depth)/(h*.94-targetY));
   }
+  const safe=focal/distance;
   // Blend physical eye distance, not the rendered picture or the car mesh.
-  const fitted=safe*zoomFactor;
+  const fitted=safe*zoomFactor*(1-.07*lift);
   const scale=seatBlend?1/(seatBlend.weight/seatBlend.scale+(1-seatBlend.weight)/fitted):fitted;
   const position=eyeAt(scale),eye={x:x-f*position.back,y:y-s*position.back,z:position.height};
   const local=(px,py,z=0)=>{
@@ -6639,7 +6639,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    return ids.sort((a,b)=>faceDepth(b)-faceDepth(a)||a-b);
   }
   const look=mobile?32:44,radius=mobile?(quality===0?135:155):(quality===0?155:195);
-  return {x:x+f*look,y:y+s*look,eye,width:w,height:h,project,viewDepth,near,scaleAt:(px,py)=>focal/Math.max(near,viewDepth(px,py)),radius,tilt:sin,depthCos:cos,depthSin:sin,horizon,groundPolygon,groundSegment,boundsVisible,boxWallOrder};
+  return {x:x+f*look,y:y+s*look,eye,width:w,height:h,focal,lensHorizon:horizon,project,viewDepth,near,scaleAt:(px,py)=>focal/Math.max(near,viewDepth(px,py)),radius,tilt:sin,depthCos:cos,depthSin:sin,horizon,groundPolygon,groundSegment,boundsVisible,boxWallOrder};
  }
  // Batch the road surface on supported hardware. The old per-object
  // solid prototype is still restricted to the isolated A/B comparison.
@@ -6903,6 +6903,25 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const enter=Math.max(0,Math.min(ax,bx),Math.min(ay,by)),exit=Math.min(1,Math.max(ax,bx),Math.max(ay,by));
   return enter<exit&&eye.z*(1-exit)+.7*exit<height+.25;
  }
+ // In a slow queue the player's roof can hide both stop lamps. Keep the
+ // yaw locked to the road and gradually raise the eye as the gap closes.
+ function queueView(pose,vehicle,actors,speed){
+  if(vehicle.type!=="motorcar"||vehicle.trailer||speed<-.1||speed>=8)return 0;
+  const fx=Math.cos(pose.a),fy=Math.sin(pose.a);
+  let weight=0;
+  for(const {n,p} of actors){
+   const dx=p.x-pose.x,dy=p.y-pose.y;
+   if(Math.abs(dx)>20||Math.abs(dy)>20||n.site!==undefined||n.loaded||n.onRecoveryBed||n.kind==="cycle")continue;
+   const forward=dx*fx+dy*fy,lateral=Math.abs(dy*fx-dx*fy);
+   if(forward<=0||lateral>1.55||Math.cos(p.a-pose.a)<.87)continue;
+   const gap=forward-(vehicle.length+E.actorLength(n))*.5;
+   if(gap<-.25)continue;
+   const near=Math.max(0,Math.min(1,(7.5-gap)/5.5)),centred=Math.min(1,(1.55-lateral)/.95);
+   weight=Math.max(weight,near*near*(3-2*near)*centred);
+  }
+  return weight*Math.min(1,(8-speed)/4);
+ }
+ let queueHeight=0,queueGame=null;
  function draw(elapsed=1/60){
   const vehiclePose=E.impactPose(mixPose(beforeStep,{x:g.x,y:g.y,a:g.a}),g.damage,g.worldT),pose=life?.pose()||vehiclePose,visualT=beforeStep?beforeStep.worldT+(g.worldT-beforeStep.worldT)*renderBlend:g.worldT;
   const responders=E.accidentVehicles(g),patrol=E.pursuitActor(g);
@@ -6979,7 +6998,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const shift=seatCamera(focus,cameraState.angle,elapsed),aim=shift||focus,yaw=shift?.yaw??cameraState.angle;
   // An actual 3D chase projection at every viewport and zoom; only the separate overview is 2D.
   const lens=towLens|| (framingAid?{weight:framingAid,scale:Math.min(w/(w<h?6.4:10),h/6.7)}:seatMotion);
-  oblique=true;const view=chaseCamera(aim.x,aim.y,yaw,Math.max(1,w),Math.max(1,h),zoom,life?.foot()?{length:1,width:.6,height:1.75}:framing,quality,mobileDisplay,lens);
+  const standard=!lens&&!life?.foot()&&!g.accident&&!inspection&&!reduceFX.matches;
+  const liftTarget=standard?queueView(pose,cameraVehicle,visualTraffic,g.v):0;
+  if(!standard||queueGame!==g)queueHeight=liftTarget;
+  else queueHeight+=(liftTarget-queueHeight)*(1-Math.exp(-4*Math.min(.12,Math.max(0,elapsed))));
+  if(Math.abs(liftTarget-queueHeight)<.001)queueHeight=liftTarget;
+  queueGame=g;
+  oblique=true;const view=chaseCamera(aim.x,aim.y,yaw,Math.max(1,w),Math.max(1,h),zoom,life?.foot()?{length:1,width:.6,height:1.75}:framing,quality,mobileDisplay,lens,queueHeight);
   const camera=terrainCamera(view,pose,yaw),P=camera.project;canvas.dataset.camera="3d";canvas.dataset.zoom=String(zoom);canvas.dataset.onFoot=String(!!life?.foot());
   lastSeatView={game:g,foot:!!life?.foot(),x:aim.x,y:aim.y,yaw,w,h,scale:view.scaleAt(aim.x,aim.y),body:{x:pose.x,y:pose.y}};
   g.trafficRadius=Math.ceil(camera.radius+Math.hypot(camera.x-pose.x,camera.y-pose.y)+45);
@@ -8599,7 +8624,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     // Keep parked vehicles cached until their actual lighting or pose changes.
     if(stable&&!g.v)sample[1]="still";
     const key=[Math.round((g.suspension?.cornerRoll||0)*1000),Math.round((g.suspension?.loadPitch||0)*1000),...sample,env.incident?.stamp,!!g.streetCar,m.id,
-      Math.round(Math.cos(solarPhase-a)*32),Math.round(Math.sin(solarPhase-a)*32),g.index,zoom,w,h,dpr,quality,pressure,L,W,H,col,!!g.playerAvatar?.outside,
+      Math.round(Math.cos(solarPhase-a)*32),Math.round(Math.sin(solarPhase-a)*32),g.index,zoom,Math.round(queueHeight*512),w,h,dpr,quality,pressure,L,W,H,col,!!g.playerAvatar?.outside,
       g.damage?.severity,g.damage?.side,g.damage?.angle,g.damage?.lever,!!g.braking,g.visualSteering??g.steering??0,isTail?Math.round(E.ang(a-pose.a)*1000):0,
       ...vehicleIndicatorState(env,player,actor)].join("|");
     if(layerView.key!==key){
