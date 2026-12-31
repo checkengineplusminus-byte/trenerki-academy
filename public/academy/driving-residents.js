@@ -4446,7 +4446,7 @@ function blockedWalk(x,y,X,Y,barriers){
 function guideResident(E,p,prior,dt,bodies,occupied){
  if(p.inCar||(p.z||0)>.46)return p;
  const walls=[],x=p.x,y=p.y;
- const old=prior&&prior.residentId===p.residentId&&prior.daily===p.daily&&dt>=0&&dt<=.36&&!prior.inCar?prior:null;
+ const old=prior&&prior.residentId===p.residentId&&prior.daily===p.daily&&dt>=0&&dt<=.55&&!prior.inCar?prior:null;
  const X=old?.x??x,Y=old?.y??y;
  for(const b of bodies){
   if(b.site===p.scene&&b.seat&&!p.reaction)continue;
@@ -4456,14 +4456,14 @@ function guideResident(E,p,prior,dt,bodies,occupied){
   walls.push({x:b.x,y:b.y,v:b.v||0,c:Math.cos(b.a),s:Math.sin(b.a),L:b.length*.5+clearance,W:b.width*.5+clearance});
  }
  for(const q of occupied){
-  if(Math.abs(q.x-x)>3||Math.abs(q.y-y)>3)continue;
+  if((Math.abs(q.x-x)>3||Math.abs(q.y-y)>3)&&(Math.abs(q.x-X)>3||Math.abs(q.y-Y)>3))continue;
   const r=p.dog||q.dog?.44:p.child||q.child?.51:p.daily===45&&p.scene===q.scene?.50:.565;
   walls.push({x:q.x,y:q.y,r});
  }
  const dx=x-X,dy=y-Y,d=Math.hypot(dx,dy),speed=p.jogging||p.riding||p.dog?Math.max(3.15,p.v||0):Math.max(1.48,Math.min(2.1,(p.v||0)*1.12));
  const distance=dt*speed;
  const blocked=blockedWalk(X,Y,x,y,walls);
- if(!blocked&&(!old?.avoiding||d<=distance+.012))return p;
+ if(!blocked&&(!(old?.avoiding||old?.detached||old?.witness)||d<=distance+.012))return p;
  if(old&&d<=distance+.012&&d<=.18&&!blockedWalk(x,y,x,y,walls))return p;
  const roadBlocked=(x,y)=>E.roadsNear(x,y,9).some(r=>E.projection(r,x,y).dist<r.width*.5+.16);
  const safe=(x,y)=>!roadBlocked(x,y)&&!['water','boundary'].includes(E.landAt(x,y));
@@ -4555,10 +4555,12 @@ function create(E,profile,withHabitat=false){
  function react(g,p){
   if(!events||p.inCar||p.falling||p.riding||p.officer||p.medic||p.player||p.work||p.seated||(p.z||0)>.23||p.id==null)return p;
   const now=g.worldT??g.t??events.at,dx=p.x-g.x,dy=p.y-g.y,d=Math.hypot(dx,dy),alert=events.ambulance;
-  if(d>37&&(!alert||Math.hypot(p.x-alert.x,p.y-alert.y)>23))return p;
-  const h=hash(p.id),memoryKey=p.daily?p.residentId+'-'+p.daily:p.id;
+  const memoryKey=p.daily?p.residentId+'-'+p.daily:p.id;
   let r=memory.get(memoryKey);
+  if(d>37&&!r?.pose&&(!alert||Math.hypot(p.x-alert.x,p.y-alert.y)>23))return p;
+  const h=hash(p.id);
   if(!r){r={last:now,bark:-Infinity,splash:-Infinity,start:-Infinity,run:-Infinity};memory.set(memoryKey,r);}
+  if(now-r.last>.55){r.pose=null;r.stop=null;}
   r.last=now;
   const car=E.vehicle(g.index),c=Math.cos(g.a),s=Math.sin(g.a),f=(c*dx+s*dy)*Math.sign(g.v||1),l=Math.abs(c*dy-s*dx),speed=Math.abs(g.v||0);
   const family=p.family||p.child||p.role==='mother',pet=p.dog||p.hasDog||p.onFootpath&&/^(wood|garden)-walk-.*-0$/.test(p.id);
@@ -4593,11 +4595,12 @@ function create(E,profile,withHabitat=false){
    face(g.x,g.y);change({gesture:'protest',reaction:'splash',spray:splash,right:[.30,.35,1.35+.17*Math.sin(splash*10)]});
   }
   if(p.dog&&now-r.bark<.65)change({a:Math.atan2(-dy,-dx),barking:true});
-  if(events.incident&&d<26&&accident>.25+h%17*.055&&!p.dog&&!p.crossing&&!p.entering&&!p.child){
+  const staying=r.pose&&r.event===events.incident&&Math.hypot(r.pose.x-g.x,r.pose.y-g.y)<35;
+  if(events.incident&&(d<26||staying)&&accident>.25+h%17*.055&&!p.dog&&!p.crossing&&!p.entering&&!p.child){
    const incident=events.incident,v=incident.victim||incident.wreck||g;
    if(!r.stop||r.event!==incident){r.stop=[p.x,p.y];r.event=incident;}
    const angle=Math.atan2(v.y-r.stop[1],v.x-r.stop[0]),style=h%5;
-   change({reaction:'watch',walking:false,x:r.stop[0],y:r.stop[1],a:angle,v:0});
+   change({reaction:'watch',witness:true,walking:false,x:r.stop[0],y:r.stop[1],a:angle,v:0});
    if(style===1||style===2){
     const recording=style===1;
     change({reaction:recording?'record':'call',phone:true,right:recording?[.39,.11,1.39]:[.064,.126,1.55],left:recording?[.38,-.08,1.34]:undefined});
@@ -4614,12 +4617,23 @@ function create(E,profile,withHabitat=false){
    const w=smooth(0,.67,escape)*(1-smooth(1.75,2.65,escape)),[x,y]=r.escape;
    change({reaction:'avoid',x:mix(p.x,x,w),y:mix(p.y,y,w),walking:true,v:2.7,jogging:true,a:Math.atan2(y-p.y,x-p.x)+(escape>1.75?PI:0),left:undefined,right:undefined});
   }
+  // The underlying route keeps moving while a witness is stopped. Approach
+  // the helper's target, yield to the ambulance and rejoin the route at
+  // walking speed, including on the first frame after the incident ends.
+  if(r.pose){
+   const q=r.pose,dt=Math.max(0,now-q.at),dx=out.x-q.x,dy=out.y-q.y,dist=Math.hypot(dx,dy);
+   const v=out.jogging?2.7:Math.max(1.48,Math.min(2.05,out.v||0)),step=v*dt;
+   if(dist>step+.001){
+    change({x:q.x+dx*step/dist,y:q.y+dy*step/dist,a:Math.atan2(dy,dx),walking:true,v,witness:true,crouch:0});
+   }else if(!out.witness)r.pose=null;
+  }
+  if(out.witness)r.pose={x:out.x,y:out.y,at:now};
   return out;
  }
  function snapshot(g,weather){
   const now=g.worldT??g.t??0,focus=g.playerAvatar?.outside?g.playerAvatar:g;
   const x=Number.isFinite(focus.x)?focus.x:g.x,y=Number.isFinite(focus.y)?focus.y:g.y;
-  if(frame&&frame.g===g&&frame.now===now&&frame.fixtureVersion===g.habitatRevision&&Math.abs(frame.x-x)+Math.abs(frame.y-y)<.35)return frame;
+  if(frame&&frame.g===g&&frame.now===now&&frame.incident===g.accident&&frame.fixtureVersion===g.habitatRevision&&Math.abs(frame.x-x)+Math.abs(frame.y-y)<.35)return frame;
   tick(g,weather);
   if(!cache||Math.abs(x-cache.x)+Math.abs(y-cache.y)>18){
    cache={x,y,places:placesNear(E,x,y,98)};
@@ -4725,17 +4739,57 @@ function create(E,profile,withHabitat=false){
    }
    list.push(item);
   }
+  // A wreck or an emergency vehicle can suppress an entire activity in
+  // one frame. The people who were next to it still occupy the pavement.
+  // Keep their IDs (also used by the medical system) and their last safe
+  // positions independently of the removed props and vehicle.
+  if(elapsed>=0&&elapsed<=.55&&(g.accident||frame.detached)){
+   const waiting=new Map();
+   for(const p of frame.people){
+    if(p.riding||p.falling||(p.z||0)>.23||E.casualtyUnavailable(g,p.id))continue;
+    if(p.detached?Math.hypot(p.x-x,p.y-y)<72:g.accident&&Math.hypot(p.x-g.x,p.y-g.y)<26)waiting.set(p.id,p);
+   }
+   if(waiting.size)for(const item of list)item.people=item.people.filter(p=>{
+    const prev=waiting.get(p.id);
+    if(!prev)return true;
+    // Slots are recycled between shifts. Reattach only the same person.
+    if(p.inCar||prev.residentId!==p.residentId||prev.daily!==p.daily)return false;
+    waiting.delete(p.id);
+    return true;
+   });
+   for(const p of waiting.values()){
+    let a=p.a,step=0;
+    if(!g.accident){
+     // Leave along clear ground, turning away from traffic, fences and
+     // buildings. The regular ground sweep below still resolves each step.
+     const heading=p.departure??Math.atan2(p.y-g.y,p.x-g.x);
+     const roads=E.roadsNear(p.x,p.y,12);
+     for(const turn of [0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6,8]){
+      const angle=heading+turn*PI/8,X=p.x+.75*Math.cos(angle),Y=p.y+.75*Math.sin(angle);
+      if(['water','boundary'].includes(E.landAt(X,Y))||
+       roads.some(r=>E.projection(r,X,Y).dist<Math.min(r.width*.5+.25,E.projection(r,p.x,p.y).dist))||
+       bodies.some(b=>Math.abs(X-b.x)+Math.abs(Y-b.y)<b.length+b.width+2&&E.pedestrianClearance({x:X,y:Y},b)<.38))continue;
+      a=angle;step=1.16*elapsed;break;
+     }
+    }
+    const body={...p,detached:true,departure:g.accident?undefined:a,a,x:p.x+Math.cos(a)*step,y:p.y+Math.sin(a)*step,
+     v:step?1.16:0,walking:step>0,work:false,seated:false,crouch:0,bend:0,phone:false,left:undefined,right:undefined,reaction:undefined,witness:false};
+    const q=react(g,body),place={key:'witness-'+p.id,x:q.x,y:q.y,a:q.a,kind:'walk'};
+    list.push({place,job:{id:0},detached:true,people:[q],cars:[],solids:[],distance:Math.hypot(q.x-x,q.y-y)});
+   }
+  }
   // Resolve people after all fixtures and vehicles have been gathered. A
   // scene near the edge of the cache has no priority over its neighbours.
   for(const item of list){
    const close=bodies.filter(b=>Math.abs(b.x-item.place.x)<8+(b.length+b.width)/2&&Math.abs(b.y-item.place.y)<8+(b.length+b.width)/2);
    item.people=item.people.map(p=>{
+    if(E.casualtyUnavailable(g,p.id))return null;
     const last=frame?.positions.get(p.id);
-    let obstacles=close;
+    let obstacles=p.witness||last?.witness||last?.detached?bodies:close;
     if(moving&&last&&elapsed<.36&&Math.abs(last.x-g.x)+Math.abs(last.y-g.y)<26){
      // Do not throw somebody out of the swept path if the player's bumper
      // has just reached their previous position. The engine handles impact.
-     obstacles=close.filter(b=>b!==world[0]&&(ownCount<2||b!==world[1])||E.pedestrianClearance(last,b)>.36);
+     obstacles=obstacles.filter(b=>b!==world[0]&&(ownCount<2||b!==world[1])||E.pedestrianClearance(last,b)>.36);
     }
     const q=guideResident(E,p,last,elapsed,obstacles,occupied);
     if(!q)return null;
@@ -4745,7 +4799,7 @@ function create(E,profile,withHabitat=false){
    }).filter(Boolean);
   }
   list.sort((a,b)=>a.distance-b.distance);
-  frame={now,x,y,g,fixtureVersion:g.habitatRevision,list,people,cars,parts,positions,jobs:clipJobs,decor:district?.decor||[]};return frame;
+  frame={now,x,y,g,incident:g.accident,detached:people.some(p=>p.detached),fixtureVersion:g.habitatRevision,list,people,cars,parts,positions,jobs:clipJobs,decor:district?.decor||[]};return frame;
  }
  function solids(g,radius=90){
   if(!g||!Number.isFinite(g.worldT))return [];
@@ -4761,6 +4815,7 @@ function create(E,profile,withHabitat=false){
   return snapshot(g).people.filter(p=>Math.hypot(p.x-g.x,p.y-g.y)<r);
  }
  function artwork(item,detail=true){
+  if(item.detached)return [];
   if(item.decor)return root.DriveHabitat.geometry(item,detail,!detail&&item.distance>32);
   if(!item.art||item.full!==detail){item.full=detail;item.art=scene(item.place,item.job,detail,true,profile,item.people);}
   return item.art.faces;

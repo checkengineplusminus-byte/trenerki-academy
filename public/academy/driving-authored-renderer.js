@@ -51,6 +51,7 @@ uniform vec3 uScale;
 uniform vec2 uAngles;
 uniform vec4 uDamage;
 uniform vec3 uDimensions;
+uniform vec4 uBelt;
 uniform float uDeform;
 out float vDeform;
 out float vContact;
@@ -87,6 +88,7 @@ void main(){
  mat3 rot=steer*roll;
  vec3 p=(rot*aPosition+uCenter)*uScale;
  vContact=0.;
+ if(uBelt.w>0.)p+=uBelt.xyz*smoothstep(uBelt.w,uBelt.w+.57*uScale.z,p.z);
  if(uDeform>.5&&uDamage.x>0.)p=deformBody(p);
  // Pressed hubcaps and steel rims have a shallow dish. The normal is
  // attached to the wheel, including its steering and rolling rotation.
@@ -343,7 +345,7 @@ function setup(){
   const shader=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
   program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  for(const name of ["uClip","uCenter","uScale","uAngles","uDamage","uScuff[0]","uDimensions","uDeform","uColor[0]","uGloss[0]","uView","uPose","uProbeRect[0]","uProbeHeight","uProbeColor[0]","uPoint[0]","uPointPower","uEmit[0]","uLight","uAmbient","uSky","uBrake","uLights","uGlassAlpha","uIndicators"])uniform[name]=gl.getUniformLocation(program,name);
+  for(const name of ["uClip","uCenter","uBelt","uScale","uAngles","uDamage","uScuff[0]","uDimensions","uDeform","uColor[0]","uGloss[0]","uView","uPose","uProbeRect[0]","uProbeHeight","uProbeColor[0]","uPoint[0]","uPointPower","uEmit[0]","uLight","uAmbient","uSky","uBrake","uLights","uGlassAlpha","uIndicators"])uniform[name]=gl.getUniformLocation(program,name);
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.SCISSOR_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(0,0,0,0);
   status.state="ready";return true;
  }catch(e){status.error=String(e);status.state="failed";lost=true;return false;}
@@ -424,13 +426,13 @@ function get(id,lod){
    }
   }
   person(-1,true);if(passenger&&S.shape!=="bus")person(1,false);
-  const part={vertices:new Float32Array(vertices),center:[0,0,0],wheel:null,rigid:true};cpuPeople.set(key,part);return part;
+  const part={vertices:new Float32Array(vertices),center:[0,0,0],wheel:null,rigid:true,occupant:true};cpuPeople.set(key,part);return part;
  }
  function occupantPart(S,passenger,variant,detail){
   const key=S.id+":"+Number(passenger)+":"+variant+":"+detail;if(occupants.has(key))return occupants.get(key);
   const geom=occupantGeometry(S,passenger,variant,detail),buffer=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,geom.vertices,gl.STATIC_DRAW);
   for(const [i,size,offset] of [[0,3,0],[1,3,12],[2,1,24]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,28,offset);}
-  gl.bindVertexArray(null);const part={vao,buffer,count:geom.vertices.length/7,center:geom.center,wheel:null,glass:false,rigid:true};occupants.set(key,part);return part;
+  gl.bindVertexArray(null);const part={vao,buffer,count:geom.vertices.length/7,center:geom.center,wheel:null,glass:false,rigid:true,occupant:true};occupants.set(key,part);return part;
  }
 
 
@@ -482,6 +484,10 @@ function contactFrame(q,damage,body,now){
  const cornerRoll=(body?.cornerRoll||0)*decay-.153*wave*Math.sin(14*t)*(Math.sin(hit)+corner*Math.cos(hit));
  const loadPitch=(body?.loadPitch||0)*decay-.076*wave*Math.sin(17*t)*Math.cos(hit);
  q.sprung=chassisMatrix(q.matrix,{cornerRoll,loadPitch});
+ // Short restrained torso excursion. The lap stays on the seat and the
+ // head settles inside the same cabin, with no per-frame GPU mesh copies.
+ const sway=force*Math.exp(-4.6*t)*Math.sin(12*t)*(1-(t/1.2)**2);
+ q.belt=[.137*sway*Math.cos(hit),.073*sway*Math.sin(hit),-.038*Math.abs(sway)];
  const crushTime=.105+.06*force;
  if(t<crushTime){
   const old=damage.priorSeverity||0,progress=1-(1-t/crushTime)**2;
@@ -781,9 +787,10 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   colors.push(rgb(["#d2a181","#be8c6e","#e0b49a","#a97c60"][person%4]),rgb(["#47382c","#696059","#886543","#302f2a"][(person>>>4)%4]),rgb(["#777961","#806147","#4a5c75","#75464a","#a29886"][(person>>>8)%5]),rgb("#ded9d1"),rgb(["#494235","#324c59","#575d43","#292a29"][(person>>>10)%4]),rgb("#986359"),rgb(["#a97c60","#94674e","#b18b71","#805c45"][person%4]));
   const parked=!player&&actor?.site!==undefined,lightOn=!parked&&!env.preview&&(env.sunlight?.level<.65||env.weather?.rain>.05),brake=!parked&&(player?!!env.g?.braking:!!actor?.braking),amb=clamp(env.ambient??1,.1,1);
   const scale=[L/S.length,W/S.width,H/S.height],M=q.matrix,near=1e-5,steering=clamp(player?(env.g?.visualSteering??env.g?.steering??0):actor?.steering||0,-1,1),lim=Mesh.steeringFor(S),roll=wheelRoll(env,S,player,actor);
-  const damage=q.compression||actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&!(player&&env.g?.playerAvatar?.outside)&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
+  const damage=q.compression||actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&!(player&&env.g?.playerAvatar?.outside)&&(player||actor?.site===undefined&&!actor?.parked&&!actor?.onRecoveryBed&&(!actor?.recoveryBody||actor?.occupied)&&!actor?.loaded);
   const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0,(person>>>12)%4,(!env.mirror&&!env.pressure&&(player||backing>115))?"high":"low"));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,S.trackOnly?"line:"+(actor?.name||"1"):id));
-  const sprung=q.sprung||M;
+  const sprung=q.sprung||M,belt=q.belt;
+  const lap=((S.seat?.[2]??(S.id==="zuk"?1.146:S.id==="126p"?.563:.599))+.027)*H/S.height;
   const scuffs=damage?.scuffs?.length?scuffData(damage):null;
   function clipCoord(x,y,z,M){return [M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14],M[3]*x+M[7]*y+M[11]*z+M[15]];}
   function cut(poly,plane){
@@ -936,7 +943,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
    const wheelShift=displaced.map((v,i)=>v-wheelCenter[i]);
    const table=vertexTable(V),projected=new Array(table.used);
    const indices=table.positions;
-   const points=damage?.severity?null:projectBody(V,table,part.center,scale,part.wheel?M:sprung,C,D,cr,sr,w,h,near);
+   const points=damage?.severity||part.occupant&&q.belt?null:projectBody(V,table,part.center,scale,part.wheel?M:sprung,C,D,cr,sr,w,h,near);
    for(let i=0,tri=0;i<V.length;i+=21,tri+=3){
     if(points&&!triangleMayCover(points,indices[tri]*9,indices[tri+1]*9,indices[tri+2]*9,w,h))continue;
     // Share each smooth colour only between vertices of the same material.
@@ -1005,6 +1012,10 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
       p=transform(V[k],V[k+1],V[k+2]);for(let n=0;n<3;n++)p[n]=(p[n]+part.center[n])*scale[n];
       if(!part.wheel&&!part.rigid)p=Mesh.deformBody(p,L,W,H,damage);
       else if(part.wheel)p=p.map((v,i)=>v+wheelShift[i]);
+      if(part.occupant&&belt){
+       const weight=smooth(lap,lap+.57*scale[2],p[2]);
+       for(let k=0;k<3;k++)p[k]+=belt[k]*weight;
+      }
       q=clipCoord(...p,part.wheel?M:sprung);
      }
      if(smoothColor){
@@ -1166,10 +1177,14 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   // Final glazing alpha is always one: an empty cabin ray cannot expose asphalt.
   gl.uniform1f(uniform.uGlassAlpha,1);
   gl.uniform2fv(uniform.uIndicators,env.indicators||[0,0]);
-  const occupied=!env.preview&&!(player&&env.g?.playerAvatar?.outside)&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
+  const occupied=!env.preview&&!(player&&env.g?.playerAvatar?.outside)&&(player||actor?.site===undefined&&!actor?.parked&&!actor?.onRecoveryBed&&(!actor?.recoveryBody||actor?.occupied)&&!actor?.loaded);
   const drawParts=[...parts.filter(p=>!p.glass)];if(model.transparentGlass&&occupied)drawParts.push(occupantPart(S,person%3!==0,(person>>>12)%4,(!env.mirror&&!env.pressure&&(player||extent>115))?"high":"low"));if(Math.max(q.w,q.h)>45)drawParts.push(platePart(S,S.trackOnly?"line:"+(actor?.name||"1"):id));drawParts.push(...parts.filter(p=>p.glass));
-  let currentProjection=q.matrix;
+  let currentProjection=q.matrix,beltSet=false;
+  const lap=((S.seat?.[2]??(S.id==="zuk"?1.146:S.id==="126p"?.563:.599))+.027)*H/S.height;
+  gl.uniform4f(uniform.uBelt,0,0,0,0);
   for(const part of drawParts){
+   if(part.occupant&&q.belt){gl.uniform4f(uniform.uBelt,...q.belt,lap);beltSet=true;}
+   else if(beltSet){gl.uniform4f(uniform.uBelt,0,0,0,0);beltSet=false;}
    const matrix=part.wheel?q.matrix:q.sprung||q.matrix;
    if(matrix!==currentProjection){gl.uniformMatrix4fv(uniform.uClip,false,matrix);currentProjection=matrix;}
    if(part.glass){gl.enable(gl.BLEND);gl.blendColor(0,0,0,.54);gl.blendFuncSeparate(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ONE,gl.ZERO);gl.depthMask(false);}
