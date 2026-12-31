@@ -4619,7 +4619,7 @@ function create(E,profile,withHabitat=false){
  function snapshot(g,weather){
   const now=g.worldT??g.t??0,focus=g.playerAvatar?.outside?g.playerAvatar:g;
   const x=Number.isFinite(focus.x)?focus.x:g.x,y=Number.isFinite(focus.y)?focus.y:g.y;
-  if(frame&&frame.g===g&&frame.now===now&&Math.abs(frame.x-x)+Math.abs(frame.y-y)<.35)return frame;
+  if(frame&&frame.g===g&&frame.now===now&&frame.fixtureVersion===g.habitatRevision&&Math.abs(frame.x-x)+Math.abs(frame.y-y)<.35)return frame;
   tick(g,weather);
   if(!cache||Math.abs(x-cache.x)+Math.abs(y-cache.y)>18){
    cache={x,y,places:placesNear(E,x,y,98)};
@@ -4745,7 +4745,7 @@ function create(E,profile,withHabitat=false){
    }).filter(Boolean);
   }
   list.sort((a,b)=>a.distance-b.distance);
-  frame={now,x,y,g,list,people,cars,parts,positions,jobs:clipJobs,decor:district?.decor||[]};return frame;
+  frame={now,x,y,g,fixtureVersion:g.habitatRevision,list,people,cars,parts,positions,jobs:clipJobs,decor:district?.decor||[]};return frame;
  }
  function solids(g,radius=90){
   if(!g||!Number.isFinite(g.worldT))return [];
@@ -6133,9 +6133,12 @@ function draw(o,e,api){
  }
  switch(d){
  case 41:{
-  post(0,.088,1.16,.052,wood);const f=hit?min(1,age/.51):0,r=f*f,x=.51*f,y=-.59*f,z=1.06-.87*r+sin(PI*f)*.1;
+  const f=(e.breakage??hit)?min(1,age/.51):0,r=f*f,a=e.strikeHeading??-.86,x=.78*cos(a)*f,y=.78*sin(a)*f,z=1.06-.87*r+sin(PI*f)*.1;
+  if(e.breakage){const angle=min(1,age/.47)*PI*.5;post(0,.088,.115,.052,wood);
+   beam([0,.088,.102],[1.06*cos(a)*sin(angle),.088+1.06*sin(a)*sin(angle),.058+1.04*cos(angle)],.047,wood);}
+  else post(0,.088,1.16,.052,wood);
   b(x,y,z,.39,.29,.38,paint,r*.48);b(x,y,z+.205,.43,.34,.041,wear>.7?rust:iron,r*.48);
-  if(!hit||f<.12){wall(x,y-.146,z+.086,.285,.036,black);if(M){wall(x,y-.148,z-.065,.17,.068,cream);sign(x,y-.15,z-.065,seed%99+1,.04,iron);stripe(x,y-.148,z+.112,.31,zinc);weathering(x,y-.147,z,.28,.28);frost(x,y,z+.228,.434,.344)}}
+  if(f<.12){wall(x,y-.146,z+.086,.285,.036,black);if(M){wall(x,y-.148,z-.065,.17,.068,cream);sign(x,y-.15,z-.065,seed%99+1,.04,iron);stripe(x,y-.148,z+.112,.31,zinc);weathering(x,y-.147,z,.28,.28);frost(x,y,z+.228,.434,.344)}}
   else if(M){plane(x+.12,y-.33,.012,.21,.12,cream);plane(x-.21,y-.25,.015,.135,.18,white)}
   break}
  case 42:case 47:{
@@ -6144,10 +6147,11 @@ function draw(o,e,api){
   else{wall(0,-.076,1.385,.125,.086,e.night?'#7bcfc8':glass);glint(0,-.078,1.385,.12,.082);if(M){repeat(4,i=>stripe(0,-.077,1.465-.018*i,.14,steel));repeat(12,i=>wall((i%3-1)*.047,-.077,1.309-.033*Math.floor(i/3),.029,.022,i===11?green:steel))}}
   break}
  case 43:case 44:case 45:case 46:{
-  const a=desc.length/2-.06,h=desc.height-.05,timber=d===43,c=timber?wood:pole,broken=hit>0&&(d===43||d===44),k=broken?min(1,age*6+.05):0;
+  const a=desc.length/2-.06,h=desc.height-.05,timber=d===43,c=timber?wood:pole,damage=e.breakage??hit,broken=damage>0&&(d===43||d===44),k=broken?damage*min(1,age*6+.05):0,side=e.strikeSide||1;
+  const torn=timber&&damage>.48,fall=torn?min(1,age/.37):0;
   for(const s of ends){post(s*a,0,h,.058,c);if(M)b(s*a,0,h+.024,.114,.12,.048,timber?grain:zinc)}
   for(const z of [.26,h-.16]){
-   if(broken)for(const s of ends)beam([s*a,.025,z],[s*(timber?k*.48:0),k*.52,z*(1-k*(timber?.85:.36))],.041,c);
+   if(broken)for(const s of ends)beam([s*a,.025,z],[s*(torn?1.22*fall:timber?k*.48:0),side*k*.52,z*(1-k*(timber?.85:.36))],.041,c);
    else beam([-a,.025,z],[a,.025,z],.043,c);
   }
   if(d===45){b(0,0,.08,2*a,.13,.122,zinc);
@@ -6158,9 +6162,14 @@ function draw(o,e,api){
   }
   const n=d===46?6:F?(timber?6:9):timber?H?20:14:17;
   repeat(n,(i,u)=>{
-   const x=u*(2*a-(timber&&F?.414:.23)),bend=max(0,1-Math.abs(x)/a)*k,y=.55*bend,top=h-(timber?.053*rand(i):.028)-bend*.29,r=timber?(F?.207:H?.066:.102):.019;
-   if(timber&&broken&&Math.abs(x)<.63){
-    const z=.17+.24*rand(i);wall(x,-.046,z/2,.136,z,c);if(!F){beam([x,0,z],[x+.14*sin(i),.64+.16*cos(i),.072],.059,i%3?wood:oak);p([[x-.06,-.048,z],[x+.05,-.048,z],[x+.04,-.048,z+.095]],oak)}return;
+   const x=u*(2*a-(timber&&F?.414:.23)),bend=max(0,1-Math.abs(x)/a)*k,y=.55*side*bend,top=h-(timber?.053*rand(i):.028)-bend*.29,r=timber?(F?.207:H?.066:.102):.019;
+   if(torn&&Math.abs(x)<1.26){
+    const z=.05+.047*rand(i),tilt=PI*.5*min(1,fall*(1+.34*rand(i+7)));
+    if(!F)wall(x,-.046,z/2,.136,z,c);
+    const end=x+.14*sin(i)*fall,dy=side*(h-z)*sin(tilt),dz=z+(h-z)*cos(tilt);
+    if(!F&&i%2)beam([x,0,z],[end,dy,dz],.059,i%3?wood:oak);
+    else q([x-r,0,z],[x+r,0,z],[end+r,dy,dz],[end-r,dy,dz],i%3?wood:oak);
+    if(!F)p([[x-.06,-.048,z],[x+.05,-.048,z],[x+.04,-.048,z+.057]],oak);return;
    }
    if(timber){wall(x,y-.05,(top+.04)*.5,r*2,top-.04,i%4?wood:oak);p([[x-r,y-.05,top],[x+r,y-.05,top],[x,y-.05,top+.044]],grain);if(H){q([x+r,y-.05,.04],[x+r,y-.05,top],[x+r,y+.023,top],[x+r,y+.023,.04],grain);stripe(x,y-.051,.26,.016,iron);if(wear>rand(i+20))stripe(x,y-.052,.1+.73*rand(i+31),.078,i%2?grain:moss)}}
    else if(F)wall(x,y,top/2,.042,top,c);
@@ -6313,7 +6322,8 @@ function draw(o,e,api){
  case 70:{
   const colors=[blue,green,yellow,grain],n=3;
   repeat(n,(i,u)=>{
-   const x=1.632*u,c=colors[(i+seed)%4];b(x,0,H?.548:.512,.694,.651,H?.945:1.015,iron);
+   if(o.binIndex!=null&&o.binIndex!==i)return;
+   const x=o.binIndex==null?1.632*u:0,c=colors[(i+seed)%4];b(x,0,H?.548:.512,.694,.651,H?.945:1.015,iron);
    if(M){b(x,0,1.048,.76,.722,.088,c);wall(x,-.327,.718,.204,.259,cream);wall(x,-.329,.769,.164,.103,c);repeat(3,j=>stripe(x,-.33,.686-.034*j,.15-j*.016,zinc));}
    else plane(x,0,1.027,.77,.73,c);
    if(H){for(const s of ends){wheel(x+.281,s*.299,.099,.099,s);stripe(x+.094*s,-.329,.92,.106,steel)}weathering(x,-.33,.462,.5,.33);if(wear>.58&&i===1){b(x+.236,-.51,.122,.411,.314,.244,oak,.25);plane(x+.236,-.51,.246,.065,.295,cream)}}
@@ -6508,8 +6518,49 @@ const streets={
  road:[11,13,14,15,16,17,18,19,20,21,22,23,24,26,28,29,30,96,97]
 };
 const plants={home:[0,1,2,5,6,7],play:[3,8,9],retail:[3,6,8],parking:[1,3,8],town:[0,1,3,5,8,9],rural:[2,4,4,9,9],work:[4,9],transit:[3,8],road:[4,9]};
-const small=new Set([4,5,6,41,43,44,84,91,96]);
-const soft=new Set([4,5,6,84,91,96]);
+// Masses in kg are game parameters for the individual props. A steel
+// bench or post is bolted down, a timber bench rests on its own feet.
+// Keep the response on the physical actor, independent of drawing detail.
+const furniture=new Map();
+// Break-away work in joules. A tall steel lamp post absorbs far more
+// energy at the footing than a reflective marker or a timetable board.
+const supportWork={11:26700,12:4700,16:16800,20:11200,22:46,23:1320,24:19400,
+ 25:22500,26:1190,28:2450,29:4600,37:960,42:280,47:1320,75:3400};
+for(const [type,kg,material,mode,friction] of [
+ [1,78,'wood','slide',.56],[2,115,'metal','anchor'],[3,490,'concrete','anchor'],
+ [4,17,'metal','loose',.47],[5,13,'metal','loose',.49],[6,9,'metal','loose',.45],
+ [11,135,'metal','anchor'],[12,35,'metal','anchor'],[13,93,'metal','anchor'],
+ [16,38,'metal','anchor'],[17,61,'metal','anchor'],[18,118,'metal','anchor'],
+ [19,58,'metal','anchor'],[20,78,'metal','anchor'],[21,168,'metal','anchor'],
+ [22,4,'plastic','flex'],[23,24,'metal','anchor'],[24,148,'metal','anchor'],
+ [25,105,'metal','anchor'],[26,17,'metal','anchor'],[28,82,'metal','anchor'],
+ [29,76,'metal','anchor'],[30,265,'glass','anchor'],[31,124,'metal','anchor'],
+ [32,119,'metal','anchor'],[33,175,'metal','anchor'],[34,65,'metal','anchor'],
+ [35,398,'metal','anchor'],[36,570,'glass','anchor'],[37,24,'metal','anchor'],
+ [38,227,'metal','anchor'],[39,133,'concrete','anchor'],[40,63,'metal','anchor'],
+ [41,9,'wood','break'],[42,5,'metal','anchor'],[43,54,'wood','break'],
+ [44,84,'metal','break'],[45,228,'metal','anchor'],[46,33,'metal','anchor'],
+ [47,18,'metal','anchor'],[48,53,'wood','slide',.52],[49,13,'wood','anchor'],
+ [50,68,'metal','anchor'],[51,39,'metal','loose',.42],[54,12,'wood','loose',.61],
+ [55,31,'metal','loose',.5],[56,112,'wood','slide',.62],[57,245,'glass','anchor'],
+ [61,34,'metal','wheels',.27],[62,12,'plastic','wheels',.28],[63,23,'metal','loose',.38],
+ [64,12,'metal','loose',.45],[66,102,'plastic','loose',.48],[67,145,'wood','anchor'],
+ [68,289,'wood','anchor'],[69,10,'metal','loose',.45],[70,37,'plastic','wheels',.24],
+ [71,125,'metal','anchor'],[74,238,'metal','anchor'],[75,35,'metal','flex'],
+ [78,73,'metal','anchor'],[79,310,'concrete','anchor'],[80,151,'metal','anchor'],
+ [81,415,'metal','anchor'],[82,572,'metal','anchor'],[83,274,'metal','anchor'],
+ [84,21,'metal','wheels',.12],[85,279,'glass','anchor'],[86,9,'wood','loose',.54],
+ [88,32,'metal','loose',.46],[89,135,'metal','wheels',.34],[90,212,'wood','anchor'],
+ [91,3.4,'rubber','loose',.63],[92,38,'plastic','loose',.44],[93,98,'metal','loose',.51],
+ [94,970,'metal','anchor'],[95,558,'metal','anchor'],[96,1.9,'plastic','loose',.4],
+ [97,245,'plastic','anchor'],[98,298,'metal','anchor'],[99,294,'wood','anchor'],
+ [100,67,'wood','anchor']
+]){
+ const anchored=['anchor','flex','break'].includes(mode);
+ furniture.set(type,{massKg:kg,material,object:street[type-1].name,anchored,movable:!anchored,rolls:mode==='wheels',
+  breakable:mode==='break',flexible:mode==='flex',tipAllowed:mode==='loose'||mode==='wheels',friction:friction??.65});
+}
+
 const visitors=new Set([1,2,3,4,41,71,82]);
 const loc=(o,u,v)=>({x:o.x+cos(o.a)*u-sin(o.a)*v,y:o.y+sin(o.a)*u+cos(o.a)*v});
 function placeSet(E,x,y,radius){
@@ -6664,32 +6715,218 @@ function visit(o,env){
  }
  return q;
 }
+// Local X is along the bench, local Y is behind it. Tilt towards
+// the real contact normal even if a wheel clips the object from the side.
+function tippedBounds(o,a,tip,heading){
+ const c=cos(heading-a),s=sin(heading-a),k=cos(tip)-1,h=Math.abs(sin(tip)),cs=Math.abs(k*c*s);
+ return {
+  length:Math.abs(1+k*c*c)*o.length+cs*o.width+h*Math.abs(c)*o.height,
+  width:Math.abs(1+k*s*s)*o.width+cs*o.length+h*Math.abs(s)*o.height,
+  height:Math.abs(cos(tip))*o.height+h*(Math.abs(c)*o.length+Math.abs(s)*o.width)
+ };
+}
+function fixtureTransform(o,motion){
+ const tip=motion.tip||0,heading=motion.heading??o.a,up=motion.z||0,tilt=sin(tip),ct=cos(tip);
+ const c=cos(heading-o.a),s=sin(heading-o.a);
+ const floor=tippedBounds(o,o.a,tip,heading).height*.5;
+ // Project from the centre of mass, not a randomly chosen lower corner.
+ // The contact patch is the lower support point of the rotating box.
+ return (u,v,z)=>{
+  const along=u*c+v*s,dz=z-o.height*.5,shift=(ct-1)*along+tilt*dz;
+  return [u+c*shift,v+s*shift,floor+ct*dz-tilt*along+up];
+ };
+}
+// Loose items leave the container at different times. Ballistic flight,
+// first bounce and frictional slide are measured from the release point,
+// so a second spin of the container does not drag landed debris with it.
+function spillFaces(faces,item,detail){
+ const {place:o,env}=item,drop=env.release;
+ if(!drop)return;
+ const barrel=o.type===66,fruit=o.type===90;
+ const palette=barrel?['#79b5c5','#6a9dae']:fruit?['#a72b22','#d59834','#58813c']:['#ae8865','#e4dabe','#a6b2bd','#afb589','#804530'];
+ const heading=drop.heading,forward=cos(heading),across=sin(heading);
+ const rand=i=>((Math.imul(o.seed^Math.imul(191+i,49753),2654435761)>>>0)%4001)/4001;
+ const age=env.t-drop.t;
+ for(let i=0;i<(detail?12:6);i++){
+  const t=age-i*(barrel?.055:.021);
+  if(t<0)continue;
+  const c=palette[i%palette.length],boxy=!barrel&&!fruit&&i%3===0;
+  const vx=.45+rand(i)*1.63+.66*drop.hit,vy=(rand(i+18)-.5)*2.57,vz=rand(i+53)*1.13;
+  const dropZ=Math.max(.11,drop.z-.07),landing=(vz+Math.sqrt(vz*vz+19.62*dropZ))/9.81;
+  const aft=Math.max(0,t-landing),slide=Math.min(.56,aft);
+  if(barrel&&aft>.22)continue;
+  const q=Math.min(t,landing)+slide*.46*(1-slide/1.12);
+  const x=drop.x+q*(vx*forward-vy*across),y=drop.y+q*(vx*across+vy*forward);
+  const z=(boxy?.057:.017)+(t<landing?dropZ+vz*t-4.905*t*t:Math.max(0,aft*(1.06-4.905*aft)));
+  const angle=heading+i*2.315+q*(i%2?6:-4),cs=cos(angle),sn=sin(angle);
+  const size=(barrel?.046:fruit?.065:.079)*(1+rand(i+30)*.57);
+  const at=(u,v,h)=>[x+size*(u*cs-v*sn),y+size*(v*cs+u*sn),z+h*size];
+  const A=at(-1,-.6,0),B=at(1,-.6,.04),C=at(.88,.6,.08),D=at(-.77,.56,.15);
+  if(boxy||fruit){
+   const top=at(0,0,.76),bottom=at(0,0,-.42);
+   faces.push({points:[A,B,top],color:c,k:.88},{points:[B,C,top],color:c,k:1.04},
+    {points:[C,D,top],color:c,k:.94},{points:[D,A,top],color:c,k:1.08},
+    {points:[B,A,bottom],color:c,k:.76},{points:[C,B,bottom],color:c,k:.7},
+    {points:[D,C,bottom],color:c,k:.77},{points:[A,D,bottom],color:c,k:.72});
+  }else{
+   const h=t<landing?.36*sin(17*t+i):.035;
+   faces.push({points:[A,B,C,at(-.08,0,h)],color:c,k:.95},{points:[A,at(-.08,0,h),C,D],color:c,k:1.08});
+  }
+ }
+}
+// One impulse record per address. The collision query and both cameras
+// evaluate the same analytical trajectory at the world clock. No per-frame
+// integration or array of intermediate poses enters the journey checkpoint.
+const hitLimits={type:100,t:1e12,hit:1,energy:1e7,x:17,y:17,dx:12,dy:12,heading:PI,yaw:PI,spin:12,
+ tip:PI*4,end:PI*4,rock:1,turn:4,flight:1.8,time:8,side:1,cut:1,stop:8};
+const spillLimits={x:19,y:19,z:4,heading:PI,hit:1,t:1e12};
+function restoreHits(saved){
+ const clean={};let n=0;
+ if(!saved||typeof saved!=='object'||Array.isArray(saved))return clean;
+ for(const key of Object.keys(saved).slice(-256)){
+  const h=saved[key];
+  if(!/^(?:plot|lamp|cone)-[a-zA-Z0-9:-]{1,110}$/.test(key)||!h||!furniture.has(h.type))continue;
+  if(!Object.keys(hitLimits).every(k=>Number.isFinite(h[k])&&Math.abs(h[k])<=hitLimits[k]))continue;
+  if(h.time<=0||h.turn<=0||h.stop<0||h.flight<0||h.hit<0||Math.hypot(h.x+h.dx,h.y+h.dy)>17.01)continue;
+  const row={};for(const k of Object.keys(hitLimits))row[k]=h[k];
+  if(h.spill&&Object.keys(spillLimits).every(k=>Number.isFinite(h.spill[k])&&Math.abs(h.spill[k])<=spillLimits[k])){
+   row.spill={};for(const k of Object.keys(spillLimits))row.spill[k]=h.spill[k];
+  }
+  clean[key]=row;if(++n===256)break;
+ }
+ return clean;
+}
+const brake=t=>1-(1-clamp(t))**2;
+function habitatMotion(h,t){
+ const age=Math.max(0,t-h.t),dt=Math.min(age,h.stop),run=brake(dt/h.time);
+ const turn=clamp(dt/h.turn),impact=clamp((age-h.turn)*6);
+ const fall=turn*turn*(3-2*turn);
+ // A wall arrests lateral travel but gravity still acts on an airborne prop.
+ const bump=h.flight>0&&age<h.flight?4.905*age*(h.flight-age):0;
+ const rebound=h.flight>0&&age>=h.flight&&age<1.27*h.flight?4.905*(age-h.flight)*(1.27*h.flight-age):0;
+ const wobble=h.rock*sin(PI*turn)*Math.exp(-turn*1.4);
+ const bounce=h.end!==h.tip&&dt>=h.turn&&dt<h.stop?.098*h.hit*sin(PI*impact):0;
+ return {age,dx:h.x+h.dx*run,dy:h.y+h.dy*run,heading:h.heading,yaw:h.yaw+h.spin*brake(dt/Math.max(h.time,h.turn)),
+  tip:h.tip+(h.end-h.tip)*fall+wobble-bounce,z:bump+rebound,hit:h.hit,
+  speed:age>=h.stop?0:2*Math.hypot(h.dx,h.dy)/h.time*(1-clamp(dt/h.time))};
+}
+function placed(o,m){
+ return {...o,x:o.x+m.dx,y:o.y+m.dy,a:o.a+m.yaw,...tippedBounds(o,o.a+m.yaw,m.tip,m.heading),v:m.speed};
+}
 function create(E){
  let seen=null,records=[],changes=new Map(),px=Infinity,py=Infinity;
- function strike(o,g,speed){
-  if(o.plant||!small.has(o.type)||speed<.26)return;
-  const t=g.worldT??g.t,old=changes.get(o.id);
-  if(old&&t-old.t<1)return;
-  const vx=cos(g.a)*Math.sign(g.v||1),vy=sin(g.a)*Math.sign(g.v||1);
-  const hit=Math.max(.34,clamp(speed/5)),slide=(o.type===84?4.6:o.type===91?2.9:1.1)*hit;
-  const move=soft.has(o.type);
-  let dx=0,dy=0;
-  if(move){
-   const near=E.pedestrianSceneBodies(g,o.x,o.y,12,null,g,true).slice(E.playerBodies(g).length);
-   for(const s of records)if(s.id!==o.id&&s.solid)near.push(s);
-   for(let d=.14;d<=slide;d+=.14){
-    const p={...o,x:o.x+vx*d,y:o.y+vy*d};
-    if(near.some(b=>E.npcContact(p,b))||['boundary','water'].includes(E.landAt(p.x,p.y)))break;
-    dx=d*vx;dy=d*vy;
+ function strike(body,g,speed,contact){
+  const id=body.fixtureId||body.id,meta=furniture.get(body.type);
+  if(body.plant||!meta||!Number.isFinite(speed))return;
+  const t=g.worldT??g.t??0,history=g.habitatHits??={},old=history[id];
+  if(old&&t>=old.t&&t-old.t<.2)return {absorbedJ:0,pinned:old.stop===0&&meta.massKg>=24};
+  const o=records.find(v=>v.id===id)||body,normal=Math.min(72,Math.abs(contact?.normal??speed));
+  if(normal<.22)return;
+  const prev=old&&old.type===o.type?habitatMotion(old,t):null;
+  const dir=(g.a||0)-(g.driftSlip||0)+(g.v<0?PI:0);
+  const axis=Number.isFinite(contact?.nx)&&Number.isFinite(contact?.ny)?Math.atan2(contact.ny,contact.nx):dir;
+  // The tangential part is limited by contact friction. A shallow scrape
+  // cannot impart the full road speed to an object on the pavement.
+  const lateral=Math.min(normal*.44,Math.max(-normal*.44,Math.abs(speed)*sin(dir-axis)*.25));
+  const angle=axis+Math.atan2(lateral,normal),heading=Math.atan2(sin(angle),cos(angle));
+  const mass=meta.massKg,own=(E.vehicle(g.index)?.mass||1.4)*1000;
+  const gain=own/(own+mass),force=Math.hypot(normal,lateral)*gain;
+  const energy=.5*mass*gain*normal*normal;
+  const side=sin(heading-o.a)<0?-1:1;
+  const lever=contact?.b?.lever??0;
+  const hit=Math.max(.035,clamp(1-Math.exp(-force/(meta.anchored?5.8:3.4))));
+  const state={type:o.type,t,hit,energy,heading,side,cut:0,x:prev?.dx||0,y:prev?.dy||0,
+   yaw:prev?Math.atan2(sin(prev.yaw),cos(prev.yaw)):0,tip:prev?.tip||0,dx:0,dy:0,spin:0,end:0,
+   rock:0,turn:.62,flight:0,time:.6,stop:8};
+  let response;
+  const support=supportWork[o.type];
+  if(support){
+   const work=.5*own*normal**2,load=work/support;
+   state.cut=load>=1?1:Math.max(old?.cut||0,clamp((load-.12)/.88)*.54);
+   state.tip=prev?.tip||0;state.end=state.cut*PI*.49;
+   state.rock=hit*(meta.flexible?.72:.12)*(1-state.cut);
+   state.turn=.23+.29*Math.sqrt(o.height);
+   if(state.cut===1)response={released:true,broken:true,absorbedJ:Math.min(work,support+energy*.43)};
+  }else if(meta.anchored){
+   // Brittle slats can split. A steel panel buckles around its supports.
+   // Small contacts merely flex the frame and leave the supports intact.
+   const threshold=o.type===41?23:o.type===43?91:184;
+   state.cut=meta.breakable?Math.max(old?.cut||0,clamp((energy-threshold)/(threshold*1.65))):0;
+   if(o.type===41&&state.cut>0||o.type===43&&state.cut>.48)
+    response={released:true,broken:true,absorbedJ:threshold+.58*energy};
+   state.rock=hit*(meta.flexible?.86:meta.material==='wood'?.13:meta.material==='concrete'?.003:.05);
+   state.turn=meta.flexible?.96:.52;
+   state.tip=0;
+  }else{
+   const friction=meta.friction*(E.winterAt?.(o.x,o.y,g.weather,true)?.grip??1);
+   const speed0=Math.min(11,force*(meta.rolls?.86:mass>60?.5:.71));
+   const travel=Math.min(11,speed0*speed0/(19.62*friction));
+   state.time=Math.max(.16,Math.min(7.5,2*travel/Math.max(.01,speed0)));
+   state.dx=travel*cos(heading);state.dy=travel*sin(heading);
+   const radius2=(o.length*o.length+o.width*o.width)/12;
+   const yawRate=force*lever/Math.max(.052,radius2);
+   state.spin=Math.max(-8,Math.min(8,yawRate*.5*Math.min(2.2,Math.max(.45,state.time))));
+   // Compare potential energy over the leading edge with the available
+   // overturning work. Low, wide machines slide before they can overturn.
+   const base=Math.abs(cos(heading-body.a))*o.length+Math.abs(sin(heading-body.a))*o.width;
+   const rise=.5*(Math.hypot(base,o.height)-o.height);
+   const threshold=Math.max(.7,Math.sqrt(19.62*rise)*(meta.rolls?2.42:1.37));
+   const tipped=meta.tipAllowed&&(force>threshold||Math.abs(state.tip)>.98);
+   const turns=mass<15&&tipped?Math.min(2,Math.floor(force/9.5)):0;
+   state.end=tipped?PI*(.5+turns):0;
+   state.tip=Math.atan2(sin(state.tip),cos(state.tip));
+   if(prev&&Math.abs(state.tip)>.8){
+    state.heading=prev.heading;
+    state.end=Math.sign(state.tip)*state.end;
    }
+   state.turn=tipped?Math.min(1.23,.31+.23*Math.sqrt(o.height)+turns*.26):.43;
+   state.rock=hit*(tipped?.12:.24);
+   state.flight=mass<25?Math.min(.73,Math.max(0,(force-1.5)*.055)*(meta.rolls?.34:1)):0;
+   // A moving prop must stop at the first wall, parked car or another
+   // piece of furniture. Sample angular travel as well as translation.
+   const near=E.pedestrianSceneBodies(g,body.x,body.y,17,null,g,true).slice(E.playerBodies(g).length);
+   for(const v of records){
+    if(v.id===id||!v.solid||Math.abs(v.x-body.x)>31||Math.abs(v.y-body.y)>31)continue;
+    const other=history[v.id];
+    near.push(other?placed(v,habitatMotion(other,t)):v);
+   }
+   const duration=Math.max(state.time,state.turn,state.flight*1.27);
+   const n=Math.min(208,Math.ceil(Math.max(travel/.06,(Math.abs(state.end-state.tip)+Math.abs(state.spin))*9,12)));
+   let prevTime=0;
+   for(let i=1;i<=n;i++){
+    const tau=duration*i/n,p=placed(o,habitatMotion(state,t+tau));
+    if(Math.hypot(p.x-o.x,p.y-o.y)>16||near.some(b=>E.npcContact(p,b))||['boundary','water'].includes(E.landAt(p.x,p.y))){
+     state.stop=prevTime;break;
+    }
+    prevTime=tau;
+   }
+   if(old?.spill&&old.spill.t<=t)state.spill=old.spill;
+   else if([4,5,66,70].includes(o.type)&&Math.abs(state.end)>.7&&state.stop>state.turn*.39){
+    const moment=t+state.turn*.39,m=habitatMotion(state,moment),reach=o.height*.5*sin(m.tip);
+    state.spill={x:m.dx+cos(m.heading)*reach,y:m.dy+sin(m.heading)*reach,z:o.height*.5*(1+cos(m.tip))+m.z,heading:m.heading,t:moment,hit};
+   }
+   if(state.stop===0&&mass>=24)response={pinned:true};
+   else response={absorbedJ:energy*(.74+.17*hit)};
   }
-  if(changes.size>256)changes.delete(changes.keys().next().value);
-  changes.set(o.id,{t,hit,dx,dy,move,speed});
+  if(!old&&Object.keys(history).length>=256)delete history[Object.keys(history)[0]];
+  history[id]=state;g.habitatRevision=(g.habitatRevision||0)+1;
+  return response;
  }
  function frame(g,x,y,t,weather,world){
   if(seen!==g){seen=g;changes.clear();px=py=Infinity;}
   if(Math.abs(px-x)+Math.abs(py-y)>17){
-   px=x;py=y;records=placeSet(E,x,y,107);
+   px=x;py=y;records=[];
+   for(const item of placeSet(E,x,y,107)){
+    const meta=!item.plant&&furniture.get(item.type);
+    if(!meta){records.push(item);continue;}
+    // The three recycling bins share a plot, not a chassis.
+    if(item.type===70){
+     for(let i=0;i<3;i++){
+      const id=item.id+':'+i;
+      records.push({...item,...meta,...loc(item,(i-1)*.816,0),binIndex:i,length:.76,id,fixtureId:id,onStrike:strike});
+     }
+    }else records.push({...item,...meta,fixtureId:item.id,onStrike:strike});
+   }
   }
   const date=new Date(t*1000),month=date.getMonth()+1,minute=date.getHours()*60+date.getMinutes(),day=date.getDate();
   const winter=month===12||month<=2;
@@ -6702,44 +6939,46 @@ function create(E){
    const d=Math.hypot(o.x-x,o.y-y);
    if(d>88)continue;
    const dist=Math.hypot(o.x-g.x,o.y-g.y),f=(o.x-g.x)*dx+(o.y-g.y)*dy,l=(o.y-g.y)*dx-(o.x-g.x)*dy;
-   let state=changes.get(o.id);
+   const saved=!o.plant&&g.habitatHits?.[o.id];
+   let state=saved&&saved.type===o.type?saved:changes.get(o.id);
    if(o.plant&&dist<22&&Math.abs(g.v)>.06&&car.some(b=>E.npcContact(b,o))){
     if(changes.size>256)changes.delete(changes.keys().next().value);
     state={t,crush:o.type>50?.92:.58};changes.set(o.id,state);
    }
    const age=state?Math.max(0,t-state.t):9999;
-   const hit=state?.hit||0,crush=state?.crush?state.crush*clamp(1-age/(o.type>50?76:5)):0;
-   let a=o.a,X=o.x,Y=o.y;
-   if(state?.move){
-    const u=1-Math.pow(1-clamp(age/(o.type===84?2.15:.82)),2.6);
-    X+=state.dx*u;Y+=state.dy*u;a+=u*(o.seed%2?1:-1)*(o.type===91?5.3:1.18);
-   }
-   const pos=state?.move?{...o,x:X,y:Y,a}:o;
+   const motion=state&&state.type===o.type?habitatMotion(state,t):null;
+   const hit=motion&&(!o.anchored||state.cut||age<1.5)?motion.hit:0;
+   const crush=state?.crush?state.crush*clamp(1-age/(o.type>50?76:5)):0;
+   const broken=state?.cut||0;
+   const pos=motion&&o.movable?{...o,x:o.x+motion.dx,y:o.y+motion.dy,a:o.a+motion.yaw}:o;
    if(o.solid){
-    const part=(key,u,v,length,width,height,turn=0)=>parts.push({...o,id:o.id+'-'+key,...loc(o,u,v),length,width,height,a:o.a+turn});
+    const part=(key,u,v,length,width,height,turn=0)=>{
+     const body={...o,id:o.id+'-'+key,...loc(o,u,v),length,width,height,a:o.a+turn};
+     if(broken){delete body.onStrike;body.movable=false;}
+     parts.push(body);
+    };
     if(o.type===36){
      const w=o.length*.5-.116,l=o.width*.5-.141;
      part('glass',0,l,2*w,.08,2.4);
      for(const k of [-1,1])part('side'+k,w*k,0,.09,2*l,2.4);
      part('seat',0,l-.35,2.28,.43,.83);
-    }else if(hit&&o.type===41){
-     part('post',0,.088,.108,.108,1.16);
-    }else if(hit&&(o.type===43||o.type===44)){
-     const wood=o.type===43,bend=clamp(age*6+.05);
+    }else if(broken&&o.type===41||broken===1&&supportWork[o.type]){
+     // The detached post is below bumper height. Keep its fallen mesh.
+    }else if(broken&&(o.type===43||o.type===44)){
+     const wood=o.type===43,bend=state.side*broken*clamp(age*6+.05);
      for(const k of [-1,1]){
-      const a=o.length/2-.06,inner=wood?.57:0;
+      const a=o.length/2-.06,inner=wood&&broken>.48?1.22:0;
       part('section'+k,k*(inner+a)/2,.27*bend,Math.hypot(a-inner,.54*bend),.14,o.height,-k*Math.atan2(.54*bend,a-inner));
      }
-    }else if(!state?.move){
-     if(small.has(o.type))parts.push({...o,onStrike:strike});
-     else parts.push(o);
-    }else if(state?.move){
-     // A knocked-down cone can pass under the wheels. A trolley and a
-     // fallen bin still occupy a real footprint once clear of the bumper.
-     const fallen=o.type!==84;
-     const body=fallen?{...pos,...loc(pos,0,o.height*.46),height:o.width,width:o.height}:pos;
-     if((!fallen||[4,5].includes(o.type))&&age>.25&&!car.some(b=>E.npcContact(b,body)))
-      parts.push({...body,id:o.id+'-displaced'});
+    }else if(!motion||!o.movable)parts.push(o);
+    else{
+     const body=placed(o,motion);
+     // A crushed cone or a thin flex pole fits below the chassis. The
+     // displaced trolley, bench and fallen bins can be struck again.
+     const flat=(o.type===91||o.type===96||o.type===6)&&Math.abs(motion.tip)>1.08;
+     const pinned=state.stop===0;
+     if(!flat&&(!pinned||o.massKg>=24)&&(pinned||age>.21||!car.some(b=>E.npcContact(b,body))))
+      parts.push({...body,id:o.id+'-displaced',seat:false});
     }
    }
    if(d>(o.signal?86:72)||(o.plant&&d>(o.height<.6?37:61)))continue;
@@ -6748,8 +6987,13 @@ function create(E){
    const light=reflect&&f>1&&f<20&&Math.abs(l)<1.76+f*.37?clamp((20-f)/15)*(.23+.77*env.wet):0;
    const stop=reflect&&g.braking&&f< -1&&f> -6&&Math.abs(l)<2.35?clamp(1+f/6):0;
    const stateEnv={...env,near,wear:o.wear,hit,crush,age,bend:crush||near*.44,swing:0,light,stop};
+   if(motion){
+    stateEnv.motion=motion;stateEnv.breakage=broken;stateEnv.strikeSide=state.side;
+    stateEnv.strikeHeading=state.heading-o.a;
+    if(state.spill)stateEnv.release={...state.spill,x:o.x+state.spill.x,y:o.y+state.spill.y};
+   }
    if(o.signal)stateEnv.signal=E.workPhase(E.workZones[o.work],t)===o.signal?'green':'red';
-   const guest=visit(o,stateEnv);
+   const guest=visit(pos,stateEnv);
    const entry={place:pos,env:stateEnv,distance:d,people:[],decor:true,job:{id:0}};
    if(guest){
     entry.people.push(guest);
@@ -6767,13 +7011,22 @@ function geometry(item,detail=false,far=false){
  const o=item.place,env={...item.env,detail,far},faces=[];
  const {age,hit,t,wind,light,stop}=env,{x,y,a,scale=1,seed,type}=o;
  const count=far?3:detail?6:4,C=cos(a),S=sin(a),points=new Map();
- const knocked=!o.plant&&hit&&soft.has(type)&&type!==84;
- const tip=knocked?Math.min(1,age*2.4)*1.54:0;
- const bounce=knocked?Math.abs(sin(age*10))*Math.exp(-age*3)*(type===91?.64:.22):0;
- const raise=sin(tip)*o.width*.49+bounce;
+ const motion=env.motion,tip=motion?.tip||0;
+ const transform=motion&&!o.anchored?fixtureTransform(o,motion):null;
+ let bottom=Infinity;
  function world(p){
   if(points.has(p))return points.get(p);
-  const u=p[0]*scale,v=(p[1]*cos(tip)+p[2]*sin(tip))*scale,h=(p[2]*cos(tip)-p[1]*sin(tip))*scale+raise;
+  let u=p[0]*scale,v=p[1]*scale,h=p[2]*scale;
+  if(transform)[u,v,h]=transform(u,v,h);
+  else if(motion&&tip&&supportWork[type]){
+   const c=cos(motion.heading-a),s=sin(motion.heading-a),axis=u*c+v*s;
+   const along=(cos(tip)-1)*axis+h*sin(tip);
+   u+=along*c;v+=along*s;h=Math.max(.006,h*cos(tip)-axis*sin(tip));
+  }else if(motion&&tip&&!env.breakage){
+   const shift=h*tip*(o.flexible?Math.min(1,h/o.height):1);
+   u+=shift*cos(motion.heading-a);v+=shift*sin(motion.heading-a);
+  }
+  bottom=Math.min(bottom,h);
   const q=[x+C*u-S*v,y+S*u+C*v,h];points.set(p,q);return q;
  }
  function poly(v,color,k=1){
@@ -6809,6 +7062,12 @@ function geometry(item,detail=false,far=false){
  }
  const api={poly,quad,box,rod,ball};
  (o.plant?root.DriveFlora:type>=41&&type<=90?root.DriveGarden:root.DriveStreet).draw(o,env,api);
+ // Open frames, legs and wheels are not solid cuboids. During a tumble
+ // put the lowest actual mesh point on the ground, not its box corner.
+ if(transform&&Number.isFinite(bottom)){
+  const delta=motion.z-bottom;
+  for(const q of points.values())q[2]+=delta;
+ }
  if(!far&&o.plant){
   const short=o.zone==='home'&&o.yard===0,ragged=o.zone==='home'&&o.yard===1;
   // Roots and ground rosettes sit in the paving joints, grass in the beds.
@@ -6841,14 +7100,7 @@ function geometry(item,detail=false,far=false){
     box((dx*C+dy*S)*(u-1),(dy*C-dx*S)*(u-1),z,.08,.11,.08,'#e8e6dd');
    }
   }
-  if((type===4||type===5)&&hit){
-   for(let i=0;i<8;i++){
-    const dt=clamp((age-.1-i*.018)*1.48),u=(.27+i*.16)*cos(i*5.3)*dt,v=.42+i*.19*dt,
-     z=.04+(.94-.12*i)*(1-dt)+sin(dt*PI)*.48;
-    const p=(U,V,Z)=>[x+C*(u+U)-S*(v+V),y+S*(u+U)+C*(v+V),z+Z];
-    faces.push({points:[p(-.105,-.064,0),p(.086,-.053,.023),p(.12,.058,0),p(-.075,.044,.009)],color:['#b89668','#eddfbe','#99483b','#839b88'][i%4],k:1});
-   }
-  }
+  if(env.release)spillFaces(faces,item,detail);
   if(!hit&&seed%8===1){
    const u=.73*sin(t*.47+seed%11),v=-o.width*.5-.36+.086*cos(t*.87),h=.023+.11*wind*Math.max(0,sin(t*4));
    poly([[u-.07,v,h],[u+.11,v+.04,h+.018],[u+.06,v+.12,h],[u-.06,v+.07,h+.024]],'#d1c9b3');
@@ -6856,5 +7108,5 @@ function geometry(item,detail=false,far=false){
  }
  return faces;
 }
-root.DriveHabitat=Object.freeze({create,placeSet,street,flora,geometry,visit});
+root.DriveHabitat=Object.freeze({create,placeSet,street,flora,geometry,visit,restoreHits});
 })(globalThis);
