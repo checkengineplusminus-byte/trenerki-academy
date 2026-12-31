@@ -12,12 +12,13 @@ const activities=[
  {id:'table',kind:'table',title:'Table fixture',columns:['Column 1','Column 2','Column 3'],rows:[['1','2','3'],['4','5','6']]}
 ];
 const copy={pl:{open:'Pokaż plan lekcji',section:'Przećwicz i sprawdź',submit:'Sprawdź odpowiedź',again:'Spróbuj ponownie',right:'Poprawna odpowiedź.',wrong:'Sprawdź tok rozumowania.',back:'Wstecz'},nb:{open:'Vis leksjonsplanen',section:'Undersøk og prøv',submit:'Sjekk svaret',again:'Prøv igjen',right:'Riktig svar.',wrong:'Se gjennom resonnementet.',back:'Tilbake'},en:{open:'Show lesson outline',section:'Explore and practise',submit:'Check answer',again:'Try again',right:'Correct answer.',wrong:'Review your reasoning.',back:'Back'}};
-const browser=await chromium.launch();let checked=0;
+const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});let checked=0;
 try{
  for(const width of [360,390,430,768,820,1024,1280,1365,1440,1920])for(const [lang,t] of Object.entries(copy)){
   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
   await context.addInitScript(user=>localStorage.setItem('sb-kcvvixcjuwglfvdpypzs-auth-token',JSON.stringify({user,access_token:'local-test',refresh_token:'local-refresh',expires_at:Math.floor(Date.now()/1000)+3600,token_type:'bearer'})),actor);
-  let writes=0;
+  let writes=0,releaseLibrary;
+  const libraryReady=new Promise(resolve=>{releaseLibrary=resolve});
   await context.route('**/*',async route=>{
    const request=route.request(),url=new URL(request.url());
    if(url.origin===origin){if(request.isNavigationRequest()&&url.pathname==='/norge-pilot')return route.fulfill({response:await route.fetch({url:origin+'/norge-pilot.html'})});return route.continue();}
@@ -29,10 +30,16 @@ try{
    if(endpoint==='user')return reply(actor);
    if(endpoint==='ta-academy')return reply({is_admin:false});
    if(endpoint==='ta-sja-pilot')return reply({ok:false,error:'preview_only'});
+   // As in production, only the library supplies practice activities.
+   if(endpoint==='ta_no_course_library'){
+    await libraryReady;
+    return reply({title:'Activities fixture',stages:['Stage 1'],
+     lessons:[1,2,3,4].map(n=>({n,stage:1,title:'Unit '+n,checks:[],activities:n===3?activities:[],locked:n>3}))});
+   }
    if(endpoint==='ta_no_study'){
     const body=request.postDataJSON();
     if(body.p_action==='courses')return reply([{slug:'no-stillas-stiger-bruker',title:'Activities fixture'}]);
-    if(body.p_action==='read')return reply({kind:'lesson',number:3,stage:1,status:'open',revision:'fixture',material:{title:'Local fixture lesson',body:'Introduction\nGeneric fixture reading.',activities,exercise:'Describe the fixture.',homework:'Compare the fixture.',assessment:{question:'Fixture question',answer:'Fixture answer'}}});
+    if(body.p_action==='read')return reply({kind:'lesson',number:3,stage:1,status:'open',revision:'fixture',material:{title:'Local fixture lesson',body:'Introduction\nGeneric fixture reading.',exercise:'Describe the fixture.',homework:'Compare the fixture.'}});
     writes++;throw Error('Practice controls attempted a graded write');
    }
    return reply([]);
@@ -42,6 +49,13 @@ try{
   await page.getByText('Generic fixture reading.',{exact:true}).waitFor();
   const consent=page.getByRole('region',{name:'Zgoda na pomiary reklamowe'});
   if(await consent.isVisible())await consent.getByRole('button',{name:'Odrzuć',exact:true}).click();
+  // Exercises may arrive after the user has already started typing the graded task.
+  const response=page.getByRole('textbox').first();
+  await response.fill('Local answer');
+  releaseLibrary();
+  await page.getByTestId('learning-activity-explore').waitFor();
+  assert.equal(await response.inputValue(),'Local answer');
+  assert(await response.evaluate(field=>field===document.activeElement),'Late practice displaced the cursor');
   const nav=page.getByRole('button',{name:t.open,exact:false});if(await nav.isVisible())await nav.click();
   await page.getByRole('button',{name:new RegExp('^2\\s+'+t.section+'$')}).click();
   const explore=page.getByTestId('learning-activity-explore');
@@ -68,8 +82,10 @@ try{
   assert.equal(writes,0);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'No horizontal overflow at '+width+' '+lang);
   await page.getByTestId('learning-activity-table').getByText('6',{exact:true}).waitFor();
-  // Re-entering another lesson must not preserve the previous exercise's result.
+  // A reload restores local practice without touching the assessed submission.
   await page.reload();await page.getByText('Generic fixture reading.',{exact:true}).waitFor();
+  await multi.getByText(t.right,{exact:true}).waitFor();
+  await order.getByText(t.right,{exact:true}).waitFor();
   assert.equal(writes,0);checked++;await context.close();
   console.log('Learning activities: '+lang+' '+width+'px, exploration, incomplete/extra answers, retry, order, table, reload, no graded writes.');
  }

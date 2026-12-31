@@ -9,11 +9,11 @@ const courses=['no-sja-risikovurdering','no-verneombud-40','no-hms-for-ledere','
 const actor={id:'00000000-0000-4000-a000-000000000392',email:'exam-browser@example.test',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
 const questions=Array.from({length:16},(_,i)=>({id:'case-'+i,question:'Sytuacja testowa '+(i+1),stage:Math.floor(i/2)+1,options:[{id:'a',text:'Sprawdzam warunki '+(i+1)},{id:'b',text:'Pomijam sprawdzenie '+(i+1)}]}));
 const language={
- pl:{title:'Egzamin końcowy',start:'Rozpocznij podejście',finish:'Zakończ egzamin końcowy',review:'Pokaż omówienie odpowiedzi',record:'Pobierz potwierdzenie wyniku (PDF)',passed:'Egzamin zdany. Ukończenie kursu zostało zapisane.',failed:'Egzamin niezdany. Przejrzyj omówienie i rozpocznij kolejne podejście.'},
- nb:{title:'Slutteksamen',start:'Start et forsøk',finish:'Lever slutteksamen',review:'Vis svar og forklaringer',record:'Last ned resultatbekreftelse (PDF)',passed:'Eksamen er bestått. Fullføringen er lagret.',failed:'Eksamen er ikke bestått. Se gjennom forklaringene og start et nytt forsøk.'},
- en:{title:'Final exam',start:'Start an attempt',finish:'Submit final exam',review:'Show answers and explanations',record:'Download result record (PDF)',passed:'Exam passed. Your course completion has been saved.',failed:'Exam not passed. Review the explanations and start another attempt.'}
+ pl:{title:'Egzamin końcowy',start:'Rozpocznij podejście',finish:'Zakończ egzamin końcowy',review:'Pokaż omówienie odpowiedzi',record:'Pobierz potwierdzenie wyniku (PDF)',passed:'Egzamin zdany. Wynik części teoretycznej został zapisany.',failed:'Egzamin niezdany. Przejrzyj omówienie i rozpocznij kolejne podejście.'},
+ nb:{title:'Slutteksamen',start:'Start et forsøk',finish:'Lever slutteksamen',review:'Vis svar og forklaringer',record:'Last ned resultatbekreftelse (PDF)',passed:'Eksamen er bestått. Resultatet fra teoridelen er lagret.',failed:'Eksamen er ikke bestått. Se gjennom forklaringene og start et nytt forsøk.'},
+ en:{title:'Final exam',start:'Start an attempt',finish:'Submit final exam',review:'Show answers and explanations',record:'Download result record (PDF)',passed:'Exam passed. Your theory result has been saved.',failed:'Exam not passed. Review the explanations and start another attempt.'}
 };
-const browser=await chromium.launch();
+const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
 try{
  for(const width of [390,1365])for(const [lang,t] of Object.entries(language))for(const course of courses){
   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
@@ -69,7 +69,7 @@ try{
   for(let i=0;i<16;i++)await page.getByRole('button',{name:(i<3?'Pomijam sprawdzenie ':'Sprawdzam warunki ')+(i+1),exact:true}).click();
   await finish.click();await page.getByText(t.passed,{exact:true}).waitFor();
   await page.getByRole('button',{name:t.record,exact:true}).waitFor();
-  await page.getByText('13 / 16 · 81%',{exact:true}).waitFor();
+  await page.getByText(lang==='en'?'13 / 16 · 81.25%':'13 / 16 · 81,25%',{exact:true}).waitFor();
   if(course==='no-sja-risikovurdering'&&width===390){
    const downloadEvent=page.waitForEvent('download',{timeout:30000});
    await page.getByRole('button',{name:t.record,exact:true}).click();

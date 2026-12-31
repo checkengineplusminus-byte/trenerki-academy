@@ -85,7 +85,8 @@ export default function LessonWorkspace({course,lesson,locale,material:m,initial
    {sections.map((selected,i)=>{
     if(!continuous&&i!==page)return null;
     const concept=concepts[i],hasMedia=i===mediaPage&&(m.photoCount!==0||Boolean(fallback));
-    return <View key={i} ref={node=>{anchors.current[i]=node as unknown as HTMLElement|null}} tabIndex={-1}
+    // A late practice section must not remount the task fields while someone is typing.
+    return <View key={concept?i:selected} ref={node=>{anchors.current[i]=node as unknown as HTMLElement|null}} tabIndex={-1}
      style={[styles.study,sideBySide&&hasMedia&&styles.columns]}>
     <View testID="lesson-reading" style={styles.reading}>
      <Text accessibilityRole="header" style={styles.heading}>{selected}</Text>

@@ -45,8 +45,10 @@ function screen(width,lang,work,initial={},storageEnabled=true){
  const common={react:{default:react,...react},'react-native':{
   Platform:{OS:'web'},StyleSheet:{create:x=>x},useWindowDimensions:()=>({width}),View:'view',Text:'text',Pressable:'press',TextInput:'input'
  }};
- const library=load('src/norway/StudyLibrary.tsx',common);
  const courseOutline=load('src/norway/CourseOutline.tsx',common);
+ const library=load('src/norway/StudyLibrary.tsx',{...common,'./CourseOutline':courseOutline});
+ const client=load('src/norway/studyClient.ts');
+ const labels=load('src/norway/studyLabels.ts').labels;
  const supabase={
   auth:{onAuthStateChange:cb=>{cb('INITIAL_SESSION',{user:{id:'test'}});return {data:{subscription:{unsubscribe(){}}}}}},
   rpc:async method=>{assert.equal(method,'ta_no_course_library');return {data:book}}
@@ -54,8 +56,8 @@ function screen(width,lang,work,initial={},storageEnabled=true){
  const pilot=load('app/norge-pilot.tsx',{...common,
   'expo-router':{useRouter:()=>router,useLocalSearchParams:()=>route},'../src/supabase':{supabase},
   '../public/academy/norge-practice.mjs':{workplaceCourse:()=>null},
-  '../src/norway/studyClient':{sja:route.kurs,read:async()=>work,courses:async()=>[],riskKeys:[],planKeys:[]},
-  '../src/norway/finalExamLabels':{finalExamLabels:{[lang]:{}}},'../src/norway/studyLabels':{labels:{[lang]:{send:'SUBMIT',draft:'UNSAVED'}}},
+  '../src/norway/studyClient':{...client,read:async()=>work,courses:async()=>[]},
+  '../src/norway/finalExamLabels':{finalExamLabels:{[lang]:{}}},'../src/norway/studyLabels':{labels:{[lang]:{...labels[lang],send:'SUBMIT',draft:'UNSAVED'}}},
   '../src/norway/useReadingPosition':{default:()=>({remember:()=>{}})},'../src/norway/CourseOutline':courseOutline,
   '../src/norway/StudyLibrary':library,'../src/norway/sequentialAccess.mjs':require('../src/norway/sequentialAccess.mjs'),'../src/norway/submittedWork':{submittedWork:()=>({form:{},rows:5})},
   '../src/norway/pilotDraft':load('src/norway/pilotDraft.ts')
@@ -69,9 +71,9 @@ function screen(width,lang,work,initial={},storageEnabled=true){
    index=0;hooks=rootHooks;effects=[];
    nodes=collect(pilot.default());
    const lib=nodes.find(n=>n?.type===library.default);
-   const outline=nodes.find(n=>n?.type===courseOutline.default);
    if(lib){index=0;hooks=libraryHooks;nodes.push(...collect(library.default(lib.props)))}
    else libraryHooks=[];
+   const outline=nodes.find(n=>n?.type===courseOutline.default);
    if(outline){index=0;hooks=outlineHooks;nodes.push(...collect(courseOutline.default(outline.props)))}
    if(!effects.length)break;
    effects.forEach(fn=>fn());
@@ -79,11 +81,13 @@ function screen(width,lang,work,initial={},storageEnabled=true){
   }
   const controls=nodes.filter(n=>n?.props).map(n=>n.props);
   return {alert:controls.find(c=>c.message)?.message,lib:controls.find(c=>c.onChooseLesson),text:nodes.filter(n=>typeof n==='string').join(' '),
-   action:s=>controls.find(c=>c.label===s),input:controls.find(c=>c.onChangeText),
+   inputs:controls.filter(c=>c.onChangeText),action:s=>controls.find(c=>c.label===s),input:controls.find(c=>c.onChangeText),
    choose(n){
-    const choice=controls.find(c=>c.accessibilityLabel?.endsWith(' '+n+'. Unit '+n)||c.label===n+'. Unit '+n);
+    const choice=controls.find(c=>c.testID==='norway-lesson-'+n);
     assert.ok(choice,'Lesson '+n+' is missing from the outline');
-    (choice.onPress||choice.click)();
+    assert.ok(choice.accessibilityLabel.includes(' '+n+'. Unit '+n));
+    assert.equal(choice.disabled,false,'Lesson '+n+' should be enabled');
+    choice.onPress();
    }
   };
  }};
@@ -133,5 +137,34 @@ for(const [lang,practice,toc,contents] of [
   const app=screen(width,lang,{kind:'capstone',number:30,stage:8,status:'open',material:{}},{lekcja:'28',biblioteka:'1',spis:'1'});
   let page=await app.render();page.choose(30);page=await app.render();
   assert(!page.lib);assert(page.action('SUBMIT'));assert.equal(app.route.biblioteka,undefined);
+ });
+}
+for (const lang of ['pl','nb','en']) {
+ const words=({pl:['Wstrzymać do wyjaśnienia','Przejdź do pola','Opisz inne zagrożenie'],nb:['Avvent avklaring','Gå til feltet','Beskriv en annen fare'],en:['Hold pending verification','Go to field','Describe a different hazard']})[lang];
+ for(const manager of [false,true])test(lang+' identifies the missing field and duplicate hazard in '+(manager?'management case':'SJA'),async()=>{
+  const work={kind:manager?'checkpoint':'capstone',stage:8,number:manager?8:30,material:{},status:'open',
+   ...(manager?{caseForm:{scenario:{title:'Test',description:'Test'},fields:['Section A','Section B']}}:{})};
+  const app=screen(390,lang,work,manager?{kurs:'no-hms-for-ledere'}:{});
+  let page=await app.render();
+  const risk=manager?3:6,repeat=risk+(manager?1:8);
+  const label=page.inputs[repeat].accessibilityLabel;
+  assert.equal(page.inputs.length,manager?9:45);
+  page.inputs.forEach((field,i)=>field.onChangeText('A sufficiently long separate description '+i));
+  page.inputs[1].onChangeText('x'.repeat(manager?19:11));
+  page.inputs[repeat].onChangeText(manager?'A SUFFICIENTLY LONG SEPARATE DESCRIPTION 3':'A   sufficiently long separate description 6');
+  page=await app.render();
+  assert.equal(page.action('SUBMIT').disabled,true);
+  assert(page.action(words[1]+' · '+page.inputs[1].accessibilityLabel));
+  page.inputs[1].onChangeText('x'.repeat(manager?20:12));
+  page=await app.render();
+  assert(page.text.includes(words[2]));
+  assert(page.action(words[1]+' · '+label));
+  assert.equal(page.action('SUBMIT').disabled,true);
+  page.inputs[repeat].onChangeText('y'.repeat(manager?20:3));
+  page=await app.render();
+  assert.equal(page.action('SUBMIT').disabled,true);
+  page.action(words[0]).fn();
+  page=await app.render();
+  assert.equal(page.action('SUBMIT').disabled,false);
  });
 }

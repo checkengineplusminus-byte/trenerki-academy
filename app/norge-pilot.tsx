@@ -65,6 +65,7 @@ export default function Pilot(){
  const [dirty,setDirty]=useState(false);
  const [draftSaved,setDraftSaved]=useState(false);
  const signedAccount=useRef<string|null>(null);
+ const fields=useRef<Record<string,React.ComponentRef<typeof TextInput>|null>>({});
  const draftForm=useRef<Record<string,string>>({});
  const key=user&&course?draftKey(user,course,locale):'';
  const t=labels[locale];
@@ -161,7 +162,9 @@ export default function Pilot(){
   }
   catch(e){
    if(lock.current!==request)return;
-   const msg=(e as Error).message;setError(msg==='self_check_incorrect'?[t.incorrect,m.tips?.[0]].filter(Boolean).join(' '):/required|incomplete|invalid|distinct|five_rows|duplicate|scenario_or_decision/.test(msg)?t.invalid:t.error)}
+   const msg=(e as Error).message;
+   if((state.kind==='capstone'||state.caseForm)&&form.decision==='start'&&/scenario_or_decision_invalid|incomplete_case/.test(msg)){setError(t.reconsider);return}
+   setError(msg==='self_check_incorrect'?[t.incorrect,m.tips?.[0]].filter(Boolean).join(' '):/required|incomplete|invalid|distinct|five_rows|duplicate|scenario_or_decision/.test(msg)?t.invalid:t.error)}
   finally{if(lock.current===request){lock.current=null;setBusy(false)}}
  }
  async function downloadResult(){
@@ -171,10 +174,14 @@ export default function Pilot(){
   catch{if(lock.current===request)setError(t.error)}
   finally{if(lock.current===request){lock.current=null;setBusy(false)}}
  }
- function input(key:string,label:string,max=6000,showLabel=true){
-  const lessonMin=course===sja&&key!=='answer'?30:15;
-  const minimum=state?.kind==='lesson'?lessonMin:state?.kind==='checkpoint'&&key==='answer'?stageMinimum:undefined;
-  return <View key={key} style={{gap:5}}>{showLabel&&<Text style={{fontWeight:'600'}}>{label}</Text>}<TextInput accessibilityLabel={label} multiline editable={!busy} value={form[key]??''} onChangeText={v=>update(key,v)} style={[box,{minHeight:82,textAlignVertical:'top'}]} maxLength={max}/>{minimum&&<Text style={{color:'#486060'}}>{t.minimum} {minimum} · {t.written} {Array.from((form[key]??'').trim()).length}</Text>}</View>;
+ function minimumFor(key:string){
+  if(state?.kind==='lesson')return course===sja&&key!=='answer'?30:15;
+  if(state?.kind==='capstone')return /^\d+-/.test(key)?3:12;
+  if(state?.kind==='checkpoint')return key==='answer'?stageMinimum:state.caseForm?20:undefined;
+ }
+ function input(key:string,label:string,max=6000,showLabel=true,accessibleName=label){
+  const minimum=minimumFor(key);
+  return <View key={key} style={{gap:5}}>{showLabel&&<Text style={{fontWeight:'600'}}>{label}</Text>}<TextInput ref={node=>{fields.current[key]=node}} accessibilityLabel={accessibleName} multiline editable={!busy} value={form[key]??''} onChangeText={v=>update(key,v)} style={[box,{minHeight:82,textAlignVertical:'top'}]} maxLength={max}/>{minimum&&<Text style={{color:'#486060'}}>{t.minimum} {minimum} · {t.written} {Array.from((form[key]??'').trim()).length}</Text>}</View>;
  }
  function choices(key:string,options:{id:string;text:string}[]){return <View style={{gap:6}}>{options.map(o=><Action key={o.id} label={o.text} selected={form[key]===o.id} disabled={busy} fn={()=>update(key,o.id)}/>)}</View>}
  const stageQuestions:{id:string}[]=state?.stageQuestions??[];
@@ -182,6 +189,40 @@ export default function Pilot(){
  const stageMinimum=course===sja?40:15;
  const incompleteStage=state?.kind==='checkpoint'&&(answeredStageQuestions<stageQuestions.length||Array.from((form.answer||'').trim()).length<stageMinimum);
  const writing=state&&['open','revise'].includes(state.status);
+ // Match the server's field limits and normalization without deciding the case for the learner.
+ function firstIssue(){
+  if(!writing)return;
+  const entries:[string,string][]=[];
+  if(state.kind==='capstone'){
+   planKeys.forEach((k,i)=>entries.push([k,t.plan[i]]));
+   for(let i=0;i<rows;i++)riskKeys.forEach((k,j)=>entries.push([i+'-'+k,t.risk+' '+(i+1)+' · '+t.row[j]]));
+  }else if(state.caseForm){
+   entries.push(['answer',t.answer]);
+   state.caseForm.fields.forEach((label:string,i:number)=>entries.push(['section-'+i,label]));
+   for(let i=0;i<6;i++)entries.push(['risk-'+i,t.risk+' '+(i+1)]);
+  }else if(state.kind==='lesson'){
+   entries.push(['exercise',t.exercise],['homework',t.homework]);
+   if(!(course===sja&&state.options?.length))entries.push(['answer',t.answer]);
+  }else return;
+  const seen=new Map<string,number>();
+  for(const [key,label] of entries){
+   const value=(form[key]??'').trim(),minimum=minimumFor(key);
+   if(minimum&&Array.from(value).length<minimum)return {key,label,reason:t.minimum+' '+minimum};
+   if(key==='homework'&&course!==sja&&value===form.exercise.trim())return {key,label,reason:t.separate};
+   if(key.endsWith('-hazard')||key.startsWith('risk-')){
+    const normalized=(state.kind==='capstone'?value.replace(/\s+/g,' '):value).toLowerCase();
+    const earlier=seen.get(normalized);
+    if(earlier)return {key,label,reason:t.duplicate+' '+earlier+'.'};
+    seen.set(normalized,seen.size+1);
+   }
+  }
+ }
+ const issue=firstIssue();
+ const needsDecision=writing&&(state.kind==='capstone'||!!state.caseForm)&&!form.decision;
+ const fieldHelp=dirty&&issue?<View style={{gap:6}}>
+  <Text accessibilityLiveRegion="polite" style={{color:'#802523'}}>{issue.label} · {issue.reason}</Text>
+  <Action label={t.fix+' · '+issue.label} disabled={busy} fn={()=>fields.current[issue.key]?.focus()}/>
+ </View>:null;
  const examText=finalExamLabels[locale];
  const examQuestions=state?.kind==='exam'?(state.questions??[]):[];
  const answeredExamQuestions=examQuestions.filter((q:{id:string})=>Boolean(form[q.id]?.trim())).length;
@@ -193,6 +234,10 @@ export default function Pilot(){
   en:{questions:'Answer questions',reason:'Explain your decision',next:'Next step'}
  }[locale];
  const inLesson=state?.kind==='lesson';
+ // The assignment RPC omits practice activities. Borrow only those from this unlocked lesson.
+ const activities=inLesson&&!m.activities?.length
+  ?book?.lessons.find(unit=>!unit.locked&&unit.n===state.number&&unit.stage===state.stage)?.activities:undefined;
+ const lessonMaterial=Array.isArray(activities)&&activities.length?{...m,activities}:m;
  const stageEnd=inLesson&&book?.lessons.some(unit=>unit.n===state.number&&unit.stage===state.stage)&&
   !book.lessons.some(unit=>unit.stage===state.stage&&unit.n>state.number)&&!(course==='no-hms-for-ledere'&&state.number===30);
  const sendLesson=stageEnd?({pl:'Oddaj pracę i przejdź do egzaminu działu',nb:'Lever og gå til prøven for trinn',en:'Submit and go to the exam for stage'})[locale]+' '+state.stage:t.send;
@@ -279,15 +324,16 @@ export default function Pilot(){
    {activeLesson!==undefined&&<Action label={({pl:'Powtórka i ćwiczenia z tej lekcji',nb:'Repetisjon og øvelser for denne leksjonen',en:'Review and practise this lesson'})[locale]} disabled={busy} fn={()=>openPractice(activeLesson)}/>}
    {!!workplaceCourse(course)&&<FallPractice course={course} key={[user,locale,course].join('/')} locale={locale} initiallyOpen={params.praktyka==='1'}/>}
    {inLesson&&<Text accessibilityRole="header" style={{fontSize:wide?38:28,lineHeight:wide?46:35,fontWeight:'800',color:'#15372f'}}>{m.title}</Text>}
-   {inLesson?<LessonWorkspace key={[course,state.number,locale].join('/')} course={course} lesson={state.number} locale={locale} material={m} cases={state.cases}
+   {inLesson?<LessonWorkspace key={[course,state.number,locale].join('/')} course={course} lesson={state.number} locale={locale} material={lessonMaterial} cases={state.cases}
     initialWork={dirty||state.status==='revise'} coursePlanVisible={coursePlanVisible} onMove={()=>scroller.current?.scrollTo({y:0,animated:false})}>
    <Block label={t.feedback} value={state.feedback}/>
    {state.status==='pending'&&<Text style={{fontWeight:'700'}}>{t.pending} {({pl:'Możesz powtarzać odblokowane lekcje. Kolejne otworzą się po zaliczeniu.',nb:'Du kan repetere åpne leksjoner. Neste åpnes når du har bestått.',en:'You can review unlocked lessons. Further lessons open after passing.'})[locale]}</Text>}
    {writing&&<><Block label={t.exercise} value={m.exercise}/>{input('exercise',t.exercise,course===sja?5000:6000,false)}<Block label={t.homework} value={m.homework}/>{input('homework',t.homework,course===sja?5000:6000,false)}
     <Block value={state.question}/>{course===sja&&state.options?.length?choices('answer',lessonChoices(state.options,user||'',state.number)):<><Block value={state.options}/>{input('answer',t.answer,course===sja?2500:6000)}</>}</>}
 
+    {fieldHelp}
     {inlineError}
-    {writing&&<Action label={sendLesson} disabled={busy||!dirty||(course===sja&&state.options?.length&&form.answer===undefined)} fn={()=>void save()}/>}
+    {writing&&<Action label={sendLesson} disabled={busy||!dirty||!!issue||(course===sja&&state.options?.length&&form.answer===undefined)} fn={()=>void save()}/>}
    </LessonWorkspace>:<>
    {state.kind==='exam'&&<View style={box}><Text accessibilityRole="header" style={{fontSize:27,fontWeight:'800',color:'#15372f'}}>{examText.title}</Text><Block value={examText.intro}/></View>}
    <Block value={m.title}/><Block label={t.goal} value={m.goal}/><Block value={m.body}/>
@@ -307,7 +353,7 @@ export default function Pilot(){
    {writing&&state.kind==='checkpoint'&&<><Block label={t.task} value={m.task}/>{/rysuj|schemat|tabel|skiss|tegn|tabell|diagram|draw|sketch|table\b/i.test(m.task||'')&&<Text>{recordCopy[locale].alt}</Text>}{input('answer',t.answer,course===sja?10000:6000)}</>}
    {writing&&state.caseForm&&<><Block label={state.caseForm.scenario.title} value={state.caseForm.scenario.description}/>{state.caseForm.fields.map((f:string,i:number)=>input('section-'+i,f,3000))}{Array.from({length:6},(_,i)=>input('risk-'+i,t.risk+' '+(i+1),3000))}<Text>{t.decision}</Text>{choices('decision',[{id:'hold',text:t.hold},{id:'start',text:t.go}])}</>}
    {state.kind==='capstone'&&m.studyChecks?.length>0&&<WorkplaceDecisions key={[course,state.number,locale].join('/')} checks={m.studyChecks} locale={locale}/>}
-   {writing&&state.kind==='capstone'&&<>{planKeys.map((k,i)=>input(k,t.plan[i],650))}{Array.from({length:rows},(_,i)=><View key={i} style={{gap:8}}><Text style={{fontWeight:'800'}}>{t.risk} {i+1}</Text>{riskKeys.map((k,j)=>input(i+'-'+k,t.row[j],650))}</View>)}
+   {writing&&state.kind==='capstone'&&<>{planKeys.map((k,i)=>input(k,t.plan[i],650))}{Array.from({length:rows},(_,i)=><View key={i} style={{gap:8}}><Text style={{fontWeight:'800'}}>{t.risk} {i+1}</Text>{riskKeys.map((k,j)=>input(i+'-'+k,t.row[j],650,true,t.risk+' '+(i+1)+' · '+t.row[j]))}</View>)}
     {rows<12&&<Action label={t.add} disabled={busy} fn={()=>{if(!lock.current)persist(draftForm.current,rows+1)}}/>}
     {rows>5&&<Action label={t.remove} disabled={busy} fn={()=>{if(!lock.current)persist(Object.fromEntries(Object.entries(draftForm.current).filter(([k])=>!k.startsWith((rows-1)+'-'))),rows-1)}}/>}
     <Text>{t.decision}</Text>{choices('decision',[{id:'hold',text:t.hold},{id:'start',text:t.go}])}</>}
@@ -318,12 +364,14 @@ export default function Pilot(){
     {!!missingStageQuestions.length&&<Text>{missingCopy.questions} {missingStageQuestions.join(', ')}</Text>}
     {Array.from((form.answer||'').trim()).length<stageMinimum&&<Text>{missingCopy.reason} · {t.minimum} {stageMinimum}</Text>}
    </View>}
+   {fieldHelp}
+   {needsDecision&&!issue&&<Text accessibilityLiveRegion="polite" style={{color:'#802523'}}>{t.decide}</Text>}
    {inlineError}
-   {writing&&<Action label={state.kind==='exam'?examText.finish:state.kind==='checkpoint'&&state.stageQuestions?.length?({pl:'Zakończ egzamin działu',nb:'Fullfør trinnprøven',en:'Finish stage exam'})[locale]:t.send} disabled={busy||!dirty||incompleteStage||incompleteExam} fn={()=>void save()}/>}
+   {writing&&<Action label={state.kind==='exam'?examText.finish:state.kind==='checkpoint'&&state.stageQuestions?.length?({pl:'Zakończ egzamin działu',nb:'Fullfør trinnprøven',en:'Finish stage exam'})[locale]:t.send} disabled={busy||!dirty||!!issue||needsDecision||incompleteStage||incompleteExam} fn={()=>void save()}/>}
    {writing&&incompleteExam&&<Text>{examText.remaining}</Text>}
    {state.kind==='exam'&&['passed','failed'].includes(state.status)&&<View accessibilityLiveRegion="polite" style={[box,{gap:8}]}>
     <Text accessibilityRole="header" style={{fontSize:24,fontWeight:'800'}}>{examText.result}</Text>
-    <Text style={{fontSize:26,fontWeight:'800',color:state.status==='passed'?'#175b3b':'#802523'}}>{state.score} / {state.total} · {Math.round(state.score/state.total*100)}%</Text>
+    <Text style={{fontSize:26,fontWeight:'800',color:state.status==='passed'?'#175b3b':'#802523'}}>{state.score} / {state.total} · {new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(state.score/state.total*100)}%</Text>
     <Block value={state.status==='passed'?examText.passed:examText.failed}/>
    </View>}
    {state.review?.length>0&&<><Action label={showExamReview?examText.hide:examText.review} fn={()=>setShowExamReview(v=>!v)}/>
