@@ -136,7 +136,19 @@ for(const category of ['B','B+E','C+E'])for(const speed of [8,115]){
   if(E.vehicle(index).trailer)assert.equal(restored.trailerState.angle,restored.a);
  }else{
   assert.ok(restored.damage.severity>0);
-  assert.ok(Math.hypot(restored.x-pose.x,restored.y-pose.y)<.01);
+  const drift=Math.hypot(restored.x-pose.x,restored.y-pose.y);
+  if(speed===8)assert.ok(drift<.01,'a parking bump cannot move the saved rig');
+  else{
+   // The heavy tractor can remain driveable after it pushes a much
+   // lighter car. Resume from the end of the slide, never the initial hit.
+   assert.equal(category,'C+E');assert.equal(speed,115);
+   assert.ok(drift>1&&drift<5&&state.damage.motion&&target.damage.motion);
+   assert.ok(Math.hypot(target.damage.motion.x,target.damage.motion.y)>drift);
+   assert.ok(Math.hypot(restored.x-pose.x-state.damage.motion.x,restored.y-pose.y-state.damage.motion.y)<.001);
+   assert.equal(restored.x,state.x);assert.equal(restored.y,state.y);
+   assert.deepEqual(restored.trailerState.pose,{x:restored.x,y:restored.y,a:restored.a});
+   assert.equal(restored.wordQuiz?.ids.length,10);
+  }
  }
 }
 for(const [index] of E.R.vehicles.entries()){

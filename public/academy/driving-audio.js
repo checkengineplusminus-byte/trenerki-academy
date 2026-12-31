@@ -200,6 +200,7 @@ var TrenerkiDrivingAudio=(function(){
   // play at different rates and positions without allocating PCM per step.
   const oneShots=new Set(),sampleBank=new Map();
   const timings={latch:.175,close:.34,clink:.26,roll:.45,slide:.49,lift:.32,
+   graze:.245,knock:.155,winch:.48,pump:.43,
    step:.19,turf:.23,grit:.22,splash:.24,ratchet:.21,horn:.35,truck:.41,bike:.27,beep:.11};
   function contactSample(key){
    if(sampleBank.has(key))return sampleBank.get(key);
@@ -220,6 +221,16 @@ var TrenerkiDrivingAudio=(function(){
     const env=Math.sin(Math.PI*t/duration);
     let v=0;
     switch(key){
+     case "graze":
+      v=env*(band*(.65+grain*1.65+.16*sine(46,t))+.22*body+.115*sine(721+16*sine(9,t),t))+.21*knock(t-.07,166,23,3);
+      break;
+     case "knock":v=knock(t,121,31,1.5)+.43*knock(t-.013,277,45,1.8);break;
+     case "winch":{
+      const cycle=2*Math.PI*(t*107+.025*sine(6,t));
+      v=env*(body*.65+band*.16+.32*Math.sin(cycle)+.17*Math.sin(cycle*5)+.12*Math.sin(cycle*7)+.54*knock(t%.069,476,96,1.4));
+      break;
+     }
+     case "pump":v=env*(body*.92+band*.14+.41*sine(157+15*t,t)+.23*sine(480+43*t,t));break;
      case "latch":
       v=knock(t,842,99,3)+.78*knock(t-.029,513,58,1.6)+.42*knock(t-.047,1129,84,2);
       break;
@@ -264,10 +275,10 @@ var TrenerkiDrivingAudio=(function(){
    src.onended=()=>{oneShots.delete(v);src.disconnect();gain.disconnect();stereo?.disconnect();};
    src.start(t);
   }
-  let walker=null;
+  let walker=null,brush=null,towTrack=null;
   function clearEffects(){
    if(ctx.state!=="closed")for(const v of oneShots)stop(v,ctx.currentTime,.001);
-   oneShots.clear();walker=null;clearRescueEffects();nextHorn=0;
+   oneShots.clear();walker=brush=towTrack=null;clearRescueEffects();nextHorn=0;
   }
   function walkingSounds(g,t){
    const p=g.playerAvatar,d=p?.walkDistance;
@@ -313,9 +324,69 @@ var TrenerkiDrivingAudio=(function(){
    else if(name==="check")fx("beep",t,.105);
    else if(name==="switch")fx("latch",t,.122,1.32);
   }
+  function passingContact(g,t){
+   const s=g.scrape;
+   if(!s||g.accident||g.worldT-s.last>.16||g.worldT<s.last){brush=null;return;}
+   const pan=clamp(Math.sin(s.angle)*.76,-.8,.8);
+   if(!brush||brush.at!==s.at||brush.id!==s.id){
+    brush={at:s.at,id:s.id,next:t,last:-Infinity};
+    if(s.normal>.12)fx("knock",t,.057+.081*Math.min(1,s.normal),.89,pan);
+   }
+   if(brush.last===s.last)return;
+   brush.last=s.last;
+   if(s.kind!=="scrape"||t<brush.next)return;
+   const speed=clamp(s.slide/8,0,1),rate=.78+.49*speed;
+   fx("graze",t,.088+.095*speed,rate,pan);
+   brush.next=t+.183/rate;
+  }
+  function towingSounds(g,t){
+   // Follow only the nearest active loading bed, including a roadside
+   // recovery witnessed on foot. No audio timer can outrun a blocked winch.
+   const listener=g.playerAvatar?.outside?g.playerAvatar:g;
+   let scene=null,distance=38,pan=0;
+   const consider=s=>{
+    if(!s?.plan||s.staged||s.medical||s.delivered||s.finished||s.elapsed>=17&&!s.unload)return;
+    const truck=E.recoveryTruckPose?.(s);
+    if(!truck)return;
+    const dx=truck.x-3*Math.cos(truck.a)-listener.x,dy=truck.y-3*Math.sin(truck.a)-listener.y;
+    const d=Math.hypot(dx,dy);
+    if(!(d<distance))return;
+    scene=s;distance=d;pan=clamp((dy*Math.cos(listener.a)-dx*Math.sin(listener.a))/(d+2),-.8,.8);
+   };
+   consider(g.accident?.recovery);
+   for(const s of g.npcRecovery||[])consider(s);
+   if(!scene){towTrack=null;return;}
+   const unloading=!!scene.unload,clock=unloading?scene.unload:scene.elapsed;
+   const fresh=towTrack?.scene!==scene||towTrack.out!==unloading||clock<towTrack.clock;
+   if(fresh){towTrack={scene,out:unloading,clock,next:t};return;}
+   // A long frame may land in the middle of a working stroke. The pump
+   // still runs now. Do not replay any latches that have already closed.
+   const prev=clock-towTrack.clock>1.25?clock:towTrack.clock;
+   if(clock===towTrack.clock||scene.waiting)return;
+   towTrack.clock=clock;
+   const gain=(1-distance/38)**2,pitch=scene.heavy?.82:1;
+   const event=(at,k,l,f)=>{if(prev<at&&clock>=at)fx(k,t,l*gain,f*pitch,pan);};
+   let motor="";
+   if(!unloading){
+    event(3.92,"knock",.18,.82);event(5.72,"clink",.25,.93);event(6.03,"latch",.21,.9);
+    event(14.02,"knock",.24,.8);event(14.32,"ratchet",.26,.89);event(14.96,"ratchet",.23,1.03);
+    event(16.9,"latch",.22,.72);
+    if(clock>=4&&clock<5.6||clock>=15.3&&clock<16.9)motor="pump";
+    if(clock>6&&clock<14)motor=scene.heavy&&clock>12.5?"pump":"winch";
+   }else{
+    event(.21,"ratchet",.23,1.14);event(.95,"clink",.22,.8);event(7.13,"clink",.25,1);event(7.86,"latch",.24,.8);
+    motor=clock<1||clock>=7?"pump":"winch";
+   }
+   if(motor&&t>=towTrack.next){
+    const f=pitch*(unloading?1.09:1)*(.96+.04*Math.cos(clock*2.7));
+    fx(motor,t,.167*gain,f,pan);towTrack.next=t+timings[motor]*.61/f;
+   }
+  }
   function effects(g,enabled){
    if(retired||ctx.state==="closed")return;
-   if(!enabled){if(walker||rescueTrack||oneShots.size)clearEffects();return;}
+   if(!enabled){if(walker||rescueTrack||towTrack||brush||oneShots.size)clearEffects();return;}
+   if(g.scrape||brush)passingContact(g,ctx.currentTime);
+   if(g.accident?.recovery||g.npcRecovery?.length||towTrack)towingSounds(g,ctx.currentTime);
    if(g.accident?.victim)rescueEffects(g,ctx.currentTime);
    else if(rescueTrack)clearRescueEffects();
   }

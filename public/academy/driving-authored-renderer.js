@@ -103,6 +103,7 @@ in vec3 vNormal;
 in vec3 vPosition;
 flat in int vMaterial;
 uniform vec4 uDamage;
+uniform vec4 uScuff[3];
 uniform vec3 uDimensions;
 in float vDeform;
 uniform vec3 uColor[21];
@@ -262,6 +263,24 @@ void main(){
  if(vMaterial==6&&uLights>.5&&vPosition.x>0.)color=max(color,vec3(.95,.91,.77));
  if(vMaterial==8&&(vPosition.y<0.?uIndicators.x:uIndicators.y)>.5)color=vec3(1.,.675,.137);
  if(vMaterial==14||vMaterial>=17)color=max(color,base*(.61+.15*ambient));
+ // The relatively soft primer halo and the thin bright exposed metal
+ // have separate wear profiles. Both use car space, including the mirrors.
+ if(vMaterial==0&&vDeform>.5&&uScuff[0].w>0.){
+  for(int i=0;i<3;i++){
+   vec4 s=uScuff[i];
+   if(s.w<=0.)break;
+   float extent=dot(abs(s.xy),uDimensions.xy)*.5;
+   float along=dot(vPosition.xy,vec2(-s.y,s.x))-s.z;
+   if(abs(along)>s.w||dot(vPosition.xy,s.xy)<extent*.67)continue;
+   float track=vPosition.z-min(.59,uDimensions.z*.37)-.024*along-.007*sin(13.*along);
+   float edge=1.-smoothstep(.53,1.,abs(along)/s.w);
+   float grit=.72+.16*sin(82.*along+track*120.)+.11*sin(133.*along);
+   float metal=1.-smoothstep(.009,.031,min(abs(track),abs(track+.066-.012*along)));
+   float primer=1.-smoothstep(.035,.13,abs(track+.026));
+   color=mix(color,vec3(.11,.108,.104)*(.52+ambient*.48),primer*edge*.70);
+   color=mix(color,vec3(.766,.751,.70)*(.17+.83*ambient),metal*edge*grit);
+  }
+ }
  if(vMaterial==0&&severity>.14&&damageZone>.2){
   vec2 tangent=vec2(-uDamage.z,uDamage.y);
   float along=dot(vPosition.xy,tangent)-uDamage.w;
@@ -293,7 +312,7 @@ function setup(){
   const shader=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
   program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  for(const name of ["uClip","uCenter","uScale","uAngles","uDamage","uDimensions","uDeform","uColor[0]","uGloss[0]","uView","uPose","uProbeRect[0]","uProbeHeight","uProbeColor[0]","uPoint[0]","uPointPower","uEmit[0]","uLight","uAmbient","uSky","uBrake","uLights","uGlassAlpha","uIndicators"])uniform[name]=gl.getUniformLocation(program,name);
+  for(const name of ["uClip","uCenter","uScale","uAngles","uDamage","uScuff[0]","uDimensions","uDeform","uColor[0]","uGloss[0]","uView","uPose","uProbeRect[0]","uProbeHeight","uProbeColor[0]","uPoint[0]","uPointPower","uEmit[0]","uLight","uAmbient","uSky","uBrake","uLights","uGlassAlpha","uIndicators"])uniform[name]=gl.getUniformLocation(program,name);
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.SCISSOR_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(0,0,0,0);
   status.state="ready";return true;
  }catch(e){status.error=String(e);status.state="failed";lost=true;return false;}
@@ -604,7 +623,7 @@ function wreckViewKey(env,q,m,L,W,H,color,player,actor){
     Number.isFinite(d.at)&&(env.visualT??env.g?.worldT??0)-d.at<1.6)return null;
  const c=env.camera;if(q.x<3||q.y<3||q.x+q.w>c.width-3||q.y+q.h>c.height-3)return null;
  const extent=Math.max(q.w,q.h),id=JSON.stringify([materialStamp(env,q),player?'player':actor?.id,m.id,color,L,W,H,env.mirrorSide||0,!!env.mirror,env.quality,env.pressure,
-  d.severity,d.angle,d.lever,d.side,d.at,actor?.crashed,actor?.site,env.g?.visualSteering??env.g?.steering,actor?.steering,env.indicators,
+  d.severity,d.angle,d.lever,d.side,d.at,d.scuffs,actor?.crashed,actor?.site,env.g?.visualSteering??env.g?.steering,actor?.steering,env.indicators,
   !!(player?env.g?.braking:actor?.braking),Math.round((env.ambient??1)*32),env.sunlight?.level<.65,env.weather?.rain>.05,
   extent>45,extent>115,extent>125,extent>190]);
  const old=wreckViews.get(id);
@@ -707,6 +726,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   const damage=q.compression||actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&!(player&&env.g?.playerAvatar?.outside)&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
   const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0,(person>>>12)%4,(!env.mirror&&!env.pressure&&(player||backing>115))?"high":"low"));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,S.trackOnly?"line:"+(actor?.name||"1"):id));
   const sprung=q.sprung||M;
+  const scuffs=damage?.scuffs?.length?scuffData(damage):null;
   function clipCoord(x,y,z,M){return [M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14],M[3]*x+M[7]*y+M[11]*z+M[15]];}
   function cut(poly,plane){
    const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=plane(a),db=plane(b);if(da>=0)out.push(a);if((da>=0)!==(db>=0)){const k=da/(da-db);out.push(a.map((v,i)=>v+(b[i]-v)*k));}}return out;
@@ -738,6 +758,24 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
      red=(wa*a[4]+wb*b[4]+wc*c[4])*k;
      green=(wa*a[5]+wb*b[5]+wc*c[5])*k;
      blue=(wa*a[6]+wb*b[6]+wc*c[6])*k;
+     if(scuffs&&a.length===10&&b.length===10&&c.length===10){
+      // Perspective-correct local coordinates on painted triangles only.
+      const inv=1/(wa+wb+wc),height=(wa*a[9]+wb*b[9]+wc*c[9])*inv;
+      if(height>.16&&height<.94){
+       const u=(wa*a[7]+wb*b[7]+wc*c[7])*inv,v=(wa*a[8]+wb*b[8]+wc*c[8])*inv;
+       for(let j=0;j<12&&scuffs[j+3];j+=4){
+        const nx=scuffs[j],ny=scuffs[j+1],along=nx*v-ny*u-scuffs[j+2],span=scuffs[j+3];
+        if(Math.abs(along)>span||u*nx+v*ny<.335*(Math.abs(nx)*L+Math.abs(ny)*W))continue;
+        const track=height-Math.min(.59,H*.37)-.024*along-.007*Math.sin(13*along);
+        const edge=1-smooth(.53,1,Math.abs(along)/span);
+        const grit=.72+.16*Math.sin(82*along+track*120)+.11*Math.sin(133*along);
+        const metal=(1-smooth(.009,.031,Math.min(Math.abs(track),Math.abs(track+.066-.012*along))))*edge*grit;
+        const primer=(1-smooth(.035,.13,Math.abs(track+.026)))*edge*.70;
+        const base=(1-primer)*(1-metal),shade=primer*(1-metal)*(.52+.48*amb),bare=metal*(.17+.83*amb);
+        red=red*base+28*shade+195*bare;green=green*base+27*shade+192*bare;blue=blue*base+26*shade+179*bare;
+       }
+      }
+     }
     }else{red=co[0];green=co[1];blue=co[2];}
     if(alpha<1&&px[i+3]){
      px[i]=red*alpha+px[i]*(1-alpha);px[i+1]=green*alpha+px[i+1]*(1-alpha);px[i+2]=blue*alpha+px[i+2]*(1-alpha);
@@ -898,6 +936,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
       const dish=part.wheel&&part.center[2]>.1&&(mat===2||mat===3)&&Math.abs(V[k+4])>.8?.64/part.center[2]:0;
       const n=transform(V[k+3]+dish*V[k],V[k+4],V[k+5]+dish*V[k+2]);
       n[0]/=scale[0];n[1]/=scale[1];n[2]/=scale[2];surfaceLighting(q,n,p,mat,c);
+      if(scuffs&&mat===0&&!part.wheel&&!part.rigid)q.push(p[0],p[1],p[2]);
      }
      projected[index]=q;pts.push(q);
     }
@@ -927,6 +966,17 @@ function vehiclePalette(color,person){
  const colors=Mesh.materials.flatMap(([key,hex])=>rgb(key==="paint"&&paint?paint:hex)).concat(...[skin,hair,coat,"#ded9d1",["#494235","#324c59","#575d43","#292a29"][pantsIndex],"#986359",["#a97c60","#94674e","#b18b71","#805c45"][skinIndex]].map(rgb));
  if(gpuPaletteCache.size>=GPU_PALETTE_LIMIT)gpuPaletteCache.delete(gpuPaletteCache.keys().next().value);
  gpuPaletteCache.set(key,colors);return colors;
+}
+const blankScuffs=new Float32Array(12);
+function scuffData(d){
+ if(!d?.scuffs?.length)return blankScuffs;
+ const vector=new Float32Array(12);
+ for(let i=0;i<Math.min(3,d.scuffs.length);i++){
+  const s=d.scuffs[i];
+  vector[i*4]=Math.cos(s.angle);vector[i*4+1]=Math.sin(s.angle);
+  vector[i*4+2]=s.center;vector[i*4+3]=s.span;
+ }
+ return vector;
 }
 function vehicleGloss(){return gpuGloss||(gpuGloss=Mesh.materials.map(v=>v[2]).concat([.12,.06,.08,.15,.20,.08,.08]));}
 // Avoid waiting for a GL-to-Canvas transfer every frame for unchanged
@@ -1018,6 +1068,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   const damage=q.compression||actor?.damage||(player?env.g?.damage:null),severity=clamp(damage?.severity||0,0,.98),damageAngle=Number.isFinite(damage?.angle)?damage.angle:0;
   gl.uniform4fv(uniform.uDamage,[severity,Math.cos(damageAngle),Math.sin(damageAngle),Number.isFinite(damage?.lever)?damage.lever:0]);
   gl.uniform3fv(uniform.uDimensions,[L,W,H]);
+  gl.uniform4fv(uniform["uScuff[0]"],scuffData(damage));
   gl.uniformMatrix4fv(uniform.uClip,false,q.matrix);gl.uniform3fv(uniform.uScale,[L/S.length,W/S.width,H/S.height]);gl.uniform3fv(uniform["uColor[0]"],vehiclePalette(color,person));gl.uniform1fv(uniform["uGloss[0]"],vehicleGloss());
   const eye=env.camera.eye||{},vx=(eye.x??(x-12*Math.cos(env.yaw||0)))-x,vy=(eye.y??(y-12*Math.sin(env.yaw||0)))-y,ca=Math.cos(a),sa=Math.sin(a);
   gl.uniform3fv(uniform.uView,[vx*ca+vy*sa,-vx*sa+vy*ca,eye.z||6]);
