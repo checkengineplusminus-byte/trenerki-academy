@@ -756,7 +756,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  E.registerStreetActors((world,reach)=>[
   ...roadCrewNear(world,reach),...estateLife(world,reach).people,...E.beachPopulationNear(world,reach).people,
   ...(daily?.contact(world,reach)||[])
- ],daily?.parking,daily?(_,p)=>daily.react(g,p):null);
+ ],daily?.parking,daily?(_,p)=>daily.react(g,p):null,daily?.horn);
  function registeredWalkers(world,reach){
   const people=E.walkersNear(world,reach);
   return life?.residents?.(people)??people;
@@ -1565,7 +1565,6 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  function honk(){
   if(drivingInputBlocked()||life?.foot()||g.roadQuiz||g.done)return;
-  daily?.horn(g);
   E.hornTraffic(g);
   playEffect("horn");
  }

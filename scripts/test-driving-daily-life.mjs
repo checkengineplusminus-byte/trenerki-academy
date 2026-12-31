@@ -9,7 +9,7 @@ const daily=D.create(E),g=E.fresh(E.defaultVehicle,false,"city");
 const day=(month,hour)=>+new Date(2026,month-1,24,hour,0,0)/1000;
 const summer=day(7,16);
 g.worldT=summer;
-E.registerStreetActors(daily.contact,daily.parking,(_,p)=>daily.react(g,p));
+E.registerStreetActors(daily.contact,daily.parking,(_,p)=>daily.react(g,p),daily.horn);
 const minutes=[5,7,9,12,14,16,18,21,23];
 assert.deepEqual(minutes.map(hour=>D.calendar(day(7,hour)).band),[0,1,2,3,4,5,6,7,8]);
 assert.equal(D.calendar(day(12,3)).band,8);
@@ -46,6 +46,11 @@ for(let id=1;id<=100;id++){
  assert(shapes.size>2,'activity does not move '+id);
 }
 console.log('PASS 100 scenes, '+frames+' motion samples, '+vertices+' valid prop vertices, identical display/contact coordinates');
+const plot={...origin,kind:"home",key:"42-yard"};
+for(const id of [0,1,4,9,17,19,20]){
+ const f=D.scene(plot,{id,duration:115,u:.48,index:3},true,true);
+ assert(f.faces.some(q=>q.color==="#635e57"),"missing roof after activity "+id);
+}
 const home=E.urbanSites.find(s=>s.kind==='home');
 for(const target of [g,{x:home.x+34,y:home.y+113},...E.busStops.slice(0,2)]){
  Object.assign(g,{x:target.x,y:target.y,v:0});
@@ -68,7 +73,7 @@ const homeRoad=E.roads.find(r=>r.urban&&!r.motorway&&r.len>80&&r.width>6);
 const at=(f,l)=>E.lane(homeRoad,1,30+f,homeRoad.width*.5+l);
 Object.assign(g,at(0,0),{v:10,a:homeRoad.a,worldT:summer+600,braking:false});
 const p={id:'reactor',...at(3,4),a:homeRoad.a,role:'adult'};
-daily.snapshot(g);daily.horn(g);g.worldT+=.4;daily.snapshot(g);
+daily.snapshot(g);E.hornTraffic(g);g.worldT+=.4;daily.snapshot(g);
 assert.equal(daily.react(g,p).reaction,'horn');
 g.braking=true;g.v=8;g.worldT+=.15;daily.snapshot(g,{wet:1});
 assert.equal(daily.react(g,p).reaction,'startle');

@@ -303,6 +303,12 @@ function choices(kind,c){
 }
 // Each address has an offset and its own rotation. Rebuilding the nearby
 // list or turning the camera cannot restart a routine.
+function yardType(p){
+ if(p.kind!=='home')return '';
+ if(p.key?.endsWith('-yard')||p.seed%4===0)return 'lawn';
+ if(p.seed%4===1)return 'workshop';
+ return 'garden';
+}
 function schedule(place,now,weather,bus=null){
  const {kind,seed}=place,period=kind==='walk'?23+seed%10:kind==='stop'?34:kind==='home'?121:kind==='shop'?46:kind==='garage'?57:kind==='work'?58:51;
  const offset=seed%period,start=now-mod(now+offset,period),index=Math.floor((now+offset)/period);
@@ -311,14 +317,23 @@ function schedule(place,now,weather,bus=null){
  // Sparse late shifts. Never run a noisy activity through the night.
  const step=band===8?(kind==='walk'||kind==='work'?3:6):band===7&&kind!=='walk'?2:1;
  if(mod(index+seed,step))return null;
- const list=choices(kind,cal);if(!list.length)return null;
+ const yard=yardType(place);
+ let list=choices(kind,cal);
+ if(yard==='lawn'){
+  // A shed and a bench occupy the same ground all day, including the
+  // quieter stretches between jobs. Leave time between successive cuts.
+  list=band<2||band>6?[17,20]:cal.winter?[20,9,17,19]:cal.rain?[9,20,19]:[1,20,19,9,17,4,20,19,9];
+ }else if(yard==='workshop'){
+  list=band<2||band>6?[7,20]:cal.rain?[7,9,20]:[5,7,20,12,9,7,13,20];
+ }else if(yard==='garden')list=list.filter(id=>![1,5,12,13].includes(id));
+ if(!list.length)return null;
  const id=list[mod(Math.floor((index+seed)/step)+Math.floor(seed/53),list.length)];
  const duration=id===1?115:kind==='home'?54+seed%15:period-1.4;
  const t=now-start;
  if(t>duration){
   if(kind!=='home'||t<duration+2||t>period-2)return null;
   const secondary=(band<2||band>=7?[20,7,17,19]:cal.winter?[10,11,19,20,96]:[2,8,9,15,17,19,20]);
-  const next=secondary[mod(index+seed,secondary.length)];
+  const next=yard==='lawn'?(id===20?9:20):yard==='workshop'?(id===7?20:7):secondary[mod(index+seed,secondary.length)];
   return {id:next,duration:period-4-duration,u:(t-duration-2)/(period-4-duration),index:index+.5};
  }
  return {id,duration,u:t/duration,bus,index};
@@ -373,7 +388,7 @@ function scene(place,job,detail=true,draw=true,profile=null){
   poly(low,color,.7);poly(top,color,1.08);
  }
  const nil=()=>{};
- perform({id,t,u,seed,duration,bus:job.bus,person,car,draw,detail,smooth,mix,box:draw?box:nil,rod:draw?rod:nil,ball:draw?ball:nil,quad:draw?quad:nil});
+ perform({id,t,u,seed,duration,yard:yardType(place),bus:job.bus,person,car,draw,detail,smooth,mix,box:draw?box:nil,rod:draw?rod:nil,ball:draw?ball:nil,quad:draw?quad:nil});
  return {people,cars,faces,place,job};
 }
 // A yard is eight metres along the street and five metres deep. Object
@@ -423,6 +438,22 @@ function dailyHome(s){
    if(fine)for(let z=low+.32;z<1.97;z+=.32)box(x,1.082,z,1.65,.02,.018,"#a7b1ab");
   }
  }
+ // Keep structures fixed after putting the mower away, across other
+ // daytime chores, in mirrors and throughout the overnight quiet period.
+ if(s.yard==="lawn"&&draw){
+  if(id!==1){
+   shed(-2.22,0);
+   box(3.57,2.065,.42,.68,.45,.09,wood);
+   for(const k of [-1,1])box(3.57+k*.24,2.065,.20,.08,.37,.4,iron);
+   for(let i=0;i<4;i++)box(0,-1.25+i*.54,.012,4.88,.538,.013,i%2?"#96ad68":"#8ca660");
+  }
+  // A railing separates the neighbouring bench from the lawn.
+  for(const x of [.33,1.56,2.79])box(x,1.02,.49,.066,.081,.98,wood);
+  for(const z of [.36,.82])box(1.575,1.02,z,2.56,.066,.105,pale);
+  if(fine)for(const x of [-3.39,-3.18,-.96,-.77])box(x,1.069,.98,.023,.03,1.77,"#855f43");
+ }
+ if(s.yard==="workshop"&&![5,12,13].includes(id))shed(0,0,true);
+ if(!id)return;
  if(id===1){
   // Open the roller door, back out, pull the starter, push four strips,
   // stop for a break with a neighbour, restart, then park and close up.
@@ -459,7 +490,7 @@ function dailyHome(s){
    right=segment(right,[.63-.38*pull,.16,.42+.65*pull],starter);
   }
   const at=walker(body,{left,right,bend,crouch,look:-.48*greeting});
-  const visitor=path([[0,3.58,2.105,-N],[40,3.58,2.105,-N],[44,3.4,.56,-N],[47,.7,.52,-pi],[48,.62,.52,-1.92],[56,.62,.52,-1.92],[57,.62,.52,0],[61,3.58,.59,0],[62,3.65,.64,N],[65,3.58,2.105,N],[67,3.58,2.105,-N],[115,3.58,2.105,-N]],sec);
+  const visitor=path([[0,3.58,2.105,-N],[40,3.58,2.105,-N],[44,3.4,1.57,-N],[47,.7,1.49,-pi],[48,.62,1.41,-1.92],[56,.62,1.41,-1.92],[57,.62,1.41,0],[61,3.58,1.57,0],[62,3.65,1.57,N],[65,3.58,2.105,N],[67,3.58,2.105,-N],[115,3.58,2.105,-N]],sec);
   const seated=sec<39||sec>67;
   const sip=seated?Math.max(0,Math.sin(sec*.71))**5:0;
   const cup=[.31-.18*sip,.19-.12*sip,(seated?.72:1.13)+.47*sip+.21*greeting*wave(4)];
@@ -639,7 +670,7 @@ function dailyHome(s){
  case 12:case 13:{
   // Ladder rests on both feet and on the lip of the small workshop.
   const roof=id===12;
-  shed(0,.12);
+  shed(0,0,true);
   for(const k of [-1,1])rod([.267*k,-.11,.021],[.267*k,1.032,2.75],.035,pale);
   for(let i=1;i<12;i++)rod([-.258,-.11+.095*i,.229*i],[.258,-.11+.095*i,.229*i],.029,wood);
   const r=S(.113,.274,u)-S(.713,.872,u),z=r*(roof?2.09:1.14),move=roof?S(.268,.327,u)-S(.66,.716,u):0;
@@ -726,10 +757,11 @@ function dailyHome(s){
   shrub(1.261,-.641,.61);break;
  }
  case 19:{
-  fence(0,.46,0,16);
+  if(s.yard!=="lawn")fence(0,.46,0,16);
   const utterance=wave(1.236),speak=S(.364,.74,utterance),lean=.096+.081*sw;
-  chore(0,-.174,N,{bend:lean,right:[.34,.193,1.04+.347*speak],left:[.393,-.176,1.158],look:.21*sw},false,[-3.36,-.803]);
+  chore(s.yard==="lawn"?.666:0,s.yard==="lawn"?.53:-.174,N,{bend:lean,right:[.34,.193,1.04+.347*speak],left:[.393,-.176,1.158],look:.21*sw},false,[-3.36,-.803]);
   const mate=path([[0,3.21,1.737,pi],[.13,.226,1.154,pi],[.173,.226,1.154,1.5*pi],[.81,.226,1.154,1.5*pi],[.874,.226,1.154,2*pi],[1,3.21,1.737,2*pi]],u);
+  if(s.yard==="lawn"){mate[0]=.64+mate[0]*.73;mate[1]=1.46+.22*(mate[1]-1.154);}
   mate[3]/=duration;
   walker(mate,{role:"woman",look:-.26*sw,left:lift>.95?[.288,-.202,1.028+.419*(1-speak)]:null});
   shrub(2.92,.41,.81);break;
@@ -2144,7 +2176,9 @@ function create(E,profile){
   for(const place of cache.places){
    const distance=Math.hypot(x-place.x,y-place.y);if(distance>76)continue;
    const stop=place.stop,n=stop&&g.traffic?.find(n=>n.kind==='bus'&&!n.crashed&&E.busRoutes[n.route]?.legs[n.routeIndex]?.stop===stop.id&&n.d-stop.d<24&&n.d>=stop.d-1);
-   const job=schedule(place,now,currentWeather,n&&{...n,departure:n.d-stop.d});
+   let job=schedule(place,now,currentWeather,n&&{...n,departure:n.d-stop.d});
+   const yard=yardType(place);
+   if(!job&&(yard==='lawn'||yard==='workshop'))job={id:0,index:-1,u:0,duration:1};
    if(!job)continue;
    const item=scene(place,job,false,false,profile);
    if(item.cars.length){
