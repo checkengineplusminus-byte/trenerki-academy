@@ -755,7 +755,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  const daily=globalThis.DrivingDaily?.create(E,p=>citizenProfile(p,p.color||"#697e92"));
  E.registerStreetActors((world,reach)=>[
   ...roadCrewNear(world,reach),...estateLife(world,reach).people,...E.beachPopulationNear(world,reach).people,
-  ...(daily?.contact(world,reach)||[])
+  ...(world===g?daily?.contact(world,reach)||[]:[])
  ],daily?.parking,daily?(_,p)=>daily.react(g,p):null,daily?.horn);
  function registeredWalkers(world,reach){
   const people=E.walkersNear(world,reach);
@@ -7015,9 +7015,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  let queueHeight=0,queueGame=null;
  function draw(elapsed=1/60){
-  const streetFrame=daily?.snapshot(g,weather);
   const vehiclePose=E.impactPose(mixPose(beforeStep,{x:g.x,y:g.y,a:g.a}),g.damage,g.worldT),pose=life?.pose()||vehiclePose,visualT=beforeStep?beforeStep.worldT+(g.worldT-beforeStep.worldT)*renderBlend:g.worldT;
   const responders=E.accidentVehicles(g),patrol=E.pursuitActor(g);
+  daily?.observe(g,responders);
+  const streetFrame=daily?.snapshot(g,weather);
   if(patrol)responders.push({n:patrol,p:patrol});
   const visualTraffic=uniqueVehicleVisuals([...g.traffic.filter(n=>g.accident?.victim?.id!==n.id&&!(n.crashed&&E.twoWheelKind(n))&&!E.recoveryControls(g,n.id)).map(n=>({n,p:visualNpc(n)})),...E.fallenTwoWheelers(g),...responders,...E.npcRecoveryVehicles(g),...E.yardVehicles(g),...E.enforcementNear(g).filter(s=>s.kind==="laser").map(s=>({n:{kind:"emergency",service:0,color:"#3777b6",v:0,parkedPatrol:true},p:s}))]);
   const visibleVehicleIds=new Set(visualTraffic.filter(o=>o.n.id!=null).map(o=>String(o.n.id)));

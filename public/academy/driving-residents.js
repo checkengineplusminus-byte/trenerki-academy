@@ -2079,6 +2079,14 @@ function placesNear(E,x,y,r=90){
 function create(E,profile){
  let cache=null,frame=null,events=null;
  const clips=new Map(),memory=new Map(),audio=[];
+ // Reading parking or pedestrians must never call the towing/ambulance
+ // planner: those solvers are themselves clients of the parking grid.
+ let rescue=null;
+ function observe(g,responders){
+  const ambulance=responders.find(o=>o.n.medical||o.n.service===1);
+  rescue=ambulance?{g,p:ambulance.p}:null;
+  if(events?.g===g&&ambulance)events.ambulance=ambulance.p;
+ }
  function reset(g,now){
   cache=null;frame=null;clips.clear();memory.clear();audio.length=0;
   events={g,at:now,horn:-Infinity,brake:-Infinity,collision:-Infinity,v:Math.abs(g.v||0),wet:0,ambulance:null};
@@ -2090,8 +2098,7 @@ function create(E,profile){
   if(dt>0&&dt<.4&&events.v>4&&(events.v-abs)/dt>5.4&&g.braking&&now-events.brake>1.25)events.brake=now;
   if(g.accident&&g.accident!==events.incident){events.collision=now;}
   events.incident=g.accident;events.at=now;events.v=abs;events.wet=weather.wet??events.wet;
-  const responders=E.accidentVehicles(g);
-  events.ambulance=responders?.find(o=>o.n.medical||o.n.service===1)?.p;
+  events.ambulance=rescue?.g===g?rescue.p:null;
   if(!events.ambulance){
    const ambulance=g.traffic?.find(n=>n.kind==='emergency'&&n.service===1);
    if(ambulance)events.ambulance=E.npcPoint(ambulance);
@@ -2229,7 +2236,7 @@ function create(E,profile){
   if(active)out.push({name:'mower',x:active.people[0]?.x??active.place.x,y:active.people[0]?.y??active.place.y});
   return out;
  }
- return {snapshot,react,horn,contact,parking,artwork,sounds};
+ return {snapshot,react,horn,contact,parking,artwork,sounds,observe};
 }
 root.DrivingDaily=Object.freeze({create,calendar,schedule,choices,placesNear,scene});
 })(globalThis);

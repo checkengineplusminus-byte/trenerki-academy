@@ -83,7 +83,7 @@ daily.react(g,{...p,id:'pet',dog:true});assert(daily.sounds(g).some(s=>s.name===
 g.v=0;g.braking=false;g.worldT+=3;
 const scene=E.fresh(E.defaultVehicle,false,"city");scene.worldT=summer;
 const fake={...E,accidentVehicles:()=>[{n:{medical:true},p:{x:scene.x+5,y:scene.y+1}}]};
-const response=D.create(fake);response.snapshot(scene);
+const response=D.create(fake);response.observe(scene,fake.accidentVehicles(scene));response.snapshot(scene);
 assert(Number.isFinite(response.react(scene,{id:'siren',x:scene.x+7,y:scene.y+2,a:2}).lookA));
 scene.accident={victim:{x:scene.x+6,y:scene.y+1}};scene.worldT+=.1;response.snapshot(scene);
 scene.worldT+=3;response.snapshot(scene);
@@ -91,3 +91,32 @@ const responses=new Set();
 for(let j=0;j<25;j++)responses.add(response.react(scene,{id:'spectator'+j,x:scene.x+2,y:scene.y+2,a:0}).reaction);
 for(const k of ['call','record','watch'])assert(responses.has(k));
 console.log('PASS crossing escort, running and looking, horn, braking, splash, avoidance, barking, ambulance, accident witnesses');
+// The parking query is called recursively by the recovery planner if a
+// neighbourhood observer asks the engine to materialise the tow vehicle.
+{
+ const i=E.R.vehicles.findIndex(v=>v.cat==='B+E'),r=E.roads.find(r=>r.name==='Droga Regionalna 1'&&r.urban&&r.len>80&&!r.oneway),d=r.len*.55;
+ const q=E.fresh(i,false,'city'),time=Date.parse('2026-12-14T11:00:00Z')/1000;
+ Object.assign(q,E.lane(r,1,d),{a:r.a,v:100/3.6,worldT:time,t:20,roadQuiz:null});
+ E.restoreTrailer(q,{});
+ const other={id:'qa-impact',kind:'car',model:'polonez',road:r.id,dir:-1,d:r.len-d-(E.playerLength(q)+E.classicProfile('polonez').length)/2+.04,v:100/3.6,lateral:-r.width*.25,wait:0};
+ q.traffic=[other];
+ const life=D.create(E);
+ E.registerStreetActors((target,reach)=>target===q?life.contact(target,reach):[],life.parking,(_,p)=>life.react(q,p),life.horn);
+ life.snapshot(q);
+ E.startAccident(q,{x:q.x,y:q.y,a:q.a},()=>.3,other);
+ assert(E.needsWorkshop(q));
+ for(let k=0;k<245&&q.accident;k++){
+  if(k===40)for(let j=0;j<3;j++){
+   E.answerAccident(q,q.accident.orders[j].indexOf(0));assert(E.nextAccidentQuestion(q));
+  }
+  q.worldT+=.1;
+  E.parkedNear(q.x,q.y,30,q);
+  life.observe(q,E.accidentVehicles(q));
+  life.snapshot(q);
+  E.tickAccident(q,.1,true);
+ }
+ assert.equal(q.accident,null);assert.equal(q.damage,null);
+ assert.equal(E.locate(q.x,q.y,q.a).r.feature.siteId,E.salvageYard.id);
+ assert.equal(q.trailerState.angle,q.a);
+ console.log('PASS live residents during B+E collision, first aid, dispatch and aligned workshop exit');
+}
