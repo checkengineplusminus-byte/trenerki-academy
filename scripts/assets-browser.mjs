@@ -87,7 +87,19 @@ try{
     await page.getByRole('textbox',{name:'Szukaj tematu'}).fill('testowy');
     await page.getByRole('heading',{name:'Znalezione tematy'}).waitFor();
     await page.getByRole('link',{name:/Otwórz lekcję 1:/}).click();
+    const decision=page.getByRole('button',{name:/Przećwicz decyzję na dokumencie/});
+    await decision.waitFor();
+    assert.equal(await decision.getAttribute('aria-expanded'),'false');
+    assert.equal(await page.getByText('Dokument treningowy',{exact:true}).count(),0);
+    await decision.click();
+    assert.equal(await decision.getAttribute('aria-expanded'),'true');
     await page.getByText('Dokument treningowy',{exact:true}).waitFor();
+    const plan=page.getByRole('button',{name:/Plan lekcji/});
+    if(width<650){
+     assert.equal(await page.getByRole('button',{name:/^Sprawdź —/}).count(),0);
+     await plan.click();
+     assert.equal(await page.getByRole('button',{name:/Zwiń plan/}).getAttribute('aria-expanded'),'true');
+    }
     for(const label of ['Poznaj —','Przykład —','Ćwicz —','Zadanie —','Sprawdź —']){
      const box=await page.getByRole('button',{name:new RegExp('^'+label)}).boundingBox();
      assert.ok(box&&box.x>=0&&box.x+box.width<=width+1,label);
@@ -97,7 +109,9 @@ try{
     await page.getByRole('button',{name:'Wpłata',exact:true}).press('Enter');
     await page.getByText('Zgadza się z wyciągiem.',{exact:true}).waitFor();
     await page.getByRole('button',{name:/^Sprawdź —/}).click();
-    await page.getByText('Dokończ ten temat i przejdź dalej').waitFor();
+    await page.getByRole('heading',{name:'Co zostało do zrobienia?',exact:true}).waitFor();
+    await page.getByText('Co zrobić, aby przejść dalej?',{exact:true}).waitFor();
+    assert.equal(await page.locator('a[href*="temat-ksiegowosci?temat=2"]').count(),0);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     assert.deepEqual(errors,[]);
    }finally{await context.close();}
