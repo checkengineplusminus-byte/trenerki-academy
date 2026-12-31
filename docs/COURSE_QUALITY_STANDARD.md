@@ -15,6 +15,10 @@ Obowiązuje na Trenerki.com we wszystkich krajach i językach. Dotyczy strony g�
 - [ ] Nawigacja prowadzi od wyboru kraju i języka do katalogu. W katalogu uczeń widzi wyszukiwarkę, jeden zestaw kategorii i karty kursów. Driving Academy ma zwykłą kartę wśród darmowych kursów. Pomijamy pełnoekranowe banery, hasła promocyjne i dodatkowe skróty do jazdy w symulatorze. Nową funkcję, sekcję lub dodatkowe wejście dodajemy po uzgodnieniu.
 - [ ] Odbierz wygląd i działanie osobno. Przejdź rzeczywistą drogę ucznia na telefonie i komputerze. Sprawdź treść i obrazy widoczne na ekranie, proporcje, kadrowanie, wyszukiwanie oraz otwieranie kursu. Poprawne wczytanie pliku nie potwierdza zgodności jego treści. Brak kontroli lub wykryta twarz wstrzymuje wydanie sprawdzanej zmiany.
 
+## Obowiązkowy początek każdego kursu (decyzja właściciela 31.12.2026)
+
+Pierwszy ekran i pierwszy dział każdego nowego oraz aktualizowanego kursu zaczynają się od dostępnego dla osoby bez wcześniejszych kompetencji wprowadzenia: (1) co to jest przedmiot szkolenia i czego uczeń się nauczy, (2) udokumentowana historia lub ewolucja dziedziny i praktyki, (3) znaczenie, zastosowania oraz podstawowe pojęcia, (4) prosty przykład z objaśnionym rozwiązaniem. Dopiero potem przepisy, skróty branżowe, specjalistyczne dokumenty, narzędzia i oceniane ćwiczenia. Jeżeli historia konkretnego narzędzia lub terminu nie jest udokumentowana, wyjaśnij sprawdzalny kontekst i ewolucję praktyki zamiast wymyślać fakty. Wstęp i historia są osobnymi, widocznymi częściami programu, a nie ukrytym akordeonem. Przy istniejących kursach zachowuj identyfikatory zadań, postępy, zakupy i materiały; nie myl dodania wprowadzenia z pełnym odbiorem kursu.
+
 ## Wymagania merytoryczne — muszą być spełnione wszystkie
 1. Minimum **8 godzin rzeczywistej, oszacowanej nauki** (480 minut: czytanie + samodzielna praktyka + powtórki + sprawdziany; nie deklarujemy czasu bez obliczenia).
 2. Minimum **30 unikatowych, rozwiniętych lekcji**; każda ma własny cel, odpowiednie przykłady i co najmniej jedną stronę solidnego, tematycznie zróżnicowanego wyjaśnienia, nie wypełniacza.
