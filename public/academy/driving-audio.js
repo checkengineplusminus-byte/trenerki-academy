@@ -357,11 +357,12 @@ var TrenerkiDrivingAudio=(function(){
    for(const s of g.npcRecovery||[])consider(s);
    if(!scene){towTrack=null;return;}
    const unloading=!!scene.unload,clock=unloading?scene.unload:scene.elapsed;
-   if(towTrack?.scene!==scene||towTrack.out!==unloading||clock<towTrack.clock||clock-towTrack.clock>1.25){
-    towTrack={scene,out:unloading,clock,next:t};return;
-   }
-   const prev=towTrack.clock;
-   if(clock===prev)return;
+   const fresh=towTrack?.scene!==scene||towTrack.out!==unloading||clock<towTrack.clock;
+   if(fresh){towTrack={scene,out:unloading,clock,next:t};return;}
+   // A long frame may land in the middle of a working stroke. The pump
+   // still runs now. Do not replay any latches that have already closed.
+   const prev=clock-towTrack.clock>1.25?clock:towTrack.clock;
+   if(clock===towTrack.clock||scene.waiting)return;
    towTrack.clock=clock;
    const gain=(1-distance/38)**2,pitch=scene.heavy?.82:1;
    const event=(at,k,l,f)=>{if(prev<at&&clock>=at)fx(k,t,l*gain,f*pitch,pan);};

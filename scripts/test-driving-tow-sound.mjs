@@ -6,7 +6,7 @@ try{
  const p=await browser.newPage();
  await p.addScriptTag({path:fileURLToPath(new URL('../public/academy/driving-audio.js',import.meta.url))});
  const results=await p.evaluate(async()=>{
-  const hz=24000,ctx=new OfflineAudioContext(2,5*hz,hz);
+  const hz=24000,ctx=new OfflineAudioContext(2,6*hz,hz);
   const g={x:10,y:100,a:0,worldT:21,npcRecovery:[]};
   const mix=TrenerkiDrivingAudio.create({urbanSites:[],recoveryTruckPose:s=>s.plan},ctx);
   const s={elapsed:3.83,plan:{x:13,y:106,a:0}};
@@ -43,17 +43,22 @@ try{
    [4.2,()=>run('mutewinch',false)],
    [4.42,()=>{s.unload=0;s.elapsed=5.98;run('coupling');}],
    [4.54,()=>{s.elapsed=6.1;run('drum');}],
+   [5.12,()=>{s.elapsed=3.1;run('startSlowFrame');}],
+   [5.24,()=>{s.elapsed=5.12;run('pumpAfterStall');}],
+   [5.76,()=>{s.waiting=true;s.elapsed=5.21;run('waiting');}],
   ];
   const jobs=timeline.map(([t,act])=>ctx.suspend(t).then(()=>{act();return ctx.resume();}));
   const rendered=await ctx.startRendering();await Promise.all(jobs);
   function rms(start,end,channel=1){const a=rendered.getChannelData(channel);let q=0;for(let i=Math.round(start*hz);i<end*hz;i++)q+=a[i]**2;return Math.sqrt(q/((end-start)*hz));}
-  return {counts,events,left:rms(.62,.78,0),right:rms(.62,.78),right2:rms(1.58,1.7),tap:rms(2.11,2.2),muted:rms(2.64,3),winch:rms(3.25,3.55),blocked:rms(3.83,4),off:rms(4.3,4.4),drum:rms(4.61,4.85)};
+  return {counts,events,left:rms(.62,.78,0),right:rms(.62,.78),right2:rms(1.58,1.7),tap:rms(2.11,2.2),muted:rms(2.64,3),winch:rms(3.25,3.55),blocked:rms(3.83,4),off:rms(4.3,4.4),drum:rms(4.61,4.85),pump:rms(5.31,5.61)};
  });
  console.log(results);
  const {counts:c,events,left,right,right2,tap,muted,winch,blocked,off}=results;
  assert.equal(c.seed,0);assert.equal(c.pull,c.block);assert.equal(c.block,c.restore);assert.equal(c.belt,c.resume);
  assert.equal(c.same,c.left);assert.equal(c.left,c.ended);
  const played=Object.fromEntries(events);
+ assert.equal(played.pumpAfterStall,'pump');assert.ok(results.pump>.004);
+ assert.equal(c.startSlowFrame+1,c.pumpAfterStall);assert.equal(c.pumpAfterStall,c.waiting);
  assert.equal(played.hook,'clink');assert.equal(played.pull,'latch');assert.equal(played.belt,'ratchet');
  assert.equal(played.drum,'winch');assert.ok(results.drum>.004);assert.equal(played.release,'clink');assert.equal(played.winch,'winch');assert.equal(played.left,'graze');assert.equal(played.tap,'knock');
  assert.ok(left>right*2&&left>.004&&right2>.004&&tap>.002&&winch>.004);
