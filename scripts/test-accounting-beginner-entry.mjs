@@ -54,7 +54,8 @@ async function open({width=390,section,answers=[],homework=[],offline=false,topi
 for(const width of [320,1365]){
  test(width+' · lesson first, tools on request and exact search',async()=>{
   const view=await open({width});
-  assert.match(view().text,/Czyj to zakup.*Nabywca.*Rozpocznij pierwszą lekcję/);
+  assert.match(view().text,/Czym jest księgowość\?.*historię księgowości.*Rozpocznij pierwszą lekcję/);
+  assert.equal(view().links.find(h=>h?.params?.temat)?.params.temat,'1');
   assert(!view().text.includes('RLS'));
   assert(!view().links.includes('/majatek-ksiegowy'));
   assert.equal(view().exam.props.courseSlug,'ksiegowosc-od-podstaw');
@@ -81,6 +82,10 @@ for(const width of [320,1365]){
   assert.doesNotMatch(offline().text,/0 \/ 100|Rozpocznij pierwszą lekcję/);
   const complete=await open({width,answers:all.map(t=>attempt(t.topic_no)),homework:all.map(t=>written(t.topic_no))});
   assert.match(complete().text,/Sprawdź gotowość do egzaminu/);
-  assert.equal(complete().links.some(h=>h?.params?.temat),false);
+  const lessonLinks=complete().links.filter(h=>h?.params?.temat);
+  assert.equal(lessonLinks.length,1,'Przy zakończonym kursie zostaje tylko świadomy powrót do wstępu');
+  assert.equal(lessonLinks[0].params.temat,'1');
+  assert.equal(lessonLinks[0].params.start,'wstep');
+  assert.doesNotMatch(complete().text,/Rozpocznij pierwszą lekcję|Dokończ pracę domową/);
  });
 }
