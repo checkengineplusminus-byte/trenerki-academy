@@ -690,7 +690,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261231-clearance3"></script><script src="./driving-authored-renderer.js?v=20261231-widok5"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261231-bezwladnosc4"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js?v=20261231-clearance3"></script><script src="./driving-careers.js"></script><script src="./driving-residents.js?v=20261231-widok5"></script><script src="./driving-life-ui.js?v=20261231-foot"></script><script src="./driving-audio.js?v=20261231-uderzenie3"></script>
+<script src="./driving-authored-mesh.js?v=20261231-clearance3"></script><script src="./driving-authored-renderer.js?v=20261231-widok6"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261231-bezwladnosc4"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js?v=20261231-clearance3"></script><script src="./driving-careers.js"></script><script src="./driving-residents.js?v=20261231-widok6"></script><script src="./driving-life-ui.js?v=20261231-foot"></script><script src="./driving-audio.js?v=20261231-uderzenie3"></script>
 <script src="./driving-practical-exam.js?v=20261231-yard"></script><script src="./driving-practical-routes.js?v=20261214"></script><script src="./driving-practical-visuals.js?v=20261231-yard"></script>
 <script>
 (function browser(){
@@ -841,9 +841,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  let sceneGame=null,sceneSight=0;
  // Use one surface size in the main view and mirrors for the whole frame.
  function vehicleSurface(){
-  if(lockedSharp||!pressure||dpr>1)return 512;
-  if(lockedMotion)return 224;
-  return w>=900||zoom>=3?384:zoom>=2?320:256;
+  if(!pressure||dpr>1)return 512;
+  if(lockedMotion||zoom<2)return 224;
+  return zoom>=3?384:320;
  }
  const motionPref="trenerki-driving-smooth-v1";
  let lockedMotion=preference(motionPref,false),pressure=lockedMotion?2:0,overBudget=0,headroom=0;
@@ -4873,8 +4873,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  function automaticPixelRatio(w,h,device,compact,pressure,constrained){
   const full=detailPixelRatio(w,h,device,compact,pressure,constrained);
   if(!constrained&&!pressure)return full;
-  const budget=compact?(constrained?270000:pressure===2?395000:575000):
-                       (constrained?584000:pressure===2?921600:1360000);
+  const budget=compact?(constrained?208000:pressure===2?353000:550000):
+                       (constrained?410000:pressure===2?825000:1360000);
   return Math.min(full,Math.sqrt(budget/Math.max(1,w*h)));
  }
  function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=E.renderPixelRatio(w,h,devicePixelRatio||1,quality);if(pressure){
@@ -6448,10 +6448,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const o=item.place,scale=view.scaleAt(o.x,o.y),d=item.distance;
   if(!Number.isFinite(scale)||scale<=0||scale*Math.max(o.height,o.length)<(mirror?1.9:1.06))return;
   if(item.people.length){paintRoutine(ctx,item,t,view,shade,ambient,bodies,occluderCache,mirror,mask);return;}
-  const fine=!mirror&&(pressure!==2||lockedSharp)&&d<16&&scale>13,far=mirror||d>(pressure&&!lockedSharp?20:27)||scale<6;
+  const fine=!mirror&&(pressure!==2||lockedSharp&&!constrained)&&d<16&&scale>13,far=mirror||d>(pressure&&!lockedSharp?20:27)||scale<6;
   const raw=globalThis.DriveHabitat.geometry(item,fine,far);
   for(const f of raw)f.color=shade(f.color,ambient*f.k);
-  if(fine||(!o.plant&&d<20&&!mirror&&(pressure!==2||lockedSharp))){
+  if(fine||(!o.plant&&d<20&&!mirror&&(pressure!==2||lockedSharp&&!constrained))){
    const projected=[],cover=citizenOccluderFaces({...o,sceneRadius:Math.max(1,o.width,o.length)},mask,view,occluderCache,projected);
    paintDepthFaces(ctx,raw,view,384,cover,projected,pressure?.72:1);return;
   }
@@ -6468,27 +6468,49 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const anchor=item.place,k=view.scaleAt(anchor.x,anchor.y);
   if(!(k>1.35))return;
   const raw=[],depth=view.viewDepth||view.depth;
-  const fine=k>13&&!mirror&&(pressure!==2||lockedSharp);
+  const fine=k>13&&!mirror&&(pressure!==2||lockedSharp&&!constrained);
   const add=(points,color)=>raw.push({points,color});
   const diverted=item.people.some(p=>['avoid','help','record','call','watch'].includes(p.reaction));
   if(!diverted||!['walk','stop'].includes(anchor.kind)){
-   for(const f of daily.artwork(item,fine))add(f.points,shade(f.color,ambient*f.k));
+   const art=daily.artwork(item,fine);
+   // Use the current vertices rather than the address. An animated work
+   // vehicle, tool or animal can be several metres from its map pin.
+   let show=art.length>0;
+   if(show&&k>8&&view.boundsVisible){
+    let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+    for(const face of art)for(const pt of face.points){
+     const x=pt[0],y=pt[1],z=pt[2]||0;
+     if(x<x0)x0=x;if(y<y0)y0=y;if(z<z0)z0=z;
+     if(x>x1)x1=x;if(y>y1)y1=y;if(z>z1)z1=z;
+    }
+    show=view.boundsVisible((x0+x1)*.5,(y0+y1)*.5,(x1-x0)*.5+.05,(y1-y0)*.5+.05,z0-.05,z1+.05);
+   }
+   if(show)for(const f of art)add(f.points,shade(f.color,ambient*f.k));
   }
+  // The activity can fill a whole pavement. Test each moving body only
+  // after applying its own pose, leaving a margin for hands and feet.
+  const inFrame=p=>{
+   const r=p.falling||p.riding?2.5:1.32,z=p.z||0;
+   if(mirror&&view.sees)return view.sees(p,r*2,r*2);
+   return !view.boundsVisible||view.boundsVisible(p.x,p.y,r,r,z-.36,z+2.6);
+  };
   for(const p of item.people){
    if(E.casualtyUnavailable(g,p.id))continue;
    const scale=view.scaleAt(p.x,p.y);
    if(!(scale>.85))continue;
    if(p.dog){
+    if(!inFrame(p))continue;
     animalMesh({...p,species:'dog',visible:true,seed:citizenHash(p.id),behavior:p.walking?'walk':'idle',z:(p.z||0)+(p.barking?.035*Math.abs(Math.sin(t*18)):0)},t,scale,depth,add,shade,ambient);
     continue;
    }
    const grounded=p.inCar||(p.z||0)>.35?p:E.pedestrianGroundPose(p,bodies);
    if(!grounded)continue;
    const q=visualCitizen(grounded,t);
+   if(!inFrame(q))continue;
    // Tools are authored from the actor's current heading. Smoothing their
    // location again would pull the hands away from a turning mower.
    q.a=grounded.a;
-   citizenMesh(q,t,Math.min(scale,mirror?10:pressure&&!lockedSharp?Math.max(22,Math.min(44,scale*.76)):70),depth,add,shade,ambient,p.color||'#697e92');
+   citizenMesh(q,t,Math.min(scale,mirror?10:pressure?constrained||lockedMotion?21:Math.max(21,Math.min(36,scale*Math.min(1,dpr))):70),depth,add,shade,ambient,p.color||'#697e92');
   }
   if(!raw.length)return;
   const projected=[],occluders=citizenOccluderFaces({...anchor,sceneRadius:7},mask,view,occluderCache,projected);
@@ -6662,7 +6684,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 
  // Small continuously sampled ground buffer, shared across frames of the
  // left mirror only. The actual roads, curbs and actors are drawn above it.
- let mirrorFrameAt=-Infinity,mirrorFrameKey="",mirrorNextAt=-Infinity;
+ let mirrorFrameAt=-Infinity,mirrorFrameKey="",mirrorNextAt=-Infinity,mirrorYaw=0;
  // The two mirrors sample one pose, on the presentation clock. Schedule
  // from the previous deadline, not the end of the previous draw. This
  // avoids alternating long and short stutters if a frame takes 34 ms.
@@ -6761,9 +6783,14 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(panel.hidden){mirrorFrameAt=mirrorNextAt=-Infinity;mirrorFrameKey="";return;}
   const stamp=last||nowMs(),visibleActors=mirrorActorsKey(pose,actors,selected.width);
   const key=[zoom,g.index,w,h,g.signal,E.blink(g),E.hazardLights(g),g.braking,visibleActors,fixtureStamp].join(":");
-  const deadline=mirrorDeadline(stamp,mirrorFrameAt,mirrorNextAt,key!==mirrorFrameKey,Math.abs(g.v)>.02||!!visibleActors||movingFixtures);
+  // Keep the accumulated deadline even under load. Any change to actors,
+  // brake lights or signals invalidates the image immediately, as does a turn.
+  const turning=Math.abs(pose.a-mirrorYaw)>=.012;
+  const moving=Math.abs(g.v)>.02||!!visibleActors||movingFixtures;
+  const deadline=mirrorDeadline(stamp,mirrorFrameAt,mirrorNextAt,key!==mirrorFrameKey||turning,
+   moving&&(!constrained||!!g.damage||movingFixtures));
   if(deadline===null)return;
-  mirrorFrameAt=stamp;mirrorNextAt=deadline;mirrorFrameKey=key;
+  mirrorYaw=pose.a;mirrorFrameAt=stamp;mirrorNextAt=deadline;mirrorFrameKey=key;
   const sky=shadowSky(sunlight,weather);
   const inMotion=Math.abs(g.v)>.02||constrained;
   // Both mirrors query the SAME authored world as the main view. Only the
@@ -6780,7 +6807,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    palettes={forest:"#68825d",field:"#b0ad7c",meadow:"#899f70",town:"#899f68",village:"#93a769",airport:"#a3a9a0",beach:"#ddc48c",water:"#6ea3bc",boundary:"#6ea3bc"};
   const mirrorCitizenBodies=sharedCitizenBodies||E.pedestrianSceneBodies(g,pose.x,pose.y,reach+20,actors,pose);
   const landscape=[];
-  const reflectedGround=constrained&&!lockedSharp?48:reach;
+  const reflectedGround=constrained?42:reach;
   for(let x=Math.floor((pose.x-reflectedGround)/25)*25;x<=pose.x+reflectedGround;x+=25)for(let y=Math.floor((pose.y-reflectedGround)/25)*25;y<=pose.y+reflectedGround;y+=25){
    if(Math.hypot(x+12-pose.x,y+12-pose.y)>reflectedGround+12||(x+12-pose.x)*Math.cos(pose.a)+(y+12-pose.y)*Math.sin(pose.a)>20)continue;
    const tile=terrainTile(x,y);landscape.push({x,y,...tile});
@@ -6841,7 +6868,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     }
     c.save();c.imageSmoothingEnabled=true;c.drawImage(leftMirrorGround,0,horizon,width,height-horizon);c.restore();
    }
-   function polygon(points,color){const pp=view.polygon(points);if(pp.length<3)return;c.fillStyle=color;c.beginPath();for(const [i,p] of pp.entries()){if(i)c.lineTo(...p);else c.moveTo(...p);}c.closePath();c.fill();}
+   function appendMirrorFace(pp){
+    c.moveTo(pp[0][0],pp[0][1]);for(let i=1;i<pp.length;i++)c.lineTo(pp[i][0],pp[i][1]);c.closePath();
+   }
+   function polygon(points,color){const pp=view.polygon(points);if(pp.length<3)return false;c.fillStyle=color;c.beginPath();appendMirrorFace(pp);c.fill();return true;}
    function strip(a,b,wide,color){const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<.001)return;const nx=-dy*wide/(2*len),ny=dx*wide/(2*len);polygon([[a.x+nx,a.y+ny],[b.x+nx,b.y+ny],[b.x-nx,b.y-ny],[a.x-nx,a.y-ny]],color);}
    function ribbon(r,lo,hi,offset,wide,color){if(hi<=lo)return;const step=view.terrain?9:hi-lo;for(let u=lo;u<hi;u+=step)strip(E.lane(r,1,u,offset),E.lane(r,1,Math.min(hi,u+step),offset),wide,color);}
    function disc(x,y,r,color){polygon(Array.from({length:24},(_,i)=>[x+r*Math.cos(i*Math.PI/12),y+r*Math.sin(i*Math.PI/12)]),color);}
@@ -6974,15 +7004,24 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     // Real map parcels; visible walls, window bays and roof geometry instead of blocks.
    for(const b of buildings){if(!b)continue;queue(b.x+b.w/2,b.y+b.h/2,()=>{
     const at=(u,v,z)=>[b.x+u*b.w,b.y+v*b.h,z],corners=[[0,0],[1,0],[1,1],[0,1]],H=b.height||4,wall=b.wall||"#d2c7b5",roof=snowTone(b.roof||"#865f4e");
-    const faces=corners.map((p,i)=>({i,d:(view.depth(...at(...p,0))+view.depth(...at(...corners[(i+1)%4],0)))/2})).sort((a,b)=>b.d-a.d);
-    for(const {i} of faces){const a=corners[i],d=corners[(i+1)%4],pt=(t,z)=>at(a[0]+(d[0]-a[0])*t,a[1]+(d[1]-a[1])*t,z);polygon([pt(0,0),pt(1,0),pt(1,H),pt(0,H)],shade(wall,ambient*(i%2?.8:.95)));
-     if(constrained&&!lockedSharp&&view.scaleAt(b.x+b.w*.5,b.y+b.h*.5)<3.5)continue;
-     const count=Math.max(1,Math.min(8,Math.floor((i%2?b.h:b.w)/4)));for(let n=0;n<count;n++)for(let z=1.1;z+1.1<H;z+=3.1){const t=(n+.5)/count,hw=.24/count;polygon([pt(t-hw,z),pt(t+hw,z),pt(t+hw,z+1.1),pt(t-hw,z+1.1)],shade("#355368",ambient));}
+    const eye=view.origin,front=[eye.y<=b.y,eye.x>=b.x+b.w,eye.y>=b.y+b.h,eye.x<=b.x],inside=!front.some(Boolean);
+    for(let i=0;i<4;i++){
+     if(!inside&&!front[i])continue;
+     const a=corners[i],d=corners[(i+1)%4],pt=(t,z)=>at(a[0]+(d[0]-a[0])*t,a[1]+(d[1]-a[1])*t,z);
+     if(!polygon([pt(0,0),pt(1,0),pt(1,H),pt(0,H)],shade(wall,ambient*(i%2?.8:.95))))continue;
+     if(constrained&&view.scaleAt(b.x+b.w*.5,b.y+b.h*.5)<4)continue;
+     const count=Math.max(1,Math.min(8,Math.floor((i%2?b.h:b.w)/4)));
+     c.beginPath();
+     for(let n=0;n<count;n++)for(let z=1.1;z+1.1<H;z+=3.1){
+      const t=(n+.5)/count,hw=.24/count,pp=view.polygon([pt(t-hw,z),pt(t+hw,z),pt(t+hw,z+1.1),pt(t-hw,z+1.1)]);
+      if(pp.length>=3)appendMirrorFace(pp);
+     }
+     c.fillStyle=shade("#355368",ambient);c.fill();
      if(b.houseNumber&&i===(b.frontFace??2))paintHouseAddress(c,b.houseNumber,[b.x+a[0]*b.w,b.y+a[1]*b.h],[b.x+d[0]*b.w,b.y+d[1]*b.h],H,view,ambient,shade);
     }
     if(b.shape==="gable"){polygon([at(0,0,H),at(1,0,H),at(1,.5,H+1.5),at(0,.5,H+1.5)],shade(roof,ambient));polygon([at(0,.5,H+1.5),at(1,.5,H+1.5),at(1,1,H),at(0,1,H)],shade(roof,ambient*.8));}else polygon(corners.map(q=>at(...q,H)),shade(roof,ambient));
    },Math.max(b.w,b.h)/2+3);}
-   if(!constrained||lockedSharp)for(const cemetery of E.cemeteries){
+   if(!constrained)for(const cemetery of E.cemeteries){
     if(Math.hypot(cemetery.x+cemetery.w/2-pose.x,cemetery.y+cemetery.h/2-pose.y)>reach+Math.max(cemetery.w,cemetery.h))continue;
     const geo=cemeteryGeometry(cemetery);
     for(const [x,y,w,h,col] of geo.ground)polygon([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],shade(col,ambient));
@@ -8286,13 +8325,13 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   else queueHeight+=(liftTarget-queueHeight)*(1-Math.exp(-4*Math.min(.12,Math.max(0,elapsed))));
   if(Math.abs(liftTarget-queueHeight)<.001)queueHeight=liftTarget;
   queueGame=g;
-  const detailQuality=lockedSharp?2:quality;
+  const detailQuality=lockedSharp&&!constrained&&!pressure?2:quality;
   oblique=true;const view=chaseCamera(aim.x,aim.y,yaw,Math.max(1,w),Math.max(1,h),zoom,life?.foot()?{length:1,width:.6,height:1.75}:framing,detailQuality,mobileDisplay,lens,queueHeight);
   const camera=terrainCamera(view,pose,yaw),P=camera.project;camera.snow=snow;canvas.dataset.camera="3d";canvas.dataset.zoom=String(zoom);canvas.dataset.onFoot=String(!!life?.foot());
   lastSeatView={game:g,foot:!!life?.foot(),x:aim.x,y:aim.y,yaw,w,h,scale:view.scaleAt(aim.x,aim.y),body:{x:pose.x,y:pose.y}};
   g.trafficRadius=Math.ceil(camera.radius+Math.hypot(camera.x-pose.x,camera.y-pose.y)+45);
   // Changes in frame time must not remove a band of road in one frame.
-  const targetSight=pressure&&!lockedSharp?Math.min(camera.radius,Math.max(!mobileDisplay&&!lockedMotion?118:pressure===2?94:112,Math.abs(g.v)*3.8)):camera.radius;
+  const targetSight=pressure?Math.min(camera.radius,Math.max(!mobileDisplay&&!lockedMotion?118:pressure===2?94:112,Math.abs(g.v)*3.8)):camera.radius;
   if(sceneGame!==g){sceneGame=g;sceneSight=targetSight;}
   sceneSight+=Math.max(-1.4,Math.min(1.4,(targetSight-sceneSight)*(1-Math.exp(-2.7*elapsed))));
   camera.radius=sceneSight;
@@ -8948,7 +8987,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
       const d=Math.hypot(px-pose.x,py-pose.y);
       if(d>=range)continue;
       if(d<68&&ti<10&&camera.viewDepth(px,py)>camera.near)forestFloor.push([px,py,r,d,range]);
-      if(species&&d<65&&(!pressure||lockedSharp)){
+      if(species&&d<65&&(!pressure||lockedSharp&&!constrained)){
        const v=cachedVegetationVariant(px,py,r,species);
        avenueTrees.push({x:px,y:py,radius:v.spread,height:v.height});
       }
@@ -10050,7 +10089,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // windows, round/rectangular lights and two-wheeler construction.
   let recoveryFaces=null;
   function classicVehicle(x,y,a,m,L,W,H,col,player,actor){
-   const env={ctx,camera,P,ambient,shade,polygon,oblique,yaw,quality:player&&!mobileDisplay&&!lockedMotion?2:detailQuality,weather,sunlight,g,visualT,glow,recoveryFaces,pressure:lockedSharp?0:pressure,dpr,surfaceBudget:vehicleSurface(),materials:oblique&&camera.scaleAt(x,y)>5?vehicleMaterials(x,y,1-sunlight.level):null};
+   const env={ctx,camera,P,ambient,shade,polygon,oblique,yaw,quality:player&&!mobileDisplay&&!lockedMotion?2:detailQuality,weather,sunlight,g,visualT,glow,recoveryFaces,pressure,dpr,surfaceBudget:vehicleSurface(),materials:oblique&&camera.scaleAt(x,y)>5?vehicleMaterials(x,y,1-sunlight.level):null};
    if(bodyLightField&&oblique&&!recoveryFaces&&camera.scaleAt(x,y)>4)
     env.incident=bodyLightField(x,y,a,L,W,player,actor);
    // The tow car and its trailer are separate rigid bodies. Keep their
@@ -10803,7 +10842,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    gasReleased=!cancel&&Math.abs(g.v)<=.5&&!g.gasManual&&!g.gasTapOverride&&![...held.values()].some(k=>k==="brake"||k==="handbrake"||k==="reverse")?{at:nowMs(),limit}:null;
    if(cancel){g.gasTapOverride=false;g.gasRepress=false;}
   }
-  if(wasGas&&!driveTap&&steerTap?.native&&!held.has(steerTap.id)&&![...held.values()].includes("gas"))steerTap=null;
+  // Releasing the two fingers in a different order must not erase an
+  // unconsumed turn while coasting between two simulation frames.
+  if(wasGas&&(cancel||Math.abs(g.v)<.04)&&!driveTap&&steerTap?.native&&!held.has(steerTap.id)&&![...held.values()].includes("gas"))steerTap=null;
   if(wasGas&&g.gasManual&&![...held.values()].includes("gas")){
    g.gasManual=false;g.gasReady=false;g.gasRepress=false;
   }

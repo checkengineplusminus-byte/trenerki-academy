@@ -1143,7 +1143,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   // Mirrors use backing-pixel projection coordinates, but their shared GL
   // surface must follow the same gameplay buffer policy as the main view.
   // Otherwise every main/mirror transition reallocates and clears the GL buffer.
-  const surface=env.surfaceBudget||(env.pressure&&!env.preview&&(env.surfaceDpr??env.dpr??1)<=1?224:512);
+  const surface=env.pressure&&!env.preview&&(env.surfaceDpr??env.dpr??1)<=1?(env.surfaceBudget||224):512;
   if(canvas.width!==surface||canvas.height!==surface){canvas.width=surface;canvas.height=surface;}
   const extent=Math.max(q.w,q.h),close=player||env.preview,cap=Math.min(surface,env.mirror?128:close?512:extent>224?448:env.quality===0?224:320);
   const resolution=Math.min(cap,Math.max(24,Math.ceil(extent*(q.complete?Math.min(1,(env.dpr||1)*1.35):1)*(env.pressure&&!env.preview?(close?Math.min(2,Math.max(1.15,env.dpr||1)):1):close?1.75:1.15))));
