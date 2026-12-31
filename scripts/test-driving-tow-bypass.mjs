@@ -113,6 +113,22 @@ for(const [dir,bus,distance] of [[-1,true,13],[1,false,46],[-1,false,8.6]]){
  g.traffic=[{id:'stopped',kind:'car',model:'125p',road:r.id,dir,d:dir===1?u:r.len-u,v:0}];
  run(g,scene);
 }
+// A temporary queue merits a normal stop. A lasting obstruction on
+// the open road must still produce a safe pass after that initial wait.
+{
+ const {g,scene}=setup('on-road');
+ scene.elapsed=25;scene.departed=30;scene.wreck.loaded=true;
+ let prev=E.recoveryTruckPose(scene);
+ Object.assign(g,offset(prev,25));
+ for(let i=0;i<195;i++){
+  g.worldT+=dt;E.recoveryTick(g,scene,dt);
+  prev=verify(g,scene,prev);
+  assert.ok(!scene.bypass);
+ }
+ const bumper=gap(prev,g)-4-E.playerLength(g)/2;
+ assert.ok(bumper>2.4&&bumper<3);
+ run(g,scene);
+}
 // A complete road closure must never trigger an unchecked shortcut.
 // Removing the barrier leaves the player's car in place.
 {

@@ -7583,7 +7583,12 @@ function worldEngine(options={}){
     if(scene.rejoinSpeed>=speed)delete scene.rejoinSpeed;
     else speed=scene.rejoinSpeed;
    }
-   if(!scene.passRetry&&remaining>=36){
+   // At the incident, clear the obstruction straight away. On the way
+   // to the workshop, first brake to the usual bumper gap. Give a stopped
+   // driver time to move off instead of overtaking every slowing queue.
+   const dispatched=scene.departed<24;
+   scene.queueWait=!dispatched&&speed<.12?Math.min(6,(scene.queueWait||0)+dt):0;
+   if(!scene.passRetry&&remaining>=36&&(dispatched||scene.queueWait>=5)){
     const pass=towFindPass(g,scene,others);
     scene.passRetry=pass ? .5 : .85;
     if(pass){scene.bypass=pass;towPassStep(g,scene,others,dt);return;}
@@ -7601,7 +7606,12 @@ function worldEngine(options={}){
    const from=recoveryTruckPose(scene,scene.elapsed,true,old);
    const world=towPassWorld(g,scene,from,others,scene.heavy?35:16);
    const start=towPassBodies(scene,from),end=towPassBodies(scene,truck);
-   conflict=end.some((b,i)=>world.some(o=>trafficSweep(start[i],b,o,o)!=null));
+   conflict=end.some((b,i)=>world.some(o=>{
+    // An old checkpoint or a shifted sign can put a fixed post inside
+    // a stationary flatbed. Let it clear that existing overlap once.
+    if(o.occluderKind==="fixture"&&!o.dailyProp&&npcContact(start[i],o))return false;
+    return trafficSweep(start[i],b,o,o)!=null;
+   }));
   }
   if(conflict||!recoveryClear(g,recoveryFootprint(scene,truck,next),scene.wreck,others,null,onRoad)||next>=6&&!recoveryClear(g,recoveryBody(scene,wreck),scene.wreck,others,origin,onRoad)){
    scene.departed=old;scene.waiting=true;
@@ -10628,7 +10638,11 @@ function worldEngine(options={}){
   p=junctionGuidePoint(a,a.progress);
   const lateral=-(g.x-p.x)*Math.sin(p.a)+(g.y-p.y)*Math.cos(p.a);
   if(Math.hypot(g.x-p.x,g.y-p.y)>Math.max(7,roads[a.outRoad].width)){g.turnAssist=null;return false;}
-  const grip=roadGrip(g),cornerSpeed=Math.sqrt(a.radius*4*grip);
+  const grip=roadGrip(g);
+  // At a roundabout exit the car is already cornering. Cap the guide
+  // separately by comfort and adhesion, leaving grip for the exit throttle.
+  const lateralLimit=roads[a.inRoad].ring?Math.min(4,4.8*grip):4*grip;
+  const cornerSpeed=Math.sqrt(a.radius*lateralLimit);
   a.advisory=Math.floor(cornerSpeed*3.6);
   const target=Math.sqrt(cornerSpeed**2+2*3.45*grip*Math.max(0,-a.progress-Math.min(2,cornerSpeed*.24)));
   if(a.progress<a.length&&g.v>target){
