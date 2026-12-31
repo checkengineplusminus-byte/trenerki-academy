@@ -95,7 +95,7 @@ function sideTrim(B,S,section,side,detail){
   for(let j=1;j<levels.length;j++)B.strip(at(x,levels[j-1]),at(x,levels[j]),width,M.seal,normal);
  };
  const belt=(x0,x1,z,width,m)=>{
-  const n=Math.ceil((x1-x0)/(detail==="traffic"?.16:.072));
+  const n=Math.ceil((x1-x0)/(S===trainingSpec?.34:detail==="traffic"?.16:.072));
   let last=null;
   for(let i=0;i<=n;i++){
    const x=mix(x0,x1,i/n),p=section(x,side)[0][2]+width*.5<z?at(x,z,.005):null;
@@ -142,7 +142,11 @@ function closeLowerHull(B,sorted,section,S,arch){
   return [o,[x,side*inner,o[2]],[x,side*inner,floor]];};
  for(let i=1;i<sorted.length;i++){
   const x=sorted[i-1],y=sorted[i],a=row(x,-1),b=row(y,-1),c=row(y,1),d=row(x,1);
-  B.quad(a[2],b[2],c[2],d[2],M.interior,[0,0,1]);
+  // Only the external arch follows the full tyre profile. The floor
+  // through a wheel well is one plane of constant width and height.
+  const well=S===trainingSpec&&[f,r].find(t=>Math.abs(x-t)<arch+.004&&Math.abs(y-t)<arch+.004);
+  if(!well)B.quad(a[2],b[2],c[2],d[2],M.interior,[0,0,1]);
+  else if(x<=well-arch+.0001)B.quad(a[2],row(well+arch,-1)[2],row(well+arch,1)[2],d[2],M.interior,[0,0,1]);
   for(const side of [-1,1]){const p=row(x,side),q=row(y,side);B.quad(p[0],q[0],q[1],p[1],M.underbody,[0,0,-1]);B.quad(p[1],q[1],q[2],p[2],M.underbody,[0,side,0]);}
  }
  for(const x of [sorted[0],sorted.at(-1)]){const a=row(x,-1),b=row(x,1);B.quad(a[0],b[0],b[2],a[2],M.underbody,[Math.sign(x),0,0]);}
@@ -991,7 +995,7 @@ function buildKonstal105Na(detail="high"){
 
 // A visual model for the category B/B+E tow car. No driving parameters change.
 const trainingSpec=Object.freeze({id:"training-car",length:4.6,width:1.9,height:1.55,wheelbase:2.7,frontOverhang:.93,rearOverhang:.97,frontTrack:1.61,rearTrack:1.60,tireWidth:.205,tireRadius:.32,clearance:.16,turnCircleM:10.8,registrationMount:true,plateZ:.445,seat:[-.10,.37,.63,1.36]});
-function buildTrainingCar(lod="high"){
+function buildTrainingCar(){
  // This car is shared by the chase, cockpit mirrors and garage. A single
  // mesh keeps the panel gaps, lights and wheel design stable under load.
  const detail="traffic";
@@ -1065,8 +1069,8 @@ function buildTrainingCar(lod="high"){
  }
  // Rolled lower lip and raised shoulder lines give the boot a second
  // highlight and catch the sky when turning across a lit intersection.
- for(let i=1;i<cuts.length;i++){
-  const a=cuts[i-1],b=cuts[i];
+ for(let i=1;i<cuts.length;i+=2){
+  const a=cuts[i-1],b=cuts[i+1];
   B.quad(pane(-2.246,a,.003),pane(-2.246,b,.003),pane(-2.211,b,.022),pane(-2.211,a,.022),M.paint,[-.8,0,.6]);
   B.quad(pane(-2.211,a,.022),pane(-2.211,b,.022),pane(-2.143,b,.001),pane(-2.143,a,.001),M.paint,[.1,0,1]);
  }
@@ -1123,14 +1127,9 @@ function buildTrainingCar(lod="high"){
     panel(.135*side,.202*side,.557,.013,.008,M.plate);
     panel(.284*side,.291*side,.409,.143,.005,M.steel);
     panel(.365*side,.628*side,.378,.015,.006,M.seal,.027);
-    // Circular parking sensors with inset, body-coloured caps.
-    if(lod!=="traffic")for(const cy of [.33,.586]){
-     const pt=(k,r,d)=>point(cy*side+r*Math.cos(k*Math.PI/4),.452+r*Math.sin(k*Math.PI/4),d);
-     for(let k=0;k<8;k++){
-      B.quad(pt(k,.015,.005),pt(k+1,.015,.005),pt(k+1,.010,.007),pt(k,.010,.007),M.seal,n);
-      B.tri(pt(k,.010,.007),pt(k+1,.010,.007),pt(0,0,.006),M.paint,n);
-     }
-    }
+    // Flush hexagonal sensor surrounds. Shared at all detail levels.
+    for(const cy of [.33,.586])B.plate(Array.from({length:6},(_,k)=>
+     point(cy*side+.013*Math.cos(k*Math.PI/3),.452+.013*Math.sin(k*Math.PI/3),.005)),M.steel,n);
    }
   }
   for(const side of [-1,1]){
@@ -1152,7 +1151,7 @@ function buildTrainingCar(lod="high"){
     for(let i=1;i<6;i++)lens(.333+i*.038,.336+i*.038,low+.033,.102,.008,M.seal);
     lens(.327,.566,low+.127,.006,.010,M.steel);
     lens(.413,.561,low+.024,.009,.010,M.seal);
-    if(lod!=="traffic")for(let k=0;k<7;k++){
+    for(let k=0;k<7;k+=2){
      const y=.349+.031*k;
      lens(y,y+.021,low+.101+k*.0016,.014,.011,M.red);
      lens(y,y+.019,low+.115+k*.0016,.004,.012,M.chrome);
@@ -1182,7 +1181,7 @@ function buildTrainingCar(lod="high"){
  closeLowerHull(B,sorted,section,S,arch);
  B.box(2.297,2.305,-.294,.294,.57,.69,M.seal);
  for(const z of [.585,.625,.666])B.strip([2.307,-.284,z],[2.307,.284,z],.009,M.chrome,[1,0,0]);
- B.box(-1.67,1.72,-.78,.78,.16,.22,M.underbody);B.box(-1.18,.63,-.70,.70,.28,.34,M.interior);
+ B.box(-1.18,.63,-.70,.70,.28,.34,M.interior);
  B.box(.57,.72,-.68,.68,.77,.91,M.interior);
  for(const side of [-1,1]){
   B.box(-.48,.10,side>0?.20:-.52,side>0?.52:-.20,.37,.57,M.interior);

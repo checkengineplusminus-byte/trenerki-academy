@@ -6819,7 +6819,7 @@ function worldEngine(options={}){
   Object.assign(n,previous.checkpoint,{v:0,braking:true});
   Object.assign(body,trafficBody(n,npcPoint(n),npcHeading(n)),{v:0});
  }
- function npcCollisionStep(g,before,scenery,fixed){
+ function npcCollisionStep(g,before,scenery=trafficScenery(g),fixed=[]){
   const previous=new Map(before.filter(o=>o.n).map(o=>[o.id,o]));
   const after=g.traffic.map(n=>({...trafficBody(n,npcPoint(n),npcHeading(n)),id:n.id,n,v:n.v}));
   // The lane speed controller cannot see the swept tail on a turn, a
@@ -7807,7 +7807,7 @@ function worldEngine(options={}){
   }
   return all;
  }
- function syncServices(g,now,dt,scenery){
+ function syncServices(g,now,dt,scenery=trafficScenery(g)){
   if(options.population===false)return;
   const medical=g.accident?.victim?ambulanceZones(g):null;
   if(g.serviceScan===undefined||now-g.serviceScan>=.6||now<g.serviceScan){
