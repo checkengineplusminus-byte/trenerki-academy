@@ -10844,7 +10844,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   // Releasing the two fingers in a different order must not erase an
   // unconsumed turn while coasting between two simulation frames.
-  if(wasGas&&(cancel||Math.abs(g.v)<.04)&&!driveTap&&steerTap?.native&&!held.has(steerTap.id)&&![...held.values()].includes("gas"))steerTap=null;
+  if(wasGas&&(cancel||Math.abs(g.v)<.04||!steerTap?.first)&&!driveTap&&steerTap?.native&&!held.has(steerTap.id)&&![...held.values()].includes("gas"))steerTap=null;
   if(wasGas&&g.gasManual&&![...held.values()].includes("gas")){
    g.gasManual=false;g.gasReady=false;g.gasRepress=false;
   }
