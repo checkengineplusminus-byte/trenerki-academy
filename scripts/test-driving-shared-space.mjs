@@ -55,3 +55,16 @@ for(let i=0;i<110;i++){
 }
 console.log('Opposing walkers, minimum distance',worst.toFixed(3),'walkers passed',finished);
 assert(worst>.56);assert.equal(finished,2);
+
+// A larger vehicle must also reject a prop well behind the original car.
+{
+ const game=E.fresh(E.defaultVehicle,false,"city"),old=game.index;
+ game.worldT=1798730572;game.roadQuiz=null;people=[];
+ const rig=E.R.vehicles.findIndex(v=>v.cat==="C1+E"&&!v.price);
+ const tail=E.playerBodies({...game,index:rig,trailerState:null}).at(-1);
+ obstacles=[{id:"stand",x:tail.x,y:tail.y,length:.28,width:.30,a:.46}];
+ assert.equal(E.switchVehicle(game,rig),false);assert.equal(game.index,old);
+ obstacles=[];
+ assert.equal(E.switchVehicle(game,rig),true);
+ console.log('Trailer change rejected while a fixture is in the way, allowed after it leaves');
+}

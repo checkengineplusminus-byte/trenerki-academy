@@ -10934,7 +10934,13 @@ function worldEngine(options={}){
   // Check prospective bodies against the actual current scene before swapping.
   // A larger vehicle must not materialize on a pedestrian or another actor.
   const candidate={...g,index,trailerState:null};
-  if(index!==g.index&&(homeBuildingContact(candidate)||playerContacts(g,tramsNear(g,90),candidate).length))return false;
+  if(index!==g.index){
+   if(homeBuildingContact(candidate)||playerContacts(g,tramsNear(g,90),candidate).length)return false;
+   // Keep the live observer when testing a prospective vehicle. Cloning
+   // the world would discard active props and restart the neighbourhood.
+   const bodies=playerBodies(candidate);
+   if(streetSolids(g,v.length+4).some(b=>bodies.some(part=>npcContact(part,b))))return false;
+  }
   if(vehicle(g.index).cat!==v.cat)changeMissionCategory(g,vehicle(g.index).cat,v.cat);
   else if(index!==g.index)pauseMission(g);
   if(g.streetParked)g.streetParked=g.streetParked.filter(n=>n.borrowed||n.trainingIndex!==index);

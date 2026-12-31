@@ -1086,9 +1086,26 @@ let nextFrame;const loc={origin:"https://trenerki.com"},nav={share:async()=>{}};
 const testedScript=script.replace('mapProjection=m;', 'mapProjection=m;window.testMapProjection=m;').replace('canvas.dataset.camera="3d";', 'window.testChaseCamera=camera;window.testChasePose=pose;canvas.dataset.camera="3d";')
  .replace('a.putImageData(pixels,0,0);lightSprites.set(kind,c);','a.putImageData(pixels,0,0);(window.testLightTextures??=[]).push({kind,image:pixels});lightSprites.set(kind,c);');
 assert.notEqual(testedScript,script);
-const startGame=new Function("worldEngine","document","window","location","navigator","localStorage","matchMedia","ResizeObserver","devicePixelRatio","requestAnimationFrame","setInterval","clearInterval",testedScript);
+// This UI exercise selects every vehicle in the same bay. Keep the
+// clock in its free interval. A marked crossing passes through the
+// longer trailer's envelope, so also exercise the occupied interval.
+{
+ const rig=E.R.vehicles.findIndex(v=>v.cat==="C1+E"&&!v.price);
+ const scene=E.fresh(E.defaultVehicle,false,"city");
+ scene.roadQuiz=null;scene.worldT=Date.parse("2026-12-31T15:22:42.350Z")/1000;
+ const before=scene.index;
+ const candidate={...scene,index:rig,trailerState:null};
+ assert(E.playerContacts(scene,[],candidate).some(c=>c.victim?.kind==="pedestrian"),"pedestrian behind trailer");
+ assert.equal(E.switchVehicle(scene,rig),false,"never materialise a trailer on a pedestrian");
+ assert.equal(scene.index,before);
+ scene.worldT+=10;
+ assert.equal(E.switchVehicle(scene,rig),true,"crossing clear again");
+}
+class SelectionClock extends Date{static now(){return Date.parse('2026-12-31T15:22:50Z');}}
+const mountGame=new Function("Date","worldEngine","document","window","location","navigator","localStorage","matchMedia","ResizeObserver","devicePixelRatio","requestAnimationFrame","setInterval","clearInterval",testedScript);
+const startGame=mountGame.bind(null,Date);
 const realWeatherAt=E.weatherAt;E.weatherAt=()=>realWeatherAt(new Date(2026,11,7,12));
-startGame(()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
+mountGame(SelectionClock,()=>E,doc,win,loc,nav,{},()=>({matches:false}),class{observe(){}},1,fn=>{nextFrame=fn},()=>1,()=>{});
 assert.ok(posted.some(m=>m.type==="trenerki-driving-ready"));
 assert.ok(!html.includes('id="go"'));assert.ok(controls.every(b=>b.disabled));
 messageHandlers.message({origin:loc.origin,source:parent,data:{type:"trenerki-driving-restore",mode:"journey",snapshot:null}});
