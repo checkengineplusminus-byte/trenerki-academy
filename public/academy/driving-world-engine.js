@@ -2669,7 +2669,7 @@ function worldEngine(options={}){
  // An active casualty remains unavailable until medical handover, and a
  // procedural stream cannot spawn the very same actor immediately afterwards.
  function casualtyUnavailable(g,id){
-  return id!==undefined&&(g.accident?.victim?.id===id||(g.medicalRemoved||[]).some(s=>s.id===id&&s.until>(g.worldT??g.t??0)));
+  return id!==undefined&&(g.accident?.victim?.id===id||g.npcRecovery?.some(r=>r.medical&&r.id===id)||(g.medicalRemoved||[]).some(s=>s.id===id&&s.until>(g.worldT??g.t??0)));
  }
  function rememberMedicalRemoval(g,id,now){
   if(typeof id!=="string"&&!Number.isInteger(id))return;
@@ -4676,6 +4676,39 @@ function worldEngine(options={}){
   }
   return record;
  }
+ // Resolve takeoff once. All cameras, shadows and replay use game seconds.
+ // horizontal stores speed at release, contact launches the friction slide.
+ function fallArc(speed,horizontal,drop,grip=1,riding=false){
+  const vertical=clamp((speed-(riding?1:3))*(riding?.104:.112),0,2.55);
+  const delay=(riding?.086:.157)-.049*clamp(speed/15,0,1);
+  const flight=(vertical+Math.sqrt(vertical*vertical+19.62*drop))/9.81;
+  const contact=delay+flight,slideV=horizontal*(.32+.11*clamp(speed/21,0,1));
+  const slide=Math.min(.95,slideV/(9.81*.56*clamp(grip,.24,1)));
+  const distance=horizontal*(delay*.5+flight)+.5*slideV*slide;
+  return {vertical,drop,delay,contact,horizontal,slideV,slide,distance};
+ }
+ function fallMotion(v,seconds=v.fallElapsed||0){
+  const q=v.arc,t=Math.max(0,seconds),x0=v.fallFromX??v.x,y0=v.fallFromY??v.y;
+  if(!q||!validFallArc(q)){
+   const phase=clamp(t/(v.fallDuration||.94),0,1),travel=1-(1-phase)**2;
+   return {x:x0+(v.x-x0)*travel,y:y0+(v.y-y0)*travel,travel,phase,lift:0,airborne:0};
+  }
+  const dt=Math.max(0,Math.min(t,q.contact)-q.delay),after=Math.max(0,t-q.contact);
+  const height=q.vertical*dt-4.905*dt*dt,slid=Math.min(q.slide,after);
+  const run=q.horizontal*(Math.min(t,q.delay)**2/(2*q.delay)+dt);
+  const distance=run+q.slideV*slid*(1-.5*slid/Math.max(.001,q.slide));
+  const travel=t>=q.contact+q.slide?1:clamp(distance/q.distance,0,1);
+  const phase=t<q.contact?.68*t/q.contact:.68+.32*clamp(after/.34,0,1);
+  const airborne=clamp(q.vertical*1.25,0,1)*clamp(Math.min(dt/.085,(q.contact-t)/.13),0,1);
+  const bounce=Math.max(0,after*(.38+.086*q.vertical-4.905*after));
+  const lift=(after>0?-q.drop:height)+bounce;
+  return {x:travel===1?v.x:x0+(v.x-x0)*travel,y:travel===1?v.y:y0+(v.y-y0)*travel,
+   travel,phase,lift,airborne,bounce,contact:q.contact};
+ }
+ function validFallArc(q){
+  return q&&[q.vertical,q.drop,q.delay,q.contact,q.horizontal,q.slideV,q.slide,q.distance].every(n=>Number.isFinite(n)&&n>=0&&n<=12)
+   &&q.delay>.01&&q.contact>q.delay&&q.contact<1.2&&q.drop>.1&&q.drop<1.6&&q.slide<=1&&q.distance>.01&&q.vertical<3;
+ }
  function makeTwoWheelFall(victim,bodies=[],at=0){
   const kind=victim.kind==="cyclist"?"cyclist":"motorcyclist",a=Number.isFinite(victim.a)?victim.a:0,origin={x:victim.x,y:victim.y},profile=classicProfile(victim.model),f=Math.cos(a),s=Math.sin(a);
   const length=kind==="cyclist"?1.8:victim.length||profile?.length||2.1,width=kind==="cyclist"?.65:victim.width||profile?.width||.8,height=kind==="cyclist"?1.1:victim.height||profile?.height||1.2;
@@ -4711,7 +4744,9 @@ function worldEngine(options={}){
   const landing=candidates.find(clear)||safe({x:bikeX-s*side*1.85+f*.25,y:bikeY+f*side*1.85+s*.25},.65);
   const dx=landing.x-bikeX,dy=landing.y-bikeY,fallA=Math.atan2(dy,dx),actualSide=Math.sign(-dx*s+dy*f)||side;
   const actor=fallSnapshot(victim,at);
-  return {id:victim.id,kind,x:landing.x,y:landing.y,a,fallA,fallFromX:start.x,fallFromY:start.y,role:"adult",...actor,fallDuration:clamp(1.1-.012*impactSpeed,.83,1.1),riderSeparation:true,helmet:true,at,collected:false,
+  const arc=fallArc(impactSpeed,clamp(Math.hypot(landing.x-start.x,landing.y-start.y)*1.64,1.35,7),
+   clamp((actor.seatedPose?.hip?.[2]??.91)-.22,.45,1.1),winterAt(start.x,start.y,null,true).grip,true);
+  return {id:victim.id,kind,x:landing.x,y:landing.y,a,fallA,fallFromX:start.x,fallFromY:start.y,role:"adult",...actor,arc,fallDuration:arc.contact+Math.max(.34,arc.slide),riderSeparation:true,helmet:true,at,collected:false,
    machine:{id:victim.id,impactSpeed,damage:cleanDamage(victim.damage),kind:kind==="cyclist"?"cycle":"motorcycle",model:profile?.id||victim.model||null,color:victim.color||profile?.color||"#778f90",x:bikeX,y:bikeY,a:bikeA,fromX:start.x,fromY:start.y,slideTime:Math.sqrt(2*slide/5.4),fromA:a,side:actualSide,length,width,height}};
  }
  function fallenMachinePose(v,elapsed){
@@ -4736,12 +4771,17 @@ function worldEngine(options={}){
  function fallenTwoWheelers(g){
   const out=[],v=g.accident?.victim;if(v?.machine){const p=fallenMachinePose(v,g.accident.arrivalElapsed||0);if(p)out.push(p);}
   for(const n of g.traffic||[]){const r=npcRiderFall(g,n);if(r){const p=fallenMachinePose(r,r.fallElapsed);if(p)out.push(p);}}
+  for(const r of g.npcRecovery||[])if(r.medical&&r.victim){
+   const p=fallenMachinePose(r.victim,Math.max(5,g.worldT-r.victim.at));if(p)out.push(p);
+  }
   return out;
  }
  function fallenRiders(g){
   const out=[],v=medicalCasualty(g);if(v)out.push(v);
   if(g.accident?.playerFall)out.push({...g.accident.playerFall,fallElapsed:g.accident.arrivalElapsed||0});
   for(const n of g.traffic||[]){const r=npcRiderFall(g,n);if(r)out.push(r);}
+  for(const r of g.npcRecovery||[])if(r.medical&&r.victim&&!r.victim.collected)
+   out.push({...r.victim,fallElapsed:Math.max(5,g.worldT-r.victim.at)});
   return out;
  }
  // ABC training only: PoRD and regulation Dz.U. 2019 poz. 2310.
@@ -7144,7 +7184,19 @@ function worldEngine(options={}){
  function clearNpcIncidents(g,now){
   if(g.npcRecovery?.length)scheduleWorkshop(g);
   g.npcRecovery=(g.npcRecovery||[]).filter(scene=>{
-   if(scene.medical)return now-scene.at<5;
+   if(scene.medical){
+    if(!scene.victim)return false;
+    const time=Math.max(0,now-scene.at),T=ambulanceTiming;
+    const arrival=Math.min(time,T.ready),elapsed=Math.max(0,time-T.ready);
+    if(scene.elapsed<T.end)guardAmbulance({...g,accident:scene},arrival,elapsed);
+    scene.arrivalElapsed=arrival;scene.elapsed=elapsed;
+    if(!scene.victim.collected&&elapsed>=T.loaded){
+     scene.victim.collected=true;rememberMedicalRemoval(g,scene.id,now);
+    }
+    // Keep the detached machine in view after handover.
+    if(elapsed>=T.end)scene.delivered=true;
+    return !scene.delivered||Math.hypot(g.x-scene.x,g.y-scene.y)<115&&elapsed<115;
+   }
    if(!scene.staged)recoveryTick(g,scene,Math.max(0,Math.min(.25,now-(scene.lastAt??now))));
    scene.lastAt=now;return !scene.finished;
   });
@@ -7156,18 +7208,45 @@ function worldEngine(options={}){
    if(n.serviceType)(g.serviceRepairs??={})[n.id]=now+600;
    const w=wreckSnapshot(n);
    if(twoWheelKind(n)){
-    rememberMedicalRemoval(g,n.id,now);const plan=towShoulderPlan(g,w);if(plan)g.npcRecovery.push({at:now,plan,id:n.id,kind:n.kind,medical:true});return false;
+    const victim=npcRiderFall(g,n);
+    rememberMedicalRemoval(g,n.id,now);
+    // Dispatch begins while the original rider is still in traffic. Only
+    // ownership changes here. Never restart the fall or the elapsed clock.
+    const scene={at:now-.63,arrivalElapsed:.63,elapsed:0,phase:"departure",id:n.id,kind:n.kind,
+     medical:true,victim,x:w.x,y:w.y,a:w.a};
+    scene.ambulance=ambulanceRoute({...g,accident:scene});
+    g.npcRecovery.push(scene);return false;
    }
    const scene=createRecovery(g,w);g.npcRecovery.push(scene);return false;
   });
  }
+ const npcMedicalFrames=new WeakMap();
+ function npcMedicalRescues(g){
+  const out=[];
+  for(const r of g.npcRecovery||[])if(r.medical&&r.victim&&!r.delivered){
+   const cached=npcMedicalFrames.get(r);
+   if(cached&&cached.arrival===r.arrivalElapsed&&cached.t===r.elapsed){out.push(cached.view);continue;}
+   const view=medicalRescue({...g,accident:r});if(!view)continue;
+   view.n.id="medical-"+r.id;
+   npcMedicalFrames.set(r,{arrival:r.arrivalElapsed,t:r.elapsed,view});
+   out.push(view);
+  }
+  return out;
+ }
+ function activeRescueZones(g){
+  let zones=g.accident?.victim?ambulanceZones(g):null;
+  for(const r of g.npcRecovery||[])if(r.medical&&r.victim&&!r.delivered){
+   (zones??=[]).push(...ambulanceZones({...g,accident:r}));
+  }
+  return zones;
+ }
  function npcRecoveryVehicles(g){
-  const now=g.worldT??g.t;
-  return (g.npcRecovery||[]).flatMap(scene=>scene.medical?
-   now>=scene.at&&now-scene.at<5?[{n:{kind:"emergency",service:1,color:rescueServices[1].color,v:4},p:towShoulderPose(scene.plan,now-scene.at+5,true)}]:[]:scene.staged?[]:recoverySceneView(g,scene));
+  const out=(g.npcRecovery||[]).flatMap(scene=>scene.medical||scene.staged?[]:recoverySceneView(g,scene));
+  for(const {n,p,visible,plan} of npcMedicalRescues(g))if(visible&&!plan.offScene)out.push({n,p});
+  return out;
  }
  function wreckSnapshot(n){
-  return {id:n.id,kind:n.kind,model:n.model,serviceType:n.serviceType,trainingIndex:n.trainingIndex,learner:n.learner,combine:n.combine,container:n.container,line:n.line,color:n.color||"#78909a",road:n.road,dir:n.dir,...npcPoint(n),a:npcHeading(n),length:actorLength(n),width:actorWidth(n),damage:n.damage};
+  return {id:n.id,kind:n.kind,model:n.model,serviceType:n.serviceType,trainingIndex:n.trainingIndex,learner:n.learner,combine:n.combine,container:n.container,line:n.line,parked:n.site!==undefined||!!n.parked||!!n.street,color:n.color||"#78909a",road:n.road,dir:n.dir,...npcPoint(n),a:npcHeading(n),length:actorLength(n),width:actorWidth(n),damage:n.damage};
  }
  function pendingWrecks(g){
   return g.traffic.filter(n=>n.crashed&&!twoWheelKind(n)&&n.id!==g.accident?.wreck?.id&&!recoveryControls(g,n.id)).map(wreckSnapshot);
@@ -7186,7 +7265,7 @@ function worldEngine(options={}){
  }
  function recoveryObstacles(g,scene,truckToIgnore=null){
   const w=scene.wreck;
-  return [...playerBodies(g).map(b=>({...b,v:g.v||0})),...(g.accident?.victim?ambulanceZones(g):[]),...yardVehicles(g).map(({n,p})=>({...p,length:n.length,width:n.width})),...recoveryActors(g).filter(o=>o.id!==truckToIgnore&&o.id!==w.id&&o.id!=="recovery-truck-"+w.id),
+  return [...playerBodies(g).map(b=>({...b,v:g.v||0})),...(activeRescueZones(g)||[]),...yardVehicles(g).map(({n,p})=>({...p,length:n.length,width:n.width})),...recoveryActors(g).filter(o=>o.id!==truckToIgnore&&o.id!==w.id&&o.id!=="recovery-truck-"+w.id),
    ...g.traffic.filter(n=>n.id!==w.id).flatMap(n=>{
     const p={...npcPoint(n),a:npcHeading(n),v:n.v||0},v=n.serviceType==="freight"?vehicle(truckIndex):n.learner!==undefined?vehicle(n.trainingIndex):null;
     return v?.trailer?combinationBodies(p,v,n.trailerState).map(o=>({...o,v:n.v||0})):[{...p,length:actorLength(n),width:actorWidth(n)}];
@@ -7690,10 +7769,47 @@ function worldEngine(options={}){
  }
  const crewRoutes=new WeakMap();
  function crewRoute(scene){let c=crewRoutes.get(scene.plan);if(!c){c=crewStation(scene);crewRoutes.set(scene.plan,c);}return c;}
+ // Only hand a cabin occupant to the street actor list at a clear
+ // doorway. The incident clock does not advance while reading the quiz.
+ function releaseCabin(g,scene){
+  const w=scene.wreck;
+  if(w.parked||scene.exited||scene.elapsed<.75||scene.elapsed>=6||!scene.plan||Math.hypot(w.x-g.x,w.y-g.y)>150)return;
+  const bodies=pedestrianSceneBodies(g,w.x,w.y,10,[],g,true);
+  const obstacles=[...bodies,...g.traffic.filter(n=>n.id!==w.id).map(n=>trafficBody(n,npcPoint(n),npcHeading(n))),
+   ...recoveryActors(g).filter(b=>b.id!==w.id)];
+  const clear=q=>!railCorridor(q.x,q.y)&&!["water","boundary"].includes(landAt(q.x,q.y))
+    &&obstacles.every(b=>pedestrianClearance(q,b)>.39);
+  const exits=[];
+  let hash=2166136261;for(const c of String(w.id))hash=Math.imul(hash^c.charCodeAt(0),16777619);
+  const passenger=(hash>>>0)%3!==0&&["car","pirate","learner"].includes(w.kind);
+  for(const seat of passenger?[-1,1]:[-1]){
+   let best;
+   for(const sign of [seat,-seat])for(const u of [.08,-.22,.28]){
+    const start=orientedPoint(w.x,w.y,w.a,u*w.length,sign*(w.width/2+.48));
+    if(!clear(start)||exits.some(p=>Math.hypot(start.x-p.x,start.y-p.y)<.8))continue;
+    const a=w.a+sign*Math.PI/2;
+    let goal=start,d=0;
+    for(let i=1;i<=17;i++){
+     const q=orientedPoint(start.x,start.y,a,i*.21,0);
+     if(!clear(q))break;
+     d=i*.21;goal=q;
+    }
+    const score=Math.min(2.4,d)+(seat===sign?.7:0)-Math.abs(u);
+    if(!best||score>best.score)best={...start,a,goal,score};
+   }
+   if(!best){if(scene.elapsed<5.8)return;continue;}
+   const id="exit-"+w.id+"-"+seat;
+   exits.push({...best,id,outfitId:seat===-1?w.id:id,role:"adult",age:0,walking:false,v:0,walkDistance:0});
+  }
+  if(!exits.length)return;
+  scene.exited=true;scene.exits=exits;
+  displacedDrivers.set(g,[...streetWitnesses(g),...exits]);
+ }
  function recoveryTick(g,scene,dt){
   if(scene.finished||scene.staged||!(dt>0))return;
   if(dt>.101){while(dt>.101){recoveryTick(g,scene,.1);dt-=.1;}recoveryTick(g,scene,dt);return;}
   scene.motionSpeed=0;
+  releaseCabin(g,scene);
   if(!scene.plan){scene.retry=(scene.retry||0)+dt;if(scene.retry>=1){scene.retry=0;scene.plan=recoveryPlan(g,scene);if(g.accident?.recovery===scene)g.accident.towPlan=scene.plan;}scene.waiting=true;return;}
   const others=recoveryObstacles(g,scene),old=scene.departed;
   scene.passRetry=Math.max(0,(scene.passRetry||0)-dt);
@@ -7815,7 +7931,7 @@ function worldEngine(options={}){
  function recoveryControls(g,id){return !!id&&((g.npcRecovery||[]).some(s=>!s.medical&&s.id===id)||g.accident?.recovery?.id===id);}
  function recoverySceneView(g,scene){
   const phase=recoveryPhase(scene),truck=recoveryTruckPose(scene),p=recoveryWreckPose(scene),w=scene.wreck;
-  const out=scene.delivered?[]:[{n:{recoveryBody:true,id:w.id,kind:w.kind,model:w.model,serviceType:w.serviceType,trainingIndex:w.trainingIndex,learner:w.learner,combine:w.combine,container:w.container,line:w.line,color:w.color,crashed:true,damage:w.damage,onRecoveryBed:scene.elapsed>=14&&!scene.unload,towed:scene.elapsed>=14&&!scene.unload,loading:scene.elapsed>=6&&scene.elapsed<14,towZ:p.z,towPitch:p.pitch,v:0,length:w.length,width:w.width},p}];
+  const out=scene.delivered?[]:[{n:{recoveryBody:true,parked:w.parked,occupied:!w.parked&&!scene.exited&&scene.elapsed<6,id:w.id,kind:w.kind,model:w.model,serviceType:w.serviceType,trainingIndex:w.trainingIndex,learner:w.learner,combine:w.combine,container:w.container,line:w.line,color:w.color,crashed:true,damage:w.damage,onRecoveryBed:scene.elapsed>=14&&!scene.unload,towed:scene.elapsed>=14&&!scene.unload,loading:scene.elapsed>=6&&scene.elapsed<14,towZ:p.z,towPitch:p.pitch,v:0,length:w.length,width:w.width},p}];
   const speed=phase==="arrival"&&!scene.bypass&&!scene.waiting?-scene.plan.reverse*(recoveryPull((scene.elapsed+.01)/4)-recoveryPull(scene.elapsed/4))/.01:scene.motionSpeed||0;
   if(truck&&out.length&&scene.elapsed>6){
    // Distances in the load's frame, independent of FPS or save/reload.
@@ -7951,6 +8067,14 @@ function worldEngine(options={}){
   for(const n of g.traffic)if(n.crashed&&!recoveryControls(g,n.id)&&n.kind!=="cycle")scenes.push({wreck:wreckSnapshot(n)});
   return scenes;
  }
+ function savedRider(v,id){
+  const m=v?.machine;
+  if(!v||!m||v.id!==id||!["cyclist","motorcyclist"].includes(v.kind)||
+   ![v.x,v.y,v.a,v.at,v.fallA,v.fallFromX,v.fallFromY,v.fallDuration,m.x,m.y,m.a,m.fromX,m.fromY,m.fromA,m.length,m.width,m.height,m.slideTime].every(Number.isFinite)
+   ||v.x<0||v.y<0||v.x>SIZE||v.y>SIZE||Math.hypot(m.x-v.x,m.y-v.y)>14||Math.hypot(v.fallFromX-v.x,v.fallFromY-v.y)>16)return null;
+  return {...v,arc:validFallArc(v.arc)?v.arc:undefined,seatedPose:validSeatedPose(v.seatedPose)?v.seatedPose:undefined,
+   machine:{...m,damage:cleanDamage(m.damage)}};
+ }
  function restoreRecoveryState(g,saved){
   g.npcRecovery=[];
   g.damage=cleanDamage(saved.damage);
@@ -7958,6 +8082,15 @@ function worldEngine(options={}){
   for(const item of (Array.isArray(saved.adrHistory)?saved.adrHistory:[]).slice(0,5)){const cargo=adrLoads.find(c=>c.un===item.un&&c.hazard===item.hazard);if(!cargo||typeof item.id!=="string"||item.id.length>100||!Number.isFinite(item.at)||item.at>Math.max(g.worldT,Number.isFinite(saved.worldT)?saved.worldT:g.worldT)+1)continue;const notice={...cargo,id:item.id,at:Math.min(item.at,g.worldT),until:Math.min(item.at,g.worldT)+9,action:["Minęliście się","Wyprzedziła Cię cysterna","Minąłeś cysternę"].includes(item.action)?item.action:"Minęliście się"};g.adrHistory.push(notice);g.adrSeen[item.id]=Math.min(item.at,g.worldT);if(notice.until>g.worldT&&!g.adrNotice)g.adrNotice=notice;}
   const accidentScene=g.accident?.recovery;if(accidentScene)delete g.accident.recovery;
   const read=row=>{
+   if(row?.medical){
+    const v=savedRider(row.victim,row.id),p=row.ambulance,time=g.worldT-row.at;
+    if(!v||!Number.isFinite(time)||time<0||time>125||![row.a,row.x,row.y].every(Number.isFinite))return null;
+    const elapsed=Math.max(0,time-ambulanceTiming.ready);
+    const scene={id:row.id,kind:row.kind,x:row.x,y:row.y,a:row.a,medical:true,at:row.at,victim:v,
+     phase:"departure",arrivalElapsed:Math.min(time,ambulanceTiming.ready),elapsed,delivered:elapsed>=ambulanceTiming.end};
+    if(p&&[p.x,p.y,p.a,p.exit,p.run].every(Number.isFinite)&&Math.hypot(p.x-v.x,p.y-v.y)<34&&Math.abs(p.run)<=35&&p.exit>=0&&p.exit<=35&&[-1,1].includes(p.side))scene.ambulance={...p};
+    return scene;
+   }
    const w=row?.wreck;if(!w||typeof w.id!=="string"||w.id.length>100||![w.x,w.y,w.a].every(Number.isFinite)||w.x<0||w.x>SIZE||w.y<0||w.y>SIZE||!["car","pirate","bus","garbage","emergency","tow","learner","truck","freight","farm"].includes(w.kind))return null;
    const clean={...w,damage:cleanDamage(w.damage)||{severity:.3,side:1},model:classicProfile(w.model)?.id,color:/^#[0-9a-f]{6}$/i.test(w.color)?w.color:"#83939a",length:clamp(Number(w.length)||4.5,2,24),width:clamp(Number(w.width)||1.85,.7,3.2)},scene=createRecovery(g,clean);
    const p=row.plan,elapsed=clamp(Number(row.elapsed)||0,0,600);
@@ -7987,6 +8120,14 @@ function worldEngine(options={}){
     if(row.staged===true&&elapsed>=17&&scene.departed>0&&!scene.unload)scene.staged=true;
     if(!scene.staged)restoreTowPass(scene,row.bypass);
     scene.crew=clamp(Number.isFinite(row.crew)?row.crew:elapsed>=6&&elapsed<16?crewRoute(scene).path.length:0,0,crewRoute(scene).path.length);
+   }
+   if(row.exited){
+    scene.exited=true;
+    const exits=(Array.isArray(row.exits)?row.exits:[]).slice(0,2).filter(p=>p&&typeof p.id==="string"&&p.id.startsWith("exit-"+w.id+"-")&&
+     [p.x,p.y,p.a,p.goal?.x,p.goal?.y,p.age,p.walkDistance].every(Number.isFinite)&&p.age>=0&&p.age<90&&Math.hypot(p.x-w.x,p.y-w.y)<10&&Math.hypot(p.x-g.x,p.y-g.y)<180);
+    const old=streetWitnesses(g);
+    scene.exits=exits.filter(p=>!old.some(q=>q.id===p.id));
+    if(scene.exits.length)displacedDrivers.set(g,[...old,...scene.exits]);
    }
    scene.wreck.loaded=scene.elapsed>=14;return scene;
   };
@@ -8125,7 +8266,7 @@ function worldEngine(options={}){
  // snapshot contains scalar actor state; turn geometry is rebuilt from the graph.
  function nearbyTrafficSave(g){
   return g.traffic.filter(n=>!n.serviceType&&n.learner===undefined&&n.kind!=="farm"&&!n.column).slice(0,56).map(n=>[
-   n.id,n.kind,n.road,n.dir,n.d,n.v,n.lateral,n.model,n.color,n.nextRoad,n.wait,n.signal,n.crashed?1:0,n.crashAt,n.route,n.routeIndex,n.served?1:0,n.dwell,n.service,n.turn?[n.turn.road,n.turn.dir,n.turn.s,n.turn.start]:null,n.supportPass||null,n.parkingTrip?[n.parkingTrip.action,n.parkingTrip.slot,n.parkingTrip.s,n.parkingTrip.path.points.map(p=>[p.x,p.y,p.road,p.dir,p.d,p.reverse?1:0])]:null,n.damage||null,n.incidentPass||null,...(n.crashed&&n.contactPose?[n.contactPose]:n.hornResponse?[null,n.hornResponse]:[])
+   n.id,n.kind,n.road,n.dir,n.d,n.v,n.lateral,n.model,n.color,n.nextRoad,n.wait,n.signal,n.crashed?1:0,n.crashAt,n.route,n.routeIndex,n.served?1:0,n.dwell,n.service,n.turn?[n.turn.road,n.turn.dir,n.turn.s,n.turn.start]:null,n.supportPass||null,n.parkingTrip?[n.parkingTrip.action,n.parkingTrip.slot,n.parkingTrip.s,n.parkingTrip.path.points.map(p=>[p.x,p.y,p.road,p.dir,p.d,p.reverse?1:0])]:null,n.damage||null,n.incidentPass||null,...(n.crashed&&n.riderFall?[n.contactPose||null,null,n.riderFall]:n.crashed&&n.contactPose?[n.contactPose]:n.hornResponse?[null,n.hornResponse]:[])
   ]);
  }
  function restoreNearbyTraffic(g,saved){
@@ -8141,6 +8282,7 @@ function worldEngine(options={}){
    if(Number.isFinite(lateral))n.lateral=clamp(lateral,-r.width,r.width);
    if(!crashed&&r.feature.siteAisle&&Math.abs(n.lateral)>2.5)n.lateral=defaultOffset(r,n);
    const passZone=row[23];if(passZone?.road===road&&[passZone.start,passZone.entry,passZone.exit,passZone.end,passZone.side].every(Number.isFinite)&&passZone.start>=0&&passZone.entry>passZone.start&&passZone.exit>=passZone.entry&&passZone.end>passZone.exit&&passZone.end<=r.len&&Math.abs(passZone.side)<=r.width/2)n.incidentPass={...passZone};
+   if(crashed&&row[26]&&twoWheelKind(n))n.riderFall=savedRider(row[26],id);
    const damage=row[22];if(damage&&Number.isFinite(damage.severity))n.damage=cleanDamage(damage);
    if(roads[nextRoad])n.nextRoad=nextRoad;if(crashed){n.crashed=true;n.crashAt=Number.isFinite(crashAt)?crashAt:g.worldT;}
    if(kind==="bus"||kind==="garbage")Object.assign(n,{route,routeIndex:index,served:!!served,dwell:clamp(Number(dwell)||0,0,60)});
@@ -8301,7 +8443,7 @@ function worldEngine(options={}){
  }
  function syncServices(g,now,dt,scenery=trafficScenery(g)){
   if(options.population===false)return;
-  const medical=g.accident?.victim?ambulanceZones(g):null;
+  const medical=activeRescueZones(g);
   if(g.serviceScan===undefined||now-g.serviceScan>=.6||now<g.serviceScan){
    g.serviceScan=now;
    for(const n of serviceFleet(now,g)){
@@ -8810,7 +8952,7 @@ function worldEngine(options={}){
   const turnObstacles=crossingRiders.length?actors.concat(crossingRiders):actors,player=actors.find(o=>o.id==="player");
   // During a menu, quiz or walk the simulator still moves traffic, but it
   // cannot open another collision. The unattended vehicle remains solid.
-  const medical=g.accident?.victim?ambulanceZones(g):null;
+  const medical=activeRescueZones(g);
   const fixed=idle?[player]:[];
   if(medical)fixed.push(...medical);
   // A tow vehicle, wreck, police patrol and yard stock use separate
@@ -9389,6 +9531,7 @@ function worldEngine(options={}){
   }
   const m=raw.motion;
   if(m&&[m.x,m.y,m.a,m.seconds,d.x,d.y,d.a,d.at].every(Number.isFinite)&&Math.hypot(m.x,m.y)<=5&&Math.abs(m.a)<=.6&&m.seconds>0&&m.seconds<=1.25)d.motion={x:m.x,y:m.y,a:m.a,seconds:m.seconds};
+  if(d.motion&&Number.isFinite(m.runUp)&&m.runUp>0&&m.runUp<m.seconds)d.motion.runUp=m.runUp;
   if(d.motion&&Number.isFinite(m.drag))d.motion.drag=clamp(m.drag,2,15);
   return d;
  }
@@ -9533,7 +9676,13 @@ function worldEngine(options={}){
    return p;
   });
  }
- function impactProgress(m,t){return 1-(1-clamp(t/m.seconds,0,1))**(m.drag||2);}
+ function impactProgress(m,t){
+  if(m.runUp){
+   const u=clamp(t,0,m.seconds),d=m.runUp;
+   return u<d?u*u/(d*m.seconds):1-(m.seconds-u)**2/((m.seconds-d)*m.seconds);
+  }
+  return 1-(1-clamp(t/m.seconds,0,1))**(m.drag||2);
+ }
  function impactPose(p,d,now){
   if(!d||!Number.isFinite(d.at))return p;
   const t=now-d.at;if(t<0||t>1.4)return p;
@@ -9627,12 +9776,45 @@ function worldEngine(options={}){
    relativeAngle:ang((victim.a||0)-b.a+(g.driftSlip||0)),offset:impact.a.lever,trailer:b.part==="trailer",roadUser:victim.kind};
   g.accident.impact={speedKmh:Math.round(impact.relative*3.6),energyKJ:Math.round(impact.energyKJ),severity:Math.max(impact.a.severity,impact.b.severity)};
  }
+ // Short braking run-out on pedestrian contact. Keep a gap for the
+ // fallen body and sweep the whole car, including reversing and skids.
+ function pedestrianRunout(g,v){
+  const ride=vehicle(g.index),hit=g.accident.contact,speed=Math.abs(g.v);
+  if(!v.arc||ride.trailer||["motorcycle","moped"].includes(ride.type)||speed<2.78||g.playerAvatar?.outside)return;
+  const a=g.a-(g.driftSlip||0)+(g.v<0?Math.PI:0),c=Math.cos(a),s=Math.sin(a);
+  const lead=(v.x-v.fallFromX)*c+(v.y-v.fallFromY)*s;
+  const grip=winterAt(g.x,g.y,g.weather,true).grip;
+  const distance=Math.min(3.95,speed*speed/(46*grip),lead-1.18);
+  if(distance<.065||hit.normal<1.8)return;
+  const body=playerBodies(g)[0],obstacles=pedestrianSceneBodies(g,g.x,g.y,19).slice(1);
+  for(const p of [...crossingPeopleNear(g,18),...walkersNear(g,18),...cyclePathRidersNear(g,18)])
+   if(p.id!==v.id)obstacles.push({...p,a:p.a||0,length:.74,width:.72});
+  obstacles.push(...buildingBodies(g.x,g.y,16),...streetSolids(g,20));
+  const at=d=>({...body,x:body.x+c*d,y:body.y+s*d}),steps=Math.ceil(distance/.09);
+  let d=0;
+  for(let i=1;i<=steps;i++){
+   const next=i*distance/steps,p=at(next);
+   if(obstacles.some(o=>npcContact(p,o))||["boundary","water"].includes(landAt(p.x,p.y)))break;
+   d=next;
+  }
+  // A pole, second car or early contact with the falling actor can
+  // shorten the available stroke. Keep the same limit at every FPS.
+  const seconds=clamp(v.arc.contact+.17,.42,1.16),runUp=v.arc.delay;
+  for(let i=1;i<=48&&d>.04;i++){
+   const t=i*seconds/48,f=impactProgress({seconds,runUp},t),q=fallMotion(v,t);
+   const room=(q.x-v.fallFromX)*c+(q.y-v.fallFromY)*s;
+   d=Math.min(d,Math.max(0,room-.98*q.travel)/f);
+  }
+  if(d<.04)return;
+  g.damage.motion={x:d*c,y:d*s,a:0,seconds,runUp};
+  g.x+=d*c;g.y+=d*s;g.accident.x=g.x;g.accident.y=g.y;
+ }
  function struckPedestrian(g,victim){
   const x=Number.isFinite(victim.x)?victim.x:g.x,y=Number.isFinite(victim.y)?victim.y:g.y;
   const actor=fallSnapshot(victim,g.worldT),origin={x,y},bodies=playerBodies(g);
   const body=bodies.slice().sort((a,b)=>pedestrianClearance(origin,a)-pedestrianClearance(origin,b))[0];
   const walk=victim.walking===false?0:clamp(victim.v??actor.gaitSpeed??0,0,3.5);
-  const walker={...victim,x,y,v:walk,a:victim.a||0,length:.55,width:.55,massKg:75};
+  const walker={...victim,x,y,v:walk,a:victim.a||0,length:.55,width:.55,massKg:victim.child?38:clamp(victim.massKg||75,45,135)};
   const car={...body,v:g.v,massKg:impactMass(g),driftSlip:g.driftSlip};
   // The nearest bumper, door or trailer edge supplies the outward normal.
   // At a corner, the contact direction blends both axes continuously.
@@ -9647,11 +9829,15 @@ function worldEngine(options={}){
   const along=(Math.sin(motion)*nx-Math.cos(motion)*ny)*g.v;
   const carry=walk*Math.sin(walker.a-body.a-dir);
   const speed=Math.hypot(hit.normal,.22*along);
-  const step=Math.min(3.8,.62+.058*speed+.0026*speed*speed);
-  const tangent=clamp(along*.058+carry*.18,-1.1,1.1);
+  const transfer=clamp(hit.b.deltaKmh/3.6,0,32);
+  const horizontal=clamp(1.27+transfer*.237+Math.max(0,walk*Math.cos(walker.a-body.a-dir))*.38,1.27,6.35);
+  const arc=fallArc(transfer,horizontal,actor.child?.39:.55,winterAt(x,y,g.weather,true).grip);
+  const step=Math.min(5.9,arc.distance);
+  const tangent=clamp((along*.148+carry*.69)*(arc.contact+arc.slide*.26),-2.35,2.35);
+  applyImpact(g,hit.a,{...g,vx:hit.vx,vy:hit.vy},g.worldT);
   // Keep the patient off the vehicle and avoid sending them through a
   // parked car or a solid wall while the ambulance approaches.
-  const obstacles=pedestrianSceneBodies(g,x,y,6).slice(bodies.length);
+  const obstacles=pedestrianSceneBodies(g,x,y,10).slice(bodies.length);
   const point=(normal,t)=>({x:x+nx*normal-ny*t,y:y+ny*normal+nx*t});
   const place=(n,t)=>{
    let p=point(n,t);
@@ -9676,7 +9862,7 @@ function worldEngine(options={}){
   }
   const fallA=Math.atan2(landed.y-y,landed.x-x);
   return {id:victim.id,kind:victim.kind,x:landed.x,y:landed.y,a:walker.a,fallA,fallFromX:x,fallFromY:y,...actor,
-   impactSpeed:speed,fallDuration:clamp(1.06-speed*.015,.76,1.06),fallSide:side,at:g.worldT,collected:false};
+   impactSpeed:speed,arc,fallDuration:arc.contact+Math.max(.34,arc.slide),fallSide:side,at:g.worldT,collected:false};
  }
  function startAccident(g,safe,random=Math.random,hit=null,victim=null,fixture=null,noQuiz=false){
   if(accidentActive(g)||g.done)return false;
@@ -9708,6 +9894,7 @@ function worldEngine(options={}){
    g.accident.victim=makeTwoWheelFall(bike,playerBodies(g),g.worldT);
   }else if(victim?.kind==="pedestrian"){
    g.accident.victim=struckPedestrian(g,victim);
+   pedestrianRunout(g,g.accident.victim);
   }
   if(hit||fixture){
    // A responder, a tram and a vehicle already on a tow truck belong to
@@ -9781,6 +9968,7 @@ function worldEngine(options={}){
  function restoreAccidentQuiz(g){
   const a=g.accident;if(!a||g.tow||g.gameWon)return;
   for(const person of [a.victim,a.playerFall])if(person&&typeof person==="object"){
+   if(!validFallArc(person.arc))delete person.arc;
    if(!validSeatedPose(person.seatedPose))delete person.seatedPose;
    if(!Number.isFinite(person.initialRoll))delete person.initialRoll;
    if(!Number.isFinite(person.poseTime))delete person.poseTime;
@@ -10020,10 +10208,7 @@ function worldEngine(options={}){
   }
   // Harvesters at work are rendered in fields before joining lane traffic.
   for(const n of farmMachinesNear(g,own.x,own.y,90))if(!g.traffic.some(a=>a.id===n.id)&&!recoveryControls(g,n.id))inspect(n,n,n);
-  if(g.npcRecovery?.some(s=>s.medical))for(const scene of g.npcRecovery)if(scene.medical){
-   const age=(g.worldT??g.t)-scene.at;
-   if(age>=0&&age<5)inspect({id:"medical-"+scene.id,kind:"emergency",service:1,v:4},towShoulderPose(scene.plan,age+5,true));
-  }
+  for(const {n,p,visible,plan} of npcMedicalRescues(g))if(visible&&!plan.offScene)inspect(n,p);
   const reach=v.length+14,previous=prior&&streetHistory.get(g),next=prior&&bodyPose===g&&prior.dt>0?new Map():null;
   const step=prior?Math.hypot(prior.x-own.x,prior.y-own.y):0;
   const extras=(streetActors?.(g,reach)||[]).map(p=>p.daily!=null?p:pedestrianPose(g,p));
@@ -10074,6 +10259,10 @@ function worldEngine(options={}){
   for(const {n,p} of yardVehicles(g))bodies.push({...p,length:n.length,width:n.width});
   bodies.push(...recoveryActors(g));
   if(v.machine)bodies.push({...v.machine,length:2,width:1});
+  for(const other of g.npcRecovery||[])if(other.medical&&other.ambulance&&!other.ambulance.offScene&&other.id!==v.id&&!other.delivered){
+   const p=other.ambulance;
+   bodies.push(ambulanceSweep(p,Math.min(0,-p.run),Math.max(0,-p.run)));
+  }
   return bodies;
  }
  function ambulanceRoute(g){
@@ -10191,28 +10380,45 @@ function worldEngine(options={}){
   const travel=-plan.run*(1-incoming)**2+(plan.backOut?-1:1)*Math.min(plan.limit??Infinity,plan.exit*depart*depart);
   const p={...orientedPoint(plan.x,plan.y,plan.a,travel,0),a:plan.a};
   const speed=2*Math.abs(plan.run)*(1-incoming)/(T.park-.62)+(plan.limit==null?2*plan.exit*depart/(T.end-T.leave):0);
-  const doors=ambulanceStep(time,T.park-.08,T.park+.45)*(1-ambulanceStep(t,T.loaded+.2,T.leave));
-  const n={kind:"emergency",service:1,id:"medical-ambulance",color:rescueServices[1].color,medical:true,v:speed,hazardLights:true,
+  const doors=ambulanceStep(time,T.park,T.park+.41)*(1-ambulanceStep(t,T.loaded+.2,T.leave));
+  const n={kind:"emergency",service:1,id:"medical-ambulance",color:rescueServices[1].color,medical:true,v:speed,travel,hazardLights:true,
    braking:time>2.25&&t<T.leave||plan.limit!=null,reversing:incoming<1&&plan.run<0||depart>0&&!!plan.backOut,doors};
   const tail={...orientedPoint(plan.x,plan.y,plan.a,-3,0),a:plan.a};
-  const dock=orientedPoint(tail.x,tail.y,plan.a,-1.22,0),inside=orientedPoint(tail.x,tail.y,plan.a,1.22,0);
+  const dock=orientedPoint(tail.x,tail.y,plan.a,-1.22,0),inside=orientedPoint(tail.x,tail.y,plan.a,plan.offScene?6:1.22,0);
   const fall=v.fallA??v.a??plan.a,flip=Math.cos(fall-plan.a)<0?Math.PI:0;
   const beside=orientedPoint(v.x,v.y,fall,0,(plan.flank||1)*.78);
-  const pull=ambulanceStep(time,T.park+.42,T.park+1.51),reach=ambulanceStep(time,T.park+1.51,T.ready-.16);
-  const lower=ambulanceStep(time,T.ready-.69,T.ready),lift=ambulanceStep(t,.54,T.lift+.24);
-  const carry=ambulanceStep(t,T.lift+.08,T.atDoor),load=ambulanceStep(t,T.atDoor,T.loaded);
-  const toward=reach*(1-carry),onGround=lower*(1-lift),roll=pull*(1-load);
-  const x=inside.x+(dock.x-inside.x)*roll+(beside.x-dock.x)*toward;
-  const y=inside.y+(dock.y-inside.y)*roll+(beside.y-dock.y)*toward;
-  const swivel=ang(fall+flip-plan.a);
-  const bed={x,y,a:plan.a+swivel*toward,z:.88-.635*onGround};
+  const swivel=ang(fall+flip-plan.a),sign=flip?-1:1;
+  // Ease the first and last quarter of the stroke. The trolley rolls at
+  // constant speed in between, so the crew can walk it through the doors.
+  function stroke(clock,start,end){
+   const u=clamp((clock-start)/(end-start),0,1);
+   return u<.25?u*u/.375:u>.75?1-(1-u)**2/.375:(u-.125)/.75;
+  }
+  function movement(clock){
+   const t=clock-T.ready;
+   // In a blocked courtyard the ambulance stays on the next street.
+   // The crew walk the last metres with the wheels always deployed.
+   const pull=stroke(clock,plan.offScene?.62:T.park+.4,T.park+1.51),reach=stroke(clock,T.park+1.51,T.ready-.16);
+   const lower=ambulanceStep(clock,T.ready-.73,T.ready),lift=ambulanceStep(t,.65,T.lift+.29);
+   const carry=stroke(t,T.lift+.13,T.atDoor),load=stroke(t,T.atDoor,plan.offScene?T.end:T.loaded);
+   const toward=reach*(1-carry),onGround=lower*(1-lift),roll=pull*(1-load);
+   const x=inside.x+(dock.x-inside.x)*roll+(beside.x-dock.x)*toward;
+   const y=inside.y+(dock.y-inside.y)*roll+(beside.y-dock.y)*toward;
+   const bed={x,y,a:plan.a+swivel*toward,z:.88-.635*onGround,head:sign};
+   const out=ambulanceStep(clock,T.park+.28,T.park+.78),board=ambulanceStep(t,T.loaded-.39,T.loaded+.28);
+   const handling=ambulanceStep(clock,T.ready-1.13,T.ready)*(1-ambulanceStep(t,.03,1.09));
+   return {pull,reach,carry,load,toward,onGround,roll,bed,out,board,handling};
+  }
+  const clock=Math.min(time,T.ready)+t;
+  const motion=movement(clock),{pull,reach,carry,load,roll,onGround,bed,toward,out,board,handling}=motion;
+  const {x,y}=bed;
   // Kneel, raise clear of the ground, move laterally, then settle onto
   // the mattress before extending the undercarriage under the patient.
   const transfer=ambulanceStep(t,.15,.61);
   const patient={...v,x:v.x+(x-v.x)*transfer,y:v.y+(y-v.y)*transfer,
    z:.35*ambulanceStep(t,0,.26)+(bed.z-.35)*ambulanceStep(t,.43,.65),
    fallElapsed:time,onStretcher:ambulanceStep(t,.05,.6),a:(v.a??fall)+swivel*(toward-1)*transfer,fallA:fall+swivel*(toward-1)*transfer};
-  const crew=[],unloading=time>T.park+.22&&t<T.leave;
+  const crew=[],unloading=plan.offScene?incoming>0&&depart<1:time>=T.park&&t<T.leave;
   // The rails, rear sill and the swinging doors define a single loading
   // corridor. Stand on the floor until clear of the bumper, then step
   // down. A blocked transfer must also clear parked and passing vehicles.
@@ -10224,9 +10430,9 @@ function worldEngine(options={}){
    const [u,b]=baySpace(point);
    // No lateral movement through the hinges. Do not let a shoulder
    // sweep out of the bay before the crew has cleared both open doors.
-   const clear=(plan.narrow?1.42:1.16),gate=ambulanceStep(-u,clear,clear+.6);
+   const clear=(plan.narrow?1.42:1.16),gate=plan.offScene?1:ambulanceStep(-u,clear,clear+.6);
    if(gate<1)point=bayPoint(u,side*.618*(1-gate)+b*gate);
-   if(u>-.32)return point;
+   if(!plan.offScene&&u>-.32)return point;
    for(let i=0;i<3;i++){
     let hit=false;
     for(const body of vehicles){
@@ -10239,36 +10445,63 @@ function worldEngine(options={}){
     }
     if(!hit)break;
     const [x,y]=baySpace(point);
-    if(x>-clear&&Math.abs(y)>.64&&Math.abs(y)<2.12)point=bayPoint(-clear,y);
+    if(!plan.offScene&&x>-clear&&Math.abs(y)>.64&&Math.abs(y)<2.12)point=bayPoint(-clear,y);
    }
    return point;
   }
+  // Evaluate the same continuous path on either side of this frame.
+  // Even stepping round the foot of a stationary bed advances the gait.
+  const before=unloading&&movement(clock-.0125),after=unloading&&movement(clock+.0125);
   if(unloading)for(const side of [-1,1]){
-   const out=ambulanceStep(time,T.park+.39,T.park+.97),board=ambulanceStep(t,T.loaded-.45,T.loaded+.25);
-   const walk=out*(1-board),door=bayPoint(.78,side*.618);
-   // The nearer medic takes the shoulders. The second goes around
-   // the foot of the frame instead of kneeling through the mattress.
-   const handling=ambulanceStep(time,T.ready-1.08,T.ready)*(1-ambulanceStep(t,0,1.06)),feet=side===(plan.flank||1)*(flip?-1:1);
-   const end=feet?-1.17:.32,sign=flip?-1:1;
-   const along=-.87*(1-toward)+sign*toward*((feet?-.45:.32)*(1-handling)+end*handling);
-   const round=feet?Math.max(0,(handling-.27)/.73):handling;
-   const lateral=side*(.62+(feet?-.98:.59)*round);
-   let at=orientedPoint(x,y,bed.a,along,lateral);
-   at=clearCrew({x:door.x+(at.x-door.x)*walk,y:door.y+(at.y-door.y)*walk},side);
-   const [position]=baySpace(at),inBay=ambulanceStep(position,-.56,-.01);
-   const clearance=ambulanceStep(position,-.96,-.19);
-   const boarded=ambulanceStep(t,T.loaded-.95,T.loaded+.07);
-   const gait=Math.max(Math.sin(Math.PI*out),Math.sin(Math.PI*pull),Math.sin(Math.PI*reach),Math.sin(Math.PI*carry),Math.sin(Math.PI*load),Math.sin(Math.PI*board));
-   const facing=bed.a-side*Math.PI*.5+(feet?side*sign*Math.PI*.47*handling:0);
-   const turn=plan.a+Math.PI*(1-boarded);
-   crew.push({id:"medic-"+side,x:at.x,y:at.y,a:facing+ang(turn-facing)*clearance,z:.725*inBay,inAmbulance:position>0,
-    role:"service",medic:true,reflective:true,color:"#f2602f",walking:gait>.01,gaitDistance:out*.8+pull*2.4+(reach+carry)*Math.hypot(beside.x-dock.x,beside.y-dock.y)+load*2.4+board*.8,
-    gaitSpeed:gait*1.55,crouch:Math.max(onGround,.33*clearance),hold:walk*(1-clearance),gripZ:Math.max(.19,(patient.z+.16)*handling+(bed.z-.045)*(1-handling)-.725*inBay)});
+   const feet=side===(plan.flank||1)*sign,door=bayPoint(.59,side*.618);
+   function anchor(m){
+    const {bed,toward,out,board,handling}=m,walk=plan.offScene?1:out*(1-board);
+    // Round the end before crossing the side rail. The medic at the
+    // shoulders stays on the patient's side throughout the transfer.
+    const along=-.85*(1-toward)+sign*toward*(feet?-.55-.715*Math.min(1,handling*1.29):.32);
+    const round=feet?ambulanceStep(handling,.39,1):handling;
+    const lateral=side*(.62+(feet?-.89:.8)*round);
+    const q=orientedPoint(bed.x,bed.y,bed.a,along,lateral);
+    return clearCrew({x:door.x+(q.x-door.x)*walk,y:door.y+(q.y-door.y)*walk},side);
+   }
+   const at=anchor(motion),prev=anchor(before),next=anchor(after);
+   const [position]=baySpace(at),inBay=plan.offScene?0:ambulanceStep(position,-.62,-.01);
+   const clearance=plan.offScene?0:ambulanceStep(position,-1.22,-.26);
+   const vx=next.x-prev.x,vy=next.y-prev.y;
+   const speed=Math.min(2.4,Math.hypot(vx,vy)/.025);
+   const z=.725*inBay,hold=plan.offScene?1:out*(1-board)*(1-clearance);
+   const crouch=Math.max(onGround,.34*clearance,.19*Math.sin(Math.PI*inBay));
+   const bend=.08*hold+.19*onGround+.295*handling*(1-transfer);
+   // Turn in mirrored arcs instead of wrapping the heading through pi
+   // as the medics change from pulling backwards to pushing forwards.
+   const faceRail=bed.a-side*Math.PI*.5;
+   const a=faceRail+side*(feet?sign*1.12*handling:0)+side*(t>T.lift?1:-1)*Math.PI*.5*clearance;
+   const ca=Math.cos(a),sa=Math.sin(a);
+   const offset=(at.x-x)*Math.cos(bed.a)+(at.y-y)*Math.sin(bed.a);
+   const contact=ambulanceStep(time,T.ready-.74,T.ready-.08)*(1-ambulanceStep(t,.41,.79));
+   const gripZ=bed.z+.088-z;
+   function grip(hand){
+    // Two independent contacts on the near rail. Blend to the shoulder
+    // blades or calves for the lift, then close back around the rail.
+    const u=clamp(offset,-.76,.76)+side*hand*.142;
+    const rail=orientedPoint(x,y,bed.a,u,side*.334);
+    const support=orientedPoint(patient.x,patient.y,patient.fallA,feet?-.728:.315,sign*side*(feet?.048:.08));
+    const dx=rail.x+(support.x-rail.x-sa*hand*.133)*contact-at.x;
+    const dy=rail.y+(support.y-rail.y+ca*hand*.133)*contact-at.y;
+    const h=gripZ+(patient.z+(feet?.119:.146)-z-gripZ)*contact;
+    const rest=.944-.49*crouch;
+    return [.1+(ca*dx+sa*dy-.1)*hold,hand*.223*(1-hold)+(ca*dy-sa*dx)*hold,rest+(h-rest)*hold];
+   }
+   const distance=(plan.offScene?0:(out+board)*.22)+(pull+load)*(plan.offScene?7.22:2.44)+(reach+carry)*Math.hypot(beside.x-dock.x,beside.y-dock.y)
+    +(feet?1.24:.8)*(t===0?handling:2-handling);
+   crew.push({id:"medic-"+side,x:at.x,y:at.y,a,z,inAmbulance:!plan.offScene&&position>0,role:"service",medic:true,reflective:true,
+    color:"#f2602f",walking:speed>.015,gaitDistance:distance,gaitPhase:distance/1.29,gaitSpeed:speed,
+    gaitAngle:speed>.015?ang(Math.atan2(vy,vx)-a):0,crouch,bend,kneel:onGround*handling,hold,gripZ,left:grip(-1),right:grip(1)});
   }
-  const status=time<T.park?"Karetka w drodze":pull<1?"Ratownicy wysuwają nosze":time<T.ready?"Ratownicy podjeżdżają z noszami":
+  const status=plan.offScene&&pull<1?"Ratownicy idą z noszami":plan.offScene&&carry===1?"Transport do karetki":time<T.park?"Karetka w drodze":pull<1?"Ratownicy wysuwają nosze":time<T.ready?"Ratownicy podjeżdżają z noszami":
    t<.65?"Ratownicy układają pacjenta na noszach":carry<1?"Transport do karetki":load<1?"Wprowadzanie noszy do karetki":"Odjazd karetki";
-  return {n,p,plan,tail,doors,crew,patient,bed,status,strapped:ambulanceStep(t,.53,.91),standHeight:bed.z-.15,
-   wheels:ambulanceStep(roll,.33,.95),visible:incoming>0&&depart<1,showBed:time>T.park+.14&&t<T.leave,
+  return {n,p,plan,tail,doors,crew,patient,bed,status,strapped:ambulanceStep(t,.65,.94),standHeight:bed.z-.15,
+   wheels:plan.offScene?1:ambulanceStep(roll,.33,.95),visible:incoming>0&&depart<1,showBed:unloading,
    siren:incoming>0&&incoming<1?.28+.53*incoming:depart>0?.68*(1-depart):0};
  }
 
@@ -12186,7 +12419,7 @@ function worldEngine(options={}){
   }
  }
  if(options.panelEstates!==false){buildPanelCatalog();installPanelEstates();}
- return {GAME_LICENCE_POINTS,drivingLicence,hasDrivingLicence,drivingLicenceLabel,restoreDrivingLicences,awardDrivingLicence,panelHouseSpec,panelEstateCatalog,panelEstateGroups,worldRegistry,buildingLayoutRepairs,wordCentres,wordBay,wordTarget,wordExam,wordQuestion,wordScore,wordTiming,wordAdvance,restoreWord,seriousCollision,settlementDetails,settlementDetailsNear,pedestrianSceneBodies,pedestrianGroundPose,fixedStreetBodies,streetSolids,streetImpact,walkingBodies,cemeteries,playerExitStorage,playerQueueAssess,cpnGeometry,fuelQuizStart,fuelQuizQuestion,fuelQuizAnswer,fuelQuizCancel,restoreFuelQuiz,fuelQuizAvailable,practiceElevation,practiceGradient,raceTrack,raceTracks,coastalRaceTrack,coastalCircuitSand,coastPoint,coastDepth,coastBands,coastWaves,bathingSites,beachResorts,beachActive,beachPopulationNear,beachBuoysNear,raceSprinklersNear,wetRaceAt,terrainTracksNear,recordTerrainTracks,neighborhoodPlaygrounds,parkingFootball,neighborhoodPlayActive,neighborhoodPlayNear,playgroundGeometry,roadQuizBank,aidBank,missionGeneral,missionCategoryChallenges,legacyPreparationLessons,pineHive,borkiTrailMap,oldRoadStone,hillsCemetery,wierzbicaKiosk,junctionWorks,junctionChanges,bypassGeometry,owidzPhone,owidzFootway,garageBalance,yardVehicles,yardStage,dealers,salvageYard,ownsVehicle,buyVehicle,sellVehicle,restoreGarage,dealerAt,pendingWrecks,signSiteClear,cycleRoutes,cyclePoint,cycleSegmentsNear,recoveryDetails,createRecovery,recoveryTick,recoveryPhase,recoveryTruckPose,recoveryWreckPose,recoverySceneView,recoveryControls,recoveryActors,restoreRecoveryState,adrLoads,tankerLoad,adrCargo,adrMarkings,adrEncounterTick,adrNotice,footpaths,footpathsNear,footpathAt,footpathWalkers,staggerRoutes,staggerPose,staggerNear,homeAccesses,homeAccessWidth,homeAccessMesh,homeAccessNear,homeAccessLocation,inaccessibleHomes,propertySegmentClear,roadDashPhase,dashIntervals,vehicleLighting,roadSurfaceDetails,roadSurfaceMesh,preparationLessons,preparationPool,combinationSelfContact,bikeWheelbase,trailerGeometry,combinationBodies,trailerStep,restoreTrailer,playerBodies,playerContact,combinationWheels,registerStreetActors,playerContacts,drivingLimit,workLane,groundRibbon,sideMirror,workZones,surfaceSites,workPhase,workControl,surfaceTick,repairWheels,missionMarker,missionDistance,pauseMission,carryMissions,missionStage,missionStageHint,missionInteract,missionCanInteract,missionAtTarget,OVERVIEW_MAX_ZOOM,nearbyTrafficSave,restoreNearbyTraffic,restoreServiceState,warehouses,wasteBins,housingRoutes,beginParkingDeparture,beginParkingArrival,parkingMove,garbageWorkers,garbageBinPose,drivableLocation,roadSupportView,roadSupportLocation,roadSupportTick,restoreRoadSupport,travelPose,truckIndex,serviceFleet,dockStock,cargoColors,truckAt,schoolLines,schoolRun,schoolBusAt,schoolChildrenNear,rescueDepartureSeconds,medicalRescue,ambulanceTiming,hamlets,farmSave,restoreFarms,syncRuralWorld,crops,cropAt,learnerCatalog,initLearners,worldPopulationSave,restoreWorldPopulation,switchVehicle,farmSites,farmPose,farmMachinesNear,trainingWorldReport,npcTrainingVehicle,pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,urbanSplits,junctionGuidePoint,junctionPreview,assistJunctionTurn,playerTurnChoices,faunaNear,livingAnimalsNear,forestPlants,animalDimensions,animalContact,animalYield,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signWorldUnit,signFacePixels,planarArtMesh,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,signBoardSize,fixturePose,restoreFixtureDamage,winterAt,mountainHeight,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,streetIndex,takeStreetVehicle,streetInUse,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,trafficSpawnBand,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,streetWitnesses,startPursuit,pursuitActor,restorePursuit,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,junctionFillets,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,twoWheelKind,makeTwoWheelFall,fallenPlayerBike,fallenTwoWheelers,fallenRiders,pedestrianPose,pedestrianVisualPose,gaitFoot,gaitJoint,pedestrianAvoidance,pedestrianTrafficTick,pedestrianClearance,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,hornTraffic,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4,roadTerrain,roadHeight,roadSlope,impactRecord,needsWorkshop,workshopExit,cleanDamage,impactPose,impactEffects,visualMaterials,lampShadow,chassisMotion};
+ return {GAME_LICENCE_POINTS,drivingLicence,hasDrivingLicence,drivingLicenceLabel,restoreDrivingLicences,awardDrivingLicence,panelHouseSpec,panelEstateCatalog,panelEstateGroups,worldRegistry,buildingLayoutRepairs,wordCentres,wordBay,wordTarget,wordExam,wordQuestion,wordScore,wordTiming,wordAdvance,restoreWord,seriousCollision,settlementDetails,settlementDetailsNear,pedestrianSceneBodies,pedestrianGroundPose,fixedStreetBodies,streetSolids,streetImpact,walkingBodies,cemeteries,playerExitStorage,playerQueueAssess,cpnGeometry,fuelQuizStart,fuelQuizQuestion,fuelQuizAnswer,fuelQuizCancel,restoreFuelQuiz,fuelQuizAvailable,practiceElevation,practiceGradient,raceTrack,raceTracks,coastalRaceTrack,coastalCircuitSand,coastPoint,coastDepth,coastBands,coastWaves,bathingSites,beachResorts,beachActive,beachPopulationNear,beachBuoysNear,raceSprinklersNear,wetRaceAt,terrainTracksNear,recordTerrainTracks,neighborhoodPlaygrounds,parkingFootball,neighborhoodPlayActive,neighborhoodPlayNear,playgroundGeometry,roadQuizBank,aidBank,missionGeneral,missionCategoryChallenges,legacyPreparationLessons,pineHive,borkiTrailMap,oldRoadStone,hillsCemetery,wierzbicaKiosk,junctionWorks,junctionChanges,bypassGeometry,owidzPhone,owidzFootway,garageBalance,yardVehicles,yardStage,dealers,salvageYard,ownsVehicle,buyVehicle,sellVehicle,restoreGarage,dealerAt,pendingWrecks,signSiteClear,cycleRoutes,cyclePoint,cycleSegmentsNear,recoveryDetails,createRecovery,recoveryTick,recoveryPhase,recoveryTruckPose,recoveryWreckPose,recoverySceneView,recoveryControls,recoveryActors,restoreRecoveryState,adrLoads,tankerLoad,adrCargo,adrMarkings,adrEncounterTick,adrNotice,footpaths,footpathsNear,footpathAt,footpathWalkers,staggerRoutes,staggerPose,staggerNear,homeAccesses,homeAccessWidth,homeAccessMesh,homeAccessNear,homeAccessLocation,inaccessibleHomes,propertySegmentClear,roadDashPhase,dashIntervals,vehicleLighting,roadSurfaceDetails,roadSurfaceMesh,preparationLessons,preparationPool,combinationSelfContact,bikeWheelbase,trailerGeometry,combinationBodies,trailerStep,restoreTrailer,playerBodies,playerContact,combinationWheels,registerStreetActors,playerContacts,drivingLimit,workLane,groundRibbon,sideMirror,workZones,surfaceSites,workPhase,workControl,surfaceTick,repairWheels,missionMarker,missionDistance,pauseMission,carryMissions,missionStage,missionStageHint,missionInteract,missionCanInteract,missionAtTarget,OVERVIEW_MAX_ZOOM,nearbyTrafficSave,restoreNearbyTraffic,restoreServiceState,warehouses,wasteBins,housingRoutes,beginParkingDeparture,beginParkingArrival,parkingMove,garbageWorkers,garbageBinPose,drivableLocation,roadSupportView,roadSupportLocation,roadSupportTick,restoreRoadSupport,travelPose,truckIndex,serviceFleet,dockStock,cargoColors,truckAt,schoolLines,schoolRun,schoolBusAt,schoolChildrenNear,rescueDepartureSeconds,medicalRescue,ambulanceTiming,hamlets,farmSave,restoreFarms,syncRuralWorld,crops,cropAt,learnerCatalog,initLearners,worldPopulationSave,restoreWorldPopulation,switchVehicle,farmSites,farmPose,farmMachinesNear,trainingWorldReport,npcTrainingVehicle,pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,urbanSplits,junctionGuidePoint,junctionPreview,assistJunctionTurn,playerTurnChoices,faunaNear,livingAnimalsNear,forestPlants,animalDimensions,animalContact,animalYield,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signWorldUnit,signFacePixels,planarArtMesh,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,signBoardSize,fixturePose,restoreFixtureDamage,winterAt,mountainHeight,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,streetIndex,takeStreetVehicle,streetInUse,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,trafficSpawnBand,npcContact,npcCrashAhead,npcMedicalRescues,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,streetWitnesses,startPursuit,pursuitActor,restorePursuit,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,junctionFillets,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,twoWheelKind,makeTwoWheelFall,fallenPlayerBike,fallenTwoWheelers,fallMotion,fallenRiders,pedestrianPose,pedestrianVisualPose,gaitFoot,gaitJoint,pedestrianAvoidance,pedestrianTrafficTick,pedestrianClearance,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,hornTraffic,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4,roadTerrain,roadHeight,roadSlope,impactRecord,needsWorkshop,workshopExit,cleanDamage,impactPose,impactEffects,visualMaterials,lampShadow,chassisMotion};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;

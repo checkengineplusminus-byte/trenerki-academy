@@ -1,106 +1,105 @@
-// Regression for the handoff from the street / saddle to an accident and a saved game.
+// Every view must show one person, from the last upright pose to the bay.
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import worldEngine from '../public/academy/driving-world-engine.js';
-const options={population:false},E=worldEngine(options);
-const html=readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8');
-function section(a,b){
- const i=html.indexOf(a),j=html.indexOf(b,i);
- assert.ok(i>0&&j>i,a);return html.slice(i,j);
+import engine from '../public/academy/driving-world-engine.js';
+const E=engine({population:false});
+const road=E.roads.find(r=>r.name==='Droga Regionalna 1'&&r.urban&&r.len>80&&!r.oneway);
+function scene(speed,kind='pedestrian',block=false){
+ const g=E.fresh(E.defaultVehicle,false,'city');
+ Object.assign(g,E.lane(road,1,road.len*.55),{a:road.a,v:speed,worldT:100,t:20,roadQuiz:null,traffic:[]});
+ E.restoreTrailer(g,{});
+ const p=E.orientedPoint(g.x,g.y,g.a,Math.sign(speed)*(E.playerLength(g)/2+.23),.18);
+ const victim={...p,kind,id:'test-struck',a:road.a+1.48,v:1.15,walking:true,residentId:'resident-2'};
+ if(block)g.traffic.push({id:'another-car',kind:'car',road:road.id,dir:1,d:20,v:0,crashed:true,crashAt:99,
+  contactPose:{...E.orientedPoint(p.x,p.y,g.a,4.1,0),a:g.a}});
+ const before={x:g.x,y:g.y,a:g.a};
+ assert(E.startAccident(g,before,()=>.3,null,victim));
+ return {g,v:g.accident.victim,before};
 }
-const createView=new Function('E',
- section(' function citizenHash(',' function uniqueCitizens(')+
- section(' function citizenMesh(',' function citizenProjectedFaces(')+
- section('  function bicycleMotion(',' function previewVehicle(')+
- 'return {citizenMesh,citizenProfile,fallActor,fallingPerson,visualCitizen,renderVehicleMesh};');
-const view=createView(E);
-options.fallActor=view.fallActor;
-assert.ok(html.includes('worldEngine({fallActor})'));
-assert.ok(html.includes('fallingPerson(v);queue(')&&html.includes('fallingPerson(casualty)'));
-const depth=(x,y,z)=>x-y-.3*z,shade=c=>c;
-function sample(renderer,p,t=67){
- const colors=new Map();
- let min=Infinity,max=-Infinity;
- renderer.citizenMesh(p,t,17,depth,(points,color)=>{
-  let bounds=colors.get(color);
-  if(!bounds)colors.set(color,bounds={lo:[Infinity,Infinity,Infinity],hi:[-Infinity,-Infinity,-Infinity]});
-  for(const q of points){
-   assert.ok(q.every(Number.isFinite));
-   for(let i=0;i<3;i++){bounds.lo[i]=Math.min(bounds.lo[i],q[i]);bounds.hi[i]=Math.max(bounds.hi[i],q[i]);}
-   min=Math.min(min,q[2]);max=Math.max(max,q[2]);
+const near=(a,b)=>assert(Math.abs(a-b)<1e-7,a+' vs '+b);
+for(const kind of ['pedestrian','cyclist','motorcyclist'])for(const speed of [5,12,23,-12]){
+ const {v,g,before}=scene(speed,kind);
+ const {delay,contact}=v.arc,h=.005,mid=(delay+contact)*.5;
+ const lift=t=>E.fallMotion(v,t).lift;
+ near((lift(mid-h)-2*lift(mid)+lift(mid+h))/h**2,-9.81);
+ const start=E.fallMotion(v,0);
+ near(start.x,v.fallFromX);near(start.y,v.fallFromY);
+ const landed=E.fallMotion(v,v.fallDuration+.01);
+ near(landed.x,v.x);near(landed.y,v.y);near(landed.airborne,0);
+ const copy=JSON.parse(JSON.stringify(g));
+ E.restoreAccidentQuiz(copy);
+ assert.deepEqual(E.fallMotion(copy.accident.victim,.42),E.fallMotion(v,.42));
+ if(kind==='pedestrian'){
+  const pose=E.impactPose(g,g.damage,g.worldT);
+  near(pose.x,before.x);near(pose.y,before.y);
+  const sign=Math.sign(speed);
+  assert(((v.x-start.x)*Math.cos(g.a)+(v.y-start.y)*Math.sin(g.a))*sign>0);
+  if(Math.abs(speed)>=12){
+   assert(g.damage.motion,'moving car must settle after contact');
+   assert(((g.x-before.x)*Math.cos(g.a)+(g.y-before.y)*Math.sin(g.a))*sign>.05);
   }
- },shade,1);
- return {min,max,colors};
-}
-function person(g,t=0){
- const v=g.accident.victim;
- g.accident.arrivalElapsed=v.fallDuration*t;
- return view.fallingPerson(E.fallenRiders(g)[0]);
-}
-function world(v=10){
- const g=E.fresh(E.R.vehicles.findIndex(v=>v.model==='125p'));
- Object.assign(g,{worldT:67,t:67,v,a:0,traffic:[]});
- return g;
-}
-const reload=g=>{
- const state=JSON.parse(JSON.stringify(g));
- E.restoreAccidentQuiz(state);
- return state;
-};
-let poses=0;
-// An actual contact contains only a path ID. Its rendered resident can be a
-// different age, sex, body type, hairstyle and wardrobe than that path.
-for(let i=0;i<8;i++){
- const g=world(3+i*2),a=i*Math.PI/4;
- const p={kind:'pedestrian',id:i===0?0:'sidewalk-'+i,x:g.x+E.playerLength(g)/2+.23,y:g.y+.08,a,v:1.3,walking:true,walkDistance:.21+i*.16};
- const role=['woman','teen','adult','elder','service','child','adult','adult'][i];
- const resident={...p,x:p.x-.06,residentId:'person-'+i,outfitId:'look-'+i,role,backpack:i===0||i===1,reflective:i===4,child:i===5,sex:i<3?'female':'male',outfit:i===6?4:0};
- view.visualCitizen({...resident,a:a-.43,x:p.x-.12},66.93);
- const walk=view.visualCitizen(resident,67),profile=view.citizenProfile(walk),before=sample(view,walk);
- assert.ok(E.startAccident(g,g,()=>.2,null,p));
- const first=person(g);
- for(const key of ['role','residentId','outfitId','outfit','sex','backpack','reflective','child','gaitDistance','gaitSpeed'])assert.equal(first[key],walk[key],key);
- assert.equal(first.originalHeading,walk.a);
- assert.equal(first.id,p.id);assert.equal(first.fallFromX,walk.x);
- assert.ok(E.casualtyUnavailable(g,p.id));
- const after=sample(view,first);
- for(const color of [profile.cloth,profile.shoes,profile.hair]){
-  const left=before.colors.get(color),right=after.colors.get(color);
-  assert.ok(left&&right,color);
-  for(const bound of ['lo','hi'])for(let j=0;j<3;j++)assert.ok(Math.abs(left[bound][j]-right[bound][j])<.009,'no first-frame jump '+color);
  }
- let last=after.max;
- for(const t of [0,.09,.19,.32,.42,.49,.57,.65,.74,.88,1]){
-  const actor=person(g,t);
-  assert.deepEqual(view.citizenProfile(actor),profile);
-  const {colors,min,max}=sample(view,actor);
-  assert.ok(min>=.007&&Math.abs(last-max)<.58);
-  assert.ok(colors.has(profile.cloth)&&colors.has(profile.shoes));
-  if(t===1)assert.ok(min<.03&&max<.76&&max<before.max*.60,'settles on the pavement');
-  last=max;poses++;
+ for(const fps of [24,60,120]){
+  let prev=0;
+  for(let i=0;i<=fps*2;i++){
+   const m=E.fallMotion(v,i/fps);
+   assert(Object.values(m).every(Number.isFinite));
+   assert(m.travel>=prev-1e-9&&m.travel<=1.0000001);
+   prev=m.travel;
+   if(i%fps===0)assert.deepEqual(m,E.fallMotion(v,Math.round(i/fps)));
+  }
  }
- const newView=createView(E),loaded=person(reload(g),.37);
- assert.deepEqual(newView.citizenProfile(loaded),profile);
- assert.deepEqual(sample(newView,loaded,1234),sample(view,person(g,.37)));
 }
-console.log('PASS',poses,'pedestrian poses, 8 bearings, gait, clothes, stance, ground contact and fresh-view save recovery');
-for(const cycle of [true,false]){
- const g=world(),actor={id:cycle?'wheel':'tour',kind:cycle?'cycle':'motorcycle',model:cycle?undefined:'wsk',x:g.x+E.playerLength(g)*.5+.35,y:g.y,a:1.48,v:5,progress:1.16};
- const camera={width:720,height:540,tilt:.24,scaleAt:()=>50,depth,eye:{x:g.x-4,y:g.y-5,z:3}};
- const env={ctx:{},P:(x,y,z)=>[x,y-z],recoveryFaces:[],camera,g,ambient:1,shade,polygon:()=>{},weather:{},sunlight:{level:1},visualT:g.worldT,oblique:true,yaw:.31,quality:1};
- const model=cycle?{style:'cycle',color:'#465464'}:E.classicProfile(actor.model);
- view.renderVehicleMesh(env,actor.x,actor.y,actor.a,model,cycle?1.8:2.1,cycle?.65:.8,1.1,'#465464',false,actor);
- assert.ok(E.startAccident(g,g,()=>.2,null,{...actor,kind:cycle?'cyclist':'motorcyclist'}));
- const person0=person(g),helmet=cycle?'#e3b44d':'#e7e5d8',cloth=view.citizenProfile({id:actor.id,role:'adult'}).cloth;
- assert.equal(person0.seatedPose.limbs.length,2);
- assert.ok(env.recoveryFaces.some(f=>f.color===helmet));
- for(const t of [0,.17,.35,.57,.81,1]){
-  const p=person(g,t),shot=sample(view,p);
-  assert.ok(shot.colors.has(helmet)&&shot.colors.has(cloth));
-  if(t===1)assert.ok(shot.max<.75&&shot.min<.03);
-  assert.deepEqual(sample(createView(E),person(reload(g),t)),shot);
+const slow=scene(5).v,fast=scene(23).v,blocked=scene(23,'pedestrian',true).v;
+const distance=v=>Math.hypot(v.x-v.fallFromX,v.y-v.fallFromY);
+assert(fast.arc.vertical>slow.arc.vertical&&distance(fast)>distance(slow)+1);
+assert(distance(blocked)<distance(fast));
+console.log('PASS ballistic acceleration, braking distance, blocked path, forward and reverse at 24/60/120 Hz, reload.');
+{
+ const r=E.roads.find(r=>!r.oneway&&!r.urban&&r.len>500&&E.passZone(r,1,150)),g=E.fresh(E.defaultVehicle);
+ Object.assign(g,E.lane(r,1,90),{a:r.a,worldT:100,emergencyNext:1e9});
+ const id='injured-cyclist',cyclist={id,kind:'cycle',road:r.id,dir:1,d:150,v:0,crashed:true,crashAt:g.worldT};
+ g.traffic=[cyclist];
+ const rider=E.fallenRiders(g).find(v=>v.id===id);
+ for(let frame=1;frame<=210;frame++){
+  E.advanceWorld(g,.1);
+  const rescue=E.npcMedicalRescues(g).find(v=>v.patient.id===id);
+  const down=E.fallenRiders(g).filter(v=>v.id===id);
+  const lifted=!!(rescue?.visible&&rescue.showBed&&rescue.patient.onStretcher>0);
+  if(frame>=50&&frame<=156)assert(rescue,'missing crew frame '+frame);
+  if(frame<=156)assert.equal(Number(lifted)+(lifted?0:down.length),1);
+  if(frame>=50)assert(E.casualtyUnavailable(g,id));
+  if(frame<=100){
+   near(down[0].x,rider.x);near(down[0].y,rider.y);
+   near(down[0].fallElapsed,frame*.1);
+  }
+  assert.equal(E.fallenTwoWheelers(g).filter(o=>o.n.id===id).length,1);
+  if(frame===84||frame===132){
+   const saved=JSON.parse(JSON.stringify(g)),restored=Object.assign(E.fresh(E.defaultVehicle),saved);
+   E.restoreRecoveryState(restored,saved);
+   const view=E.npcMedicalRescues(restored).find(v=>v.patient.id===id);
+   near(view.patient.x,rescue.patient.x);near(view.patient.z,rescue.patient.z);
+   near(view.bed.y,rescue.bed.y);
+  }
+  if(frame>=170)assert.equal(down.length,0);
  }
- g.accident.victim.seatedPose={limbs:[]};
- assert.equal(reload(g).accident.victim.seatedPose,undefined);
+ assert(!E.npcMedicalRescues(g).some(r=>r.patient.id===id));
+ assert(!g.accident);
+ console.log('PASS continuous NPC rider, single ambulance handoff, attached stretcher, saved scene, no reappearance.');
 }
-console.log('PASS bicycle and motorcycle rig, clothes and helmet through release, ground contact and save recovery');
+{
+ const r=E.roads.find(r=>!r.oneway&&!r.urban&&r.len>500&&E.passZone(r,1,150)),g=E.fresh(E.defaultVehicle);
+ Object.assign(g,E.lane(r,1,90),{a:r.a,worldT:100,emergencyNext:1e9});
+ const id='crash-driver',car={id,kind:'car',road:r.id,dir:1,d:150,v:0,crashed:true,crashAt:g.worldT};
+ g.traffic=[car];
+ for(let i=0;i<52;i++)E.advanceWorld(g,.1);
+ const wreck=()=>E.npcRecoveryVehicles(g).find(v=>v.n.id===id);
+ assert(wreck().n.occupied);
+ for(let i=0;i<24;i++)E.advanceWorld(g,.1);
+ assert.equal(wreck().n.occupied,false);
+ const driver=E.streetWitnesses(g).filter(p=>p.id==='exit-'+id+'--1');
+ assert.equal(driver.length,1);
+ const saved=JSON.parse(JSON.stringify(g)),restored=Object.assign(E.fresh(E.defaultVehicle),saved);
+ E.restoreRecoveryState(restored,saved);
+ assert.equal(E.streetWitnesses(restored).filter(p=>p.id===driver[0].id).length,1);
+ console.log('PASS occupied wreck, roadside handover before winching, one driver after reload.');
+}

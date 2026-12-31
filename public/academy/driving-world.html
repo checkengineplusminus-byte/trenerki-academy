@@ -690,7 +690,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261231-clearance3"></script><script src="./driving-authored-renderer.js?v=20261231-ratunek2"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261231-uderzenie3"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js?v=20261231-clearance3"></script><script src="./driving-careers.js"></script><script src="./driving-residents.js?v=20261231-uderzenie3"></script><script src="./driving-life-ui.js?v=20261231-foot"></script><script src="./driving-audio.js?v=20261231-uderzenie3"></script>
+<script src="./driving-authored-mesh.js?v=20261231-clearance3"></script><script src="./driving-authored-renderer.js?v=20261231-bezwladnosc4"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261231-bezwladnosc4"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js?v=20261231-clearance3"></script><script src="./driving-careers.js"></script><script src="./driving-residents.js?v=20261231-bezwladnosc4"></script><script src="./driving-life-ui.js?v=20261231-foot"></script><script src="./driving-audio.js?v=20261231-uderzenie3"></script>
 <script src="./driving-practical-exam.js?v=20261231-yard"></script><script src="./driving-practical-routes.js?v=20261214"></script><script src="./driving-practical-visuals.js?v=20261231-yard"></script>
 <script>
 (function browser(){
@@ -2793,16 +2793,19 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      const height=sc*.19;if(height<2)return;
      const q=at(0,0,z+.035);if(q&&q.every(Number.isFinite)){ctx.fillStyle="#fff";ctx.font="bold "+Math.min(13,height)+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("L",q[0],q[1]);}
     };
-    const occupied=!env.preview&&!(player&&env.g?.playerAvatar?.outside)&&!actor?.riderDetached&&actor?.kind!=="trailer"&&(player||actor?.site===undefined&&!actor?.crashed&&!actor?.onRecoveryBed&&!actor?.recoveryBody&&!actor?.loaded);
+    const occupied=!env.preview&&!(player&&env.g?.playerAvatar?.outside)&&!actor?.riderDetached&&actor?.kind!=="trailer"&&(player||actor?.site===undefined&&!actor?.parked&&!actor?.onRecoveryBed&&(!actor?.recoveryBody||actor?.occupied)&&!actor?.loaded);
    // The smoked glass only shows a dark seat and occupant silhouette.
    function windowPeople(pt,side,lo=0,hi=1,front=true,bias=.065){
     if(!occupied||!oblique||sc<9||hi-lo<.16||side===0&&!front)return;
     const eye=camera.eye||{x:x-Math.cos(yaw)*10,y:y-Math.sin(yaw)*10},du=(eye.x-x)*c+(eye.y-y)*s,dv=-(eye.x-x)*s+(eye.y-y)*c;
     if(side===0&&(front?du<0:du>0)||side!==0&&side*dv<0)return;
     const n=citizenHash(String(actor?.id??(player?"player":"traffic")));
+    const hit=actor?.damage||(player?env.g?.damage:null),age=(env.visualT??env.g?.worldT)-hit?.at;
+    const sway=age>0&&age<1.2?Math.sin(age*12)*Math.exp(-5*age)*Math.min(1,(hit.deltaKmh||0)/29):0;
+    const axis=(hit?.hitAngle??hit?.angle??0),lean=sway*(side===0?Math.sin(axis):Math.cos(axis))*.082;
     const seat=u=>{
      // Construct every contour inside the actual trapezoid of the glass.
-     const ink=(vertices,col,order)=>face(vertices.map(([dx,h])=>pt(lo+(hi-lo)*(u+dx),h)),shade(col,ambient),bias+order*.012);
+     const ink=(vertices,col,order)=>face(vertices.map(([dx,h])=>pt(lo+(hi-lo)*(u+dx+lean*h),h-.043*Math.abs(sway)*h)),shade(col,ambient),bias+order*.012);
      ink([[-.18,.05],[-.156,.33],[-.116,.398],[-.042,.433],[-.037,.525],[.037,.525],[.044,.433],[.119,.395],[.154,.324],[.18,.05]],actor?.service===1?"#93594e":"#293f4b",1);
      ink([[-.056,.463],[-.078,.61],[-.074,.70],[-.05,.765],[.046,.765],[.073,.704],[.075,.60],[.054,.487],[.022,.452]],"#806d5e",2);
      ink([[-.075,.56],[-.083,.69],[-.053,.784],[.021,.804],[.068,.75],[.077,.667],[.018,.696],[-.038,.674]],"#30404a",3);
@@ -4982,8 +4985,25 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(walker)return typeof life==="undefined"?p:life?.residents?.([p])?.[0]??p;
   return {...p,role:"adult"};
  }
+ function groundedCitizen(p,bodies,t){
+  const target=E.pedestrianGroundPose(p,bodies),old=citizenMotionCache.get(String(p.id));
+  if(!old||t-old.t>.38||t<old.t||Math.hypot(old.x-p.x,old.y-p.y)>5)return target;
+  const dt=t-old.t;
+  if(target&&Math.hypot(old.x-target.x,old.y-target.y)<=.09+dt*4.5)return target;
+  // A new road block can change the closest clear patch instantly.
+  // Stay at the last clear spot or approach the next one on foot.
+  const clear=q=>bodies.every(b=>Math.hypot(q.x-b.x,q.y-b.y)>(b.length+b.width)*.5+1||E.pedestrianClearance(q,b)>=.339);
+  const last={...p,x:old.x,y:old.y,walking:false,v:0};
+  if(!clear(last))return target;
+  if(!target)return last;
+  const dx=target.x-old.x,dy=target.y-old.y,k=Math.min(1,2.1*dt/Math.max(.01,Math.hypot(dx,dy)));
+  const q={...target,x:old.x+dx*k,y:old.y+dy*k,a:Math.atan2(dy,dx),walking:true,v:2.1};
+  return clear(q)?q:last;
+ }
  function fallingPerson(v){
-  return {...v,originalHeading:v.a,a:v.fallA??v.a,falling:true};
+  const motion=E.fallMotion?.(v);
+  return {...v,originalHeading:v.a,a:v.fallA??v.a,falling:true,motion,
+   x:motion?.x??v.x,y:motion?.y??v.y,airborne:motion?.airborne||0,flightLift:Math.max(0,motion?.lift||0)};
  }
  // Grip, lens and beam use the same animated pose and heading as the rendered player.
  function walkingFlashlight(p,night,bodies){
@@ -5199,7 +5219,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const m=citizenProfile(p,fallback),H=m.height,B=m.build,base=p.z||0,faces=[];
   if(shadowRig&&(p.falling||p.riding))return;
   const duration=p.fallDuration||.94,elapsed=p.falling?Math.min(duration,Math.max(0,p.fallElapsed||0)):0;
-  const fall=elapsed/duration;
+  const motion=p.falling?p.motion:null,fall=motion?.phase??elapsed/duration;
   const phaseAt=(lo,hi)=>{const u=Math.max(0,Math.min(1,(fall-lo)/(hi-lo)));return u*u*(3-2*u);};
   const heading=citizenHeading(p,t),start=p.originalHeading??heading,delta=heading-start;
   // Select the supporting arm in the actor's frame, not the car's.
@@ -5215,7 +5235,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // not let a hand or a bent knee hang through the stretcher rails.
   const a=onCot?posture+E.ang(heading+Math.PI-posture)*onCot:posture,ca=Math.cos(a),sa=Math.sin(a);
   const fromX=Number.isFinite(p.fallFromX)?p.fallFromX:p.x,fromY=Number.isFinite(p.fallFromY)?p.fallFromY:p.y;
-  const travel=1-(1-fall)**2,px=p.falling?fromX+(p.x-fromX)*travel:p.x,py=p.falling?fromY+(p.y-fromY)*travel:p.y;
+  const travel=1-(1-fall)**2,px=motion?.x??(p.falling?fromX+(p.x-fromX)*travel:p.x),py=motion?.y??(p.falling?fromY+(p.y-fromY)*travel:p.y);
   // Preserve the actual saddle height, helmet, grips and pedal positions.
   const rig=p.falling&&p.riderSeparation?p.seatedPose:null;
   const pivot=rig?.hip?.[2]??H*.487,reachH=rig?1.73:H;
@@ -5225,7 +5245,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const support=(rig ? (rig.cycle ? .11 : .085) : .166)-.057*speedRatio;
   const free=Math.max(0,elapsed-support),bend=reachH*(rig?.018:.061)*phaseAt(0,.28);
   const floor=reachH*(.107+.012*Math.abs(uy));
-  const drop=pivot-bend-4.905*free*free;
+  // Map the last centimetres to the actual hip height of this model.
+  // No gravity restart during pickup, and no frame integration in mirrors.
+  const gap=pivot-bend-floor;
+  const drop=motion?.contact?pivot-bend+(motion.lift>=0?motion.lift:
+   elapsed>=motion.contact?-gap+motion.bounce:motion.lift*gap/p.arc.drop):pivot-bend-4.905*free*free;
   const compression=phaseAt(.49,.67)*(1-phaseAt(.7,.91));
   const pelvis=Math.max(floor,drop)-reachH*(.012*compression+.009*settle);
   const angle=Math.PI*.5*phaseAt(.14,.79)-(.17+.12*speedRatio)*yieldLeg+.11*brace-.055*Math.sin(Math.PI*settle);
@@ -5255,9 +5279,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const lx=Math.cos(azimuth),ly=Math.sin(azimuth),contrast=sun?.level!=null?.09+.15*sun.level:.20;
   // The rings share vertex arrays between adjacent faces. Transform and
   // sample each distinct vertex once per pose, never across actors or frames.
+  let tiltHead=null;
   const vertexCache=new WeakMap();
   const emit=(q,color,k=1)=>{const points=new Array(q.length);let total=0;
-   for(let i=0;i<q.length;i++){let entry=vertexCache.get(q[i]);if(!entry){const v=world(q[i]);if(!Number.isFinite(v[0])||!Number.isFinite(v[1])||!Number.isFinite(v[2]))return;const d=depth(v[0],v[1],v[2]);entry={v,d:Number.isFinite(d)?d:0};vertexCache.set(q[i],entry);}points[i]=entry.v;total+=entry.d;}
+   for(let i=0;i<q.length;i++){let entry=vertexCache.get(q[i]);if(!entry){const v=world(tiltHead?tiltHead(q[i]):q[i]);if(!Number.isFinite(v[0])||!Number.isFinite(v[1])||!Number.isFinite(v[2]))return;const d=depth(v[0],v[1],v[2]);entry={v,d:Number.isFinite(d)?d:0};vertexCache.set(q[i],entry);}points[i]=entry.v;total+=entry.d;}
    faces.push({points,color:shade(color,ambient*k),d:total/points.length});};
   const facets=pixels<24?4:pixels<42?6:pixels<110?8:12,add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
   function tube(a,b,r1,r2,color,flat=1){
@@ -5301,16 +5326,26 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    emit(rings[0],color,.96);emit(rings.at(-1),color,.87);return rings;
   }
   const lerp=(a,b,f)=>[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f];
-  // Only the falling actor needs terrain constraints. Solve the targets in
-  // the ground plane, then place each hinge on the intersection of two bone
-  // spheres. Keep the unmodified gait / seated pose on the first frame.
-  function fallLimb(side,root,initial,joint,leg,bone){
+  // Keep a preferred bend plane, even with a hand extended straight ahead.
+  // The same upper and lower lengths are used in motion, on impact and at rest.
+  function hingePoint(a,b,upper,lower,pole){
+   const d=add(b,mul(a,-1)),r=Math.hypot(...d);
+   const axis=r>.00001?mul(d,1/r):[0,0,-1];
+   const l=Math.min(upper+lower-.00001,Math.max(Math.abs(upper-lower)+.00001,r));
+   const x=(l*l+upper*upper-lower*lower)/(2*l);
+   let normal=cross(axis,cross(pole,axis));
+   if(Math.hypot(...normal)<.0001)normal=cross(axis,Math.abs(axis[1])<.9?[0,1,0]:[1,0,0]);
+   return add(a,add(mul(axis,x),mul(norm(normal),Math.sqrt(Math.max(0,upper*upper-x*x)))));
+  }
+  // Settle from the actual step (or crank position) at impact. In flight the
+  // extremities trail the pelvis before the nearer arm reaches for the ground.
+  function fallLimb(side,root,initial,joint,leg,upper,lower=upper){
    if(!fall)return [initial,joint];
    const along=[sx,sy,st],across=[-uy,ux,0],up=[-ux*st,-uy*st,ct];
    const dot=(v,n)=>v[0]*n[0]+v[1]*n[1]+v[2]*n[2];
    const ground=(f,r,z)=>add([0,0,pivot],add(add(mul(along,f),mul(across,r)),mul(up,z-pelvis)));
-   const near=side===fallSide;
-   const H=reachH,shift=dot(root,along)-pivot*st,lateral=dot(root,across);
+   const near=side===fallSide,air=p.airborne||0;
+   const H=reachH,span=upper+lower,shift=dot(root,along)-pivot*st,lateral=dot(root,across);
    const front=Math.max(0,ux),back=Math.max(0,-ux);
    let end,pole,blend;
    if(leg){
@@ -5320,19 +5355,17 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
       initial[1]*Math.cos(delta)-initial[0]*Math.sin(delta)-sideways,.075);
     const timing=near?0:.055,slip=phaseAt(.1+timing,.53+timing);
     const lag=near?.092:.016;
-    const extension=bone*2-H*(.022+lag*(1-.69*front)+.07*yieldLeg);
+    const extension=span-H*(.022+lag*(1-.69*front)+.07*yieldLeg);
     const z=.072+H*(.062*front+.004*back+(.019+lag*.69)*yieldLeg);
     const distance=Math.sqrt(Math.max(0,extension**2-(pelvis-z)**2));
     const rest=ground(shift-distance,lateral+side*H*(.025+.061*yieldLeg+.031*contact),z);
     end=rig?rest:lerp(planted,rest,slip);
     blend=phaseAt(0,rig?.43:initial[2]>.088?.27:.14);
-    // A trailing knee bends more than the leading knee. During a forward
-    // fall the shin rolls to the side instead of folding into the pavement.
     pole=add([1,side*.22*releaseStep,0],add(mul(across,-uy*contact*.7),mul(up,contact*(.5+.46*front))));
    }else{
     const reach=near?.17:.105;
     const f=shift+H*((reach-.21*back)*brace+(.105*front-.155*back+(near?.046:-.08))*contact);
-    const r=lateral+H*(side*(.11*brace+.164*contact)-uy*(near?.318:.105)*contact);
+    const r=lateral+H*(side*(.147*brace+.185*contact)-uy*(near?.094:.063)*contact);
     const z=H*(.041+.065*(1-contact));
     const push=ground(f,r,z);
     const release=add(root,[H*(.08+ux*.11),side*H*.103+uy*H*.105,-H*.18]);
@@ -5340,25 +5373,34 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     blend=phaseAt(.015,near?.34:.43);
     pole=add([-1,side*.53*releaseStep,-.56*releaseStep],add(mul(across,side*.66*contact),mul(up,contact*(.34+back*.86))));
    }
+   if(air){
+    const trail=Math.sin(Math.PI*phaseAt(near?.04:.1,near?.76:.87)),splay=(near?1:-1)*trail;
+    const trailing=leg?[-H*(.13+.07*splay)*ux,H*(side*.058-.135*uy),-span*(.81-.10*splay)]:
+     [H*(.118-.17*ux),H*(side*(.15+.059*splay)-.115*uy),-span*(.56-.21*splay)];
+    end=lerp(end,add(root,trailing),air);
+   }
    if(onCot){
-    const supported=ground(shift-bone*(leg?1.95:1.87),side*(leg?.105:.189),leg?.112:.161);
+    const supported=ground(shift-span*(leg?.975:.935),side*(leg?.105:.189),leg?.112:.161);
     end=lerp(end,supported,onCot);
     pole=lerp(pole,leg?up:add(mul(across,side*.53),mul(up,-.35)),onCot);
    }
-   const offset=add(lerp(initial,end,blend),mul(root,-1)),length=Math.min(Math.hypot(...offset),bone*1.987);
-   const axis=norm(offset),tip=add(root,mul(axis,length));
-   const normal=norm(cross(axis,cross(pole,axis)));
-   let hinge=add(lerp(root,tip,.5),mul(normal,Math.sqrt(Math.max(0,bone**2-.25*length**2))));
-   // Blend from the source bend (the crank, peg or previous footfall).
-   hinge=lerp(joint,hinge,blend);
+   const offset=add(lerp(initial,end,blend),mul(root,-1)),d=Math.hypot(...offset);
+   const tip=add(root,mul(offset,Math.min(1,(span-.0001)/Math.max(d,.0001))));
+   // Blend the bend direction instead of moving a solved joint through the
+   // bone. A fully extended knee can then flex without changing leg length.
+   const fromJoint=add(joint,mul(root,-1)),dir=norm(add(initial,mul(root,-1)));
+   const source=norm(cross(dir,cross(fromJoint,dir)));
+   const bend=lerp(source,norm(pole),blend);
+   let hinge=hingePoint(root,tip,upper,lower,bend);
+   if(rig)hinge=lerp(joint,hinge,blend);
    const clearance=leg?.047:.035,z=pelvis+dot(hinge,up)-pivot*ct;
    if(z<H*clearance)hinge=add(hinge,mul(up,H*clearance-z));
    return [tip,hinge];
   }
   function clothedLimb(a,j,b,r,col,kind,phase){
    const sleeve=kind==="sleeve",wide=sleeve?(m.style==="coat"||m.style==="jacket"?1.24:1.11):(m.style==="tracksuit"?1.17:m.denim?1.21:1.13),k=loose*wide;
-   const nodes=[lerp(a,j,sleeve?-.10:-.03),a,lerp(a,j,.45),lerp(a,j,.85),j,lerp(j,b,.30),lerp(j,b,.78),lerp(j,b,.88),lerp(j,b,sleeve?.98:.96)];
-   const radii=sleeve?[.90,1.19,1.10,.96,.94,.98,.83,.90,.67]:[.62,.85,1.07,1.02,.97,.98,.84,.87,.77];
+   const nodes=[lerp(a,j,sleeve?-.13:-.065),a,lerp(a,j,.38),lerp(a,j,.80),j,lerp(j,b,.28),lerp(j,b,.72),lerp(j,b,.87),lerp(j,b,sleeve?.99:.98)];
+   const radii=sleeve?[.54,1.06,1.03,.88,.86,.92,.74,.76,.62]:[.92,1.12,1.08,.86,.81,.91,.72,.76,.66];
    const rings=fabricTube(nodes,radii.map(v=>v*k*r),col,sleeve?.94:1.04,phase,true);
    if(!tailored||!rings||rings.length!==nodes.length)return;
    // Piping, seams and reflective cuffs sit on the changing sleeve surface.
@@ -5381,9 +5423,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   // Shared anatomical cross sections. Local +x is the front.
   function contour(sections,material,light=.95,fabric=0){
-   const rings=sections.map(([x,y,z,rx,ry],j)=>Array.from({length:facets},(_,i)=>{
+   const rings=sections.map(([x,y,z,rx,ry,twist=0,roll=0,incline=0],j)=>Array.from({length:facets},(_,i)=>{
     const th=i*2*Math.PI/facets,w=1+fabric*(.57*Math.cos(3*th+j*.76+clock*1.7)+.26*Math.sin(5*th-j*.93-clock*1.25));
-    return [x+rx*w*Math.cos(th),y+ry*w*Math.sin(th),z+(fabric&&j===0?H*.012*fabric*Math.sin(3*th+clock*2):0)];
+    const c=Math.cos(th),s=Math.sin(th);
+    const forward=rx*w*c+twist*s;
+    return [x+forward*Math.cos(incline),y+ry*w*s,z+roll*s-forward*Math.sin(incline)+(fabric&&j===0?H*.012*fabric*Math.sin(3*th+clock*2):0)];
    }));
    for(let k=0;k<rings.length-1;k++)for(let i=0;i<facets;i++){const j=(i+1)%facets,th=(i+.5)*Math.PI*2/facets;
     const col=typeof material==="function"?material(k,th):material;
@@ -5394,16 +5438,20 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    return rings;
   }
   function headMesh(x,y,z,h){
+   // The jaw narrows towards the chin. Keep the profiles anonymous.
+   if(m.young)h*=1.13;
+   const jaw=m.woman||m.young?.89:1,span=1+((m.n>>>5)%5-2)*.025;
    const f=m.skin,hair=m.hair,headSections=[
-    [x+.013*h,y,z-.065*h,.026*h,.027*h],[x+.013*h,y,z-.047*h,.044*h,.042*h],
-    [x+.004*h,y,z-.013*h,.052*h,.051*h],[x-.002*h,y,z+.025*h,.054*h,.052*h],
-    [x-.009*h,y,z+.053*h,.041*h,.045*h],[x-.012*h,y,z+.069*h,.012*h,.018*h]];
-   contour(headSections,(k,th)=>k>=4||Math.cos(th)<-.18&&k>=1||Math.cos(th)<.52&&k>=3?hair:f);
+    [x+.024*h,y,z-.064*h,.017*h,.019*h*jaw],[x+.011*h,y,z-.053*h,.036*h,.034*h*jaw],
+    [x+.001*h,y,z-.027*h,.049*h,.043*h*span],[x-.002*h,y,z+.005*h,.055*h,.046*h*span],
+    [x-.005*h,y,z+.032*h,.056*h,.047*h*span],[x-.009*h,y,z+.052*h,.042*h,.04*h],
+    [x-.011*h,y,z+.067*h,.021*h,.021*h]];
+   contour(headSections,(k,th)=>k>=5||Math.cos(th)<-.22&&k>=1||Math.cos(th)<.52&&k>=4?hair:f);
    if(p.riding)return;
    // A small bridge and ears give the blank profile a readable direction.
    if(tailored){
-    for(const side of [-1,1])volume(x-.009*h,y+side*.05*h,z-.008*h,.009*h,.006*h,.014*h,f);
-    const a=[x+.053*h,y,z+.016*h],b=[x+.056*h,y-.008*h,z-.02*h],d=[x+.056*h,y+.008*h,z-.02*h],tip=[x+.066*h,y,z-.014*h];
+    for(const side of [-1,1])volume(x-.009*h,y+side*.045*h*span,z-.008*h,.008*h,.006*h,.015*h,f);
+    const a=[x+.052*h,y,z+.011*h],b=[x+.049*h,y-.007*h,z-.02*h],d=[x+.049*h,y+.007*h,z-.02*h],tip=[x+.062*h,y,z-.014*h];
     emit([a,b,tip],f,1.02);emit([a,tip,d],f,.88);emit([b,d,tip],f,.71);
    }
    // Keep the same anonymous silhouette in the street, mirrors and falls.
@@ -5414,8 +5462,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    if(tailored&&!p.helmet&&!p.work){
     // Layer the crown and the hairline, keeping the head featureless.
-    contour([[x-.013*h,y,z+.023*h,.052*h,.053*h],[x-.006*h,y,z+.047*h,.052*h,.052*h],
-     [x-.013*h,y,z+.066*h,.036*h,.039*h],[x-.016*h,y,z+.074*h,.015*h,.020*h]],(k,th)=>shade(hair,.96+.11*k+.078*Math.sin(th*4+.23)),.96);
+    contour([[x-.015*h,y,z+.016*h,.049*h,.049*h],[x-.006*h,y,z+.039*h,.057*h,.05*h],
+     [x-.009*h,y,z+.059*h,.043*h,.04*h],[x-.012*h,y,z+.071*h,.018*h,.021*h]],(k,th)=>shade(hair,.96+.11*k+.078*Math.sin(th*4+.23)),.96);
    }
    if(m.hairStyle==="permed"||m.hairStyle==="curly"){
     for(let i=0;i<5;i++){const theta=i*Math.PI*2/5;volume(x-.012*h+.030*h*Math.cos(theta),y+.044*h*Math.sin(theta),z+.052*h,.028*h,.022*h,.022*h,hair);}
@@ -5432,16 +5480,30 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    emit([a,b,up(b),up(a)],color,.8);emit([b,c,up(c),up(b)],color,.94);emit([c,d,up(d),up(c)],color,.73);emit([d,a,up(a),up(d)],color,.89);emit([up(a),up(b),up(c),up(d)],color,1.07);
   }
   function bareLimb(a,j,b,r1,r2,r3,color){
-   fabricTube([lerp(a,j,-.055),a,lerp(a,j,.75),j,lerp(j,b,.30),lerp(j,b,.85),lerp(j,b,1.025)],[r1*.94,r1,r2*1.09,r2,r2*.98,r3*1.22,r3],color,.95,0,false,0);
+   fabricTube([lerp(a,j,-.055),a,lerp(a,j,.41),lerp(a,j,.82),j,lerp(j,b,.31),lerp(j,b,.79),lerp(j,b,1.025)],[r1*.86,r1,r1*.94,r2*.93,r2*.94,r2*1.09,r3*1.04,r3*.97],color,.95,0,false,0);
   }
-  function handMesh(wrist,elbow,side,h=H){
-   const d=norm(wrist.map((v,i)=>v-elbow[i])),dir=Math.hypot(...d)>.5?d:[0,0,-1];
-   let across=norm(cross(dir,[1,0,0]));if(Math.hypot(...across)<.1)across=norm(cross(dir,[0,1,0]));
-   const at=(u,v=0)=>add(wrist,add(mul(dir,h*u),mul(across,h*v)));
-   tube(at(-.014),at(.022),h*.019,h*.023,m.skin,.84);tube(at(.014),at(.058),h*.025,h*.023,m.skin,.70);
-   volume(...at(.048),h*.023,h*.023,h*.028,m.skin);tube(at(.022,-side*.015),at(.052,-side*.027),h*.010,h*.009,m.skin);
-   if(scale>=14)for(const k of [-1.5,-.5,.5,1.5])tube(at(.048,k*.011),at(.074-Math.abs(k)*.003,k*.011),h*.0065,h*.0058,m.skin);
-   else tube(at(.050),at(.073),h*.021,h*.017,m.skin,.66);
+  function handMesh(wrist,elbow,side,grasp=false){
+   const dir=norm(add(wrist,mul(elbow,-1)));
+   // Keep the thumb forward and the palm towards the thigh. Rotate the
+   // curved fingertips in towards the palm when grasping a rail or tool.
+   let across=norm(cross(dir,[0,1,0]));
+   if(Math.abs(dir[1])>.99)across=[1,0,0];
+   const inward=mul(norm(cross(dir,across)),side);
+   const at=(u,v=0,curl=0)=>add(wrist,mul(add(mul(dir,u),add(mul(across,v),mul(inward,curl))),H));
+   const ring=(u,wide,thick)=>Array.from({length:facets},(_,i)=>{const a=i*Math.PI*2/facets;return at(u,wide*Math.cos(a),thick*Math.sin(a));});
+   const palm=[ring(-.009,.017,.014),ring(.025,.024,.014),ring(.05,.022,.012)];
+   for(let i=0;i<facets;i++){
+    const j=(i+1)%facets;
+    for(let k=0;k<2;k++)emit([palm[k][i],palm[k][j],palm[k+1][j],palm[k+1][i]],m.skin,.95+.15*Math.cos(i*Math.PI*2/facets));
+   }
+   emit(palm[2],m.skin);
+   tube(at(.014,.012),at(.044,.025,grasp?.014:.008),H*.009,H*.007,m.skin);
+   if(nearCloth)for(const k of [-1.5,-.5,.5,1.5]){
+    const v=k*.0105,tip=.094-Math.abs(k-.32)*.007;
+    const knuckle=at(grasp?.063:.069,v,grasp?.013:.005);
+    tube(at(.044,v),knuckle,H*.006,H*.0056,m.skin);
+    tube(knuckle,at(grasp?.049:tip,v*.94,grasp?.028:.013),H*.0056,H*.0042,m.skin);
+   }else tube(at(.048),at(grasp?.063:.084,0,grasp?.022:.009),H*.018,H*.012,m.skin,.74);
   }
   // Shoe geometry follows the ankle, with differentiated lasts, soles and shafts.
   function shoeMesh(ankle,h,kind=m.shoeKind){
@@ -5506,59 +5568,160 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const gait=p.gaitPhase??((p.gaitDistance??p.walkDistance??clock*speed)/strideLength);
   const phase=((gait+(m.n%1000)/1000)%1+1)%1,wave=phase*Math.PI*2,duty=.62-.195*run;
   const relaxed=seated||p.work||p.directing?0:1-releaseStep,idle=relaxed*(1-stepStrength),bias=m.n%2?1:-1;
-  const breath=H*.0055*Math.sin(clock*(1.53+(m.n%8)*.065)+m.n%17)*(1-releaseStep);
+  const breath=H*.0047*Math.sin(clock*(1.53+(m.n%8)*.065)+m.n%17)*(1-releaseStep);
   const weight=-Math.cos(wave-duty*Math.PI)*stepStrength,rest=idle*(.44*bias+.56*Math.sin(clock*.78+m.n%29));
-  const wobble=p.unsteady?(p.wobble||0)*relaxed:0;
-  const bob=H*stepStrength*(.010-.024*run-(.011+.011*run)*Math.cos(wave*2));
-  const hip=seated?(p.playing==="swing"?.14:.48):H*.483+bob-(p.crouch||0)*H*.266;
-  const shoulder=hip+H*.31-(p.crouch||0)*.155+breath-H*.104*(p.bend||0),head=shoulder+H*(.128-.021*brace);
-  const lean=(p.crouch||0)*.31+H*.21*(p.bend||0)+(p.work==="shovel"||p.work==="rake"?.10+.045*Math.sin(t*1.55+m.n%7):(old?.065:0)+H*(.011*idle+.026*stepStrength+.074*run+.036*Math.abs(wobble))+.52*breath)*(1-contact)+H*.048*yieldLeg;
-  const sway=H*(.027*weight+.031*rest+.028*wobble);
+  const wobble=p.unsteady?(p.wobble||0)*relaxed:0,crouch=p.crouch||0,trunkBend=p.bend||0;
+  const direction=p.gaitAngle||0,advance=Math.cos(direction),across=Math.sin(direction);
+  const sway=H*((.023-.008*run)*weight+.022*rest+.028*wobble);
   const upperSway=sway*.67+H*(.012*rest+.071*wobble+.006*idle*Math.sin(clock*.59+m.n%7));
-  const chestSway=sway+(upperSway-sway)*.65,rollHeight=H*(.009*weight-.014*rest-.036*wobble);
-  const coat=m.style==="coat",skirt=["skirt","miniskirt","dress"].includes(m.style),dress=m.style==="dress",mini=m.style==="miniskirt",jacket=m.style==="jacket",width=H*.22*B;
-  const hipTwist=H*(.012*bias*idle-(.022+.009*run)*stepStrength*Math.cos(wave-.36));
-  const shoulderTwist=-hipTwist*1.35+H*(.009*rest+.021*wobble);
-  // Both levels of detail use one skeleton. Shift the hips over the foot in
-  // stance, allow the opposite shoulder to lead and flex elbows on the run.
+  const chestSway=sway+(upperSway-sway)*.65,rollHeight=H*(.006*weight-.01*rest-.036*wobble);
+  const coat=m.style==="coat",skirt=["skirt","miniskirt","dress"].includes(m.style),dress=m.style==="dress",mini=m.style==="miniskirt",jacket=m.style==="jacket";
+  const width=H*(m.young?.204:m.woman?.205:.221)*B;
+  const hipTwist=H*(.009*bias*idle-(.014+.009*run)*stepStrength*advance*Math.cos(wave-.31));
+  const shoulderTwist=-hipTwist*1.39+H*(.007*rest+.021*wobble);
+  const thigh=.235*H,shin=.232*H,upperArm=.175*H,forearm=.148*H;
+  const smooth=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u);};
+  const kneel=p.medic?(p.kneel??smooth((crouch-.4)/.6)):0;
+  const boot=m.shoeKind==="boot"||m.shoeKind==="workboot",heel=m.shoeKind==="heel";
+  const shoeLength=H*(boot?.089:heel?.075:m.shoeKind==="flat"||m.shoeKind==="loafer"?.072:.082);
+  // Heel rocker, then a planted sole, then the ball of the foot. Rotate
+  // about the point of support, compensating the ankle's horizontal travel.
+  // In the swing phase the knee flexes early, then extends before touchdown.
+  function footfall(side){
+   const q=(phase+(side>0?.5:0))%1,u=Math.max(0,(q-duty)/(1-duty));
+   const lift=H*(.043+.078*run),step=E.gaitFoot(q,strideLength,duty,lift,stepStrength);
+   const stride=stepStrength*advance,land=-(.21-.13*run),push=.42+.29*run;
+   const pitch=(1-kneel)*stride*(q<duty?land*(1-smooth(q/(duty*.19)))+push*smooth((q/duty-.73)/.27)
+    :push+(land-push)*smooth((u-.23)/.64)+(.06+.31*run)*Math.sin(Math.PI*u)**2)+(side>0?1.02*kneel:0);
+   const anchor=(pitch>0?shoeLength:-shoeLength)*.93+H*.036;
+   const c=Math.cos(pitch),s=Math.sin(pitch),dx=anchor*(1-c)+.075*s,dz=anchor*s+.075*(c-1);
+   // A carrier can step sideways or back while still facing the handles.
+   const spread=.066-.025*stepStrength+.012*Math.abs(wobble)+.091*Math.abs(across)*stepStrength;
+   const lateral=side*H*spread+step.x*across*.47;
+   const reach=step.x*advance+dx+side*bias*H*.037*idle;
+   const restFoot=H*(.218+side*bias*.029+.009*Math.sin(m.n));
+   const fixed=p.ankles?.[side>0?1:0];
+   // Lower onto one knee, with the rear toes tucked under the raised
+   // heel and the other foot planted forward to support the lift.
+   const placement=kneel?lerp([reach-dx,lateral,step.z],[H*(side>0?-.219:.183),side*H*(side>0?.056:.087),0],kneel):[reach-dx,lateral,step.z];
+   const ankle=fixed||(seated?[restFoot,lateral,p.playing==="swing"?-.18:.075]:
+    [placement[0]+dx,placement[1],.075+dz+placement[2]*(1+.26*Math.sin(u*Math.PI*2))]);
+   const root=[side*hipTwist*(1-kneel),sway*(1-kneel)+side*H*(m.woman?.053:.048),0];
+   return {q,root,ankle,pitch:fixed||seated?0:pitch};
+  }
+  const feet=[footfall(-1),footfall(1)];
+  // During a walk the pelvis rides over the extended stance leg. During
+  // a run it drops on the loaded knee and rises between ground contacts.
+  const walkRise=.448-.012*Math.cos(2*wave-.57),runRise=.413+.02*Math.cos(2*wave+.47);
+  let hip=seated?(p.playing==="swing"?.14:.48):.075+H*(.463+(1-kneel)*stepStrength*(walkRise+(runRise-walkRise)*run-.463)-.266*crouch);
+  if(!seated)for(const {root,ankle} of feet){
+   const horizontal=(ankle[0]-root[0])**2+(ankle[1]-root[1])**2;
+   hip=Math.min(hip,ankle[2]+Math.sqrt(Math.max(0,(thigh+shin-.002)**2-horizontal)));
+  }
+  const shoulder=hip+H*(seated?.308:.291)-crouch*.155+breath-H*.104*trunkBend;
+  const lean=crouch*.31+H*.21*trunkBend+(p.work==="shovel"||p.work==="rake"?.13+.06*Math.sin(clock*1.55+m.n%7):(old?.065:0)+H*(.006*idle+.024*stepStrength+.067*run+.036*Math.abs(wobble))+.52*breath)*(1-contact)+H*.048*yieldLeg;
+  // Incline the neck with the torso and turn the head on landing. Its
+  // centre stays clear of the road rather than folding under the shoulders.
+  const nod=(1-releaseStep)*(.42*crouch+.46*trunkBend+(p.phone?.32:p.work?.15:old?.09:0)+.041*run+.021*stepStrength*Math.sin(2*wave-.4))-.16*ux*contact;
+  const head=shoulder+H*(.128-.019*brace-.061*(1-Math.cos(nod)));
+  const glance=(!p.riding&&!seated)?(1-releaseStep)*Math.sin(clock*.91+m.n%13)*Math.pow(Math.max(0,Math.sin(clock*.68+m.n%19)),4):0;
+  const headX=lean+.008+.005*H*stepStrength*Math.cos(wave-.5)+H*(.065*Math.sin(nod)+.019*brace-.021*ux*contact);
+  const headY=upperSway+H*.017*wobble+(seated?.018*Math.sin(clock*.48+m.n):0)+H*(.012*glance-.024*uy*contact);
+  const headYaw=(p.look??(glance*.42+stepStrength*.041*Math.sin(wave-.55)))*(1-releaseStep)-fallSide*contact*(.18+.61*Math.max(0,ux))*(1-onCot);
+  function turnHead(){
+   if(headYaw)lookPivot=[headX,headY,Math.cos(headYaw),Math.sin(headYaw)];
+   if(nod){
+    const c=Math.cos(nod),s=Math.sin(nod);
+    tiltHead=([x,y,z])=>[headX+(x-headX)*c+(z-head)*s,y,head+(z-head)*c-(x-headX)*s];
+   }
+  }
+  const digging=!moving&&!p.falling&&(p.work==="shovel"||p.work==="rake"),stroke=Math.sin(clock*1.55+m.n%7);
+  const toolGrip=digging?[.13+stroke*.105,-.153,hip+.30+stroke*.047]:null,toolTip=digging?[.62+stroke*.214,.17,.061+.026*(1+Math.cos(clock*1.55+m.n%7))]:null;
+  const cane=old&&!seated&&!p.phone&&!p.companion&&!p.flashlight&&!p.work&&!p.right;
+  // Use the same joints for limbs and shadows. The upper arm swings against
+  // the leg, with a delayed forearm and an increasingly flexed running pose.
   function walkingLimbs(side){
-   const q=(phase+(side>0?.5:0))%1,step=E.gaitFoot(q,strideLength,duty,H*(.072+.078*run),stepStrength);
-   const lateral=side*H*(.066-.015*stepStrength+.012*Math.abs(wobble)),root=[side*hipTwist,sway+side*H*.049,hip];
-   // Rest one foot slightly ahead of the other, directly under the knee.
-   const restFoot=H*(.226+side*bias*.029+.009*Math.sin(m.n));
-   let ankle=[seated?restFoot:step.x+side*bias*H*.047*idle,lateral,seated&&p.playing==="swing"?-.18:.075+step.z];
-   if(!p.falling&&p.ankles?.[side>0?1:0])ankle=p.ankles[side>0?1:0];
-   let knee=seated?[H*.231,lateral*.91,hip-.023+.008*side*bias]:E.gaitJoint(root,ankle,H*.242,H*.242,1);
-   if(p.falling)[ankle,knee]=fallLimb(side,root,ankle,knee,true,H*.242);
-   const sh=[lean*.8+side*shoulderTwist,upperSway+side*width*.47,shoulder-H*.018+side*rollHeight];
-   const swing=-Math.cos(q*Math.PI*2-.32)*stepStrength;
-   const lift=.019*idle*(1+side*rest)+.092*run+.049*Math.abs(wobble);
-   const reach=.021*idle+(.118+.025*run)*swing+.055*run+.012*idle*Math.sin(clock*1.27+side+m.n%5);
-   const hand=[sh[0]+H*reach,upperSway*.68+side*(width*.70+H*(.078*Math.abs(wobble)+.014*run)),sh[2]-H*(.259-lift-.032*swing*swing-.025*Math.max(0,swing))];
+   const {q,root,pitch}=feet[side<0?0:1];
+   let {ankle}=feet[side<0?0:1];
+   root[2]=hip;
+   if(kneel&&side>0&&!p.ankles){
+    // Place the padded knee on the road without shortening the shin.
+    const z=H*.043*B*loose;
+    const thighX=Math.sqrt(Math.max(0,thigh*thigh-(hip-z)**2));
+    const shinX=Math.sqrt(Math.max(0,shin*shin-(ankle[2]-z)**2));
+    const heel=root[0]+thighX-shinX;
+    ankle=[ankle[0]+kneel*(heel-ankle[0]),ankle[1],ankle[2]];
+   }
+   let knee=seated?[H*.224,ankle[1]*.91,hip-.023+.008*side*bias]:
+    hingePoint(root,ankle,thigh,shin,[1,side*(.072+.27*crouch)*(side>0?1-kneel:1),side>0?-kneel:0]);
+   if(p.falling)[ankle,knee]=fallLimb(side,root,ankle,knee,true,thigh,shin);
+   const sh=[lean*.86+side*shoulderTwist,upperSway+side*width*.466,shoulder-H*.014+side*rollHeight];
+   const theta=q*Math.PI*2,swing=-Math.cos(theta-.31)*stepStrength*advance;
+   const still=idle*Math.sin(clock*(1.18+.04*side)+side*.78+m.n%5);
+   const armAngle=-.075-.056*stepStrength-.385*run+(.416+.345*run)*swing+.075*still;
+   const flex=.245+.158*stepStrength+.97*run+.128*swing+.068*Math.sin(theta-.56)*stepStrength+.046*still;
+   const lift=side*(.017+.009*stepStrength+.016*run+.057*Math.abs(wobble))*H;
+   const inward=-side*H*(.003+.009*swing+.025*run+.029*run*swing);
+   const segment=(l,angle,y)=>{const r=Math.sqrt(Math.max(0,l*l-y*y));return [r*Math.sin(angle),y,-r*Math.cos(angle)];};
+   let elbow=add(sh,segment(upperArm,armAngle,lift));
+   let hand=add(elbow,segment(forearm,armAngle+flex,inward));
+   let target=null,grasp=false,tip=null;
    const grip=side<0?p.left:p.right;
-   if(!p.falling&&Array.isArray(grip)){
-    const joint=E.gaitJoint(sh,grip,H*.175,H*.184,-1);joint[1]+=side*.037;
-    return {q,root,knee,ankle,sh,hand:grip,elbow:joint};
+   if(seated)target=[H*.17+side*bias*.016,ankle[1]*.88,hip+H*.071+.009*side*bias+breath*.18];
+   if(cane&&side>0){
+    const plant=E.gaitFoot(phase,strideLength,duty,.058*H,stepStrength);
+    tip=[H*.129+plant.x,H*.17,.018+plant.z];
+    target=[H*.122+.37*plant.x,H*.155,H*.53+plant.z];grasp=true;
    }
-   if(seated){
-    const restHand=[H*.18+side*bias*.016,lateral*.88,hip+H*.071+.009*side*bias+breath*.18];
-    const el=E.gaitJoint(sh,restHand,H*.17,H*.171,-1);
-    el[1]+=side*H*.038;
-    return {q,root,knee,ankle,sh,hand:restHand,elbow:el};
+   if(m.role==="mother")target=[H*.276,side*width*.51,H*.565];
+   if(p.work&&!moving)target=p.work==="sign"?[.25,side*width*.42,hip+.17]:p.work==="cone"?[.22,side*width*.38,hip+.06]:[.23+stroke*.10,side*width*.35,hip+.12+side*.09+stroke*.05];
+   if(digging)target=lerp(toolGrip,toolTip,side<0?.082:.358);
+   if(p.medic&&p.hold)target=lerp(hand,[.29+.095*crouch,side*.19,p.gripZ??(.79-.58*crouch)],p.hold);
+   if(side>0){
+    if(m.role==="drunk"){
+     const sip=Math.max(0,Math.sin(clock*.19+m.n))**8;
+     target=[.24-sip*.10,width*.46,hip+.16+sip*.38];
+    }
+    if(p.companion)target=[.21,width*.74,hip+.13+.012*Math.sin(theta)*stepStrength];
+    if(p.phone)target=[H*.195,H*.042,shoulder-H*.073+.26*breath];
+    if(p.directing)target=[.28,width*1.5,shoulder+.16+.12*Math.sin(clock*5)];
+    const gesture=Number.isFinite(p.gestureBlend)?p.gestureBlend:Number(p.gesture==="protest");
+    if(gesture>.001)target=lerp(target||hand,[H*.19,width*.76,shoulder+H*.18+.045*Math.sin(clock*6+m.n%7)],gesture);
    }
-   const elbow=E.gaitJoint(sh,hand,H*.14,H*.142,-1);
-   // Opposite arm opens a little at push-off and recovers toward the torso.
-   elbow[1]+=side*H*stepStrength*(.013+.006*swing+.011*run);
-   hand[1]-=side*H*stepStrength*(.012+.016*Math.max(0,swing));
-   return {q,root,knee,ankle,sh,hand,elbow};
+   if(Array.isArray(grip))target=grip;
+   if(side>0&&p.flashlight)target=p.flashlight.wrist;
+   if(target){
+    // Place the palm around a handle, leaving room for the fingers. Aim
+    // the elbow down and away from the ribs even when crossing the chest.
+    grasp=grasp||!!(grip||p.work||p.medic||p.companion||m.role==="mother"||m.role==="drunk"||p.phone&&side>0);
+    const delta=add(target,mul(sh,-1)),d=Math.hypot(...delta)||.00001;
+    const length=Math.min(d,upperArm+forearm-.002);
+    hand=add(sh,mul(delta,length/d));
+    const pole=[-.38,side*(.46+.29*crouch),-.94];
+    elbow=hingePoint(sh,hand,upperArm,forearm,pole);
+    if(grasp){
+     const adjusted=add(target,mul(norm(add(elbow,mul(target,-1))),H*.039));
+     const offset=add(adjusted,mul(sh,-1));
+     hand=add(sh,mul(offset,Math.min(1,(upperArm+forearm-.002)/(Math.hypot(...offset)||1))));
+     elbow=hingePoint(sh,hand,upperArm,forearm,pole);
+    }
+   }
+   if(p.falling)[hand,elbow]=fallLimb(side,sh,hand,elbow,false,upperArm,forearm);
+   const palm=grasp&&!p.falling?add(hand,mul(norm(add(hand,mul(elbow,-1))),H*.039)):hand;
+   return {q,root,knee,ankle,sh,hand,elbow,palm,tip,pitch,grasp};
+  }
+  function tiltShoe(ankle,pitch){
+   if(!pitch)return;
+   const sn=Math.sin(pitch*(1-releaseStep)),cs=Math.cos(pitch*(1-releaseStep));
+   shoePivot=v=>{const dx=v[0]-ankle[0],dz=v[2]-ankle[2];return [ankle[0]+dx*cs+dz*sn,v[1],ankle[2]-dx*sn+dz*cs];};
   }
   if(shadowRig){
    shadowRig.hip=world([0,sway,hip]);
-   shadowRig.head=world([lean,upperSway,head]);
+   shadowRig.head=world([headX,headY,head]);
    shadowRig.chest=world([lean*.74,chestSway,shoulder-H*.034]);
    shadowRig.pair=[-1,1].map(side=>{
-    const {ankle,knee,sh,elbow,hand}=walkingLimbs(side);
-    const toe=[ankle[0]+H*.087,ankle[1],ankle[2]-.059];
+    const {ankle,knee,sh,elbow,hand,pitch}=walkingLimbs(side);
+    const toe=[ankle[0]+H*.087*Math.cos(pitch)-.059*Math.sin(pitch),ankle[1],ankle[2]-.059*Math.cos(pitch)-H*.087*Math.sin(pitch)];
     return [ankle,toe,knee,sh,elbow,hand].map(world);
    });
    return;
@@ -5568,17 +5731,17 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // Below 24 projected pixels use a closed articulated mesh with the same
   // gait phase, shoe contacts, proportions and palette as the near actor.
   // Retain full geometry for all gestures, equipment, injuries and riders.
-  if(scale*H<24&&!p.phone&&!seated&&!p.work&&!p.directing&&!p.gesture&&!p.gestureBlend&&!p.playing&&!p.helmet&&!p.reflective&&!p.backpack&&!p.flashlight&&m.role!=="mother"&&m.role!=="drunk"){
-   const ring=(x,y,z,rx,ry)=>[[x-rx,y-ry,z],[x+rx,y-ry,z],[x+rx,y+ry,z],[x-rx,y+ry,z]];
+  if(scale*H<24&&!p.falling&&!p.medic&&!p.left&&!p.right&&!p.companion&&!p.phone&&!seated&&!p.work&&!p.directing&&!p.gesture&&!p.gestureBlend&&!p.playing&&!p.helmet&&!p.reflective&&!p.backpack&&!p.flashlight&&m.role!=="mother"&&m.role!=="drunk"){
+   const ring=(x,y,z,rx,ry)=>[[x-rx*.86,y-ry*.86,z],[x+rx*.86,y-ry*.86,z],[x+rx*.86,y+ry*.86,z],[x-rx*.86,y+ry*.86,z]];
    const shell=(a,b,col)=>{
     for(let i=0;i<4;i++){const j=(i+1)%4;emit([a[i],a[j],b[j],b[i]],col,i===2?.78:i===1?1:.9);}
     emit(a,col,.8);emit(b,col,1.04);
    };
-   const hx=lean+.008+.008*H*stepStrength*Math.cos(wave-.5),hy=upperSway;
-   if(p.look&&!p.falling)lookPivot=[hx,hy,Math.cos(p.look),Math.sin(p.look)];
+   const hx=headX,hy=headY;
+   turnHead();
    shell(ring(hx,hy,head-H*.065,H*.038,H*.034),ring(hx,hy,head+H*.023,H*.056,H*.053),m.skin);
    shell(ring(hx,hy,head+H*.023,H*.057,H*.054),ring(hx-.01,hy,head+H*.069,H*.039,H*.04),m.hair);
-   lookPivot=null;
+   lookPivot=tiltHead=null;
    shell(ring(0,sway,hip-H*.045,H*.083*B,width*.45),ring(lean*.8,upperSway,shoulder+H*.05,H*.08*B,width*.5),m.cloth);
    if(coat||skirt)shell(ring(0,sway,hip-H*(mini?.13:.20),H*.115*B,width*.59),ring(0,sway,hip,H*.087*B,width*.46),coat||dress?m.cloth:m.skirtColor);
    for(const side of [-1,1]){
@@ -5587,19 +5750,23 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const joint=ring(...knee,H*.036,H*.034);
     shell(ring(...root,H*.047*B,H*.04*B),joint,leg);
     shell(joint,ring(...ankle,H*.026,H*.024),leg);
-    shell(ring(ankle[0]+H*.025,ankle[1],ankle[2]-.075,H*.073,H*.032),ring(...ankle,H*.047,H*.028),m.shoes||"#393733");
-    let {hand,elbow:bend}=pose;
-    if(p.falling)[hand,bend]=fallLimb(side,sh,hand,bend,false,H*.141);
+    tiltShoe(ankle,pose.pitch);
+    shell(ring(ankle[0]+H*.036,ankle[1],ankle[2]-.075,shoeLength*.93/.86,H*.032),ring(...ankle,H*.047,H*.028),m.shoes||"#393733");
+    shoePivot=null;
+    if(pose.tip)tube(pose.tip,pose.palm,.014,.014,"#73583b");
+    const {hand,elbow:bend}=pose;
+    const fingers=add(hand,mul(norm(add(hand,mul(bend,-1))),H*.079));
     const elbow=ring(...bend,H*.028,H*.025);
     shell(ring(...sh,H*.036*B,H*.032*B),elbow,m.cloth);
     shell(elbow,ring(...hand,H*.021,H*.018),m.shortSleeves?m.skin:m.cloth);
-    shell(ring(...hand,H*.022,H*.019),ring(hand[0],hand[1],hand[2]-H*.06,H*.018,H*.016),m.skin);
+    shell(ring(...hand,H*.022,H*.019),ring(...fingers,H*.018,H*.016),m.skin);
    }
    finish();return;
   }
   // Same body and articulated skeleton at every distance. Reduce facets,
   // not the silhouette, at lower rendering detail.
-  const lower=hip+(coat?-H*.16:jacket?-H*.055:-H*.025),chest=hip+H*.215,waist=hip+H*.045;
+  const trunk=shoulder-hip;
+  const lower=hip+(coat?-H*.16:jacket?-H*.055:-H*.025),chest=hip+trunk*.716,waist=hip+trunk*.188;
   contour([[0,sway,hip-H*.047,H*.052*B,width*.39],[0,sway,hip+.04*H,H*.057*B,width*.405],[lean*.10,sway,waist+H*.03,H*.054*B,width*.39]],skirt?(dress?m.cloth:m.skirtColor):m.pants,.96,.035);
   const room=loose*clothWeight;
   function patterned(base,pattern){
@@ -5619,7 +5786,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // the lower envelope around both legs instead of cutting through them.
   function drape(rows){
    if(seated)return rows;
-   const active=1-phaseAt(0,.24);
+   const active=(1-phaseAt(0,.24))*(1-crouch);
    for(const row of rows){
     const z=row[2];if(z>hip+.001)continue;
     const [a,b]=legs.map(({root,knee,ankle})=>{
@@ -5633,15 +5800,21 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    return rows;
   }
   const sections=[
-   [lean*.05-drift,sway+flutter,lower,H*(coat?.109:.075)*B*clothRoom,width*(coat?.61:.48)*clothRoom],
-   [lean*.08-drift*.68,sway+flutter*.65,lower+H*.023,H*(coat?.102:.079)*B*clothRoom,width*(coat?.60:.49)*clothRoom],
-   [lean*.16,sway,waist,H*.068*B*clothRoom,width*.485*clothRoom],
-   [lean*.30,chestSway,chest-H*.05,H*.074*B*clothRoom,width*.48*clothRoom],
-   [lean*.51,chestSway,chest,H*.080*B*clothRoom+breath*.25,width*.52*clothRoom],
-   [lean*.82,upperSway,shoulder-H*.012,H*.064*B*clothRoom,width*.52*clothRoom],
-   [lean,upperSway,shoulder+H*.041,H*.041,width*.23]];
+   [lean*.05-drift,sway+flutter,lower,H*(coat?.099:.072)*B*clothRoom,width*(coat?.58:.474)*clothRoom,hipTwist],
+   [lean*.08-drift*.68,sway+flutter*.65,lower+H*.023,H*(coat?.097:.074)*B*clothRoom,width*(coat?.57:.484)*clothRoom,hipTwist],
+   [lean*.16,sway,waist,H*.067*B*clothRoom,width*.451*clothRoom,hipTwist*.65],
+   [lean*.37,chestSway,hip+trunk*.46,H*.068*B*clothRoom,width*(m.woman?.404:.442)*clothRoom],
+   [lean*.66,chestSway,chest,H*.076*B*clothRoom+breath*.25,width*.471*clothRoom,shoulderTwist*.59,rollHeight*.52],
+   [lean*.86,upperSway,shoulder-H*.011,H*.062*B*clothRoom,width*.489*clothRoom,shoulderTwist,rollHeight],
+   [lean,upperSway,shoulder+H*.041,H*.039,width*.215,shoulderTwist*.37,rollHeight*.39]];
+  // Keep the jacket round as the wearer bends. Horizontal slices would
+  // collapse the chest and pull a short hem over the forward knee.
+  if(crouch||trunkBend||digging){
+   const incline=Math.atan2(lean,trunk);
+   for(let i=0;i<sections.length;i++)sections[i][7]=incline*Math.min(1,.31+i*.18);
+  }
   const jacketShell=contour(drape(sections),topMaterial,1.02,clothDetail?.054:.018);
-  tube([lean,upperSway,shoulder+H*.027],[lean,upperSway,head-H*.052],H*.029,H*.031,m.skin);
+  tube([lean,upperSway,shoulder+H*.021],[headX-H*.034*Math.sin(nod),headY,head-H*.033*Math.cos(nod)],H*.032,H*.029,m.skin);
   if(skirt){
    const hem=seated?hip-.04:hip-H*(mini?.13:dress?.32:.235),flare=mini?1.02:dress?1.19:1.09,skirtMaterial=patterned(dress?m.cloth:m.skirtColor,m.pattern);
    contour(drape([[-drift,sway+flutter,hem,H*.148*flare,width*.65*flare],[-drift*.65,sway+flutter*.5,hem+H*.025,H*.143*flare,width*.63*flare],[-drift*.25,sway,hip-H*.065,H*.121,width*.54],[0,sway,waist+H*.02,H*.092,width*.43]]),skirtMaterial,.98,clothDetail?.12:.04);
@@ -5727,52 +5900,21 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(p.backpack)box(lean*.50-H*.115,chestSway,hip+H*.085,H*.121,width*.71,H*.21,"#49586a");
   }
   const hands=[];
-  const digging=!moving&&!p.falling&&(p.work==="shovel"||p.work==="rake"),stroke=Math.sin(t*1.55+m.n%7);
-  const toolGrip=digging?[.13+stroke*.105,-.153,hip+.30+stroke*.047]:null,toolTip=digging?[.62+stroke*.214,.17,.061+.026*(1+Math.cos(t*1.55+m.n%7))]:null;
   for(const side of [-1,1]){
-   const pose=legs[side<0?0:1],{q,root,knee,ankle,sh}=pose;
-   if(skirt){const legColor=m.tights?"#45403e":m.skin;bareLimb(root,knee,ankle,H*.052*B,H*.040,H*.027,legColor);}
+   const {q,root,knee,ankle,sh,hand,elbow,palm,grasp,tip,pitch}=legs[side<0?0:1];
+   if(skirt){const legColor=m.tights?"#45403e":m.skin;bareLimb(root,knee,ankle,H*.052*B,H*.036,H*.023,legColor);}
    else clothedLimb(root,knee,ankle,H*.041*B,m.pants,"trouser",q*Math.PI*2-.6);
-   // Rotate the raised shoe around the ankle after toe-off. A planted sole
-   // stays level and fixed, including while the leg reverses direction.
-   const swingPhase=Math.max(0,(q-duty)/(1-duty));
-   const pitch=seated||p.falling||p.ankles?0:Math.sin(swingPhase*Math.PI*2)*(.29+run*.21)*stepStrength;
-   if(pitch){
-    const sn=Math.sin(pitch),cs=Math.cos(pitch);
-    shoePivot=v=>{const dx=v[0]-ankle[0],dz=v[2]-ankle[2];return [ankle[0]+dx*cs+dz*sn,v[1],Math.max(.001,ankle[2]-dx*sn+dz*cs)];};
-   }
+   tiltShoe(ankle,pitch);
    shoeMesh(ankle,H);shoePivot=null;
-   let {hand,elbow}=pose;
-
-   if(m.role==="mother"){elbow=[H*.12,side*width*.66,shoulder-H*.12];hand=[H*.35,side*width*.56,H*.53];}
-   if(p.work&&!moving){const swing=Math.sin(t*1.55+m.n%7);elbow=[.16,side*width*.58,hip+.24];hand=p.work==="sign"?[.25,side*width*.42,hip+.17]:p.work==="cone"?[.22,side*width*.38,hip+.06]:[.23+swing*.10,side*width*.35,hip+.12+side*.09+swing*.05];}
-   if(digging){
-    hand=lerp(toolGrip,toolTip,side<0?.082:.358);
-    elbow=E.gaitJoint(sh,hand,H*.17,H*.17,-1);elbow[1]+=side*.067;
-   }
-   if(p.medic&&p.hold){
-    hand=lerp(hand,[.29+.095*p.crouch,side*.19,p.gripZ??(.79-.58*p.crouch)],p.hold);
-    elbow=E.gaitJoint(sh,hand,H*.16,H*.155,-1);
-   }
-   if(p.directing&&side>0){elbow=[.18,side*width*.9,shoulder+.08];hand=[.28,side*width*1.5,shoulder+.16+.12*Math.sin(t*5)];}
-   if(side>0){const gesture=Number.isFinite(p.gestureBlend)?p.gestureBlend:Number(p.gesture==="protest");if(gesture>.001){const wave=.045*Math.sin(t*6+m.n%7);elbow=lerp(elbow,[H*.12,side*width*.74,shoulder+H*.04],gesture);hand=lerp(hand,[H*.22,side*width*.76,shoulder+H*.22+wave],gesture);}}
-   if(p.falling)[hand,elbow]=fallLimb(side,sh,hand,elbow,false,H*.141);
-   if(!p.falling&&m.role==="drunk"&&side>0){const sip=Math.max(0,Math.sin(t*.19+m.n))**8;elbow=[.20,side*width*.65,hip+.23];hand=[.24-sip*.10,side*width*.46,hip+.16+sip*.38];}
    const lamp=!p.falling&&side>0&&p.flashlight;
+   if(!p.falling&&tip)tube(tip,palm,.014,.014,"#73583b");
    if(!p.falling&&p.companion&&side===1){
-    hand=[.21,width*.74,hip+.13+.012*Math.sin(q*2*Math.PI)*stepStrength];elbow=E.gaitJoint(sh,hand,H*.14,H*.142,-1);
     const end=[p.companion.ahead+.19,p.companion.across,.48];
-    let last=hand;
-    for(let i=1;i<=6;i++){const next=lerp(hand,end,i/6);next[2]-=.13*Math.sin(Math.PI*i/6);tube(last,next,.011,.011,"#aa562c");last=next;}
+    let last=palm;
+    for(let i=1;i<=6;i++){const next=lerp(palm,end,i/6);next[2]-=.13*Math.sin(Math.PI*i/6);tube(last,next,.011,.011,"#aa562c");last=next;}
    }
-   const grip=side<0?p.left:p.right;
-   if(!p.falling&&Array.isArray(grip)){
-    hand=grip;elbow=E.gaitJoint(sh,hand,H*.175,H*.184,-1);
-    elbow[1]+=side*.037;
-   }
-   if(lamp){elbow=lamp.elbow;hand=lamp.wrist;}
    if(m.shortSleeves){
-    const cuff=lerp(sh,elbow,.52);tube(lerp(sh,elbow,-.10),cuff,H*.048*B,H*.040*B,m.cloth);bareLimb(lerp(sh,cuff,.94),elbow,hand,H*.030,H*.028,H*.019,m.skin);
+    const cuff=lerp(sh,elbow,.52);tube(lerp(sh,elbow,-.10),cuff,H*.039*B,H*.033*B,m.cloth);bareLimb(lerp(sh,cuff,.94),elbow,hand,H*.030,H*.025,H*.017,m.skin);
    }else clothedLimb(sh,elbow,hand,H*.033*B,m.cloth,"sleeve",q*Math.PI*2-.7);
    if(lamp){
     const at=lamp.at;
@@ -5785,16 +5927,18 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     tube(at(.17),at(.207),.045,.064,"#525d68");
     tube(at(.207),at(.24),.064,.064,"#27313b");
     tube(at(.24),at(.252),.059,.059,"#fff6cf");
-   }else handMesh(hand,elbow,side);
-   hands.push(hand);
+   }else handMesh(hand,elbow,side,grasp||run>.7);
+   hands.push(palm);
   }
-  const headX=lean+.008+.008*H*stepStrength*Math.cos(wave-.5)+H*(.024*brace+.032*ux*contact);
-  const glance=(!p.riding&&!seated)?(1-releaseStep)*Math.sin(clock*.91+m.n%13)*Math.pow(Math.max(0,Math.sin(clock*.68+m.n%19)),4):0;
-  const headY=upperSway+H*.017*wobble+(seated?.018*Math.sin(t*.48+m.n):0)+H*(.012*glance+.041*uy*contact);
-  const headYaw=p.look??(glance*.42+stepStrength*.041*Math.sin(wave-.55));
-  if(!p.falling&&headYaw)lookPivot=[headX,headY,Math.cos(headYaw),Math.sin(headYaw)];
+  turnHead();
   headMesh(headX,headY,head,H);
-  lookPivot=null;
+  if(p.officer){
+   volume(headX,headY,head+H*.049,H*.069,H*.066,H*.034,"#17304b","#27445f");
+   box(headX+H*.055,headY,head+H*.036,H*.095,H*.105,.017,"#13263b");
+  }
+  if(!p.officer&&!p.work&&p.helmet){volume(headX-.014,headY,head+H*.017,H*.076,H*.072,H*.072,"#b8b9b4","#d9d8d1");volume(headX+H*.045,headY,head+H*.013,H*.030,H*.064,H*.032,"#34434c");}else if(!p.officer&&!p.work&&(old||m.n%7===0)){volume(headX,headY,head+H*.051,H*.067,H*.063,H*.028,old?"#6b6558":m.cloth);if(scale>=8)box(headX+H*.055,headY,head+H*.034,H*.07,H*.085,.014,old?"#6b6558":m.cloth);}
+  if(p.work){volume(headX,headY,head+H*.058,H*.073,H*.071,H*.043,"#e3bf47");box(headX+.071,headY,head+H*.042,.13,.17,.022,"#e3bf47");}
+  lookPivot=tiltHead=null;
   if(!p.falling&&p.phone){
    const [x,y,z]=hands[1];box(x+.018,y,z+.047,.024,.088,.153,"#20262c");
    box(x+.003,y,z+.05,.006,.074,.115,"#95cde0");
@@ -5807,14 +5951,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
   }
   if(p.officer){
-   volume(headX,headY,head+H*.049,H*.069,H*.066,H*.034,"#17304b","#27445f");
-   box(headX+H*.055,headY,head+H*.036,H*.095,H*.105,.017,"#13263b");
    box(lean*.5-H*.119*B*room,sway,chest-H*.01,.029,width*.67,H*.040,"#d6e0e3");
    box(lean*.2,sway,waist,.36,width*1.03,H*.028,"#142335");
   }
-  if(!p.officer&&!p.work&&p.helmet){volume(headX-.014,headY,head+H*.017,H*.076,H*.072,H*.072,"#b8b9b4","#d9d8d1");volume(headX+H*.045,headY,head+H*.013,H*.030,H*.064,H*.032,"#34434c");}else if(!p.officer&&!p.work&&(old||m.n%7===0)){volume(headX,headY,head+H*.051,H*.067,H*.063,H*.028,old?"#6b6558":m.cloth);if(scale>=8)box(headX+H*.055,headY,head+H*.034,H*.07,H*.085,.014,old?"#6b6558":m.cloth);}
 
-  if(p.work){const h=hands[1],u=h[0]+.24,z=Math.max(.055,h[2]-.72);volume(headX,headY,head+H*.058,H*.073,H*.071,H*.043,"#e3bf47");box(headX+.071,headY,head+H*.042,.13,.17,.022,"#e3bf47");if(p.work==="sign"){tube(h,[h[0],h[1],h[2]+.42],.018,.018,"#8b6948");box(h[0],h[1],h[2]+.36,.045,.29,.29,"#b74b3d");box(h[0]+.025,h[1],h[2]+.43,.009,.21,.04,"#e7e4cf");}else if(p.work==="cone"){tube([h[0],h[1],h[2]-.30],[h[0],h[1],h[2]+.01],.12,.028,"#dd8136");box(h[0],h[1],h[2]-.32,.24,.24,.035,"#414a45");}else if(digging){
+
+  if(p.work){const h=hands[1],u=h[0]+.24,z=Math.max(.055,h[2]-.72);if(p.work==="sign"){tube(h,[h[0],h[1],h[2]+.42],.018,.018,"#8b6948");box(h[0],h[1],h[2]+.36,.045,.29,.29,"#b74b3d");box(h[0]+.025,h[1],h[2]+.43,.009,.21,.04,"#e7e4cf");}else if(p.work==="cone"){tube([h[0],h[1],h[2]-.30],[h[0],h[1],h[2]+.01],.12,.028,"#dd8136");box(h[0],h[1],h[2]-.32,.24,.24,.035,"#414a45");}else if(digging){
     const [x,y,h]=toolTip;tube(toolGrip,toolTip,.017,.017,"#96724b");
     tube(lerp(toolGrip,toolTip,.875),toolTip,.022,.023,"#525b5d");
     if(p.work==="rake"){
@@ -5825,7 +5967,6 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      box(x+.143,y,h-.041,.039,.18,.011,"#a0a7a9");
     }
    }else{tube(h,[u,h[1],z],.017,.017,"#96724b");if(p.work==="rake"){box(u,h[1],z-.025,.045,.31,.04,"#6d7471");for(let i=0;i<5;i++)tube([u,h[1]-.12+i*.06,z],[u+.055,h[1]-.12+i*.06,z-.03],.008,.008,"#727b78");}else box(u+.025,h[1],z-.025,.22,.18,.045,"#686f70");}}
-  if(m.old&&!seated&&!p.falling){const h=hands[1];tube([h[0],h[1],.02],[h[0],h[1],h[2]],.014,.014,"#73583b");}
   if(m.role==="drunk"){const h=hands[1];tube(h,[h[0]+.035,h[1],h[2]+.20],.035,.027,"#496345");tube([h[0]+.035,h[1],h[2]+.20],[h[0]+.04,h[1],h[2]+.265],.014,.014,"#3f5c3b");}
   if(m.role==="mother"&&!p.falling){
    const u=.91,w=.29,bodyColor=m.n%2?"#777e91":"#8c6651",rot=(Number.isFinite(p.walkDistance)?p.walkDistance:t*.96)/.16;
@@ -5992,6 +6133,44 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 
  // A box ambulance has a real, open loading bay. The patient, stretcher,
  // crew and swinging doors share one depth buffer during the transfer.
+ function rescueOccluders(scene,bodies,camera){
+  const blockers=bodies.filter(b=>b.id!==scene.n.id&&!b.detached);
+  const target=scene.showBed?scene.bed:scene.p;
+  return citizenOccluderFaces({...target,sceneRadius:10},blockers,camera);
+ }
+ function rescueGeometry(transport,medFaces,camera,visualT,shade,ambient,polygon=null){
+   const {p,crew}=transport,depth=camera.viewDepth||camera.depth;
+   // Constrain only geometry crossing the loading aperture. The two medics
+   // remain unrestricted while carrying the patient outside the vehicle.
+   const dx=Math.cos(p.a),dy=Math.sin(p.a);
+   function bayFace(points,color){
+    if(!transport.plan.offScene)points=points.map(q=>{
+     const x=q[0]-p.x,y=q[1]-p.y,u=x*dx+y*dy,v=y*dx-x*dy;
+     if(u< -3.012||u>1.05||Math.abs(v)>1.29)return q;
+     const across=Math.max(-.934,Math.min(.934,v)),height=Math.min(2.495,Math.max(.722,q[2]));
+     return [p.x+dx*u-dy*across,p.y+dy*u+dx*across,height];
+    });
+    medFaces.push({points,color});
+   }
+   medicalMesh(transport,medFaces,visualT,shade,ambient);
+   for(const medic of crew){
+    const along=(medic.x-p.x)*dx+(medic.y-p.y)*dy,side=(medic.y-p.y)*dx-(medic.x-p.x)*dy;
+    const threshold=!transport.plan.offScene&&along<.94&&Math.abs(side)<1.14?Math.min(1,Math.max(0,(along+3.48)/.5)):0;
+    const body=threshold?{...medic,crouch:Math.max(medic.crouch||0,.33*threshold),bend:Math.max(medic.bend||0,.24*threshold)}:medic;
+    citizenMesh(body,visualT,Math.min(52,camera.scaleAt(medic.x,medic.y)),depth,
+     threshold?bayFace:(points,color)=>medFaces.push({points,color}),shade,ambient,medic.color);
+    if(threshold>.5||medic.z>.31)continue;
+    const pad=Array.from({length:10},(_,i)=>[medic.x+.28*Math.cos(i*Math.PI/5),medic.y+.22*Math.sin(i*Math.PI/5),.01]);
+    if(polygon)polygon(camera.groundPolygon(pad),"rgba(12,20,28,.27)");
+   }
+   if(transport.showBed&&(transport.patient.onStretcher>0||transport.patient.collected)){
+    // Keep the patient visible through the open doors after the engine
+    // registers the completed pickup.
+    const inside=fallingPerson(transport.patient);
+    citizenMesh(inside,visualT,Math.min(48,camera.scaleAt(inside.x,inside.y)),depth,
+     bayFace,shade,ambient,inside.color||"#75818a");
+   }
+ }
  function medicalMesh(scene,raw,visualT,shade,ambient){
   const {p,n,doors,bed}=scene,blue="#195aa3",red="#d94332",white="#f4f5e7",chrome="#bfcad0",rubber="#273039";
   let c=Math.cos(p.a),s=Math.sin(p.a),origin=p;
@@ -6009,7 +6188,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   block(-2.99,0,.37,.16,2.08,.13,rubber);
   block(-.98,0,.68,4.02,2.04,.04,"#5b6971");
   block(.96,0,.68,.12,2.04,1.9,"#7b8d94");
-  if(doors>.03){
+  if(doors>.002){
    // Put the medicine lockers against the bulkhead, clear of the stretcher.
    block(.862,0,.77,.055,1.76,1.57,"#426375");
    for(const side of [-1,1]){
@@ -6024,104 +6203,233 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     block(-1.26,.927*side,.82,3.39,.031,.105,"#516b7d");
    }
   }
-  block(-.95,0,2.53,4.1,2.1,.17,white);
+  // The box has a rolled roof edge and a gently sloping fairing over the
+  // cab. Close the underside as it is visible from inside the rear doors.
+  const crown=[[-1.05,2.49],[-1.039,2.574],[-.993,2.637],[-.91,2.68],[-.74,2.698],[.74,2.698],[.91,2.68],[.993,2.637],[1.039,2.574],[1.05,2.49]];
+  const bow=(u,k,h)=>crown.map(([v,z])=>pt(u,v*k,z-h));
+  const cap=bow(-3.018,1,0),top=bow(1.12,1,0),front=bow(2.048,.9,.276);
+  face(cap,white,.86);face(front,white);face([cap[0],cap[9],top[9],top[0]],"#aec0c5",.74);
+  for(let j=1;j<crown.length;j++){
+   face([cap[j-1],cap[j],top[j],top[j-1]],white,1.04-Math.abs(5-j)*.045);
+   face([top[j-1],top[j],front[j],front[j-1]],white,.99-Math.abs(5-j)*.038);
+  }
   for(const side of [-1,1])block(.57,.56*side,2.69,.21,.15,.072,rubber);
   warningBar((points,color)=>face(points.map(q=>pt(...q)),color,2),.57,2.76,.861,false,true,visualT,true);
-  block(1.86,0,.47,2.23,1.98,.98,white);
-  block(1.57,0,1.45,1.1,1.83,.88,white);
-  // Roof return and A-pillars seal the two gaps beside the windscreen.
-  block(1.55,0,2.326,1.16,1.913,.082,white);
-  for(const side of [-1,1]){
-   face([pt(2.72,side*.87,1.44),pt(2.09,side*.86,2.34),pt(2.04,side*.934,2.34),pt(2.605,side*.934,1.44)],white);
-   face([pt(2.605,side*.934,1.44),pt(2.04,side*.934,2.34),pt(2.04,side*.934,1.44)],"#415c67");
+
+  // Taper the body in both axes around the front corners. Keep the
+  // windshield and both side windows inside a continuous frame.
+  const shell=(z,x,w,r)=>[[1,-w],[x-r,-w],[x-r*.31,-w+r*.27],[x,-w+r],[x,w-r],[x-r*.31,w-r*.27],[x-r,w],[1,w]].map(([u,v])=>pt(u,v,z));
+  const strips=(lo,hi,col,k)=>{
+   for(let i=0;i<lo.length-1;i++)face([lo[i],lo[i+1],hi[i+1],hi[i]],col,k*(.92+.085*Math.cos(i*.68)));
+  };
+  const base=shell(.407,2.975,.962,.18),lower=shell(.624,3.019,.993,.185);
+  const grill=shell(1.12,2.985,.994,.184),bonnet=shell(1.292,2.936,.993,.17),dash=shell(1.458,2.685,.97,.13);
+  strips(base,lower,rubber,.88);strips(lower,grill,white,.94);strips(grill,bonnet,white,1);strips(bonnet,dash,white,1.06);
+  face(dash,"#56636c");
+  const roof=shell(2.356,2.088,.934,.092);
+  strips(dash,roof,white,1);face(roof,white);
+  const wind=(v,h,d=.012)=>pt(2.685-.665*h+d,v,1.458+h);
+  const glass=(points,col,d)=>face(points.map(([v,h])=>wind(v,h,d)),col);
+  glass([[-.837,.012],[.837,.012],[.829,.868],[-.829,.868]],"#293c48",.005);
+  glass([[-.817,.045],[.817,.045],[.795,.82],[-.795,.82]],"#405966",.011);
+  glass([[-.812,.565],[.803,.726],[.795,.818],[-.795,.818]],"#567382",.014);
+  glass([[-.73,.069],[-.672,.307],[-.559,.363],[-.351,.36],[-.27,.309],[-.217,.069]],"#714941",.018);
+  glass([[-.506,.343],[-.55,.453],[-.539,.56],[-.485,.601],[-.393,.59],[-.351,.491],[-.38,.378],[-.427,.338]],"#957461",.021);
+  glass([[-.55,.461],[-.55,.564],[-.511,.619],[-.423,.63],[-.36,.579],[-.35,.514],[-.459,.552],[-.521,.535]],"#2b3941",.026);
+  // Steering wheel seen obliquely through the glass.
+  const wheelArc=Array.from({length:11},(_,i)=>[-.45+.191*Math.cos(Math.PI*i/10),.13+.117*Math.sin(Math.PI*i/10)]);
+  for(let i=1;i<wheelArc.length;i++){
+   const [u,z]=wheelArc[i-1],[v,h]=wheelArc[i];
+   glass([[u,z],[v,h],[v,h-.022],[u,z-.022]],"#1d2b30",.03);
   }
-  block(2.983,0,.80,.043,1.01,.385,rubber);
-  for(let k=0;k<4;k++)block(3.007,0,.85+.082*k,.015,.96,.022,chrome);
-  block(2.975,0,.445,.10,2.03,.17,rubber);
-  block(3.03,0,.51,.023,.50,.117,white);
-  face([pt(2.72,-.87,1.44),pt(2.72,.87,1.44),pt(2.09,.86,2.34),pt(2.09,-.86,2.34)],"#456779");
-  // Glazing is opaque in this depth pass. Confine the seated driver's
-  // silhouette to the sloped windscreen, with the wheel below the chest.
-  const glassPoint=(v,h)=>pt(2.731-.7*h,v,1.44+h);
-  face([[-.697,.038],[-.65,.316],[-.527,.372],[-.395,.372],[-.234,.31],[-.202,.038]].map(q=>glassPoint(...q)),"#684e45");
-  face([[-.55,.34],[-.58,.51],[-.52,.595],[-.399,.595],[-.348,.505],[-.378,.359]].map(q=>glassPoint(...q)),"#967564");
-  face([[-.58,.485],[-.573,.58],[-.532,.629],[-.394,.615],[-.337,.51],[-.43,.541],[-.51,.54]].map(q=>glassPoint(...q)),"#273e48");
   for(const side of [-1,1]){
-   block(-.99,side*1,.65,4.02,.1,1.94,white);
+   const v=side<0?-.789:.011;
+   glass([[v,.056],[v+.729,.096],[v+.729,.12],[v,.079]],rubber,.034);
+   glass([[v+.128,.063],[v+.176,.056],[v+.37,.093],[v+.329,.105]],rubber,.036);
+  }
+  // Recessed grille, intake slots, licence plate and lamps.
+  const nose=(points,col,k=1,bias=.008)=>face(points.map(([v,h])=>pt(3.019-.068*(h-.624)+bias,v,h)),col,k);
+  nose([[-.46,.731],[.46,.731],[.518,1.15],[-.518,1.15]],rubber,.85,.029);
+  for(let j=0;j<4;j++){
+   const z=.795+.088*j,b=.443+.012*j;
+   nose([[-b,z],[b,z],[b,z+.026],[-b,z+.026]],j===3?chrome:"#687680",1,.036);
+  }
+  block(3.026,0,.557,.038,.508,.12,white);
+  block(3.047,-.229,.558,.011,.042,.119,blue);
+  for(const side of [-1,1]){
+   const active=flash===side,sheet=(q,d,col,k=1)=>face(q.map(([u,h])=>pt(u,side*d,h)),col,k);
+   block(-.99,side*1,.65,4.02,.1,1.847,white);
    block(-.99,side*1.054,.88,4.02,.014,.23,blue);
    block(-.99,side*1.054,1.16,4.02,.014,.09,red);
    block(-.99,side*1.054,2.32,4.02,.014,.085,red);
-   block(-.86,side*1.065,1.46,.21,.018,.62,blue);
-   block(-.86,side*1.065,1.67,.62,.018,.21,blue);
-   face([pt(1.17,side*.93,1.49),pt(2.59,side*.93,1.49),pt(2.04,side*.93,2.23),pt(1.17,side*.93,2.23)],"#435463");
-   block(2.28,side*1.09,1.48,.11,.24,.18,rubber);
-   block(2.218,side*1.09,1.50,.012,.212,.137,chrome);
+   block(-.99,side*1.012,.42,4.02,.039,.071,"#56636c");
+   for(const u of [-2.78,-.4,.71]){
+    block(u,side*1.045,.506,.122,.028,.046,"#ebae4e",2);
+   }
+   // Star of Life on the raised side panel, with a white central staff.
+   const star=(u,v,r)=>[u*Math.cos(r)-v*Math.sin(r)-1.004,u*Math.sin(r)+v*Math.cos(r)+1.783];
+   for(const r of [0,Math.PI/3,-Math.PI/3])sheet([star(-.092,-.405,r),star(.092,-.405,r),star(.092,.405,r),star(-.092,.405,r)],1.067,blue);
+   sheet([[-1.021,1.499],[-.986,1.499],[-.986,2.078],[-1.021,2.078]],1.073,white);
+   for(let i=0;i<3;i++){
+    const h=1.57+i*.144;
+    sheet([[-1.065,h+.047],[-.942,h],[-.942,h+.028],[-1.065,h+.08]],1.075,white);
+   }
+   for(const u of [-2.44,-1.75,.27])sheet([[u,1.35],[u+.019,1.35],[u+.019,2.27],[u,2.27]],1.056,"#bec6ca");
+   for(const u of [-2.36,.396])block(u,side*1.06,1.442,.15,.029,.048,rubber);
+   // Shape of the glazing follows the tapered upper cab section.
+   const glazing=(q,col,depth=.012)=>face(q.map(([u,h])=>pt(u,side*(.971-.04*(h-1.458)+depth),h)),col);
+   glazing([[1.14,1.473],[2.543,1.473],[2.01,2.299],[1.14,2.299]],rubber);
+   glazing([[1.19,1.524],[2.461,1.524],[1.969,2.255],[1.19,2.255]],"#405566",.019);
+   glazing([[1.19,2.12],[2.095,2.055],[1.965,2.25],[1.19,2.25]],"#617f8a",.023);
+   glazing([[1.253,1.525],[1.275,1.857],[1.319,1.914],[1.437,1.904],[1.506,1.527]],"#293a42",.025);
+   if(side<0){
+    glazing([[1.339,1.525],[1.445,1.783],[1.549,1.814],[1.692,1.718],[1.861,1.54]],"#6d493d",.027);
+    glazing([[1.45,1.805],[1.428,1.967],[1.485,2.04],[1.609,2.036],[1.67,1.914],[1.632,1.815]],"#917060",.029);
+    glazing([[1.436,1.884],[1.41,2.01],[1.48,2.082],[1.619,2.062],[1.656,1.978],[1.556,1.986]],"#253945",.031);
+   }
+   glazing([[2.192,1.498],[2.228,1.498],[1.964,2.258],[1.927,2.258]],rubber,.034);
+   block(2.31,side*1.035,1.547,.102,.195,.061,rubber);
+   block(2.286,side*1.159,1.507,.114,.155,.253,rubber);
+   block(2.224,side*1.159,1.531,.012,.134,.208,chrome);
    block(1.233,side*1.004,1.32,.175,.032,.05,rubber);
-   block(1.37,side*1.019,.255,.59,.144,.066,chrome);
-   face([pt(2.695,side*.82,1.498),pt(2.695,side*.119,1.498),pt(2.62,side*.10,1.604),pt(2.677,side*.815,1.528)],rubber);
-   block(1.96,side*.995,.88,1.7,.018,.23,blue);
-   block(2.99,side*.7,.93,.05,.43,.2,"#fff4cd",2);
-   const active=flash===side;
-   block(-3.01,side*.77,2.42,.04,.32,.12,active?"#88e8ff":blue,active?2:1);
-   block(-3.018,side*.81,.51,.05,.31,.14,n.braking?"#ff5047":"#942522",n.braking?2:1);
-   block(-3.02,side*.55,.51,.06,.19,.1,n.reversing?"#fff9da":"#9fa49e",n.reversing?2:1);
-   if(doors>.04){
+   block(1.303,side*1.017,.299,.475,.144,.066,chrome);
+   sheet([[1.05,.88],[2.77,.88],[2.77,1.11],[1.05,1.11]],1.001,blue);
+   sheet([[1.05,1.16],[2.77,1.16],[2.77,1.25],[1.05,1.25]],1.001,red);
+   const lamp=(q,col,k,offset)=>nose(q.map(([u,z])=>[u*side,z]),col,k,offset);
+   lamp([[.467,.912],[.798,.935],[.814,1.139],[.515,1.115]],rubber,1,.016);
+   lamp([[.495,.935],[.737,.951],[.755,1.114],[.527,1.09]],"#fff4d8",2,.024);
+   lamp([[.749,.947],[.795,.953],[.8,1.116],[.761,1.111]],"#f2ad50",2,.025);
+   lamp([[.28,.89],[.397,.89],[.397,.969],[.28,.969]],active?"#9beaff":blue,active?2:1,.041);
+   // Rear work lights and reflectors, recessed into the roof and sill.
+   block(-3.02,side*.761,2.542,.046,.352,.118,"#20374c");
+   block(-3.049,side*.761,2.558,.018,.324,.088,active?"#88e8ff":blue,active?2:1);
+   for(const u of [-.107,0,.107])block(-3.061,side*(.761+u),2.57,.009,.066,.063,active?"#e0feff":"#4b89b3",active?2:1);
+   block(-3.019,side*.708,.493,.051,.54,.169,rubber);
+   block(-3.05,side*.81,.51,.019,.302,.127,n.braking?"#ff5047":"#942522",n.braking?2:1);
+   block(-3.049,side*.55,.51,.017,.162,.127,n.reversing?"#fff9da":"#9fa49e",n.reversing?2:1);
+   if(doors>.002){
     block(-1.57,side*.305,.723,2.81,.055,.04,chrome);
-    block(-1.47,side*.69,2.48,1.85,.105,.035,"#fff4d9",2);
+    block(-1.47,side*.69,2.466,1.85,.105,.024,"#fff4d9",2);
+    block(-2.944,side*.943,1.522,.063,.042,.421,"#f4af38");
+    block(-2.992,side*.96,.707,.037,.052,1.779,rubber);
    }
    for(const u of [-1.94,1.97]){
-    const ring=(r,v)=>Array.from({length:14},(_,i)=>pt(u+r*Math.cos(i*Math.PI/7),side*v,.39+r*Math.sin(i*Math.PI/7)));
-    const outer=ring(.39,1.061),inner=ring(.39,.79);
-    outer.forEach((q,i)=>{const j=(i+1)%14;face([q,outer[j],inner[j],inner[i]],rubber);});
-    face(outer,rubber);face(ring(.25,1.065),chrome);face(ring(.207,1.068),"#343f4a");face(ring(.105,1.074),chrome);
-    for(let j=0;j<6;j++){
-     const spoke=(r,t)=>pt(u+r*Math.cos(t),side*1.071,.39+r*Math.sin(t));
-     const a=j*Math.PI/3;
-     face([spoke(.085,a-.33),spoke(.224,a-.12),spoke(.224,a+.12),spoke(.085,a+.33)],chrome);
+    const spoke=(r,t,v)=>pt(u+r*Math.cos(t),side*v,.39+r*Math.sin(t));
+    const ring=(r,v)=>Array.from({length:20},(_,i)=>spoke(r,i*Math.PI/10,v));
+    const outer=ring(.39,1.066),inner=ring(.39,.807);
+    for(let i=0;i<20;i++){
+     const j=(i+1)%20;
+     face([outer[i],outer[j],inner[j],inner[i]],rubber,i%2?.8:.88);
+     if(i<10){
+      const a=i*Math.PI/10,b=j*Math.PI/10;
+      face([spoke(.438,a,1.055),spoke(.438,b,1.055),outer[j],outer[i]],"#182027");
+      face([spoke(.463,a,1.057),spoke(.463,b,1.057),spoke(.438,b,1.058),spoke(.438,a,1.058)],"#596268");
+     }
     }
+    face(outer,rubber);face(ring(.311,1.068),"#222a31");face(ring(.255,1.07),chrome);face(ring(.217,1.073),"#34404a");
+    for(let j=0;j<8;j++){
+     const a=j*Math.PI/4-(n.travel||0)/.39;
+     face([spoke(.075,a-.32,1.076),spoke(.224,a-.119,1.075),spoke(.224,a+.119,1.075),spoke(.075,a+.32,1.076)],chrome);
+    }
+    face(ring(.103,1.077),chrome);face(ring(.067,1.08),"#70808a");
    }
-   const theta=doors*(scene.plan.narrow?1.82:2.43);
-   const door=(t,h)=>pt(-3.015-t*Math.sin(theta),side*(.976-t*Math.cos(theta)),h);
-   const strip=(from,to,z,H,color)=>face([door(from,z),door(to,z),door(to,z+H),door(from,z+H)],color);
-   // Non-overlapping panels keep the glass and stripes stable at all zooms.
-   strip(0,.969,.71,.17,white);strip(0,.969,.88,.23,blue);
-   strip(0,.969,1.11,.05,white);strip(0,.969,1.16,.09,red);
-   strip(0,.969,1.25,.25,white);
-   strip(0,.12,1.5,.57,white);strip(.12,.87,1.50,.57,"#344e60");strip(.87,.969,1.5,.57,white);
-   strip(0,.969,2.07,.32,white);
+   // Hinges carry the entire door, including its jambs and inner trim.
+   const theta=doors*(scene.plan.narrow?1.82:2.43),sd=Math.sin(theta),cd=Math.cos(theta);
+   const door=(t,h,d=0)=>pt(-3.015-t*sd-d*cd,side*(.976-t*cd+d*sd),h);
+   const strip=(from,to,z,H,color,d=0)=>face([door(from,z,d),door(to,z,d),door(to,z+H,d),door(from,z+H,d)],color);
+   for(const d of [-.026,.026]){
+    strip(0,.969,.704,1.764,white,d);
+    strip(.095,.889,1.439,.681,rubber,d*1.23);
+    strip(.126,.858,1.47,.618,"#344e60",d*1.47);
+    strip(.127,.857,1.942,.143,"#486170",d*1.7);
+   }
+   for(const t of [0,.969])face([door(t,.704,-.026),door(t,.704,.026),door(t,2.468,.026),door(t,2.468,-.026)],rubber);
+   for(const h of [.704,2.468])face([door(0,h,-.026),door(0,h,.026),door(.969,h,.026),door(.969,h,-.026)],chrome);
+   strip(.02,.951,.88,.23,blue,.039);strip(.02,.951,1.16,.09,red,.039);
+   strip(.02,.951,2.32,.085,red,.039);
+   strip(.037,.932,.78,.553,"#9cabb4",-.037);strip(.051,.92,.801,.504,"#c1cdd1",-.041);
+   strip(.149,.833,1.208,.049,rubber,-.046);
+   strip(.74,.83,1.251,.128,rubber,.045);
+   strip(.681,.887,1.302,.046,chrome,.049);
+   for(let k=0;k<4;k++){
+    const u=k*.197+.095;
+    face([door(u,.84,-.046),door(u+.103,.84,-.046),door(u+.179,1.026,-.046),door(u+.076,1.026,-.046)],"#e05537");
+   }
+   for(const z of [.939,2.157])block(-3.034,side*.994,z,.091,.074,.124,chrome);
   }
+  block(-3.041,0,.502,.052,.519,.117,white);
+  block(-3.071,.218,.509,.016,.046,.105,blue);
+  block(-3.11,0,.313,.231,1.598,.078,rubber);
+  for(const u of [-3.177,-3.099])block(u,0,.394,.024,1.439,.011,"#8497a1");
   }
   if(!scene.showBed)return;
   origin=bed;c=Math.cos(bed.a);s=Math.sin(bed.a);
-  const h=bed.z;
+  const h=bed.z,head=bed.head||1;
+  // Three stitched sections and a shallow wedge under the patient's neck.
   block(0,0,h-.115,2.09,.69,.048,"#1b5f73");
-  block(0,0,h-.07,2.04,.63,.07,"#87d4d1");
-  // Each wheel pair unfolds only when that end has cleared the sill.
-  // The crossed links lengthen horizontally as the platform lowers.
-  const away=-(bed.x-scene.tail.x)*Math.cos(p.a)-(bed.y-scene.tail.y)*Math.sin(p.a);
+  function cushion(u,r,w,z,t,col){
+   const rim=(d,k)=>[[r,-w+k],[r,w-k],[r-k,w],[-r+k,w],[-r,w-k],[-r,-w+k],[-r+k,-w],[r-k,-w]].map(([x,y])=>pt(x+u,y,d));
+   const bottom=rim(z,.024),top=rim(z+t,.041);
+   for(let i=0;i<8;i++){
+    const j=(i+1)%8;
+    face([bottom[i],bottom[j],top[j],top[i]],col,.79+.056*(i%3));
+   }
+   face(top,col);
+  }
+  cushion(-.68*head,.339,.307,h-.069,.069,"#78bfc1");
+  cushion(0,.335,.307,h-.069,.069,"#89cacc");
+  cushion(.68*head,.339,.307,h-.069,.069,"#8ecbce");
+  cushion(.768*head,.192,.233,h,.042,"#e5eeee");
+  // Each caster swings down independently after the wheel and its
+  // spindle clear the rear step. The crossed bars slide along the rails.
+  const away=scene.plan.offScene?Infinity:-(bed.x-scene.tail.x)*Math.cos(p.a)-(bed.y-scene.tail.y)*Math.sin(p.a);
   for(const side of [-1,1]){
    block(0,side*.335,h-.12,2.26,.045,.064,"#ffb63e");
+   const guard=Math.max(0,Math.min(1,(h-.265)/.28)),rail=h-.045+.132*guard;
    for(const end of [-1,1]){
-    const u=.70*end,roll=Math.min(1,Math.max(0,(away-u)/.42));
-    const foot=h-.088-roll*Math.max(0,h-.151);
-    const topU=u-end*(.39+.64*roll),z=h-.1;
-    const strut=(a,b,f)=>[pt(a-.029,side*.255,z),pt(a+.029,side*.255,z),pt(b+.029,side*.255,f),pt(b-.029,side*.255,f)];
-    face(strut(topU,u,foot),chrome);
-    face(strut(u,topU,foot),"#f3a62f");
-    block(u,side*.255,foot-.008,.052,.04,Math.max(.03,z-foot+.008),chrome);
-    const wheel=(r,v)=>Array.from({length:9},(_,i)=>pt(u+r*Math.cos(i*2*Math.PI/9),side*v,foot+r*Math.sin(i*2*Math.PI/9)));
-    face(wheel(.058,.282),rubber);face(wheel(.022,.284),chrome);
-    block(u,side*.335,h-.065,.031,.036,.13,chrome);
+    const u=.688*end,d=Math.min(1,Math.max(0,(away-u-.258)/.272)),roll=d*d*(3-2*d);
+    const foot=h-.084-roll*Math.max(0,h-.15);
+    const z=h-.096;
+    // Keep both lower links behind the bumper while the far end is
+    // still on the runners. Folded castors rest above the cargo floor.
+    const stroke=end<0?Math.max(.055,away-u-.247):1.1;
+    const top=u-end*Math.min(stroke,Math.sqrt(Math.max(.04,1.09-(z-foot)**2)));
+    const wheel=(x,z,r,v)=>Array.from({length:12},(_,i)=>pt(x+r*Math.cos(i*Math.PI/6),side*v,z+r*Math.sin(i*Math.PI/6)));
+    const strut=(a,b,v,col)=>{
+     const radius=.021/Math.hypot(b-a,z-foot),dx=(z-foot)*radius,dz=(b-a)*radius;
+     const link=w=>[pt(a-dx,side*w,z-dz),pt(a+dx,side*w,z+dz),pt(b+dx,side*w,foot+dz),pt(b-dx,side*w,foot-dz)];
+     const out=link(v+.014),back=link(v-.014);
+     face(out,col);face(back,col,.78);
+     for(const j of [1,3])face([out[j],out[(j+1)%4],back[(j+1)%4],back[j]],col,.88);
+    };
+    strut(top,u,.244,chrome);
+    strut(u,top,.274,"#e99e25");
+    face(wheel((top+u)/2,(z+foot)/2,.041,.294),rubber);
+    face(wheel((top+u)/2,(z+foot)/2,.021,.296),chrome);
+    block((u+top)/2,side*.255,foot-.01,Math.abs(u-top),.044,.026,"#65777f");
+    block(u,side*.255,foot-.005,.04,.056,.052,chrome);
+    const rim=wheel(u,foot,.062,.29),inner=wheel(u,foot,.062,.218);
+    face(rim,rubber);face(inner,rubber);
+    for(let i=0;i<12;i++){
+     const j=(i+1)%12;
+     face([rim[i],rim[j],inner[j],inner[i]],rubber,.84);
+    }
+    face(wheel(u,foot,.034,.294),chrome);face(wheel(u,foot,.014,.296),rubber);
+    block(.831*end,side*.334,h-.071,.032,.037,rail-h+.072,chrome);
+    block(.861*end,side*.334,rail-.017,.152,.043,.034,rubber);
+    block(1.076*end,side*.334,h-.122,.116,.052,.064,rubber);
    }
-   block(0,side*.335,h+.058,1.49,.035,.031,"#ef9924");
+   block(0,side*.334,rail-.017,1.578,.036,.034,"#ee9b31");
   }
-  if(scene.strapped>0)for(const x of [-.39,.24]){
-   const top=h+(x>0?.302:.226)*scene.strapped;
-   const belt=[[-.32,h],[-.195,top-.015],[0,top],[.195,top-.015],[.32,h]];
+  if(scene.strapped>0)for(const along of [-.39,.284]){
+   const x=along*head,top=h+(along>0?.312:.248)*scene.strapped;
+   const belt=[[-.326,h],[-.224,top-.049],[-.142,top-.009],[0,top],[.142,top-.009],[.224,top-.049],[.326,h]];
    for(let i=1;i<belt.length;i++){
     const [v,z]=belt[i-1],[w,u]=belt[i];
-    face([pt(x-.036,v,z),pt(x+.036,v,z),pt(x+.036,w,u),pt(x-.036,w,u)],"#eeb338");
+    face([pt(x-.034,v,z),pt(x+.034,v,z),pt(x+.034,w,u),pt(x-.034,w,u)],"#ecab37");
    }
+   block(x,0,top-.004,.082,.092,.026,rubber);
+   block(x,0,top+.023,.051,.064,.009,"#dc5030");
   }
  }
  // Props, participants and animals share one depth test. Reuse the exact
@@ -6800,7 +7108,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     }
    }
    mirrorGround({},pose,true);
-   for(const {n,p} of mirrorGroups.others)if(view.sees(p,E.actorLength(n),E.actorWidth(n))){
+   for(const {n,p} of mirrorGroups.others)if(!n.medical&&view.sees(p,E.actorLength(n),E.actorWidth(n))){
     mirrorGround(n,p);objects.push({depth:view.depth(p.x,p.y),paint:()=>mirrorActor(n,p)});
    }
    for(const group of mirrorGroups.groups){const {truck,wreck}=group;if(!recoveryGroupVisible(group,{...view,width,height,reach}))continue;
@@ -6819,8 +7127,20 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     if(item.distance<=52&&view.sees(item.place,8,7))queue(x,y,()=>paintRoutine(c,item,visualT,view,shade,ambient,mirrorCitizenBodies,occluderCache,true),7);
    }
    for(const b of estate.benches)queue(b.x,b.y,()=>estateBenchMesh(b,polygon,shade,ambient),3);
-   for(const raw of people){if(E.casualtyUnavailable(g,raw.id)||!view.sees(raw,7,7))continue;const grounded=E.pedestrianGroundPose(E.pedestrianVisualPose(g,raw,visualT),mirrorCitizenBodies);if(!grounded)continue;const p=visualCitizen(grounded,visualT);queue(p.x,p.y,()=>paintCitizen3D(c,p,visualT,view,shade,ambient,p.color||"#646d66",mirrorCitizenBodies,occluderCache),p.role==="mother"?3:2.5);}
-   for(const v of E.fallenRiders(g)){const p=fallingPerson(v);queue(p.x,p.y,()=>paintCitizen3D(c,p,g.worldT,view,shade,ambient,v.color||"#75818a"),3);}
+   for(const raw of people){if(E.casualtyUnavailable(g,raw.id)||!view.sees(raw,7,7))continue;const grounded=groundedCitizen(E.pedestrianVisualPose(g,raw,visualT),mirrorCitizenBodies,visualT);if(!grounded)continue;const p=visualCitizen(grounded,visualT);queue(p.x,p.y,()=>paintCitizen3D(c,p,visualT,view,shade,ambient,p.color||"#646d66",mirrorCitizenBodies,occluderCache),p.role==="mother"?3:2.5);}
+   const transferring=new Set();
+   for(const rescue of [g.accident?.victim&&E.medicalRescue(g),...E.npcMedicalRescues(g)])if(rescue?.visible){
+    if(rescue.showBed&&rescue.patient.onStretcher>0)transferring.add(rescue.patient.id);
+    const anchor=rescue.showBed?rescue.bed:rescue.p;
+    queue(anchor.x,anchor.y,()=>{
+     const faces=[];rescueGeometry(rescue,faces,view,visualT,shade,ambient);
+     paintDepthFaces(c,faces,view,Math.min(420,width),rescueOccluders(rescue,mirrorCitizenBodies,view));
+    },13);
+   }
+   for(const v of E.fallenRiders(g))if(!transferring.has(v.id)){
+    const p=fallingPerson(v);
+    queue(p.x,p.y,()=>paintCitizen3D(c,p,g.worldT,view,shade,ambient,v.color||"#75818a",mirrorCitizenBodies,occluderCache),3);
+   }
    for(const c of E.wordCentres)if(Math.abs(c.x-pose.x)<reach+15&&Math.abs(c.y-pose.y)<reach+15)queue(c.x,c.y,()=>paintWord(c,polygon,shade,ambient,view.origin,Math.hypot(c.x-pose.x,c.y-pose.y)<11),25);
    for(const st of E.stations)if(Math.hypot(st.x-pose.x,st.y-pose.y)<reach+25)queue(st.x,st.y,()=>paintCPN(st,polygon,shade,ambient,sunlight.night,view.origin,Math.hypot(g.x-st.x,g.y-st.y)<13),25);
    const adBoards=DriveAds.near(pose.x,pose.y,reach);DriveAds.poll(adBoards);for(const b of adBoards)queue(b.x,b.y,()=>DriveAds.draw(b,c,view.project,polygon,view.depth,view.origin,view.scaleAt(b.x,b.y),ambient,sunlight.night||sunlight.level<.62),12);
@@ -9839,7 +10159,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     base=top;
    }
   }
-  for(const {n,p} of recoveryGroups.others){if(n.medical&&transport)continue;if(visibleVehicle(n,p)||n.load&&visibleVehicle(n.load.n,n.load.p)){const paint=()=>{car(p.x,p.y,p.a,n.color,false,n);oncomingLenses(n,p);};if(oblique)queueObject(p.x,p.y,paint,Math.min(155,sight+16));else paint();}}
+  for(const {n,p} of recoveryGroups.others){if(n.medical)continue;if(visibleVehicle(n,p)||n.load&&visibleVehicle(n.load.n,n.load.p)){const paint=()=>{car(p.x,p.y,p.a,n.color,false,n);oncomingLenses(n,p);};if(oblique)queueObject(p.x,p.y,paint,Math.min(155,sight+16));else paint();}}
   for(const group of recoveryGroups.groups){
    const {truck,wreck}=group;if(!recoveryGroupVisible(group,camera))continue;
    const anchor=camera.viewDepth(truck.p.x,truck.p.y)>=camera.near?truck.p:wreck.p;
@@ -9880,7 +10200,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const dailyOcclusion=new Map();
   function prepareWalker(p){
    if(E.casualtyUnavailable(g,p.id)||!visiblePedestrian(p,3.25))return null;
-   const grounded=E.pedestrianGroundPose(E.pedestrianVisualPose(g,p,visualT),citizenBodies);
+   const grounded=groundedCitizen(E.pedestrianVisualPose(g,p,visualT),citizenBodies,visualT);
    return grounded?visualCitizen(grounded,visualT):null;
   }
   function pedestrian(p,color){
@@ -10033,40 +10353,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    queueObject(peer.x,peer.y,()=>{const p=P(peer.x,peer.y,3);if(!p)return;ctx.save();ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.fillStyle='#102b39';const label='Online · '+peer.name.slice(0,28),width=ctx.measureText(label).width+12;ctx.fillRect(p[0]-width/2,p[1]-15,width,19);ctx.fillStyle='#c9f4ff';ctx.fillText(label,p[0],p[1]);ctx.restore();});
   }
   for(const p of E.crossingPeopleNear(actorView,Math.max(165,sight)+15))pedestrian(p,"#e7a15c");
-  const onRoad=E.medicalCasualty(g);
-  const medFaces=[];
-  if(transport?.visible){
-   const {p,crew}=transport;
-   // Constrain only geometry crossing the loading aperture. The two medics
-   // remain unrestricted while carrying the patient outside the vehicle.
-   const dx=Math.cos(p.a),dy=Math.sin(p.a);
-   function bayFace(points,color){
-    if(!transport.plan.offScene)points=points.map(q=>{
-     const x=q[0]-p.x,y=q[1]-p.y,u=x*dx+y*dy,v=y*dx-x*dy;
-     if(u< -3.012||u>1.05||Math.abs(v)>1.29)return q;
-     const across=Math.max(-.934,Math.min(.934,v)),height=Math.min(2.495,Math.max(.722,q[2]));
-     return [p.x+dx*u-dy*across,p.y+dy*u+dx*across,height];
-    });
-    medFaces.push({points,color});
-   }
-   medicalMesh(transport,medFaces,visualT,shade,ambient);
-   for(const medic of crew){
-    const along=(medic.x-p.x)*dx+(medic.y-p.y)*dy,side=(medic.y-p.y)*dx-(medic.x-p.x)*dy;
-    const threshold=!transport.plan.offScene&&along<.94&&Math.abs(side)<1.14?Math.min(1,Math.max(0,(along+3.48)/.5)):0;
-    const body=threshold?{...medic,crouch:Math.max(medic.crouch||0,.33*threshold),bend:Math.max(medic.bend||0,.24*threshold)}:medic;
-    citizenMesh(body,visualT,Math.min(52,camera.scaleAt(medic.x,medic.y)),camera.viewDepth,
-     threshold?bayFace:(points,color)=>medFaces.push({points,color}),shade,ambient,medic.color);
-    if(threshold>.5||medic.z>.31)continue;
-    const pad=Array.from({length:10},(_,i)=>[medic.x+.28*Math.cos(i*Math.PI/5),medic.y+.22*Math.sin(i*Math.PI/5),.01]);
-    polygon(camera.groundPolygon(pad),"rgba(12,20,28,.27)");
-   }
-   if(transport.showBed&&(!onRoad||transport.patient.onStretcher>0)){
-    // Keep the patient visible through the open doors after the engine
-    // registers the completed pickup.
-    const inside=fallingPerson(transport.patient);
-    citizenMesh(inside,visualT,Math.min(48,camera.scaleAt(inside.x,inside.y)),camera.viewDepth,
-     bayFace,shade,ambient,inside.color||"#75818a");
-   }
+  const onRoad=E.medicalCasualty(g),loadingBays=new Map();
+  const transports=[transport,...E.npcMedicalRescues(g)];
+  for(const transport of transports)if(transport?.visible){
+   const {p,crew}=transport,medFaces=[];
+   if(transport.showBed)loadingBays.set(transport.patient.id,{transport,medFaces});
+   rescueGeometry(transport,medFaces,camera,visualT,shade,ambient,polygon);
    if(transport.showBed&&transport.wheels>.1){
     const bed=transport.bed,pad=[[-1,-.36],[1,-.36],[1,.36],[-1,.36]].map(([u,v])=>{
      const q=E.orientedPoint(bed.x,bed.y,bed.a,u,v);return [q.x,q.y,.012];
@@ -10077,7 +10369,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const label=transport.plan.offScene||!pulse?null:P(roofLamp.x,roofLamp.y,2.88);
    const anchor=transport.showBed?transport.bed:p;
    queueObject(anchor.x,anchor.y,()=>{
-    paintDepthFaces(ctx,medFaces,camera,Math.min(680,Math.ceil(w)));
+    const occluders=rescueOccluders(transport,citizenBodies,camera);
+    paintDepthFaces(ctx,medFaces,camera,Math.min(pressure?720:1080,Math.ceil(w)),occluders);
     if(label&&camera.viewDepth(p.x,p.y)>camera.near+2.3){
      const size=Math.min(40,Math.max(4,camera.scaleAt(p.x,p.y)*.51));
      glow("blue",label[0],label[1],size*1.7,size*.86,.59);
@@ -10085,19 +10378,19 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    });
   }
   for(const victim of E.fallenRiders(g)){
-   const loading=!!(transport?.showBed&&victim.id===onRoad?.id);
+   const bay=loadingBays.get(victim.id),loading=!!bay,transport=bay?.transport;
    if(loading&&transport.patient.onStretcher>0)continue;
-   const casualty=loading?transport.patient:victim;
-   if(!loading&&!visible(casualty.x,casualty.y,4))continue;
+   const casualty=loading?transport.patient:victim.id===onRoad?.id?onRoad:victim;
    // Build a single articulated pose for both the shadow on the street
    // and the depth-tested body. Never leave a standing shadow behind.
    const person=fallingPerson(casualty),cloth=casualty.color||"#75818a",faces=[];
+   if(!loading&&!visible(person.x,person.y,4))continue;
    citizenMesh(person,visualT,Math.min(loading?55:Infinity,camera.scaleAt(person.x,person.y)),camera.viewDepth,
     (points,color)=>faces.push({points,color}),shade,ambient,cloth);
    const blockers=casualty.id==="fallen-player"?citizenBodies.filter(b=>!b.detached):citizenBodies;
    const paint=()=>paintCitizen3D(ctx,person,visualT,camera,shade,ambient,cloth,blockers,occluderCache,faces);
    const t=Math.min(1,(casualty.fallElapsed||0)/(casualty.fallDuration||.72)),rest=Math.max(0,(t-.38)/.62);
-   const x=casualty.x+((casualty.fallFromX??casualty.x)-casualty.x)*(1-t)**2,y=casualty.y+((casualty.fallFromY??casualty.y)-casualty.y)*(1-t)**2;
+   const {x,y}=person;
    const cast=(dx,dy,contact,alpha)=>{
     if(alpha<.01||camera.viewDepth(x,y)<camera.near+1.5)return;
     ctx.beginPath();
@@ -10120,12 +10413,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     ctx.fillStyle="rgba(8,15,23,"+alpha+")";ctx.fill();
    };
    cast(-sunX*shadowLength,-sunY*shadowLength,false,direct*.29);
-   cast(0,0,true,.36);
+   cast(0,0,true,.36*(1-person.airborne));
    for(const scale of [1.2,.86]){
     const oval=Array.from({length:16},(_,i)=>{const a=i*Math.PI/8,q=E.orientedPoint(x,y,casualty.fallA||0,Math.cos(a)*(.22+.71*rest)*scale,Math.sin(a)*.27*scale);return [q.x,q.y,.012];});
-    polygon(camera.groundPolygon(oval),"rgba(13,22,27,"+(.08+.1*rest)+")");
+    polygon(camera.groundPolygon(oval),"rgba(13,22,27,"+((.08+.1*rest)*(1-.8*person.airborne))+")");
    }
-   if(loading)medFaces.push(...faces);
+   if(loading)bay.medFaces.push(...faces);
    else if(oblique)add(x,y,paint);else paint();
   }
 
