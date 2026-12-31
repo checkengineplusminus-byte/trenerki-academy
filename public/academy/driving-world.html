@@ -2800,7 +2800,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const eye=camera.eye||{x:x-Math.cos(yaw)*10,y:y-Math.sin(yaw)*10},du=(eye.x-x)*c+(eye.y-y)*s,dv=-(eye.x-x)*s+(eye.y-y)*c;
     if(side===0&&(front?du<0:du>0)||side!==0&&side*dv<0)return;
     const n=citizenHash(String(actor?.id??(player?"player":"traffic")));
-    const hit=actor?.damage||(player?env.g?.damage:null),age=(env.visualT??env.g?.worldT)-hit?.at;
+    const hit=actor?.damage||(player?g?.damage:null),age=g?.worldT-hit?.at;
     const sway=age>0&&age<1.2?Math.sin(age*12)*Math.exp(-5*age)*Math.min(1,(hit.deltaKmh||0)/29):0;
     const axis=(hit?.hitAngle??hit?.angle??0),lean=sway*(side===0?Math.sin(axis):Math.cos(axis))*.082;
     const seat=u=>{
@@ -5258,8 +5258,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // limb lengths independent of pitch and permits world-space foot plants.
   const sx=ux*ct,sy=uy*ct;
   const roll=(p.initialRoll||0)*(1-releaseStep),cr=Math.cos(roll),sr=Math.sin(roll);
-  let lookPivot=null,shoePivot=null;
+  let lookPivot=null,shoePivot=null,tiltHead=null;
   const world=q=>{
+   if(tiltHead)q=tiltHead(q);
    if(shoePivot)q=shoePivot(q);
    if(p.bikeScale&&p.riding)q=q.map(n=>n*p.bikeScale);
    if(lookPivot){
@@ -5279,10 +5280,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const lx=Math.cos(azimuth),ly=Math.sin(azimuth),contrast=sun?.level!=null?.09+.15*sun.level:.20;
   // The rings share vertex arrays between adjacent faces. Transform and
   // sample each distinct vertex once per pose, never across actors or frames.
-  let tiltHead=null;
   const vertexCache=new WeakMap();
   const emit=(q,color,k=1)=>{const points=new Array(q.length);let total=0;
-   for(let i=0;i<q.length;i++){let entry=vertexCache.get(q[i]);if(!entry){const v=world(tiltHead?tiltHead(q[i]):q[i]);if(!Number.isFinite(v[0])||!Number.isFinite(v[1])||!Number.isFinite(v[2]))return;const d=depth(v[0],v[1],v[2]);entry={v,d:Number.isFinite(d)?d:0};vertexCache.set(q[i],entry);}points[i]=entry.v;total+=entry.d;}
+   for(let i=0;i<q.length;i++){let entry=vertexCache.get(q[i]);if(!entry){const v=world(q[i]);if(!Number.isFinite(v[0])||!Number.isFinite(v[1])||!Number.isFinite(v[2]))return;const d=depth(v[0],v[1],v[2]);entry={v,d:Number.isFinite(d)?d:0};vertexCache.set(q[i],entry);}points[i]=entry.v;total+=entry.d;}
    faces.push({points,color:shade(color,ambient*k),d:total/points.length});};
   const facets=pixels<24?4:pixels<42?6:pixels<110?8:12,add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
   function tube(a,b,r1,r2,color,flat=1){
