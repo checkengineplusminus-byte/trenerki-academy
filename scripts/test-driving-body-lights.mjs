@@ -1,0 +1,103 @@
+// Genuine CPU and WebGL pixel comparisons. No external resources or game saves.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {chromium} from 'playwright';
+import worldEngine from '../public/academy/driving-world-engine.js';
+const E=worldEngine({population:false});
+const html=readFileSync(new URL('../public/academy/driving-world.html',import.meta.url),'utf8');
+const code=html.slice(html.indexOf('  function vehicleIndicatorState('),html.indexOf('  function trailerLampActor('));
+const field=new Function('E',code+';return carLightField;')(E);
+const g=E.fresh(E.defaultVehicle),v=E.vehicle(g.index);
+Object.assign(g,{a:0,v:0,t:13,worldT:1798675320.12,signal:1,signalElapsed:.1});
+const parked={site:8,id:'idle',kind:'car',model:'125p'};
+const sample=(x,y,a=0,active=true,bodies=[],cars=[],level=0)=>{
+ const list=field(g,g,cars,bodies,active,level,{rain:0},g.worldT);
+ return list?.(g.x+x,g.y+y,a,v.length,v.width,false,parked)||null;
+};
+const amber=sample(0,2.9);
+assert.ok(amber?.length>=2&&amber.every(l=>l.tint[1]>.2&&l.tint[1]<.5));
+assert.equal(sample(0,-2.9),null);
+assert.equal(sample(0,10),null);
+assert.equal(sample(0,2.9,0,false),null);
+assert.equal(field(g,g,[],[],true,0,{},g.worldT)(g.x,g.y,g.a,v.length,v.width,true,null),null);
+g.signalElapsed=.56;
+assert.equal(sample(0,2.9),null,'every blink must expire at the same time as its source');
+g.signal=-1;g.signalElapsed=.03;
+assert.ok(sample(0,-2.9)?.length);assert.equal(sample(0,2.9),null);
+g.signal=0;g.accident={phase:'quiz'};
+assert.ok(sample(0,2.9)?.length&&sample(0,-2.9)?.length);
+g.accident=null;
+const white=sample(6.5,0),distant=sample(12,0);
+assert.ok(white?.length===2&&white.every(l=>l.tint[2]>.6));
+assert.ok(distant[0].rank<white[0].rank);assert.equal(sample(25,0),null);
+assert.equal(sample(12,0,0,true,[{x:g.x+6,y:g.y,a:0,height:1.5,length:4,width:2}]),null,'a solid car blocks the beam');
+assert.equal(sample(0,2.9,0,false,[],[],0),null);
+const tail=sample(-5.8,0);g.braking=true;
+const brake=sample(-5.8,0);
+assert.ok(brake?.length&&brake[0].power>tail[0].power&&brake.stamp!==tail.stamp);
+g.braking=false;
+const incoming={n:{id:'traffic',kind:'car',model:'125p',signal:1},p:{x:g.x,y:g.y-2.85,a:0}};
+const traffic=t=>field({...g,worldT:t},g,[incoming],[],true,0,{},t)(g.x,g.y,0,v.length,v.width,true,null);
+assert.ok(traffic(12.12)?.length);assert.equal(traffic(12.62),null);
+assert.equal(sample(0,2.9,0,false,[],[],1),null);
+for(const key of ['loaded','onRecoveryBed','riderDetached','parkedPatrol']){
+ incoming.n[key]=true;assert.equal(traffic(12.12),null);delete incoming.n[key];
+}
+for(let i=0;i<24;i++){
+ const a=i*Math.PI/12,pose={...g,signal:1,a},dst=E.orientedPoint(pose.x,pose.y,a,0,2.9);
+ const lit=field(pose,pose,[],[],true,0,{},pose.worldT)(dst.x,dst.y,a,v.length,v.width,false,parked);
+ assert.ok(lit?.length===amber.length&&Math.abs(amber[0].rank-lit[0].rank)<1e-8);
+}
+console.log('PASS lamp direction, phase, hazards, occlusion, falloff, active traffic, parked receivers and rotation');
+const pack=arr=>({items:[...arr],stamp:arr.stamp});
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE_PATH||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try{
+ for(const cpu of [false,true]){
+  const page=await browser.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.setContent('<canvas width="400" height="240"></canvas>');
+  if(cpu)await page.evaluate(()=>{
+   const get=HTMLCanvasElement.prototype.getContext;
+   HTMLCanvasElement.prototype.getContext=function(kind,...a){return kind==='webgl2'?null:get.call(this,kind,...a);};
+  });
+  for(const file of ['mesh','renderer'])await page.addScriptTag({path:fileURLToPath(new URL('../public/academy/driving-authored-'+file+'.js',import.meta.url))});
+  const result=await page.evaluate(data=>{
+   const ctx=document.querySelector('canvas').getContext('2d',{willReadFrequently:true}),M=DrivingAuthoredMesh,R=DrivingAuthoredRenderer;
+   function draw(id,yaw,name,scale){
+    const S=id==='training-car'?M.trainingSpec:M.models[id].spec,c=Math.cos(yaw),s=Math.sin(yaw);
+    const P=(x,y,z=0)=>[200+(-x*s+y*c)*scale,160-((x*c+y*s)*.35+z)*scale];
+    const camera={width:400,height:240,eye:{x:-c*10,y:-s*10,z:4},project:P,scaleAt:()=>scale,tilt:.35};
+    ctx.clearRect(0,0,400,240);
+    const incident=name?Object.assign(data[name].items,{stamp:data[name].stamp}):null;
+    const ok=R.draw({ctx,camera,P,oblique:true,incident,pressure:2,ambient:.44,yaw,quality:0,dpr:1,sunlight:{level:0},weather:{},indicators:[0,0]},0,0,0,{id},S.length,S.width,S.height,'#6a727a',false,{id:'static',site:1});
+    if(!ok)throw Error('No car '+R.status.error);
+    return ctx.getImageData(0,0,400,240).data;
+   }
+   const rows=[];
+   for(const id of ['training-car','125p','126p'])for(const [name,yaw] of [['amber',1.1],['white',.11],['brake',3.1]])for(const scale of [22,58]){
+    const plain=draw(id,yaw,null,scale),lit=draw(id,yaw,name,scale),again=draw(id,yaw,null,scale);
+    let changed=0,outside=0,restored=0,red=0,green=0,blue=0;
+    for(let i=0;i<plain.length;i+=4){
+     const r=lit[i]-plain[i],g=lit[i+1]-plain[i+1],b=lit[i+2]-plain[i+2];
+     if(r>9){changed++;red+=r;green+=g;blue+=b;}
+     if(!plain[i+3]&&lit[i+3])outside++;
+     if(plain[i]!==again[i]||plain[i+1]!==again[i+1]||plain[i+2]!==again[i+2])restored++;
+    }
+    rows.push({id,name,scale,changed,outside,restored,red,green,blue});
+   }
+   return {rows,status:R.status};
+  },{amber:pack(amber),white:pack(white),brake:pack(brake)});
+  assert.deepEqual(errors,[]);assert.equal(result.status.fallbacks,0,JSON.stringify(result.status));
+  if(cpu)assert.ok(result.status.softwareDraws.main>0);
+  else assert.equal(result.status.state,'ready',JSON.stringify(result.status));
+  for(const r of result.rows){
+   assert.ok(r.changed>12&&!r.outside&&!r.restored,JSON.stringify(r));
+   if(r.name==='amber')assert.ok(r.red>r.green&&r.green>r.blue,JSON.stringify(r));
+   if(r.name==='white')assert.ok(r.blue>r.red*.29,JSON.stringify(r));
+   if(r.name==='brake')assert.ok(r.red>r.green*4,JSON.stringify(r));
+  }
+  console.log('PASS',cpu?'CPU':'WebGL2',result.rows.length,'lamp/body/size checks, no spill outside body and no stale flash');
+  await page.close();
+ }
+}finally{await browser.close();}

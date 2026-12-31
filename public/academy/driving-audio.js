@@ -153,7 +153,48 @@ var TrenerkiDrivingAudio=(function(){
    click={src,gain};relayTicks++;
    src.start(ctx.currentTime);
   }
-  function silence(){stopClick();relay=0;stopDrive();}
+  let collision=null,lastContact=null;
+  function stopImpact(){
+   if(!collision)return;
+   const t=ctx.currentTime;
+   set(collision.gain.gain,0,t,.002);collision.src.stop(t+.014);collision=null;
+  }
+  function impact(event){
+   if(retired||ctx.state==="closed"||!event?.contact||!event.impact||lastContact===event)return;
+   lastContact=event;
+   const {normal,angle,offset}=event.contact,speed=event.impact.speedKmh/3.6;
+   if(![speed,angle,normal,event.impact.severity].every(Number.isFinite)||speed<.34)return;
+   stopImpact();
+   const slide=clamp(Math.sqrt(Math.max(0,speed*speed-normal*normal))/11,0,1);
+   const crush=clamp(event.impact.severity,0,1),thud=1-Math.exp(-normal/7);
+   const hz=22050,seconds=.18+.33*crush+.36*slide;
+   const clip=ctx.createBuffer(1,Math.ceil(seconds*hz),hz),samples=clip.getChannelData(0);
+   // A short panel impulse, a lower chassis resonance and a tangential
+   // scrape. The latter is strongest when the two doors pass one another.
+   let seed=19787,low=0,previous=0;
+   for(let i=0;i<samples.length;i++){
+    const t=i/hz;
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const n=seed/2147483648-1;
+    low+=(n-low)*.16;
+    const thump=Math.sin(2*Math.PI*t*(76-17*crush+32*Math.exp(-t*28)));
+    const plate=Math.sin(2*Math.PI*t*(153-28*crush));
+    const hit=thud*((.49*thump+.19*plate+low)*Math.exp(-t*18)+(.45*n+low)*Math.exp(-t*49));
+    const scrape=slide*(n-low)*(.15+.09*Math.sin(t*161))*Math.exp(-t*5.6);
+    const fragments=crush>.4&&t>.032?(n-previous)*crush*.29*Math.exp(-t*7)*(.52+.48*Math.cos(t*131)):0;
+    const env=Math.min(1,t*1600,(seconds-t)*30);
+    samples[i]=.29*env*Math.tanh(hit+scrape+fragments);
+    previous=n;
+   }
+   const src=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.();
+   src.buffer=clip;
+   if(pan)pan.pan.value=clamp(Math.sin(angle)*.72+(offset||0)*Math.cos(angle)*.35,-.85,.85);
+   src.connect(gain);gain.connect(pan||ctx.destination);pan?.connect(ctx.destination);
+   collision={src,gain};
+   src.onended=()=>{src.disconnect();gain.disconnect();pan?.disconnect();if(collision?.src===src)collision=null;};
+   src.start(ctx.currentTime);
+  }
+  function silence(){stopClick();stopImpact();relay=0;stopDrive();}
   function stopDrive(recovered=false){
    if(!active)return;
    const t=ctx.currentTime;
@@ -307,7 +348,7 @@ var TrenerkiDrivingAudio=(function(){
   }
   function state(){return {active,model:own?.kind||null,sample:own?.p[0]||null,rpm:Math.round(own?.rpm||0),gear:own?.reverse?-1:own?own.gear+1:0,traffic:nearby.map(n=>n.id),slip,rings,church:!!bell,relayTicks,relayLit:!!relay};}
   function dispose(){silence();retired=true;for(const key in cache)delete cache[key];}
-  return {update,indicator,silence,state,dispose};
+  return {update,indicator,impact,silence,state,dispose};
  }
  // Packed mono clips are decoded once on first use and cached by family.
 const clips={

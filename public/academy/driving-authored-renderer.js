@@ -114,9 +114,12 @@ uniform vec2 uProbeHeight;
 uniform vec3 uProbeColor[2];
 uniform vec3 uPoint[2];
 uniform vec2 uPointPower;
+// Three vec4s per lamp, in the local coordinates of the receiving car.
+// xyz and power, optical axis and aperture, then colour and inverse range.
+uniform vec4 uEmit[12];
 uniform vec3 uLight;
 uniform float uAmbient;
-uniform vec2 uSky; // daylight and water film
+uniform vec3 uSky; // daylight, water film and cloud cover
 uniform float uBrake;
 uniform float uLights;
 uniform float uGlassAlpha;
@@ -166,7 +169,7 @@ void main(){
  }
  // A broad sky reflection and a much tighter clear-coat lobe.
  // Both use the actual view direction, including garage and mirror views.
- float ambient=clamp(uAmbient,0.1,1.),day=uSky.x,film=uSky.y;
+ float ambient=clamp(uAmbient,0.1,1.),day=uSky.x,film=uSky.y,cloud=uSky.z;
  float diffuse=max(dot(n,light),0.);
  float soft=max(dot(n,normalize(vec3(-.65,.45,.65))),0.);
  float ao=mix(.73,1.,smoothstep(.12,.62,vPosition.z));
@@ -180,23 +183,35 @@ void main(){
   float fresnel=edge*edge;
   float gloss=uGloss[vMaterial];
   float lobe=pow(max(dot(n,halfway),0.),mix(26.,68.,gloss));
-  float sun=lobe*(.14+.63*lobe*lobe*lobe)*day*(1.-.74*film);
-  float horizon=1.-smoothstep(.012,.115,abs(reflected.z-.042));
-  float sky=smoothstep(-.115,.095,reflected.z);
-  vec3 dome=mix(vec3(.95,.94,.90),vec3(.30,.55,.81),smoothstep(.03,.82,reflected.z));
-  vec3 environment=mix(vec3(.105,.125,.145),dome,sky);
-  environment+=vec3(.18,.175,.16)*horizon;
+  float sun=lobe*(.23+1.04*lobe*lobe*lobe)*day*(1.-.72*cloud);
+  // The lower sky is much brighter than the zenith. A soft, elongated
+  // cloud reflection follows the world, even when the car turns in place.
+  float height=reflected.z;
+  float horizon=1.-smoothstep(.008,.085,abs(height-.052));
+  float sky=smoothstep(-.085,.078,height);
+  float dome=smoothstep(.035,.8,height);
+  float azimuth=dot(reflected.xy,vec2(.84*uPose.z+.53*uPose.w,.53*uPose.z-.84*uPose.w));
+  float veil=1.-smoothstep(.025,.16,abs(height-.39+.18*azimuth-.14*azimuth*azimuth));
+  float scatter=(.22+.2*cloud)*veil+.31*cloud*dome;
+  vec3 clouds=mix(vec3(.94,.94,.90),vec3(.215,.465,.74),dome)+vec3(1.,.64,.25)*scatter;
+  vec3 environment=mix(vec3(.093,.121,.15),clouds,sky);
+  environment+=vec3(.26,.252,.222)*horizon;
   float windows=0.;
   if(polished)environment=facadeReflection(environment,reflected,windows);
-  environment*=mix(vec3(.12,.18,.26),vec3(1.),day)*(.8+.2*ambient);
-  environment+=vec3(.62,.46,.245)*windows*max(0.,1.-2.*day);
+  environment*=mix(vec3(.194,.28,.409),vec3(1.),day)*(.8+.2*ambient);
+  environment+=vec3(.76,.571,.29)*windows*max(0.,1.-2.*day);
   if(vMaterial==0){
-   float coat=(.105+.31*fresnel+.15*fresnel*fresnel+.052*max(n.z,0.)+.06*film)*(.65+.68*gloss);
-   color=mix(color,environment,coat)+vec3(1.,.965,.88)*sun;
+   // A bus or panel van has a more diffuse finish. Keep its livery under
+   // grazing sky reflections, but retain the surface film when it rains.
+   float enamel=1.-.46*smoothstep(2.,2.7,uDimensions.z);
+   float coat=((.19+.32*fresnel+.14*fresnel*fresnel+.07*max(n.z,0.))*enamel+.085*film)*(.65+.68*gloss);
+   // Paint remains visible under the varnish, with a darker lower sill.
+   color*=.75+.25*smoothstep(.24,.66,vPosition.z);
+   color=color*(1.-.76*coat)+environment*coat+vec3(1.,.965,.88)*sun;
   }else if(vMaterial==4){
    float upper=smoothstep(.45,.95,vPosition.z/uDimensions.z);
-   color=mix(vec3(.048,.103,.14),environment,.46+.23*upper+.30*fresnel);
-   color+=vec3(.08,.13,.16)*upper*day+vec3(1.,.978,.932)*sun;
+   color=mix(vec3(.031,.078,.11),environment,min(1.,.60+.24*upper+.29*fresnel));
+   color+=vec3(.06,.11,.155)*upper*day+vec3(1.,.978,.932)*sun;
   }else if(lens){
    // Passive lens reflections must not switch on a parked car's lights.
    color+=vec3(1.,.95,.86)*(.48*sun+.085*day*fresnel)+environment*.105;
@@ -214,8 +229,26 @@ void main(){
   vec3 warm=vec3(1.,.835,.57);
   color+=base*warm*facing*fall*(lens||vMaterial==9?.76:.36);
   if(polished||lens){
-   float lobe=pow(max(0.,dot(n,normalize(L+v))),42.);
-   color+=warm*lobe*(.43+1.32*lobe*lobe*lobe)*fall;
+   float lobe=pow(max(0.,dot(n,normalize(L+v))),24.);
+   color+=warm*lobe*(.53+2.42*lobe*lobe*lobe)*fall;
+  }
+ }
+ if(polished||vMaterial==9||vMaterial==10||(vMaterial==6&&uLights<.5)){
+  for(int i=0;i<4;i++){
+   vec4 lamp=uEmit[3*i];if(lamp.w<=0.)break;
+   vec4 axis=uEmit[3*i+1],tint=uEmit[3*i+2];
+   vec3 delta=lamp.xyz-vPosition;
+   float d2=dot(delta,delta),d=sqrt(max(.035,d2));
+   vec3 L=delta/d;
+   float incidence=dot(n,L),cone=clamp((-dot(axis.xy,L.xy)-axis.z)*axis.w,0.,1.);
+   float reach=1.-d*tint.w;
+   if(incidence<=0.||cone<=0.||reach<=0.)continue;
+   float fall=cone*cone*(3.-2.*cone)*reach*reach*lamp.w/(1.+.16*d2);
+   float h=clamp((incidence+dot(n,v))*inversesqrt(max(.0001,2.+2.*dot(L,v))),0.,1.);
+   float h2=h*h,h4=h2*h2,h8=h4*h4,h16=h8*h8;
+   float coat=h16*(.38+1.34*h16*h16);
+   vec3 spill=vMaterial==4?vec3(.15):vec3(.28)+base*.58;
+   color+=tint.rgb*fall*(incidence*spill+coat)*(vMaterial==10?.21:1.);
   }
  }
  // Compress only bright peaks and preserve hue in sunlight and under lamps.
@@ -260,7 +293,7 @@ function setup(){
   const shader=(type,code)=>{const s=gl.createShader(type);gl.shaderSource(s,code);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
   program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  for(const name of ["uClip","uCenter","uScale","uAngles","uDamage","uDimensions","uDeform","uColor[0]","uGloss[0]","uView","uPose","uProbeRect[0]","uProbeHeight","uProbeColor[0]","uPoint[0]","uPointPower","uLight","uAmbient","uSky","uBrake","uLights","uGlassAlpha","uIndicators"])uniform[name]=gl.getUniformLocation(program,name);
+  for(const name of ["uClip","uCenter","uScale","uAngles","uDamage","uDimensions","uDeform","uColor[0]","uGloss[0]","uView","uPose","uProbeRect[0]","uProbeHeight","uProbeColor[0]","uPoint[0]","uPointPower","uEmit[0]","uLight","uAmbient","uSky","uBrake","uLights","uGlassAlpha","uIndicators"])uniform[name]=gl.getUniformLocation(program,name);
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.SCISSOR_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(0,0,0,0);
   status.state="ready";return true;
  }catch(e){status.error=String(e);status.state="failed";lost=true;return false;}
@@ -427,7 +460,7 @@ function wheelRoll(env,S,player,actor){
 const softwareSprites=new Map();
 function materialStamp(env,q){
  const m=env.materials,stamp=(Math.max(q.w,q.h)>100?m?.sampleStamp:m?.stamp)||m?.stamp||"";
- const sky=stamp+":"+Math.round((env.daylight??1)*16)+":"+Math.round((env.film||0)*8);
+ const sky=stamp+":"+(env.incident?.stamp||"")+":"+Math.round((env.daylight??1)*16)+":"+Math.round((env.film||0)*8)+":"+Math.round((env.cloud||0)*8);
  return env.sunVector?sky+":"+Math.round(env.sunVector[0]*20)+":"+Math.round(env.sunVector[1]*20):sky;
 }
 function localSun(light,a){
@@ -436,6 +469,28 @@ function localSun(light,a){
  const horizontal=1.65-1.05*Math.max(0,Math.sin(phase)),length=Math.sqrt(1+horizontal*horizontal);
  const power=.26+.74*light.level;
  return [Math.cos(phase-a)*horizontal/length*power,Math.sin(phase-a)*horizontal/length*power,1/length];
+}
+// Keep the software renderer and polygonal service vehicles on the same
+// angular distribution as the fragment shader. No per-vertex allocations.
+function spillAt(out,lamps,p,nx,ny,nz,vx,vy,vz,dot,glass,r,g,b){
+ out[0]=out[1]=out[2]=0;
+ for(let i=0;i<lamps.length;i++){
+  const l=lamps[i],x=l.x-p[0],y=l.y-p[1],z=l.z-p[2],d2=x*x+y*y+z*z;
+  const d=Math.sqrt(Math.max(.035,d2)),reach=1-d*l.inv;
+  if(reach<=0)continue;
+  const facing=(x*nx+y*ny+z*nz)/d;
+  if(facing<=0)continue;
+  const cone=Math.min(1,(-(x*l.fx+y*l.fy)/d-l.cut)*l.focus);
+  if(cone<=0)continue;
+  const fall=cone*cone*(3-2*cone)*reach*reach*l.power/(1+.16*d2);
+  const h=clamp((facing+dot)/Math.sqrt(Math.max(.0001,2+2*(x*vx+y*vy+z*vz)/d)),0,1);
+  const h2=h*h,h4=h2*h2,h8=h4*h4,h16=h8*h8,coat=h16*(.38+1.34*h16*h16);
+  const lit=fall*((glass?.15:.28)*facing+coat),bounce=glass?0:.58*fall*facing;
+  out[0]+=l.tint[0]*(lit+r*bounce);
+  out[1]+=l.tint[1]*(lit+g*bounce);
+  out[2]+=l.tint[2]*(lit+b*bounce);
+ }
+ return out;
 }
 function softwareSpriteKey(env,q,m,L,W,H,color,player,actor){
  if(player||env.preview||actor?.damage||actor?.recoveryBody||actor?.towZ||actor?.towPitch||actor?.fallRoll)return null;
@@ -672,52 +727,65 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   // Interpolate the authored smooth normals in the software path. The
   // previous flat triangle lighting made an otherwise curved car faceted.
   const eye=env.camera.eye||{},ca=Math.cos(a),sa=Math.sin(a),vx=(eye.x??(x-12*Math.cos(env.yaw||0)))-x,vy=(eye.y??(y-12*Math.sin(env.yaw||0)))-y,eyeLocal=[vx*ca+vy*sa,-vx*sa+vy*ca,eye.z||6];
-  // Resolve world inputs once per vehicle. Under pressure the body still
-  // reflects the sky, while only the windows need facade intersections.
+  // Resolve world inputs once per vehicle. Even under load, keep building
+  // reflections on nearby bodies. Skip rays that cannot hit either facade.
   const probes=env.materials?.probes?.map(b=>({...b,tint:rgb(b.color)}));
   const lights=env.materials?.lights?.map(l=>({x:(l.x-x)*ca+(l.y-y)*sa,y:-(l.x-x)*sa+(l.y-y)*ca,z:l.z,power:l.power}))||[];
-  const day=env.daylight,film=env.film,skyScale=.8+.2*amb,hit=day<.5?[0,0,0,0]:[0,0,0];
-  const [lx,ly,lz]=env.sunVector||[.563,-.402,.724];
+  const day=env.daylight,film=env.film,cloud=env.cloud,skyScale=.8+.2*amb,hit=day<.5?[0,0,0,0]:[0,0,0];
+  const cloudX=.84*ca+.53*sa,cloudY=.53*ca-.84*sa;
+  const nearPaint=env.pressure!==2||player||(!env.mirror&&backing>=56);
+  const enamel=1-.46*smooth(2,2.7,H);
+  const source=env.sunVector||[.563,-.402,.724],sunScale=1/(Math.hypot(...source)||1);
+  const lx=source[0]*sunScale,ly=source[1]*sunScale,lz=source[2]*sunScale;
   const detailedMetal=!env.mirror&&(env.preview||(!env.pressure&&backing>120));
+  const spill=env.incident?[0,0,0]:null;
   function surfaceLighting(q,n,p,mat,c){
    const nl=1/(Math.sqrt(n[0]*n[0]+n[1]*n[1]+n[2]*n[2])||1),nx=n[0]*nl,ny=n[1]*nl,nz=n[2]*nl;
    const dx=eyeLocal[0]-p[0],dy=eyeLocal[1]-p[1],dz=eyeLocal[2]-p[2],iv=1/(Math.sqrt(dx*dx+dy*dy+dz*dz)||1);
-   const vx=dx*iv,vy=dy*iv,vz=dz*iv,dot=nx*vx+ny*vy+nz*vz,rz=2*dot*nz-vz;
-   const edge=1-Math.abs(dot),fresnel=edge*edge,sky=smooth(-.115,.095,rz),dome=smooth(.03,.82,rz)*sky;
-   const horizon=1-smooth(.012,.115,Math.abs(rz-.042));
-   let er=.105+.845*sky-.65*dome+.18*horizon,eg=.125+.815*sky-.39*dome+.175*horizon,eb=.145+.755*sky-.09*dome+.16*horizon;
+   const vx=dx*iv,vy=dy*iv,vz=dz*iv,dot=nx*vx+ny*vy+nz*vz,rx=2*dot*nx-vx,ry=2*dot*ny-vy,rz=2*dot*nz-vz;
+   const edge=1-Math.abs(dot),fresnel=edge*edge,sky=smooth(-.085,.078,rz),dome=smooth(.035,.8,rz)*sky;
+   const horizon=1-smooth(.008,.085,Math.abs(rz-.052)),azimuth=rx*cloudX+ry*cloudY;
+   const veil=1-smooth(.025,.16,Math.abs(rz-.39+.18*azimuth-.14*azimuth*azimuth));
+   const scatter=(.22+.2*cloud)*veil*sky+.31*cloud*dome;
+   let er=.093+.847*sky-.725*dome+.26*horizon+scatter,eg=.121+.819*sky-.475*dome+.252*horizon+.64*scatter,eb=.15+.75*sky-.16*dome+.222*horizon+.25*scatter;
    let windows=0;
-   if(probes?.length&&(env.pressure!==2||mat===4)){
-    const rx=2*dot*nx-vx,ry=2*dot*ny-vy;
+   if(probes?.length&&(nearPaint||mat===4)){
     hit[0]=er;hit[1]=eg;hit[2]=eb;
     if(probeAt(x+ca*p[0]-sa*p[1],y+sa*p[0]+ca*p[1],p[2],ca*rx-sa*ry,sa*rx+ca*ry,rz,probes,hit)){
      er=.16*er+.84*hit[0];eg=.16*eg+.84*hit[1];eb=.16*eb+.84*hit[2];
      if(day<.5)windows=hit[3]*(1-2*day);
     }
    }
-   er=er*(.12+.88*day)*skyScale+.62*windows;eg=eg*(.18+.82*day)*skyScale+.46*windows;eb=eb*(.26+.74*day)*skyScale+.245*windows;
+   er=er*(.194+.806*day)*skyScale+.76*windows;eg=eg*(.28+.72*day)*skyScale+.571*windows;eb=eb*(.409+.591*day)*skyScale+.29*windows;
    const diff=Math.max(0,nx*lx+ny*ly+nz*lz),soft=Math.max(0,-.61*nx+.42*ny+.61*nz);
    const hx=lx+vx,hy=ly+vy,hz=lz+vz,hl=Math.sqrt(hx*hx+hy*hy+hz*hz)||1;
-   const lobe=Math.pow(Math.max(0,(nx*hx+ny*hy+nz*hz)/hl),48);
-   const sun=lobe*(.14+.63*lobe*lobe*lobe)*day*(1-.74*film);
+   const spec=Math.max(0,(nx*hx+ny*hy+nz*hz)/hl),s4=spec*spec*spec*spec,s16=s4*s4*s4*s4;
+   const lobe=s16*s16*s16;
+   const sun=lobe*(.23+1.04*lobe*lobe*lobe)*day*(1-.72*cloud);
    let red,green,blue;
    if(mat===4){
-    const upper=smooth(.45,.95,p[2]/H),weight=.46+.23*upper+.30*fresnel;
-    red=.048*(1-weight)+er*weight+.08*upper*day+sun;
-    green=.103*(1-weight)+eg*weight+.13*upper*day+.978*sun;
-    blue=.14*(1-weight)+eb*weight+.16*upper*day+.932*sun;
+    const upper=smooth(.45,.95,p[2]/H),weight=Math.min(1,.60+.24*upper+.29*fresnel);
+    red=.031*(1-weight)+er*weight+.06*upper*day+sun;
+    green=.078*(1-weight)+eg*weight+.11*upper*day+.978*sun;
+    blue=.11*(1-weight)+eb*weight+.155*upper*day+.932*sun;
    }else{
-    const coat=mat===3?.66:mat===2?.36:.105+.31*fresnel+.15*fresnel*fresnel+.052*Math.max(nz,0)+.06*film;
-    const base=(.425+.22*Math.max(0,nz)+.345*diff+.19*soft)*(.55+.45*amb)*(.73+.27*smooth(.12,.62,p[2]))*(1-coat)+(mat===0?0:(.08+.08*day)*(1-sky));
+    const coat=mat===3?.66:mat===2?.36:(.19+.32*fresnel+.14*fresnel*fresnel+.07*Math.max(nz,0))*enamel+.085*film;
+    const diffuse=mat===0?(.75+.25*smooth(.24,.66,p[2]))*(1-.76*coat):1-coat;
+    const base=(.425+.22*Math.max(0,nz)+.345*diff+.19*soft)*(.55+.45*amb)*(.73+.27*smooth(.12,.62,p[2]))*diffuse+(mat===0?0:(.08+.08*day)*(1-sky));
     red=c[0]*base+er*coat+sun;green=c[1]*base+eg*coat+.965*sun;blue=c[2]*base+eb*coat+.88*sun;
    }
    for(const l of lights){
     const dx=l.x-p[0],dy=l.y-p[1],dz=l.z-p[2],d2=dx*dx+dy*dy+dz*dz,d=Math.sqrt(Math.max(.01,d2));
     const fall=l.power*Math.max(0,1-d/32)**2/(1+d2*.018),facing=(dx*nx+dy*ny+dz*nz)/d;
     const half=Math.sqrt(Math.max(.0001,2+2*(dx*vx+dy*vy+dz*vz)/d));
-    const lobe=Math.pow(clamp((facing+dot)/half,0,1),42),spot=lobe*(.43+1.32*lobe*lobe*lobe)*fall;
+    const f=clamp((facing+dot)/half,0,1),f4=f*f*f*f,f8=f4*f4;
+    const lobe=f8*f8*f8,spot=lobe*(.53+2.42*lobe*lobe*lobe)*fall;
     const diffuse=.36*fall*Math.max(0,facing);
     red+=c[0]*diffuse+spot;green+=.835*(c[1]*diffuse+spot);blue+=.57*(c[2]*diffuse+spot);
+   }
+   if(spill){
+    spillAt(spill,env.incident,p,nx,ny,nz,vx,vy,vz,dot,mat===4,c[0],c[1],c[2]);
+    red+=spill[0];green+=spill[1];blue+=spill[2];
    }
    const peak=Math.max(red,green,blue),k=peak>.86?255*(.86+.14*(peak-.86)/(peak-.72))/peak:255;
    q.push(red*k,green*k,blue*k);
@@ -758,6 +826,19 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
       let glow=0;for(const l of lights){const dx=l.x-px,dy=l.y-py,dz=l.z-H*.5,d2=dx*dx+dy*dy+dz*dz;glow+=l.power*Math.max(0,1-Math.sqrt(d2)/32)**2/(1+d2*.018);}
       const gain=1+glow*(mat>=6&&mat<=9?.38:.22);
       co[0]=Math.min(255,co[0]*gain+9*glow);co[1]=Math.min(255,co[1]*gain+7*glow);co[2]=Math.min(255,co[2]*gain+4*glow);
+     }
+     // Under load, the bumper, unlit headlamp glass and grille still
+     // receive the brake lights of the car ahead. Use one sample per
+     // small rigid face instead of changing the metal LOD on every blink.
+     if(spill&&!part.wheel&&(mat===2||mat===3||mat===9||mat===10||mat===6&&!lightOn)){
+      const p=[0,1,2].map(k=>((V[i+k]+V[i+k+7]+V[i+k+14])/3+part.center[k])*scale[k]);
+      const dx=eyeLocal[0]-p[0],dy=eyeLocal[1]-p[1],dz=eyeLocal[2]-p[2],inv=1/(Math.sqrt(dx*dx+dy*dy+dz*dz)||1);
+      const dot=(norm[0]*dx+norm[1]*dy+norm[2]*dz)*inv;
+      if(dot>0){
+       spillAt(spill,env.incident,p,norm[0],norm[1],norm[2],dx*inv,dy*inv,dz*inv,dot,false,c[0],c[1],c[2]);
+       const strength=mat===10?54:255;
+       co[0]+=spill[0]*strength;co[1]+=spill[1]*strength;co[2]+=spill[2]*strength;
+      }
      }
      flat=co;
     }
@@ -863,9 +944,21 @@ function recordTransfer(env,player,latency,end){
   if(costlyCopies>=8){trafficRasterUntil=end+24000;costlyCopies=0;}
  }
 }
+const emitPack=new Float32Array(48);
+function uploadEmitters(lamps){
+ emitPack.fill(0);
+ if(lamps)for(let i=0;i<lamps.length;i++){
+  const p=lamps[i],k=12*i;
+  emitPack[k]=p.x;emitPack[k+1]=p.y;emitPack[k+2]=p.z;emitPack[k+3]=p.power;
+  emitPack[k+4]=p.fx;emitPack[k+5]=p.fy;emitPack[k+6]=p.cut;emitPack[k+7]=p.focus;
+  emitPack[k+8]=p.tint[0];emitPack[k+9]=p.tint[1];emitPack[k+10]=p.tint[2];emitPack[k+11]=p.inv;
+ }
+ gl.uniform4fv(uniform["uEmit[0]"],emitPack);
+}
 function draw(env,x,y,a,m,L,W,H,color,player,actor){
  if(!m?.id||!visualModel(m.id)||!env.oblique||!env.ctx?.drawImage)return false;
- env={...env,sunVector:localSun(env.sunlight,a),daylight:clamp(env.sunlight?.level??env.ambient??1,0,1),film:clamp(env.weather?.rain||0,0,1)};
+ const film=clamp(env.weather?.rain||0,0,1);
+ env={...env,sunVector:localSun(env.sunlight,a),daylight:clamp(env.sunlight?.level??env.ambient??1,0,1),film,cloud:clamp((env.weather?.cloud||0)+.9*film+(env.weather?.mist||0),0,1)};
  const spec=visualModel(m.id).spec,boundH=spec.trackOnly?H*spec.pantographHeight/spec.height:H;
  const q=projection(env,x,y,a,L,W,boundH,actor);if(!q)return true; // known body outside the frustum, not a generic car
  if(player&&!env.preview&&!env.mirror)q.sprung=chassisMatrix(q.matrix,env.g?.suspension);
@@ -909,8 +1002,9 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   gl.uniform2fv(uniform.uProbeHeight,[probes[0]?.height||0,probes[1]?.height||0]);
   gl.uniform3fv(uniform['uProbeColor[0]'],[0,1].flatMap(i=>probes[i]?rgb(probes[i].color):[0,0,0]));
   gl.uniform3fv(uniform['uPoint[0]'],[0,1].flatMap(i=>{const l=lights[i];if(!l)return [0,0,0];const dx=l.x-x,dy=l.y-y;return [dx*ca+dy*sa,-dx*sa+dy*ca,l.z];}));
+  uploadEmitters(env.incident);
   gl.uniform2fv(uniform.uPointPower,[lights[0]?.power||0,lights[1]?.power||0]);
-  gl.uniform3fv(uniform.uLight,env.sunVector||[.7,-.5,.9]);gl.uniform1f(uniform.uAmbient,clamp(env.ambient??1,.1,1));gl.uniform2f(uniform.uSky,env.daylight,env.film);
+  gl.uniform3fv(uniform.uLight,env.sunVector||[.7,-.5,.9]);gl.uniform1f(uniform.uAmbient,clamp(env.ambient??1,.1,1));gl.uniform3f(uniform.uSky,env.daylight,env.film,env.cloud);
   const parked=!player&&actor?.site!==undefined;gl.uniform1f(uniform.uBrake,!parked&&(player?!!env.g?.braking:!!actor?.braking)?1:0);gl.uniform1f(uniform.uLights,!parked&&!env.preview&&(env.sunlight?.level<.65||env.weather?.rain>.05)?1:0);
   const steering=clamp(player?(env.g?.visualSteering??env.g?.steering??0):actor?.steering||0,-1,1),limits=Mesh.steeringFor(S);
   const roll=wheelRoll(env,S,player,actor);
@@ -963,5 +1057,6 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
 }
 root.DrivingAuthoredRenderer={status,draw,projection,wheelRoll};
 root.DrivingAuthoredRenderer.reflectionSample=reflectionSample;
+root.DrivingAuthoredRenderer.spillAt=spillAt;
 })(globalThis);
 
