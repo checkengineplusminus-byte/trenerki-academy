@@ -39,9 +39,24 @@ try{
   assert.equal(await p.locator('#key-guide').isVisible(),!touch);
   if(!touch)assert.match(await p.locator('#key-guide').innerText(),/hamulec.*|Spacja/);
   await shot('car');
+  const checkWallet=async foot=>{
+   const visible=sel=>p.locator(sel).isVisible();
+   assert.ok(await visible('#wallet-open'));
+   assert.ok(!await visible('#legal-points')&&!await visible('#points'));
+   if(touch)await tap('#wallet-open');else await p.keyboard.press('KeyP');
+   await p.locator('#wallet-panel').waitFor();
+   for(const id of ['wallet-cash','wallet-spend','bank','points','point-details','legal-points','fines-pln']){
+    assert.ok(await visible('#'+id)&&!!await p.locator('#'+id).textContent(),id);
+   }
+   assert.ok(await p.locator('#game').evaluate(n=>n.inert));
+   await p.keyboard.press('KeyE');assert.equal((await state()).foot,foot);
+   if(touch)await tap('#wallet-close');else await p.keyboard.press('Escape');
+   assert.ok(!await visible('#wallet-panel'));
+  };
+  await checkWallet(false);
   await seat();
   await p.waitForFunction(()=>document.querySelector('#map').dataset.onFoot==='true');
-  await p.waitForTimeout(780);await shot('walking');
+  await p.waitForTimeout(780);await shot('walking');await checkWallet(true);
   const info=await p.evaluate(()=>[...document.querySelectorAll('#drive-pad button')].filter(b=>b.offsetWidth>0).map(b=>{
    const r=b.getBoundingClientRect();return {v:b.innerText,h:r.height,fit:b.scrollWidth<=b.clientWidth+1,hit:b.contains(document.elementFromPoint(r.x+r.width*.5,r.y+r.height*.5))};
   }));

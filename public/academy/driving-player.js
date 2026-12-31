@@ -150,11 +150,24 @@
       if(!carUnchanged(g))return false;
       const seconds=Number.isFinite(dt)?clamp(dt,0,MAX_DT):0;
       if(!seconds)return false;
-      const turn=(input.right?1:0)-(input.left?1:0);
-      p.a=angle(p.a+turn*TURN_SPEED*seconds);
-      const forward=(input.forward||input.gas||input.run?1:0)-(input.backward||input.reverse?1:0);
-      let dx=Math.cos(p.a)*forward,dy=Math.sin(p.a)*forward;
-      if(Number.isFinite(input.moveX)&&Number.isFinite(input.moveY)){dx=input.moveX;dy=input.moveY;}
+      const side=(input.right?1:0)-(input.left?1:0);
+      let dx,dy;
+      if(Number.isFinite(input.viewYaw)){
+        // The camera defines the movement axes. Turning the model must never
+        // rotate those axes underneath a held key or a stationary thumb.
+        const c=Math.cos(input.viewYaw),s=Math.sin(input.viewYaw);
+        const right=input.stickX??side,forward=input.stickY??((input.forward||input.gas?1:0)-(input.backward||input.reverse?1:0));
+        dx=forward*c-right*s;dy=forward*s+right*c;
+        if((dx||dy)&&!input.brake&&!input.handbrake){
+          const yaw=angle(Math.atan2(dy,dx)-p.a);
+          p.a=angle(p.a+clamp(yaw,-seconds*14,seconds*14));
+        }
+      }else{
+        p.a=angle(p.a+side*TURN_SPEED*seconds);
+        const forward=(input.forward||input.gas||input.run?1:0)-(input.backward||input.reverse?1:0);
+        dx=Math.cos(p.a)*forward;dy=Math.sin(p.a)*forward;
+        if(Number.isFinite(input.moveX)&&Number.isFinite(input.moveY)){dx=input.moveX;dy=input.moveY;}
+      }
       const magnitude=Math.hypot(dx,dy);
       if(!magnitude||input.brake||input.handbrake)return false;
       dx/=Math.max(1,magnitude);dy/=Math.max(1,magnitude);

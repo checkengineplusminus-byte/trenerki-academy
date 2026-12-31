@@ -39,12 +39,15 @@ const pass=new Function('E','life','sunlight','weather','ctx','glow','walkingFla
  const w=1280,h=800,dpr=1,frameCanvas={width:w,height:h},P=(x,y,z=0)=>[100+y,200-x-z];
  const camera={x:20,y:30,horizon:100,scaleAt:()=>55,near:1,viewDepth:()=>10};
  const lightTexture=()=>({width:160,height:96});
+ let bodyLightField;
+ const visualT=1,carLightField=(g,pose,actors,bodies,beam)=>({beam});
  `+part('  const night=1-sunlight.level,beamStrength=', '  if(g.turnHelp!==false)')+
- 'return {playerBeam,torch};');
+ 'return {playerBeam,torch,bodyLightField};');
 for(const foot of [true,false])for(const night of [true,false])for(const rain of [0,1]){
  let headlights=0,glows=0;
  const ctx={save(){},restore(){},fillRect(){},drawImage(){headlights++;},transform(...args){assert.ok(args.every(Number.isFinite));}};
  const result=pass({...E,pedestrianSceneBodies:()=>[]},{foot:()=>foot},{level:night?0:1,night},{rain,mist:0},ctx,()=>glows++,walkingFlashlight);
+ assert.equal(result.bodyLightField.beam,!foot);
  assert.equal(!!result.torch,foot&&night);
  assert.equal(glows>0,foot&&night);
  assert.equal(headlights,Number(!foot&&(night||rain>0)));
