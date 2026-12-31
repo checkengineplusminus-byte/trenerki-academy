@@ -98,6 +98,9 @@ console.log('PASS ballistic acceleration, braking distance, blocked path, forwar
  assert.equal(wreck().n.occupied,false);
  const driver=E.streetWitnesses(g).filter(p=>p.id==='exit-'+id+'--1');
  assert.equal(driver.length,1);
+ for(const person of E.streetWitnesses(g).filter(p=>p.id.startsWith('exit-'+id))){
+  assert(E.projection(r,person.goal.x,person.goal.y).side>r.width*.5,'use the near shoulder, leave opposing traffic clear');
+ }
  const saved=JSON.parse(JSON.stringify(g)),restored=Object.assign(E.fresh(E.defaultVehicle),saved);
  E.restoreRecoveryState(restored,saved);
  assert.equal(E.streetWitnesses(restored).filter(p=>p.id===driver[0].id).length,1);

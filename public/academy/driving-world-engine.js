@@ -7779,6 +7779,10 @@ function worldEngine(options={}){
    ...recoveryActors(g).filter(b=>b.id!==w.id)];
   const clear=q=>!railCorridor(q.x,q.y)&&!["water","boundary"].includes(landAt(q.x,q.y))
     &&obstacles.every(b=>pedestrianClearance(q,b)>.39);
+  const road=roads[w.road]||locate(w.x,w.y,w.a)?.r;
+  const laneSide=road?projection(road,w.x,w.y).side:0;
+  const outward=road?Math.sign(laneSide||w.dir||1):1;
+  const shoulder=q=>road?outward*projection(road,q.x,q.y).side-road.width*.5:0;
   const exits=[];
   let hash=2166136261;for(const c of String(w.id))hash=Math.imul(hash^c.charCodeAt(0),16777619);
   const passenger=(hash>>>0)%3!==0&&["car","pirate","learner"].includes(w.kind);
@@ -7787,14 +7791,18 @@ function worldEngine(options={}){
    for(const sign of [seat,-seat])for(const u of [.08,-.22,.28]){
     const start=orientedPoint(w.x,w.y,w.a,u*w.length,sign*(w.width/2+.48));
     if(!clear(start)||exits.some(p=>Math.hypot(start.x-p.x,start.y-p.y)<.8))continue;
-    const a=w.a+sign*Math.PI/2;
+    // Use the curb-side doors if there is a live passing lane. Passengers
+    // can leave through separate doors on that side. Never cross the centre.
+    if(road&&shoulder(start)<shoulder(w)-.25)continue;
+    const a=road?road.a+outward*Math.PI/2:w.a+sign*Math.PI/2;
     let goal=start,d=0;
     for(let i=1;i<=17;i++){
      const q=orientedPoint(start.x,start.y,a,i*.21,0);
-     if(!clear(q))break;
+     if(!clear(q)||exits.some(p=>Math.hypot(p.goal.x-q.x,p.goal.y-q.y)<.8))break;
      d=i*.21;goal=q;
+     if(road&&shoulder(q)>1.35)break;
     }
-    const score=Math.min(2.4,d)+(seat===sign?.7:0)-Math.abs(u);
+    const score=3*Math.min(1,shoulder(goal))+Math.min(2.4,d)+(seat===sign?.7:0)-Math.abs(u);
     if(!best||score>best.score)best={...start,a,goal,score};
    }
    if(!best){if(scene.elapsed<5.8)return;continue;}
