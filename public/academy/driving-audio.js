@@ -71,7 +71,7 @@ var TrenerkiDrivingAudio=(function(){
     out[i]=hit(t)+(t>bounce ? .28*hit(t-bounce) : 0);
     peak=Math.max(peak,Math.abs(out[i]));
    }
-   const trim=(pull ? .034 : .023)/peak;
+   const trim=(pull ? .039 : .029)/peak;
    for(let i=0;i<out.length;i++)out[i]*=trim;
    return buf;
   }
@@ -196,15 +196,210 @@ var TrenerkiDrivingAudio=(function(){
    src.onended=()=>{src.disconnect();gain.disconnect();pan?.disconnect();if(collision?.src===src)collision=null;};
    src.start(ctx.currentTime);
   }
-  function silence(){stopClick();stopImpact();relay=0;stopDrive();}
+  // Short contact sounds. All envelopes use seconds, the same buffer can
+  // play at different rates and positions without allocating PCM per step.
+  const oneShots=new Set(),sampleBank=new Map();
+  const timings={latch:.175,close:.34,clink:.26,roll:.45,slide:.49,lift:.32,
+   step:.19,turf:.23,grit:.22,splash:.24,ratchet:.21,horn:.35,truck:.41,bike:.27,beep:.11};
+  function contactSample(key){
+   if(sampleBank.has(key))return sampleBank.get(key);
+   const hz=24000,duration=timings[key];
+   const clip=ctx.createBuffer(1,Math.ceil(duration*hz),hz),out=clip.getChannelData(0);
+   let seed=65171,body=0,rustle=0,band=0,peak=0,grain=0;
+   const sine=(f,t)=>Math.sin(t*f*2*Math.PI);
+   function knock(t,hz,decay,noise){
+    if(t<0)return 0;
+    return (1-Math.exp(-t*2900))*Math.exp(-decay*t)*(
+     sine(hz,t)+.51*sine(hz*1.531,t)+.18*sine(hz*3.15,t)+noise*band);
+   }
+   for(let i=0;i<out.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)|0;
+    const n=seed/2147483648,t=i/hz;
+    body+=.108*(n-body);rustle+=.64*(n-rustle);band=rustle-body;
+    grain=n>.988?.4+.6*Math.abs(body):grain*.977;
+    const env=Math.sin(Math.PI*t/duration);
+    let v=0;
+    switch(key){
+     case "latch":
+      v=knock(t,842,99,3)+.78*knock(t-.029,513,58,1.6)+.42*knock(t-.047,1129,84,2);
+      break;
+     case "close":
+      v=.46*knock(t,603,120,2)+knock(t-.014,103,21,1.2)+.6*knock(t-.031,171,31,.8)+.31*knock(t-.045,569,78,3)+body*1.2*Math.exp(-t*22);
+      break;
+     case "clink":v=knock(t,1598,33,2)+.6*knock(t-.011,943,47,2)+.25*knock(t-.04,1313,48,1.5);break;
+     case "roll":
+      v=env*(body*1.45+.23*band+.6*knock(t%.083,236,74,1)+.24*knock(t%.051,727,155,1.8));
+      break;
+     case "slide":
+      v=env*(band*(.44+.09*sine(18,t))+.1*sine(850+360*t,t)+.33*knock(t%.064,486,92,1.3));
+      break;
+     case "lift":v=env*(body+.23*band+.24*sine(261+128*t,t))+.42*knock(t-.22,324,41,1);break;
+     case "step":v=knock(t,143,44,1.65)+.73*knock(t-.056,209,35,1.1)+.52*env*band;break;
+     case "turf":v=body*env+.44*knock(t,109,33,.1)+env*band*(.33+grain);break;
+     case "grit":v=env*(band*(.45+grain*4)+.58*body)+.59*knock(t,170,39,1);break;
+     case "splash":v=env*(band*(.65+grain*1.4)+body*1.3)+.8*knock(t,155,36,.1);break;
+     case "ratchet":v=knock(t%.036,889,162,2)*(1-t/duration)+.52*knock(t-.16,262,65,2);break;
+     case "beep":v=env*env*(sine(846,t)+.2*sine(1690,t));break;
+     default:{
+      // Twin electromechanical horns with staggered attack and slight droop.
+      const f=key==="truck"?242:key==="bike"?487:396;
+      const diaphragm=(u,f)=>u<=0?0:Math.min(1,u/.015)*Math.exp(-Math.max(0,u-duration+.075)*54)*
+       Math.tanh(1.6*sine(f+6*Math.exp(-u*75),u)+.38*sine(2*f,u)+.21*sine(3*f,u));
+      v=diaphragm(t,f)+(key==="bike"?0:.87*diaphragm(t-.009,f*1.244));
+     }
+    }
+    out[i]=v*Math.min(1,t*2100,(duration-t)*165);peak=Math.max(peak,Math.abs(out[i]));
+   }
+   for(let i=0;i<out.length;i++)out[i]*=.76/Math.max(.01,peak);
+   sampleBank.set(key,clip);return clip;
+  }
+  let effectCount=0,lastEffect="",stepCount=0,nextHorn=0;
+  function fx(name,t,level,rate=1,pan=0){
+   if(retired||ctx.state==="closed"||!Object.hasOwn(timings,name)||!Number.isFinite(pan)||oneShots.size>=12)return;
+   const src=ctx.createBufferSource(),gain=ctx.createGain(),stereo=ctx.createStereoPanner?.();
+   src.buffer=contactSample(name);src.playbackRate.value=clamp(rate,.55,1.6);
+   gain.gain.value=level;src.connect(gain);gain.connect(stereo||ctx.destination);
+   if(stereo){stereo.pan.value=clamp(pan,-1,1);stereo.connect(ctx.destination);}
+   const v={src,gain};oneShots.add(v);effectCount++;lastEffect=name;
+   src.onended=()=>{oneShots.delete(v);src.disconnect();gain.disconnect();stereo?.disconnect();};
+   src.start(t);
+  }
+  let walker=null;
+  function clearEffects(){
+   if(ctx.state!=="closed")for(const v of oneShots)stop(v,ctx.currentTime,.001);
+   oneShots.clear();walker=null;clearRescueEffects();nextHorn=0;
+  }
+  function walkingSounds(g,t){
+   const p=g.playerAvatar,d=p?.walkDistance;
+   if(!p?.outside||!Number.isFinite(d)){walker=null;return;}
+   if(!walker||walker.p!==p||walker.d>d||d-walker.d>1.55){
+    walker={p,d,phase:0,next:t};
+    return;
+   }
+   const dx=d-walker.d;walker.d=d;
+   if(dx<=0||!p.walking)return;
+   const run=clamp(((p.v||0)-1.65)/1.14,0,1);
+   walker.phase+=dx/(.54+.32*run*run*(3-2*run));
+   if(walker.phase<1)return;
+   walker.phase%=1;
+   if(t<walker.next)return;
+   walker.next=t+.145;
+   const side=(++stepCount%2)?1:-1,loc=E.locate?.(p.x,p.y,p.a,2.45);
+   const street=loc?.r,flank=street&&loc.dist>street.width*.5;
+   const gravel=street?.tag?.surface==="gravel"||street?.feature?.surface==="gravel";
+   const soft=!street||(flank&&!E.roadsideProfile?.(street)?.sidewalk);
+   const key=soft?"turf":gravel?"grit":g.weather?.wet>.34?"splash":"step";
+   const pitch=1+side*.056+.038*Math.sin(stepCount*5.74);
+   fx(key,t,.146+.066*run,pitch,side*.165);
+  }
+  function cue(name,g){
+   if(retired||ctx.state==="closed")return;
+   const t=ctx.currentTime;
+   if(name==="horn"){
+    if(t<nextHorn||g.playerAvatar?.outside)return;
+    nextHorn=t+.42;
+    const v=E.vehicle(g.index);
+    fx(["motorcycle","moped"].includes(v.type)?"bike":v.mass>=3.5||["bus","hgv","agricultural"].includes(v.type)?"truck":"horn",t,.18,v.model==="126p"?1.155:1);
+   }else if(name==="seat"){
+    const v=E.vehicle(g.index),outside=!!g.playerAvatar?.outside;
+    if(["motorcycle","moped"].includes(v.type))fx("clink",t,.174,outside?.88:1.12,-.22);
+    else{
+     const rate=v.mass>3.5?.84:v.model==="126p"?1.15:1;
+     fx("latch",t,.235,rate,-.32);
+     fx("close",t+(outside?.46:.29),outside?.235:.31,rate,-.28);
+    }
+   }else if(name==="brake")fx("ratchet",t,.158);
+   else if(name==="release")fx("latch",t,.139,.78);
+   else if(name==="check")fx("beep",t,.105);
+   else if(name==="switch")fx("latch",t,.122,1.32);
+  }
+  function effects(g,enabled){
+   if(retired||ctx.state==="closed")return;
+   if(!enabled){if(walker||rescueTrack||oneShots.size)clearEffects();return;}
+   if(g.accident?.victim)rescueEffects(g,ctx.currentTime);
+   else if(rescueTrack)clearRescueEffects();
+  }
+  function silence(){clearEffects();stopClick();stopImpact();relay=0;stopDrive();}
   function stopDrive(recovered=false){
    if(!active)return;
    const t=ctx.currentTime;
    active=false;
    for(const n of nearby)stop(n,t);
    nearby.length=0;
-   stop(own,t,recovered&&own?.fallen ? .076 : .009);stop(road,t);stop(scrub,t);stop(bell,t);
+   stop(own,t,recovered&&own?.fallen ? .076 : .009);clearRoadEffects();stop(bell,t);
    own=road=scrub=bell=null;slip=nextUpdate=nextChurch=nextTraffic=0;
+  }
+  // Tyre contact and helmet wind use the same short noise loop at
+  // independent rates. Loose stones get a single cached burst envelope.
+  let airRush=null,stones=null,roadCheck=0,gravel=false,wetTrack=false;
+  let lastRoadSpeed=0,lastRoadTime=null,lastRoadIndex=null;
+  function clearRoadEffects(){
+   const t=ctx.currentTime;
+   stop(road,t);stop(scrub,t);stop(airRush,t);stop(stones,t);
+   road=scrub=airRush=stones=null;
+   slip=roadCheck=lastRoadSpeed=0;lastRoadTime=lastRoadIndex=null;
+   gravel=wetTrack=false;
+  }
+  function roadEffects(g,t){
+   const speed=Math.abs(g.v);
+   if(!(speed>.28)||!Number.isFinite(speed)||g.playerAvatar?.outside||g.accident?.playerFall){
+    if(road)clearRoadEffects();
+    return;
+   }
+   const v=E.vehicle(g.index),bike=v.type==="motorcycle"||v.type==="moped";
+   const clock=Number.isFinite(g.t)?g.t:t,dt=clock-lastRoadTime;
+   const decel=lastRoadIndex===g.index&&dt>.005&&dt<.4?(lastRoadSpeed-speed)/dt:0;
+   lastRoadSpeed=speed;lastRoadTime=clock;lastRoadIndex=g.index;
+   if(t>=roadCheck){
+    const r=E.drivableLocation?.(g)?.r;
+    gravel=r?.tag?.surface==="gravel"||r?.feature?.surface==="gravel";
+    wetTrack=!!r?.feature?.raceWet;
+    roadCheck=t+.13;
+   }
+   const loose=gravel||g.off,wet=wetTrack?1:clamp(g.weather?.wet||0,0,1);
+   const roll=clamp((speed-.28)/22,0,1),rough=clamp(Math.abs(g.suspension?.heave||0)*14+(g.suspension?.railKick||0)*20,0,1);
+   // Tread noise, a brighter spray on wet asphalt and a short low
+   // resonance from the actual suspension stroke on bumps or tram rails.
+   if(!road)road=voice("road",t,false);
+   set(road.src.playbackRate,.64+Math.min(1.28,speed*.034),t);
+   set(road.filter.frequency,(360+Math.min(speed*42,1180)+wet*1000)*(loose?.62:1)*(1-.62*rough),t,.034);
+   set(road.gain.gain,(.038*roll**.71*(bike?.67:1)*(1+.32*wet)+.077*rough),t,.035);
+   if(loose){
+    if(!stones){
+     if(!cache.gravel){
+      const src=buffer("road").getChannelData(0),buf=ctx.createBuffer(1,src.length,14000),out=buf.getChannelData(0);
+      let env=0;
+      for(let i=0;i<out.length;i++){
+       env=src[i]>.986?(.3+.7*Math.abs(src[(i+223)%src.length])):env*.973;
+       out[i]=src[i]*env;
+      }
+      cache.gravel=buf;
+     }
+     stones=voice("gravel",t,false,1,true,"bandpass",.29);
+     stones.filter.Q.value=.72;
+    }
+    set(stones.src.playbackRate,.42+roll*1.26,t);set(stones.filter.frequency,780+roll*1450,t);
+    set(stones.gain.gain,(gravel?.175:.112)*Math.sqrt(roll),t);
+   }else if(stones){stop(stones,t,.026);stones=null;}
+   if(bike&&speed>3){
+    if(!airRush)airRush=voice("road",t,false,.59,true,"lowpass",.8);
+    const pressure=clamp((speed-3)/27,0,1),gust=1+.09*Math.sin(t*4.2)+.05*Math.sin(t*7.9);
+    set(airRush.filter.frequency,195+pressure*430,t,.085);
+    set(airRush.gain.gain,.09*pressure**1.24*gust,t,.081);
+   }else if(airRush){stop(airRush,t,.024);airRush=null;}
+   // Coasting also lights the brake lamps. Only audible tyre loading,
+   // rear lock or lateral sliding should bring up the friction band.
+   const lateral=Math.max(Math.abs(g.driftSlip||0),Math.abs(g.raceSlip||0));
+   const lock=g.handbrake?clamp((speed-3)/12,0,.74):0;
+   const braking=g.braking?clamp((decel-3.8*(1-.28*wet))*.14,0,.36):0;
+   slip=clamp((lateral-.062)*3.7,0,1)*clamp((speed-2)/7,0,1);
+   const friction=Math.max(slip,lock,braking*roll);
+   if(friction>.012){
+    if(!scrub)scrub=voice("road",t,false,1.16,true,"bandpass",.43);
+    set(scrub.filter.Q,loose?1.1:3+13*friction*(1-.42*wet),t,.036);
+    set(scrub.filter.frequency,(loose?285:710)+roll*230+friction*320+36*Math.sin(t*39),t,.029);
+    set(scrub.gain.gain,(loose?.064:.204)*friction*(1-.34*wet),t,.033);
+   }else if(scrub){stop(scrub,t,.019);scrub=null;}
   }
   // Soft low-frequency intake pressure under load. The recorded engine
   // supplies the main sound, including the valve train and cooling fan.
@@ -245,6 +440,56 @@ var TrenerkiDrivingAudio=(function(){
    if(v.body){
     set(v.body.frequency,v.rpm*pulses/60,t,v.fallen ? .19 : .067);
     set(v.bodyGain.gain,amount*(load ? .105 : .029),t);
+   }
+  }
+  // Read the same hinges, wheel extension and medic strides the renderer uses.
+  // A restored incident or a jump in the animation seeds a new observation.
+  let rescueTrack=null;
+  function clearRescueEffects(){rescueTrack=null;}
+  function rescueEffects(g,t){
+   const a=g?.accident;
+   if(!a?.victim||!E.medicalRescue){clearRescueEffects();return;}
+   const clock=(a.arrivalElapsed||0)+(a.phase==="departure"?a.elapsed||0:0);
+   const prev=rescueTrack?.incident===a?rescueTrack:null;
+   // During the first-aid questions the crew can stand still indefinitely.
+   if(prev&&clock===prev.clock)return;
+   const s=E.medicalRescue(g);
+   if(!s?.visible){clearRescueEffects();return;}
+   const dt=prev?clock-prev.clock:0;
+   if(!prev||dt<=0||dt>.5){
+    rescueTrack={incident:a,clock,scene:s,nextWheel:t,nextStep:t};
+    return;
+   }
+   const old=prev.scene;
+   prev.scene=s;prev.clock=clock;
+   const pan=p=>clamp(((p.y-g.y)*Math.cos(g.a)-(p.x-g.x)*Math.sin(g.a))*.105,-.64,.64);
+   const bed=pan(s.bed);
+   if(!s.plan.offScene){
+    const rear=pan(s.tail);
+    if(old.doors<=.03&&s.doors>.03)fx("latch",t,.26,.91,rear);
+    if(old.doors<.96&&s.doors>=.96)fx("slide",t,.21,.84,rear);
+    if(old.wheels<.98&&s.wheels>=.98)fx("clink",t,.2,1.08,bed);
+    if(old.wheels>=.97&&s.wheels<.97)fx("slide",t,.22,.94,rear);
+    if(old.wheels>.02&&s.wheels<=.02)fx("latch",t,.21,1.14,rear);
+    if(old.doors>.04&&s.doors<=.04)fx("close",t,.29,.82,rear);
+   }
+   if(old.bed.z>=.8&&s.bed.z<.8)fx("lift",t,.16,.86,bed);
+   if(old.bed.z>.27&&s.bed.z<=.27)fx("clink",t,.16,.81,bed);
+   if(old.strapped<.65&&s.strapped>=.65)fx("latch",t,.2,1.3,bed);
+   if(old.bed.z<=.45&&s.bed.z>.45)fx("lift",t,.16,1.08,bed);
+   if(old.bed.z<.86&&s.bed.z>=.86)fx("clink",t,.19,.97,bed);
+   // Match caster rattle to actual bed travel. Never replay missed strides.
+   const speed=Math.hypot(s.bed.x-old.bed.x,s.bed.y-old.bed.y)/dt;
+   if(s.showBed&&s.wheels>.92&&speed>.28&&t>=prev.nextWheel){
+    const rate=clamp(.78+speed*.1,.83,1.24);
+    fx("roll",t,Math.min(.18,.075+.032*speed),rate,bed);
+    prev.nextWheel=t+.35/rate;
+   }
+   const stride=Math.floor((s.crew[0]?.gaitDistance||0)/.68);
+   if(s.crew[0]?.walking&&t>=prev.nextStep&&stride>Math.floor((old.crew[0]?.gaitDistance||0)/.68)){
+    const side=stride%2;
+    fx("step",t,.145,side?.94:1.07,pan(s.crew[side]));
+    prev.nextStep=t+.19;
    }
   }
   function scene(g,listener,t){
@@ -332,25 +577,13 @@ var TrenerkiDrivingAudio=(function(){
      drive(own,0,false,.093,t);
     }else drive(own,g.v*3.6,throttle,.132,t);
    }
-   const speed=onFoot||fallen?0:Math.abs(g.v);
-   if(speed>.35){
-    if(!road)road=voice("road",t,false);
-    const wet=g.weather?.wet||0;
-    set(road.src.playbackRate,.73+Math.min(1.2,speed*.022),t);
-    set(road.filter.frequency,490+Math.min(speed*42,1400)+wet*750,t);
-    set(road.gain.gain,Math.min(.046,speed*.00104)*(1+.42*wet),t);
-   }else if(road){stop(road,t);road=null;}
-   slip=clamp((Math.abs(g.driftSlip||0)-.08)*3.7,0,1)*clamp((speed-2)/7,0,1);
-   if(slip>0){
-    if(!scrub)scrub=voice("road",t,false,1.16,true,"bandpass",.43);
-    set(scrub.filter.frequency,755+slip*530+65*Math.sin(t*39),t,.029);
-    set(scrub.gain.gain,.099*slip,t,.033);
-   }else if(scrub){stop(scrub,t);scrub=null;}
+   roadEffects(g,t);
+   walkingSounds(g,t);
    scene(g,onFoot?g.playerAvatar:g,t);
   }
-  function state(){return {active,model:own?.kind||null,sample:own?.p[0]||null,rpm:Math.round(own?.rpm||0),gear:own?.reverse?-1:own?own.gear+1:0,traffic:nearby.map(n=>n.id),slip,rings,church:!!bell,relayTicks,relayLit:!!relay};}
-  function dispose(){silence();retired=true;for(const key in cache)delete cache[key];}
-  return {update,indicator,impact,silence,state,dispose};
+  function state(){return {active,stepCount,effectCount,lastEffect,model:own?.kind||null,sample:own?.p[0]||null,rpm:Math.round(own?.rpm||0),gear:own?.reverse?-1:own?own.gear+1:0,traffic:nearby.map(n=>n.id),slip,rings,church:!!bell,relayTicks,relayLit:!!relay};}
+  function dispose(){silence();retired=true;sampleBank.clear();for(const key in cache)delete cache[key];}
+  return {update,indicator,impact,cue,effects,silence,state,dispose};
  }
  // Packed mono clips are decoded once on first use and cached by family.
 const clips={

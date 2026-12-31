@@ -389,6 +389,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 }
 @media(max-width:759px){#practical-exam-toggle{padding-inline:5px;font-size:10px}.bar:has(#practical-exam-toggle:not([hidden])){overflow-x:auto;touch-action:pan-x}}
 
+#horn:not([hidden]){position:absolute;top:calc(100% + 5px);left:0;display:grid;place-items:center;pointer-events:auto;width:44px;height:40px;min-height:0;padding:0;border-radius:10px;color:#e8f6ff;background:#112938ce;border:1px solid #93afba9e;touch-action:manipulation}
+#horn:active{color:#ffdd99;background:#254c5e}
+#sound-state:not([hidden]){display:block;grid-column:1/-1;font-size:13px;line-height:1.4;color:#cbeee2}
+@media(max-height:430px){#horn:not([hidden]){top:calc(100% + 2px);height:33px;width:40px}}
 #action-dock{position:absolute;bottom:var(--hud-edge);right:var(--hud-edge);max-width:calc(100% - var(--left-hud-width) - 3 * var(--hud-edge));z-index:5;display:flex;gap:5px;align-items:center}
 #action-dock[hidden],#wallet-panel[hidden]{display:none!important}
 #seat-tools{display:flex;gap:5px;align-items:center}
@@ -612,7 +616,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 
 <div id="gps-hud" class="gps-hud" aria-label="Nawigacja GPS" hidden><span id="gps-arrow" class="gps-arrow" aria-hidden="true"></span><div class="gps-text"><strong id="gps-instruction"></strong><small id="gps-distance"></small><span id="mission-km" hidden></span><span id="mission-step-hint" hidden></span><button id="mission-interact" hidden></button></div></div>
 <div id="mirrors" hidden><canvas id="mirror-left" aria-label="Lewe lusterko: lewy bok, lewy tył i sąsiedni pas"></canvas><canvas id="mirror-right" aria-label="Prawe lusterko: prawy bok, prawy tył i pobocze"></canvas></div>
-<div class="dash"><div class="cluster"><div><span class="small">km/h · <span id="clock">--:--</span></span><div class="speed" id="speed">0</div><span class="small" id="gas-mode">LIMIT</span></div><div id="limit-stack"><div class="limit" id="limit" aria-label="Limit prędkości">50</div><small id="speed-excess" hidden></small></div></div><div class="cluster"><div class="fuel"><span class="small" id="fuel-label">PALIWO</span><b id="fuel">50,0 l</b><div class="track"><i id="fuelbar"></i></div><span class="small" id="range">714 km</span><span class="small" id="consumption">7 l/100 km</span></div><div class="points"><span class="small" id="light-mode">Dzień</span><span class="small" id="weather-mode">Pogodnie</span><span class="small" id="vehicle-lights">Światła: dzienne</span></div></div></div>
+<div class="dash"><div class="cluster"><div><span class="small">km/h · <span id="clock">--:--</span></span><div class="speed" id="speed">0</div><span class="small" id="gas-mode">LIMIT</span></div><div id="limit-stack"><div class="limit" id="limit" aria-label="Limit prędkości">50</div><small id="speed-excess" hidden></small></div><button type="button" id="horn" title="Klakson (K)" aria-label="Klakson" aria-keyshortcuts="K" hidden><svg aria-hidden="true" viewBox="0 0 26 22" width="24" height="21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M2 9h5c3 0 6-2 9-5v14c-3-3-6-5-9-5H2zM7 9v4M20 8q3 3 0 6m3-9q5 6 0 12"/></svg></button></div><div class="cluster"><div class="fuel"><span class="small" id="fuel-label">PALIWO</span><b id="fuel">50,0 l</b><div class="track"><i id="fuelbar"></i></div><span class="small" id="range">714 km</span><span class="small" id="consumption">7 l/100 km</span></div><div class="points"><span class="small" id="light-mode">Dzień</span><span class="small" id="weather-mode">Pogodnie</span><span class="small" id="vehicle-lights">Światła: dzienne</span></div></div></div>
 <aside class="left-panel" aria-label="Informacje drogowe"><div class="sign-panel" aria-label="Znaki na Twojej drodze"><div class="panel-label">ZNAKI DROGOWE</div><div id="sign-passed" hidden><canvas id="passed-sign-icon" width="150" height="108" aria-hidden="true"></canvas><div><small>Minięty znak</small><span id="passed-sign-text" role="status"></span></div></div><div id="sign-ahead">Brak znaków w pobliżu</div></div>
 <div id="left-hud"><button id="driving-minimap" type="button" aria-label="Minimapa na żywo. Otwórz mapę w swojej aktualnej pozycji" title="Otwórz mapę w swojej aktualnej pozycji" hidden><span id="minimap-caption">MAPA · ⤢</span><canvas id="minimap-canvas" aria-hidden="true" width="148" height="100"></canvas><span id="minimap-road">Twoja pozycja</span><span class="small" id="distance">0,00 km</span></button><div id="hud-feedback"><div class="notice"><span id="street"></span><span id="rescue-alert" role="status" hidden></span><span id="police-request" role="status" hidden></span><span id="alert" role="status" hidden></span><span id="coach">Naciśnij gaz, aby ruszyć.</span><span id="last-fault" role="status" aria-live="polite" aria-atomic="true" hidden><small id="fault-cost"></small><strong id="fault-title"></strong><span id="fault-hint"></span></span><span id="station"></span><span id="status"></span></div><aside id="adr-notice" role="status" aria-live="polite" hidden><strong id="adr-title"></strong><span id="adr-description"></span><span id="adr-advice"></span></aside><div id="quiz-feedback" hidden><div id="road-quiz-result" role="status" tabindex="0" aria-label="Wynik pytania i pełne wyjaśnienie" hidden></div><button id="road-quiz-more" type="button" aria-controls="road-quiz-result" aria-expanded="false">Więcej</button></div></div></div></aside>
 <section id="overview" class="overview" aria-label="Mapa świata" hidden><div class="overview-bar"><strong>Mapa regionu</strong><button id="map-minus" aria-label="Oddal mapę">−</button><button id="map-plus" aria-label="Przybliż mapę">+</button><button id="map-local" aria-label="Przybliż moją pozycję">Moja pozycja</button><button id="map-close" aria-label="Wróć do jazdy">← WRÓĆ DO JAZDY</button></div><div class="overview-canvas"><canvas id="overview-canvas" tabindex="0" aria-label="Mapa autorskiego świata — przeciągnij palcem lub myszą; strzałki przesuwają mapę"></canvas></div><div class="overview-info"><div id="overview-position" class="overview-status"></div><div class="overview-legend"><span><i style="--road:#c76d4d"></i>Autostrada</span><span><i style="--road:#428a78"></i>Ekspresowa</span><span><i style="--road:#d9a258"></i>Krajowa</span><span><i style="--road:#c3af78"></i>Wojewódzka</span><span><i style="--road:#b46232"></i>Transport kontenerów</span><span><i style="--road:#dfaa23"></i>Autobus szkolny</span></div><div id="map-dispatch" class="overview-status" aria-label="Transport w regionie"></div><div id="gps-feedback">Wybierz cel na mapie.</div><select id="map-place" aria-label="Wybierz miejsce w mieście"><option value="">Miejsca w okolicy…</option></select><div class="gps-actions"><button id="map-fuel" title="Wybierz pobliską dostępną stację paliw">⛽ CPN</button><button id="map-practice" aria-label="Wyznacz trasę na plac manewrowy">Plac manewrowy</button><button id="map-word" aria-label="Wyznacz trasę do najbliższego garażu WORD">WORD</button><button id="map-cancel" disabled>Anuluj cel</button><button id="map-go" disabled>JEDŹ →</button></div></div></section>
@@ -626,7 +630,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  <div id="yard-reason" role="status" aria-live="polite"></div>
  <button type="button" id="yard-next" hidden>Dalej</button>
 </div>
-<figure id="preparation-scene" hidden><img id="preparation-image" alt=""/><figcaption id="preparation-caption"></figcaption></figure><p id="road-quiz-question"></p><details id="preparation-tutorial" hidden><summary>Wyjaśnienie zasady</summary><div id="preparation-explanation"></div><ol id="preparation-steps"></ol><button id="theory-current" type="button">Otwórz pełną lekcję teorii</button></details><p id="practice-quiz-feedback" role="status" hidden></p><button id="road-quiz-0"></button><button id="road-quiz-1"></button><button id="road-quiz-2"></button></section><section id="settings-panel" class="mission-panel" hidden aria-label="Opcje gry"><div class="mission-header"><strong>Opcje gry</strong><button id="settings-close" aria-label="Zamknij opcje">×</button></div><button id="drive-performance" aria-pressed="false" title="Przełącz między automatycznym dopasowaniem i maksymalną płynnością.">Grafika · automatyczna</button><button id="drive-sharp" aria-pressed="false" title="Utrzymuj wysoką rozdzielczość również na wolniejszych urządzeniach.">Wysoka rozdzielczość</button><small id="drive-stats" style="display:block;margin:4px 0 10px"></small><button id="theory-toggle">Teoria prawa jazdy · program i testy</button><label for="vehicle">Pojazd w wybranej kategorii</label><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><p id="vehicle-info"></p><button id="account-settings" hidden>Konto i zapis</button><button id="share" data-label="Udostępnij · +200 pkt" aria-label="Udostępnij · +200 pkt"></button><button id="sound" aria-pressed="true" title="Sygnał prędkości, syreny i głos instruktora">Dźwięki gry: włączone</button><button id="coach-voice" aria-pressed="true">Lektor w misjach: włączony</button><button id="turn-help" aria-pressed="true" title="Przy jednym zjeździe naciśnij skręt raz. Przy rozwidleniu wybierasz drogę ręcznie. Ponowne lub przeciwne naciśnięcie oddaje sterowanie.">Pomoc przy skręcie: włączona</button><section aria-label="Ostatnie błędy"><h3>Ostatnie błędy</h3><p id="history-empty">Brak błędów w tym przejeździe.</p><ol id="fault-history"></ol></section><section aria-label="Minięte cysterny ADR"><h3>Minięte cysterny ADR</h3><ol id="adr-history"></ol></section><footer aria-label="Pomoc"><a href="/pomoc" style="color:inherit;text-decoration:underline" target="_blank" rel="noopener">Pomoc</a></footer><small id="release-version">Wersja: lokalna</small></section><dialog id="closet" aria-labelledby="closet-heading">
+<figure id="preparation-scene" hidden><img id="preparation-image" alt=""/><figcaption id="preparation-caption"></figcaption></figure><p id="road-quiz-question"></p><details id="preparation-tutorial" hidden><summary>Wyjaśnienie zasady</summary><div id="preparation-explanation"></div><ol id="preparation-steps"></ol><button id="theory-current" type="button">Otwórz pełną lekcję teorii</button></details><p id="practice-quiz-feedback" role="status" hidden></p><button id="road-quiz-0"></button><button id="road-quiz-1"></button><button id="road-quiz-2"></button></section><section id="settings-panel" class="mission-panel" hidden aria-label="Opcje gry"><div class="mission-header"><strong>Opcje gry</strong><button id="settings-close" aria-label="Zamknij opcje">×</button></div><button id="drive-performance" aria-pressed="false" title="Przełącz między automatycznym dopasowaniem i maksymalną płynnością.">Grafika · automatyczna</button><button id="drive-sharp" aria-pressed="false" title="Utrzymuj wysoką rozdzielczość również na wolniejszych urządzeniach.">Wysoka rozdzielczość</button><small id="drive-stats" style="display:block;margin:4px 0 10px"></small><button id="theory-toggle">Teoria prawa jazdy · program i testy</button><label for="vehicle">Pojazd w wybranej kategorii</label><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><p id="vehicle-info"></p><button id="account-settings" hidden>Konto i zapis</button><button id="share" data-label="Udostępnij · +200 pkt" aria-label="Udostępnij · +200 pkt"></button><button id="sound" aria-pressed="true" title="Silnik, kroki, kierunkowskazy, klakson i służby">Dźwięki gry: włączone</button><button id="sound-test" type="button" title="Odtwórz krótki sygnał">Sprawdź dźwięk</button><span id="sound-state" role="status" hidden></span><button id="coach-voice" aria-pressed="true">Lektor w misjach: włączony</button><button id="turn-help" aria-pressed="true" title="Przy jednym zjeździe naciśnij skręt raz. Przy rozwidleniu wybierasz drogę ręcznie. Ponowne lub przeciwne naciśnięcie oddaje sterowanie.">Pomoc przy skręcie: włączona</button><section aria-label="Ostatnie błędy"><h3>Ostatnie błędy</h3><p id="history-empty">Brak błędów w tym przejeździe.</p><ol id="fault-history"></ol></section><section aria-label="Minięte cysterny ADR"><h3>Minięte cysterny ADR</h3><ol id="adr-history"></ol></section><footer aria-label="Pomoc"><a href="/pomoc" style="color:inherit;text-decoration:underline" target="_blank" rel="noopener">Pomoc</a></footer><small id="release-version">Wersja: lokalna</small></section><dialog id="closet" aria-labelledby="closet-heading">
  <div class="mission-header"><strong id="closet-heading">Garderoba</strong><button id="closet-close" aria-label="Zamknij bez zmiany stroju">×</button></div>
  <div id="closet-body">
   <canvas id="closet-model" width="240" height="444" aria-label="Podgląd postaci"></canvas>
@@ -663,7 +667,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261231-bodylights"></script><script src="./driving-authored-renderer.js?v=20261231-impact"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261231-word-rescue"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js?v=20261231-foot"></script><script src="./driving-careers.js"></script><script src="./driving-residents.js"></script><script src="./driving-life-ui.js?v=20261231-foot"></script><script src="./driving-audio.js?v=20261231-impact"></script>
+<script src="./driving-authored-mesh.js?v=20261231-bodylights"></script><script src="./driving-authored-renderer.js?v=20261231-impact"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261231-word-rescue"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js?v=20261231-foot"></script><script src="./driving-careers.js"></script><script src="./driving-residents.js"></script><script src="./driving-life-ui.js?v=20261231-foot"></script><script src="./driving-audio.js?v=20261231-spatial"></script>
 <script src="./driving-practical-exam.js?v=20261231-yard"></script><script src="./driving-practical-routes.js?v=20261214"></script><script src="./driving-practical-visuals.js?v=20261231-yard"></script>
 <script>
 (function browser(){
@@ -748,7 +752,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   return life?.residents?.(people)??people;
  }
  let sunlight=E.daylight(),weather=E.weatherAt(),lightAt=0,oblique=true,cameraState=null,passedUntil=0,lastSignLoc=null,signAt=-Infinity,signAhead=[];
- let vehicleAudio=null,lastLamp=0;
+ let vehicleAudio=null,lastLamp=0,soundForeground=true;
  let soundOn=preference("driving-sound",true),voiceOn=preference("driving-voice",true),speedTone=null,nextSpeedTone=-Infinity,audio=null,siren=null,sirenGain=null,renderFailed=false,cameraRetryAt=0;
  g.weather=weather;
  const terrainCache=new Map(),shadeCache=new Map();
@@ -1457,6 +1461,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  function updateAudioOptions(){
   $("sound").setAttribute("aria-pressed",String(soundOn));
   $("sound").textContent="Dźwięki gry: "+(soundOn?"włączone":"wyłączone");
+  $("sound-test").disabled=!soundOn;
   const voices=window.speechSynthesis?.getVoices()||[];
   const available=!!(window.speechSynthesis&&window.SpeechSynthesisUtterance)&&(!voices.length||voices.some(isPolishVoice));
   const voice=$("coach-voice");voice.disabled=!available||!soundOn;
@@ -1531,10 +1536,29 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   $("history-empty").hidden=!!last.length;
   for(const e of last){const item=document.createElement("li");item.textContent=faultTitle(e)+" · −"+e.roadPenalty+" pkt gry"+(e.hint?"\n"+e.hint:"");list.append(item);}
  }
- function initSiren(){if(!soundOn)return;
+ function initSiren(){if(!soundOn||document.hidden)return;
+  if(audio?.state==="closed"){vehicleAudio=null;audio=null;siren=null;sirenGain=null;}
   if(audio){if(audio.state==="suspended"||audio.state==="interrupted")void audio.resume().catch(()=>{});return;}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;try{audio=new AC();siren=audio.createOscillator();sirenGain=audio.createGain();siren.type="sine";sirenGain.gain.value=0;siren.connect(sirenGain);sirenGain.connect(audio.destination);siren.start();void audio.resume().catch(()=>{});
    try{vehicleAudio=globalThis.TrenerkiDrivingAudio?.create(E,audio);}catch(err){console.warn("Dźwięk pojazdu niedostępny",err);}}catch{audio=null;siren=null;sirenGain=null;}}
- function soundRescue(active,level=1){if(!audio||!siren||!sirenGain)return;const on=active&&soundOn&&!document.hidden&&audio.state==="running";siren.frequency.setTargetAtTime(Math.floor(audio.currentTime*2)%2?870:630,audio.currentTime,.045);sirenGain.gain.setTargetAtTime(on?.065*level:0,audio.currentTime,level===1?.05:.13);}
+ // Resume from a genuine gesture inside the game frame. On touch screens
+ // the first gesture is often the initial quiz, not a pedal press.
+ function unlockSound(e){
+  if(!e.isTrusted)return;
+  soundForeground=true;
+  if(soundOn&&audio?.state!=="running"&&e.target?.id!=="sound")initSiren();
+ }
+ for(const type of ["touchend","pointerup","click","keydown"])window.addEventListener(type,unlockSound,{capture:true,passive:true});
+ function playEffect(name){
+  if(!soundOn||document.hidden)return;
+  initSiren();
+  vehicleAudio?.cue?.(name,g);
+ }
+ function honk(){
+  if(drivingInputBlocked()||life?.foot()||g.roadQuiz||g.done)return;
+  playEffect("horn");
+ }
+ $("horn").onclick=()=>{honk();focusDriving();};
+ function soundRescue(active,level=1){if(!audio||!siren||!sirenGain)return;const on=active&&soundOn&&soundForeground&&!document.hidden&&audio.state==="running";siren.frequency.setTargetAtTime(Math.floor(audio.currentTime*2)%2?870:630,audio.currentTime,.045);sirenGain.gain.setTargetAtTime(on?.065*level:0,audio.currentTime,level===1?.05:.13);}
  function silence(){vehicleAudio?.silence();soundRescue(false);stopSpeedTone();nextSpeedTone=-Infinity;window.speechSynthesis?.cancel();}
 
  let garageMode=null,lastDealer=null;
@@ -1602,7 +1626,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   frame.innerHTML=V.scene(q.scene,E.vehicle(g.index).cat);
   function point(x,y){
    if(panel.hidden||g.practiceExam!==exam||yardDiagramKey!==key||!X.pointInspection(s,x,y))return;
-   roadQuizHud();save();
+   playEffect(s.hit?"check":"switch");roadQuizHud();save();
    if(s.hit)next.focus({preventScroll:true});
   }
   frame.onclick=e=>{
@@ -1666,7 +1690,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   else if(quizResultEl.dataset.expanded==="true")expandQuizFeedback(false);
  }
  for(let i=0;i<3;i++)$("road-quiz-"+i).onclick=()=>{
-  const result=E.answerRoadQuiz(g,i);if(result){roadQuizResult={...result,untilMs:nowMs()+(result.ok?5000:8000)};hud();save();focusDriving();}else roadQuizHud();
+  const result=E.answerRoadQuiz(g,i);if(result){playEffect("switch");roadQuizResult={...result,untilMs:nowMs()+(result.ok?5000:8000)};hud();save();focusDriving();}else roadQuizHud();
  };
 
  function missionNavigate(){
@@ -3248,7 +3272,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(E.wordAdvance(a,Date.now())){wordRender();save();return;}
   a.selected=i;
   for(const [k,btn] of Array.from($("word-options").children).entries())btn.setAttribute("aria-pressed",String(i===k));
-  $("word-next").disabled=false;save();
+  $("word-next").disabled=false;playEffect("switch");save();
  }
  function wordNext(){
   const a=g.wordQuiz;if(!a)return;
@@ -3425,7 +3449,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    const result=q?.result;$("aid-feedback").hidden=!result;$("aid-feedback").textContent=result?(result.ok?"Poprawna odpowiedź · +5 pkt. ":"Błędna odpowiedź · −1 pkt. Poprawna odpowiedź: "+q.options[result.correct]+". ")+result.explanation:"";$("aid-next").hidden=!result;$("aid-next").textContent=result?(q.number===3?"Zakończ pierwszą pomoc":"Następne pytanie"):"";
   }else if(ready)setControls(false);
  }
- for(let i=0;i<3;i++)$("aid-"+i).onclick=()=>{if(!E.accidentQuestion(g))return;E.answerAccident(g,i);hud();save();};
+ for(let i=0;i<3;i++)$("aid-"+i).onclick=()=>{if(!E.accidentQuestion(g))return;E.answerAccident(g,i);playEffect("switch");hud();save();};
  $("aid-next").onclick=()=>{E.nextAccidentQuestion(g);hud();save();};
  $("police-release").onclick=()=>{if(E.releasePolice(g)){status(life?.foot()?"Kontrola zakończona. Możesz iść dalej.":"Kontrola zakończona. Naciśnij gaz.");hud();save();}};
  function policeHud(){
@@ -5935,6 +5959,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // follow a moving vehicle so that the player never loses steering control.
  let lastSeatView=null,seatMotion=null,inspectionView=null;
  function startSeatMotion(){
+  playEffect("seat");
   cameraState=null;clearInterpolation();seatMotion=null;
   const previous=lastSeatView,foot=!!g.playerAvatar?.outside,pose=foot?g.playerAvatar:g;
   if(previous?.game!==g||previous.foot===foot||matchMedia("(prefers-reduced-motion: reduce)").matches||
@@ -8223,6 +8248,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(k==="gas"||k==="reverse")driveTap={key:k,id};
    held.set(id,k);running=true;return true;
   }
+  if(k==="handbrake"&&!held.has(id)&&![...held.values()].includes("handbrake"))playEffect("brake");
   if(k==="sl"||k==="sr"){
    initSiren();E.signal(g,k==="sl"?-1:1);
    // Schedule the first click in the trusted input event, including while parked.
@@ -8281,6 +8307,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // Modal buttons retain native keyboard activation (especially Space).
   // Do not open another overlay or queue a pedal behind an existing dialog.
   if(drivingInputBlocked())return;
+  if(e.code==="KeyK"){e.preventDefault();if(!e.repeat)honk();return;}
   if(e.code==="KeyP"){e.preventDefault();if(!e.repeat)walletShow();return;}
   if(e.code==="KeyE"){e.preventDefault();if(!e.repeat)toggleSeat();return;}
   if(!e.repeat&&e.code==="KeyM"){e.preventDefault();setOverview(true);return;}
@@ -8297,6 +8324,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // contacts must not cancel manual mode.
  function releaseHeld(id,cancel=false){
   const key=held.get(id),wasGas=key==="gas";held.delete(id);
+  if(key==="handbrake"&&!cancel&&!life?.foot()&&![...held.values()].includes(key))playEffect("release");
   if(g.turnHeld&&key===(g.turnHeld===1?"right":"left")&&![...held.values()].includes(key))g.turnHeld=0;
   if(wasGas&&![...held.values()].includes("gas")){
    const loc=E.locate(g.x,g.y,g.a),limit=loc?E.R.speedLimit(loc.r.tag,E.vehicle(g.index),loc.dir===-1):null;
@@ -8522,7 +8550,24 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  $("map-toggle").onclick=()=>setOverview(!overviewOpen);$("map-close").onclick=()=>{setOverview(false);focusDriving();};$("map-minus").onclick=()=>{mapZoom=Math.max(0,mapZoom-.5);mapAt=-Infinity;drawOverview();};$("map-plus").onclick=()=>{mapZoom=Math.min(maxMapZoom,mapZoom+.5);mapAt=-Infinity;drawOverview();};$("map-local").onclick=()=>{mapCenter=null;overviewLocalScale=false;mapZoom=maxMapZoom;mapAt=-Infinity;drawOverview();};
 
  updateAudioOptions();window.speechSynthesis?.addEventListener?.("voiceschanged",updateAudioOptions);
- $("sound").onclick=()=>{soundOn=!soundOn;rememberPreference("driving-sound",soundOn);if(soundOn)initSiren();else silence();updateAudioOptions();};
+ let testSoundTimer;
+ function testSound(){
+  const message=$("sound-state");
+  playEffect("check");
+  message.hidden=false;
+  writeLabel(message,"Krótki sygnał testowy…");
+  clearTimeout(testSoundTimer);
+  testSoundTimer=setTimeout(()=>{
+   if(!soundOn||$("settings-panel").hidden){message.hidden=true;return;}
+   writeLabel(message,!audio||!vehicleAudio?"Dźwięk niedostępny w tej przeglądarce.":audio.state==="running"?"Jeśli nie słyszysz sygnału, sprawdź głośność multimediów i wyciszenie telefonu.":"Dotknij ponownie przycisku, aby uruchomić dźwięk.");
+  },350);
+ }
+ $("sound-test").onclick=testSound;
+ $("sound").onclick=()=>{
+  soundOn=!soundOn;rememberPreference("driving-sound",soundOn);
+  if(soundOn)testSound();else{silence();$("sound-state").hidden=true;}
+  updateAudioOptions();hudAt=-Infinity;
+ };
  $("coach-voice").onclick=()=>{voiceOn=!voiceOn;rememberPreference("driving-voice",voiceOn);if(!voiceOn)window.speechSynthesis?.cancel();updateAudioOptions();};
  $("turn-help").onclick=()=>{g.turnHelp=g.turnHelp===false;g.turnAssist=null;g.turnHeld=0;g.turnManualNode=null;g.turnHeldNode=null;$("turn-help").setAttribute("aria-pressed",String(g.turnHelp));$("turn-help").textContent="Pomoc przy skręcie: "+(g.turnHelp?"włączona":"wyłączona");save();};
  $("tank").onclick=openFuel;
@@ -8542,7 +8587,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(!shared){shared=true;g.bank+=200;status("Udostępnienie lub skopiowanie linku · +200 pkt treningowych (jednorazowo).");shareLabel();save();}else status("Link udostępniony.");
   }catch(e){if(e?.name!=="AbortError")status("Nie udało się udostępnić. Otwórz stronę gry i spróbuj ponownie.");}finally{sharing=false;}
  };
- window.addEventListener("blur",pause);let hiddenWorldAt=null;document.addEventListener("visibilitychange",()=>{
+ window.addEventListener("focus",()=>{soundForeground=true;});
+ window.addEventListener("blur",()=>{soundForeground=false;pause();});let hiddenWorldAt=null;document.addEventListener("visibilitychange",()=>{
   if(document.hidden){hiddenWorldAt=Date.now();pause();}
   else if(hiddenWorldAt!==null){g.worldT+=Math.max(0,(Date.now()-hiddenWorldAt)/1000);hiddenWorldAt=null;last=0;carry=0;clearInterpolation();}
  });
@@ -8554,6 +8600,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  let displayedTheftId=null;
  function seatHud(outside){
   const blocked=drivingInputBlocked()||!!practicalExamSession||!!g.roadQuiz;
+  $("horn").hidden=blocked||outside||!soundOn;
   $("action-dock").hidden=blocked;
   $("seat-tools").hidden=blocked;
   const yard=E.practiceSite;
@@ -8669,9 +8716,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  },navigate:gpsSet,clearRoute:t=>{if(t&&gpsDestination?.site===t.site&&gpsDestination.road===t.road&&gpsDestination.u===t.u)gpsClear();},focus:focusDriving,hideSettings:()=>{$("settings-panel").hidden=true;},resetCamera:startSeatMotion})||null;
  if(embedded){setControls(true);for(const id of ["vehicle"])$(id).disabled=true;status("Wczytuję zapis konta…");window.addEventListener("message",e=>{if(e.origin!==location.origin||e.source!==window.parent||e.data?.mode!=="journey")return;if(e.data.type==="trenerki-driving-key"){
  if(e.data.action==="clear"){clearHeld();return;}
- if(!Object.hasOwn(keymap,e.data.code)&&!["KeyM","KeyE","KeyP","Escape"].includes(e.data.code))return;
+ if(!Object.hasOwn(keymap,e.data.code)&&!["KeyM","KeyE","KeyP","KeyK","Escape"].includes(e.data.code))return;
  if(e.data.action==="up"){releaseHeld(e.data.code);return;}
- if(e.data.action==="down")drivingKeyDown({code:e.data.code,repeat:e.data.repeat===true,target:canvas,preventDefault(){}});
+ if(e.data.action==="down"){soundForeground=true;drivingKeyDown({code:e.data.code,repeat:e.data.repeat===true,target:canvas,preventDefault(){}});}
  return;
  }if(e.data.type==="trenerki-driving-online-peers"){life?.receive(e.data);return;}if(e.data.type==="trenerki-driving-restore")restore(e.data.snapshot);if(e.data.type==="trenerki-driving-save-now"){pause();save();}});const hello=()=>window.parent.postMessage({type:"trenerki-driving-ready",mode:"journey"},location.origin);hello();const interval=setInterval(()=>{if(ready)clearInterval(interval);else hello();},1000);}
  else{try{restore(JSON.parse(localStorage.getItem("trenerki-world-3")||localStorage.getItem("trenerki-world-2")||"null"));}catch{restore(null);}}
@@ -8881,11 +8928,16 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     // The quiz locks input, not the ignition. Keep the same running loop
     // during a fall, including the time spent reading the questions.
     const fallen=!!g.accident?.playerFall&&E.accidentActive(g);
-    const audible=soundOn&&ready&&!document.hidden&&!drivingInputBlocked(fallen);
+    const spatialAudio=soundOn&&soundForeground&&ready&&!document.hidden;
+    const audible=spatialAudio&&!drivingInputBlocked(fallen);
     // Trigger on the physics transition only. Restored quizzes and unmuting
     // mid-incident must never play back the original collision.
     if(!aidActive&&g.accident?.impact&&soundOn&&ready&&!document.hidden)vehicleAudio.impact?.(g.accident);
-    vehicleAudio.update(g,(running||fallen)&&audible,held,audible);
+    // Keep the rescue scene audible while the pedals are locked. The turn
+    // relay, engine and movement still respect the driving input state.
+    vehicleAudio.effects?.(g,spatialAudio);
+    const idling=audio?.state==="running"&&!g.done&&!g.accident&&!g.roadQuiz&&Math.abs(g.v)<.12;
+    vehicleAudio.update(g,(running||fallen||idling)&&audible,held,audible);
     vehicleAudio.indicator(g,audible&&!fallen);
    }
    catch(err){vehicleAudio.silence();vehicleAudio=null;console.warn("Wyłączono dźwięk pojazdu",err);}
