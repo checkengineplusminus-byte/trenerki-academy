@@ -8207,7 +8207,9 @@ function worldEngine(options={}){
    }
    if(Number.isFinite(clearance))target=Math.min(target,Math.sqrt(5*grip*clearance));
    const braking=Math.max(followingBrake(n.v,leader),Number.isFinite(pedestrianStop.stop)?clamp(n.v*n.v/(2*Math.max(.15,pedestrianStop.stop-.25)),4.8,8.5):0);
-   n.braking=target<n.v-.15||!!n.hornResponse&&target<.1;
+   // Hold the pedal at a signal and in a stationary queue. Once stopped,
+   // deceleration alone cannot distinguish holding the brake from release.
+   n.braking=target<n.v-.15||target<.1&&(!!n.hornResponse||n.kind!=="cycle"&&n.v<.25);
    n.blockedFor=target<.15&&n.v<.2&&!red&&!wait&&!atBus&&!Number.isFinite(pedestrianStop.stop)?(n.blockedFor||0)+dt:0;
    n.v=target>n.v?Math.min(target,n.v+(n.kind==="cycle"?.8:n.kind==="bus"?.95:1.6)*dt):Math.max(target,n.v-Math.min(braking,n.kind==="cycle"?6:n.kind==="bus"?7:8.5)*grip*dt);
    if(!atBus){
