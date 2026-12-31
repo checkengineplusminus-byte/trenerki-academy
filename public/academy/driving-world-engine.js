@@ -6996,7 +6996,7 @@ function worldEngine(options={}){
     const c=crewRoute(scene),pos=travelPose(c.path,scene.crew||0),placed=scene.crew>=c.path.length-.001;
     workers.push({...pos,id:"recovery-marshal-"+w.id,a:placed?ang(c.a+Math.PI):pos.a,walking:!placed,directing:placed,reflective:true,color:"#bcdb44"});
     triangles.push(placed?{...c.warning,a:c.a,z:0}:{...pos,a:c.a,z:.65});
-    for(const u of [-6,5])cones.push({...orientedPoint(truck.x,truck.y,truck.a,u,side*2),id:w.id+"-cone-"+u});
+    for(const u of [-6,5])cones.push({...orientedPoint(truck.x,truck.y,truck.a,u,side*2),id:w.id+"-cone-"+u,wreckId:w.id});
    }
    if(scene.elapsed<17)for(let i=0;i<(w.damage?.severity>.45?7:0);i++){const p=orientedPoint(w.x,w.y,w.a,Math.sin(i*2.7)*2.1,Math.cos(i*1.9)*1.3);debris.push({...p,angle:i*1.3});}
   }return {workers,cones,triangles,debris};

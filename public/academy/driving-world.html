@@ -6400,6 +6400,16 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(p&&top&&base){
     const R=v.spread*s;
     if(Math.max(p[0],top[0])+R<0||Math.min(p[0],top[0])-R>w||p[1]<0||top[1]>h)return;
+    // During the orbit a roadside crown can sweep across the entire
+    // winch. Fade only foreground trees between the lens and the load.
+    if(towLens&&p[1]>h*.44&&top[1]<h*.94&&Math.abs(p[0]-w/2)<w*.49+R*1.4){
+     const gap=camera.viewDepth(aim.x,aim.y)-camera.viewDepth(x,y);
+     if(gap>0){
+      ctx.save();ctx.globalAlpha*=1-.965*easeRescue(gap,0,1.9);
+      const painted=paintCrown(ctx,v,p,top,R,ambient);ctx.restore();
+      if(painted||gap>1.9)return;
+     }
+    }
     if(paintCrown(ctx,v,p,top,R,ambient))return;
    }
    if(constrained){
@@ -8080,12 +8090,36 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     glow("white",q[0],q[1],rad*.51,rad*.30,power);
    }
   }
-  const recoveryGroups=recoveryVisualGroups(visualTraffic);
+  const recovery=E.recoveryDetails(g),recoveryGroups=recoveryVisualGroups(visualTraffic);
+  // A roadside cone beyond the rear wheels shares their depth buffer.
+  // Sorting a 2D icon against the cab incorrectly put it on the boot lid.
+  function coneFaces(raw,cone){
+   const ring=(z,r)=>Array.from({length:6},(_,i)=>[cone.x+r*Math.cos(i*Math.PI/3),cone.y+r*Math.sin(i*Math.PI/3),z]);
+   let base=ring(.015,.24);
+   for(const [z,r,color] of [[.055,.24,"#343a39"],[.06,.18,"#454748"],[.29,.113,"#ed7c26"],[.4,.08,"#f2eee0"],[.61,.024,"#f98a26"]]){
+    const top=ring(z,r);
+    for(let i=0;i<6;i++){
+     const j=(i+1)%6;
+     raw.push({points:[base[i],base[j],top[j],top[i]],color:shade(color,ambient*(.9+.12*Math.cos(i*Math.PI/3)))});
+    }
+    base=top;
+   }
+  }
   for(const {n,p} of recoveryGroups.others){if(n.medical&&transport)continue;if(visibleVehicle(n,p)||n.load&&visibleVehicle(n.load.n,n.load.p)){const paint=()=>{car(p.x,p.y,p.a,n.color,false,n);oncomingLenses(n,p);};if(oblique)queueObject(p.x,p.y,paint,Math.min(155,sight+16));else paint();}}
   for(const group of recoveryGroups.groups){
    const {truck,wreck}=group;if(!recoveryGroupVisible(group,camera))continue;
    const anchor=camera.viewDepth(truck.p.x,truck.p.y)>=camera.near?truck.p:wreck.p;
-   const paint=()=>{const raw=[];raw.loads=[];recoveryFaces=raw;try{car(truck.p.x,truck.p.y,truck.p.a,truck.n.color,false,truck.n);car(wreck.p.x,wreck.p.y,wreck.p.a,wreck.n.color,false,wreck.n);}finally{recoveryFaces=null;}paintDepthFaces(ctx,raw,camera,mobileDisplay?512:768,[],null,pressure?Math.min(1,dpr):1);};
+   const cones=recovery.cones.filter(c=>c.wreckId===wreck.n.id);
+   for(const c of cones)c.onDeckView=true;
+   const paint=()=>{
+    const raw=[];raw.loads=[];recoveryFaces=raw;
+    try{
+     car(truck.p.x,truck.p.y,truck.p.a,truck.n.color,false,truck.n);
+     car(wreck.p.x,wreck.p.y,wreck.p.a,wreck.n.color,false,wreck.n);
+     for(const c of cones)coneFaces(raw,c);
+    }finally{recoveryFaces=null;}
+    paintDepthFaces(ctx,raw,camera,mobileDisplay?512:768,[],null,pressure?Math.min(1,dpr):1);
+   };
    if(oblique)queueObject(anchor.x,anchor.y,paint);else paint();
   }
   for(const n of E.tramsNear(actorView,sight+20))if(visibleVehicle(n)){const paint=()=>car(n.x,n.y,n.a,n.color,false,n);if(oblique)queueObject(n.x,n.y,paint,Math.min(157,sight+12));else paint();}
@@ -8170,7 +8204,6 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    ctx.save();ctx.fillStyle='rgba(195,205,208,'+p.alpha+')';ctx.beginPath();ctx.ellipse(q[0],q[1],r,r*1.3,0,0,Math.PI*2);ctx.fill();ctx.restore();
   });
 
-  const recovery=E.recoveryDetails(g);
   for(const p of recovery.workers)pedestrian(p,p.color);
   for(const t of recovery.triangles)if(visible(t.x,t.y,2)){
    const paint=()=>{
@@ -8181,7 +8214,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    };if(oblique)add(t.x,t.y,paint);else paint();
   }
   for(const d of recovery.debris)if(visible(d.x,d.y,1)){const a=E.orientedPoint(d.x,d.y,d.angle,.08,0),b=E.orientedPoint(d.x,d.y,d.angle,-.04,-.04),c=E.orientedPoint(d.x,d.y,d.angle,-.04,.05);polygon(camera.groundPolygon([[a.x,a.y],[b.x,b.y],[c.x,c.y]]),"#b1c4bd");}
-  for(const cone of recovery.cones)if(visible(cone.x,cone.y,2)){const paint=()=>{const p=P(cone.x,cone.y),top=P(cone.x,cone.y,.6),sc=camera.scaleAt(cone.x,cone.y);polygon([[p[0]-sc*.23,p[1]],[p[0]+sc*.23,p[1]],[top[0],top[1]]],"#e59638");ctx.fillStyle="#eee9d5";ctx.fillRect(p[0]-sc*.12,p[1]-sc*.29,sc*.24,Math.max(.4,sc*.09));};if(oblique)add(cone.x,cone.y,paint);else paint();}
+  for(const cone of recovery.cones)if(!cone.onDeckView&&visible(cone.x,cone.y,2)){const paint=()=>{const p=P(cone.x,cone.y),top=P(cone.x,cone.y,.6),sc=camera.scaleAt(cone.x,cone.y);polygon([[p[0]-sc*.23,p[1]],[p[0]+sc*.23,p[1]],[top[0],top[1]]],"#e59638");ctx.fillStyle="#eee9d5";ctx.fillRect(p[0]-sc*.12,p[1]-sc*.29,sc*.24,Math.max(.4,sc*.09));};if(oblique)add(cone.x,cone.y,paint);else paint();}
   for(const p of E.garbageWorkers(g))pedestrian(p,p.color);
   for(const bin of E.wasteBins){
    if(Math.hypot(bin.x-camera.x,bin.y-camera.y)>sight+10)continue;

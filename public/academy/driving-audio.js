@@ -357,7 +357,7 @@ var TrenerkiDrivingAudio=(function(){
    for(const s of g.npcRecovery||[])consider(s);
    if(!scene){towTrack=null;return;}
    const unloading=!!scene.unload,clock=unloading?scene.unload:scene.elapsed;
-   if(towTrack?.scene!==scene||towTrack.out!==unloading||clock<towTrack.clock||clock-towTrack.clock>.65){
+   if(towTrack?.scene!==scene||towTrack.out!==unloading||clock<towTrack.clock||clock-towTrack.clock>1.25){
     towTrack={scene,out:unloading,clock,next:t};return;
    }
    const prev=towTrack.clock;
