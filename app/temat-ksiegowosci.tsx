@@ -37,10 +37,10 @@ const LESSON_STEPS:{id:LearningStep;icon:string;label:string;hint:string}[]=[
  {id:'summary',icon:'✅',label:'Sprawdź',hint:'Podsumuj wyniki'},
 ];
 const BEGINNER_GUIDES:Record<number,{intro:string;items:{icon:string;title:string;description:string}[]}>={
- 1:{intro:'Najpierw ustalamy, czyj jest dokument. Dopiero później zajmiemy się kwotami i księgowaniem.',items:[
-  {icon:'👤',title:'JDG',description:'Jednoosobowa działalność gospodarcza — firmę prowadzi konkretna osoba fizyczna.'},
-  {icon:'🏢',title:'Spółka z o.o.',description:'Spółka jest odrębnym podmiotem. Faktura wystawiona na jej wspólnika nie staje się automatycznie fakturą spółki.'},
-  {icon:'🤝',title:'Fundacja',description:'Organizacja z własnymi dokumentami i celami. Jej pieniądze nie są prywatnymi środkami członków zarządu.'}
+ 1:{intro:'Najpierw poznaj definicję, historię i znaczenie księgowości, potem prosty przykład i dokumenty.',items:[
+  {icon:'📘',title:'Księgowość',description:'Uporządkowany zapis zdarzeń gospodarczych oparty na dowodach.'},
+  {icon:'📊',title:'Rachunkowość',description:'Szerszy system pomiaru, ewidencji i przedstawiania informacji finansowych.'},
+  {icon:'💡',title:'Zdarzenie gospodarcze',description:'To, co dzieje się w działalności, np. sprzedaż, zakup lub powstanie długu.'}
  ]},
  2:{intro:'Jedna faktura może mieć kilka ważnych dat. Zanim zrobisz zapis, dowiedz się, kiedy nastąpiło zdarzenie.',items:[
   {icon:'📦',title:'Zdarzenie',description:'Co rzeczywiście się stało, np. firma odebrała towar.'},
@@ -415,7 +415,7 @@ export default function TematKsiegowosci(){
   {!busy&&lesson&&!error&&<View style={s.lessonBody}>
    {step==='learn'&&!introComplete?<View style={s.lessonHero}>
     <Text style={s.heroKicker}>KSIĘGOWOŚĆ OD PODSTAW</Text>
-    <Text accessibilityRole="header" style={s.lessonTitle}>{starter?.focus||(lesson.topic_no===1?'Czyj to dokument?':lesson.title_pl)}</Text>
+    <Text accessibilityRole="header" style={s.lessonTitle}>{starter?.focus||(lesson.topic_no===1?'Czym jest księgowość? Zacznijmy od zera':lesson.title_pl)}</Text>
     <Text style={s.lessonGoal}>{starter?.scene||guide?.intro||lesson.learning_goal}</Text>
    </View>:<Text accessibilityRole="header" style={s.topicLabel}>{lesson.title_pl}</Text>}
    {compact&&<Pressable accessibilityRole="button" accessibilityState={{expanded:plan}} aria-expanded={plan} style={s.plan} onPress={()=>setPlan(v=>!v)}>
@@ -447,8 +447,8 @@ export default function TematKsiegowosci(){
     {!introComplete&&<View style={s.nextControls}>
       <Pressable accessibilityRole="button" style={s.primaryButton} onPress={()=>{setIntroComplete(true);setSectionIndex(0);scroll.current?.scrollTo({y:0,animated:false});}}><Text style={s.primaryButtonText}>Rozumiem — pokaż pierwszą część →</Text></Pressable>
     </View>}
-    {!introComplete&&!!m.document_decision&&<Fold title="Przećwicz decyzję na dokumencie"><DocumentDecision key={lesson.topic_no} value={m.document_decision}/></Fold>}
-    {!introComplete&&!!m.walkthrough&&<Fold title="Przejdź przez przykład z pomocą"><AccountingWalkthrough key={lesson.topic_no} value={m.walkthrough}/></Fold>}
+    {((!introComplete&&lesson.topic_no!==1)||(introComplete&&lesson.topic_no===1&&sectionIndex===4))&&!!m.document_decision&&<Fold title="Przećwicz decyzję na dokumencie"><DocumentDecision key={lesson.topic_no} value={m.document_decision}/></Fold>}
+    {((!introComplete&&lesson.topic_no!==1)||(introComplete&&lesson.topic_no===1&&sectionIndex===4))&&!!m.walkthrough&&<Fold title="Przejdź przez przykład z pomocą"><AccountingWalkthrough key={lesson.topic_no} value={m.walkthrough}/></Fold>}
     {introComplete&&currentSection&&<View style={s.card}>
      <Text style={s.eyebrowDark}>CZĘŚĆ {sectionIndex+1} / {sections.length}</Text>
      <Text accessibilityRole="header" style={s.h2}>{String(currentSection.heading||'Poznaj temat').replace(/^\d+\.\s*/,'')}</Text>
