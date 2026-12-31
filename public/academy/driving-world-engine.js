@@ -2050,8 +2050,12 @@ function worldEngine(options={}){
  function restoreParkedDamage(g,saved){
   g.medicalRemoved=Array.isArray(saved.medicalRemoved)?saved.medicalRemoved.filter(s=>s&&(typeof s.id==="string"&&s.id.length<=150||Number.isInteger(s.id))&&Number.isFinite(s.until)).slice(-64):[];
   g.removedParked=Array.isArray(saved.removedParked)?[...new Set(saved.removedParked.filter(id=>typeof id==="string"&&parkedById.has(id)))]:[];
+  const overrides=saved.parkedOverrides||{};
   g.parkedOverrides={};
-  for(const [id,value] of Object.entries(saved.parkedOverrides||{}))if(parkedById.has(id)&&value&&/^#[0-9a-f]{6}$/i.test(value.color||""))g.parkedOverrides[id]={color:value.color,model:classicProfile(value.model)?.id};
+  for(const [id,value] of Object.entries(overrides))if(parkedById.has(id)&&value&&/^#[0-9a-f]{6}$/i.test(value.color||"")){
+   const damage=cleanDamage(value.damage);
+   g.parkedOverrides[id]={color:value.color,model:classicProfile(value.model)?.id,...(damage?{damage}:{})};
+  }
   g.parkingNext={};for(const [id,at] of Object.entries(saved.parkingNext||{}))if(urbanSites[id]&&Number.isFinite(at))g.parkingNext[id]=at;
   g.binEmptied={};for(const [id,at] of Object.entries(saved.binEmptied||{}))if(wasteBins[id]&&Number.isFinite(at)&&at<=g.worldT+1)g.binEmptied[id]=at;
   restoreStreet(g,saved);
@@ -5616,7 +5620,7 @@ function worldEngine(options={}){
   return best;
  }
  function npcPoint(n){if(n.crashed&&n.contactPose)return {x:n.contactPose.x,y:n.contactPose.y};if(n.parkingTrip)return travelPose(n.parkingTrip.path,n.parkingTrip.s);if(n.supportPass)return travelPose(n.supportPass.path,n.supportPass.s);if(n.kind==="farm")return {x:n.x,y:n.y};if(n.turn)return turnPoint(n.turn);const r=roads[n.road],bay=busBayPose(n,r),off=bay?bay.lateral:Number.isFinite(n.lateral)?n.lateral:defaultOffset(r,n);return ringPose(r,n.d,off)||lane(r,n.dir,n.d,off);}
- function npcHeading(n){if(n.crashed&&n.contactPose)return n.contactPose.a;if(n.parkingTrip)return travelPose(n.parkingTrip.path,n.parkingTrip.s).a;if(n.supportPass)return travelPose(n.supportPass.path,n.supportPass.s).a;if(n.kind==="farm")return n.a;return n.turn?turnPoint(n.turn).a:ringPose(roads[n.road],n.d)?.a??busBayPose(n,roads[n.road])?.a??direct(roads[n.road],n.dir).a;}
+ function npcHeading(n){if(n.crashed&&n.contactPose)return n.contactPose.a;if(n.parkingTrip)return travelPose(n.parkingTrip.path,n.parkingTrip.s).a;if(n.supportPass)return travelPose(n.supportPass.path,n.supportPass.s).a;if(n.kind==="farm")return n.a;return n.turn?turnPoint(n.turn).a:ringPose(roads[n.road],n.d)?.a??busBayPose(n,roads[n.road])?.a??direct(roads[n.road],n.dir).a+(n.hornResponse?.yaw||0);}
  function enterRoad(n,next,remaining){
   const previous=roads[n.road],continuing=(n.pass||n.kind==="emergency")&&!n.turn&&followingContinuation(previous,n.dir)?.r===next.r;
   const keepCorridor=continuing&&n.kind==="emergency"&&Number.isFinite(n.lateral);
@@ -5631,9 +5635,9 @@ function worldEngine(options={}){
   if(c.s>=c.length){const next=direct(roads[c.road],c.dir);enterRoad(n,next,c.end+c.s-c.length);}
   else n.d=c.start+(roads[n.road].len-c.start)*c.s/c.length;
  }
- function turnSpeed(n,actors,dt,grip=1){
+ function turnSpeed(n,actors,dt,grip=1,clearTravel=Infinity){
   const c=n.turn,p=turnPoint(c),corner=n.kind==="bus"?3.5:n.kind==="cycle"?3.8:4.5;
-  let target=corner*Math.sqrt(grip),clearTravel=Infinity;
+  let target=Math.min(corner*Math.sqrt(grip),Math.sqrt(2*4.8*grip*clearTravel));
   for(const player of actors.filter(o=>o.id==="player"||o.playerAvatar))if(Math.abs(player.v)<.25&&Math.hypot(player.x-p.x,player.y-p.y)<actorLength(n)+player.length+15){
    const length=actorLength(n),width=actorWidth(n);
    // The rear corner also swings across the road as the heading changes.
@@ -5648,7 +5652,7 @@ function worldEngine(options={}){
      pose=ringPose(out,along)||{...lane(out,c.dir,along,defaultOffset(out,n)),a:direct(out,c.dir).a};
     }
     if(npcContact({...pose,length:length+.16,width:width+.16},player)){
-     clearTravel=Math.max(0,d-.4);
+     clearTravel=Math.min(clearTravel,Math.max(0,d-.4));
      target=Math.min(target,Math.sqrt(2*4.8*grip*clearTravel));
      break;
     }
@@ -5666,6 +5670,7 @@ function worldEngine(options={}){
     }
    }
   }
+  if(n.hornResponse)n.braking=target<n.v-.15||target<.1;
   n.blockedFor=target<.15&&n.v<.2?(n.blockedFor||0)+dt:0;
   n.v=target>n.v?Math.min(target,n.v+1.2*dt):Math.max(target,n.v-4.8*grip*dt);
   if(n.v*dt>clearTravel)n.v=clearTravel/dt;
@@ -6737,23 +6742,90 @@ function worldEngine(options={}){
     return travelPose(path,scene.departed);
    }
   }
-  return {...orientedPoint(p.x,p.y,p.a,time<4?p.reverse*(1-clamp(time/4,0,1)):0,0),a:p.a,road:p.road,dir:p.dir};
+  return {...orientedPoint(p.x,p.y,p.a,time<4?p.reverse*(1-recoveryPull(time/4)):0,0),a:p.a,road:p.road,dir:p.dir};
+ }
+ // A short take-up and brake zone leave the middle of a pull at a
+ // constant cable speed. Everything runs on the saved recovery clock,
+ // including pauses for blocked lanes and the marshal's signal.
+ function recoveryPull(t){
+  t=clamp(t,0,1);
+  const edge=.12;
+  return (t<edge?t*t/(2*edge):t>1-edge?1-edge-(1-t)**2/(2*edge):t-edge/2)/(1-edge);
+ }
+ function recoveryGear(t){t=clamp(t,0,1);return t*t*(3-2*t);}
+ function recoveryAxles(w){
+  const model=w.model||(Number.isInteger(w.trainingIndex)?vehicle(w.trainingIndex).model:null);
+  const spec=AUTHORED_DRIVING_SPECS[model],base=Math.min(w.length*.86,spec?.wheelbase||w.length*.61);
+  return {base,offset:spec?.frontOverhang!=null?(w.length-base)/2-spec.frontOverhang:0,spec};
+ }
+ function recoveryLiftAxles(w,flip){
+  // Match the two generic wheel layouts used by buses and lorries.
+  // For a tractor and trailer the origin is the towing unit.
+  const bus=w.kind==="bus",front=w.frontExtent*(bus?.63:.65),rear=w.frontExtent*(bus?.65:.63);
+  return flip?{lift:rear,pivot:front}:{lift:front,pivot:rear};
  }
  function recoveryWreckPose(scene,time=scene.elapsed){
   const w=scene.wreck;if(time<=6||!scene.plan)return {x:w.x,y:w.y,a:w.a,z:0,pitch:0};
   const truck=recoveryTruckPose(scene,time),plan=scene.plan,nose=plan.flip?w.length-w.frontExtent:w.frontExtent;
-  const unload=clamp((scene.unload||0)/8,0,1),bed=scene.heavy?-4.6-nose:-1.2;
-  const u=bed-(8.1+nose+bed)*unload,end=orientedPoint(truck.x,truck.y,truck.a,u,0),t=clamp((time-6)/8,0,1);
-  const x=w.x+(end.x-w.x)*t,y=w.y+(end.y-w.y)*t;
-  if(scene.heavy){const height=Math.sin(.035)*(w.length-nose);return {x,y,a:t<1?w.a:ang(truck.a+(plan.flip?Math.PI:0)),z:t===1?height*(1-unload):height*t,pitch:(plan.flip?-1:1)*.035*t*(1-unload)};}
-  // The two axle contact heights define a rigid body pose over the ramp.
-  // Deck height .86 m, rear lip -3.92 m, ramp runs down to -7.32 m.
-  const model=w.model|| (Number.isInteger(w.trainingIndex)?vehicle(w.trainingIndex).model:null);
-  const known=AUTHORED_DRIVING_SPECS[model],wheelbase=Math.min(w.length*.86,known?.wheelbase||w.length*.61),offset=known?.frontOverhang!=null?w.length/2-known.frontOverhang-wheelbase/2:0;
-  const heading=t<1?w.a:ang(truck.a+(plan.flip?Math.PI:0)),orientation=plan.flip?-1:1,local=(x-truck.x)*Math.cos(truck.a)+(y-truck.y)*Math.sin(truck.a);
+  // At the yard the ramps must touch down and the restraints must be
+  // released before either axle moves. Leave time to stow the gear.
+  const unload=recoveryPull(((scene.unload||0)-1)/6),bed=scene.heavy?-4.6-nose:-1.2;
+  const u=bed-(8.1+nose+bed)*unload,end=orientedPoint(truck.x,truck.y,truck.a,u,0),t=recoveryPull((time-6)/8);
+  const x=w.x+(end.x-w.x)*t,y=w.y+(end.y-w.y)*t,a=t<1?w.a:ang(truck.a+(plan.flip?Math.PI:0)),sign=plan.flip?-1:1;
+  if(scene.heavy){
+   // Keep the trailing wheels on the road. The hydraulic underlift only
+   // raises the near axle after the forks have slid under it.
+   const {pivot,lift:axle}=recoveryLiftAxles(w,plan.flip);
+   const lift=.34*recoveryGear((time-12.5)/1.5)*(1-recoveryGear(scene.unload||0));
+   const tilt=Math.asin(Math.min(.22,lift/(pivot+axle)));
+   return {x,y,a,z:pivot*Math.sin(tilt),pitch:sign*tilt};
+  }
+  // Rigid axle contact on the 0.86 m deck and its 3.40 m ramps. Refine
+  // the longitudinal projection as the chassis crosses each hinge.
+  const {base,offset}=recoveryAxles(w),local=(x-truck.x)*Math.cos(truck.a)+(y-truck.y)*Math.sin(truck.a);
   const surface=v=>.86*clamp((v+7.32)/3.4,0,1);
-  const front=surface(local+orientation*(offset+wheelbase/2)),rear=surface(local+orientation*(offset-wheelbase/2)),pitch=Math.atan2(front-rear,wheelbase),z=(front+rear)/2-offset*Math.sin(pitch);
-  return {x,y,a:heading,z,pitch};
+  let pitch=0,z=0;
+  for(let i=0;i<3;i++){
+   const q=sign*Math.cos(pitch),front=surface(local+q*(offset+base/2)),rear=surface(local+q*(offset-base/2));
+   pitch=Math.asin((front-rear)/base);z=(front+rear)/2-offset*Math.sin(pitch);
+  }
+  return {x,y,a,z,pitch};
+ }
+ function recoveryEquipment(scene,truck,p){
+  const w=scene.wreck,t=scene.elapsed,yard=scene.unload||0,heavy=scene.heavy;
+  const extension=yard?recoveryGear(yard)*recoveryGear(8-yard):recoveryGear((t-4)/1.6)*recoveryGear((17-t)/1.7);
+  const lock=yard?1-recoveryGear(yard):recoveryGear((t-14)/1.3);
+  const payout=yard?recoveryGear((8-yard)/.9):recoveryGear((t-4)/1.6);
+  const rig={extension,lock,working:!scene.delivered&&(t>=4&&t<17||yard>0)};
+  if(!payout||scene.delivered)return {ramp:heavy?0:extension,winch:null,rig};
+  const nose=scene.plan.flip?w.length-w.frontExtent:w.frontExtent,sign=scene.plan.flip?-1:1;
+  const local=(p.x-truck.x)*Math.cos(truck.a)+(p.y-truck.y)*Math.sin(truck.a);
+  const angle=p.pitch*sign,attach=heavy?.72:.40;
+  const eye=local+nose*Math.cos(angle)-attach*Math.sin(angle),height=p.z+nose*Math.sin(angle)+attach*Math.cos(angle);
+  // Feed the hook along the deck, over the fairlead and out to the eye.
+  // The contact point is shared by the rendered hook and cable.
+  const start=heavy?-3.65:1.47,hook=start+(eye-start)*payout;
+  const blend=heavy?payout:recoveryGear((-3.92-hook)/4.18);
+  const z=payout===1?height:heavy?1.86+(height-1.86)*blend:.94+(height-.94)*blend;
+  const winch={...orientedPoint(truck.x,truck.y,truck.a,hook,0),z};
+  rig.connected=yard?yard<=7.1:t>=5.6;
+  // The renderer can place the eye on the same deformed bumper mesh
+  // without changing the centreline used by collision checks.
+  if(w.damage?.severity&&payout>.75){
+   const height=classicProfile(w.model)?.height||w.height||(heavy?3.1:1.55);
+   rig.bumper={nose,sign,attach,angle,length:w.length,width:w.width,height,damage:w.damage,weight:recoveryGear(payout*4-3)};
+  }
+  if(heavy){
+   const axle=recoveryLiftAxles(w,scene.plan.flip).lift;
+   rig.fork=-3.68+(local+axle*Math.cos(angle)+3.68)*recoveryGear((t-11.2)/1.3)*recoveryGear((1.85-yard)/.85);
+   rig.lift=p.z+axle*Math.sin(angle);
+   rig.track=Math.min(1.19,w.width*.455);
+  }else if(lock>0){
+   const {base,offset,spec}=recoveryAxles(w);
+   rig.axles=[1,-1].map(end=>({u:local+sign*(offset+end*base/2),track:((end===1?spec?.frontTrack:spec?.rearTrack)||w.width*.82)/2}));
+   rig.tire=spec?.tireWidth||.20;
+  }
+  return {ramp:heavy?0:extension,winch,rig};
  }
  let exitRoute;
  function returnToRoad(){
@@ -6899,8 +6971,8 @@ function worldEngine(options={}){
  function recoverySceneView(g,scene){
   const phase=recoveryPhase(scene),truck=recoveryTruckPose(scene),p=recoveryWreckPose(scene),w=scene.wreck;
   const out=scene.delivered?[]:[{n:{recoveryBody:true,id:w.id,kind:w.kind,model:w.model,serviceType:w.serviceType,trainingIndex:w.trainingIndex,learner:w.learner,combine:w.combine,container:w.container,line:w.line,color:w.color,crashed:true,damage:w.damage,onRecoveryBed:scene.elapsed>=14&&!scene.unload,towed:scene.elapsed>=14&&!scene.unload,loading:scene.elapsed>=6&&scene.elapsed<14,towZ:p.z,towPitch:p.pitch,v:0,length:w.length,width:w.width},p}];
-  const speed=phase==="arrival"&&!scene.waiting?-scene.plan.reverse/4:scene.motionSpeed||0;
-  if(truck)out.push({n:{id:"recovery-truck-"+w.id,kind:"tow",color:"#d8a24b",v:speed,braking:!speed,heavyRecovery:scene.heavy,recoveryPhase:phase,ramp:scene.unload&&!scene.delivered?1:phase==="ramps"?clamp((scene.elapsed-4)/2,0,1):phase==="winching"?1:phase==="securing"?1-clamp((scene.elapsed-14)/3,0,1):0,winch:phase==="winching"?{...orientedPoint(p.x,p.y,truck.a,scene.plan.flip?w.length-w.frontExtent:w.frontExtent,0),z:p.z}:null,loaded:scene.elapsed>=14&&!scene.delivered,load:scene.elapsed>=14&&!scene.unload?out[0]:null},p:truck});
+  const speed=phase==="arrival"&&!scene.waiting?-scene.plan.reverse*(recoveryPull((scene.elapsed+.01)/4)-recoveryPull(scene.elapsed/4))/.01:scene.motionSpeed||0;
+  if(truck)out.push({n:{id:"recovery-truck-"+w.id,kind:"tow",color:"#d8a24b",v:speed,braking:!speed,heavyRecovery:scene.heavy,recoveryPhase:phase,...recoveryEquipment(scene,truck,p),loaded:scene.elapsed>=14&&!scene.delivered,load:scene.elapsed>=14&&!scene.unload?out[0]:null},p:truck});
   return out;
  }
  function recoveryActors(g){
@@ -6940,7 +7012,7 @@ function worldEngine(options={}){
    if(!scene.plan||scene.elapsed>=17||scene.plan.road===r.id||Math.hypot(p.x-scene.wreck.x,p.y-scene.wreck.y)>45)continue;
    const plan=scene.plan,w=scene.wreck;
    const rear=Math.hypot(plan.x-w.x,plan.y-w.y)+w.length/2+.5;
-   const front=4+Math.max(0,scene.elapsed<4?plan.reverse*(1-scene.elapsed/4):0);
+   const front=4+Math.max(0,scene.elapsed<4?plan.reverse*(1-recoveryPull(scene.elapsed/4)):0);
    const corridor={...orientedPoint(plan.x,plan.y,plan.a,(front-rear)/2),a:plan.a,length:front+rear,width:Math.max(2.4,w.width)+.45};
    const body={...p,a,length,width:width+.25};
    // An NPC already in the zone must retain its ordinary chance to leave.
@@ -7636,6 +7708,8 @@ function worldEngine(options={}){
   const path=travelPath(points);
   if(path.points.some(p=>!locate(p.x,p.y,0,1.5)))return null;
   const n={id:"customer-"+car.id+"-"+Math.floor(g.worldT||0),kind:"car",road:aisle.id,dir:1,d:along,v:0,color:g.parkedOverrides?.[car.id]?.color||car.color,model:classicProfile(g.parkedOverrides?.[car.id]?.model)?.cat==="B"?g.parkedOverrides[car.id].model:car.model,wait:0,parkingTrip:{path,s:0,action:"departure",slot:car.id}};
+  const damage=cleanDamage(g.parkedOverrides?.[car.id]?.damage);
+  if(damage)n.damage=damage;
   (g.removedParked??=[]).push(car.id);g.traffic.push(n);return n;
  }
  function beginParkingArrival(g,car){
@@ -7688,7 +7762,8 @@ function worldEngine(options={}){
   trip.s=trip.path.length;
   if(trip.action==="arrival"){
    g.removedParked=(g.removedParked||[]).filter(id=>id!==trip.slot);
-   (g.parkedOverrides??={})[trip.slot]={color:n.color,model:n.model};n.parkingFinished=true;
+   const damage=cleanDamage(n.damage);
+   (g.parkedOverrides??={})[trip.slot]={color:n.color,model:n.model,...(damage?{damage}:{})};n.parkingFinished=true;
   }else{n.parkingTrip=null;n.lateral=defaultOffset(roads[n.road],n);n.reversing=false;}
  }
  function parkingTick(g){
@@ -7702,6 +7777,84 @@ function worldEngine(options={}){
    const candidate=empty?beginParkingArrival(g,empty):beginParkingDeparture(g,slots.find(p=>!g.removedParked?.includes(p.id)));
    g.parkingNext[site.id]=now+(candidate?45:5);
   }
+ }
+ // A horn addresses the first obstruction in the driver's path. A parked
+ // vehicle or a bus shields the queue behind it, even if it cannot move.
+ function hornTraffic(g){
+  const now=g.worldT??g.t;
+  if(g.done||g.accident||g.roadQuiz||g.playerAvatar?.outside||g.v<-.1||g.v>5||now<g.hornReady)return false;
+  g.hornReady=now+1.5;
+  const x=Math.cos(g.a),y=Math.sin(g.a),car=playerBodies(g)[0];
+  let nearest=null,best=17;
+  for(const o of localActors(g).concat(parkedNear(g.x,g.y,30,g))){
+   if(o.id==="player")continue;
+   const u=o.x-car.x,v=o.y-car.y,ahead=u*x+v*y;
+   if(ahead<=0||ahead>35)continue;
+   const angle=(o.a??0)-g.a,c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle)),length=o.length||actorLength(o),width=o.width||actorWidth(o);
+   const gap=ahead-(car.length+length*c+width*s)/2;
+   if(gap<best&&Math.abs(v*x-u*y)<(car.width+width*c+length*s)/2+.15){nearest=o;best=gap;}
+  }
+  const n=nearest?.n;
+  if(!n||!["car","pirate"].includes(n.kind||"car")||n.serviceType||n.learner!==undefined||n.crashed||n.turn||n.parkingTrip||n.supportPass||n.pass||n.reckless||n.hornResponse||now<n.hornReady||n.v>2.5||Math.abs(Math.cos(nearest.a-g.a))<.78)return false;
+  n.hornReady=now+12;
+  n.hornResponse={at:now,road:n.road,dir:n.dir};
+  n.braking=true;n.hazardLights=true;
+  return true;
+ }
+ // Only build this local list while one driver is checking a manoeuvre.
+ // Include sidewalk walkers, parked cars and bikes outside the lane graph.
+ function hornSpace(g,n,actors,people,trams){
+  const p=npcPoint(n),obstacles=[];
+  for(const o of actors)if(o.id!==n.id&&Math.abs(o.x-p.x)<44&&Math.abs(o.y-p.y)<44)obstacles.push(o.length&&o.width&&Number.isFinite(o.a)?o:{...o,a:o.a||0,length:o.length||1.9,width:o.width||.8});
+  for(const o of parkedNear(p.x,p.y,40,g).concat(trams))obstacles.push({...o,length:actorLength(o),width:actorWidth(o)});
+  const pedestrians=pedestrianTrafficState.get(g)?.people.values()||walkersNear(g,60);
+  for(const list of [people,pedestrians])for(const o of list){
+   if(Math.abs(o.x-p.x)<40&&Math.abs(o.y-p.y)<40)obstacles.push({x:o.x,y:o.y,a:0,length:1.6,width:1.6});
+  }
+  return b=>!obstacles.some(o=>npcContact(b,o));
+ }
+ function hornTurnGap(n,curve,clear){
+  const out=roads[curve.road],length=actorLength(n)+.8,width=actorWidth(n)+.55;
+  for(let s=curve.s;s<curve.length+3.5;s+=.5){
+   const p=s<=curve.length?turnPoint(curve,s):{...lane(out,curve.dir,curve.end+s-curve.length,defaultOffset(out,n)),a:direct(out,curve.dir).a};
+   if(!clear({...p,length,width}))return Math.max(0,s-curve.s-1);
+  }
+  return Infinity;
+ }
+ function hornExit(n,q,exit,actors,now,clear){
+  // Use only a regular connected public turn. The normal right-of-way,
+  // signal and queue checks will still run on the new route at every tick.
+  const choices=[];
+  for(const r of q.to.edges){
+   if(r===q.r||r===exit?.r||!publicCarriageway(r)||r.ramp||r.expressway||r.motorway||r.feature.roundabout||r.feature.homeDrive||r.feature.siteAisle||r.feature.pedestrian)continue;
+   const dir=r.A===q.to?1:-1;
+   if(dir===-1&&r.oneway||!npcModelAllowed(n,r,dir)||R.access(r.tag,npcTrainingVehicle(n),dir===-1))continue;
+   const next=direct(r,dir),angle=ang(next.a-q.a);
+   if(Math.abs(angle)<.45||Math.abs(angle)>2.4||!next.to.edges.some(e=>e!==r&&publicCarriageway(e)))continue;
+   if(exitQueueBlocked(next,actors,n.id,actorLength(n),actorWidth(n))||junctionReason(q.r,n.dir,n.d,n.v,actors,n.id,next,actorLength(n),now,actorWidth(n)))continue;
+   const curve=turnConnector(q.r,n.dir,next,n);
+   if(curve&&hornTurnGap(n,curve,clear)===Infinity)choices.push(next);
+  }
+  return choices.find(o=>ang(o.a-q.a)>0)||choices[0];
+ }
+ function hornYield(n,q,now,dt,actors,clear){
+  const h=n.hornResponse,r=q.r,normal=defaultOffset(r,n),edge=r.width/2-actorWidth(n)/2-.32;
+  if(!h.pulling){
+   if(n.d<15||r.len-n.d<30||edge-normal<.48||Math.abs(n.lateral-normal)>.2||r.oneway||r.motorway||r.expressway||r.ramp||!publicCarriageway(r)||r.feature.roundabout||r.feature.narrow||r.feature.bridge||r.feature.school||crossingsOnRoad(r).some(c=>Math.abs((n.dir===1?c.u:r.len-c.u)-n.d)<20)||nearby(npcPoint(n),20).some(c=>c.r===r))return null;
+   h.pulling=true;
+  }
+  const p=npcPoint(n),rel=relative(r,n.dir,p,actors.find(o=>o.id==="player"));
+  if(!h.mergeAt&&(now-h.at>6||Math.abs(rel.ahead)>22))h.mergeAt=now;
+  const goal=h.mergeAt?normal:edge,delta=goal-n.lateral;
+  if(h.mergeAt&&Math.abs(delta)<.03)return null;
+  const signal=h.mergeAt?-1:1;
+  const space={...lane(r,n.dir,n.d+.65,n.lateral+delta/2),a:q.a,length:actorLength(n)+2.3,width:actorWidth(n)+Math.abs(delta)+.85};
+  const safe=clear(space)&&(!h.mergeAt||returnLaneClear(r,n.dir,p,actors,n.id,n.v,actorLength(n)));
+  if(!safe&&!h.mergeAt&&Math.abs(n.lateral-normal)<.03)return null;
+  const move=safe&&now>(h.mergeAt??h.at+.68)+.55;
+  // Limit steering by distance travelled: no sideways slide at a standstill.
+  const step=move?Math.min(.9,n.v*.36)*dt:0;
+  return {desired:n.lateral+clamp(delta,-step,step),signal,cap:move?Math.min(2.3,Math.sqrt(Math.abs(delta)*10)):0,creep:move&&!h.mergeAt};
  }
  function traffic(g,dt,idle=false){
   const now=g.worldT??g.t,grip=weatherGrip(g),radius=Math.max(245,Math.min(1200,Number(g.trafficRadius)||245));
@@ -7766,10 +7919,20 @@ function worldEngine(options={}){
   }
   for(const n of g.traffic){
    if(n.kind==="farm"||n.serviceType)continue;
+   const horn=n.hornResponse;
+   if(horn){
+    n.hazardLights=now-horn.at<.68;
+    if(n.crashed||n.road!==horn.road||n.dir!==horn.dir||n.pass||n.parkingTrip||n.supportPass){
+     n.hornResponse=null;n.hazardLights=false;
+    }
+   }
    if(n.crashed){n.v=0;n.braking=true;continue;}
    if(n.parkingTrip){parkingMove(g,n,dt);continue;}
    if(n.supportPass){supportMove(g,n,dt);continue;}
-   if(n.turn){turnSpeed(n,turnObstacles,dt,grip);n.blockedFor=n.v<.15?(n.blockedFor||0)+dt:0;continue;}
+   if(n.turn){
+    const gap=n.hornResponse?.alternate?hornTurnGap(n,n.turn,hornSpace(g,n,turnObstacles,people,trams)):Infinity;
+    turnSpeed(n,turnObstacles,dt,grip,gap);n.blockedFor=n.v<.15?(n.blockedFor||0)+dt:0;continue;
+   }
    const r=roads[n.road],q=direct(r,n.dir),p=npcPoint(n),left=r.len-n.d,kind=rule(r,n.dir),normal=defaultOffset(r,n),junctionAhead=!r.oneway&&(!!q.to.type||q.to.edges.length>2);
    if(!Number.isFinite(n.lateral))n.lateral=normal;
    const limit=R.speedLimit(r.tag,npcTrainingVehicle(n))||50;let target=(n.kind==="emergency"?Math.min(limit+18,r.urban?65:100):n.kind==="cycle"?19:n.kind==="bus"?Math.min(limit,32):n.kind==="pirate"?limit+18:Math.min(limit,r.motorway?105:r.expressway?95:r.ramp?45:r.urban?42:72))/3.6;
@@ -7780,6 +7943,11 @@ function worldEngine(options={}){
    target*=.80+.20*grip;
    const red=kind==="light"&&light(q.to,now,r)!=="green"&&!n.reckless,wait=kind==="stop"&&(n.wait||0)<.9&&!n.reckless;
    let exit=left<85?plannedExit(n,q,now):null;
+   if(n.hornResponse&&!n.hazardLights&&!horn.pulling&&!horn.alternate&&left<30){
+    const next=!red&&!wait&&left>2.5&&!zones.length&&!workControl(r,n.dir,n.d,now,actors,n.id,actorLength(n))&&publicCarriageway(r)&&!r.ramp&&!r.motorway&&!r.expressway&&!r.feature.roundabout&&q.to.edges.length>2&&hornExit(n,q,exit,actors,now,hornSpace(g,n,turnObstacles,people,trams));
+    if(next){n.nextRoad=next.r.id;horn.alternate=true;exit=next;}
+    else n.hornResponse=null;
+   }
    if(r.feature.roundabout&&exit&&!exit.r.feature.roundabout){
     const occupied=exitQueueBlocked(exit,actors,n.id,actorLength(n),actorWidth(n),left/Math.max(n.v,2.5),n.kind);
     if(occupied)exit=ringNext(q.to)||exit;
@@ -7831,7 +7999,7 @@ function worldEngine(options={}){
    const incident=incidentControl(g,r,n,actors,zones);
    if(!incident&&n.learner===undefined&&n.kind!=="bus"&&n.kind!=="garbage"&&n.kind!=="cycle"&&n.kind!=="emergency"){
     const candidate=actors.filter(o=>o.id!==n.id&&o.road===r.id&&o.dir===n.dir&&(()=>{const rel=relative(r,n.dir,p,o);return rel.ahead>8&&rel.ahead<55&&Math.abs(projection(r,o.x,o.y).side*n.dir-normal)<r.width*.55&&o.v+1.7<target;})()).sort((a,b)=>relative(r,n.dir,p,a).ahead-relative(r,n.dir,p,b).ahead)[0];
-    if(!n.pass&&!busYield&&!Number.isFinite(pedestrianStop.stop)&&!red&&!wait&&!conflict&&(!junctionAhead||left>Math.max(65,n.v*8+20))&&candidate&&!passStartBlocked(r,n.dir,p,actors,n.id,n.v,candidate)&&passZone(r,n.dir,n.d)&&!passSpace(r,n.dir,p,actors,n.id,n.v,candidate,actorLength(n))&&clearLeft(r,n.dir,p,actors,n.id,Math.max(95,target*6))){
+    if(!n.hornResponse&&!n.pass&&!busYield&&!Number.isFinite(pedestrianStop.stop)&&!red&&!wait&&!conflict&&(!junctionAhead||left>Math.max(65,n.v*8+20))&&candidate&&!passStartBlocked(r,n.dir,p,actors,n.id,n.v,candidate)&&passZone(r,n.dir,n.d)&&!passSpace(r,n.dir,p,actors,n.id,n.v,candidate,actorLength(n))&&clearLeft(r,n.dir,p,actors,n.id,Math.max(95,target*6))){
      n.pass={id:candidate.id,age:0};n.signal=-1;
     }
     if(n.pass){
@@ -7878,6 +8046,21 @@ function worldEngine(options={}){
      if(Math.abs(side-n.lateral)<halfWidth)target=Math.min(target,followingCap(n.v,{gap:rel.ahead-length,v:Math.max(0,g.v)},false,false,grip));
     }
    }
+   let hornMove=null,hornStop=Infinity;
+   if(n.hornResponse){
+    if(work||incident||desired!==normal){n.hornResponse=null;n.hazardLights=false;}
+    else if(n.hazardLights)target=0;
+    else if(horn.alternate){
+     const curve=exit&&left<11&&turnConnector(r,n.dir,exit,n);
+     if(now-horn.at<1.25)target=0;
+     if(curve&&Number.isFinite(hornTurnGap(n,curve,hornSpace(g,n,turnObstacles,people,trams))))hornStop=Math.max(0,curve.start-n.d-.25);
+    }else{
+     hornMove=hornYield(n,q,now,dt,actors,hornSpace(g,n,turnObstacles,people,trams));
+     if(hornMove){
+      desired=hornMove.desired;n.junctionSignal=hornMove.signal;target=Math.min(target,hornMove.cap);
+     }else n.hornResponse=null;
+    }
+   }
    const lateralStep=(n.kind==="bus"?1.1:1.65)*dt,oldLateral=n.lateral;
    n.lateral=(incident?null:busBayPose(n,r)?.lateral)??(n.lateral+clamp(desired-n.lateral,-lateralStep,lateralStep));
    if(n.lateral!==oldLateral&&Math.abs(g.x-p.x)<32&&Math.abs(g.y-p.y)<32){
@@ -7886,6 +8069,10 @@ function worldEngine(options={}){
      const next=lane(r,n.dir,n.d+n.v*dt,n.lateral);
      if(playerContact(g,next,q.a,actorLength(n)+.4,actorWidth(n)+.5))n.lateral=oldLateral;
     }
+   }
+   if(hornMove){
+    const angle=clamp((n.lateral-oldLateral)/Math.max(.001,dt*.9)*.135,-.135,.135);
+    horn.yaw=(horn.yaw||0)+(angle-(horn.yaw||0))*Math.min(1,dt*6);
    }
    const lanePoint=npcPoint(n);
    // While emerging from the bay, watch the destination lane before the
@@ -7908,7 +8095,8 @@ function worldEngine(options={}){
    // Leave room for the student to steer out. Limit NPC travel as well
    // as speed on long idle ticks. The player's own motion can still crash.
    const opposing=opposingPlayerGap(r,n,lanePoint,player);
-   let clearance=Math.max(0,opposing-opposingSpace(player.length));
+   const reserve=hornMove?.creep&&Math.abs(g.v)<.2?3:opposingSpace(player.length);
+   let clearance=Math.min(hornStop,Math.max(0,opposing-reserve));
    for(const parked of fixed){
     const reach=actorLength(n)*.5+parked.length*.5+Math.max(medical?.includes(parked)?12+n.v*n.v/8:6,n.v*dt+1)+2;
     if(Math.abs(parked.x-lanePoint.x)>reach||Math.abs(parked.y-lanePoint.y)>reach)continue;
@@ -7921,7 +8109,7 @@ function worldEngine(options={}){
    }
    if(Number.isFinite(clearance))target=Math.min(target,Math.sqrt(5*grip*clearance));
    const braking=Math.max(followingBrake(n.v,leader),Number.isFinite(pedestrianStop.stop)?clamp(n.v*n.v/(2*Math.max(.15,pedestrianStop.stop-.25)),4.8,8.5):0);
-   n.braking=target<n.v-.15;
+   n.braking=target<n.v-.15||!!n.hornResponse&&target<.1;
    n.blockedFor=target<.15&&n.v<.2&&!red&&!wait&&!atBus&&!Number.isFinite(pedestrianStop.stop)?(n.blockedFor||0)+dt:0;
    n.v=target>n.v?Math.min(target,n.v+(n.kind==="cycle"?.8:n.kind==="bus"?.95:1.6)*dt):Math.max(target,n.v-Math.min(braking,n.kind==="cycle"?6:n.kind==="bus"?7:8.5)*grip*dt);
    if(!atBus){
@@ -8157,17 +8345,21 @@ function worldEngine(options={}){
 
  function impactMass(o){
   if(Number.isFinite(o.massKg))return clamp(o.massKg,70,60000);
-  const v=o.index!==undefined?vehicle(o.index):o.learner!==undefined?vehicle(o.trainingIndex):o.serviceType==='freight'?vehicle(truckIndex):null;
+  const v=o.index!==undefined?vehicle(o.index):o.street||o.learner!==undefined?vehicle(o.trainingIndex):o.serviceType==='freight'?vehicle(truckIndex):null;
   const profile=classicProfile(o.model);
   return clamp((v?.mass||profile?.physical?.curbMassKg/1000||profile?.mass||
    (o.kind==='bus'?10:o.kind==='freight'?24:o.kind==='tow'?4.5:o.kind==='farm'?7:o.kind==='cycle'?.1:1.2))*1000,70,60000);
+ }
+ function impactSpan(o,nx,ny){
+  const f=Math.cos(o.a||0),s=Math.sin(o.a||0);
+  return .5*((o.length||4.5)*Math.abs(nx*f+ny*s)+(o.width||1.85)*Math.abs(ny*f-nx*s));
  }
  function impactRecord(a,b,bearing=null){
   const aa=a.a||0,ba=b.a||0,dx=b.x-a.x,dy=b.y-a.y;
   let axis={x:Math.cos(aa),y:Math.sin(aa)},least=Infinity;
   for(const t of [aa,aa+Math.PI/2,ba,ba+Math.PI/2]){
-   const x=Math.cos(t),y=Math.sin(t),span=o=>(o.length||4.5)*.5*Math.abs(Math.cos((o.a||0)-t))+(o.width||1.85)*.5*Math.abs(Math.sin((o.a||0)-t));
-   const overlap=span(a)+span(b)-Math.abs(dx*x+dy*y);
+   const x=Math.cos(t),y=Math.sin(t);
+   const overlap=impactSpan(a,x,y)+impactSpan(b,x,y)-Math.abs(dx*x+dy*y);
    if(overlap<least){least=overlap;const sign=dx*x+dy*y<0?-1:1;axis={x:x*sign,y:y*sign};}
   }
   if(Number.isFinite(bearing))axis={x:Math.cos(bearing),y:Math.sin(bearing)};
@@ -8181,9 +8373,16 @@ function worldEngine(options={}){
   // a signed lever arm, so clipping a corner twists the chassis while a
   // centred head-on hit does not. The rigid body solver retains contact poses.
   const tx=-axis.y,ty=axis.x,offset=dx*tx+dy*ty;
-  const radius=(o,t)=>.5*((o.length||4.5)*Math.abs(tx*Math.cos(t)+ty*Math.sin(t))+(o.width||1.85)*Math.abs(ty*Math.cos(t)-tx*Math.sin(t)));
-  const ra=radius(a,aa),rb=radius(b,ba);
-  const centre=.5*(Math.max(-ra,offset-rb)+Math.min(ra,offset+rb));
+  const ra=impactSpan(a,tx,ty),rb=impactSpan(b,tx,ty);
+  // A slanted bumper meets the other panel at a corner. Use the vertex
+  // supporting the normal there, and the overlap midpoint for flat faces.
+  const corner=(o,t)=>{
+   const c=Math.cos(t)*axis.x+Math.sin(t)*axis.y,s=Math.cos(t)*tx+Math.sin(t)*ty;
+   return Math.min(Math.abs(c),Math.abs(s))<.025?null:
+    .5*((o.length||4.5)*Math.sign(c)*s-(o.width||1.85)*Math.sign(s)*c);
+  };
+  const ca=corner(a,aa),cb=corner(b,ba),lo=Math.max(-ra,offset-rb),hi=Math.min(ra,offset+rb);
+  const centre=clamp(ca??(cb==null?(lo+hi)/2:offset-cb),lo,hi);
   const damage=(o,m,other,nx,ny,lever)=>{
    const speed=normal*Math.sqrt(other/(m+other)),severity=clamp(1-Math.exp(-((speed/14)**2)),.008,.98);
    const inertiaPerKg=((o.length||4.5)**2+(o.width||1.85)**2)/12;
@@ -8193,6 +8392,21 @@ function worldEngine(options={}){
   };
   return {a:damage(a,ma,mb,axis.x,axis.y,clamp(centre,-ra,ra)),b:damage(b,mb,ma,-axis.x,-axis.y,clamp(offset-centre,-rb,rb)),normal,relative,energyKJ:energy/1000,
    x:(a.x+b.x)*.5,y:(a.y+b.y)*.5,nx:axis.x,ny:axis.y,vx:(avx*ma+bvx*mb)/(ma+mb),vy:(avy*ma+bvy*mb)/(ma+mb)};
+ }
+ // Save contact in the car's local frame. Each strip covers the tangent
+ // interval swept across the panel, so a scrape follows the car when it turns.
+ function recordScuff(o,angle,lever,slide,normal,now){
+  if(!o||![angle,lever,slide,normal,now].every(Number.isFinite)||Math.abs(slide)<.4)return;
+  const d=o.damage??={severity:0,side:Math.sin(angle)<0?-1:1};
+  const marks=d.scuffs??=[],prev=marks[marks.length-1],u=clamp(lever,-12,12);
+  const radius=.095+Math.min(.72,Math.abs(slide)*.062+normal*.02);
+  if(prev&&Math.abs(ang(angle-prev.angle))<.19&&Math.abs(u-prev.center)<prev.span+radius+.2&&now>=prev.at&&now-prev.at<.55){
+   const lo=Math.min(prev.center-prev.span,u-radius),hi=Math.max(prev.center+prev.span,u+radius);
+   prev.center=(hi+lo)/2;prev.span=Math.min(12,(hi-lo)/2);prev.at=now;
+  }else{
+   if(marks.length>=3)marks.shift();
+   marks.push({angle:ang(angle),center:u,span:radius,at:now});
+  }
  }
  function cleanDamage(raw){
   if(!raw||!Number.isFinite(raw.severity))return null;
@@ -8204,6 +8418,10 @@ function worldEngine(options={}){
   for(const [key,lo,hi] of [['angle',-Math.PI,Math.PI],['hitAngle',-Math.PI,Math.PI],['hitSeverity',0,.98],['impactKmh',0,600],['normalKmh',0,600],['deltaKmh',0,600],['energyKJ',0,200000],['at',0,1e12],['x',0,SIZE],['y',0,SIZE],['a',-Math.PI,Math.PI],['vx',-65,65],['vy',-65,65]])
    if(Number.isFinite(raw[key]))d[key]=clamp(raw[key],lo,hi);
   if(raw.skid===true)d.skid=true;
+  if(Array.isArray(raw.scuffs)){
+   const marks=raw.scuffs.slice(-3).filter(s=>s&&[s.angle,s.center,s.span,s.at].every(Number.isFinite)&&s.span>0);
+   if(marks.length)d.scuffs=marks.map(s=>({angle:clamp(s.angle,-Math.PI,Math.PI),center:clamp(s.center,-12,12),span:clamp(s.span,.05,12),at:clamp(s.at,0,1e12)}));
+  }
   const m=raw.motion;
   if(m&&[m.x,m.y,m.a,m.seconds,d.x,d.y,d.a,d.at].every(Number.isFinite)&&Math.hypot(m.x,m.y)<=5&&Math.abs(m.a)<=.6&&m.seconds>0&&m.seconds<=1.25)d.motion={x:m.x,y:m.y,a:m.a,seconds:m.seconds};
   if(d.motion&&Number.isFinite(m.drag))d.motion.drag=clamp(m.drag,2,15);
@@ -8214,42 +8432,67 @@ function worldEngine(options={}){
   // Keep earlier severe body damage when a later parking bump is weaker.
   if(old&&old.severity>d.severity){d.severity=old.severity;d.angle=old.angle??0;d.hitLever=d.lever||0;d.lever=old.lever||0;}
   if(old)d.priorSeverity=old.severity;
-  o.damage=d;return d;
+  if(old?.scuffs)d.scuffs=old.scuffs;
+  o.damage=d;
+  const slide=Math.sqrt(Math.max(0,record.impactKmh**2-record.normalKmh**2))/3.6;
+  if(slide>1&&slide>record.normalKmh/3.6*.7)recordScuff(o,record.angle,record.lever,slide,record.normalKmh/3.6,now);
+  return d;
  }
  // Integrate a short two-body skid once at contact. Reserve the resting
  // footprints for traffic and recovery, and replay the SAME path at any FPS.
- // Articulated rigs, detached riders and fixed structures have separate poses.
+ // NPC rigs translate with their hitch angle intact. Preserve the player's
+ // active hitch or fall solver anchor, while the struck car still moves.
  function impactTravel(g,a,b,hit){
-  if(hit.relative<2.5||[a,b].some(o=>o.bodies||o.actor.trailerState||o.actor.serviceType==="freight"||twoWheelKind(o.actor)||
-   o.actor===g&&(vehicle(g.index).trailer||["motorcycle","moped"].includes(vehicle(g.index).type))))return null;
+  if(hit.relative<2.5)return null;
   const {nx,ny,normal}=hit,ma=impactMass(a.actor),mb=impactMass(b.actor);
   const velocity=o=>({x:o.v*Math.cos(o.a-(o.actor.driftSlip||0)),y:o.v*Math.sin(o.a-(o.actor.driftSlip||0))});
   const u=velocity(a),v=velocity(b),tangent=(u.y-v.y)*nx-(u.x-v.x)*ny;
-  // A small, speed-dependent rebound and a friction-limited tangential
-  // impulse. Only the closing component crushes the panel in a sideswipe.
-  const restitution=.09+.23/(1+normal/6),j=normal*(1+restitution),friction=clamp(tangent,-.29*j,.29*j);
+  // In the contact frame each impulse changes both translation and yaw.
+  // Include the inertia of both cars in the effective mass at the bumper.
+  const prepare=(o,sign,part,share)=>{
+   const n=o.actor,rig=n===g?vehicle(g.index):n.serviceType==="freight"?vehicle(truckIndex):
+    n.street||n.learner!==undefined?vehicle(n.trainingIndex):null;
+   const parts=rig?.trailer?combinationBodies(o,rig,n.trailerState):null;
+   const reach=parts?Math.max(...parts.map(p=>sign*((p.x-o.x)*nx+(p.y-o.y)*ny)+impactSpan(p,nx,ny))):impactSpan(o,nx,ny);
+   const inverse=parts?0:12/(o.length**2+o.width**2);
+   const anchored=n.riderFall||n===g&&(parts||["motorcycle","moped"].includes(rig?.type));
+   return {o,parts,reach,share,inverse,lever:part.lever,anchored};
+  };
+  const A=prepare(a,1,hit.a,mb/(ma+mb)),B=prepare(b,-1,hit.b,ma/(ma+mb));
+  const gap=(b.x-a.x)*nx+(b.y-a.y)*ny-A.reach-B.reach;
+  if(gap<-.45||gap>.6)return null;
+  let kn=1,kt=1,cross=0;
+  for(const {lever,share,inverse,reach} of [A,B]){
+   kn+=share*inverse*lever*lever;kt+=share*inverse*reach*reach;cross-=share*inverse*lever*reach;
+  }
+  const rebound=.09+.23/(1+normal/6),closing=normal*(1+rebound);
+  let friction=(tangent-cross*closing/kn)/(kt-cross*cross/kn);
+  let j=(closing-cross*friction)/kn;
+  if(Math.abs(friction)>.29*j){
+   const ratio=.29*Math.sign(friction);
+   j=closing/(kn+cross*ratio);friction=j*ratio;
+  }
   const ix=nx*j-ny*friction,iy=ny*j+nx*friction;
-  u.x-=ix*mb/(ma+mb);u.y-=iy*mb/(ma+mb);
-  v.x+=ix*ma/(ma+mb);v.y+=iy*ma/(ma+mb);
+  u.x-=ix*A.share;u.y-=iy*A.share;v.x+=ix*B.share;v.y+=iy*B.share;
   const speed=Math.max(Math.hypot(u.x,u.y),Math.hypot(v.x,v.y));
   if(!Number.isFinite(speed)||speed<.08)return null;
   const grip=weatherGrip(g),seconds=clamp((speed+.06*normal)/(8*grip),.24,1.14);
   const travel=Math.min(.5*seconds,4.25/speed);
-  const delta=(w,d)=>({x:w.x*travel,y:w.y*travel,a:clamp(d.yawRate*travel,-.55,.55)});
-  const da=delta(u,hit.a),db=delta(v,hit.b);
-  // Rotating corners sweep toward each other. Limit spin to the separating
-  // space available along the shared normal instead of interlocking bonnets.
-  const span=(o,f,s)=>.5*(o.length*Math.abs(f*Math.cos(o.a)+s*Math.sin(o.a))+o.width*Math.abs(s*Math.cos(o.a)-f*Math.sin(o.a)));
-  const gap=(b.x-a.x)*nx+(b.y-a.y)*ny-span(a,nx,ny)-span(b,nx,ny);
-  if(gap<-.45||gap>.6)return null;
-  const correction=Math.max(0,.035-gap);
-  da.x-=nx*correction*mb/(ma+mb);da.y-=ny*correction*mb/(ma+mb);
-  db.x+=nx*correction*ma/(ma+mb);db.y+=ny*correction*ma/(ma+mb);
-  const sweep=Math.abs(da.a)*span(a,-ny,nx)+Math.abs(db.a)*span(b,-ny,nx);
-  if(sweep>0){
-   const spin=Math.min(1,(j-normal)*travel/sweep);
-   da.a*=spin;db.a*=spin;
-  }
+  const delta=(w,{o,share,inverse,lever,reach})=>{
+   const yaw=clamp((j*lever-friction*reach)*share*inverse,-2.6,2.6)||0;
+   o.actor.damage.yawRate=yaw;
+   return {x:w.x*travel,y:w.y*travel,a:clamp(yaw*travel,-.55,.55)};
+  };
+  const da=delta(u,A),db=delta(v,B);
+  // Reserve room for the rotating corners along the contact normal.
+  // Use the same progress curve on both bodies, so this bound holds
+  // throughout the skid, not just at the two final positions.
+  const sweep=(o,d)=>Math.abs(d.a)*impactSpan(o,-ny,nx);
+  const arc=sweep(a,da)+sweep(b,db),release=Math.min(arc,.28*normal*travel);
+  if(arc>0){da.a*=release/arc;db.a*=release/arc;}
+  const margin=Math.max(0,.035-gap),correction=margin+Math.max(0,release-(j-normal)*travel);
+  da.x-=nx*correction*A.share;da.y-=ny*correction*A.share;
+  db.x+=nx*correction*B.share;db.y+=ny*correction*B.share;
   const excluded=n=>n===a.actor||n===b.actor||n.id!=null&&(n.id===a.actor.id||n.id===b.actor.id);
   const others=[];
   if(a.actor!==g)others.push(...playerBodies(g));
@@ -8262,28 +8505,41 @@ function worldEngine(options={}){
   for(const n of tramsNear(g,60))others.push({...n,length:actorLength(n),width:actorWidth(n)});
   for(const n of [...crossingPeopleNear(g,34),...walkersNear(g,34),...cyclePathRidersNear(g,34)])others.push({...n,a:n.a||0,length:1.4,width:.65});
   const at=(o,d,s)=>({x:o.x+s*d.x,y:o.y+s*d.y,a:ang(o.a+s*d.a)});
-  const clear=(o,d,s)=>{
-   const p=at(o,d,s);
-   if(p.x<0||p.y<0||p.x>SIZE||p.y>SIZE)return false;
-   const body={...p,length:o.length,width:o.width};
-   if(others.some(n=>npcContact(body,n)))return false;
-   const end=sign=>orientedPoint(p.x,p.y,p.a,sign*o.length*.5);
-   return propertySegmentClear(end(-1),end(1),null,o.width*.5);
+  const clear=p=>{
+   if(p.x<0||p.y<0||p.x>SIZE||p.y>SIZE||others.some(n=>npcContact(p,n)))return false;
+   const end=sign=>orientedPoint(p.x,p.y,p.a,sign*p.length*.5);
+   return propertySegmentClear(end(-1),end(1),null,p.width*.5);
   };
-  const steps=Math.max(2,Math.ceil((speed*travel+correction)/.16));
-  let s=0;
-  for(let i=1;i<=steps;i++){
-   if(!clear(a,da,i/steps)||!clear(b,db,i/steps))break;
-   s=i/steps;
+  // Sweep each trajectory independently. A wall pinning one bumper must
+  // not stop the other car rebounding into an empty lane.
+  const clearance=({o,parts,anchored},d)=>{
+   if(anchored)return 0;
+   const distance=Math.hypot(d.x,d.y),limit=Math.min(1,4.95/Math.max(.01,distance));
+   const steps=Math.max(2,Math.ceil((distance+Math.abs(d.a)*o.length*.5)*limit/.13));
+   let s=0;
+   for(let i=1;i<=steps;i++){
+    const next=i*limit/steps;
+    if(!(parts||[o]).every(p=>clear({...at(p,d,next),length:p.length,width:p.width})))break;
+    s=next;
+   }
+   return s;
+  };
+  let sa=clearance(A,da),sb=clearance(B,db);
+  const openA=-(da.x*nx+da.y*ny)-sweep(a,da)-margin*A.share;
+  const openB=db.x*nx+db.y*ny-sweep(b,db)-margin*B.share;
+  if(openA*sa+openB*sb< -1e-9){
+   if(openA<0)sa=Math.max(0,-sb*openB/openA);
+   else sb=Math.max(0,-sa*openA/openB);
   }
-  if(!s)return null;
-  // Bound the *distance*, not the initial impulse. The original fixed ease
-  // capped even motorway impacts at walking speed on the first frame.
-  // Use one drag coefficient for both bodies so their clearance is preserved.
-  const duration=seconds*Math.sqrt(s),drag=clamp(duration/(travel*s),2,15);
-  return [[a,da],[b,db]].map(([o,d])=>{
-   o.actor.damage.motion={x:d.x*s,y:d.y*s,a:d.a*s,seconds:duration,drag};
-   return at(o,d,s);
+  const scale=Math.max(sa,sb);
+  if(scale<1e-6)return null;
+  const duration=seconds*Math.sqrt(scale),drag=clamp(duration/(travel*scale),2,15);
+  return [[A,da,sa],[B,db,sb]].map(([{o,parts},d,s])=>{
+   const p=at(o,d,s),actor=o.actor;
+   actor.damage.motion={x:d.x*s||0,y:d.y*s||0,a:d.a*s||0,seconds:duration,drag};
+   if(parts&&actor.trailerState)actor.trailerState.pose={...p};
+   if(parts&&actor.street)actor.bodies=combinationBodies(p,vehicle(actor.trainingIndex),actor.trailerState);
+   return p;
   });
  }
  function impactProgress(m,t){return 1-(1-clamp(t/m.seconds,0,1))**(m.drag||2);}
@@ -8599,6 +8855,40 @@ function worldEngine(options={}){
   }
   return null;
  }
+ // Resolve light bodywork contact in the driving tick. Only a closing
+ // velocity can stop the car. Sliding along the panel retains tangential
+ // speed, with friction proportional to the normal load.
+ function fenderContact(g,c,trams){
+  const n=c.hit,b=c.body,car=vehicle(g.index);
+  if(!n||n.crashed||n.serviceType||!b||b.bodies||car.trailer||twoWheelKind(n)||
+    ["motorcycle","moped"].includes(car.type)||!["car","pirate","bus","learner","tow"].includes(n.kind))return false;
+  const a={x:g.x,y:g.y,a:g.a,v:g.v,driftSlip:g.driftSlip,length:car.length,width:car.width};
+  const hit=impactRecord(a,{...b,v:n.v||0}),{nx,ny,normal,relative}=hit;
+  if(normal>1.65||relative>8||Math.abs(g.v)>10||Math.abs(n.v||0)>10)return false;
+  const span=impactSpan(a,nx,ny),depth=span+impactSpan(b,nx,ny)-(b.x-g.x)*nx-(b.y-g.y)*ny;
+  if(depth<-.05||depth>.24)return false;
+  const slide=Math.sqrt(Math.max(0,relative*relative-normal*normal)),now=g.worldT;
+  const kind=slide>.45?'scrape':'touch',previous=g.scrape;
+  // Let a compressed bumper rest just inside the SAT tolerance (.03 m).
+  // Holding the accelerator then cannot bounce it back and replay the tap.
+  const correction=Math.max(0,depth+(kind==='touch'?-.0299:.004));
+  const pose={...g,x:g.x-nx*correction,y:g.y-ny*correction};
+  if(homeBuildingContact(pose)||playerContacts(g,trams,pose).length)return false;
+  const same=previous?.id===c.id&&previous.kind===kind&&now-previous.last<.28;
+  g.scrape={id:c.id,at:same?previous.at:now,last:now,kind,side:hit.a.side,angle:hit.a.angle,
+   x:pose.x+nx*span-ny*hit.a.lever,y:pose.y+ny*span+nx*hit.a.lever,speed:relative,normal,slide};
+  if(kind==='scrape'){
+   const parked=parkedById.has(n.id),other=parked?{...n,damage:cleanDamage(n.damage)}:n;
+   recordScuff(g,hit.a.angle,hit.a.lever,slide,normal,now);
+   recordScuff(other,hit.b.angle,hit.b.lever,slide,normal,now);
+   if(parked)(g.parkedOverrides??={})[n.id]={color:n.color,model:n.model,damage:other.damage};
+  }
+  const along=Math.cos(hit.a.angle+(g.driftSlip||0));
+  const loss=Math.max(0,Math.sign(g.v)*along)*normal+Math.min(slide,.22*normal);
+  g.x=pose.x;g.y=pose.y;g.v=Math.sign(g.v)*Math.max(0,Math.abs(g.v)-loss);
+  if(Math.abs(g.v)<.08){g.v=0;g.braking=true;}
+  return true;
+ }
  function playerContacts(g,trams,bodyPose=g,prior=null){
   const contacts=[],v=vehicle(bodyPose.index),radius=19;
   const own={x:bodyPose.x,y:bodyPose.y,a:bodyPose.a,length:v.length,width:v.width};
@@ -8860,6 +9150,10 @@ function worldEngine(options={}){
 
  function beginWreckRecovery(g,a){
   a.recovery=createRecovery(g,a.wreck);a.towPlan=a.recovery.plan;
+  // During the three first-aid questions the emergency services have
+  // already secured this crash. The marshal is at the triangle before
+  // the truck reverses in. Unattended roadside calls still start at the cab.
+  if(a.towPlan)a.recovery.crew=crewRoute(a.recovery).path.length;
     if(/^(freight-|school-bus-)/.test(a.wreck.id))(g.serviceRepairs??={})[a.wreck.id]=g.worldT+600;
     g.traffic=g.traffic.filter(n=>n.id!==a.wreck.id);
     if(a.wreck.parked&&a.wreck.id.startsWith("street-"))g.streetParked=g.streetParked.filter(n=>n.id!==a.wreck.id);
@@ -8896,7 +9190,7 @@ function worldEngine(options={}){
    blocked:null,signal:0,pass:null,handoverContacts:[],roadQuiz:null});
   restoreTrailer(g,{});
  }
- function tickAccident(g,dt){
+ function tickAccident(g,dt,observeLoading=false){
   const a=g.accident;if(!accidentActive(g))return;g.v=0;dt=Number.isFinite(dt)?Math.max(0,dt):0;
   const arrival=a.arrivalElapsed||0,ready=a.victim?ambulanceTiming.ready:4;
   // A very quick answer or an old save cannot make the ambulance leave
@@ -8914,6 +9208,11 @@ function worldEngine(options={}){
    recoveryTick(g,a.recovery,dt);a.wreck.loaded=a.recovery.elapsed>=14;
   }
   if(a.phase==="departure"&&a.elapsed>=(a.victim?ambulanceTiming.end:rescueDepartureSeconds)){
+   // The driver can leave once the scene is secure. An open loading
+   // view can keep tracking the same truck, up to a bounded handover.
+   // Skipping the shot never fast-forwards the truck or clears the wreck.
+   const tow=a.recovery;
+   if(observeLoading&&tow?.plan&&!a.victim&&!a.skipLoading&&tow.elapsed<16&&a.elapsed<20&&(!tow.waiting||a.elapsed<7))return;
    const service=needsWorkshop(g),exit=service?workshopExit(g):null;
    if(service&&!exit){a.waitingForExit=true;return;}
    if(service)returnFromWorkshop(g,exit);
@@ -9712,7 +10011,7 @@ function worldEngine(options={}){
   if(cur){const a=R.access(cur.r.tag,v,cur.r.oneway&&cur.dir===-1);if(a?.code&&(!old||old.r!==cur.r||cur.r.oneway&&cur.dir===-1)){if(g.blocked!==cur.r.id)fault(g,30,a.reason,"Wybierz dozwolony wjazd dla swojego pojazdu.");g.blocked=cur.r.id;g.x=ox;g.y=oy;g.a=oa;g.v=0;cur=old;if(trailer)g.trailerState=trailerStep({x:ox,y:oy,a:oa},{x:ox,y:oy,a:oa},v,g.trailerState);}else g.blocked=null;}
   // Do not allow off-road shortcuts through rivers, lakes or sea.
   if(!cur&&Math.abs(travel)>1e-7&&g.x>=0&&g.x<=SIZE&&g.y>=0&&g.y<=SIZE&&landAt(g.x,g.y)==="water"){fault(g,100,"Wjazd do wody — przejazd przerwany.","Skorzystaj z drogi prowadzącej przez most.");g.done=true;g.v=0;return;}
-  const handover=g.handoverContacts?.length?{dist:g.dist,fuel:g.fuel,earned:g.earned}:null;
+  const distBefore=g.dist,fuelBefore=g.fuel,earnedBefore=g.earned;
   const moved=Math.hypot(g.x-ox,g.y-oy);if(cur)F.advance(g,moved);else{g.fuel=Math.max(0,g.fuel-moved*g.consumption/100000);if(!g.off){if(!old?.r.feature.raceTrack)fault(g,10,"Zjazd z jezdni","Zwolnij i wróć na jezdnię, gdy będzie wolna.");g.off=true;}const terrain=landAt(g.x,g.y),cap=terrain==="forest"?3:5;g.v=Math.sign(g.v)*Math.max(0,Math.min(Math.abs(g.v),Math.max(cap,Math.abs(g.v)-7*dt)));}
   if(cur?.propertyAccess){g.off=false;g.pass=null;g.passDanger="";g.wrong=0;g.wrongFlag=false;g.approach=null;g.pendingTurn=null;g.turnApproach=null;g.follow=null;g.followWarning="";g.passWarning="Podjazd · manewruj powoli; przed wyjazdem sprawdź chodnik, drogę rowerową i jezdnię.";}
   if(cur?.r.feature.raceTrack){g.off=false;g.wrong=0;g.wrongFlag=false;g.pass=null;g.passWarning="";g.passDanger="";g.approach=null;g.pendingTurn=null;g.turnApproach=null;g.follow=null;g.followWarning="";}
@@ -9805,14 +10104,21 @@ function worldEngine(options={}){
      const b=c.body;
      if((g.x-ox)*(b.x-ox)+(g.y-oy)*(b.y-oy)>1e-8){
       g.x=ox;g.y=oy;g.a=oa;g.trailerState=oldTrailer;g.v=0;g.braking=true;
-      Object.assign(g,handover);
+      g.dist=distBefore;g.fuel=fuelBefore;g.earned=earnedBefore;
       g.propertyWarning="Pojazd blokuje przejazd. Wycofaj lub odjedź w przeciwną stronę.";
       return;
      }
     }
    }
    const contact=contacts.find(c=>!g.handoverContacts?.includes(c.id)&&(!c.victim||c.victim.kind!=="pedestrian"||moved>.0001));
-   if(contact){
+   if(contact&&contacts.length===1&&fenderContact(g,contact,trams)){
+    // Count only the distance actually travelled after resolving the panel.
+    const covered=Math.min(moved,Math.hypot(g.x-ox,g.y-oy));
+    if(covered<moved&&cur){
+     g.dist=distBefore;g.fuel=fuelBefore;g.earned=earnedBefore;
+     if(covered>1e-7)F.advance(g,covered);
+    }
+   }else if(contact){
     if(contact.t<1){
      Object.assign(g,contactPoseAt(prior,g,contact.t));
      if(contact.victim&&oldTrailer&&g.trailerState){
@@ -10721,7 +11027,7 @@ function worldEngine(options={}){
   }
  }
  if(options.panelEstates!==false){buildPanelCatalog();installPanelEstates();}
- return {GAME_LICENCE_POINTS,drivingLicence,hasDrivingLicence,drivingLicenceLabel,restoreDrivingLicences,awardDrivingLicence,panelHouseSpec,panelEstateCatalog,panelEstateGroups,worldRegistry,buildingLayoutRepairs,wordCentres,wordBay,wordTarget,wordExam,wordQuestion,wordScore,wordTiming,wordAdvance,restoreWord,seriousCollision,settlementDetails,settlementDetailsNear,pedestrianSceneBodies,pedestrianGroundPose,cemeteries,playerExitStorage,playerQueueAssess,cpnGeometry,fuelQuizStart,fuelQuizQuestion,fuelQuizAnswer,fuelQuizCancel,restoreFuelQuiz,fuelQuizAvailable,practiceElevation,practiceGradient,raceTrack,raceTracks,coastalRaceTrack,coastalCircuitSand,coastPoint,coastDepth,coastBands,coastWaves,bathingSites,beachResorts,beachActive,beachPopulationNear,beachBuoysNear,raceSprinklersNear,wetRaceAt,terrainTracksNear,recordTerrainTracks,neighborhoodPlaygrounds,parkingFootball,neighborhoodPlayActive,neighborhoodPlayNear,playgroundGeometry,roadQuizBank,aidBank,missionGeneral,missionCategoryChallenges,legacyPreparationLessons,pineHive,borkiTrailMap,oldRoadStone,hillsCemetery,wierzbicaKiosk,junctionWorks,junctionChanges,bypassGeometry,owidzPhone,owidzFootway,garageBalance,yardVehicles,yardStage,dealers,salvageYard,ownsVehicle,buyVehicle,sellVehicle,restoreGarage,dealerAt,pendingWrecks,signSiteClear,cycleRoutes,cyclePoint,cycleSegmentsNear,recoveryDetails,createRecovery,recoveryTick,recoveryPhase,recoveryTruckPose,recoveryWreckPose,recoverySceneView,recoveryControls,recoveryActors,restoreRecoveryState,adrLoads,tankerLoad,adrCargo,adrMarkings,adrEncounterTick,adrNotice,footpaths,footpathsNear,footpathAt,footpathWalkers,staggerRoutes,staggerPose,staggerNear,homeAccesses,homeAccessWidth,homeAccessMesh,homeAccessNear,homeAccessLocation,inaccessibleHomes,propertySegmentClear,roadDashPhase,dashIntervals,vehicleLighting,roadSurfaceDetails,roadSurfaceMesh,preparationLessons,preparationPool,combinationSelfContact,trailerGeometry,combinationBodies,trailerStep,restoreTrailer,playerBodies,playerContact,combinationWheels,registerStreetActors,playerContacts,drivingLimit,workLane,groundRibbon,sideMirror,workZones,surfaceSites,workPhase,workControl,surfaceTick,repairWheels,missionMarker,missionDistance,pauseMission,carryMissions,missionStage,missionStageHint,missionInteract,missionCanInteract,missionAtTarget,OVERVIEW_MAX_ZOOM,nearbyTrafficSave,restoreNearbyTraffic,restoreServiceState,warehouses,wasteBins,housingRoutes,beginParkingDeparture,beginParkingArrival,parkingMove,garbageWorkers,garbageBinPose,drivableLocation,roadSupportView,roadSupportLocation,roadSupportTick,restoreRoadSupport,travelPose,truckIndex,serviceFleet,dockStock,cargoColors,truckAt,schoolLines,schoolRun,schoolBusAt,schoolChildrenNear,rescueDepartureSeconds,medicalRescue,ambulanceTiming,hamlets,farmSave,restoreFarms,syncRuralWorld,crops,cropAt,learnerCatalog,initLearners,worldPopulationSave,restoreWorldPopulation,switchVehicle,farmSites,farmPose,farmMachinesNear,trainingWorldReport,npcTrainingVehicle,pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,urbanSplits,junctionGuidePoint,junctionPreview,assistJunctionTurn,playerTurnChoices,faunaNear,livingAnimalsNear,forestPlants,animalDimensions,animalContact,animalYield,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signWorldUnit,signFacePixels,planarArtMesh,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,streetIndex,takeStreetVehicle,streetInUse,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,trafficSpawnBand,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,streetWitnesses,startPursuit,pursuitActor,restorePursuit,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,junctionFillets,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,twoWheelKind,makeTwoWheelFall,fallenPlayerBike,fallenTwoWheelers,fallenRiders,pedestrianPose,pedestrianVisualPose,gaitFoot,gaitJoint,pedestrianAvoidance,pedestrianTrafficTick,pedestrianClearance,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4,roadTerrain,roadHeight,roadSlope,impactRecord,needsWorkshop,workshopExit,cleanDamage,impactPose,impactEffects,visualMaterials,lampShadow,chassisMotion};
+ return {GAME_LICENCE_POINTS,drivingLicence,hasDrivingLicence,drivingLicenceLabel,restoreDrivingLicences,awardDrivingLicence,panelHouseSpec,panelEstateCatalog,panelEstateGroups,worldRegistry,buildingLayoutRepairs,wordCentres,wordBay,wordTarget,wordExam,wordQuestion,wordScore,wordTiming,wordAdvance,restoreWord,seriousCollision,settlementDetails,settlementDetailsNear,pedestrianSceneBodies,pedestrianGroundPose,cemeteries,playerExitStorage,playerQueueAssess,cpnGeometry,fuelQuizStart,fuelQuizQuestion,fuelQuizAnswer,fuelQuizCancel,restoreFuelQuiz,fuelQuizAvailable,practiceElevation,practiceGradient,raceTrack,raceTracks,coastalRaceTrack,coastalCircuitSand,coastPoint,coastDepth,coastBands,coastWaves,bathingSites,beachResorts,beachActive,beachPopulationNear,beachBuoysNear,raceSprinklersNear,wetRaceAt,terrainTracksNear,recordTerrainTracks,neighborhoodPlaygrounds,parkingFootball,neighborhoodPlayActive,neighborhoodPlayNear,playgroundGeometry,roadQuizBank,aidBank,missionGeneral,missionCategoryChallenges,legacyPreparationLessons,pineHive,borkiTrailMap,oldRoadStone,hillsCemetery,wierzbicaKiosk,junctionWorks,junctionChanges,bypassGeometry,owidzPhone,owidzFootway,garageBalance,yardVehicles,yardStage,dealers,salvageYard,ownsVehicle,buyVehicle,sellVehicle,restoreGarage,dealerAt,pendingWrecks,signSiteClear,cycleRoutes,cyclePoint,cycleSegmentsNear,recoveryDetails,createRecovery,recoveryTick,recoveryPhase,recoveryTruckPose,recoveryWreckPose,recoverySceneView,recoveryControls,recoveryActors,restoreRecoveryState,adrLoads,tankerLoad,adrCargo,adrMarkings,adrEncounterTick,adrNotice,footpaths,footpathsNear,footpathAt,footpathWalkers,staggerRoutes,staggerPose,staggerNear,homeAccesses,homeAccessWidth,homeAccessMesh,homeAccessNear,homeAccessLocation,inaccessibleHomes,propertySegmentClear,roadDashPhase,dashIntervals,vehicleLighting,roadSurfaceDetails,roadSurfaceMesh,preparationLessons,preparationPool,combinationSelfContact,trailerGeometry,combinationBodies,trailerStep,restoreTrailer,playerBodies,playerContact,combinationWheels,registerStreetActors,playerContacts,drivingLimit,workLane,groundRibbon,sideMirror,workZones,surfaceSites,workPhase,workControl,surfaceTick,repairWheels,missionMarker,missionDistance,pauseMission,carryMissions,missionStage,missionStageHint,missionInteract,missionCanInteract,missionAtTarget,OVERVIEW_MAX_ZOOM,nearbyTrafficSave,restoreNearbyTraffic,restoreServiceState,warehouses,wasteBins,housingRoutes,beginParkingDeparture,beginParkingArrival,parkingMove,garbageWorkers,garbageBinPose,drivableLocation,roadSupportView,roadSupportLocation,roadSupportTick,restoreRoadSupport,travelPose,truckIndex,serviceFleet,dockStock,cargoColors,truckAt,schoolLines,schoolRun,schoolBusAt,schoolChildrenNear,rescueDepartureSeconds,medicalRescue,ambulanceTiming,hamlets,farmSave,restoreFarms,syncRuralWorld,crops,cropAt,learnerCatalog,initLearners,worldPopulationSave,restoreWorldPopulation,switchVehicle,farmSites,farmPose,farmMachinesNear,trainingWorldReport,npcTrainingVehicle,pedestrianStreets,frontages,settlementLayouts,districts,settlementSplits,urbanSplits,junctionGuidePoint,junctionPreview,assistJunctionTurn,playerTurnChoices,faunaNear,livingAnimalsNear,forestPlants,animalDimensions,animalContact,animalYield,roadQuizBank,cameraView,cameraFollow,classicModels:CLASSIC_MODELS,classicProfile,classicModelForRoad,npcModelAllowed,vehicleSilhouette,vegetationVariant,signWorldUnit,signFacePixels,planarArtMesh,drivingOverview,overviewGesture,overviewLabelLayout,ROAD_GEOMETRY_REVISION,migrateRoadGeometry,signalEvidence,busMergeBlocked,busYieldLeader,roadMarkingRange,approachStopDistance,roundaboutGeometry,ringPose,accessChanges,orientedPoint,roadFace,signBoardView,signBoardLayout,guidePostView,busStopGeometry,addedSignCodes,bendContinuation,weatherAt,roadGrip,headlightAlpha,lowBeamGeometry,beamAt,roadLit,roadChainage,guideSpacing,roadsideNear,guideReflectorColor,reflectorLight,renderPixelRatio,gpsAllowed,gpsTarget,gpsSiteTarget,gpsRoadTarget,gpsPlan,gpsProgress,gpsTransitionAllowed,junctionManeuver,playerJunctionManeuver,villages,bypasses,fastCorridors,bridgeSpans,rivers,riverSegments,riverAt,coastAt,coastRoutes,airport,busStopsNear,urbanSites,urbanSitesNear,urbanParcelAt,parkedCars,parkedNear,streetIndex,takeStreetVehicle,streetInUse,parkedCollision,restoreParkedDamage,R,F,SIZE,WORLD_VERSION,towns,lakes,forests,roundabouts,parkingAreas,landAt,roads,nodes,stations,crossings,signs,hazards,ruralScenarios,roadsNear,signsNear,hazardsNear,signCoverage,warningRange,warningTarget,practiceSite,practicePads,practicePadFor,practicePadAt,practiceGuide,practiceExamTick,practiceExamBank,cycleColumn,cycleColumnAt,syncCycleColumn,signsAhead,signsPassed,maybeEmergency,emergencyApproach,rescueInfo,rescueYield,rescueCorridor,rushDemand,trafficCapacity,trafficSpawnBand,npcContact,npcCrashAhead,npcRecoveryVehicles,speedTicket,enforcementSites,enforcementActive,enforcementNear,enforceSpeed,streetWitnesses,startPursuit,pursuitActor,restorePursuit,policeHold,tickPolice,releasePolice,accidentActive,startAccident,restoreAccidentQuiz,accidentQuestion,answerAccident,nextAccidentQuestion,tickAccident,accidentVehicles,towShoulderPlan,towShoulderPose,daylight,wildlife,defaultVehicle:def,vehicle,missions,nextMission,startMission,missionPlan,missionRouteCovers,restoreMissionState,missionObserve,missionQuestion,answerMission,restoreRoadQuiz,offerRoadQuiz,roadQuizQuestion,roadQuizTick,answerRoadQuiz,redQuizApproach,fresh,junctionFillets,locate,projection,lane,direct,rule,light,ped,nearby,crossingPeopleNear,pedestrianYield,casualtyUnavailable,medicalCasualty,twoWheelKind,makeTwoWheelFall,fallenPlayerBike,fallenTwoWheelers,fallenRiders,pedestrianPose,pedestrianVisualPose,gaitFoot,gaitJoint,pedestrianAvoidance,pedestrianTrafficTick,pedestrianClearance,npcPoint,step,atStation,refuel,signal,blink,hazardLights,ang,busRoutes,busStops,busAt,tramLines,tramCrossings,tramAt,tramsNear,railNear,railCorridor,roadsideProfile,roadsideRanges,roadsideClearRanges,cyclePathRidersNear,walkersNear,advanceWorld,passZone,playerPass,actorLength,actorWidth,junctionReason,exitQueueBlocked,straightExit,followingLeader,followingCap,followingBrake,followingContinuation,playerFollowing,playerLength,legalGap,turnExit,opposingTurnConflict,turnConnector,turnPoint,npcHeading,busBayPose,moveTurn,courtesyClaims,ringDistance,ringEntryReason,ringLeader,plannedExit,hornTraffic,returnLaneClear,passStartBlocked,passSpace,passThreat,passCorridor,markingAhead,p4Contact,assessP4,roadTerrain,roadHeight,roadSlope,impactRecord,needsWorkshop,workshopExit,cleanDamage,impactPose,impactEffects,visualMaterials,lampShadow,chassisMotion};
 }
 
 if(typeof module!=='undefined'&&module.exports)module.exports=worldEngine;
