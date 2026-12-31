@@ -116,3 +116,31 @@ function atLight(r,colour){
  assert.equal(n.road,goal);
 }
 console.log('PASS horn response, muted input, target selection, cooldown, oncoming and following, occupied shoulder, pedestrians, lights and safe turns');
+// Neither a reload nor the end of a timer may pull a yielding driver into
+// a vehicle still passing it. Use the actual road tangent in both directions.
+for(const dir of [1,-1]){
+ const {g,n}=scene();
+ n.dir=dir;Object.assign(g,E.lane(road,dir,140),{a:E.direct(road,dir).a});
+ assert.ok(E.hornTraffic(g));
+ let prev={d:n.d,lateral:road.width/4,yaw:0},peak=0;
+ tick(g,27,car=>{
+  const delta=car.lateral-prev.lateral,ds=car.d-prev.d,yaw=E.ang(E.npcHeading(car)-g.a);
+  if(ds>.001)assert.ok(Math.abs(Math.atan2(delta,ds)-(yaw+prev.yaw)/2)<.012);
+  else assert.ok(Math.abs(delta)<1e-7);
+  prev={d:car.d,lateral:car.lateral,yaw};peak=Math.max(peak,yaw);
+ });
+ assert.ok(peak>.15);
+ const save=JSON.parse(JSON.stringify({nearTraffic:E.nearbyTrafficSave(g),worldT:g.worldT}));
+ g.traffic=[];E.restoreNearbyTraffic(g,save);
+ const car=g.traffic.find(x=>x.id===n.id);
+ assert.equal(car.lateral,n.lateral);assert.equal(E.npcHeading(car),E.npcHeading(n));
+ tick(g,28);
+ const edge=car.lateral;
+ Object.assign(g,E.lane(road,dir,car.d,edge-(E.actorWidth(car)+E.playerBodies(g)[0].width)/2-.38));
+ tick(g,33,o=>assert.ok(Math.abs(o.lateral-edge)<.01));
+ assert.ok(car.hornResponse&&car.junctionSignal===-1);
+ Object.assign(g,E.lane(road,dir,car.d+26));
+ tick(g,51);
+ assert.ok(!car.hornResponse&&Math.abs(car.lateral-road.width/4)<.01);
+}
+console.log('PASS tangent, reload and occupied merge in both directions');

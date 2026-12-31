@@ -2056,7 +2056,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
   function trailerLampActor(g,actor,v,geometry){
    const own=!actor||actor.playerSignals===true;
-   return {...actor,kind:"trailer",length:geometry.bodyLength,width:v.width,height:v.type==="hgv"?3.5:v.type==="agricultural"?1.5:1.65,
+   const damage=own?g.damage:actor.damage;
+   return {...actor,kind:"trailer",damage:damage?.panel?.part==="trailer"?damage:null,length:geometry.bodyLength,width:v.width,height:v.type==="hgv"?3.5:v.type==="agricultural"?1.5:1.65,
     trailerHeavy:v.type==="hgv",trailerBed:v.cat==="C+E"?1.4:.45,axleU:geometry.bodyOffset-geometry.axleDistance,
     braking:own?!!g.braking:!!actor.braking,signal:own?g.signal:(actor.signal||actor.junctionSignal||0),
     playerSignals:own};
@@ -2217,6 +2218,12 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const authoredFallbackModels=new Map();
   function renderVehicleMesh(env,x,y,a,m,L,W,H,col,player,actor){
     if(![x,y,a,L,W,H].every(Number.isFinite)||Math.min(L,W,H)<=0)return;
+   // A blow to the trailer must leave the tractor's bodywork intact in
+   // the main view and mirrors, including the authored WebGL renderer.
+   if(m.style!=="trailer"&&(actor?.damage||(player&&env.g?.damage))?.panel?.part==="trailer"){
+    if(actor)actor={...actor,damage:null};
+    if(player)env={...env,g:{...env.g,damage:null}};
+   }
    if(!env.preview){const height=E.practiceElevation(x,y),pitch=Math.atan(E.practiceGradient(x,y,a));if(height||pitch)actor={...actor,towZ:(actor?.towZ||0)+height,towPitch:(actor?.towPitch||0)+pitch};}
    const {ctx,camera,P,ambient,shade,polygon,oblique,yaw,quality,weather,sunlight,g,visualT,glow}=env;
    const indicators=vehicleIndicatorState(env,player,actor),indicatorOn=side=>!!indicators[side<0?0:1],indicatorColour=side=>indicatorOn(side)?"#ffac23":"#a76b2b";
@@ -2512,22 +2519,38 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    if(!env.recoveryFaces&&globalThis.DrivingAuthoredRenderer?.draw(env,x,y,a,m,L,W,H,col,player,actor)){trainingBadge();return;}
    // If WebGL and its depth-buffer software fallback are unavailable, use
    // exactly the same authored triangle mesh, never a road-vehicle proxy.
+   const towSpin=(u,r)=>actor?.towRoll?-(actor.towRoll[u>0?1:0]/r+(actor.towPitch||0)):0;
    const entry=globalThis.DrivingAuthoredMesh?.models?.[m.id]||(m.id==="training-car"&&globalThis.DrivingAuthoredMesh?.buildTrainingCar?{spec:globalThis.DrivingAuthoredMesh.trainingSpec,build:globalThis.DrivingAuthoredMesh.buildTrainingCar}:null);
    if(entry&&(env.recoveryFaces||entry.spec.trackOnly||entry.spec.profileRevision||m.id==="training-car")){
     const pack=env.recoveryFaces?.loads&&actor?.recoveryBody;
     const lod=pack&&(env.mirror||sc*L*(env.dpr||1)<96)?"traffic":"low",modelKey=m.id+":"+lod;
     let model=authoredFallbackModels.get(modelKey);if(!model){model=entry.build(lod);authoredFallbackModels.set(modelKey,model);}
     const S=model.spec,scale=[L/S.length,W/S.width,H/S.height],parts=[...model.parts];
+    // Rotate the wheel around its model hub before tilting the whole
+    // vehicle. Never modify cached vertices shared by other cars.
+    const rollPart=part=>{
+     if(!part.wheel||!actor?.towRoll)return null;
+     const u=part.center[0]*scale[0],r=part.center[2]*scale[2];
+     if(!(r>0))return null;
+     const angle=towSpin(u,r),cs=Math.cos(angle),sn=Math.sin(angle);
+     return (x,y,z)=>[u+(x-u)*cs-(z-r)*sn,y,r+(x-u)*sn+(z-r)*cs];
+    };
     if(sc*L>45)parts.push(globalThis.DrivingAuthoredMesh.registrationPart(S,S.trackOnly?"line:"+(actor?.name||"1"):actor?.id||"player"));
     if(pack){
      const colour=({mat,light,left})=>mat===0?shade(col||m.color,ambient*light):
       mat===8&&indicatorOn(left?-1:1)?"#ffac23":mat===7&&actor?.braking?"#ff443d":
       mat===6&&lightState.front?lightState.colour:shade(model.materials[mat]?.[1]||"#777777",ambient*light);
-     for(const part of parts)projectLoad(env.recoveryFaces,part,scale,world,{...camera,project:P},colour);
+     for(const part of parts){
+      const rotate=rollPart(part);
+      projectLoad(env.recoveryFaces,part,scale,rotate?(u,v,z)=>world(...rotate(u,v,z)):world,{...camera,project:P},colour);
+     }
      return;
     }
-    for(const part of parts){unsprung=!!part.wheel;const v=part.vertices,offset=part.center;for(let i=0;i<v.length;i+=21){const mat=v[i+6],rgb=model.materials[mat]?.[1]||"#777777",points=[];
-     for(let j=0;j<3;j++)points.push([0,1,2].map(k=>(v[i+j*7+k]+offset[k])*scale[k]));
+    for(const part of parts){unsprung=!!part.wheel;const v=part.vertices,offset=part.center,rotate=rollPart(part);for(let i=0;i<v.length;i+=21){const mat=v[i+6],rgb=model.materials[mat]?.[1]||"#777777",points=[];
+     for(let j=0;j<3;j++){
+      const p=[0,1,2].map(k=>(v[i+j*7+k]+offset[k])*scale[k]);
+      points.push(rotate?rotate(...p):p);
+     }
      const light=.72+.28*Math.max(0,v[i+5]),color=mat===0?shade(col||m.color,ambient*light):mat===8&&indicatorOn(points[0][1]<0?-1:1)?"#ffac23":mat===7&&actor?.braking?"#ff443d":mat===6&&lightState.front?lightState.colour:shade(rgb,ambient*light);
      face(points,color);
     }}flush();trainingBadge();return;
@@ -2535,7 +2558,33 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    // Never draw a rubber-tyred bus when a rail asset has failed to load.
    if(m.style==="tram"||actor?.kind==="tram")return;
    const slab=(outline,base,top,colour,sideColour)=>{if(oblique)for(let i=0;i<outline.length;i++){const j=(i+1)%outline.length,a=outline[i],b=outline[j],dx=b[0]-a[0],dy=b[1]-a[1],normal=(dy*c+dx*s)*-.45+(dy*s-dx*c)*-.7;face([[...a,base],[...b,base],[...b,top],[...a,top]],shade(sideColour,normal>0?1.09:.88));}face(outline.map(q=>[...q,top]),colour);};
-   const wheelMesh=(u,v,r,tireHalf=.10)=>{unsprung=true;const n=quality>0&&details?28:details?20:sc*r<3?6:12;for(const side of [-1,1]){const rim=v+side*tireHalf,ring=Array.from({length:n},(_,i)=>{const t=i*Math.PI*2/n;return [u+r*Math.cos(t),rim,r+r*Math.sin(t)];});face(ring,"#202629");face(ring.map(([x,y,z])=>[u+(x-u)*.58,y+side*.003,r+(z-r)*.58]),"#a4aeb0");if(details){const spokes=m.price?7:5;for(let k=0;k<spokes;k++){const t=k*Math.PI*2/spokes;stroke([[u,rim+side*.006,r],[u+r*.49*Math.cos(t),rim+side*.006,r+r*.49*Math.sin(t)]],"#56636a",.035);}face(ring.map(([x,y,z])=>[u+(x-u)*.16,y+side*.009,r+(z-r)*.16]),"#c7d0d1");}}for(let i=0;i<n;i++){const t=i*Math.PI*2/n,q=(i+1)*Math.PI*2/n;face([[u+r*Math.cos(t),v-tireHalf,r+r*Math.sin(t)],[u+r*Math.cos(t),v+tireHalf,r+r*Math.sin(t)],[u+r*Math.cos(q),v+tireHalf,r+r*Math.sin(q)],[u+r*Math.cos(q),v-tireHalf,r+r*Math.sin(q)]],i%2?"#252c30":"#1b2226");}unsprung=false;};
+   const wheelMesh=(u,v,r,tireHalf=.10)=>{
+    unsprung=true;
+    const n=quality>0&&details?28:details?20:sc*r<3?6:12;
+    // Steer only the front axle of the powered unit. Both kingpins
+    // share one turning centre, so the inside wheel takes a tighter angle.
+    const live=player&&!env.preview&&!actor?.towRoll&&m.style!=="trailer";
+    const rack=live&&u>0?Math.max(-1,Math.min(1,g.visualSteering??g.steering??0)):0;
+    const tangent=Math.tan(rack*.62),yaw=Math.atan2(tangent,1-v*tangent/(L*.60));
+    const cs=Math.cos(yaw),sn=Math.sin(yaw),spin=live?((g.dist||0)/r)%(2*Math.PI):towSpin(u,r);
+    const point=(du,dv,z)=>[u+du*cs-dv*sn,v+du*sn+dv*cs,z];
+    const edge=(t,dv,radius=r)=>point(radius*Math.cos(t),dv,r+radius*Math.sin(t));
+    for(const side of [-1,1]){
+     const rim=side*tireHalf;
+     const disc=(ratio,lift)=>Array.from({length:n},(_,i)=>edge(i*Math.PI*2/n,rim+side*lift,r*ratio));
+     face(disc(1,0),"#202629");face(disc(.58,.003),"#a4aeb0");
+     if(details){
+      const spokes=m.price?7:5,plane=rim+side*.006;
+      for(let k=0;k<spokes;k++)stroke([point(0,plane,r),edge(k*Math.PI*2/spokes+spin,plane,r*.49)],"#56636a",.035);
+      face(disc(.16,.009),"#c7d0d1");
+     }
+    }
+    for(let i=0;i<n;i++){
+     const t=i*Math.PI*2/n+spin,q=(i+1)*Math.PI*2/n+spin;
+     face([edge(t,-tireHalf),edge(t,tireHalf),edge(q,tireHalf),edge(q,-tireHalf)],i%2?"#252c30":"#1b2226");
+    }
+    unsprung=false;
+   };
    const rectangle=(u0,u1,half)=>[[u0,-half],[u1,-half],[u1,half],[u0,half]];
    const cab=(base,roof,bz,tz)=>{
     for(let i=0;i<base.length;i++){
@@ -2622,8 +2671,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    const bike=["bike","heavybike","moped","scooter"].includes(m.style);
    if(bike){
-    const vintage=!!m.id&&!m.price,variant=({"wsk":[.32,.72,.67,.27],"junak":[.34,.73,.72,.34],"komar":[.28,.76,.59,.20],"ogar":[.29,.75,.67,.23],"osa":[.23,.69,.70,.26],"shl":[.32,.71,.69,.29],"komis-a1":[.35,.73,.78,.28],"komis-a2":[.34,.74,.76,.30],"komis-a3":[.33,.73,.72,.36],"komis-a4":[.33,.72,.73,.38],"komis-a5":[.32,.73,.75,.40]})[m.id]||[m.style==="scooter"?.23:m.style==="moped"?.28:.33,.72,.72,.29];
-    const [wheelR,wheelbase,tankHeight,tankLength]=variant,axle=l*wheelbase;
+    const vintage=!!m.id&&!m.price,variant=({"wsk":[.32,.67,.27],"junak":[.34,.72,.34],"komar":[.28,.59,.20],"ogar":[.29,.67,.23],"osa":[.23,.70,.26],"shl":[.32,.69,.29],"komis-a1":[.35,.78,.28],"komis-a2":[.34,.76,.30],"komis-a3":[.33,.72,.36],"komis-a4":[.33,.73,.38],"komis-a5":[.32,.75,.40]})[m.id]||[m.style==="scooter"?.23:m.style==="moped"?.28:.33,.72,.29];
+    const [wheelR,tankHeight,tankLength]=variant,axle=E.bikeWheelbase(m.id,L)*.5;
     const travelled=player?(g.dist||0):bicycleMotion(actor,visualT,x,y).travel;
     const bars=banking?Math.max(-1,Math.min(1,(g.visualSteering??g.steering??0)+(g.bikeCounter||0))):actor?.steering||0;
     const spin=(-travelled/wheelR)%(Math.PI*2),turn=bars*.33;
@@ -3303,8 +3352,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
       const from=overLip?guide:start,z=overLip?.955:sourceZ;
       const sag=rig?.connected?0:Math.min(.036,Math.abs(from-hookU)*.022);
       const middle=(from+hookU)*.5,low=(z+hookZ)*.5-sag;
-      rod(from,z,middle,low,0,radius,steel,edge,hookV*.5);
-      rod(middle,low,hookU,hookZ,hookV*.5,radius,steel,edge,hookV);
+      // The steel tread shares the deck colour. Keep the cable's dark
+      // underside visible against it even at the mirror's resolution.
+      rod(from,z,middle,low,0,radius,rubber,edge,hookV*.5);
+      rod(middle,low,hookU,hookZ,hookV*.5,radius,rubber,edge,hookV);
       if(details&&hookU<start-.15){
        const h=hookZ,tip=hookU;
        rod(tip+.165,h+.042,tip+.039,h-.061,hookV,.037,tape,yellow);
@@ -8891,7 +8942,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  let displayedTheftId=null;
  function seatHud(outside){
   const blocked=drivingInputBlocked()||!!practicalExamSession||!!g.roadQuiz;
-  $("horn").hidden=blocked||outside||!soundOn;
+  $("horn").hidden=blocked||outside;
   $("action-dock").hidden=blocked;
   $("seat-tools").hidden=blocked;
   const yard=E.practiceSite;
