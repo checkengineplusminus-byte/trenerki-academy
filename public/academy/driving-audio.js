@@ -166,7 +166,8 @@ var TrenerkiDrivingAudio=(function(){
    if(![speed,angle,normal,event.impact.severity].every(Number.isFinite)||speed<.34)return;
    stopImpact();
    const slide=clamp(Math.sqrt(Math.max(0,speed*speed-normal*normal))/11,0,1);
-   const crush=clamp(event.impact.severity,0,1),thud=1-Math.exp(-normal/7);
+   const soft=event.contact.roadUser==="pedestrian";
+   const crush=soft?0:clamp(event.impact.severity,0,1),thud=1-Math.exp(-normal/7);
    const hz=22050,seconds=.18+.33*crush+.36*slide;
    const clip=ctx.createBuffer(1,Math.ceil(seconds*hz),hz),samples=clip.getChannelData(0);
    // A short panel impulse, a lower chassis resonance and a tangential
@@ -183,7 +184,8 @@ var TrenerkiDrivingAudio=(function(){
     const scrape=slide*(n-low)*(.15+.09*Math.sin(t*161))*Math.exp(-t*5.6);
     const fragments=crush>.4&&t>.032?(n-previous)*crush*.29*Math.exp(-t*7)*(.52+.48*Math.cos(t*131)):0;
     const env=Math.min(1,t*1600,(seconds-t)*30);
-    samples[i]=.29*env*Math.tanh(hit+scrape+fragments);
+    // No shattering glass or sheet-metal grinding for a pedestrian contact.
+    samples[i]=soft?.16*env*(thump*.55+low*.8)*Math.exp(-t*25)*Math.max(.11,thud):.29*env*Math.tanh(hit+scrape+fragments);
     previous=n;
    }
    const src=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.();

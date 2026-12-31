@@ -5,6 +5,53 @@ const rect=(x,y,w,h,f,stroke="#333f48",rx=8)=>'<rect x="'+x+'" y="'+y+'" width="
 const circle=(x,y,r,f,stroke="#263742")=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'" stroke="'+stroke+'" stroke-width="4"/>';
 const label=(x,y,t)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" fill="#263742" font-size="19" font-family="system-ui" font-weight="bold">'+t+'</text>';
 const icon=(x,y,d)=>'<path transform="translate('+x+' '+y+')" d="'+d+'" stroke="#f2f6ef" stroke-width="4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>';
+function engineBay(){
+ // Front edge at the bottom, windscreen at the top. The hydraulic reservoir
+ // sits towards the driver's side at the bulkhead. A second cap on the engine
+ // cover helps distinguish the filler from the dipstick.
+ let s='<defs><linearGradient id="bayMetal" x2="0" y2="1"><stop stop-color="#c1cbd0"/><stop offset=".46" stop-color="#78878e"/><stop offset="1" stop-color="#44505b"/></linearGradient><linearGradient id="bayDark" x2=".3" y2="1"><stop stop-color="#58636b"/><stop offset=".7" stop-color="#292f35"/><stop offset="1" stop-color="#141b21"/></linearGradient><linearGradient id="bayTank" x2=".2" y2="1"><stop stop-color="#fffde1"/><stop offset="1" stop-color="#b3b8ae"/></linearGradient></defs>';
+ const metal="url(#bayMetal)",plastic="url(#bayDark)",tank="url(#bayTank)";
+ const pipe=(d,w)=>'<path d="'+d+'" fill="none" stroke="#0a1014" stroke-width="'+w+'" stroke-linecap="round"/><path d="'+d+'" fill="none" stroke="#424b52" stroke-width="'+w*.58+'" stroke-linecap="round" transform="translate(0 -1.5)"/>';
+ s+=rect(0,0,600,338,metal,"#657983",0)+rect(17,8,566,317,"#152129","#2d414e",44);
+ s+=rect(69,4,462,37,plastic,"#141c23",13);
+ for(let x=83;x<520;x+=9)s+=rect(x,12,4,20,"#151f25","none",1);
+ s+=pipe("M105 18 L230 27 M372 18 L493 27",7);
+ for(const x of [43,557]){
+  s+=circle(x,57,29,metal)+circle(x,57,16,plastic)+circle(x,57,7,"#bbc7ce");
+  for(const y of [101,138,175,211,247])s+=circle(x,y,6,metal);
+ }
+ s+=pipe("M114 122 V161 Q114 185 181 183 L217 185 M452 132 V155 L397 158",19);
+ s+=pipe("M149 81 C178 80 165 53 200 53 H335 Q355 53 355 87 M505 126 Q522 130 522 163 L414 173",11);
+ s+=pipe("M378 116 Q444 170 357 250 L398 250 M255 170 H214 Q194 173 220 220 L246 270",32);
+ s+=rect(184,69,213,142,metal,"#151a1d",17)+rect(194,75,193,123,plastic,"#69757e",15);
+ for(let i=0;i<5;i++)s+=rect(207+i*17,91,8,88,metal,"#20292d",4);
+ for(let i=0;i<4;i++)s+=rect(305,151+i*9,66,4,"#737e80","none",1);
+ s+=circle(337,112,27,"#20282d","#82939c")+icon(318,104,"M0 4 H19 L28 10 L36 5 M8 4 V17 H26 V10 M16 0 V5");
+ s+=rect(393,184,131,24,"#303e48","#121a20");
+ for(let i=0;i<11;i++)s+=rect(403+i*10,187,4,16,"#717d84","none",2);
+ // Translucent level markings, thermometer, brake and washer symbols.
+ s+=rect(65,61,119,89,tank,"#9eaaa3",28)+rect(72,116,105,26,"#d78082","none",12);
+ s+=rect(411,64,121,83,tank,"#959c92",16)+rect(418,116,107,24,"#b98b45","none",8);
+ for(const x of [90,437]){
+  s+=circle(x,80,26,"#20252a","#5d676b");
+  for(const [text,y] of [["MAX",110],["MIN",135]]){
+   s+='<path d="M'+(x+11)+' '+(y-5)+'h19" stroke="#3e4344" stroke-width="3"/><text x="'+(x+32)+'" y="'+y+'" fill="#252c30" font-size="14" font-weight="bold" font-family="system-ui">'+text+'</text>';
+  }
+ }
+ s+=icon(90,77,"M0 -13 V2 M0 -10 H6 M0 -4 H6 M-14 11 q4 -5 8 0 t8 0 t8 0 t7 0")+circle(90,81,4,"#fff","#fff");
+ s+=icon(437,80,"M-14 -10 Q-22 0 -14 10 M14 -10 Q22 0 14 10 M0 -5 V0 M0 5 h.2")+'<circle cx="437" cy="80" r="11" fill="none" stroke="#fff" stroke-width="3"/>';
+ s+=rect(414,220,116,73,"#bdcfd1","#688690",24)+circle(473,253,31,"#247cbd","#135283");
+ s+=icon(473,252,"M-22 1 Q0 -9 22 1 L15 16 Q0 11 -15 16 Z M0 9 V-6 Q6 -20 17 -14 M0 -6 Q-6 -20 -17 -14");
+ s+=pipe("M294 235 V267 L333 277 M51 211 H100 M51 242 V270 H118",14);
+ s+=rect(289,226,10,34,"#db9615","#75530e",3)+circle(294,215,20,"#ffd62f","#916714")+circle(294,215,9,"#202830","#ffc633");
+ s+=rect(70,204,146,80,"#1b2329","#707d82",7)+rect(83,212,118,25,plastic,"#171d21",4);
+ for(let i=0;i<6;i++)s+=circle(93+i*18,224,6,"#253039","#707d83");
+ s+=rect(78,244,34,30,"#ae3931","#5a241f",6)+icon(95,259,"M-8 0 H8 M0 -8 V8");
+ s+=rect(172,244,34,30,"#424e55","#1b2529",6)+icon(189,259,"M-8 0 H8");
+ s+=rect(83,300,434,23,plastic,"#121a1f",7)+rect(261,297,78,27,metal,"#354551",7)+rect(282,303,36,11,"#1b2228","#323b42",4);
+ for(const x of [111,229,371,489])s+=circle(x,311,5,metal);
+ return s;
+}
 function scene(kind,cat){
  let body='<rect width="600" height="338" fill="#d4d8da"/>';
  if(kind==="bars"){
@@ -41,13 +88,7 @@ function scene(kind,cat){
   body+=rect(215,174,170,63,"#232d32","#bdc6c2",5)+'<text x="300" y="217" text-anchor="middle" fill="#efe9d4" font-size="32" font-weight="bold" font-family="monospace">GD 1284</text>';
   body+=circle(400,278,32,"#8e9ba2")+circle(400,278,21,"#1e272d");
  }else if(kind==="engine"){
-  body+=rect(38,38,524,272,"#46545a","#73818a",26)+rect(189,65,200,146,"#909da1","#303e46",18)+rect(203,83,170,100,"#66767b","#28363d",10);
-  for(let i=0;i<5;i++)body+=rect(218+i*29,98,14,65,"#424e54","none",3);
-  body+=rect(74,65,99,74,"#e6d9b0","#6f7161",14)+circle(124,78,20,"#373c41")+rect(86,111,73,9,"#b99249","none",2);
-  body+=rect(418,65,113,80,"#d1ddd8","#607579",24)+rect(428,109,90,23,"#85c9ad","none",3)+circle(474,75,19,"#343f46");
-  body+=rect(410,220,123,71,"#b5cbd2","#64828c",20)+circle(474,244,24,"#226ca6")+icon(459,239,"M 0 10 Q 15 -8 30 10 M 5 15 Q 15 5 25 15");
-  body+='<path d="M 292 200 L 292 246" stroke="#dcaa2e" stroke-width="8" stroke-linecap="round"/>'+circle(292,209,15,"#f4ca47","#635522")+circle(292,209,7,"#46545a","#f4ca47");
-  body+=rect(80,208,140,64,"#323d45","#9ea7a7",6)+rect(92,218,118,17,"#5b666a","none",4);
+  body+=engineBay();
  }else if(kind==="cockpit"){
   body+=rect(24,22,552,292,"#45545c","#73818a",28)+rect(165,38,268,95,"#222d34","#6e7c81",15);
   for(const x of [225,370])body+=circle(x,85,34,"#212b32","#bdc7c6")+'<path d="M '+x+' 85 l 14 -19" stroke="#e7a955" stroke-width="4"/>';

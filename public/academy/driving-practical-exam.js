@@ -6,8 +6,8 @@ const QUESTION_LIMIT=300000,TEST_VERSION=1;
 const q=(id,group,scene,prompt,x,y,w,h,mate=null)=>Object.freeze({id,group,scene,prompt,rect:[x,y,w,h],mate});
 const questions=Object.freeze([
  q("oil","mechanical","engine","Wskaż bagnet do sprawdzenia poziomu oleju silnikowego.",.43,.54,.12,.24),
- q("coolant","mechanical","engine","Wskaż zbiornik płynu chłodzącego.",.68,.18,.22,.27),
- q("brake-fluid","mechanical","engine","Wskaż zbiornik płynu hamulcowego.",.12,.18,.18,.25),
+ q("coolant","mechanical","engine","Wskaż zbiornik płynu chłodzącego.",.10,.15,.22,.31),
+ q("brake-fluid","mechanical","engine","Wskaż zbiornik płynu hamulcowego.",.68,.15,.22,.31),
  q("washer","mechanical","engine","Wskaż wlew płynu do spryskiwaczy.",.68,.65,.22,.24),
  q("horn","mechanical","cockpit","Wskaż przycisk sygnału dźwiękowego.",.39,.40,.22,.23),
  q("position","lights","front","Wskaż światło pozycyjne.",.125,.34,.105,.14,[.77,.34,.105,.14]),
@@ -27,6 +27,65 @@ const questions=Object.freeze([
 ]);
 const byId=id=>questions.find(x=>x.id===id);
 const twoWheel=cat=>["AM","A1","A2","A"].includes(cat);
+// Optional practice at the gate is separate from the timed practical exam.
+// The illustrations represent the training vehicle, not a parts manual for
+// a specific vintage car. Scenarios follow Dz.U. 2023 poz. 2659, annex 1.
+const advice={
+ oil:"Żółty uchwyt to bagnet. Na równym podłożu wyłącz silnik i odczekaj zgodnie z instrukcją. Wyjmij i wytrzyj bagnet, wsuń go do końca, a potem wyjmij ponownie. Ślad oleju powinien być między MIN a MAX.",
+ coolant:"Na zimnym silniku odczytaj poziom przez ściankę zbiornika. Powinien być między MIN a MAX. Nie odkręcaj korka gorącego układu.",
+ "brake-fluid":"Spójrz na oznaczenia MIN i MAX na ściance zbiornika z symbolem hamulca. Jeśli poziom spadł poniżej MIN, nie ruszaj. Zleć sprawdzenie układu.",
+ washer:"Szukaj symbolu szyby ze strumieniem wody. Sprawdź, czy w zbiorniku jest płyn. Kolor korka może być inny w Twoim aucie.",
+ horn:"Naciśnij krótko przycisk z symbolem trąbki, gdy możesz bezpiecznie sprawdzić dźwięk na placu.",
+ position:"Włącz światła pozycyjne i obejdź pojazd. Sprawdź obie strony z przodu i z tyłu oraz oświetlenie tylnej tablicy.",
+ dipped:"Po włączeniu świateł mijania sprawdź oba reflektory. Samo podświetlenie zegarów nie potwierdza działania lamp.",
+ high:"Niebieska kontrolka oznacza włączenie świateł drogowych. Sprawdź oba reflektory, nie oślepiając innych.",
+ stop:"Naciśnij pedał hamulca. Poproś drugą osobę o potwierdzenie działania świateł STOP, również środkowego, jeśli jest zamontowane.",
+ reverse:"Zabezpiecz pojazd przed ruszeniem. Przy wyłączonym silniku i włączonym zapłonie wybierz bieg wsteczny. Poproś o potwierdzenie, że świeci biała lampa.",
+ indicator:"Włącz osobno lewy i prawy kierunkowskaz. Obejdź pojazd i sprawdź wszystkie lampy po wybranej stronie.",
+ hazard:"Po naciśnięciu przycisku z trójkątem kierunkowskazy po obu stronach pojazdu powinny migać równocześnie.",
+ fog:"Przy włączonych światłach mijania włącz tylne przeciwmgłowe. Sprawdź czerwoną lampę z tyłu i pamiętaj o jej wyłączeniu.",
+ "bike-horn":"Przycisk z symbolem trąbki znajdziesz przy lewym kciuku. Na placu sprawdź krótko, czy słychać sygnał.",
+ "bike-brake":"Dźwignia przy prawej dłoni steruje przednim hamulcem. Przed jazdą sprawdź jej opór i działanie światła STOP.",
+ "bike-throttle":"Prawa manetka steruje gazem. Przy zgaszonym silniku upewnij się, że po puszczeniu swobodnie wraca.",
+ "bike-stop":"Sprawdź światło STOP osobno po użyciu przedniego i tylnego hamulca. Poproś drugą osobę o obserwację lampy.",
+ "bike-indicator":"Sprawdź miganie lamp z przodu i z tyłu po obu stronach. Po próbie wyłącz kierunkowskaz.",
+ "bike-high":"Przełącznik przy lewej dłoni steruje światłami drogowymi. Sprawdź działanie reflektora i niebieskiej kontrolki."
+};
+function inspectionParts(v){
+ if(v.type==="motorcycle"||v.type==="moped")
+  return [["bike-brake","bike-throttle","bike-horn"],["bike-stop","bike-high","bike-indicator"]];
+ // Do not ask for a coolant reservoir on an air-cooled 126p or for a
+ // hydraulic brake reservoir on a vehicle with pneumatic brakes.
+ if(v.model==="126p"||v.type==="quad"||v.type==="agricultural")
+  return [["oil","horn"],["indicator","stop","high","dipped","position"]];
+ if(v.type==="hgv"||v.type==="bus")
+  return [["washer","coolant","oil"],["hazard","indicator","stop","high","dipped","position","reverse","fog"]];
+ return [["washer","brake-fluid","coolant","oil"],["indicator","stop","hazard","reverse","fog","position","dipped","high","horn"]];
+}
+function startInspection(v,serial){
+ const ids=inspectionParts(v).map(group=>group[serial%group.length]);
+ return {ids,step:0,missed:0,hit:false,miss:null};
+}
+function inspectionQuestion(s){return s&&s.step<2?byId(s.ids[s.step]):null;}
+const inside=(q,x,y)=>[q.rect,q.mate].some(r=>r&&x>=r[0]&&x<=r[0]+r[2]&&y>=r[1]&&y<=r[1]+r[3]);
+function pointInspection(s,x,y){
+ const q=inspectionQuestion(s);
+ if(!q||s.hit||![x,y].every(n=>Number.isFinite(n)&&n>=0&&n<=1))return false;
+ if(inside(q,x,y)){s.hit=true;s.miss=null;}
+ else{s.missed|=1<<s.step;s.miss=[x,y];}
+ return true;
+}
+function nextInspection(s){
+ if(!s?.hit||s.step>=2)return false;
+ s.step++;s.hit=false;s.miss=null;return true;
+}
+function restoreInspection(v,s){
+ if(!Array.isArray(s?.ids)||s.ids.length!==2||!inspectionParts(v).every((group,i)=>group.includes(s.ids[i]))||![0,1].includes(s.step))return null;
+ const state={ids:s.ids.slice(),step:s.step,missed:0,hit:s.hit===true,miss:null};
+ if(Number.isInteger(s.missed))state.missed=s.missed&((2<<state.step)-1);
+ if(!state.hit&&Array.isArray(s.miss)&&s.miss.length===2)pointInspection(state,...s.miss);
+ return state;
+}
 function taskIds(cat){
  if(twoWheel(cat))return cat==="AM"?["slow","fast","eight","hill","brake"]:["slow","fast","eight","avoid","hill","brake"];
  if(cat==="B"||cat==="B1")return ["arc","hill"];
@@ -71,8 +130,7 @@ function technicalClock(s,now){if(s.phase==="technical"&&(!Number.isFinite(now)|
 function technicalTap(s,x,y,now){
  if(!technicalClock(s,now)||![x,y].every(Number.isFinite)||x<0||x>1||y<0||y>1)return {ok:false,phase:s.phase};
  const item=currentQuestion(s);if(!item)return {ok:false,phase:s.phase};
- const hit=([a,b,w,h])=>x>=a&&x<=a+w&&y>=b&&y<=b+h;
- const ok=hit(item.rect)||item.mate&&hit(item.mate);
+ const ok=inside(item,x,y);
  if(!ok){s.wrong++;if(s.wrong>=2)fail(s,"Dwukrotna niepoprawna odpowiedź: "+item.prompt);return {ok:false,phase:s.phase};}
  s.technicalPassed.push(item.id);s.wrong=0;s.question++;
  if(s.question===s.questions.length)s.phase="readiness";
@@ -174,6 +232,7 @@ function instruction(s,route,E){
  return s.result||"";
 }
 function credential(s){return s.phase==="passed"&&s.testVersion===TEST_VERSION&&s.timeMet?{type:"DRIVE_GAME_LICENCE",category:s.category,route:s.routeId,notice:"Wirtualne uprawnienia wyłącznie w Drive Academy. Nie są dokumentem kierowcy ani kwalifikacją państwową."}:null;}
-const api={MINUTES,QUESTION_LIMIT,TEST_VERSION,questions,currentQuestion,technicalClock,technicalTap,readinessItems,confirmReadiness,taskIds,validateBank,create,yardProgress,activeClock,roadProgress,instruction,fault,fail,credential};
+const api={MINUTES,QUESTION_LIMIT,TEST_VERSION,questions,currentQuestion,technicalClock,technicalTap,readinessItems,confirmReadiness,taskIds,validateBank,create,yardProgress,activeClock,roadProgress,instruction,fault,fail,credential,
+ startInspection,inspectionQuestion,pointInspection,nextInspection,restoreInspection,inspectionAdvice:q=>advice[q.id]};
 root.DrivingPracticalExam=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(globalThis);
