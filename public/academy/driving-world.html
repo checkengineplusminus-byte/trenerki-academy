@@ -870,9 +870,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  let compactAuto=false,recoveredPixels=false,pixelBalance=0;
  function adaptCompactPixels(frame,work){
   if(!compactAuto||!constrained){pixelBalance=0;recoveredPixels=false;return;}
-  const ready=recoveredPixels?(frame>35||work>28):(frame<25&&work<20);
+  // Sustained 30 fps leaves room for the intermediate backing surface.
+  // Separate restore/drop thresholds avoid oscillating on a single late frame.
+  const ready=recoveredPixels?(frame>46||work>37):(frame<35&&work<30);
   pixelBalance=ready?pixelBalance+1:Math.max(0,pixelBalance-2);
-  if(pixelBalance>=(recoveredPixels?12:48)){
+  if(pixelBalance>=(recoveredPixels?12:20)){
    recoveredPixels=!recoveredPixels;pixelBalance=0;resize();
   }
  }
@@ -923,7 +925,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   treeBends.get(x).set(y,at);
  }
  function refreshFixtureLighting(t){
-  const hits=g.fixtureDamage,ids=hits?Object.keys(hits):[];
+  const hits=g.fixtureDamage;
+  if(!hits&&!fixtureStamp)return;
+  const ids=hits?Object.keys(hits):[];
   let stamp="";
   movingFixtures=movingLights=false;treeBends=null;
   for(const id of ids){
@@ -935,6 +939,17 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   if(stamp!==fixtureStamp){
    fixtureStamp=stamp;vehicleMaterialCache.clear();mirrorFrameKey="";
   }
+ }
+ function poseFurniture(map,t){
+  if(!E.fixturePose||!fixtureStamp)return map;
+  let lamps=null;
+  for(let i=0;i<map.lamps.length;i++){
+   const l=map.lamps[i],pose=E.fixturePose(g,l.id,t);
+   if(!pose)continue;
+   const [hx,hy,height]=pose.point([l.hx,l.hy,l.height]);
+   (lamps??=map.lamps.slice())[i]={...l,hx,hy,height,base:l,pose};
+  }
+  return lamps?{...map,lamps,lit:lamps.filter(l=>!l.pose?.broken)}:map;
  }
  function vehicleMaterials(x,y,light){
   const epoch=Math.floor((g.worldT||0)*10);
@@ -4684,7 +4699,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  // Keep the cached roadside map pristine. A falling object has a new 3D
  // pose on each frame, shared by the direct view, road shadows and mirrors.
- function signFixture(s,t){return E.fixturePose?.(g,"sign-"+s.x+"-"+s.y,t)||null;}
+ function signFixture(s,t){return g.fixtureDamage?E.fixturePose(g,"sign-"+s.x+"-"+s.y,t):null;}
  function postFixture(p,t){
   const pose=E.fixturePose?.(g,p.id,t);
   if(!pose||!p.barrier)return pose;
@@ -4692,17 +4707,6 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  function shelterFixture(stop,index,t){
   return E.fixturePose?.(g,"shelter-"+stop.id+"-"+(index===2?"rear":index===1?"pane1":"pane-1"),t)||null;
- }
- function poseFurniture(map,t){
-  if(!E.fixturePose||!fixtureStamp)return map;
-  let lamps=null;
-  for(let i=0;i<map.lamps.length;i++){
-   const l=map.lamps[i],pose=E.fixturePose(g,l.id,t);
-   if(!pose)continue;
-   const [hx,hy,height]=pose.point([l.hx,l.hy,l.height]);
-   (lamps??=map.lamps.slice())[i]={...l,hx,hy,height,base:l,pose};
-  }
-  return lamps?{...map,lamps,lit:lamps.filter(l=>!l.pose?.broken)}:map;
  }
  function fixtureAlignment(camera,at,z){
   const p=at(0,0,z),q=at(.06,0,z),eye=camera.eye||camera.origin;
