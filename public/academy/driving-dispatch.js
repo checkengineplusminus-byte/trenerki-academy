@@ -90,7 +90,11 @@ var drivingDispatch = (function () {
       }
       // An outbound village stop may connect only to a distant city.
       // Expand the search if that platform cannot serve the entire run.
-      const stops=selectLine(E,g.index,choices,seed,count);
+      // After adding roadside exits a regional return can be a few metres
+      // nearer. Keep a driver starting at the village on its own local loop.
+      const local=approach<80&&nearStops[0].routes.map(i=>E.busRoutes[i].name).find(n=>/^W\d+$/.test(n));
+      const preferred=local&&choices.filter(t=>E.busStops[t.busId].routes.some(i=>E.busRoutes[i].name===local));
+      const stops=(preferred?.length&&selectLine(E,g.index,preferred,seed,count))||selectLine(E,g.index,choices,seed,count);
       if(stops)return stops;
     }
     return null;
