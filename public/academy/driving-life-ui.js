@@ -5,12 +5,13 @@
  // paths. Keep the physics IDs, gait, velocity, casualty handling and mirrors
  // intact. No straight-line movement between a job and a house.
  function createNeighbors(roster,calendar){
-  const byPath=new Map(),taken=new Set();
+  const byPath=new Map(),taken=new Set(),unassigned=new Map();
   const schedule=(r,d)=>calendar(r.schedule,r.student,(d.getDay()+6)%7,d.getHours()*3600+d.getMinutes()*60+d.getSeconds());
   function update(g,people){
    const date=new Date(g.worldT*1000),pos=g.playerAvatar?.outside?g.playerAvatar:g;
    if(!Number.isFinite(date.getTime()))return;
    const now=g.worldT;
+   for(const [id,t] of unassigned)if(now<t||now-t>6)unassigned.delete(id);
    for(const [id,b] of byPath){
     if(now<b.seen||now-b.seen>6){byPath.delete(id);taken.delete(b.r.id);}
    }
@@ -18,10 +19,11 @@
    const nearby=people.filter(p=>p.id!=null&&!p.falling&&!p.riding&&!p.unsteady&&Math.hypot(p.x-pos.x,p.y-pos.y)<=155);
    nearby.sort((a,b)=>Math.hypot(a.x-pos.x,a.y-pos.y)-Math.hypot(b.x-pos.x,b.y-pos.y));
    const hour=date.getHours(),size=roster.cellSize;
-   for(const p of nearby.slice(0,40)){
+   let count=0;
+   for(const p of nearby){
     const old=byPath.get(p.id);
     if(old){old.seen=now;continue;}
-    if(byPath.size>=48)continue;
+    if(unassigned.has(p.id)||count++>=40||byPath.size>=48){unassigned.set(p.id,now);continue;}
     const cx=Math.floor(p.x/size),cy=Math.floor(p.y/size);
     let best=null,score=175;
     for(let x=cx-1;x<=cx+1;x++)for(let y=cy-1;y<=cy+1;y++){
@@ -41,6 +43,7 @@
      }
     }
     if(best){taken.add(best.id);byPath.set(p.id,{r:best,seen:now});}
+    else unassigned.set(p.id,now);
    }
   }
   function decorate(people){
@@ -63,7 +66,7 @@
    }
    return best;
   }
-  return {update,decorate,closest,reset(){byPath.clear();taken.clear();}};
+  return {update,decorate,closest,reset(){byPath.clear();taken.clear();unassigned.clear();}};
  }
  // Each simulated day offers a local call for help. Reuse a real parked
  // vehicle, never spawn an obstacle or alter the shared vehicle template.
@@ -367,7 +370,7 @@
    const target=foot()&&Player.seatTarget(getGame());
    walk.textContent=foot()?(target?(target.theft?'Ukradnij · ':'Wsiądź · ')+E.vehicle(target.index).label:'Wsiądź do swojego pojazdu'):'Wysiądź z pojazdu';walk.disabled=!Player;
    const licensed=E.hasDrivingLicence?.(g,cat)===true;
-   licence.textContent='Wirtualne prawo jazdy · kat. '+cat+': '+(licensed?'zdane':'nauka / wymagany egzamin w grze');
+   licence.textContent=g.freeDrive?'Swobodna jazda · praca bez egzaminu gry':'Wirtualne prawo jazdy · kat. '+cat+': '+(licensed?'zdane':'nauka / wymagany egzamin w grze');
    balance.textContent='Pieniądze w grze: '+Math.round(g.career?.balance||0)+' zł · osobno od punktów treningowych i nagród za kursy.';
    jobs.replaceChildren();
    if(Careers){
@@ -392,7 +395,7 @@
      };
     }else{
      const offers=Careers.offers(E,g)||[];
-     if(!offers.length)jobs.append(el('p',foot()?'Wsiądź do pojazdu, aby wybrać zlecenie.':licensed?'W tym miejscu nie ma dostępnych zleceń.':'Zdaj egzamin w grze dla wybranej kategorii, aby przyjmować zlecenia.'));
+     if(!offers.length)jobs.append(el('p',foot()?'Wsiądź do pojazdu, aby wybrać zlecenie.':licensed||g.freeDrive?'W tym miejscu nie ma dostępnych zleceń.':'Zdaj egzamin w grze dla wybranej kategorii, aby przyjmować zlecenia.'));
      for(const offer of offers.slice(0,6)){
       const b=el('button',(offer.title||offer.label||'Zlecenie')+(offer.pickup?.label?' · Odbiór: '+offer.pickup.label:'')+' · '+(offer.pay??offer.reward??offer.wage??0)+' zł');b.dataset.offer=String(offer.id);
       b.onclick=()=>{const r=Careers.accept(E,g,offer.id);tell(r);if(r?.ok){const t=Careers.target(E,g);if(t)navigate(t);}save();refresh();};jobs.append(b);
