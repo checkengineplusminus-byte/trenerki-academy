@@ -649,9 +649,12 @@ const polandRows=[
 const polandCache=new WeakMap();
 function polandSites(E){
  if(polandCache.has(E))return polandCache.get(E);
+ const models=Object.fromEntries(['lublin','ursus','syrena','125p','polonez'].map(id=>{
+  const {length,width,height}=E.classicProfile(id);return [id,{length,width,height}];
+ }));
  const places=polandRows.map(([label,event,motion,prop,road,d,lateral],i)=>{
   const r=E.roads[road],n=i+1,key='pl-'+n,point=E.lane(r,1,d,lateral);
-  return {...point,a:r.a+(lateral<0?PI:0),key,kind:'poland',edge:Math.abs(lateral)-r.width/2,lane:Math.abs(lateral)-r.width/4,seed:hash(key),n,label,event,motion,prop,road,d,lateral,
+  return {...point,a:r.a+(lateral<0?PI:0),key,models,kind:'poland',edge:Math.abs(lateral)-r.width/2,lane:Math.abs(lateral)-r.width/4,seed:hash(key),n,label,event,motion,prop,road,d,lateral,
     target:{...E.lane(r,1,d,0),road,u:d,label,poland:n}};
  });
  const grid=new Map();
@@ -673,7 +676,7 @@ function polandSchedule(p,now,weather={}){
  const variation=hash(seed+'-'+index);
  const duration=period-3-variation%9,storm=n>280&&n<=290;
  const active=seconds<duration&&(!storm||weather.rain>.04||weather.wet>.38||weather.wind>.48);
- return {id:100+n,index,duration,u:Math.min(1,seconds/duration),active,variation,storm};
+ return {id:100+n,index,duration,u:Math.min(1,seconds/duration),rest:Math.max(0,seconds-duration),active,variation,storm};
 }
 // Rounded warning domes. Sector brightness follows the reflector angle,
 // so a beacon on the far side turns away before the near one lights up.
@@ -693,16 +696,85 @@ function polandBeacon(s,x,y,z,amber,phase,enabled=true){
   }
  }
 }
+// A two-axle diesel shunter. All dimensions are in metres in the local
+// coordinate system of the rails, including the wheel/rail contact plane.
+function shunter(s,x,y,length,travel,forward){
+ const {box,rod,quad,detail}=s;
+ const metal='#89949d',steel='#495361',black='#222932',frame='#283444',navy='#264863',blue='#376887',cream='#efe0b2',red='#a7342a',glass='#203845';
+ const k=length/7.2;
+ const B=(u,v,z,l,w,h,c)=>box(x+u*k,y+v,z,l*k,w,h,c);
+ const R=(u,v,z,U,V,Z,r,c)=>rod([x+u*k,y+v,z],[x+U*k,y+V,Z],r,c);
+ const shadow=(u,v)=>[x+u*k,y+v,.128];
+ quad(shadow(-3.21,-.99),shadow(3.21,-.99),shadow(3.21,.99),shadow(-3.21,.99),'#343738');
+ B(0,0,.68,6.41,1.54,.51,black);
+ B(0,0,1,6.66,2.04,.22,frame);
+ B(0,0,1.13,6.66,2.06,.08,cream);
+ B(.92,0,1.61,4.02,1.52,.92,navy);
+ B(.92,0,2.09,4.04,1.54,.08,blue);
+ B(-2.45,0,1.54,.92,1.57,.78,navy);
+ B(-1.24,0,2.05,1.71,2.03,1.79,blue);
+ B(-1.24,0,2.56,1.74,2.05,.73,glass);
+ B(-1.24,0,2.99,1.89,2.20,.14,frame);
+ B(-1.24,0,3.09,1.76,1.93,.076,metal);
+ B(.41,0,2.25,.21,.22,.36,black);
+ B(.41,0,2.49,.29,.26,.15,steel);
+ for(const j of [-1,1]){
+  const u=3.25*j,v=.718*j;
+  B(u,0,.77,.19,2,.37,red);
+  B(-1.24+j*.883,0,2.56,.055,.062,.73,cream);
+  for(const t of [-1,1]){
+   R(u,.58*t,.8,j*3.54,.58*t,.8,.091,black);
+   R(j*3.53,.58*t,.8,j*3.59,.58*t,.8,.164,steel);
+   R(u,.7*t,1.39,j*3.33,.7*t,1.39,.114,frame);
+   R(j*3.33,.7*t,1.39,j*3.35,.7*t,1.39,.081,j===forward?'#ffefbc':'#bc3933');
+   B(-1.24+t*.84,j*1.017,2.55,.083,.08,.88,cream);
+   const ax=1.96*t;
+   R(ax,v-.096,.524,ax,v+.096,.524,.399,black);
+   R(ax,v,.524,ax,j*.832,.524,.298,steel);
+   R(ax,j*.81,.524,ax,j*.872,.524,.14,metal);
+   if(detail){
+    const a=travel/.399;
+    R(ax-.249*Math.cos(a)/k,j*.844,.524-.249*Math.sin(a),ax+.249*Math.cos(a)/k,j*.844,.524+.249*Math.sin(a),.028,frame);
+    B(ax,j*.902,.644,.28,.126,.25,frame);
+    for(let i=0;i<3;i++)B(ax,j*.908,.79+i*.046,.81-.14*i,.093,.033,steel);
+   }
+  }
+  B(-1.24,1.035*j,2.58,.068,.044,.78,cream);
+  B(-1.24,1.035*j,2.81,1.57,.034,.064,'#658898');
+  B(-1.24,1.027*j,1.84,1.7,.03,.126,cream);
+  B(.92,j*.77,1.84,4.01,.032,.119,cream);
+  B(2.23,j*.78,1.51,1,.043,.43,frame);
+  if(detail){
+   for(let i=0;i<8;i++)B(1.84+i*.114,j*.808,1.51,.035,.034,.41,metal);
+   for(let i=0;i<4;i++)B(-.16+i*.45,j*.779,1.49,.029,.027,.51,steel);
+   for(const edge of [-1,1])R(3.19*edge,j*.93,1.15,3.19*edge,j*.93,1.94,.025,cream);
+   for(const height of [1.56,1.95]){
+    R(-.33,j*.93,height,3.19,j*.93,height,.022,cream);
+    R(u,-.93,height,u,.93,height,.023,cream);
+   }
+   for(const z of [.41,.61,.81])B(-2.81,j*.93,z,.64,.21,.049,metal);
+  }
+ }
+}
+
+// Vehicle identity and motion outlive the short activity of the people
+// at the same site. Several activities use tools as their primary prop.
+const fleetProps=new Set(['car','van','tractor','bus','tram','truck','police','fire','loader','taxi','plow','train']);
+const servicePlots=new Set([11,16,19,104,107,115,143,154,155,158,162,164,167,168,174,190,192,193,196,199,200,257,289,295]);
+function hasFleet(p){return fleetProps.has(p.prop)||servicePlots.has(p.n);}
 function polandEvent(s){
  const {place:p,job,t,person,box,rod,ball,quad,solid,detail,draw}=s;
  const {n,motion:m,prop:k}=p;
  polandVenue(s,n,job.active);
- if(!job.active)return;
- const {sin,cos,abs}=Math,phase=(job.variation%123)*.01,clock=t+phase,pulse=sin(clock*2.7),w=.5+.5*pulse;
+ const fleet=hasFleet(p);
+ if(!job.active&&!fleet)return;
+ const {sin,cos,abs}=Math;
+ const clock=fleet?(job.motionTime??(job.index*(34+p.seed%23)+t+(job.rest||0)+p.seed%123*.01)):t+(job.variation%123)*.01;
+ const pulse=sin(clock*2.7),w=.5+.5*pulse;
  const cycle=mod(clock,8)/8,traverse=-cos(TAU*cycle),go=sin(TAU*cycle),arc=Math.max(0,sin(cycle*PI));
  const steel='#8999a2',dark='#28343e',light='#f6eee0',red='#be4035',yellow='#e5a436',wood='#915a36',leaf='#40734b',blue='#26557a',ice='#cee3ed',water='#6cb4d1',orange='#e37426';
  const palette=[blue,red,'#447a6d','#735476','#a25236','#4d5969',yellow];
- const paint=palette[(n+job.variation)%palette.length],winter=n>=291||n>=251&&n<=260||[79,226,227,279].includes(n);
+ const paint=palette[(n+p.seed)%palette.length],winter=n>=291||n>=251&&n<=260||[79,226,227,279].includes(n);
  const wheel=(x,y,z,r,turn=0)=>{
   rod([x,y-.07,z],[x,y+.07,z],r,dark);rod([x,y-.084,z],[x,y+.084,z],r*.53,steel);
   if(detail)for(const side of [-1,1])rod([x-r*.45*cos(turn),y+side*.09,z-r*.45*sin(turn)],[x+r*.45*cos(turn),y+side*.09,z+r*.45*sin(turn)],.018,light);
@@ -719,7 +791,32 @@ function polandEvent(s){
   const L=bus?6.3:tractor?3.05:truck?4.9:3.92,W=bus||truck?2.07:1.77,H=bus?2.92:truck?2.55:tractor?2.49:1.49;
   const c=cos(a),d=sin(a),col=rail?blue:type==='fire'?red:type==='police'?light:plow?orange:bus?yellow:tractor?'#c0522c':paint;
   const part=(u,v,z,l,b,h,color)=>box(x+u*c-v*d,y+d*u+v*c,z,l,b,h,color,a);
-  solid(code,x,y,L,W,H,a);
+  // Reuse the authored road meshes. The physical footprint, rear-view
+  // mirrors and paint pass all read the very same position and heading.
+  const model=type==='van'?'lublin':type==='tractor'?'ursus':
+   type==='car'||type==='taxi'?(n===144?'polonez':['125p','syrena','polonez'][(p.seed+(code==='motor'?0:1))%3]):null;
+  if(model){
+   const profile=p.models[model],color=type==='taxi'?yellow:code==='motor'?col:palette[(p.seed+3)%palette.length];
+   const b=solid(code,x,y,profile.length,profile.width,profile.height,a);
+   Object.assign(b,{motorType:type,model,kind:'car',color});
+   if(draw){
+    // Tight ground contact below each axle, before the body shadow pass.
+    for(const sign of [-1,1]){
+     const u=sign*profile.length*.3;
+     const at=(f,l)=>[x+c*(u+f)-d*l,y+d*(u+f)+c*l,.024];
+     const v=profile.width*.46;
+     quad(at(-.12,-v),at(.12,-v),at(.12,v),at(-.12,v),'#454b44');
+    }
+    if(type==='taxi')part(0,0,profile.height+.08,.31,.52,.15,yellow);
+   }
+   return;
+  }
+  const body=solid(code,x,y,L,W,H,a);body.motorType=type;
+  if(type==='train'){
+   body.length=n===144?7.2:6.3;body.width=2.2;body.height=3.13;
+   if(draw)shunter(s,x,y,body.length,x,job.railDir||1);
+   return;
+  }
   if(plow)solid('blade',x+2.7,y,.3,2.84,.71,.28);
   if(!draw)return;
   part(0,0,.66,L,W,.68,col);
@@ -938,7 +1035,7 @@ function polandEvent(s){
    wheel(x+.79,.21,.15,.15,clock*4);
    box((x-2.02)/2,.21,.021,Math.max(.01,x+3.62),.14,.033,light);return;
   }
-  if(n===28){vehicle('tractor',-2.1,.47,0,'first');vehicle('tractor',1.87,.47,0,'second');return;}
+  if(n===28){vehicle('tractor',-2.1+.16*traverse,.47,0,'first');vehicle('tractor',1.87+.16*traverse,.47,0,'second');return;}
   if(n===30){
    const q=clock*.71;
    for(let j=0;j<14;j++){
@@ -1558,7 +1655,8 @@ function polandEvent(s){
 
  // Railway movements, the lowering gates and the warning lamps use one clock.
  if(n>=143&&n<=150||n===268){
-  const f=mod(clock,13);
+  const railClock=job.railTime??clock;
+  const f=mod(railClock,13);
   if(n===143||n===144){
    const lift=1-smooth(0,2,f)+smooth(10,12,f);
    if(n===143){
@@ -1568,7 +1666,19 @@ function polandEvent(s){
     ball(-2,.78,1.12,.11,.10,.11,f<10&&sin(f*11)>0?'#ff3e1a':'#5b211e');
    }
   }
-  if(f>=2&&f<10||n===146||n===150)vehicle('train',n===146?.56*traverse:n===150?traverse:((f-2)/8-.5)*(n===145?-15:15),3.23,0,'rail');
+  // The shunter brakes before the physical buffers. The wheelsets
+  // remain on the rails across the whole cycle, including quiet periods.
+  const phase=mod(railClock,n===144?26:13)/(n===144?13:6.5);
+  const u=smooth(.11,.89,phase<1?phase:2-phase);
+  const span=n===144?6.4:n===146?.56:n===150?1:1.44;
+  const direction=n===145?-1:1;
+  vehicle('train',direction*span*(2*u-1),3.2,0,'rail');
+  if(n===144){
+   // The approach is perpendicular to the track. Leave a safety margin
+   // between the bonnet and the nearest step of the shunter.
+   vehicle('car',0,-.78,PI/2);
+   return;
+  }
   if(n===150)mist(-2,1.5,.7);
   if([143,145,147,150,268].includes(n))return;
  }
@@ -1578,10 +1688,10 @@ function polandEvent(s){
   if(['drive','reverse','skid','splash','roll'].includes(m))x=(m==='reverse'?-1:1)*traverse*(k==='bus'?1.22:2.5);
   if(['turn','park','stop'].includes(m)){x=traverse*1.55;y=.47*go;a=.32*go;}
   if(n===292){x=(job.u-.5)*108;y=-p.lane;}
-  if(n===129){x=-1.3+3.9*smooth(.12,2.65,job.hornAge??-1);a=0;y=0;}
+  if(n===129){x=-1.3+.11*traverse+3.9*smooth(.12,2.65,job.hornAge??-1);a=0;y=0;}
   if(n===293){x=traverse*1.5+.17*sin(clock*6);a=.17*pulse;y=.26*pulse;}
   if(n===300)x=.52+.44*traverse;
-  if([121,122,124,126,130].includes(n)){y=-1.04;vehicle('car',-x*.91,1.02,PI,'other');}
+  if([121,122,124,126,130].includes(n)){y=-1.27;vehicle('car',-x*.91,1.28,PI,'other');}
   if(n===121){a=.15*go;x=-2.26*go;}
   vehicle(k,x,y,a);
   if(n===281)mist(x+1.24,y-.94,.15);
@@ -2176,15 +2286,30 @@ function polandVenue(s,n,active){
   }
   break;
  case 'rail':case 'station':{
-  floor(0,3.2,.016,9.6,2.46,'#686764');
-  if(fine)for(let j=-7;j<=7;j++)floor(j*.63,3.2,.029,.21,2.31,beam);
-  for(const j of [-1,1])box(0,3.2+j*.718,.064,9.6,.089,.12,metal);
+  const railLength=n===144?22:9.6,ends=n===144?17:7;
+  if(n===144){
+   floor(0,1.4,.012,3.9,10.8,'#88847a');
+   floor(0,1.4,.014,3.46,10.8,'#656866');
+   floor(0,1.63,.021,3.38,.16,white);
+   for(const end of [-1,1]){
+    const pos=end*10.62;
+    for(const side of [-1,1])box(pos,3.2+side*.718,.48,.24,.18,.96,ink);
+    box(pos,3.2,.95,.24,2.23,.26,red);
+    box(pos,3.2,.95,.252,.91,.27,white);
+    solid('buffer'+end,pos,3.2,.28,2.24,1.09);
+   }
+  }
+  floor(0,3.2,.016,railLength,2.46,'#686764');
+  if(fine||n===144)for(let j=-ends;j<=ends;j++)floor(j*.61,3.2,.029,.21,2.31,beam);
+  for(const j of [-1,1])box(0,3.2+j*.718,.064,railLength,.089,.12,metal);
+  if(n===144)for(const j of [-1,0,1])floor(0,3.2+j*.975,.116,3.62,j?.41:1.22,'#888684');
   if(n===143||n===144){
    if(n===143)box(-3.85,4.68,1.88,.66,.22,.43,ink);
-   post(-3.85,4.8,3.16,white,.16);
+   const sx=n===144?1.99:-3.85,sy=n===144?1.65:4.8;
+   post(sx,sy,3.16,white,.16);
    for(const j of [-1,1]){
-    rod([-4.63,4.72,2.89-j*.32],[-3.07,4.72,2.89+j*.32],.105,white);
-    for(const d of [-1,1])rod([-3.85+d*.41,4.697,2.89+j*d*.17],[-3.85+d*.64,4.697,2.89+j*d*.26],.108,red);
+    rod([sx-.78,sy-.08,2.89-j*.32],[sx+.78,sy-.08,2.89+j*.32],.105,white);
+    for(const d of [-1,1])rod([sx+d*.41,sy-.103,2.89+j*d*.17],[sx+d*.64,sy-.103,2.89+j*d*.26],.108,red);
    }
   }else if(n===147){
    for(const i of [-1,1]){
@@ -2653,7 +2778,7 @@ function scene(place,job,detail=true,draw=true,profile=null,poses=null){
   const [px,py]=coord(f,l),r=a+angle,c=Math.cos(angle),s=Math.sin(angle);
   const world=(forward,side,z=0)=>[f+c*forward-s*side,l+s*forward+c*side,z+(opt.z||0)];
   const identity=key+'-'+people.length;
-  Object.assign(opt,{id:identity,residentId:place.kind==='home'?identity:identity+'-'+job.index,x:px,y:py,a:r,daily:id,scene:key});
+  Object.assign(opt,{id:identity,residentId:place.kind==='home'||place.kind==='poland'?identity:identity+'-'+job.index,x:px,y:py,a:r,daily:id,scene:key});
   opt.outfitId??=opt.residentId;people.push(opt);
   world.angle=angle;
   world.height=profile&&!opt.dog?profile(opt).height:opt.child?1.24:1.72;
@@ -2667,7 +2792,8 @@ function scene(place,job,detail=true,draw=true,profile=null,poses=null){
  // walls instead of blocking an entire courtyard or the open side of a shelter.
  function solid(name,f,l,length,width,height,angle=0,seat=false){
   const [px,py]=coord(f,l);
-  solids.push({id:key+'-fixture-'+name,site:key,x:px,y:py,a:a+angle,length,width,height,v:0,seat,occluderKind:'fixture',dailyProp:true});
+  const body={id:key+'-fixture-'+name,site:key,x:px,y:py,a:a+angle,length,width,height,v:0,seat,occluderKind:'fixture',dailyProp:true};
+  solids.push(body);return body;
  }
  function poly(points,color,k=1){faces.push({points:points.map(v=>coord(...v)),color,k});}
  function quad(a,b,c,d,col){poly([a,b,c,d],col);}
@@ -3401,14 +3527,10 @@ function dailyStreet(s){
    ball(...w(h[0]+.012,h[1]+L*.28,h[2]+H*.28),.009,.012,.012,'#1d2227');
   }
  }
+ // Inventory belongs to the person, so the two camera views and a
+ // redirected witness can attach the handles to the current palm bones.
  function bags(w,o,a,side){
-  const swing=.08*sin(t*4.5+side*P*.5),h=[swing,side*.30,.511*height(w)+.022*cos(t*8)];
-  o[side<0?'left':'right']=h;
-  if(!draw)return;
-  const k=h[0]-.5*swing,l=side*.32,z=h[2]-.32;
-  box(...w(k,l,z),.32,.17,.35,side<0?'#be9959':'#779b8a',a);
-  for(const sign of [-1,1])rod(w(...h),w(k+.12*sign,l,z+.166),.014,linen);
-  if(detail){box(...w(k,l,z+.17),.29,.15,.018,'#76533c',a);ball(...w(k+.062,l,z+.195),.07,.06,.07,side<0?'#59884e':rust);}
+  (o.bags??=[]).push(side);
  }
  if(id===36||id===37){
   const tidy=id===37?gate(T+.4,T+1.55,T+3.1,T+4.3):0;
@@ -4471,19 +4593,20 @@ function guideResident(E,p,prior,dt,bodies,occupied){
   if(b.site===p.scene&&b.seat&&!p.reaction)continue;
   const dx=b.x-x,dy=b.y-y,h=(b.length+b.width)/2+1.5;
   if(dx>h&&b.x-X>h||dx< -h&&b.x-X< -h||dy>h&&b.y-Y>h||dy< -h&&b.y-Y< -h)continue;
-  const clearance=b.dailyProp?.266:.354;
+  const clearance=p.bags?.length?.51:b.dailyProp&&!b.motorType?.286:.365;
   walls.push({x:b.x,y:b.y,v:b.v||0,c:Math.cos(b.a),s:Math.sin(b.a),L:b.length*.5+clearance,W:b.width*.5+clearance});
  }
  for(const q of occupied){
   if((Math.abs(q.x-x)>3||Math.abs(q.y-y)>3)&&(Math.abs(q.x-X)>3||Math.abs(q.y-Y)>3))continue;
-  const r=p.dog||q.dog?.44:p.child||q.child?.51:p.daily===45&&p.scene===q.scene?.50:.565;
+  const r=p.bags||q.bags?.80:p.dog||q.dog?.44:p.child||q.child?.51:p.daily===45&&p.scene===q.scene?.50:.59;
   walls.push({x:q.x,y:q.y,r});
  }
  const dx=x-X,dy=y-Y,d=Math.hypot(dx,dy),speed=p.jogging||p.riding||p.dog?Math.max(3.15,p.v||0):Math.max(1.48,Math.min(2.1,(p.v||0)*1.12));
  const distance=dt*speed;
  const blocked=blockedWalk(X,Y,x,y,walls);
- if(!blocked&&(!(old?.avoiding||old?.detached||old?.witness)||d<=distance+.012))return p;
- if(old&&d<=distance+.012&&d<=.18&&!blockedWalk(x,y,x,y,walls))return p;
+ // Even an unobstructed animation reset must respect walking speed.
+ if(!blocked&&(!old||d<=distance+.012))return p;
+ if(old&&d<=distance+.012&&d<=.18&&!blockedWalk(x,y,x,y,walls)&&blockedWalk(X,Y,X,Y,walls))return p;
  const roadBlocked=(x,y)=>E.roadsNear(x,y,9).some(r=>E.projection(r,x,y).dist<r.width*.5+.16);
  const safe=(x,y)=>!roadBlocked(x,y)&&!['water','boundary'].includes(E.landAt(x,y));
  const position=(x,y,a,v)=>({...p,x,y,avoiding:true,walking:v>.05,v,a,walkDistance:(old?.walkDistance??p.walkDistance??0)+(old?Math.hypot(x-X,y-Y):0)});
@@ -4657,8 +4780,9 @@ function create(E,profile,withHabitat=false){
   if(!cache||Math.abs(x-cache.x)+Math.abs(y-cache.y)>18){
    cache={x,y,places:placesNear(E,x,y,98)};
   }
-  const list=[],cars=[],people=[],parts=[],positions=new Map(),occupied=[];
+  const list=[],cars=[],motors=[],people=[],parts=[],positions=new Map(),occupied=[];
   const elapsed=frame?now-frame.now:Infinity;
+  const continuous=elapsed>=0&&elapsed<=.55&&Math.hypot(frame.x-x,frame.y-y)<22;
   // This opt-out path never calls our own parking, recovery or scenery
   // callbacks. Emergency crews are read from the last observed render pass.
   const world=E.pedestrianSceneBodies(g,x,y,86,null,g,true);
@@ -4687,12 +4811,44 @@ function create(E,profile,withHabitat=false){
   if(poland)for(const place of poland.near(x,y,92)){
    const job=polandSchedule(place,now,currentWeather),prior=frame?.jobs.get(place.key);
    if(place.n===129&&job.active&&now-events.horn>=0&&now-events.horn<job.u*job.duration&&Math.hypot(x-place.x,y-place.y)<38)job.hornAge=now-events.horn;
+   const fleet=hasFleet(place);
+   if(fleet){
+    // Advance only the time actually simulated. After yielding, resume
+    // from the held pose instead of jumping to a later part of the loop.
+    const time=now+place.seed%71+place.seed%123*.01;
+    const dt=Math.max(0,Math.min(.25,elapsed));
+    job.motionTime=prior?prior.job.motionTime+dt:time;
+    job.railTime=prior?prior.job.railTime+dt:time;
+    job.railDir=(mod(job.railTime,place.n===144?26:13)<(place.n===144?13:6.5)?1:-1)*(place.n===145?-1:1);
+   }
    let item=scene(place,job,false,false,profile);
    // A passing vehicle has priority over entering scenery. A blocked
    // animated object waits for the vehicle to leave its swept path.
    const intersects=solids=>solids.some(s=>world.some(b=>b.occluderKind!=='fixture'&&b.occluderKind!=='building'&&
     Math.abs(s.x-b.x)<15&&Math.abs(s.y-b.y)<15&&E.npcContact(s,b)));
-   if(intersects(item.solids)){
+   if(fleet){
+    // Never erase a vehicle just because its bumper is touching another
+    // body. Hold only the affected motion, keeping the rest of the scene.
+    if(prior){
+     let held=false;
+     for(const s of item.solids){
+      if(!s.motorType)continue;
+      const old=prior.solids.find(b=>b.id===s.id);
+      if(!old)continue;
+      const pad=.18+Math.hypot(s.x-old.x,s.y-old.y);
+      if(!intersects([{...s,length:s.length+pad,width:s.width+pad}])&&!intersects([old]))continue;
+      if(s.motorType==='train'){job.railTime=prior.job.railTime;job.railDir=prior.job.railDir;}
+      else {job.motionTime=prior.job.motionTime;job.hornAge=prior.job.hornAge;}
+      held=true;
+     }
+     if(held)item=scene(place,job,false,false,profile);
+    }
+    for(const b of item.solids)if(b.motorType&&b.model){
+     const old=prior?.solids.find(o=>o.id===b.id);
+     const speed=old&&elapsed>0?((b.x-old.x)*Math.cos(b.a)+(b.y-old.y)*Math.sin(b.a))/elapsed:0;
+     motors.push({...b,v:speed,braking:Math.abs(speed)<.02&&place.motion==='stop'});
+    }
+   }else if(intersects(item.solids)){
     if(prior&&prior.job.index===job.index&&elapsed<.36&&!intersects(prior.solids))item=scene(place,prior.job,false,false,profile);
     else item=scene(place,{...job,active:false},false,false,profile);
    }
@@ -4709,6 +4865,13 @@ function create(E,profile,withHabitat=false){
    // Keep the parked vehicle between successive garage operations. The
    // short pause in the schedule must never open a gap to drive through.
    const prior=frame?.jobs.get(place.key);
+   // Do not replace a visible shopper or walker when a new street
+   // activity is selected. Closed walking circuits have no endpoint.
+   if(continuous&&distance<48&&prior&&[52,54].includes(prior.job.id)&&place.kind==='walk'){
+    const j=prior.job;
+    job={...j,u:j.u+elapsed/j.duration};
+   }
+   if(continuous&&distance<34&&place.kind==='walk'&&!prior)continue;
    if(!job&&prior?.cars.length&&elapsed<.4&&(place.kind==='garage'||place.kind==='station')&&now-prior.ended<=1.6){
     const item={place,job:prior.job,people:[],cars:prior.cars,solids:[],distance,ended:prior.ended};
     if(!item.cars.some(v=>v.id===g.accident?.wreck?.id||g.removedParked?.includes(v.id))){
@@ -4762,17 +4925,23 @@ function create(E,profile,withHabitat=false){
   // one frame. The people who were next to it still occupy the pavement.
   // Keep their IDs (also used by the medical system) and their last safe
   // positions independently of the removed props and vehicle.
-  if(elapsed>=0&&elapsed<=.55&&(g.accident||frame.detached)){
+  if(continuous){
    const waiting=new Map();
    for(const p of frame.people){
     if(p.riding||p.falling||(p.z||0)>.23||E.casualtyUnavailable(g,p.id))continue;
-    if(p.detached?Math.hypot(p.x-x,p.y-y)<72:g.accident&&Math.hypot(p.x-g.x,p.y-g.y)<26)waiting.set(p.id,p);
+    const range=Math.hypot(p.x-x,p.y-y);
+    if(p.detached?range<72:range<34&&(g.accident||p.bags||p.scene?.startsWith('daily-')||String(p.id).endsWith('-guest')))waiting.set(p.id,p);
    }
-   if(waiting.size)for(const item of list)item.people=item.people.filter(p=>{
+   for(const item of list)item.people=item.people.filter(p=>{
     const prev=waiting.get(p.id);
-    if(!prev)return true;
+    if(!prev){
+     // A passer-by may approach from a distance or step off an actual
+     // bus. A timed shift alone cannot create a new person at the camera.
+     if(!p.inCar&&!p.riding&&!p.dog&&(item.decor||item.place.kind==='walk')&&Math.hypot(p.x-x,p.y-y)<26&&!frame.positions.has(p.id))return false;
+     return true;
+    }
     // Slots are recycled between shifts. Reattach only the same person.
-    if(p.inCar||prev.residentId!==p.residentId||prev.daily!==p.daily)return false;
+    if(prev.detached&&!g.accident||p.inCar||prev.residentId!==p.residentId||prev.daily!==p.daily)return false;
     waiting.delete(p.id);
     return true;
    });
@@ -4781,7 +4950,7 @@ function create(E,profile,withHabitat=false){
     if(!g.accident){
      // Leave along clear ground, turning away from traffic, fences and
      // buildings. The regular ground sweep below still resolves each step.
-     const heading=p.departure??Math.atan2(p.y-g.y,p.x-g.x);
+     const heading=p.departure??(p.walking?p.a:Math.atan2(p.y-g.y,p.x-g.x));
      const roads=E.roadsNear(p.x,p.y,12);
      for(const turn of [0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6,8]){
       const angle=heading+turn*PI/8,X=p.x+.75*Math.cos(angle),Y=p.y+.75*Math.sin(angle);
@@ -4800,11 +4969,11 @@ function create(E,profile,withHabitat=false){
   // Resolve people after all fixtures and vehicles have been gathered. A
   // scene near the edge of the cache has no priority over its neighbours.
   for(const item of list){
-   const close=bodies.filter(b=>Math.abs(b.x-item.place.x)<8+(b.length+b.width)/2&&Math.abs(b.y-item.place.y)<8+(b.length+b.width)/2);
+   const close=bodies.filter(b=>Math.abs(b.x-item.place.x)<10+(b.length+b.width)/2&&Math.abs(b.y-item.place.y)<10+(b.length+b.width)/2);
    item.people=item.people.map(p=>{
     if(E.casualtyUnavailable(g,p.id))return null;
     const last=frame?.positions.get(p.id);
-    let obstacles=p.witness||last?.witness||last?.detached?bodies:close;
+    let obstacles=p.witness||last?.witness||last?.detached||last?.avoiding?bodies:close;
     if(moving&&last&&elapsed<.36&&Math.abs(last.x-g.x)+Math.abs(last.y-g.y)<26){
      // Do not throw somebody out of the swept path if the player's bumper
      // has just reached their previous position. The engine handles impact.
@@ -4818,7 +4987,7 @@ function create(E,profile,withHabitat=false){
    }).filter(Boolean);
   }
   list.sort((a,b)=>a.distance-b.distance);
-  frame={now,x,y,g,incident:g.accident,detached:people.some(p=>p.detached),fixtureVersion:g.habitatRevision,list,people,cars,parts,positions,jobs:clipJobs,decor:district?.decor||[]};return frame;
+  frame={now,x,y,g,incident:g.accident,detached:people.some(p=>p.detached),fixtureVersion:g.habitatRevision,list,people,cars,motors,parts,positions,jobs:clipJobs,decor:district?.decor||[]};return frame;
  }
  function solids(g,radius=90){
   if(!g||!Number.isFinite(g.worldT))return [];
@@ -4887,7 +5056,7 @@ function create(E,profile,withHabitat=false){
  }
  return {snapshot,react,horn,contact,parking,artwork,sounds,observe,solids,roadNotice};
 }
-root.DrivingDaily=Object.freeze({polandSites,polandSchedule,polandGroups,create,calendar,schedule,choices,placesNear,scene});
+root.DrivingDaily=Object.freeze({polandSites,polandSchedule,polandGroups,hasFleet,create,calendar,schedule,choices,placesNear,scene});
 })(globalThis);
 
 
@@ -6656,6 +6825,11 @@ function placeSet(E,x,y,radius){
  const out=[],sites=E.urbanSitesNear(x,y,radius+42),roads=E.roadsNear(x,y,radius+36).filter(r=>E.projection(r,x,y).dist<radius+33).sort((a,b)=>a.id-b.id);
  const stops=E.busStopsNear(x,y,radius+24),tracks=E.cycleSegmentsNear(x,y,radius+22);
  const barriers=[...E.fixedStreetBodies(x,y,radius+18),...E.parkedNear(x,y,radius+20).map(n=>({...n,width:E.actorWidth(n),length:E.actorLength(n)}))];
+ // Keep wheel paths and rail clearances free of random bins and plants.
+ for(const p of globalThis.DrivingDaily.polandSites(E).near(x,y,radius+21)){
+  if(!globalThis.DrivingDaily.hasFleet(p))continue;
+  barriers.push({x:p.x-1.65*sin(p.a),y:p.y+1.65*cos(p.a),a:p.a,length:p.n===144?22.2:10.6,width:7.7});
+ }
  for(const b of [...sites.flatMap(s=>s.buildings),...E.settlementDetailsNear(x,y,radius+32)]){
   if(Math.abs(b.x-x)<radius+25+b.w&&Math.abs(b.y-y)<radius+25+b.h)barriers.push({x:b.x+b.w/2,y:b.y+b.h/2,a:0,length:b.w,width:b.h});
  }
@@ -6717,7 +6891,25 @@ function placeSet(E,x,y,radius){
        if(!blocked(q,road)){clear=true;break;}
       }
       if(!clear)return;
-     }else if(blocked(q,road))return;
+     }else{
+      // Use the full footprint, including the approach to a seat or a
+      // machine. The bench, visitor and collision body all use this root.
+      const pad=.5*Math.hypot(q.length,q.width);
+      const reach=visitors.has(type)?q.seat?2.24:q.width*.5+2.32:0;
+      const clearance=1.76+Math.max(pad,reach);
+      const inTrack=pos=>tracks.some(seg=>E.projection(seg,pos.x,pos.y).dist<clearance);
+      if(inTrack(q)){
+       if(slot==='drain')return;
+       let clear=false;
+       for(const shift of [1.5,2.8,4.2,5.6,7.4]){
+        const pos=point(u,l+shift);
+        if(inTrack(pos)||onPaving(E,pos.x,pos.y,pad,roads,tracks))continue;
+        q.x=pos.x;q.y=pos.y;
+        if(!blocked(q,road)){clear=true;break;}
+       }
+       if(!clear)return;
+      }else if(blocked(q,road))return;
+     }
      barriers.push(q);out.push(q);
     }
     const type=group[((seed>>>4)+district)%group.length],w=street[type-1].width;

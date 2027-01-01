@@ -11,11 +11,11 @@ var drivingCareers=(function(){
  function vehicleId(E,g){const v=E.vehicle(g.index);return "player:"+(v.model?"model:"+v.model:"training:"+v.cat+":"+g.index);}
  function initial(){return {version:VERSION,balance:0,sequence:0,active:null,history:[],vehicles:{}};}
  function state(g){if(!g.career||g.career.version!==VERSION)g.career=initial();return g.career;}
- function licensed(E,g){return typeof E.hasDrivingLicence==="function"&&E.hasDrivingLicence(g,E.vehicle(g.index).cat)===true;}
+ function canWork(E,g){return g.freeDrive===true||typeof E.hasDrivingLicence==="function"&&E.hasDrivingLicence(g,E.vehicle(g.index).cat)===true;}
  function available(E,g){
   if(g.pursuit)return "Zakończ pościg przed pracą.";
   if(g.streetCar)return "Do pracy wróć do pojazdu z garażu.";
-  if(!licensed(E,g))return "Najpierw zdaj egzamin gry w kategorii "+E.vehicle(g.index).cat+".";
+  if(!canWork(E,g))return "Najpierw zdaj egzamin gry w kategorii "+E.vehicle(g.index).cat+".";
   if(g.done||g.practiceExam||g.practicalExam||g.practicalExamActive||E.accidentActive?.(g)||E.policeHold?.(g))return "Zakończ bieżące zdarzenie przed pracą.";
   if(g.playerAvatar?.outside===true||g.player?.mode==="walking"||g.avatar?.mode==="walking")return "Wróć do pojazdu.";
   return "";
