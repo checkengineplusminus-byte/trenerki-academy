@@ -101,7 +101,10 @@ for(let tick=0;tick<24000&&g.dist<5050;tick++){
 }
 if(g.dist>samples.at(-1).dist)sample();
 console.log({dist:g.dist,travelled,urban,roadCount:roads.size,maxError,seconds:g.t,samples:samples.length,events:g.events});
-assert.ok(!g.off&&!g.done&&!g.accident&&!g.events.length);
+assert.ok(!g.off&&!g.done&&!g.accident);
+assert.deepEqual(g.events.map(e=>e.cleanKm),[true,true,true,true,true],"only five clean kilometre awards, no incidents");
+assert.equal(g.safeKm,5);assert.equal(g.bank,250);
+assert.ok(Math.abs(g.safeMetres-(travelled-5000))<.01);
 assert.ok(g.dist>=5000&&urban>900&&Math.abs(g.dist-travelled)<.01);
 assert.ok(samples.every((p,i)=>Number.isFinite(p.road)&&(!i||p.dist-samples[i-1].dist<4)));
 if(process.argv[2])writeFileSync(process.argv[2],JSON.stringify(samples));
