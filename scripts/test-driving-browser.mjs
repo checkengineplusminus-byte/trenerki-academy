@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import worldEngine from '../public/academy/driving-world-engine.js';
 const base=process.argv[2]||'http://127.0.0.1:8787';
+// Run both steering layouts in the controls job, on disposable profiles.
+await import('./test-driving-wheel.mjs');
+await import('./test-driving-wheel-browser.mjs');
+await import('./test-driving-steering.mjs');
 // A driver must yield to a cyclist crossing the intended turn. Keep the
 // live-world collision regression independent of the native-control fixture.
 const turnFixtureTime='2026-12-08T19:01:04Z';

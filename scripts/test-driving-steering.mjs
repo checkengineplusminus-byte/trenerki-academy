@@ -129,7 +129,14 @@ for(const sign of [1,-1])for(const kmh of [8,50]){
   g.v=kmh/3.6;
   for(let i=0;i<5;i++){
     E.step(g,{gas:true,touchSteerStart:i===0,...button(sign)},dt,false);
-    if(kmh===8&&!i)assert.ok(sign*E.ang(g.a-start)>.003,'first touch from 8 km/h');
+    if(kmh===8&&!i){
+      // The initial yaw must match the tyres' actual angle and travel.
+      // At 8 km/h a 12% rack limit cannot yield .003 rad in 25 ms.
+      const rack=sign*g.steering,curvature=E.rollingAxles(E.R.vehicles[B]).curvature;
+      assert.ok(rack>.09&&rack<.12,'immediate, gentle first touch');
+      near(sign*E.ang(g.a-start),rack*g.v*curvature*dt,1e-6);
+    }
+    if(kmh===8&&i===1)assert.ok(sign*E.ang(g.a-start)>.003,'visible response by 50 ms');
   }
   const yaw=sign*E.ang(g.a-start);
   assert.ok(yaw>.02&&yaw<.09,'touch pulse at '+kmh+' km/h');

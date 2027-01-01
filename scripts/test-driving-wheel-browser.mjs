@@ -134,6 +134,16 @@ async function test(mobile){
   await page.reload({waitUntil:'commit'});
   await ready();
   await layout('wheel');
+  // Cross the compact-height and wide-pad breakpoints with a saved wheel.
+  const sizes=[[320,568],[360,740],[375,812],[430,932],[529,740],[530,740],[667,375],[768,1024]];
+  for(const [width,height] of sizes){
+   await page.setViewportSize({width,height});
+   await layout('wheel');
+  }
+  await page.setViewportSize(portrait);
+  await step();
+  await layout('wheel');
+  if(process.env.CI)await page.screenshot({path:'/tmp/trenerki-driving-wheel-portrait.png'});
 
   // The car control must never cover the walking stick or the seat button.
   await tap('#seat-toggle');
@@ -199,6 +209,7 @@ async function test(mobile){
   await step();
   await layout('wheel');
   const pedal=await centre(gas,24),landscapeHand=await grip(25);
+  if(process.env.CI)await page.screenshot({path:'/tmp/trenerki-driving-wheel-landscape.png'});
   await touch('touchStart',pedal,landscapeHand.rim(0));
   await touch('touchMove',pedal,landscapeHand.rim(-65));
   const turning=await step(2);
@@ -224,7 +235,7 @@ async function test(mobile){
   assert.equal(await loc('#map').getAttribute('data-render'),'ok');
   assert.deepEqual(errors,[]);
   await cdp.detach();
-  console.log('PASS touch wheel, simultaneous pedals and signals, cancel, settings persistence, walking and two mobile layouts');
+  console.log('PASS touch wheel, simultaneous pedals and signals, cancel, settings persistence, walking and',sizes.length+2,'touch layouts');
  }finally{
   await context.close();
  }

@@ -2861,13 +2861,42 @@ function worldEngine(options={}){
  }
  function footpathsNear(x,y,d=180){return [...new Set(around(footpathCells,x,y,d))].filter(p=>p.segments.some(s=>projection(s,x,y).dist<d+3));}
  function footpathAt(x,y,pad=0){return footpathsNear(x,y,3+pad).some(p=>p.segments.some(s=>projection(s,x,y).dist<=p.width/2+pad));}
+ // Offsetting each straight separately leaves a lateral gap at every bend.
+ // Join the two offset lines with a short quadratic arc and use its actual
+ // length for both the collision position and the gait clock.
+ const walkingTracks=new WeakMap();
+ function walkingTrack(path,i){
+  let tracks=walkingTracks.get(path);
+  if(!tracks){tracks=[];walkingTracks.set(path,tracks);}
+  if(tracks[i])return tracks[i];
+  const segs=path.segments,o=i?.25:-.25,last=segs.at(-1),points=[lane(segs[0],1,0,o)];
+  for(let k=1;k<segs.length;k++){
+   const a=segs[k-1],b=segs[k],reach=Math.min(.7,a.len*.3,b.len*.3);
+   const from=lane(a,1,a.len-reach,o),to=lane(b,1,reach,o);
+   const factor=o/Math.max(1,1+a.dx*b.dx+a.dy*b.dy);
+   const x=b.A.x-(a.dy+b.dy)*factor,y=b.A.y+(a.dx+b.dx)*factor;
+   for(let j=0;j<=10;j++){
+    const t=j/10,u=1-t;
+    points.push({x:u*u*from.x+2*t*u*x+t*t*to.x,y:u*u*from.y+2*t*u*y+t*t*to.y});
+   }
+  }
+  points.push(lane(last,1,last.len,o));
+  return tracks[i]=travelPath(points);
+ }
  function footpathWalkers(g,d=130){
   const out=[],now=g.worldT??g.t;
   for(const path of footpathsNear(g.x,g.y,d))for(let i=0;i<path.walkerCount;i++){
-   const speed=path.kind==="trail"&&i?2.1:civilianWalkSpeed(path.id+"-walker-"+i,1.05+i*.18),period=path.length*2+8,at=((now*speed+path.id.length*7+i*path.length*.6)%period+period)%period,forward=at<path.length+4,travel=forward?Math.min(path.length,at):Math.max(0,path.length*2+4-at);let distance=travel,seg=path.segments.at(-1);
-   for(const s of path.segments){seg=s;if(distance<=s.len)break;distance-=s.len;}
-   const p=lane(seg,1,clamp(distance,0,seg.len),i?.25:-.25);if(Math.hypot(p.x-g.x,p.y-g.y)>d)continue;
-   out.push({...p,id:path.id+"-walker-"+i,a:Math.atan2(seg.dy,seg.dx)+(forward?0:Math.PI),walking:at<path.length||at>path.length+4&&at<period-4,v:speed,walkDistance:Math.floor((now*speed+path.id.length*7+i*path.length*.6)/period)*path.length*2+(forward?travel:path.length*2-travel),onFootpath:true,backpack:path.kind==="trail",jogging:speed>1.8,color:["#a66a4e","#6b8c9e","#8b7e99"][path.id.length%3]});
+   const id=path.id+"-walker-"+i,speed=path.kind==="trail"&&i?2.1:civilianWalkSpeed(id,1.05+i*.18);
+   const track=walkingTrack(path,i),length=track.length,period=length*2+8;
+   const clock=now*speed+path.id.length*7+i*length*.6,at=mod(clock,period),forward=at<length+4;
+   const distance=forward?Math.min(length,at):Math.max(0,length*2+4-at);
+   const {x,y,a}=travelPose(track,distance);if(Math.hypot(x-g.x,y-g.y)>d)continue;
+   // Turn during the pause, so that the first step back faces the path.
+   const pause=at-(forward?length:2*length+4),t=clamp((pause-1)/2,0,1);
+   const turn=t*t*(3-2*t),walking=pause<0;
+   out.push({x,y,id,a:ang(a+Math.PI*(forward?turn:1-turn)),walking,v:walking?speed:0,
+    walkDistance:Math.floor(clock/period)*length*2+(forward?distance:length*2-distance),
+    onFootpath:true,backpack:path.kind==="trail",jogging:speed>1.8,color:["#a66a4e","#6b8c9e","#8b7e99"][path.id.length%3]});
   }return out.filter(p=>!casualtyUnavailable(g,p.id));
  }
  // Direction signs derived from shortest paths in the directed public graph.
@@ -6474,6 +6503,13 @@ function worldEngine(options={}){
   // Blend continuously between parking manoeuvres and ordinary driving.
   // Above 32.4 km/h retain the existing keyboard and touch response.
   const u=clamp((9-speed)/5,0,1),parking=u*u*(3-2*u);
+  // A held key must not wind up steering while stopped. Only an explicit
+  // wheel position can pre-steer the tyres before the vehicle rolls.
+  if(!wheel&&speed<=.04){g.steering=0;g.touchTurn=0;stopSlide(g);return 0;}
+  // Limit steering travel per second during parking, including a fast
+  // swipe. Blend out the limit smoothly between 20 and 32.4 km/h.
+  const ramp=clamp((9-speed)/(9-20/3.6),0,1);
+  const rackRate=9.4-4.9*ramp*ramp*(3-2*ramp);
   if(wheel)g.touchTurn=0;
   else if(k.touchSteerStart||turn!==g.touchTurn)g.touchTurn=k.touchSteerStart?turn:0;
   if(!turn){
@@ -6482,7 +6518,7 @@ function worldEngine(options={}){
   }else if(wheel){
    // The wheel already represents a position, not a held button. Follow
    // small changes directly and bound the rate of a large reversal.
-   const slew=dt*(5.4+3.4*parking);
+   const slew=dt*Math.min(rackRate,5.4+3.4*parking);
    g.steering=prev+clamp(turn-prev,-slew,slew);
   }else{
    // A 125 ms touch remains perceptible at road speed. At parking speed
@@ -6497,7 +6533,7 @@ function worldEngine(options={}){
    else{
     const from=reverseLock?0:prev;
     const change=(turn-from)*(-Math.expm1(-remain*gain));
-    g.steering=from+clamp(change,-9.4*remain,9.4*remain);
+    g.steering=from+clamp(change,-rackRate*remain,rackRate*remain);
    }
    if(Math.abs(g.steering-turn)<.002)g.steering=turn;
   }
@@ -10825,11 +10861,12 @@ function worldEngine(options={}){
   function inspect(n,p,hit=null,moving=false){
    if(!p||Math.abs(p.x-own.x)>radius||Math.abs(p.y-own.y)>radius)return;
    const b=trafficBody(n,p,p.a??npcHeading(n));
-   const end=npcContact(own,b);
    let t=1,prev=null;
-   if((!end||moving||own.bodies||b.bodies)&&prior){
+   // A parked car can be reached before another obstacle in the same
+   // tick. Measure its contact time even when the final pose overlaps.
+   if(prior){
     prev=moving&&prior.actors?.find(o=>o.n===n)||b;
-    if(Math.abs(b.x-prev.x)>8||Math.abs(b.y-prev.y)>8){if(!end)return;prev=b;}
+    if(Math.abs(b.x-prev.x)>8||Math.abs(b.y-prev.y)>8){if(!npcContact(own,b))return;prev=b;}
     const max=(Math.hypot(own.length,own.width)+Math.hypot(b.length,b.width))*.5;
     if(Math.abs(b.x-own.x)>max+Math.abs(own.x-prior.x)+Math.abs(b.x-prev.x)||
        Math.abs(b.y-own.y)>max+Math.abs(own.y-prior.y)+Math.abs(b.y-prev.y))return;
@@ -10842,9 +10879,9 @@ function worldEngine(options={}){
       const when=personSweep(oldBodies?.[i]||prior,p,previousPanel,q);
       if(when!=null&&(t==null||when<t))t=when;
      }
-    }else t=touchDuringStep(prior,own,prev,b,end);
+    }else t=personSweep(prior,own,prev,b);
     if(t==null)return;
-   }else if(!end)return;
+   }else if(!npcContact(own,b))return;
    const fixture=hit?null:{...b,v:n.v||0,massKg:impactMass(n),parked:!!n.parkedPatrol};
    contacts.push({id:n.id,hit,body:b,fixture,t,prev});
   }
