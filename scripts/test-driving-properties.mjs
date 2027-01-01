@@ -14,7 +14,21 @@ for(const b of buildings){assert.match(b.houseNumber,/^[1-9][0-9]{0,3}[A-Z]*$/);
 for(const h of E.homeAccesses){
  assert.equal(h.address,h.building.houseNumber);
  const road=E.roads[h.road],seg=h.segments[0],side=Math.sign(E.projection(road,seg.B.x,seg.B.y).side)||1;
- for(const [x,y] of E.homeAccessMesh(h,seg,.15))assert.ok(side*E.projection(road,x,y).side>=road.width/2-1e-6,'rendered apron stays outside selected carriageway');
+ const apron=E.homeAccessMesh(h,seg,.15);
+ if(road.feature.homeDrive&&seg.dx*road.dx+seg.dy*road.dy>.9999){
+  // This road ends inside the property. A continuation covers both
+  // sides of its centreline and must begin at the finite end of the road.
+  const points=apron.map(([x,y])=>E.projection(road,x,y));
+  assert.equal(points.length,4);
+  const half=h.width/2+.15;
+  for(const t of [road.len,E.projection(road,seg.B.x,seg.B.y).t]){
+   for(const s of [-half,half])assert(points.some(p=>Math.abs(p.t-t)<1e-6&&Math.abs(p.side-s)<1e-6),
+    'full-width continuation meets the driveway end and the front path');
+  }
+  assert(points.every(p=>p.t>=road.len-1e-6),'no overlap with the existing driveway');
+ }else{
+  for(const [x,y] of apron)assert.ok(side*E.projection(road,x,y).side>=road.width/2-1e-6,'rendered apron stays outside selected carriageway');
+ }
 }
 const used=new Set();
 for(const h of E.homeAccesses){
