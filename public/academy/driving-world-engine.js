@@ -6372,7 +6372,7 @@ function worldEngine(options={}){
   const two=v.type==="motorcycle"||v.type==="moped",c=trailerGeometry(v),p=v.physical;
   const base=p?.wheelbase??(two?bikeWheelbase(v.model,v.length):(c?.towLength??v.length)*.60);
   const front=p?v.length*.5-p.frontOverhang:(c?.towOffset??0)+base*.5,rear=front-base;
-  const lock=c?.63:(rackLimits[v.type]??.68);
+  const lock=c ? .63 : (rackLimits[v.type]??.68);
   const radius=Math.max(base/Math.tan(lock),c?trailerTurnRadius(v,c,rear):0);
   const axles={base,rear,front,curvature:1/Math.hypot(radius,rear)};
   axleCache.set(v,axles);return axles;
@@ -6407,6 +6407,11 @@ function worldEngine(options={}){
   g.driftYaw=next*fade;
   if(!lock&&Math.abs(rackYaw)<=maxRate&&Math.abs(g.driftSlip)<.001&&Math.abs(g.driftYaw)<.007)g.driftYaw=g.driftSlip=0;
   g.a=ang(g.a+yaw*dt);
+ }
+ // A finite wheel position owns the rack, even when centred. The same
+ // demand drives the tyres and the driver's choice of a junction exit.
+ function steeringDemand(k){
+  return Number.isFinite(k.wheelSteer)?clamp(k.wheelSteer,-1,1):Number(!!k.right)-Number(!!k.left);
  }
  function steer(g,k,dt,limit=null,winter=null){const v=vehicle(g.index),gas=!!k.gas&&!k.reverse,reverse=!!k.reverse&&!k.gas,grip=winter?.grip??roadGrip(g);g.handbrake=!!k.handbrake;g.braking=g.handbrake||!!k.brake||!gas&&!reverse||(gas&&g.v<0)||(reverse&&g.v>0);
   // Release accelerator brakes normally on PC and mobile; Space is the separate handbrake.
@@ -6462,7 +6467,7 @@ function worldEngine(options={}){
   // Digital controls move the steering rack over time. Never jump from
   // one lock to the other when a second finger takes over the controls.
   const wheel=Number.isFinite(k.wheelSteer);
-  const turn=wheel?clamp(k.wheelSteer,-1,1):Number(!!k.right)-Number(!!k.left);
+  const turn=steeringDemand(k);
   const prev=clamp(Number.isFinite(g.steering)?g.steering:0,-1,1);
   const speed=Math.abs(g.v),slow=clamp((12-speed)/5,0,1);
   const compact=!v.trailer&&(v.type==="motorcar"||v.type==="quad"||bike),boost=compact?slow:slow*.40;
@@ -6501,7 +6506,7 @@ function worldEngine(options={}){
   // available for a full-lock turn in the urban speed range.
   const lockCurvature=v.physical?Infinity:rollingAxles(v).curvature;
   const force=bike?(v.type==="moped"?5.55:6.95):car&&!g.handbrake&&!g.driftSlip?5.55:4.8;
-  const lateral=force+((compact?6.35:7.8)-force)*boost+(car?.75:0)*parking;
+  const lateral=force+((compact?6.35:7.8)-force)*boost+(car ? .75 : 0)*parking;
   const yaw=Math.min(1.05+.50*boost,speed*lockCurvature,lateral/Math.max(2,speed),authoredYaw(v,speed));
   let rackYaw=g.steering*Math.sign(g.v)*yaw*(g.handbrake?.55+.45*lock:1);
   if(bike&&g.v>0){
@@ -11649,7 +11654,7 @@ function worldEngine(options={}){
   return result;
  }
  function junctionGuide(g,k,loc,heading,preview=false){
-  const sign=Number(!!k.right)-Number(!!k.left);
+  const sign=Math.sign(steeringDemand(k));
   if(!sign||g.signal&&g.signal!==sign||!loc||(!ordinaryApproach(loc.r)&&!loc.r.ramp&&!loc.r.feature.roundabout&&!loc.r.feature.roadside)||!gpsAllowed(loc.r,loc.dir,g.index))return null;
   const q=direct(loc.r,loc.dir),node=q.to,d=loc.dir===1?loc.u:q.r.len-loc.u,left=q.r.len-d;
   const reach=g.signal===sign?clamp(12+g.v*.8+g.v*g.v/(7.4*roadGrip(g)),16,65):clamp(10+g.v*1.25,14,26);
@@ -11747,7 +11752,7 @@ function worldEngine(options={}){
   return loc;
  }
  function assistJunctionTurn(g,k,loc,dt,headingBefore=g.a,before=g.v){
-  const sign=Number(!!k.right)-Number(!!k.left);
+  const sign=Math.sign(steeringDemand(k));
   if(g.turnManualNode!=null){
    const node=nodes[g.turnManualNode];
    if(!node||Math.hypot(g.x-node.x,g.y-node.y)>46||
@@ -12020,15 +12025,11 @@ function worldEngine(options={}){
  function step(g,k,dt,withTraffic=true,constrained=false){
   const eventsBefore=g.events.length;
   if(g.done)return;if(g.wordQuiz){g.v=0;return;}if(g.fuelQuiz||accidentActive(g)||policeHold(g)||g.practiceExam||g.roadQuiz?.kind==="start"||g.mission?.phase==="quiz"){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=turnLocation(g,drivableLocation(g)),ox=g.x,oy=g.y,oa=g.a,oldTrailer=g.trailerState?{...g.trailerState}:null,v=vehicle(g.index);if(withTraffic&&!pedestrianTrafficState.has(g))pedestrianTrafficTick(g,dt);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);
-  // A finite wheel position owns the rack, even when centred. Do not
-  // mutate the UI's key state: held buttons resume after the wheel lets go.
-  if(Number.isFinite(k.wheelSteer))k={...k,left:k.wheelSteer<0,right:k.wheelSteer>0};
   // A held button finishes one turn. Its release or an opposite press restores free steering.
   if(g.turnHeld){
-   const same=g.turnHeld===1?"right":"left",other=g.turnHeld===1?"left":"right";
    const next=old&&!old.propertyAccess?direct(old.r,old.dir):null,nearNext=next&&next.to.id!==g.turnHeldNode&&next.to.edges.length>2&&Math.hypot(g.x-next.to.x,g.y-next.to.y)<Math.max(14,Math.min(26,g.v*1.25+10));
-   if(!k[same]||k[other]||g.turnHelp===false||k.reverse||k.brake||k.handbrake||nearNext)g.turnHeld=0;
-   else k={...k,[same]:false,wheelSteer:Number.isFinite(k.wheelSteer)?0:undefined};
+   if(Math.sign(steeringDemand(k))!==g.turnHeld||g.turnHelp===false||k.reverse||k.brake||k.handbrake||nearNext)g.turnHeld=0;
+   else k={...k,left:false,right:false,wheelSteer:Number.isFinite(k.wheelSteer)?0:undefined};
   }
   if(old?.r.feature.raceWet&&Number.isFinite(g.raceMotion)&&!g.driftSlip&&k.handbrake&&g.v>4.2&&v.type==="motorcar"&&!v.trailer)
    g.driftSlip=clamp(ang(g.a-g.raceMotion),-.95,.95);
