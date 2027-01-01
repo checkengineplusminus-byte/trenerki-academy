@@ -690,7 +690,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20261231-clearance3"></script><script src="./driving-authored-renderer.js?v=20261231-widok6"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20261231-bezwladnosc4"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js?v=20261231-clearance3"></script><script src="./driving-careers.js"></script><script src="./driving-residents.js?v=20261231-widok6"></script><script src="./driving-life-ui.js?v=20261231-foot"></script><script src="./driving-audio.js?v=20261231-uderzenie3"></script>
+<script src="./driving-authored-mesh.js?v=20270101-droga1"></script><script src="./driving-authored-renderer.js?v=20270101-droga1"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20270101-droga1"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js?v=20261231-clearance3"></script><script src="./driving-careers.js"></script><script src="./driving-residents.js?v=20270101-droga1"></script><script src="./driving-life-ui.js?v=20261231-foot"></script><script src="./driving-audio.js?v=20261231-uderzenie3"></script>
 <script src="./driving-practical-exam.js?v=20261231-yard"></script><script src="./driving-practical-routes.js?v=20261214"></script><script src="./driving-practical-visuals.js?v=20261231-yard"></script>
 <script>
 (function browser(){
@@ -1584,7 +1584,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  function terrainTile(x,y){
   const key=x+":"+y;if(terrainCache.has(key))return terrainCache.get(key);
   const land=E.landAt(x+12,y+12),free=land!=="water"&&land!=="boundary"&&!E.railCorridor(x+12,y+12)&&!E.locate(x+5,y+5,0,13)&&!E.locate(x+15,y+15,0,13);
-  const tileFree=free&&!E.urbanParcelAt(x+12,y+12,12),plant=(px,py)=>!E.footpathAt(px,py,1)&&!E.railCorridor(px,py)&&!E.urbanParcelAt(px,py,3)&&!E.locate(px,py,0,5);
+  const tileFree=free&&!E.urbanParcelAt(x+12,y+12,12),plant=(px,py)=>!globalThis.DriveHabitat?.onPaving?.(E,px,py,1.32)&&!E.footpathAt(px,py,1)&&!E.railCorridor(px,py)&&!E.urbanParcelAt(px,py,3)&&!E.locate(px,py,0,5);
   const trees=land==="forest"?E.forestPlants(x,y,(px,py,r)=>Math.hypot(px-E.wierzbicaKiosk.x-3,py-E.wierzbicaKiosk.y-2)>8+r&&!E.footpathAt(px,py,r+1)&&!E.railCorridor(px,py)&&!E.urbanParcelAt(px,py,r)&&!E.locate(px,py,0,r+2)):[];
   // Repeatable groups on unused land. Share actual positions with mirrors.
   if(land==="town"||land==="village"){
@@ -1622,7 +1622,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // Grass detail is only generated when a visible nearby tile actually needs it.
  // Mirrors and the low graphics tier do not pay for these location queries.
  function terrainTufts(x,y,tile){
-  if(tile.tufts===null)tile.tufts=tile.free||tile.land==="forest"?Array.from({length:18},(_,n)=>{const seed=((Math.imul(x+n*37,73856093)^Math.imul(y+n*53,19349663))>>>0);return {x:x+.5+(seed%2400)/100,y:y+.5+((seed>>>12)%2400)/100,height:.15+(seed%17)/60};}).filter(p=>!E.locate(p.x,p.y,0,1)&&!E.urbanParcelAt(p.x,p.y,1)):[];
+  if(tile.tufts===null)tile.tufts=tile.free||tile.land==="forest"?Array.from({length:18},(_,n)=>{const seed=((Math.imul(x+n*37,73856093)^Math.imul(y+n*53,19349663))>>>0);return {x:x+.5+(seed%2400)/100,y:y+.5+((seed>>>12)%2400)/100,height:.15+(seed%17)/60};}).filter(p=>!E.locate(p.x,p.y,0,1)&&!E.urbanParcelAt(p.x,p.y,1)&&!globalThis.DriveHabitat?.onPaving?.(E,p.x,p.y,.19)):[];
   return tile.tufts;
  }
  function sampleBeforeStep(){
@@ -2793,6 +2793,38 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
       }
      }
      if((!player&&actor?.learner===undefined)||(player&&env.g?.streetCar)||env.mirror||env.recoveryFaces||!oblique)return;
+     // The learner sign is a roof-mounted box. Both faces, the feet and
+     // the white glyph are in metres and share the car's projection.
+     if(m.id==="training-car"){
+      const eye=camera.eye||{x:x-c*10,y:y-s*10,z:H+2};
+      const du=(eye.x-x)*c+(eye.y-y)*s,dv=-(eye.x-x)*s+(eye.y-y)*c;
+      if(eye.z<H-.24)return;
+      const body=player?env.g?.suspension:null;
+      const roll=Math.max(-.09,Math.min(.09,body?.cornerRoll||0)),pitch=Math.max(-.04,Math.min(.04,body?.loadPitch||0));
+      const sr=Math.sin(roll),cr=Math.cos(roll),sp=Math.sin(pitch),cp=Math.cos(pitch);
+      const point=(u,v,h)=>{
+       const z=H+h-.38,k=v*sr+z*cr;
+       return world(u*cp-k*sp,v*cr-z*sr,.38+u*sp+k*cp);
+      };
+      const panel=(verts,color)=>{
+       const pts=verts.map(q=>point(...q)),pp=camera.groundPolygon?camera.groundPolygon(pts):pts.map(q=>P(...q));
+       if(pp.length>=3&&pp.every(q=>q&&q.every(Number.isFinite)))polygon(pp,color);
+      };
+      const face=Math.sign(du)||-1,side=Math.sign(dv)||1;
+      const plate=(d,l,r,b,t,col)=>panel([[d,l,b],[d,r,b],[d,r,t],[d,l,t]],col);
+      const edge=(u,v,z)=>[u,side*v,z];
+      plate(face*.104,-.18,.18,-.004,.024,"#29333d");
+      panel([[-.104,-.18,.024],[.104,-.18,.024],[.104,.18,.024],[-.104,.18,.024]],"#45505c");
+      panel([edge(-.069,.165,.024),edge(.069,.165,.024),edge(.069,.165,.313),edge(-.069,.165,.313)],"#113f70");
+      plate(face*.069,-.165,.165,.024,.313,"#193755");
+      plate(face*.070,-.154,.154,.034,.303,"#1765b4");
+      panel([[-.069,-.165,.313],[.069,-.165,.313],[.069,.165,.313],[-.069,.165,.313]],"#5689bb");
+      if(sc>6&&Math.abs(du)>.07){
+       plate(face*.071,face*.074,face*.024,.071,.268,"#f8fcff");
+       plate(face*.071,face*.024,-face*.081,.071,.117,"#f8fcff");
+      }
+      return;
+     }
      const half=Math.min(.15,L*.05),side=Math.min(.19,W*.16),z=H+.045;
      const p=[[-half,-side,z],[half,-side,z],[half,side,z],[-half,side,z]].map(q=>world(...q));
      const projected=camera.groundPolygon?camera.groundPolygon(p):p.map(q=>P(...q));
@@ -4709,11 +4741,41 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  // Keep the cached roadside map pristine. A falling object has a new 3D
  // pose on each frame, shared by the direct view, road shadows and mirrors.
+ // A fallen support is long enough to cross a tyre even if its base and
+ // its tip are both outside the car. Clip that span in the local frame
+ // of each vehicle. Only a physical overlap changes the painter order.
+ function supportDepth(view,bodies,thing,damage,height,pad,initial){
+  if(!damage||!damage.fallen&&Math.abs(damage.angle||0)<.63)return initial;
+  const toe=damage.point([thing.x,thing.y,thing.barrier?.72:0]);
+  const tip=damage.point([thing.hx??thing.x,thing.hy??thing.y,height]);
+  const depth=view.viewDepth||view.depth;
+  let z=initial;
+  for(const b of bodies){
+   if(b.occluderKind!=="vehicle"||b.towZ>.65)continue;
+   const dx=b.x-toe[0],dy=b.y-toe[1],max=height+b.length+b.width+pad+2;
+   if(Math.abs(dx)>max||Math.abs(dy)>max)continue;
+   const c=Math.cos(b.a),s=Math.sin(b.a),vx=tip[0]-toe[0],vy=tip[1]-toe[1];
+   let lo=0,hi=1;
+   const cut=(x,v,h)=>{
+    if(Math.abs(v)<1e-8)return Math.abs(x)<=h;
+    const a=(x-h)/v,e=(x+h)/v;lo=Math.max(lo,Math.min(a,e));hi=Math.min(hi,Math.max(a,e));
+    return lo<=hi;
+   };
+   const ceiling=Math.min(b.height||1.5,1.15);
+   if(cut(dx*c+dy*s,vx*c+vy*s,b.length*.5+.06)&&cut(dy*c-dx*s,vy*c-vx*s,b.width*.5+.06)&&
+      toe[2]+lo*(tip[2]-toe[2])<=ceiling||
+      tip[2]<=ceiling&&Math.abs((dx-vx)*c+(dy-vy)*s)<=b.length*.5+pad&&
+      Math.abs((dy-vy)*c-(dx-vx)*s)<=b.width*.5+pad){
+    z=Math.max(z,depth(b.x,b.y)+.04);
+   }
+  }
+  return z;
+ }
  function signFixture(s,t){return g.fixtureDamage?E.fixturePose(g,"sign-"+s.x+"-"+s.y,t):null;}
  function postFixture(p,t){
   const pose=E.fixturePose?.(g,p.id,t);
   if(!pose||!p.barrier)return pose;
-  return {broken:pose.broken,point:([x,y,z])=>{const [u,v,h]=pose.point([x,y,z-.72]);return [u,v,h+.72];}};
+  return {...pose,point:([x,y,z])=>{const [u,v,h]=pose.point([x,y,z-.72]);return [u,v,h+.72];}};
  }
  function shelterFixture(stop,index,t){
   return E.fixturePose?.(g,"shelter-"+stop.id+"-"+(index===2?"rear":index===1?"pane1":"pane-1"),t)||null;
@@ -4792,6 +4854,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   }
  }
  function signPlate(s,ww,hh){
+  if(typeof E!=="undefined"&&E.signOutline)return E.signOutline(s,ww,hh);
   let outline;
   if(s.code==="B-20")outline=Array.from({length:8},(_,i)=>[17*Math.cos(Math.PI/8+i*Math.PI/4),17*Math.sin(Math.PI/8+i*Math.PI/4)]);
   else if(s.code.startsWith("A-"))outline=s.code==="A-7"?[[-17,-13],[17,-13],[0,17]]:[[0,-17],[17,14],[-17,14]];
@@ -4812,6 +4875,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const clip=camera.groundPolygon||camera.polygon,poly=(pts,col)=>{const pp=clip?clip(pts):pts.map(p=>camera.project(...p));if(pp.length<3||pp.some(p=>!p||!p.every(Number.isFinite)))return;ctx.fillStyle=col;ctx.beginPath();for(const [i,p] of pp.entries())if(i)ctx.lineTo(...p);else ctx.moveTo(...p);ctx.closePath();ctx.fill();};
   const pole=[[-.027,-.027],[.027,-.027],[.027,.027],[-.027,.027]];
   const profile=damage?[0,.085,.19,.36,.65,elev]:[0,elev];
+  if(damage?.foldAt>0&&damage.foldAt<elev){profile.push(damage.foldAt);profile.sort((a,b)=>a-b);}
   for(let j=1;j<profile.length;j++)for(let i=0;i<4;i++){
    const p=pole[i],q=pole[(i+1)%4],lo=profile[j-1],hi=profile[j];
    poly([at(...p,lo),at(...q,lo),at(...q,hi),at(...p,hi)],shade(i%2?"#a7aead":"#909a9b",ambient));
@@ -6875,7 +6939,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    function strip(a,b,wide,color){const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<.001)return;const nx=-dy*wide/(2*len),ny=dx*wide/(2*len);polygon([[a.x+nx,a.y+ny],[b.x+nx,b.y+ny],[b.x-nx,b.y-ny],[a.x-nx,a.y-ny]],color);}
    function ribbon(r,lo,hi,offset,wide,color){if(hi<=lo)return;const step=view.terrain?9:hi-lo;for(let u=lo;u<hi;u+=step)strip(E.lane(r,1,u,offset),E.lane(r,1,Math.min(hi,u+step),offset),wide,color);}
    function disc(x,y,r,color){polygon(Array.from({length:24},(_,i)=>[x+r*Math.cos(i*Math.PI/12),y+r*Math.sin(i*Math.PI/12)]),color);}
-   const objects=[],queue=(x,y,paint,pad=3)=>{if(view.sees({x,y},pad*2,pad*2))objects.push({depth:view.depth(x,y),paint});};
+   const objects=[],queue=(x,y,paint,pad=3,layer=null)=>{if(view.sees({x,y},pad*2,pad*2))objects.push({depth:layer??view.depth(x,y),paint});};
+   const reflected=(o,hit,z,pad)=>hit?supportDepth(view,mirrorCitizenBodies,o,hit,z,pad,view.depth(o.x,o.y)):null;
    function segment(a,b,color,thickness){const p=view.project(...a),q=view.project(...b);if(!p||!q||!p.every(Number.isFinite)||!q.every(Number.isFinite))return;c.strokeStyle=color;c.lineWidth=Math.max(.5,Math.min(5,thickness));c.beginPath();c.moveTo(...p);c.lineTo(...q);c.stroke();}
    function tree(x,y,r,forest){const v=cachedVegetationVariant(x,y,r,forest),bend=treeBends?.get(x)?.get(y);
     const top=bend?view.project(...bend(v.height,1)):view.project(x,y,v.height),base=bend?view.project(...bend(v.height*.53)):view.project(x,y,v.height*.52),sc=view.scaleAt(x,y);if(!top||!base)return;
@@ -6974,7 +7039,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    for(const lamp of furniture.lamps){
     if(lamp.pose){
      castFixture(lamp.base,"lamp",lamp.pose);
-     queue(lamp.x,lamp.y,()=>fallenLamp(lamp,view,polygon,shade,ambient,true),10);
+     queue(lamp.x,lamp.y,()=>fallenLamp(lamp,view,polygon,shade,ambient,true),10,reflected(lamp.base,lamp.pose,lamp.base.height,.28));
      continue;
     }
     queue(lamp.x,lamp.y,()=>{
@@ -6992,14 +7057,14 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
      const k=view.scaleAt(post.x,post.y)*.15;
      segment(point(post.barrier?.72:0),point(post.height),shade("#e9e5db",ambient),k);
      if(damage)segment(point(post.height-.27),point(post.height-.08),shade("#bc3034",ambient),k);
-    },2);
+    },2,reflected(post,damage,post.height,.12));
    }
    // Use the shared sign artwork with its actual orientation, including blank
    // reverse faces and their mounting brackets, never a HUD sign icon.
    for(const sign of signs){
     const damage=signFixture(sign,visualT);
     castFixture(sign,"sign",damage);
-    queue(sign.x,sign.y,()=>paintWorldSign(c,sign,view,E.signBoardView(sign,view,view.heading,true),shade,ambient,damage),damage?6:3);
+    queue(sign.x,sign.y,()=>paintWorldSign(c,sign,view,E.signBoardView(sign,view,view.heading,true),shade,ambient,damage),damage?6:3,reflected(sign,damage,sign.code==="S-1"?3.1:2.2,damage?E.signWorldUnit(sign)*E.signBoardSize(sign)[0]*.5:0));
    }
     // Real map parcels; visible walls, window bays and roof geometry instead of blocks.
    for(const b of buildings){if(!b)continue;queue(b.x+b.w/2,b.y+b.h/2,()=>{
@@ -10028,11 +10093,21 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    },null);
    if(light>.08){const p=point(front,0,height-.175);glow(view.color,p[0],p[1],Math.max(1.3,k*.20*view.width),Math.max(1.1,k*.235),Math.min(.74,light));}
   }
-  for(const lamp of furniture.lamps){if(!visible(lamp.x,lamp.y,12))continue;if(oblique)add(lamp.x,lamp.y,()=>lampPaint(lamp));else lampPaint(lamp);}
+  function queueSupport(o,hit,height,radius,paint){
+   if(!hit){add(o.x,o.y,paint);return;}
+   const tip=hit.point([o.hx??o.x,o.hy??o.y,height]);
+   const x=(tip[0]+o.x)*.5,y=(tip[1]+o.y)*.5;
+   const layer=supportDepth(camera,citizenBodies,o,hit,height,radius,camera.viewDepth(x,y));
+   objects.push({x,y,depth:-layer,paint,opacity:1,building:null});
+  }
+  for(const lamp of furniture.lamps){
+   if(!visible(lamp.x,lamp.y,12)&&!(lamp.pose&&visibleVolume(lamp.x,lamp.y,12,12,0,12)))continue;
+   if(oblique)queueSupport(lamp.base||lamp,lamp.pose,lamp.base?.height??lamp.height,.28,()=>lampPaint(lamp));else lampPaint(lamp);
+  }
   for(const post of furniture.posts){
-   if(!visible(post.x,post.y,3))continue;
    const damage=postFixture(post,visualT);
-   if(oblique)add(post.x,post.y,()=>postPaint(post,damage));else postPaint(post,damage);
+   if(!visible(post.x,post.y,3)&&!(damage&&visibleVolume(post.x,post.y,2,2,0,2)))continue;
+   if(oblique)queueSupport(post,damage,post.height,.12,()=>postPaint(post,damage));else postPaint(post,damage);
   }
   function sign(s,layout){
    let brightness=ambient;
@@ -10047,11 +10122,18 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    }
    paintWorldSign(ctx,s,camera,layout.board,shade,Math.min(1.08,brightness),layout.damage);
   }
-  const boardLayout=E.signBoardLayout(E.signsNear(camera.x,camera.y,sight+8).filter(s=>visible(s.x,s.y,9)),camera,oblique?yaw:pose.a,oblique,E.locate(g.x,g.y,g.a),E.signBoardView);
+  const nearBoards=E.signsNear(camera.x,camera.y,sight+8);
+  const boardLayout=E.signBoardLayout(nearBoards.filter(s=>visible(s.x,s.y,9)),camera,oblique?yaw:pose.a,oblique,E.locate(g.x,g.y,g.a),E.signBoardView);
+  // Upright board layout rejects origins behind the camera. The fallen
+  // plate can still lie in front of it. Test the swept volume separately.
+  if(fixtureStamp)for(const s of nearBoards){
+   if(!g.fixtureDamage?.["sign-"+s.x+"-"+s.y]||boardLayout.some(p=>p.s===s))continue;
+   if(visibleVolume(s.x,s.y,6,6,0,6))boardLayout.push({s,board:E.signBoardView(s,camera,yaw,true)});
+  }
   for(const p of boardLayout){
    const s=p.s;p.damage=signFixture(s,visualT);
-   const centre=p.damage?.point([s.x,s.y,s.code==="S-1"?3.1:2.2]);
-   add(centre?.[0]??s.x,centre?.[1]??s.y,()=>sign(s,p));
+   const radius=p.damage?E.signWorldUnit(s)*E.signBoardSize(s)[0]*.5:0;
+   queueSupport(s,p.damage,s.code==="S-1"?3.1:2.2,radius,()=>sign(s,p));
   }
   for(const c of E.wordCentres)if(visible(c.x,c.y,32))add(c.x,c.y,()=>paintWord(c,(pts,col)=>polygon(camera.groundPolygon(pts),col),shade,ambient,camera.eye,Math.hypot(g.x-c.x,g.y-c.y)<11));
   for(const st of E.stations)if(visible(st.x,st.y,32))add(st.x,st.y,()=>{const under=Math.hypot(g.x-st.x,g.y-st.y)<13;paintCPN(st,(pts,col)=>polygon(camera.groundPolygon(pts),col),shade,ambient,sunlight.night,camera.eye,under);});
