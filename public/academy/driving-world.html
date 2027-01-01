@@ -7754,6 +7754,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // clear. The simulation's own stop bars and markings are drawn afterwards.
   const lanes=[],clipPoints=[],eye=camera.eye;
   const mask=light?.reflections&&typeof Path2D==="function"?new Path2D():null;
+  const reach=camera.terrain?85:Number.isFinite(camera.radius)?camera.radius+65:58;
   let collectClip=true;
   const ribbon=(r,a,b,left,right)=>{
    const at=(u,v)=>[r.A.x+u*r.dx-v*r.dy,r.A.y+u*r.dy+v*r.dx];
@@ -7771,13 +7772,11 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   ctx.save();ctx.beginPath();
   for(const r of roads){
    if(r.feature.raceWet||r.feature.pedestrian||r.feature.homeDrive||r.feature.roundabout||r.tag.surface==="gravel"||r.tag.surface==="cobblestone")continue;
-   const o=E.projection(r,eye.x,eye.y);if(o.dist>camera.radius+60)continue;
+   const o=E.projection(r,eye.x,eye.y);if(o.dist>reach)continue;
    const a=Math.max(0,o.u-58),b=Math.min(r.len,o.u+58);
-   if(o.u < -camera.radius-60||o.u > r.len+camera.radius+60)continue;
    const half=r.width*.5-.02;
    // Fade at the optical horizon instead of a hard seam across each
    // road 58 metres away. Keep repair details local to the wheels.
-   const reach=camera.terrain?85:camera.radius+65;
    ribbon(r,Math.max(0,o.u-reach),Math.min(r.len,o.u+reach),-half,half);
    const border=Math.min(5,r.width*.52);
    if(o.dist<55&&b-a>border*2)lanes.push({r,a:Math.max(a,border),b:Math.min(b,r.len-border),half});
