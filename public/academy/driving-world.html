@@ -690,7 +690,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 <div class="garage-head"><h2 id="garage-title">Garaż</h2><button id="garage-close" aria-label="Zamknij garaż">Zamknij</button></div>
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><label>Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
-<script src="./driving-authored-mesh.js?v=20270101-droga1"></script><script src="./driving-authored-renderer.js?v=20270101-droga1"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20270101-droga1"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js?v=20261231-clearance3"></script><script src="./driving-careers.js"></script><script src="./driving-residents.js?v=20270101-droga1"></script><script src="./driving-life-ui.js?v=20261231-foot"></script><script src="./driving-audio.js?v=20261231-uderzenie3"></script>
+<script src="./driving-authored-mesh.js?v=20270101-dolina2"></script><script src="./driving-authored-renderer.js?v=20270101-dolina2"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-world-engine.js?v=20270101-dolina2"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js?v=20261231-clearance3"></script><script src="./driving-careers.js"></script><script src="./driving-residents.js?v=20270101-dolina2"></script><script src="./driving-life-ui.js?v=20261231-foot"></script><script src="./driving-audio.js?v=20261231-uderzenie3"></script>
 <script src="./driving-practical-exam.js?v=20261231-yard"></script><script src="./driving-practical-routes.js?v=20261214"></script><script src="./driving-practical-visuals.js?v=20261231-yard"></script>
 <script>
 (function browser(){
@@ -1622,8 +1622,141 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // Grass detail is only generated when a visible nearby tile actually needs it.
  // Mirrors and the low graphics tier do not pay for these location queries.
  function terrainTufts(x,y,tile){
-  if(tile.tufts===null)tile.tufts=tile.free||tile.land==="forest"?Array.from({length:18},(_,n)=>{const seed=((Math.imul(x+n*37,73856093)^Math.imul(y+n*53,19349663))>>>0);return {x:x+.5+(seed%2400)/100,y:y+.5+((seed>>>12)%2400)/100,height:.15+(seed%17)/60};}).filter(p=>!E.locate(p.x,p.y,0,1)&&!E.urbanParcelAt(p.x,p.y,1)&&!globalThis.DriveHabitat?.onPaving?.(E,p.x,p.y,.19)):[];
-  return tile.tufts;
+  if(tile.tufts!==null)return tile.tufts;
+  const out=tile.tufts=[],cx=x+12.5,cy=y+12.5,pad=1.37;
+  const roads=E.roadsNear(cx,cy,42).filter(r=>E.projection(r,cx,cy).dist<r.width*.5+29);
+  const tracks=E.cycleSegmentsNear(cx,cy,23),parcels=E.urbanSitesNear(cx,cy,21);
+  const paths=tracks.length||E.footpathsNear(cx,cy,24).length||E.homeAccessNear(cx,cy,28).length;
+  if(parcels.some(s=>s.x<=x&&s.y<=y&&s.x+s.w>=x+25&&s.y+s.h>=y+25))return out;
+  // Reserve a disc enclosing both rows of stems including their full bend.
+  // Filter by the road's *outer* gravel edge before its separate footway.
+  let state=(Math.imul(x+53,73856093)^Math.imul(y+29,19349663))>>>0;
+  const rnd=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+  const urban=tile.land==="town",n=urban?8:17;
+  outer:for(let i=0;i<n*n;i++){
+   const px=x+(i%n+.06+.88*rnd())*25/n,py=y+(Math.floor(i/n)+.06+.88*rnd())*25/n;
+   const seed=state,variation=rnd(),phase=px*.82+py*.53;
+   if(E.railCorridor(px,py)||E.practicePadAt(px,py))continue;
+   let verge=false,walk=paths;
+   for(const r of roads){
+    const d=E.projection(r,px,py).dist-r.width*.5;
+    if(d<pad+(r.waterCrossings?.length?2:r.urban?1.8:r.feature.roundabout?1.4:.7))continue outer;
+    if(d<5.2)verge=true;
+    if(d<10&&E.roadsideProfile(r))walk=true;
+   }
+   if(parcels.length&&E.urbanParcelAt(px,py,pad))continue;
+   if(walk&&(E.locate(px,py,0,pad)||globalThis.DriveHabitat?.onPaving?.(E,px,py,pad,roads,tracks)))continue;
+   const land=E.landAt(px,py);
+   if(land==="water"||land==="boundary"||land==="beach"||land==="airport")continue;
+   const crop=verge?null:tile.crop;
+   if(crop?.id==="ploughed")continue;
+   const lush=.72+.18*Math.sin(px*.55+py*.23)+.10*Math.cos(py*.83-px*.61);
+   const height=crop?Math.min(.86,crop.height)*(.74+.28*variation):(urban?.14:tile.land==="forest"?.28:.42)*lush*(.55+.76*variation);
+   out.push({x:px,y:py,height,phase,seed,crop});
+  }
+  return out;
+ }
+ // An irregular row of leaves, with the dry seed heads on taller stalks.
+ // Cached silhouettes supply the fine fibres between projected stems.
+ function tuftRows(kind,ambient,shade){
+  const light=Math.round(ambient*10),key=kind+":"+light;
+  const cache=streetMaterials.tufts||(streetMaterials.tufts=new Map());
+  if(cache.has(key))return cache.get(key);
+  const rows=[];
+  const rng=streetRandom(583421+kind*291),k=light/10;
+  const palette=[["#344627","#537139","#75954d","#a8b867","#dace8e"],["#62542c","#938239","#bda851","#d3c569","#eee09a"],["#2f4524","#456638","#688641","#8ba251","#c7c86c"]][kind].map(c=>shade(c,k));
+  for(let n=0;n<8;n++){
+   const a=streetSurface(136,72);
+   if(!a?.canvas||!a.quadraticCurveTo)return null;
+   rows.push(a.canvas);
+   const x0=68,lean=(rng()-.5)*12;
+   a.fillStyle="rgba(24,35,11,.17)";
+   for(let j=0;j<8;j++){
+    const x=x0+rng()*94-47;
+    a.beginPath();a.ellipse(x,61,8+rng()*11,1+rng()*4,0,0,Math.PI*2);a.fill();
+   }
+   for(let j=0;j<22;j++){
+    const off=rng()*98-49,x=x0+off,y=54+rng()*15;
+    const h=(21+rng()*29)*(1-.46*Math.abs(off)/54),tilt=lean+rng()*10-5;
+    for(let b=0;b<10;b++){
+     const dx=(rng()-.5)*21+tilt,dy=h*(.28+.72*rng()),base=x+(rng()-.5)*11;
+     const color=b<3?0:b<6?1:rng()<.72?2:3;
+     a.fillStyle=palette[color];a.beginPath();a.moveTo(base-1.5,y);
+     a.quadraticCurveTo(base+dx*.16-1,y-dy*.66,base+dx,y-dy);
+     a.quadraticCurveTo(base+dx*.23+1,y-dy*.71,base+1.5,y);a.fill();
+     if(b===9&&dy>26&&rng()<.54){a.fillStyle=palette[4];a.beginPath();a.ellipse(base+dx,y-dy,.9,3,-dx*.04,0,Math.PI*2);a.fill();}
+    }
+   }
+  }
+  if(cache.size>=9)cache.delete(cache.keys().next().value);
+  cache.set(key,rows);return rows;
+ }
+ function paintGrass(ctx,camera,tiles,snow,ambient,shade,clock,yaw,lean){
+  if(!ctx.drawImage||!Number.isFinite(ctx.canvas?.width))return;
+  const {eye,project:P,width:w,height:h}=camera,range=46;
+  const rows=[],atlases=[],fx=Math.cos(yaw),fy=Math.sin(yaw);
+  for(const {x,y,tile} of tiles){
+   if((x+12.5-eye.x)**2+(y+12.5-eye.y)**2>(range+18)**2)continue;
+   if(!["town","village","meadow","field","forest"].includes(tile.land))continue;
+   for(const t of terrainTufts(x,y,tile)){
+    const dx=t.x-eye.x,dy=t.y-eye.y,d=dx*fx+dy*fy;
+    if(d<camera.near||d>=range||d>=camera.ridge||Math.abs(dy*fx-dx*fy)>d*w*.56/camera.focal+2)continue;
+    const p=P(t.x,t.y),scale=camera.scaleAt(t.x,t.y);
+    if(p[0]<-scale||p[0]>w+scale||p[1]>h+scale*1.1)continue;
+    const fade=Math.min(1,(range-d)/(.47*range));
+    const density=((t.seed>>>8)&255)/255;
+    const opacity=Math.min(1,Math.max(0,(fade-density*.78)/.22));
+    if(!opacity)continue;
+    const size=t.height*Math.min(1,(range-d)*.08)*Math.min(1,(.44-snow)*5);
+    if(size*scale<.82)continue;
+    const kind=t.crop?(t.crop.id==="wheat"||t.crop.id==="barley"||t.crop.id==="rye"||t.crop.id==="rape"?1:2):0;
+    if(!atlases[kind])atlases[kind]=tuftRows(kind,ambient,shade);
+    if(!atlases[kind])return;
+    rows.push({d,t,size,kind,opacity});
+   }
+  }
+  if(!rows.length)return;
+  rows.sort((a,b)=>b.d-a.d);
+  // The two ranks have separate world roots. Project independently so
+  // their order and separation track the camera as the player turns.
+  const alpha=ctx.globalAlpha;
+  for(const {d,t,size,kind,opacity} of rows){
+   ctx.globalAlpha=alpha*opacity;
+   const wind=Math.sin(clock*1.62+t.phase)*.071+Math.sin(clock*2.4+t.phase*.41)*.031;
+   const theta=(t.seed%73)*.086,rx=.39*Math.cos(theta),ry=.39*Math.sin(theta);
+   const side=rx*fx+ry*fy>=0?1:-1;
+   for(let i=0;i<2;i++){
+    const s=i?-side:side,x=t.x+rx*s,y=t.y+ry*s,q=P(x,y);
+    const high=size*(1.11+i*((t.seed%7)-3)*.07),top=P(x+high*wind,y+high*wind*.47,high);
+    const height=q[1]-top[1],width=camera.scaleAt(x,y)*(1.6+((t.seed>>8)&31)*.009);
+    if(height<.68)continue;
+    ctx.drawImage(atlases[kind][(t.seed>>(i*7))&7],q[0]-width*.5+(top[0]-q[0])*.15,q[1]-height*.86,width,height);
+   }
+  }
+  ctx.globalAlpha=alpha;
+  // Project individual leaning stalks in three dimensions. Each fan
+  // shares a root on the ground and flexes towards the same gust.
+  for(let j=0;j<2;j++){
+   ctx.beginPath();
+   for(const {d,t,size} of rows){
+    if(d>(lean?10:15))continue;
+    const wind=Math.sin(clock*1.62+t.phase)*.071+Math.sin(clock*2.4+t.phase*.41)*.031;
+    for(let k=0;k<3;k++){
+     const a=t.phase+k*2.4,r=.16+((t.seed>>(k*4))&15)*.026;
+     const dx=Math.sin(a),dy=Math.cos(a),x=t.x+dx*r,y=t.y+dy*r;
+     const z=size*(.36+((t.seed>>(k+5))&15)*.038)*Math.min(1,((lean?10:15)-d)*.27);
+     const q=P(x,y),width=Math.max(.4,camera.scaleAt(x,y)*.012);
+     for(let b=0;b<3;b++){
+      const bend=(b-1)*.37+j*.17,high=z*(b===1?.92:.69)*(1+j*.08);
+      const u=high*(wind+dx*bend),v=high*(wind*.47+dy*bend);
+      const m=P(x+u*.25,y+v*.25,high*.58),tip=P(x+u,y+v,high);
+      ctx.moveTo(q[0]-width,q[1]);ctx.lineTo(m[0]-.67*width,m[1]);ctx.lineTo(tip[0],tip[1]);ctx.lineTo(m[0]+.67*width,m[1]);ctx.lineTo(q[0]+width,q[1]);
+      ctx.closePath();
+     }
+    }
+   }
+   ctx.fillStyle=shade(j?"#a7ae5c":"#596730",ambient);ctx.fill();
+  }
  }
  function sampleBeforeStep(){
   const actors=new Map();for(const n of g.traffic){const p=E.npcPoint(n);actors.set(n.id,{...p,a:E.npcHeading(n)});}
@@ -6904,6 +7037,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    c.fillStyle=sunlight.night?"#1c2b36":"#b3c8cf";c.fillRect(0,0,width,height);
    const land=E.landAt(view.origin.x,view.origin.y);c.fillStyle=shade(snowTone(palettes[land]||palettes.town),ambient);c.fillRect(0,horizon,width,height-horizon);
    if(snow>0)alpineView(c,view.origin,view.heading,side<0?1.24:1.32,width,horizon,sunlight.level,Math.min(1,Math.sqrt(snow)*1.24),true);
+   if(snow>0)valleySides(c,view,view.heading,snow,sunlight,weather,true);
    const sampleGround=side<0&&!inMotion&&!view.terrain;
    if(sampleGround){
     // The sampled ground is static. Reuse it only for exactly the same
@@ -7340,78 +7474,126 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  // Two periodic panoramas. Midpoint displacement gives both the big cols
  // and small crags. Both silhouettes wrap continuously over a full turn.
  function alpineStrip(near){
-  const W=2048,H=176,rng=streetRandom(near?68411:29594),c=streetSurface(W,H);
-  if(!c||!c.createLinearGradient)return null;
-  const ridge=new Float32Array(W+1),step=near?128:64;
-  for(let i=0;i<W;i+=step)ridge[i]=near?99+41*rng():(i/step)%2?73+29*rng():13+52*rng();
-  ridge[W]=ridge[0];
-  for(let d=step;d>1;d/=2)for(let i=0;i<W;i+=d){
-   ridge[i+d/2]=Math.min(H-23,Math.max(6,(ridge[i]+ridge[i+d])*.5+(rng()-.5)*Math.pow(d,.86)*(near?.41:.97)));
+  const W=4096,H=near?144:248,rng=streetRandom(near?68411:29594),c=streetSurface(W,H);
+  if(!c||!c.createImageData||!c.putImageData||!c.createLinearGradient)return null;
+  // One periodic height field per belt. Refine in both azimuth and
+  // depth so the spurs, saddles and avalanche chutes really occlude.
+  const mask=W-1,D=128,field=new Float32Array((D+1)*W);
+  for(let x=0;x<W;x+=D){
+   field[x]=near?73+40*rng():26+104*rng();
+   field[W*D+x]=H+4+47*rng();
   }
-  // Rasterise strips from the watershed towards the viewer. As two
-  // drifting ridges intersect, their gradients form branching rock spurs.
-  // Steep and sheltered faces keep more exposed rock than broad shoulders.
-  const img=c.createImageData(W,H),pixels=img.data,row=new Float32Array(W),prev=new Float32Array(W);
-  const mask=W-1;
-  const sample=x=>{const i=Math.floor(x);return ridge[i&mask]+(ridge[(i+1)&mask]-ridge[i&mask])*(x-i);};
-  for(let z=0;z<=120;z++){
-   for(let x=0;x<W;x++){
-    const a=sample(x-z*.52),b=sample(x+z*.43),d=sample(x+z*.11);
-    row[x]=z*(near?1.1:1.6)+d*.36+.64*Math.min(a,b)+Math.min(1,z*.12)*(.22*sample(x+133-z*.78)-12);
+  for(let d=D;d>=2;d/=2){
+   const k=d/2,swing=Math.pow(d,.83)*(near?.61:d>=64?1.66:d>=16?.97:.47);
+   for(let z=0;z<D;z+=d)for(let x=0;x<W;x+=d){
+    const a=z*W+x,b=z*W+((x+d)&mask),off=d*W;
+    field[a+k*W+k]=.25*(field[a]+field[b]+field[a+off]+field[b+off])+(rng()-.5)*swing;
    }
-   for(let x=0;x<W;x++){
-    const y=Math.max(0,Math.floor(row[x])),last=z?Math.max(0,Math.floor(prev[x])):y;
-    if(last>=H||y<last)continue;
-    const cross=(row[(x+1)&mask]-row[(x-1)&mask])*.5;
-    const slope=(row[(x+4)&mask]-row[(x-4)&mask])*.125;
-    const sun=Math.max(0,Math.min(1,.5-cross*.18-slope*.24));
-    const shade=near?Math.max(0,Math.min(1,(y-109)*.015)):Math.max(0,Math.min(1,(y-67)*.009));
-    const bank=near?y<111&&Math.abs(slope)<.65:Math.abs(cross*.45+slope*.65)<1.35+rng()*.75-y*.007&&y<114+rng()*21;
-    const value=(near?bank?146+sun*62:82+sun*48:bank?163+sun*94:75+sun*80)+(rng()-.5)*15;
-    const blue=bank?Math.min(1,(263-value)/102):1;
-    const base=value*(1-shade)+shade*176;
-    for(let i=last;i<=Math.min(y,H-1);i++){
-     const k=(i*W+x)*4;pixels[k]=base;pixels[k+1]=base+blue*22;pixels[k+2]=base+blue*41;pixels[k+3]=255;
+   for(let z=0;z<=D;z+=k)for(let x=(z&k)?0:k;x<W;x+=d){
+    const a=z*W+x,lo=z*W+((x-k)&mask),hi=z*W+((x+k)&mask);
+    field[a]=(z===0||z===D?.5*(field[lo]+field[hi]):.25*(field[lo]+field[hi]+field[a-k*W]+field[a+k*W]))+(rng()-.5)*swing;
+   }
+  }
+  if(!near){
+   const raw=field.slice();
+   // Fold around the local fall line, exposing steeper granite faces.
+   for(let z=0;z<D;z++){
+    const row=z*W,fwd=Math.min(D,z+18)*W,back=Math.max(0,z-18)*W;
+    for(let x=0;x<W;x++){
+     const h=raw[row+x],mean=(raw[row+((x-22)&mask)]+raw[row+((x+22)&mask)]+raw[fwd+x]+raw[back+x])*.25;
+     const t=h-mean;
+     field[row+x]=h+.6*(Math.abs(t+1.5)-5)+.16*t;
     }
    }
-   prev.set(row);
+  }
+  for(let x=W*D;x<field.length;x++)field[x]=Math.max(H,field[x]);
+  const img=c.createImageData(W,H),pixels=img.data;
+  const limit=t=>Math.min(1,Math.max(0,t));
+  for(let z=0;z<D;z++){
+   const ahead=Math.min(D,z+5),behind=Math.max(0,z-5),row=z*W,next=row+W,prev=Math.max(0,row-W);
+   // Sweep from the light across the seam first, so a peak can cast
+   // a shadow on a face on the opposite side of the texture wrap.
+   let shadow=H;
+   for(let x=-384;x<W;x++){
+    const i=x&mask,y=field[row+i];
+    shadow=Math.min(y,shadow+.48);
+    if(x<0||y>=H)continue;
+    const last=Math.min(H-1,Math.floor(field[next+i]));
+    if(last<0||last<Math.floor(y))continue;
+    const left=(x-2)&mask,right=(x+2)&mask;
+    const across=(field[row+right]-field[row+left])*.065+(field[row+((x+10)&mask)]-field[row+((x-10)&mask)])*.037;
+    const down=(field[next+i]-field[prev+i])*(z?.06:.12)+(field[ahead*W+i]-field[behind*W+i])*.38/(ahead-behind);
+    const small=(field[row+((x+1)&mask)]-field[row+((x-1)&mask)])*.5-across;
+    const steep=across*across+down*down,normal=1/Math.sqrt(1+steep);
+    const exposed=limit(1-(y-shadow)*.19),light=limit((.55-.82*across+.16*down)*normal);
+    const snow=near?limit(.26+(normal-.95)*12+(rng()-.5)*.33):limit(1.06+(normal-.686)*12+.82*small+(rng()-.5)*.41);
+    const fog=limit((near?.06:.13)+(1-z/D)*.12+(near?.39:.74)*(y*y/(H*H))**2);
+    const sun=(.04+.96*exposed)*light;
+    const luminance=29+sun*(near?34:75)+snow*(93+sun*70)+(rng()-.5)*14-10*small;
+    const cool=limit(1.09-sun*1.27);
+    const r=luminance*(1-fog)+fog*175;
+    const g=(luminance+cool*20)*(1-fog)+fog*204;
+    const b=(luminance+cool*(snow*16+32))*(1-fog)+fog*221;
+    for(let v=Math.max(0,Math.floor(y));v<=last;v++){
+     const p=4*(v*W+x);pixels[p]=r;pixels[p+1]=g;pixels[p+2]=b;pixels[p+3]=255;
+    }
+   }
+  }
+  // Vary the wooded skyline by the height of its individual spruce tips.
+  if(near){
+   const crowns=new Uint8Array(W);
+   for(let x=0;x<W;x++){
+    let p=x*4;while(p<pixels.length&&!pixels[p+3])p+=W*4;
+    crowns[x]=Math.floor(p/(W*4));
+   }
+   for(let x=0;x<W;x++){
+    const cap=1+Math.floor(rng()*5),tone=48+36*rng(),y=crowns[x];
+    for(let v=-cap;v<=0;v++){
+     const i=4*((y+v)*W+x);
+     pixels[i]=tone;pixels[i+1]=tone+21;pixels[i+2]=tone+29;pixels[i+3]=255;
+     if(v<-1)pixels[i+3]=Math.floor(255*(.54+.46*(v+cap)/cap));
+    }
+    const y0=Math.floor(H-13+4*Math.sin(x*Math.PI/256)+3*Math.cos(x*Math.PI/128)+4*Math.sin(x*Math.PI/512)-rng()*6);
+    for(let v=y0;v<H;v++){
+     const i=4*(v*W+x);pixels[i]=tone;pixels[i+1]=tone+21;pixels[i+2]=tone+29;pixels[i+3]=255;
+    }
+   }
   }
   c.putImageData(img,0,0);
   if(near){
-   // Valleys behind a dark strip of tightly packed conifers.
-   c.fillStyle="#7591a5";c.beginPath();
-   for(let x=0;x<W;x++){
-    const y=H-14+Math.sin(x*Math.PI/128)*5+Math.cos(x*Math.PI/64)*4;
-    c.moveTo(x,y-2-rng()*7);c.lineTo(x+2,H);c.lineTo(x-2,H);c.closePath();
-   }
-   c.fill();
+   // Descending roads reveal the join between valley mist and snow.
+   const haze=c.createLinearGradient(0,H-33,0,H);
+   haze.addColorStop(0,"rgba(179,203,216,0)");
+   haze.addColorStop(.5,"rgba(184,205,220,.23)");
+   haze.addColorStop(1,"#cedfe9");c.fillStyle=haze;
+   c.fillRect(0,H-33,W,33);
   }
-  const veil=c.createLinearGradient(0,near?138:85,0,H);
-  veil.addColorStop(0,"rgba(205,222,235,0)");veil.addColorStop(.74,"rgba(175,197,214,.26)");veil.addColorStop(1,near?"#d6e3e8":"#d9e5ee");
-  c.globalCompositeOperation="source-atop";c.fillStyle=veil;c.fillRect(0,0,W,H);
   const dark=streetSurface(W,H);if(!dark)return null;
   dark.drawImage(c.canvas,0,0);dark.globalCompositeOperation="source-atop";
-  dark.fillStyle=near?"rgba(15,31,54,.86)":"rgba(22,44,69,.8)";dark.fillRect(0,0,W,H);
+  dark.fillStyle=near?"rgba(11,24,47,.86)":"rgba(15,32,60,.82)";dark.fillRect(0,0,W,H);
   return {light:c.canvas,dark:dark.canvas};
  }
  function alpineView(ctx,eye,yaw,fov,w,horizon,level,coverage,mirrored=false){
-  if(!coverage||!Number.isFinite(ctx.canvas?.width)||!ctx.drawImage)return;
+  if(!(coverage>0&&fov>0&&w>0&&horizon>0)||!Number.isFinite(ctx.canvas?.width)||!ctx.drawImage)return;
   ctx.save();
   if(mirrored){ctx.translate(w,0);ctx.scale(-1,1);}
-  const tau=Math.PI*2;
+  const tau=Math.PI*2,focal=w*.5/Math.tan(.5*fov);
+  // Optical height rather than stretching every peak to the current
+  // skyline. Distant rock and the wooded spurs travel at different speeds.
   for(let layer=0;layer<2;layer++){
    const name=layer?"foothills":"massif";
    const atlas=streetMaterials[name]||(streetMaterials[name]=alpineStrip(layer));
    if(!atlas)continue;
-   // Camera-relative displacement from periodic landmarks at two depths.
-   const distance=layer?2250:7300;
-   const phase=yaw+.31*Math.sin(eye.x/distance)*Math.sin(yaw)-.31*Math.sin(eye.y/distance)*Math.cos(yaw);
-   const W=atlas.light.width,H=atlas.light.height,span=W*fov/tau,start=((W*phase/tau-span*.5)%W+W)%W;
-   const part=Math.min(span,W-start),cut=w*part/span;
+   const distance=layer?1350:6200,W=atlas.light.width,H=atlas.light.height;
+   const ux=.23*Math.sin(eye.x/distance),uy=.23*Math.sin(eye.y/distance);
+   const phase=angle=>angle+ux*Math.sin(angle)-uy*Math.cos(angle);
+   const height=Math.min(horizon*1.11,Math.max(horizon*(layer?.71:.84),focal*H*tau/W)),top=horizon+1-height;
+   const left=phase(yaw-fov*.5),right=phase(yaw+fov*.5),span=W*(right-left)/tau;
+   const start=((W*left/tau)%W+W)%W,part=Math.min(span,W-start),cut=w*part/span;
    const paint=(img,alpha)=>{
     ctx.globalAlpha=coverage*alpha;
-    ctx.drawImage(img,start,0,part,H,0,0,cut,horizon+1);
-    if(part<span)ctx.drawImage(img,0,0,span-part,H,cut-.25,0,w-cut+.25,horizon+1);
+    ctx.drawImage(img,start,0,part,H,0,top,cut,height);
+    if(part<span)ctx.drawImage(img,0,0,span-part,H,cut-.25,top,w-cut+.25,height);
    };
    if(level<.98)paint(atlas.dark,1);
    if(level>.01)paint(atlas.light,level);
@@ -7862,17 +8044,74 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   };
   const trunk=v.species==="birch"?"#bcb9a2":"#534b39";
   twig(71,191,72,39,4,trunk);twig(70,190,71,83,1.2,v.species==="birch"?"#e4dfcd":"#8e7758");
-  if(v.conifer){
-   const span=(v.species==="pine"?126:154)-(winter?9:0);
+  if(v.conifer&&winter){
+   // Project successive whorls from the back of the tree to the front.
+   // The snow follows the upper edge of each bough; the hanging shoots
+   // below it leave gaps through which the shaded trunk is still visible.
+   const pine=v.species==="pine",start=pine?122:144+rng()*7;
+   const shape=(color,points)=>{
+    brush.beginPath();brush.moveTo(...points[0]);
+    for(let i=1;i<points.length;i++)brush.lineTo(...points[i]);
+    brush.closePath();brush.fillStyle=color;brush.fill();
+   };
+   shape("#352f2b",[[68,192],[71,1],[73,1],[75,192]]);
+   shape("#836e58",[[68.5,192],[71,50],[71,192]]);
+   twig(69,191,70,159,1,"#b6a999");
+   const count=pine?17:21;
+   let angle=rng()*6.28;
+   for(let i=count;i>=1;i--){
+    const t=i/count,root=4+t*start+rng()*3,span=(64-v.tone*1.2)*Math.pow(t,.70+v.tone*.08)*(.78+rng()*.24);
+    const arms=[];
+    angle+=2.4+rng()*.36;
+    for(let k=0;k<5;k++){
+     const a=angle+k*1.257+rng()*.26;
+     arms.push([Math.cos(a),Math.sin(a)]);
+    }
+    arms.sort((a,b)=>a[1]-b[1]);
+    for(const [side,z] of arms){
+     const reach=span*(.76+rng()*.29),dx=side*reach;
+     const dy=2+reach*(.14+z*.11+rng()*.19);
+     const light=side<-.2?2:side>.3?0:1;
+     const n=5+Math.floor(reach*.25),sprays=[],ice=[],bottom=[],top=[];
+     const size=(.43+t*.7)*(.73+rng()*.48);
+     const bow=2+rng()*t*6;
+     for(let j=0;j<=n;j++){
+      const u=j/n,x=72+u*dx+(rng()-.5)*size*3,y=root+u*(dy+bow*(1-u))+(rng()-.5)*size*2.4;
+      const mass=size*(1-.5*u),length=(4+9*rng())*mass;
+      bottom.push([x,y+length*.58]);
+      top.push([x,y-2*mass]);
+      for(let k=0;k<4;k++){
+       const run=mass*side*(2+rng()*9)+(rng()-.5)*7,drop=length*(.42+rng());
+       sprays.push([[x-2*mass,y-1],[x+run,y+drop],[x+2*mass,y]]);
+      }
+      const cap=mass*(2+rng()*6);
+      ice.push([x,y-cap]);
+     }
+     shape(tones[0],top.concat(bottom.reverse()));
+     for(let k=0;k<2;k++){
+      brush.beginPath();
+      for(let j=k;j<sprays.length;j+=2){
+       const q=sprays[j];brush.moveTo(...q[0]);brush.lineTo(...q[1]);brush.lineTo(...q[2]);brush.closePath();
+      }
+      brush.fillStyle=k?tones[light+1]:tones[0];brush.fill();
+     }
+     const shade=4+light+Math.floor(2*rng());
+     shape(tones[shade],ice.concat(top.map(([x,y])=>[x,y+size*(2+rng()*3)]).reverse()));
+     if(rng()>.13){
+      const peak=ice.map(([x,y])=>[x-1.2*size,y-size*rng()*2]);
+      shape(tones[shade+4],peak.concat(ice.map(([x,y])=>[x,y+size*(1+rng()*2)]).reverse()));
+     }
+    }
+   }
+   twig(72,13,72,.5,1.5,tones[3]);
+   for(let j=0;j<9;j++)twig(72,j+1,72+(j%2?1:-1)*(1+rng()*j),3+j*1.1,1.4,tones[j%2?6:9]);
+  }else if(v.conifer){
+   const span=v.species==="pine"?126:154;
    twig(71,191,72,77,5.4,trunk);twig(69,191,70,78,1.9,"#896a4b");
    twig(72,14,72,1,1.45,tones[6]);
    for(let i=0;i<7;i++)for(const sign of [-1,1])twig(72,i+2,72+sign*(i+1),4+i*1.55,1.3,tones[sign<0?8:4]);
-   if(winter){
-    twig(72,18,72,2,1.4,tones[7]);
-    for(let i=0;i<6;i++)for(const side of [-1,1])twig(72,3+2*i,72+side*(i+1),5+2.2*i,1.8,tones[side===1?7:10]);
-   }
    for(let i=21;i>=0;i--){
-    const y=(winter?15:6)+i*span/22,r=(5+i*2.56)*(.85+rng()*.22);
+    const y=6+i*span/22,r=(5+i*2.56)*(.85+rng()*.22);
     for(const side of [-1,1]){
      const drop=5+r*.23+rng()*4;
      twig(72,y,72+side*r,y+drop,2,tones[2]);
@@ -7881,7 +8120,6 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
       leaves(x,Y,Math.min(11,r*(1-.72*d)),Math.floor(rng()*4+1));
       leaves(x,Y-3,Math.min(6,2+r*.1),Math.floor((side<0?5:3)+rng()*4));
       twig(x,Y,x+side*(1+rng()*4),Y-4-rng()*4,1.3,tones[side<0?9:6]);
-      if(winter&&j%2===0)leaves(x,Y-5,3.7+(1-d)*2.5,side<0?11:9);
      }
     }
    }
@@ -8027,6 +8265,75 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
  }
  // Keep the pinhole camera affine locally for authored meshes. At a
  // crest, sample long ribbons every 9 m, including the verge and paint.
+ // Traverse the valley in world space. The mesh and the foot of each
+ // spruce use the same triangulation. Draw far cells first, independently
+ // of the frame-time budget, so the skyline never jumps when detail drops.
+ function valleySides(ctx,camera,yaw,snow,light,weather,mirror=false){
+  if(!E.mountainBank||snow<=.01)return;
+  const s=E.bankStep,eye=mirror?camera.origin:camera.eye,fx=Math.cos(yaw),fy=Math.sin(yaw);
+  const range=mirror?83:188,half=mirror?.85:.5*camera.width/camera.focal;
+  const {sunX,sunY,direct}=shadowSky(light,weather),level=light.level;
+  const project=camera.project,pad=s*.76,items=[],vertices=new Map();
+  const X=Math.floor(eye.x/s)*s,Y=Math.floor(eye.y/s)*s;
+  const vertex=(x,y)=>{
+   const key=x*131072+y;
+   let v=vertices.get(key);
+   if(!v){
+    v={x,y,z:E.mountainBank(x,y),p:project(x,y)};vertices.set(key,v);
+   }
+   return v;
+  };
+  const R=Math.ceil(range/s)*s;
+  for(let x=X-R;x<=X+R;x+=s)for(let y=Y-R;y<=Y+R;y+=s){
+   const u=x+s*.5-eye.x,v=y+s*.5-eye.y,d=u*fx+v*fy,r2=u*u+v*v;
+   if(d<1-pad||r2>range*range||Math.abs(-u*fy+v*fx)>d*half+pad*(1+half))continue;
+   const a=vertex(x,y),b=vertex(x+s,y),c=vertex(x,y+s),e=vertex(x+s,y+s);
+   if(!(a.z||b.z||c.z||e.z))continue;
+   items.push({a,b,c,e,d,r:Math.sqrt(r2)});
+  }
+  if(!items.length)return;
+  items.sort((a,b)=>b.d-a.d);
+  const clamp=t=>Math.min(1,Math.max(0,t));
+  ctx.save();ctx.lineJoin="round";ctx.lineWidth=.84;
+  // Normal-dependent snow, blue ambient occlusion and exposed slate on
+  // the steep inner faces of a cut. Diffuse fill remains on overcast days.
+  // Share normals across adjacent triangles. Interpolate luminance in
+  // screen space along the gradient of the three projected samples.
+  function tone(v){
+   if(v.value!==undefined)return v.value;
+   const {x,y}=v;
+   const dx=(E.mountainBank(x+s,y)-E.mountainBank(x-s,y))/(2*s);
+   const dy=(E.mountainBank(x,y+s)-E.mountainBank(x,y-s))/(2*s);
+   const slope=Math.hypot(dx,dy),nz=1/Math.sqrt(1+slope*slope);
+   const diffuse=clamp(.57+(.32+direct*.54)*nz*(dx*sunX+dy*sunY)-.21*slope);
+   const rock=clamp((slope-.48)*2.55);
+   return v.value=(151+96*diffuse)*(1-rock)+(63+68*diffuse)*rock;
+  }
+  function color(lum,fog){
+   const tint=clamp((245-lum)/128);
+   const r=lum*(1-fog)+195*fog,g=(lum+7+13*tint)*(1-fog)+214*fog,b=(lum+12+23*tint)*(1-fog)+226*fog;
+   return 'rgb('+Math.floor(r*(.16+.84*level))+','+Math.floor(g*(.23+.77*level))+','+Math.floor(b*(.33+.67*level))+')';
+  }
+  function face(a,b,c,fog){
+   if(!a.p||!b.p||!c.p||!(a.z||b.z||c.z))return;
+   const A=tone(a),B=tone(b),C=tone(c),lo=Math.min(A,B,C),hi=Math.max(A,B,C);
+   const [x,y]=a.p,u=b.p[0]-x,v=b.p[1]-y,m=c.p[0]-x,n=c.p[1]-y,det=u*n-v*m;
+   let fill;
+   if(!mirror&&hi-lo>3&&Math.abs(det)>9&&ctx.createLinearGradient){
+    const gx=((B-A)*n-(C-A)*v)/det,gy=((C-A)*u-(B-A)*m)/det;
+    const f=1/(gx*gx+gy*gy),l=(lo-A)*f,h=(hi-A)*f;
+    fill=ctx.createLinearGradient(x+gx*l,y+gy*l,x+gx*h,y+gy*h);
+    fill.addColorStop(0,color(lo,fog));fill.addColorStop(1,color(hi,fog));
+   }else fill=color((A+B+C)/3,fog);
+   ctx.fillStyle=ctx.strokeStyle=fill;ctx.beginPath();ctx.moveTo(...a.p);ctx.lineTo(...b.p);ctx.lineTo(...c.p);ctx.closePath();ctx.fill();ctx.stroke();
+  }
+  for(const {a,b,c,e,r} of items){
+   const fog=clamp((r/range)**1.6+weather.mist*.45+weather.rain*.07);
+   ctx.globalAlpha=clamp(snow*1.65)*clamp((range-r)/(range*.27));
+   face(a,b,c,fog);face(e,c,b,fog);
+  }
+  ctx.restore();
+ }
  function terrainRelief(x,y,radius,pose){
   const profiles=[];
   for(const r of E.roadsNear(x,y,radius+65)){
@@ -8044,7 +8351,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
     const t=Math.max(0,(side-14)/41);
     z=Math.max(z,E.roadHeight(p,dx*r.dx+dy*r.dy)*(1-t*t*(3-2*t)));
    }
-   return alpine?z+E.mountainHeight(x,y):z;
+   return alpine?z+E.mountainHeight(x,y)+(E.mountainBank?.(x,y)||0):z;
   };
   // Measure elevations relative to the player's tangent plane. This avoids
   // lifting a vehicle above its road at the transition to the next segment.
@@ -9477,33 +9784,24 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   for(let x=bx;x<camera.x+ex+30;x+=25)for(let y=by;y<camera.y+ey+30;y+=25){
    if(!terrainTileVisible(camera,x,y,sight))continue;
    const tile=terrainTile(x,y),{land,free,crop}=tile,color=crop?crop.color:palettes[land];if(land!==base||land==="field"){if(!ground.has(color))ground.set(color,[]);ground.get(color).push([x,y]);}
-   if(free||tile.trees.length)tiles.push({x,y,tile});
+   if(free||tile.trees.length||snow<.44&&oblique&&(x+12.5-camera.eye.x)**2+(y+12.5-camera.eye.y)**2<64*64)tiles.push({x,y,tile});
   }
   for(const [color,items] of ground){ctx.fillStyle=snowTone(color,color===palettes.water?"#acccdc":"#edf4f8",.92);if(oblique){ctx.beginPath();for(const [x,y] of items)appendPolygon(camera.groundPolygon([[x,y],[x+25.25,y],[x+25.25,y+25.25],[x,y+25.25]]));ctx.fill();}else for(const [x,y] of items){const p=P(x,y);ctx.fillRect(p[0],p[1],25.25*z,25.25*z);}}
   if(!lockedMotion&&ctx.createPattern&&Number.isFinite(ctx.canvas?.width)&&!["water","boundary","beach"].includes(base)){
    const lawn=snow>.35?streetMaterials.drift||(streetMaterials.drift=lawnGrain(ctx,true)):streetMaterials.lawn||(streetMaterials.lawn=lawnGrain(ctx));
    if(lawn){ctx.save();groundGrain(ctx,camera,yaw,w,h,dpr,lawn,28);ctx.restore();}
   }
+  if(snow>0&&oblique)valleySides(ctx,camera,yaw,snow,sunlight,weather);
   // Actual curved shore surface is painted over the coarse terrain tiles.
   const shoreBands=E.coastBands(camera.x,camera.y,sight+45,25);
   for(const kind of ["sand","water"])for(const band of shoreBands)polygon(camera.groundPolygon(band[kind].map(q=>[q.x,q.y])),kind==="sand"?shade("#ddc48c",ambient):shade("#6ea3bc",ambient));
   for(const wave of E.coastWaves(camera.x,camera.y,sight+15,visualT))line(wave.a.x,wave.a.y,wave.b.x,wave.b.y,wave.foam?"rgba(224,244,239,.76)":"rgba(195,229,232,.48)",wave.width);
+  if(snow<.44&&oblique)paintGrass(ctx,camera,tiles,snow,ambient,shade,visualT,yaw,detailQuality===0);
   // Draw details after the batched terrain; no repeated paint of same-colour tiles.
   for(const {x,y,tile} of tiles){
    const {land,shrubs,trees}=tile;
    const tileDistance=Math.hypot(x+12-pose.x,y+12-pose.y),farDetail=oblique&&tileDistance>78;
-   if(snow<.44&&oblique&&!farDetail&&detailQuality>0&&["meadow","forest","village","field"].includes(land)&&Math.hypot(x+12-pose.x,y+12-pose.y)<75){
-    const crop=tile.crop;
-    ctx.beginPath();let count=0;
-    for(const tuft of terrainTufts(x,y,tile)){
-     const px=tuft.x,py=tuft.y,q=P(px,py),height=crop?Math.min(1.2,crop.height||.28):tuft.height;
-     const tip=P(px+.08,py,height);ctx.moveTo(...q);ctx.lineTo(...tip);count++;
-    }
-    if(count){ctx.strokeStyle=crop?crop.row:shade("#6b8748",ambient);ctx.lineWidth=.8;ctx.stroke();}
-   }
-   if(oblique&&!farDetail&&detailQuality>0&&["meadow","field","village"].includes(land)&&Math.hypot(x+12-pose.x,y+12-pose.y)<90){
-    for(let i=0;i<9;i++){const seed=(Math.imul(x+i*7,73856093)^Math.imul(y+i*11,19349663))>>>0,px=x+1+(seed%230)/10,py=y+1+((seed>>>9)%230)/10,q=P(px,py);ctx.fillStyle=i%2?"rgba(58,73,37,.10)":"rgba(223,218,175,.13)";ctx.beginPath();ctx.ellipse(q[0],q[1],Math.max(.5,camera.scaleAt(px,py)*.14),Math.max(.35,camera.scaleAt(px,py)*.06),0,0,Math.PI*2);ctx.fill();}
-   }
+   if(!tile.free&&!trees.length)continue;
    if(oblique&&!farDetail&&shrubs?.length&&(land!=="town"||((Math.floor(x/25)*17+Math.floor(y/25)*11)%5===0)))for(const [px,py,r] of shrubs)if(visible(px,py,2))add(px,py,()=>bush(px,py,r),60);
    if(land==="town"||land==="village"){
     for(const [px,py,size] of trees){
