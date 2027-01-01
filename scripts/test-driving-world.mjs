@@ -2164,6 +2164,21 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
  assert.ok(samples[0]?.k.gas&&samples[0]?.k.left);
  documentHandlers.touchend(ev([steer],[third]));documentHandlers.touchend(ev([third],[]));nextFrame(650);
  assert.ok(!q.gasManual);
+ // Both orders of lifting two fingers after a single 25 ms step must
+ // produce the same short correction without replaying the accelerator.
+ for(const pedalFirst of [true,false]){
+  const t=pedalFirst?650:900;
+  q.v=8/3.6;q.steering=0;q.touchTurn=0;
+  documentHandlers.touchstart(ev([foot],[foot]));nextFrame(t+75);
+  samples.length=0;const a=q.a;
+  documentHandlers.touchstart(ev([turn],[foot,turn]));nextFrame(t+100);
+  assert.equal(samples.length,1);
+  documentHandlers.touchend(ev(pedalFirst?[foot,turn]:[turn,foot],[]));nextFrame(t+250);
+  assert.equal(samples.filter(s=>s.k.right).length,2,"50 ms moving steering correction");
+  assert.ok(samples[0].k.right&&samples[1].k.right&&samples.slice(1).every(s=>!s.k.gas));
+  assert.ok(E.ang(q.a-a)>.003,"short right press must turn in either release order");
+ }
+ console.log("PASS: brief two-finger steering and accelerator release in both orders.");
  delete doc.elementFromPoint;E.step=original;E.signal=originalSignal;nav.maxTouchPoints=savedNav;
 }
 console.log("PASS: coordinate hit-testing of retargeted iOS multi-touch, document capture, pointerup without touchend, sub-frame release/repress below cap, acceleration and brake re-arm.");

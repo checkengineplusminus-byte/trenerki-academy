@@ -722,6 +722,53 @@ body[data-kids=true] #word-panel footer{display:none}
 body[data-kids=true] #word-note{font-size:17px}
 body[data-kids=true] #road-quiz-result{display:block;max-height:150px;overflow:auto;-webkit-line-clamp:unset}
 body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
+/* The wheel and the pedals share the old pad’s footprint. Walking has its own stick. */
+#touch-wheel{display:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+#steer-hint:not([hidden]){display:block;margin:-4px 0 12px;line-height:1.35;color:#c6e4eb}
+@media(pointer:fine) and (hover:hover){#steer-options{display:none}}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false]{
+ --rim:clamp(102px,34vw,146px);--small:clamp(40px,12.6vw,63px);
+ grid-template-columns:var(--rim) var(--small) var(--small) minmax(0,1fr) minmax(0,1.12fr);
+ grid-template-rows:repeat(2,calc((var(--rim) - 4px)/2));gap:4px
+}
+@media (max-height:450px){
+ #drive-pad[data-touch=true][data-steering=wheel][data-walk=false]{--rim:clamp(92px,29dvh,111px)}
+}
+@media (min-width:530px){
+ #drive-pad[data-touch=true][data-steering=wheel][data-walk=false]{
+  grid-template-columns:var(--rim) var(--small) var(--small) minmax(0,1fr) clamp(84px,16vw,134px) clamp(88px,17vw,143px);
+  padding-inline:clamp(0px,calc((100vw - 560px)/10),46px)
+ }
+}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] #touch-wheel{display:block;grid-area:1/1/3/2;place-self:center;width:var(--rim);height:var(--rim)}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] :is([data-key=left],[data-key=right]){display:none}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] button{min-width:0;border-radius:13px;font-weight:800;line-height:1;padding:2px}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] #sl{grid-area:1/2}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] #sr{grid-area:1/3}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] :is(.sig,#handbrake,[data-key=reverse]){font-size:0!important}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] .sig:after{content:"";display:block;margin:auto;width:24px;height:17px;background:currentColor;clip-path:polygon(0 50%,50% 0,50% 27%,100% 27%,100% 73%,50% 73%,50% 100%)}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] #sr:after{transform:scaleX(-1)}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] #handbrake{grid-area:2/2}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] #handbrake:after{content:"(P)";font-size:15px}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] [data-key=reverse]{grid-area:2/3}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] [data-key=reverse]:after{content:"↓ R";font-size:15px}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] .gas{grid-area:1/-2/3/-1;background:linear-gradient(#248b70,#105845);border-color:#70d5b2}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] .brake{grid-area:1/-3/3/-2;background:linear-gradient(#b74c48,#762e30);border-color:#f0978f}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] :is(.gas,.brake){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;font-size:clamp(11px,3.2vw,16px)!important;box-shadow:inset 0 -5px 0 #00162255}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] :is(.gas,.brake):before{content:"";width:64%;height:42%;border-radius:4px;background:repeating-linear-gradient(0deg,#051a2255 0 3px,#fff3 3px 4px,transparent 4px 8px)}
+#drive-pad[data-touch=true][data-steering=wheel][data-walk=false] :is(.gas,.brake).pressed{filter:brightness(1.16);box-shadow:inset 0 2px 5px #001622aa,inset 0 0 0 2px white}
+#drive-pad[data-steering=wheel][data-walk=false] .gas.pressed{background:#218269!important}
+#drive-pad[data-steering=wheel][data-walk=false] .brake.pressed{background:#b74c48!important}
+/* A short phone window leaves room for one instrument line above the action buttons. */
+@media(pointer:coarse) and (max-height:430px){
+ .stage>.dash>.cluster:last-child .fuel{display:flex;gap:5px;align-items:center}
+ .stage>.dash>.cluster:last-child #fuel-label{display:none}
+ .stage:has(#action-dock:not([hidden])) #needs-meter{bottom:62px;min-height:33px}
+ .stage:has(#action-dock:not([hidden])) #needs-meter>span{line-height:11px}
+}
+@media(pointer:coarse) and (max-width:614px) and (max-height:430px){
+ .stage:has(#action-dock:not([hidden])) #mirrors #mirror-right{top:min(39%,calc(100% - 124px));height:clamp(26px,calc(100vh - 274px),34px)}
+}
 </style></head><body>
 <dialog id="frog-store" aria-labelledby="frog-name">
  <header><strong id="frog-name">Pod Żabką</strong><span id="frog-wallet"></span><button id="frog-exit" type="button">Wyjdź</button></header>
@@ -800,7 +847,14 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
  <div id="yard-reason" role="status" aria-live="polite"></div>
  <button type="button" id="yard-next" hidden>Dalej</button>
 </div>
-<figure id="preparation-scene" hidden><img id="preparation-image" alt=""/><figcaption id="preparation-caption"></figcaption></figure><p id="road-quiz-question"></p><details id="preparation-tutorial" hidden><summary>Wyjaśnienie zasady</summary><div id="preparation-explanation"></div><ol id="preparation-steps"></ol><button id="theory-current" type="button">Otwórz pełną lekcję teorii</button></details><p id="practice-quiz-feedback" role="status" hidden></p><button id="road-quiz-0"></button><button id="road-quiz-1"></button><button id="road-quiz-2"></button></section><section id="settings-panel" class="mission-panel" hidden aria-label="Opcje gry"><div class="mission-header"><strong>Opcje gry</strong><button id="settings-close" aria-label="Zamknij opcje">×</button></div><strong>Poziom pytań</strong>
+<figure id="preparation-scene" hidden><img id="preparation-image" alt=""/><figcaption id="preparation-caption"></figcaption></figure><p id="road-quiz-question"></p><details id="preparation-tutorial" hidden><summary>Wyjaśnienie zasady</summary><div id="preparation-explanation"></div><ol id="preparation-steps"></ol><button id="theory-current" type="button">Otwórz pełną lekcję teorii</button></details><p id="practice-quiz-feedback" role="status" hidden></p><button id="road-quiz-0"></button><button id="road-quiz-1"></button><button id="road-quiz-2"></button></section><section id="settings-panel" class="mission-panel" hidden aria-label="Opcje gry"><div class="mission-header"><strong>Opcje gry</strong><button id="settings-close" aria-label="Zamknij opcje">×</button></div><div id="steer-options" hidden>
+ <strong id="steer-title">Sterowanie na telefonie</strong>
+ <div class="age-switch" role="group" aria-labelledby="steer-title">
+  <button type="button" id="steer-buttons" aria-pressed="true">Przyciski</button>
+  <button type="button" id="steer-wheel" aria-pressed="false">Kierownica</button>
+ </div>
+ <small id="steer-hint" hidden>Obracaj obręcz lub przesuwaj środek na boki. Puść, żeby wyprostować koła.</small>
+ </div><strong>Poziom pytań</strong>
  <div class="age-switch" role="group" aria-label="Misje i pytania"><button id="mode-kids" type="button">Dzieci</button><button id="mode-adults" type="button">Dorośli 16+</button></div>
  <button id="kids-round" type="button" hidden>Quiz dla dzieci · 10 pytań</button>
  <button type="button" id="free-drive" aria-pressed="false" aria-describedby="free-drive-hint">Swobodna jazda · wyłączona</button><small id="free-drive-hint">Jazda i praca bez egzaminów. Ruch drogowy, paliwo, mandaty i służby pozostają aktywne.</small><button id="drive-performance" aria-pressed="false" title="Przełącz między automatycznym dopasowaniem i maksymalną płynnością.">Grafika · automatyczna</button><button id="drive-sharp" aria-pressed="false" title="Utrzymuj wysoką rozdzielczość również na wolniejszych urządzeniach.">Wysoka rozdzielczość</button><small id="drive-stats" style="display:block;margin:4px 0 10px"></small><button id="theory-toggle">Teoria prawa jazdy · program i testy</button><label for="vehicle">Pojazd w wybranej kategorii</label><select id="vehicle" aria-label="Pojazd w wybranej kategorii"></select><p id="vehicle-info"></p><button id="account-settings" hidden>Konto i zapis</button><button id="share" data-label="Udostępnij · +200 pkt" aria-label="Udostępnij · +200 pkt"></button><button id="sound" aria-pressed="true" title="Silnik, kroki, kierunkowskazy, klakson i służby">Dźwięki gry: włączone</button><button id="sound-test" type="button" title="Odtwórz krótki sygnał">Sprawdź dźwięk</button><span id="sound-state" role="status" hidden></span><button id="coach-voice" aria-pressed="true">Lektor w misjach: włączony</button><button id="turn-help" aria-pressed="true" title="Przy jednym zjeździe naciśnij skręt raz. Przy rozwidleniu wybierasz drogę ręcznie. Ponowne lub przeciwne naciśnięcie oddaje sterowanie.">Pomoc przy skręcie: włączona</button><section aria-label="Ostatnie błędy"><h3>Ostatnie błędy</h3><p id="history-empty">Brak błędów w tym przejeździe.</p><ol id="fault-history"></ol></section><section aria-label="Minięte cysterny ADR"><h3>Minięte cysterny ADR</h3><ol id="adr-history"></ol></section><footer aria-label="Pomoc"><a href="/pomoc" style="color:inherit;text-decoration:underline" target="_blank" rel="noopener">Pomoc</a></footer><small id="release-version">Wersja: lokalna</small></section><dialog id="closet" aria-labelledby="closet-heading">
@@ -831,7 +885,7 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
  <details id="mission-log" hidden><summary id="mission-log-label">Ukończone misje</summary><ol id="mission-receipts"></ol></details></div>
 </section><section id="theory-panel" hidden aria-label="Teoria prawa jazdy"><div class="mission-header"><strong>Teoria prawa jazdy</strong><button id="theory-close" aria-label="Zamknij teorię">Wróć do jazdy ×</button></div><iframe id="theory-frame" title="Program teorii prawa jazdy"></iframe></section><div id="end" class="tow" hidden><div><div id="endart"></div><h2 id="endtitle"></h2><p id="endtext"></p><button id="endnew" class="start">Rozpocznij od nowa</button></div></div>
 </div>
-<div class="controls" id="drive-pad" role="group" aria-label="Sterowanie pojazdem"><div id="walk-stick" aria-hidden="true"><span></span></div><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny">RĘCZNY</button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
+<div class="controls" id="drive-pad" data-steering="buttons" role="group" aria-label="Sterowanie pojazdem"><div id="touch-wheel"></div><div id="walk-stick" aria-hidden="true"><span></span></div><button class="gas" data-key="gas">▲ GAZ</button><button data-key="left">← LEWO</button><button data-key="right">PRAWO →</button><button class="brake" data-key="brake" title="B – hamulec zasadniczy">STOP</button><button class="handbrake" id="handbrake" data-key="handbrake" aria-label="Hamulec ręczny — przytrzymaj" title="Przytrzymaj spację: hamulec ręczny">RĘCZNY</button><button class="sig" id="sl" data-signal="-1">◀ Z</button><button class="sig" id="sr" data-signal="1">X ▶</button><button data-key="reverse">↓ R</button></div>
 <div id="key-guide" aria-label="Sterowanie klawiaturą">
 <span class="car-keys"><kbd>WASD / ↑↓←→</kbd> jazda</span><span class="car-keys"><kbd>B</kbd> hamulec</span><span class="car-keys"><kbd>Spacja</kbd> ręczny</span><span class="car-keys optional"><i id="turn-left" class="turn-lamp" aria-hidden="true"></i> <kbd>Z / X</kbd> kierunki <i id="turn-right" class="turn-lamp" aria-hidden="true"></i></span><span class="car-keys optional"><kbd>K</kbd> klakson</span><span class="car-keys medium"><kbd>E</kbd> wysiądź</span>
 <span class="walk-keys"><kbd>WASD / ↑↓←→</kbd> ruch</span><span class="walk-keys"><kbd>Shift</kbd> bieg</span><span class="walk-keys optional"><kbd>Przeciągnij myszą</kbd> kamera</span><span class="walk-keys medium"><kbd>Spacja</kbd> zwrot do auta</span><span class="walk-keys"><kbd>E</kbd> wsiądź</span>
@@ -843,7 +897,7 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><button id="paint-tab" hidden>Lakiernie · 0 TR</button><label id="garage-filter">Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
 <script src="./driving-authored-mesh.js?v=20270101-dolina2"></script><script src="./driving-authored-renderer.js?v=20270101-linia7"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-paint.js"></script><script src="./driving-junior.js"></script><script src="./driving-needs.js"></script><script src="./driving-roadside-visuals.js"></script><script src="./driving-atlas.js"></script><script src="./driving-world-engine.js?v=20270101-linia7"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js?v=20270101-linia7"></script><script src="./driving-careers.js?v=20270101-linia7"></script>
-<script src="./driving-dispatch.js"></script><script src="./driving-street-visuals.js"></script><script src="./driving-activities.js"></script><script src="./driving-shifts.js"></script><script src="./driving-shift-ui.js"></script><script src="./driving-residents.js?v=20270101-linia7"></script><script src="./driving-life-ui.js?v=20270101-linia7"></script><script src="./driving-audio.js?v=20270101-linia7"></script>
+<script src="./driving-dispatch.js"></script><script src="./driving-street-visuals.js"></script><script src="./driving-wheel.js"></script><script src="./driving-activities.js"></script><script src="./driving-shifts.js"></script><script src="./driving-shift-ui.js"></script><script src="./driving-residents.js?v=20270101-linia7"></script><script src="./driving-life-ui.js?v=20270101-linia7"></script><script src="./driving-audio.js?v=20270101-linia7"></script>
 <script src="./driving-practical-exam.js?v=20261231-yard"></script><script src="./driving-practical-routes.js?v=20261214"></script><script src="./driving-practical-visuals.js?v=20261231-yard"></script>
 <script>
 (function browser(){
@@ -915,6 +969,24 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
   return {slots,near,poll,draw};
  })();
 
+ const wheel=globalThis.drivingWheel?.create($("touch-wheel"));
+ const wheelPref="driving-touch-wheel";
+ let wheelMode=!!wheel&&preference(wheelPref,false);
+ function showWheelMode(){
+  $("drive-pad").dataset.steering=wheelMode?"wheel":"buttons";
+  $("steer-options").hidden=!wheel;
+  $("steer-buttons").setAttribute("aria-pressed",String(!wheelMode));
+  $("steer-wheel").setAttribute("aria-pressed",String(wheelMode));
+  $("steer-hint").hidden=!wheelMode;
+ }
+ function chooseSteering(useWheel){
+  if(!wheel||useWheel===wheelMode)return;
+  clearHeld();g.turnAssist=null;g.turnManualNode=null;g.turnHeldNode=null;
+  wheelMode=useWheel;rememberPreference(wheelPref,useWheel);showWheelMode();
+ }
+ showWheelMode();
+ $("steer-buttons").onclick=()=>chooseSteering(false);
+ $("steer-wheel").onclick=()=>chooseSteering(true);
  let steerTap=null,driveTap=null,gasReleased=null;const brakeTaps=new Map(),contacts=new Map(),fingerSources=new Map(),fingers=new Set();
  const driveZoomContacts=new Map(),driveZoomPointers=new Set();let drivePinchDistance=0,drivePinchChanged=false;
  let practicalExamSession=null,practicalExamLoading=false,practicalExamMenu=false,practicalExamPanelKey="",practicalExamSpoken="",practicalExamBankValidated=null;
@@ -2117,7 +2189,7 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
  }
  syncCategory(E.defaultVehicle);
  function status(t){if(t!==lastMessage){$("status").textContent=t;lastMessage=t;}}
- function clearHeld(){stopStick(true);walkTap=null;driveZoomContacts.clear();driveZoomPointers.clear();drivePinchDistance=0;drivePinchChanged=false;g.turnHeld=0;gasReleased=null;g.gasTapOverride=false;carry=0;held.clear();contacts.clear();fingerSources.clear();fingers.clear();steerTap=null;driveTap=null;brakeTaps.clear();g.handbrake=g.braking=!!g.playerAvatar?.outside;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;g.gasRepress=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
+ function clearHeld(){wheel?.reset();stopStick(true);walkTap=null;driveZoomContacts.clear();driveZoomPointers.clear();drivePinchDistance=0;drivePinchChanged=false;g.turnHeld=0;gasReleased=null;g.gasTapOverride=false;carry=0;held.clear();contacts.clear();fingerSources.clear();fingers.clear();steerTap=null;driveTap=null;brakeTaps.clear();g.handbrake=g.braking=!!g.playerAvatar?.outside;g.steering=0;g.gasHeld=false;g.gasReady=false;g.gasManual=false;g.gasRepress=false;for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.classList.remove("pressed");}
  function setControls(disabled){for(const b of document.querySelectorAll("[data-key],[data-signal]"))b.disabled=disabled;}
  function pause(){running=false;g.v=0;clearInterpolation();clearHeld();silence();if(!g.done)status("Naciśnij gaz, aby wznowić.");save();}
  let missionNavRetry=-Infinity,lastMissionResult="",roadQuizResult=null,startQuizDue=false;
@@ -4965,7 +5037,7 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
   if(!practicalExamSession)shiftMenu?.hud();
   const pad=$("drive-pad"),touchPad=!matchMedia("(pointer:fine) and (hover:hover)").matches;
   if(canvas.dataset.walkControls!==String(onFoot)||pad.dataset.touch!==String(touchPad)){
-   pad.dataset.touch=String(touchPad);pad.dataset.walk=String(onFoot);
+   wheel?.reset();pad.dataset.touch=String(touchPad);pad.dataset.walk=String(onFoot);
    pad.setAttribute("aria-label",onFoot?"Sterowanie postacią":"Sterowanie pojazdem");
    // Keep the live seat and interaction nodes, including the theft safety check.
    const tools=$("seat-tools"),host=onFoot&&touchPad?pad:$("action-dock");
@@ -4975,10 +5047,11 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
    for(const control of controlButtons){
     const d=directions[control.dataset.key];if(!d)continue;
     writeLabel(control,onFoot?"":d[1]);
-    control.setAttribute("aria-label",onFoot?d[0]:d[1]);
+    control.setAttribute("aria-label",onFoot?d[0]:control.dataset.key==="reverse"?"Wsteczny":d[1]);
    }
    writeLabel($("sl"),onFoot?"Biegnij":"◀ Z");
    $("sl").setAttribute("aria-label",onFoot?"Biegnij":"Lewy kierunkowskaz");
+   if(!onFoot)$("sr").setAttribute("aria-label","Prawy kierunkowskaz");
    $("sl").title=onFoot?"Przytrzymaj, aby biec":"Lewy kierunkowskaz";
    $("handbrake").hidden=onFoot;
    if(!onFoot)writeLabel($("sr"),"X ▶");
@@ -12240,9 +12313,16 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
    gasReleased=!cancel&&Math.abs(g.v)<=.5&&!g.gasManual&&!g.gasTapOverride&&![...held.values()].some(k=>k==="brake"||k==="handbrake"||k==="reverse")?{at:nowMs(),limit}:null;
    if(cancel){g.gasTapOverride=false;g.gasRepress=false;}
   }
-  // Releasing the two fingers in a different order must not erase an
-  // unconsumed turn while coasting between two simulation frames.
-  if(wasGas&&(cancel||Math.abs(g.v)<.04||!steerTap?.first)&&!driveTap&&steerTap?.native&&!held.has(steerTap.id)&&![...held.values()].includes("gas"))steerTap=null;
+  // When both fingers lift, finish at least 50 ms of a moving turn.
+  // Releasing the pedal second used to truncate it to one 25 ms step.
+  // A held pedal still allows the full five-step native steering tap.
+  if(steerTap?.native&&!driveTap){
+   if(wasGas&&![...held.values()].includes("gas"))steerTap.pedalReleased=true;
+   if(steerTap.pedalReleased&&!held.has(steerTap.id)){
+    if(cancel||Math.abs(g.v)<.04||steerTap.remaining<=3)steerTap=null;
+    else steerTap.coasting=true;
+   }
+  }
   if(wasGas&&g.gasManual&&![...held.values()].includes("gas")){
    g.gasManual=false;g.gasReady=false;g.gasRepress=false;
   }
@@ -12300,7 +12380,7 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
  }
  function controlFor(target){
   for(let el=target;el;el=el.parentElement){
-   if(el.id==="walk-stick")return el;
+   if(el.id==="walk-stick"||el.id==="touch-wheel")return el;
    if(controlButtons.has(el))return life?.foot()&&["left","right","gas","reverse"].includes(el.dataset.key)?$("walk-stick"):el;
   }
   return null;
@@ -12324,6 +12404,7 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
   return controlFor(point.target)||fallback;
  }
  function pressControl(b,id){
+  if(b.id==="touch-wheel")return false;
   if(contacts.has(id))return true;
   const k=b.dataset.key||(b.dataset.signal==="-1"?"sl":"sr");
   if(!input(k,id,"touch"))return false;
@@ -12337,7 +12418,15 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
   const distance=f=>Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(f.x)&&Number.isFinite(f.y)?Math.hypot(x-f.x,y-f.y):0;
   let f=[...fingers].filter(f=>f.b===b&&f[source]===null&&f[other]!==null&&now-f.at<180&&distance(f)<28)
    .sort((a,b)=>distance(a)-distance(b)||b.at-a.at)[0];
-  if(!f){const id="t"+key;if(!(b.id==="walk-stick"?startStick(id,b,point):pressControl(b,id)))return false;f={id,b,p:null,t:null,at:now,x,y};fingers.add(f);}
+  if(!f){
+   const id="t"+key;
+   if(b.id==="touch-wheel"){
+    if(!wheelMode||life?.foot()||drivingInputBlocked()||!wheel.down(id,x,y))return false;
+    if(!begin()){wheel.reset();return false;}
+    mode=g.mode="touch";
+   }else if(!(b.id==="walk-stick"?startStick(id,b,point):pressControl(b,id)))return false;
+   f={id,b,p:null,t:null,at:now,x,y};fingers.add(f);
+  }
   f[source]=token;fingerSources.set(key,f);return true;
  }
  function fingerUp(source,token,cancel=false){
@@ -12347,12 +12436,17 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
   if(source==="p"&&f.t!==null&&cancel)return true;
   if(f.p!==null)fingerSources.delete("p"+f.p);
   if(f.t!==null)fingerSources.delete("t"+f.t);
-  fingers.delete(f);if(f.id===walkStick?.id)stopStick(cancel);else releaseContact(f.id,cancel);return true;
+  fingers.delete(f);
+  if(f.b.id==="touch-wheel"){wheel.up(f.id);if(cancel&&!wheel.active)wheel.reset();}
+  else if(f.id===walkStick?.id)stopStick(cancel);
+  else releaseContact(f.id,cancel);
+  return true;
  }
  // Transfer only within the driving axes; brushing a turn-signal button
  // is not an intentional new press. Keep both native identifiers paired.
  function moveFinger(f,point){
   if(!f||drivingInputBlocked())return false;
+  if(f.b.id==="touch-wheel")return wheel.move(f.id,point.clientX,point.clientY);
   if(f.id===walkStick?.id){dragStick(point);return true;}
   const b=contactButton(point),from=f.b.dataset.key,to=b?.dataset.key;
   if(!b||b===f.b||b.disabled||!from||!to)return false;
@@ -12397,7 +12491,7 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
   }
   const b=contactButton(e,fallback);if(!b)return;
   e.preventDefault();
-  const accepted=b.id==="walk-stick"||nativeTouch&&e.pointerType==="touch"?fingerDown(b,"p",e.pointerId,e):pressControl(b,"p"+e.pointerId);
+  const accepted=b.id==="walk-stick"||b.id==="touch-wheel"||nativeTouch&&e.pointerType==="touch"?fingerDown(b,"p",e.pointerId,e):pressControl(b,"p"+e.pointerId);
   // Document capture listeners own all releases. Avoid explicit capture for touch.
   if(accepted&&e.pointerType!=="touch")try{b.setPointerCapture(e.pointerId);}catch{}
  }
@@ -12898,8 +12992,13 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
     // Complete a brief native tap over 125 ms, including the case when
     // one physics step sampled the finger before it was released.
     // A new/opposite held direction always takes over immediately.
-    if((tap.native?opposite:axisHeld)||--tap.remaining<=0)steerTap=null;
-   }if(shifts&&drivingShifts.live(g)?.open){delete keys.gas;delete keys.reverse;keys.handbrake=true;}
+    if((tap.native?opposite:axisHeld)||--tap.remaining<=(tap.coasting?3:0))steerTap=null;
+   }
+   if(wheelMode&&mode==="touch"&&!life?.foot()){
+    const value=wheel.step(.025);
+    if(wheel.active||value!==0)keys.wheelSteer=value;
+   }
+   if(shifts&&drivingShifts.live(g)?.open){delete keys.gas;delete keys.reverse;keys.handbrake=true;}
     if(i===steps-1)sampleBeforeStep();if(life?.foot()){walkInput(keys);E.advanceWorld(g,.025);}else E.step(g,keys,.025,true,constrained);if(!practicalExamSession){life?.tick(.025,keys);atlas?.tick(.025,keys);}if(practicalExamSession){practicalExamObserve();if(!["yard","road"].includes(practicalExamSession.state.phase)){running=false;clearHeld();break;}}if(!practicalExamSession&&!life?.foot()&&E.roadQuizTick(g,.025)){roadQuizHud();save();}rememberSigns();carry=Math.max(0,carry-.025);if(g.done||g.practiceExam||E.accidentActive(g)||E.policeHold(g)||g.mission?.phase==="quiz"){running=false;clearInterpolation();clearHeld();save();break;}}
    renderBlend=g.done?1:Math.min(1,Math.max(0,carry/.025));
    if(t-saveAt>10000){saveAt=t;save();}

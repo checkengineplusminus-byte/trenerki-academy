@@ -20,7 +20,7 @@ export function publishDrivingPage(academy,manifestPath,sourceHash){
   if(hash(readFileSync(join(academy,gpuRefs[0][1])))!==gpu[1])throw Error('World GPU fingerprint mismatch');
  }
  // Progression modules belong to the immutable release just like the engine.
- for(const stem of ['driving-player','driving-careers','driving-dispatch','driving-street-visuals','driving-activities','driving-shifts','driving-shift-ui','driving-paint','driving-junior','driving-needs','driving-roadside-visuals','driving-atlas','driving-residents','driving-life-ui','driving-audio','driving-practical-exam','driving-practical-routes','driving-practical-visuals']){
+ for(const stem of ['driving-player','driving-careers','driving-dispatch','driving-street-visuals','driving-wheel','driving-activities','driving-shifts','driving-shift-ui','driving-paint','driving-junior','driving-needs','driving-roadside-visuals','driving-atlas','driving-residents','driving-life-ui','driving-audio','driving-practical-exam','driving-practical-routes','driving-practical-visuals']){
   const refs=[...html.matchAll(new RegExp('src="\\./('+stem+'[^"/]*\\.js(?:\\?[^\"]*)?)"','g'))];
   if(!refs.length)continue; // Allow verification of historical releases.
   const version=refs[0][1].match(new RegExp('^'+stem+'\\.([a-f0-9]{12})\\.js$'));

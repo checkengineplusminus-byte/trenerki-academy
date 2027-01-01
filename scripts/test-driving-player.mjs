@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
+await import('./test-driving-pedestrian-continuity.mjs');
+await import('./test-driving-collision-continuity.mjs');
+await import('./test-driving-spawn-traffic.mjs');
 const require=createRequire(import.meta.url),{create}=require('../public/academy/driving-player.js');
 const read=name=>readFileSync(new URL('../public/academy/'+name,import.meta.url),'utf8');
 let assertions=0;

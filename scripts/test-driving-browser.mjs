@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import worldEngine from '../public/academy/driving-world-engine.js';
 const base=process.argv[2]||'http://127.0.0.1:8787';
+// This suite runs against both the source tree and the minified Expo export.
+await import('./test-driving-wheel.mjs');
 // A driver must yield to a cyclist crossing the intended turn. Keep the
 // live-world collision regression independent of the native-control fixture.
 const turnFixtureTime='2026-12-08T19:01:04Z';
@@ -31,7 +33,7 @@ function verifyTurnTraffic(E,check){
 }
 const browser=await chromium.launch({headless:true});
 try{
- for(const [width,height] of [[390,300],[390,700],[852,330],[1280,720]]){
+ for(const [width,height,assisted=false] of [[390,300],[390,700],[852,330],[852,330,true],[1280,720]]){
   const context=await browser.newContext({viewport:{width,height},isMobile:width<500,hasTouch:width<900});
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -78,6 +80,35 @@ try{
   });
   assert.ok(toolbar.aligned&&toolbar.adjacent&&toolbar.height<=40,JSON.stringify(toolbar));
   await f.locator('#settings-toggle').click();assert.ok(await f.locator('#vehicle').isVisible());
+  if(width<900){
+   // Exercise the shipped page without relying on private function names.
+   await f.locator('#steer-wheel').tap();
+   await f.locator('#settings-close').tap();
+   const wheel=f.locator('#touch-wheel');
+   await wheel.waitFor({state:'visible'});
+   assert.ok(await f.locator('[data-key="left"]').isHidden());
+   assert.ok(await f.locator('[data-key="right"]').isHidden());
+   const b=await wheel.boundingBox(),x=b.x+b.width*.5,y=b.y+b.height*.5;
+   const cdp=await context.newCDPSession(page);
+   const slide=(type,dx)=>cdp.send('Input.dispatchTouchEvent',{type,
+    touchPoints:type==='touchEnd'?[]:[{id:9,x:x+dx,y}]});
+   await slide('touchStart',0);
+   await slide('touchMove',b.width*.26);
+   assert.ok(Number(await wheel.getAttribute('aria-valuenow'))>0,'rightward hub slide');
+   await slide('touchEnd',0);
+   await cdp.detach();
+   await f.locator('#settings-toggle').tap();
+   await f.locator('#steer-buttons').tap();
+   assert.equal(await f.locator('#steer-buttons').getAttribute('aria-pressed'),'true');
+   // From the city spawn, automatic lane centring changes the initial
+   // heading even with just the accelerator pressed. Isolate manual yaw
+   // in each size, then repeat landscape with assistance left enabled.
+   const help=f.locator('#turn-help');
+   assert.equal(await help.getAttribute('aria-pressed'),'true');
+   if(!assisted)await help.click();
+   assert.equal(await help.getAttribute('aria-pressed'),String(assisted));
+   console.log('PASS wheel and button switching in iframe',width,height);
+  }
   await f.locator('#settings-close').click();
   const orientation=await f.locator('#map').evaluate(()=>{const E=worldEngine(),s=E.signs.find(s=>s.code==="B-20"),a=s.heading;return [0,Math.PI/2,Math.PI,-Math.PI/2].map(delta=>{const yaw=a+delta,c=E.cameraView(s.x-20*Math.cos(yaw),s.y-20*Math.sin(yaw),yaw,390,510,4.5);return E.signBoardView(s,c,yaw).face;});});
   assert.deepEqual(orientation,["front","edge","back","edge"]);
@@ -135,6 +166,18 @@ try{
    const point=async (loc,id)=>{const b=await loc.boundingBox();assert.ok(b);return {x:b.x+b.width/2,y:b.y+b.height/2,id};};
    const foot=await point(gas,41),turnPoint=await point(right,42);
    const touches=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+   // Record the public live heading from the instant the second finger
+   // arrives. By the later account save the car may be straight again.
+   await minimap.evaluate(m=>{
+    const w=m.ownerDocument.defaultView;
+    w.turnTrace=[];
+    const record=()=>w.turnTrace.push(Number(m.dataset.heading));
+    m.ownerDocument.addEventListener('touchstart',e=>{
+     if(e.touches.length!==2||w.turnTrace.length)return;
+     record();
+     new MutationObserver(record).observe(m,{attributes:true,attributeFilter:['data-heading']});
+    },{capture:true,passive:true});
+   });
    await touches('touchStart',[foot]);
    await page.waitForFunction(()=>Number(document.querySelector('iframe').contentDocument.querySelector('#speed').textContent)>=8);
    await touches('touchStart',[foot,turnPoint]);await page.waitForTimeout(150);
@@ -144,8 +187,18 @@ try{
    await touches('touchEnd',[]);
    await page.evaluate(()=>{const f=document.querySelector('iframe');window.lastDrivingSave=null;f.contentWindow.postMessage({type:'trenerki-driving-save-now',mode:'journey'},location.origin);});
    await page.waitForFunction(()=>window.lastDrivingSave?.game);
-   const changed=await page.evaluate(()=>window.lastDrivingSave.game.a);
-   assert.ok(Math.atan2(Math.sin(changed+Math.PI/2),Math.cos(changed+Math.PI/2))>.003,"first right touch must turn car in real iframe");
+   const {changed,trace}=await page.evaluate(()=>({
+    changed:window.lastDrivingSave.game.a,trace:document.querySelector('iframe').contentWindow.turnTrace
+   }));
+   const yaw=a=>Math.atan2(Math.sin(a-trace[0]),Math.cos(a-trace[0]));
+   const peak=Math.max(...trace.map(yaw),yaw(changed));
+   const report=JSON.stringify({width,height,assisted,start:trace[0],peak,saved:yaw(changed),samples:trace.length});
+   console.log('Touch steering in real iframe',report);
+   assert.ok(trace.length&&Number.isFinite(changed)&&peak>.003,'first right touch must turn car in real iframe '+report);
+   if(!assisted){
+    assert.ok(Math.abs(trace[0]+Math.PI/2)<.001,'manual mode steered before input '+report);
+    assert.ok(yaw(changed)>.003&&Math.atan2(Math.sin(changed+Math.PI/2),Math.cos(changed+Math.PI/2))>.003,'manual turn must persist in checkpoint '+report);
+   }
    const turn=await check();assert.ok(turn.colors>=8&&turn.clear&&turn.full&&turn.overlay,JSON.stringify(turn));
    // Close simultaneous fingers sharing a pedal: move only the second one.
    const brake=await point(f.locator('[data-key="brake"]'),44);
@@ -181,7 +234,7 @@ try{
    assert.equal(await af.locator('#road-quiz').isVisible(),false);
    assert.ok(!errors.length,errors.join('; '));
   }
-  await page.screenshot({path:'/tmp/trenerki-driving-'+width+'x'+height+'.png'});
+  await page.screenshot({path:'/tmp/trenerki-driving-'+width+'x'+height+(assisted?'-assisted':'')+'.png'});
   console.log('PASS: driving Canvas full stage, non-interactive HUD overlay, iframe '+width+'x'+height+', '+a.colors+' colours');
   await context.close();
  }
