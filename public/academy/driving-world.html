@@ -739,7 +739,7 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
     <label for="wallet-birth">Data urodzenia (opcjonalnie)</label>
 <div class="date-field"><input type="date" autocomplete="off" id="wallet-birth" min="1900-01-01" aria-describedby="wallet-note">
 <button type="button" id="wallet-match">Dopasuj</button><button type="button" id="wallet-forget" hidden>Usuń</button></div>
-<small class="date-note" id="wallet-note">Do 18. urodzin gra wybiera pytania dla dzieci. Datę przechowujemy tylko na tym urządzeniu. Tryb możesz też ustawić ręcznie.</small>
+<small class="date-note" id="wallet-note">Od 16. urodzin gra wybiera pytania dla dorosłych. Datę przechowujemy tylko na tym urządzeniu. Tryb możesz też ustawić ręcznie.</small>
 <output id="wallet-status" aria-live="polite"></output>
    </details>
    <div class="balance-card">Tryby · waluta gry<b id="wallet-cash"></b>
@@ -790,7 +790,7 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
 <section id="fuel-panel" role="dialog" aria-modal="true" aria-labelledby="fuel-title" hidden><div><h2 id="fuel-title">CPN · tankowanie</h2><p id="fuel-summary"></p><div id="fuel-options"><button id="fuel-free">Zatankuj za darmo · odpowiedz 3/3</button><button id="fuel-paid">Zatankuj do pełna · 10 pkt</button></div><div id="fuel-questions" hidden><p id="fuel-question"></p><button id="fuel-answer-0"></button><button id="fuel-answer-1"></button><button id="fuel-answer-2"></button><button id="fuel-skip">Nie wiem / pomiń</button></div><p id="fuel-feedback" role="status" hidden></p><button id="fuel-next" hidden>Następne pytanie</button><button id="fuel-close">Wróć do jazdy</button></div></section><section id="road-quiz" aria-label="Pytanie treningowe" hidden><div id="age-start" class="age-switch" role="group" aria-label="Poziom pytań"><button id="start-kids" type="button">Dzieci</button><button id="start-adults" type="button">Dorośli</button></div><details class="age-profile" id="profile-start"><summary>Profil · Dopasuj pytania do daty urodzenia</summary><label for="start-birth">Data urodzenia (opcjonalnie)</label>
 <div class="date-field"><input type="date" autocomplete="off" id="start-birth" min="1900-01-01" aria-describedby="start-note">
 <button type="button" id="start-match">Dopasuj</button><button type="button" id="start-forget" hidden>Usuń</button></div>
-<small class="date-note" id="start-note">Do 18. urodzin gra wybiera pytania dla dzieci. Datę przechowujemy tylko na tym urządzeniu. Tryb możesz też ustawić ręcznie.</small>
+<small class="date-note" id="start-note">Od 16. urodzin gra wybiera pytania dla dorosłych. Datę przechowujemy tylko na tym urządzeniu. Tryb możesz też ustawić ręcznie.</small>
 <output id="start-status" aria-live="polite"></output></details><div id="road-quiz-title"></div><button type="button" id="quiz-free-drive">Włącz swobodną jazdę bez egzaminów</button>
 <div id="yard-inspection" role="group" aria-labelledby="yard-prompt" hidden>
  <header>Plac · obsługa pojazdu <span id="yard-count"></span></header>
@@ -2437,7 +2437,7 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
    }else status("Nowa mapa autorska. Zachowano poprzednio zdobyte punkty treningowe.");
   }
   if(g.ageAuto){
-   const age=ageFromDate(savedBirth());if(age!==null)g.kidsMode=age<18;
+   const age=ageFromDate(savedBirth());if(age!==null)g.kidsMode=age<16;
   }
   syncBirthInputs();
   const welcomed=globalThis.drivingCareers?.welcome?.(g);
@@ -12521,7 +12521,7 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
   }catch{out.textContent="Pamięć urządzenia jest niedostępna. Możesz ręcznie wybrać poziom pytań.";return;}
   syncBirthInputs();
   if(remove){save();out.textContent="Data usunięta. Wybrany tryb pozostaje bez zmian.";return;}
-  chooseAge(age<18,true);
+  chooseAge(age<16,true);
   out.textContent="Zapisano na urządzeniu. "+(g.kidsMode?"Pytania dla dzieci.":"Pytania dla dorosłych.");
  }
  for(const key of ["start","wallet"]){

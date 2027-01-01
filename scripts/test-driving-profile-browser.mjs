@@ -8,11 +8,19 @@ try{
  const tap=s=>p.locator('#'+s).tap(),profile=async()=>{await tap('wallet-open');await p.locator("#profile-wallet summary").tap();};
  const mode=()=>p.getAttribute("body","data-kids"),snap=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('trenerki-world-3')));
  await p.goto(url);await p.locator('#profile-start summary').tap();
- const birth='2018-05-27';await p.fill('#start-birth',birth);await tap('start-match');
+ const [birth,sixteen]=await p.evaluate(()=>{
+  const today=new Date(),m=today.getMonth(),day=today.getDate(),year=today.getFullYear()-16;
+  const format=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+  return [format(new Date(year,m,day+1)),format(new Date(year,m,day))];
+ });await p.fill('#start-birth',birth);await tap('start-match');
  assert.equal(await mode(),'true');assert.match(await p.innerText('#road-quiz-title'),/odkrywca/);
  assert.ok(!JSON.stringify(await snap()).includes(birth),'no birth date in checkpoint');
  await tap('quiz-free-drive');await profile();
  assert.equal(await p.inputValue('#wallet-birth'),birth);
+ await p.fill('#wallet-birth',sixteen);await tap('wallet-match');
+ assert.equal(await mode(),'false','adult profile from the 16th birthday');
+ await p.fill('#wallet-birth',birth);await tap('wallet-match');
+ assert.equal(await mode(),'true','child profile until the previous day');
  await tap('profile-adults');assert.equal(await mode(),'false');
  await tap('wallet-close');await p.reload();await profile();
  assert.equal(await mode(),'false','explicit preference survives reload');assert.equal(await p.inputValue('#wallet-birth'),birth);
