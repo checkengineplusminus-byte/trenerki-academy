@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import '../public/academy/driving-residents.js';
+import paint from '../public/academy/driving-paint.js';
 import engine from '../public/academy/driving-world-engine.js';
 const E=engine({population:false}),D=globalThis.DrivingDaily,world=D.polandSites(E);
 const g=E.fresh(E.defaultVehicle,false,'city'),origin=E.locate(g.x,g.y,g.a),wet={wet:.72,rain:.6},dry={rain:0,wet:0};
@@ -10,12 +11,41 @@ assert.equal(new Set(world.places.map(v=>v.event)).size,300);
 const daily=D.create(E,null,true);
 E.registerStreetActors(daily.contact,daily.parking,(_,p)=>daily.react(g,p),daily.horn,daily.solids);
 let samples=0,vertices=0,routes=0,casts=0,shapes=0,encounters=0;
+const fleet=new Map();
+globalThis.drivingPaint=paint;
+for(const shop of paint.shops(E)){
+ for(const p of D.placesNear(E,shop.x,shop.y,50)){
+  const narrow=p.kind==='walk';
+  assert(!E.npcContact({...p,length:narrow?10:8.2,width:narrow?2.32:5.12},shop.clearance),
+   'blocked driveway '+shop.id+' by '+p.key);
+ }
+}
+const booth=paint.shops(E).find(s=>s.road===19302);
+assert(booth,'functional booth on the original street');
 const validate=(p,job)=>{
  const hi=D.scene(p,job,true,true),lo=D.scene(p,job,false,false);
  assert.deepEqual(hi.solids,lo.solids,'bodies #'+p.n);assert.deepEqual(hi.people,lo.people);
  for(const person of hi.people)assert([person.x,person.y,person.a,person.z||0,...person.left||[],...person.right||[]].every(Number.isFinite));
  assert.equal(new Set(hi.solids.map(o=>o.id)).size,hi.solids.length,'ID '+p.n);
  for(const b of hi.solids)assert(b.width>0&&b.length>0&&b.height>0&&[b.x,b.y,b.a].every(Number.isFinite),'solid '+p.n);
+ for(const b of hi.solids){
+  if(!b.motorType||b.motorType==='train')continue;
+  const mesh=E.classicProfile(b.model);
+  assert(mesh,'missing road mesh in scene '+p.n+' for '+b.motorType);
+  const choice=[b.model,b.color,b.length,b.width,b.height];
+  assert.deepEqual(choice.slice(2),[mesh.length,mesh.width,mesh.height]);
+  assert.equal(E.actorLength(b),b.length);assert.equal(E.actorWidth(b),b.width);
+  if(fleet.has(b.id))assert.deepEqual(choice,fleet.get(b.id),'identity changed at '+b.id);
+  fleet.set(b.id,choice);
+  assert(!hi.solids.some(o=>o!==b&&E.npcContact(b,o)),'motor overlap at '+b.id);
+ }
+ if(p.n===160){
+  const car=hi.solids.find(b=>b.motorType==='car');
+  assert(car&&car.length>4&&E.npcContact(car,booth.apron));
+  assert(!E.npcContact(car,booth.building));
+  assert(!hi.solids.some(b=>b.id.includes('-venue')),'a second garage overlaps the paint shop');
+  assert(Math.hypot(car.x-booth.x,car.y-booth.y)>4,'clear target bay');
+ }
  for(const f of hi.faces){
   assert.match(f.color,/^#[0-9a-f]{6}$/i,'color '+p.n);
   assert(f.points.length>=3&&Number.isFinite(f.k));
@@ -66,7 +96,7 @@ for(const p of world.places){
   for(const b of item.solids)assert(frame.parts.includes(b),'physics '+n);
  }
 }
-console.log({samples,vertices,casts,shapes,routes,encounters,repeated});
+console.log({samples,vertices,casts,shapes,routes,encounters,repeated,roadModels:fleet.size});
 assert.deepEqual(repeated,[]);
 if(!process.env.QUICK_POLAND)assert.equal(encounters,300);
 // Drive up in the lane nearest the event. Warnings have to track actual

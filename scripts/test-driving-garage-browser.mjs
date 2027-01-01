@@ -13,7 +13,13 @@ try{
   Object.assign(g,E.lane(r,1,target.u),{a:r.a,bank:10000});
   await page.addInitScript(s=>{if(!localStorage.getItem('trenerki-world-3'))localStorage.setItem('trenerki-world-3',JSON.stringify(s));},{version:1,world:E.WORLD_VERSION,geometryRevision:E.ROAD_GEOMETRY_REVISION,bank:10000,vehicle:g.index,zoom:3,game:g});
   await page.route('**/academy/garage-test',route=>route.fulfill({contentType:'text/html',body:pageSource}));
-  const open=async()=>{await page.goto(base+'/academy/garage-test');await page.locator('#road-quiz-0').click();await page.locator('#dealer-tab').waitFor({state:'visible'});};
+  const open=async()=>{await page.goto(base+'/academy/garage-test');await page.locator('#road-quiz-0').click();
+   const entry=page.locator('#service-enter');
+   await entry.waitFor({state:'visible'});
+   assert.equal(await entry.innerText(),'Wjedź do komisu');
+   await page.waitForTimeout(400);
+   assert.equal(await page.locator('#garage-panel').isVisible(),false,'no automatic interruption even at rest');
+   await entry.click();await page.locator('#dealer-tab').waitFor({state:'visible'});};
   await open();const balance=async()=>parseInt(await page.locator('#garage-balance').innerText(),10),before=await balance();
   assert.equal(await page.locator('#garage-list .garage-row').count(),5);
   await page.locator('#garage-list button').first().click();assert.equal(await balance(),before-1000);
