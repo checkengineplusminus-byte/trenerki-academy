@@ -287,8 +287,10 @@ function choices(kind,c){
   return c.winter?[86,89,94,98,99]:[86,87,88,89,90,91,92,93,94];
  }
  if(kind==='garage'){
-  if(i===8)return [27,31];
-  return [22,23,24,25,26,27,28,29,31,32,33,35,...(warm?[21,34]:[]),...(i<2?[28,29,24]:[]),...(i===5?[26,27]:[]),...(c.winter?[97,97]:[])];
+  // A pump belongs to the forecourt. A private garage must not
+  // acquire a temporary charging kiosk when the next shift starts.
+  if(i===8)return [27,28];
+  return [22,23,24,25,26,27,28,29,28,32,33,35,...(warm?[21,34]:[]),...(i<2?[28,29,24]:[]),...(i===5?[26,27]:[]),...(c.winter?[97,97]:[])];
  }
  if(kind==='station')return [30,30,31,24,32];
  if(i===8)return [7,40];
@@ -4344,6 +4346,7 @@ function placesNear(E,x,y,r=90){
  boxes=venues.flatMap(s=>s.buildings||[]).concat(E.settlementDetailsNear(x,y,r+14)),parked=E.parkedNear(x,y,r+12);
  const near=(X,Y)=>Math.abs(X-x)<r&&Math.abs(Y-y)<r;
  function add(key,kind,X,Y,a,extra={}){
+  if(kind==='garage'&&E.homeAccessLocation(X,Y,a,4.2))return false;
   if(!near(X,Y)||result.some(q=>Math.hypot(q.x-X,q.y-Y)<(q.kind==='walk'&&kind==='walk'?12:10)))return false;
   const ca=Math.cos(a),sa=Math.sin(a),narrow=kind==='walk',station=kind==='stop',wide=narrow?5:4.1,deep=narrow?1.16:2.56;
   if(!station){
@@ -4410,7 +4413,19 @@ function placesNear(E,x,y,r=90){
       a=Math.atan2(-nx,ny),d=(nx?b.w:b.h)/2+3.14;
     const key='b'+site.id+'-'+Math.round(X)+'-'+Math.round(Y);
     const kind=tag==='warehouse'?'work':['retail','mall','market','centre'].includes(tag)?'shop':['school','playground'].includes(tag)?'play':['home','home','garage','play','work'][hash(key)%5];
-    add(key,kind,X-nx*d,Y-ny*d,a);
+    const px=X-nx*d,py=Y-ny*d;
+    // A garage car belongs alongside the entrance, including a trailer
+    // swinging out behind it. Keep its activity ID at the same address.
+    if(kind==='garage'&&E.homeAccessLocation(px,py,a,4.2)){
+     const span=(nx?b.h:b.w)*.5-4.15;
+     if(span<6.4)continue;
+     const shift=Math.min(span,9.5);
+     for(const side of [-1,1]){
+      const gx=px+ny*shift*side,gy=py-nx*shift*side;
+      if(E.homeAccessLocation(gx,gy,a,4.2)||E.footpathAt(gx,gy,2.6))continue;
+      if(add(key,kind,gx,gy,a))break;
+     }
+    }else add(key,kind,px,py,a);
    }
   }
  }
@@ -6568,7 +6583,7 @@ const gardens=[
  [43,44,45,48,50,57,60,63,64,66,67,68,69,70,99],
  [43,44,45,46,47,64,68,70,91,92,94,95,97,100],
  [41,43,48,49,51,52,53,55,56,59,71,72,73,75,78],
- [41,42,44,45,47,50,61,63,64,65,68,70,33,34,40]
+ [41,42,44,45,47,50,61,63,64,65,68,70,66,34,40]
 ];
 const streets={
  home:range(41,70),play:range(71,80),retail:range(81,90),parking:[...range(31,35),39,40,84,85,33],
@@ -6622,9 +6637,24 @@ for(const [type,kg,material,mode,friction] of [
 
 const visitors=new Set([1,2,3,4,41,71,82]);
 const loc=(o,u,v)=>({x:o.x+cos(o.a)*u-sin(o.a)*v,y:o.y+sin(o.a)*u+cos(o.a)*v});
+// The kerb is not the pavement. On a bus route the actual walk can be
+// five metres farther out, and the cycle path has its own alignment.
+function onPaving(E,x,y,pad=.45,nearby=null,tracks=null){
+ for(const road of nearby||E.roadsNear(x,y,22+pad)){
+  const q=E.projection(road,x,y);
+  if(q.dist<road.width*.5+pad+.12)return true;
+  const f=E.roadsideProfile(road);
+  if(!f||Math.abs(Math.abs(q.side)-f.walkOffset)>f.walkWidth*.5+pad+.12)continue;
+  if(E.roadsideRanges(road).some(b=>q.t>=b.start-pad&&q.t<=b.end+pad))return true;
+ }
+ for(const seg of tracks||E.cycleSegmentsNear(x,y,3+pad)){
+  if(E.projection(seg,x,y).dist<1.44+pad)return true;
+ }
+ return !!(E.footpathAt(x,y,pad+.12)||E.homeAccessLocation(x,y,0,pad+.19));
+}
 function placeSet(E,x,y,radius){
  const out=[],sites=E.urbanSitesNear(x,y,radius+42),roads=E.roadsNear(x,y,radius+36).filter(r=>E.projection(r,x,y).dist<radius+33).sort((a,b)=>a.id-b.id);
- const stops=E.busStopsNear(x,y,radius+24);
+ const stops=E.busStopsNear(x,y,radius+24),tracks=E.cycleSegmentsNear(x,y,radius+22);
  const barriers=[...E.fixedStreetBodies(x,y,radius+18),...E.parkedNear(x,y,radius+20).map(n=>({...n,width:E.actorWidth(n),length:E.actorLength(n)}))];
  for(const b of [...sites.flatMap(s=>s.buildings),...E.settlementDetailsNear(x,y,radius+32)]){
   if(Math.abs(b.x-x)<radius+25+b.w&&Math.abs(b.y-y)<radius+25+b.h)barriers.push({x:b.x+b.w/2,y:b.y+b.h/2,a:0,length:b.w,width:b.h});
@@ -6674,7 +6704,20 @@ function placeSet(E,x,y,radius){
      const p=point(u,l),q={id,site:id,x:p.x,y:p.y,a,zone,yard,type,plant,scale,wear,nordic:district%4===1,seed:localSeed,
       length:spec.length*scale,width:spec.width*scale,height:spec.height*scale,
       solid:!plant&&spec.solid,seat:!plant&&(type<=3||type===71),v:0,occluderKind:'fixture',dailyProp:true};
-     if(Math.hypot(p.x-x,p.y-y)>radius+6||blocked(q,road))return;
+     if(Math.hypot(p.x-x,p.y-y)>radius+6)return;
+     if(plant){
+      // Move the whole clump and its collision proxy to the same verge.
+      // Offsets are fixed in street coordinates and never follow the camera.
+      const pad=Math.max(.54,.5*Math.hypot(q.length,q.width));
+      let clear=false;
+      for(const shift of [0,.85,1.8,3.6,5.2]){
+       const pos=shift?point(u,l+shift):p;
+       if(onPaving(E,pos.x,pos.y,pad,roads,tracks))continue;
+       q.x=pos.x;q.y=pos.y;
+       if(!blocked(q,road)){clear=true;break;}
+      }
+      if(!clear)return;
+     }else if(blocked(q,road))return;
      barriers.push(q);out.push(q);
     }
     const type=group[((seed>>>4)+district)%group.length],w=street[type-1].width;
@@ -7174,5 +7217,5 @@ function geometry(item,detail=false,far=false){
  }
  return faces;
 }
-root.DriveHabitat=Object.freeze({create,placeSet,street,flora,geometry,visit,restoreHits});
+root.DriveHabitat=Object.freeze({create,placeSet,onPaving,street,flora,geometry,visit,restoreHits});
 })(globalThis);
