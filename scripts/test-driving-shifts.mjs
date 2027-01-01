@@ -106,3 +106,30 @@ assert.ok(S.start(h,'bus').ok);drive(h);assert.ok(S.act(h).ok);
 tick(h);h.v=1;tick(h);assert.equal(h.career.active.open,false);assert.equal(h.career.active.step,0);
 assert.ok(C.cancel(E,h).ok);assert.equal(h.career.balance,0);
 console.log("PASS",samples,"GPS samples,",Math.round(metres),"m,",rewards,"payouts, 40 unique caches, 3 upgrades, invalid saves, pause, cancellation, no teleport credit");
+
+// Separate the recurring shift cast, dialogue and counters on both sides
+// of the age threshold. Drive each advertised itinerary, including return trips.
+const tripNames=new Set();
+for(const kidsMode of [true,false]){
+ const rider=Object.assign(fresh(),{kidsMode});
+ if(kidsMode)assert.ok(!S.start(rider,'story').ok);
+ for(const kind of ['bus','pizza']){
+  const count=kidsMode?2:3;
+  for(let n=0;n<count;n++){
+   const name=S.profile(rider,kind).title;
+   assert.ok(!tripNames.has(name));tripNames.add(name);
+   const start=S.start(rider,kind);
+   assert.ok(start.ok,name+' · '+start.reason);
+   let end;
+   while(M.live(rider)){
+    reload(rider);
+    drive(rider);
+    end=doStep(rider,0);
+   }
+   assert.ok(end.finished&&end.note.length>40,name);
+  }
+  assert.equal(M.city(rider)[kidsMode?'kids'+kind:kind],count);
+ }
+}
+assert.equal(tripNames.size,10);
+console.log('PASS',tripNames.size,'distinct age-specific bus and pizza shifts');

@@ -242,14 +242,27 @@ var drivingDispatch = (function () {
     const t=stop(E,r,u,dir,"street",f.siteId??null,label);
     return E.railCorridor(t.x,t.y)?null:t;
   }
-  function walkable(E,t,index) {
+  function walkable(E,t,g) {
     const r=E.roads[t.road],a=E.direct(r,t.dir).a,loc=E.locate(t.x,t.y,a);
-    if(loc?.r!==r||loc.dir!==t.dir||Math.abs(loc.u-t.u)>.01||!clearCurb(E,r,t.u)||
-       E.parkedCollision({...t,a,index}))return false;
+    if(loc?.r!==r||loc.dir!==t.dir||Math.abs(loc.u-t.u)>.01||!clearCurb(E,r,t.u))return false;
     const p=globalThis.DrivingStreetVisuals?.point(E,t)??E.lane(r,1,t.u,t.side*(r.width/2+1.25));
-    return !E.railCorridor(p.x,p.y)&&!["water","boundary","airport"].includes(E.landAt(p.x,p.y))&&
-      E.propertySegmentClear(t,p,null,.4,false)&&
-      E.fixedStreetBodies(p.x,p.y,16).every(b=>E.pedestrianClearance(p,b)>.4);
+    if(E.railCorridor(p.x,p.y)||["water","boundary","airport"].includes(E.landAt(p.x,p.y))||
+       !E.propertySegmentClear(t,p,null,.4,false)||g.playerAvatar?.outside&&distance(g.playerAvatar,p)<.85)return false;
+    // Check both the car footprint and a clear path to the same person
+    // shown by the renderer. Include saved parked cars and local actors,
+    // but do not project moving traffic into a distant future stop.
+    const car={x:t.x,y:t.y,a,index:g.index};
+    // The character exits on the driver's side and must be able to walk
+    // around the nose of the vehicle before approaching the contact.
+    const clearance=E.playerBodies(car).map(b=>({...b,length:b.length+2.3,width:b.width+2}));
+    const path={x:(t.x+p.x)/2,y:(t.y+p.y)/2,a:Math.atan2(p.y-t.y,p.x-t.x),
+      length:distance(t,p)+1.1,width:1.1};
+    const bodies=distance(g,t)<=26&&g.traffic?E.walkingBodies(g,t.x,t.y,23):
+      E.pedestrianSceneBodies(g,t.x,t.y,23,[],car,true);
+    for(const b of bodies.slice(clearance.length)){
+      if(clearance.some(c=>E.npcContact(c,b))||E.npcContact(path,b))return false;
+    }
+    return true;
   }
   function neighbourhood(E,g,prefs,seed=0) {
     if(!Array.isArray(prefs)||!prefs.length||prefs.length>12||
@@ -265,7 +278,7 @@ var drivingDispatch = (function () {
       function tryStop(t,free=false,bound=2001){
         if(!distinct(t))return null;
         const q=connect(E,index,loc,t,bound,free);
-        if(!q||q.meters>2000||!first&&q.meters<85||!walkable(E,q,index))return null;
+        if(!q||q.meters>2000||!first&&q.meters<85||!walkable(E,q,g))return null;
         return q;
       }
       let next=null;

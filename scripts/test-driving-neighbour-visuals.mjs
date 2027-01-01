@@ -23,11 +23,11 @@ function park(target){
  return {x:p.x+1.6*Math.cos(p.a),y:p.y+1.6*Math.sin(p.a),a:p.a+Math.PI,player:true,id:'driver'};
 }
 let walker=park(first);
-function draw(job,time=7,reduce=false){
+function draw(job,time=7,reduce=false,scene={}){
  const list=[];
  const camera=cameraFor(walker.x,walker.y,walker.a,980,680,3,E.vehicle(g.index),1,false);
  V.draw({E,g,ctx,walker,camera,pose:walker,reduce,visualT:time,
-  visibleVolume:camera.boundsVisible,queueObject:(x,y,paint)=>paint(),pedestrian:p=>list.push(p)},job,[]);
+  visibleVolume:camera.boundsVisible,queueObject:(x,y,paint)=>paint(),pedestrian:p=>list.push(p),...scene},job,[]);
  assert.equal(saved,0);
  return list;
 }
@@ -46,7 +46,9 @@ function geometry(p,scale=62){
  },scale);
  return faces;
 }
-for(const theme of ['dog','cake','bike','picnic','music','flowers','library','star','kitten','festival']){
+const themes=['dog','cake','bike','picnic','music','flowers','library','star','kitten','festival',
+ 'parcel','tools','documents','radio','crate','water','key','camera'];
+for(const theme of themes){
  const job={...base,theme,gift:'show'};
  const [p]=draw(job);
  assert.equal(p.neighbourGift.theme,theme);
@@ -73,7 +75,18 @@ for(const theme of ['dog','cake','bike','picnic','music','flowers','library','st
  };
  assert.equal(count(p)-count({...p,neighbourGift:null}),art.length);
 }
-assert.equal(shapes.size,10);
+assert.equal(shapes.size,themes.length);
+for(const [mission,theme] of [['seeds','flowers'],['kites','library'],['lantern','star']]){
+ g.career.active.theme=mission;
+ const art=reply=>{
+  g.career.active.reply=reply;
+  const [actor]=draw({...base,theme,gift:'show'});
+  assert.equal(actor.neighbourGift.theme,mission);
+  return geometry(actor);
+ };
+ assert.notDeepEqual(art(0),art(1));
+}
+delete g.career.active.theme;
 for(const [theme,person,prop] of [['dog','Olek','sail'],['festival','Tomek','music'],['festival','Ewa','library']]){
  const [p]=draw({...base,theme,person,gift:'show',final:theme==='dog'});
  assert.equal(p.neighbourGift.theme,prop);
@@ -107,4 +120,49 @@ assert.equal(walker.neighbourGift,undefined);
 walker.x+=450;
 assert.equal(draw(null,19).length,0);
 assert.equal(V.people(g,20).length,0);
-console.log('PASS ten neighbourhood meshes, labelled residents, reduced motion, handoffs and departure');
+
+// A parked car at the normal marker forces a sidestep, and both the UI and
+// physical contacts must follow. A passing resident also needs space.
+walker=park(first);
+g.career.active={instance:'work:48'};
+const work={...base,id:'work:48-0',step:0,theme:'parcel',gift:'pickup'};
+const origin=V.point(E,first);
+const parked={...origin,a:origin.a+Math.PI/2,length:4.25,width:1.8,height:1.6,v:0,occluderKind:'vehicle'};
+const scene={citizenBodies:[parked],streetFrame:{people:[],parts:[]}};
+const [aside]=draw(work,21,false,scene);
+assert.ok(E.pedestrianClearance(aside,parked)>.58);
+const live=V.point(E,first,g);
+assert.deepEqual([live.x,live.y],[aside.x,aside.y]);
+assert.deepEqual(V.point(E,structuredClone(first),g),live);
+assert.equal(V.people(g,20)[0].id,aside.id);
+assert.deepEqual(V.point(E,first),origin);
+for(const {points} of geometry(aside))for(const [x,y] of points)
+ assert.ok(E.pedestrianClearance(E.orientedPoint(aside.x,aside.y,aside.a,x,y),parked)>0);
+const [stayed]=draw(work,21.1,false,{citizenBodies:[]});
+assert.deepEqual([stayed.x,stayed.y],[aside.x,aside.y]);
+scene.streetFrame.people.push(stayed);
+const [moved]=draw(work,21.2,false,scene);
+assert.equal(moved.id,aside.id);
+assert.ok(Math.hypot(moved.x-stayed.x,moved.y-stayed.y)>.66);
+const blocked={citizenBodies:[{...parked,length:20,width:20}]};
+assert.equal(draw(work,21.3,false,blocked).length,0);
+assert.equal(V.point(E,first,g),null);
+assert.equal(V.people(g,20).length,0);
+assert.equal(draw(work,21.6,false,scene)[0].id,aside.id);
+g.career.active=null;
+assert.equal(draw(null,21.8).length,0);
+
+// A resumed trip can begin far from the drop-off and without a retired NPC.
+g.career.active={instance:'work:49'};
+const trip={...work,id:'work:49-1',step:1,target:next,gift:'deliver',final:true};
+draw(trip,22);
+assert.equal(walker.neighbourGift.theme,'parcel');
+walker=park(next);
+const [accepted]=draw({...trip,progress:1},23);
+assert.equal(accepted.neighbourGift.theme,'parcel');
+assert.equal(walker.neighbourGift,undefined);
+g.career.active=null;
+draw(null,24);
+assert.equal(walker.neighbourGift,undefined);
+assert.equal(V.people(g,20).length,0);
+console.log('PASS neighbourhood and work meshes, branches, live contacts, reduced motion, handoffs and departure');

@@ -17,7 +17,7 @@ try{
    let runs=0;
    const root=document.querySelector('#task');
    for(const kids of [true,false])for(let seed=0;seed<12;seed++){
-    for(const id of ['cake','bike','star','music','flowers']){
+    for(const id of ['cake','bike','star','music','flowers',...(kids?[]:['sort','radio','power','load','photo'])]){
      let completed=0;
      const check=(condition,why)=>{if(!condition)throw Error(JSON.stringify({id,kids,seed,why}));};
      drivingActivities.mount(root,id,{seed,kids,done:()=>completed++});
@@ -37,6 +37,8 @@ try{
       check(completed===(last?1:0),'completion count at '+act);
      };
      const a=seed%3,b=(a+1+Math.floor(seed/3)%2)%3;
+     const desk=root.querySelector('.td-desk');
+     const key=act=>root.querySelector('[data-act="'+act+'"]');
      if(id==='cake'){
       const fruit=(seed+Math.floor(seed/3)+1)%3;
       run('cream-'+b);run('cream-'+a);
@@ -64,14 +66,72 @@ try{
       for(let i=1;i<(kids?3:5);i++)run('star-'+i);
       run('shine',true);
      }
+     if(id==='sort'){
+      const codes=[];
+      for(let i=0;i<3;i++){
+       const code=Number(desk.dataset.code);
+       const bin=Math.floor((code-100)/300);
+       check(!codes.includes(code),'repeated parcel');codes.push(code);
+       run('bin-'+(bin+1)%3);
+       check(+desk.dataset.code===code,'wrong bin removed parcel');
+       run('bin-'+bin,i===2);
+      }
+     }
+     if(id==='radio'){
+      check(key('receive').disabled,'signal before tuning');
+      const delta=+desk.dataset.target-Number(desk.dataset.tuned);
+      const action=delta>0?'up':'down';
+      for(let n=Math.abs(delta);n>=5;n-=5)run(action+'5');
+      for(let n=Math.abs(delta)%5;n>0;n--)run(action);
+      check(desk.dataset.target===desk.dataset.tuned,'missed frequency');
+      run('receive',true);
+     }
+     if(id==='power'){
+      check(key('light').disabled,'power before solution');
+      for(let i=0;i<3;i++){
+       const button='turn-'+i;
+       for(let n=0;n<4&&!key(button).hasAttribute('data-lit');n++)run(button);
+       check(key(button).hasAttribute('data-lit'),'tile did not rotate');
+      }
+      run('turn-2');check(key('light').disabled,'lost path');
+      for(let i=0;i<3;i++)run('turn-2');
+      run('light',true);
+     }
+     if(id==='load'){
+      const cargo=desk.dataset.weights.split(',').map(Number);
+      const middle=cargo.slice().sort((a,b)=>a-b)[1];
+      cargo.forEach(w=>run(w<=middle?'left':'right'));
+      check(key('secure').disabled,'unequal sides');
+      cargo.forEach(()=>run('undo'));
+      const heavy=Math.max(...cargo),light=Math.min(...cargo);
+      cargo.forEach(w=>run(w===heavy||w===light?'left':'right'));
+      run('secure',true);
+     }
+     if(id==='photo'){
+      run('shoot');
+      for(let i=0;i<3&&Number(desk.dataset.offset);i++)run(+desk.dataset.offset>0?'east':'west');
+      check(Number(desk.dataset.offset)===0,'off centre');
+      run('shoot');
+      for(let i=0;i<3&&desk.dataset.zoom!==desk.dataset.want;i++)run('zoom');
+      run('shoot',true);
+     }
      check(completed===1,'unfinished');
      runs++;
     }
    }
    return runs;
   });
-  assert.equal(result,120);
+  assert.equal(result,180);
   console.log(width+' × '+height+' • '+result+' completed activities, including retry and double submission checks');
+  await page.evaluate(()=>{window.photos=0;drivingActivities.mount(document.querySelector('#task'),'photo',{seed:5,done:()=>window.photos++});});
+  const act=name=>page.locator('[data-act="'+name+'"]');
+  await act('shoot').tap();
+  assert.equal(await page.evaluate(()=>window.photos),0);
+  for(let i=0;i<3;i++)await act('west').tap();
+  await act('zoom').press('Enter');
+  await act('zoom').tap();
+  await act('shoot').tap();
+  assert.equal(await page.evaluate(()=>window.photos),1);
  }
  await page.evaluate(()=>{window.completions=0;drivingActivities.mount(document.querySelector('#task'),'star',{kids:true,seed:'test',done:()=>window.completions++});});
  await page.locator('[data-act="star-0"]').tap();

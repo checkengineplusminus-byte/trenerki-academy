@@ -8,7 +8,7 @@ import '../public/academy/driving-street-visuals.js';
 const E=engine({population:false});
 const S=careers.shifts=jobs.attach(E,careers,dispatch,globalThis.DrivingStreetVisuals);
 const copy=v=>JSON.parse(JSON.stringify(v));
-const fresh=()=>Object.assign(E.fresh(),{career:careers.initial(),freeDrive:false,worldT:2000});
+const fresh=()=>Object.assign(E.fresh(),{career:careers.initial(),kidsMode:true,freeDrive:true,worldT:2000});
 const album=g=>jobs.memories(jobs.city(g));
 const visited=new Set(),widgets=new Set();
 let samples=0,rounds=0,reloads=0,paid=0;
@@ -72,7 +72,7 @@ function meet(g){
     const {s,j,ready}=S.inspect(g);
     assert.ok(ready,j.title+' · '+t.label);
     assert.equal(S.visual(g).person,s.person);
-    assert.equal(S.visual(g).theme,j.theme);
+    assert.equal(S.visual(g).theme,s.prop||j.theme);
     const before=copy(g.career);
     let action,arg;
     if(s.r){
@@ -109,8 +109,10 @@ function meet(g){
   assert.fail('Conversation did not end');
 }
 
-assert.equal(jobs.neighbours.length,10);
 const g=fresh();
+const stories=jobs.neighbours;
+assert.equal(stories.length,14);
+assert.equal(stories.length,new Set(stories.map(h=>h.id)).size);
 careers.welcome(g);
 assert.equal(g.career.balance,1000);
 assert.equal(S.start(g,'help:missing',0).ok,false);
@@ -119,8 +121,7 @@ g.v=3;
 assert.equal(S.start(g,'help:bike',1).ok,false);
 g.v=0;
 for(const reply of [0,1]){
-  g.kidsMode=reply===1;
-  for(const h of jobs.neighbours){
+  for(const h of stories){
     const prior=jobs.postcard(jobs.city(g),h.id);
     const before=g.career.balance,mode='help:'+h.id;
     const start=S.start(g,mode,reply);
@@ -153,7 +154,7 @@ for(const reply of [0,1]){
     assert.equal(jobs.postcard(jobs.city(g),h.id),result.note);
     assert.notEqual(result.note,prior);
     if(h.id==='festival'){
-      assert.equal(stamp.guests.length,9);
+      assert.equal(stamp.guests.length,Object.keys(album(g)).length-1);
       assert.match(result.note,/Biszkopt/);
     }
     // Replaying a saved active job after its receipt exists cannot pay twice.
@@ -164,9 +165,9 @@ for(const reply of [0,1]){
     paid+=result.receipt.amount;
   }
 }
-assert.equal(visited.size,20);
-assert.equal(new Set(jobs.neighbours.map(h=>h.stamp)).size,10);
-assert.equal(Object.keys(album(g)).length,10);
+assert.equal(visited.size,stories.length*2);
+assert.equal(new Set(stories.map(h=>h.stamp)).size,stories.length);
+assert.equal(Object.keys(album(g)).length,stories.length);
 assert.equal(g.career.balance,1000+paid);
 assert.equal(jobs.city(g).chapter,0);
 assert.deepEqual([...widgets].sort(),['bike','cake','flowers','music','star']);
@@ -197,4 +198,132 @@ assert.ok(careers.cancel(E,bad).ok);
 reload(bad);
 assert.equal(bad.career.balance,0);
 assert.equal(Object.keys(album(bad)).length,0);
-console.log('Neighbourhood shifts:',visited.size,'paths,',widgets.size,'activities,',rounds,'answers,',samples,'GPS samples,',reloads,'reloads,',paid,'TR, 10 stamps.');
+
+// Preserve a half-finished junior outing while playing as an adult, and
+// restore the correct GPS target, branch and wallet in both directions.
+{
+  const swap=fresh();
+  careers.welcome(swap);
+  assert.ok(!S.start(swap,'story').ok);
+  assert.ok(!S.start(swap,'help:return',0).ok);
+  assert.ok(S.start(swap,'help:dog',1).ok);
+  drive(swap);
+  const next=meet(swap).target;
+  assert.ok(next);
+  swap.kidsMode=false;
+  assert.equal(S.inspect(swap).eligible,false);
+  assert.equal(S.syncAge(swap),true);
+  assert.equal(jobs.live(swap),null);
+  reload(swap);
+  assert.ok(!S.start(swap,'help:bike',0).ok);
+  assert.ok(S.start(swap,'help:return',0).ok);
+  const adultTarget=S.inspect(swap).t;
+  for(const junior of [true,false,true]){
+    swap.kidsMode=junior;
+    assert.equal(S.syncAge(swap),true);
+    assert.equal(S.syncAge(swap),false);
+    reload(swap);
+    const {j,t}=S.inspect(swap);
+    assert.equal(j.theme,junior?'dog':'return');
+    assert.equal(j.reply,junior?1:0);
+    assert.equal(j.step,junior?1:0);
+    assert.deepEqual(t,junior?next:adultTarget);
+    assert.equal(swap.career.balance,1000);
+  }
+  drive(swap);
+  const result=meet(swap);
+  assert.ok(result.finished);
+  swap.kidsMode=false;
+  assert.ok(S.syncAge(swap));
+  reload(swap);
+  assert.equal(jobs.live(swap).theme,'return');
+  assert.equal(swap.career.balance,1000+result.receipt.amount);
+  assert.deepEqual(Object.keys(album(swap)),['dog']);
+}
+// Ordinary courier and construction contracts live in the same wallet,
+// but use a different target, stop timer, settlement and restore path.
+function serveContract(g){
+  const t=careers.target(E,g),route=E.gpsPlan(E.locate(g.x,g.y,g.a),t,g.index);
+  assert.ok(route,t.label);
+  const advance=()=>{g.worldT+=.2;careers.tick(E,g,.2);};
+  g.handbrake=false;
+  for(const leg of route.legs){
+    const r=E.roads[leg.road];
+    for(let d=leg.start;d<leg.end;d+=2){
+      const p=E.lane(r,leg.dir,d);
+      g.dist+=Math.hypot(p.x-g.x,p.y-g.y);
+      Object.assign(g,p,{a:E.direct(r,leg.dir).a,v:10});
+      advance();
+    }
+  }
+  const leg=route.legs.at(-1);
+  Object.assign(g,E.lane(E.roads[leg.road],leg.dir,leg.end),{v:0,handbrake:true});
+  for(let n=0;n<13;n++)advance();
+}
+for(const builder of [false,true]){
+  const swap=fresh();
+  swap.kidsMode=false;
+  careers.welcome(swap);
+  const offer=careers.offers(E,swap)[0];
+  assert.ok(offer);
+  const start=builder?careers.dispatchConstruction(E,swap,0):careers.accept(E,swap,offer.id);
+  assert.ok(start.ok,start.reason);
+  const contract=start.job;
+  assert.equal(contract.role,builder?'builder':'courier');
+  serveContract(swap);
+  assert.equal(swap.career.active.phase,'delivery');
+  swap.kidsMode=true;
+  assert.ok(S.syncAge(swap));
+  reload(swap);
+  assert.equal(swap.career.city.held.adults.id,contract.id);
+  assert.equal(careers.target(E,swap),null);
+  assert.deepEqual(careers.offers(E,swap),[]);
+  assert.equal(careers.accept(E,swap,offer.id).ok,false);
+  assert.equal(careers.dispatchConstruction(E,swap,0).ok,false);
+  assert.equal(careers.settle(E,swap).ok,false);
+  assert.equal(swap.career.balance,1000);
+  assert.ok(S.start(swap,'help:bike',0).ok);
+  reload(swap);
+  drive(swap);
+  const bike=meet(swap);
+  assert.ok(bike.finished);
+  reload(swap);
+  const afterBike=1000+bike.receipt.amount;
+  assert.equal(swap.career.balance,afterBike);
+  swap.kidsMode=false;
+  assert.ok(S.syncAge(swap));
+  careers.restore(E,swap,copy(swap.career));
+  const active=swap.career.active;
+  assert.equal(active.id,contract.id);
+  assert.equal(active.phase,'delivery');
+  assert.notEqual(active.instance,contract.instance);
+  assert.deepEqual(careers.target(E,swap),contract.delivery);
+  assert.equal(swap.career.balance,afterBike);
+  serveContract(swap);
+  assert.equal(active.phase,'ready');
+  // Loading an adult save into a junior session must hide both the
+  // delivery and its unclaimed payment before the first frame.
+  swap.kidsMode=true;
+  careers.restore(E,swap,copy(swap.career));
+  assert.equal(swap.career.active,null);
+  assert.equal(careers.settle(E,swap).ok,false);
+  assert.equal(swap.career.city.held.adults.phase,'ready');
+  assert.equal(swap.career.balance,afterBike);
+  swap.kidsMode=false;
+  assert.ok(S.syncAge(swap));
+  assert.ok(careers.settle(E,swap).ok);
+  assert.equal(careers.settle(E,swap).ok,false);
+  assert.equal(S.start(swap,'help:bike',0).ok,false);
+  if(builder)assert.equal(careers.projects(swap)[0].stage,1);
+  for(const junior of [true,false]){
+    swap.kidsMode=junior;
+    S.syncAge(swap);
+    reload(swap);
+    assert.equal(swap.career.active,null);
+    assert.equal(swap.career.balance,afterBike+contract.pay);
+    assert.equal(swap.career.history.filter(row=>row.type==='job').length,2);
+    assert.equal(careers.welcome(swap),false);
+    assert.equal(careers.offers(E,swap).length>0,!junior);
+  }
+}
+console.log('Junior neighbourhood shifts:',visited.size,'paths,',widgets.size,'activities,',rounds,'answers,',samples,'GPS samples,',reloads,'reloads,',paid,'TR,',stories.length,'stamps.');

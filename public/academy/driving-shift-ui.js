@@ -91,6 +91,14 @@ var drivingShiftUI=(function(){
    b.append(el("b","od "+spec.pay+" TR"));parent.append(b);
   }
   const marks={
+   key:["#f5c375",'<circle cx="20" cy="21" r="13" fill="#fff0c3"/><path d="M29 30 52 53M47 48l8-8M39 40l6-6"/><circle cx="18" cy="19" r="4"/>'],
+   tools:["#a9d7ee",'<path fill="#fff" d="M23 22 38 37Q56 33 54 50L46 43 40 49 47 56Q30 59 32 42L17 28Q4 28 6 10L14 17 20 11 13 5Q27 4 23 22Z"/>'],
+   parcel:["#f0c899",'<path fill="#ffecce" d="M8 17 32 7 56 17V46L32 57 8 46ZM8 17 32 28 56 17M32 28V57M20 12 44 22V35"/>'],
+   camera:["#aedde3",'<path fill="#e9f8fb" d="M6 19H20L24 12H40L44 19H58V51H6Z"/><circle cx="32" cy="34" r="11"/><path d="M48 26h3"/>'],
+   water:["#addcf7",'<path d="M32 6Q14 26 14 37A18 18 0 1 0 50 37Q50 26 32 6Z" fill="#e2faff"/><path d="M23 38q0 7 8 8"/>'],
+   documents:["#ffe4a2",'<path d="M14 7H39L51 19V56H14Z" fill="#fff8e1"/><path d="M39 7V19H51M23 27H42M23 36H42M23 45H34"/>'],
+   crate:["#c0dda2",'<rect x="9" y="10" width="46" height="44" fill="#fcf0c7"/><path d="M9 18H55M9 46H55M15 18L49 46M49 18L15 46"/>'],
+   radio:["#ffc0a4",'<rect x="6" y="19" width="52" height="34" rx="5" fill="#fff2d9"/><path d="M13 18 44 6M14 28H50M33 24V32"/><circle cx="21" cy="41" r="5"/><path d="M34 40H50M34 46H50"/>'],
    bike:["#97e5cf",'<circle cx="15" cy="40" r="10"/><circle cx="49" cy="40" r="10"/><path d="M15 40l10-17 8 17H15m18 0 10-17H25m-3-5h7m20 22L41 14h-7"/>'],
    dog:["#ffd08f",'<path d="M19 51Q11 47 17 39L27 27Q32 21 37 27L47 39Q54 49 43 52L32 49Z" fill="#fff6de"/><ellipse cx="11" cy="27" rx="5" ry="6"/><ellipse cx="24" cy="15" rx="5" ry="7"/><ellipse cx="40" cy="15" rx="5" ry="7"/><ellipse cx="53" cy="27" rx="5" ry="6"/>'],
    cake:["#ffbeb3",'<path fill="#fff8d4" d="M11 48V27Q11 22 17 22H47Q53 22 53 27V48ZM6 49H58"/><path d="M11 32Q18 43 25 32Q32 43 39 32Q46 43 53 32M23 22V15M41 22V15M23 10l1-3M41 10l1-3"/>'],
@@ -103,7 +111,7 @@ var drivingShiftUI=(function(){
    festival:["#ffbdcf",'<path d="M5 12q27 16 54 0M9 15l4 14 10-10M25 20l7 15 7-15M41 19l10 10 4-14M13 49l6-7m26 0 6 7M32 45v8"/>']
   };
   function stamp(h){
-   const [color,path]=marks[h.id],n=el("span","","stamp");
+   const [color,path]=marks[h.art||h.id],n=el("span","","stamp");
    n.style.background=color;n.setAttribute("aria-hidden","true");
    n.innerHTML='<svg viewBox="0 0 64 64" fill="none" stroke="#143943" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">'+path+'</svg>';
    return n;
@@ -112,9 +120,10 @@ var drivingShiftUI=(function(){
    const row=el("div","","neighbour-head"),copy=el("div");
    copy.append(el("div",overline,"eyebrow"),el("h2",title));row.append(stamp(h),copy);body.append(row);
   }
-  let filter="all";
+  let filter="all",lastAge;
   function board(g,c){
-   const album=M.memories(c),all=M.neighbours,completed=all.filter(h=>album[h.id]);
+   const album=M.memories(c),all=M.available(g),completed=all.filter(h=>album[h.id]);
+   if(g.kidsMode!==lastAge){filter="all";lastAge=g.kidsMode;}
    const filters=el("div","","neighbour-filters");
    for(const [key,name] of [["all","Wszystkie"],["near","Blisko"],["album","Pamiątki "+completed.length+"/"+all.length]]){
     const b=btn(name,()=>{filter=key;show("help");},"neighbour-filter-"+key);
@@ -122,7 +131,7 @@ var drivingShiftUI=(function(){
    }
    body.append(filters);
    if(filter==="album"){
-    if(!completed.length)body.append(el("p","Pomóż komuś w okolicy. Tutaj zostaną pamiątki i wiadomości od mieszkańców."),btn("Poznaj Polę",()=>show("invite",all[0]),"neighbour-first","go"));
+    if(!completed.length)body.append(el("p","Pomóż komuś w okolicy. Tutaj zostaną pamiątki i wiadomości od mieszkańców."),btn(g.kidsMode?"Poznaj Polę":"Poznaj Ninę",()=>show("invite",all[0]),"neighbour-first","go"));
     for(const h of completed.slice().reverse()){
      hero(h,h.sender+"   /   "+h.title,h.stamp);
      body.append(el("p",M.postcard(c,h.id),"letter"),btn("Spróbuj innej odpowiedzi",()=>show("invite",h),"again-"+h.id));
@@ -131,12 +140,12 @@ var drivingShiftUI=(function(){
    }
    const choices=all.filter(h=>filter!=="near"||h.routes.every(p=>p.length===1&&p[0]==="meet"));
    const ordered=[...choices.filter(h=>!album[h.id]),...choices.filter(h=>album[h.id])];
-   body.append(el("p",filter==="near"?"Jedno spotkanie w pobliżu. Możesz podejść pieszo, jeśli postoisz blisko celu.":"Wybierz, komu dziś pomożesz. Bez limitu czasu.","neighbour-intro"));
+   body.append(el("p",filter==="near"?"Jedno spotkanie w pobliżu. Możesz podejść pieszo, jeśli postoisz blisko celu.":g.kidsMode?"Pomagaj, odkrywaj i zbieraj pamiątki. Masz tyle czasu, ile chcesz.":"Zlecenia w okolicy. Wybierz, za co dziś odpowiadasz.","neighbour-intro"));
    for(const h of ordered){
     const done=album[h.id],b=btn("",()=>show("invite",h),"neighbour-"+h.id,"neighbour-card");
     const text=el("span","","neighbour-copy");
     text.append(el("span",h.sender+" · "+h.type+(done?" · ✓":""),"neighbour-from"),el("strong",h.title),el("span",h.intro,"neighbour-blurb"));
-    const tag=el("span",h.routes[0].length===1?"1 spotkanie":"2 spotkania","length");
+    const tag=el("span",h.routes[0].length===1?"1 spotkanie":h.routes[0].length+" spotkania","length");
     tag.append(el("b",h.pay+" TR"+(h.id==="picnic"?" + premia":"")));
     text.append(tag);b.append(stamp(h),text);body.append(b);
    }
@@ -146,22 +155,22 @@ var drivingShiftUI=(function(){
    hero(h,h.sender+" pisze",h.title);
    body.append(el("p",h.intro,"letter"));
    const isNear=h.routes[0][0]==="meet"&&h.routes[0].length===1;
-   body.append(el("p",(isNear?"Jedno spotkanie blisko ciebie":h.routes[0].length===1?"Jeden dojazd":"Dwa spotkania")+" · "+h.pay+" TR"+(h.id==="picnic"?" + 40 TR za komfort od 80%":""),"fineprint"));
+   body.append(el("p",(isNear?"Jedno spotkanie blisko ciebie":h.routes[0].length===1?"Jeden dojazd":h.routes[0].length===2?"Dwa spotkania":"Trzy spotkania")+" · "+h.pay+" TR"+(h.id==="picnic"?" + 40 TR za komfort od 80%":""),"fineprint"));
    if(!S.permits(g,g.index,"help"))body.append(btn("Włącz swobodną jazdę",()=>{o.free();show("invite",h);},"shift-free"));
    if(g.mission?.phase==="drive"&&!g.mission.paused)body.append(el("p","Rozmowa wstrzyma trening. Wrócisz do niego w zakładce Trening.","fineprint"));
    body.append(el("h3","Jak odpowiesz?"));
    h.replies.forEach((text,i)=>body.append(btn(text+(m?.reply===i?"  ✓":""),()=>start("help:"+h.id,i),"neighbour-reply-"+i,(m?m.reply!==i:i===0)?"go":"")));
-   body.append(btn("Wróć do sąsiadów",()=>show("help"),"neighbour-back","alt"));
+   body.append(btn("Wróć do listy historii",()=>show("help"),"neighbour-back","alt"));
   }
   function afterHelp(c,r){
-   const h=M.favour(r.theme),album=M.memories(c);
+   const h=M.favour(r.theme),album=M.memories(c),all=M.available(get());
    hero(h,h.sender+"   /   +"+r.receipt.amount+" TR",h.title);
-   body.append(el("p",r.note,"letter"),el("p",(r.first?"Nowa pamiątka":"Pamiątka")+" · "+h.stamp+"   /   "+Object.keys(album).length+" z "+M.neighbours.length,"dispatch"));
+   body.append(el("p",r.note,"letter"),el("p",(r.first?"Nowa pamiątka":"Pamiątka")+" · "+h.stamp+"   /   "+all.filter(n=>album[n.id]).length+" z "+all.length,"dispatch"));
    if(r.receipt.distance>0)body.append(el("p","Przejazd "+meters(r.receipt.distance)+(r.bonus?" · w tym "+r.bonus+" TR za płynną jazdę":""),"fineprint"));
-   const next=M.neighbours.find(n=>!album[n.id]);
+   const next=all.find(n=>!album[n.id]);
    if(next)body.append(btn("Następna historia · "+next.title,()=>show("invite",next),"neighbour-next","go"));
    else body.append(el("p","Masz komplet pamiątek. Sprawdź, co się zmieni, gdy inaczej odpowiesz mieszkańcom."));
-   body.append(btn("Wróć do sąsiadów",()=>{filter="all";show("help");},"shift-next"),btn("Zobacz pamiątki",()=>{filter="album";show("help");},"neighbour-album"));
+   body.append(btn("Wróć do listy historii",()=>{filter="all";show("help");},"shift-next"),btn("Zobacz pamiątki",()=>{filter="album";show("help");},"neighbour-album"));
   }
   function meeting(g,x){
    const {s,j}=x,h=M.favour(j.theme);
@@ -187,6 +196,13 @@ var drivingShiftUI=(function(){
     body.append(el("h3",s.r.prompt));
     s.r.options.forEach((opt,i)=>body.append(btn(opt,()=>answer("reply",i),"neighbour-answer-"+i)));
    }else body.append(btn(s.button,()=>answer("interact"),"neighbour-give","go"));
+  }
+  function juniorTrips(g){
+   body.append(el("div","Mały odkrywca","eyebrow"),el("h2","Wycieczki z opiekunem"),
+    el("h3",S.profile(g,"bus").title),el("p","Zatrzymaj autobus przy każdej wiacie. Otwórz drzwi i poczekaj, aż cała grupa wsiądzie."));
+   taskButton(body,"Wycieczka autobusem","bus",true);
+   body.append(el("h3",S.profile(g,"pizza").title),el("p","Odbierz trzy pudełka. Na każdym postoju podejdź z pizzą do osoby oznaczonej na mapie."));
+   taskButton(body,"Rozwieź pizzę","pizza");
   }
   function story(g,c){
    const ep=M.chapters[c.chapter];
@@ -288,18 +304,21 @@ var drivingShiftUI=(function(){
   function show(which,receipt){
    const g=get(),quiz=E.missionQuestion(g);C.state(g);
    const c=M.city(g),j=g.career.active;
-   const view=quiz?"training":which||(j?"city":!g.freeDrive&&(g.mission||g.missionCompleted?.[E.vehicle(g.index).cat]?.length)?"training":"help");
+   const view=quiz?"training":which||(j?"city":!g.kidsMode&&!g.freeDrive&&(g.mission||g.missionCompleted?.[E.vehicle(g.index).cat]?.length)?"training":"help");
    body.dataset.kids=String(!!g.kidsMode);
    body.replaceChildren();tabs.replaceChildren();panel.scrollTop=0;tabs.hidden=!!quiz;
    $("training-body").hidden=view!=="training";body.hidden=view==="training";
-   if(!quiz)for(const [id,name] of [...(j?[]:[["help","Sąsiedzi"]]),["city",j?"Trasa":"Miasto"],["explore","Skrytki"],["gear","Sklep"],["training","Trening"]]){
-    const b=btn(name,()=>show(id),"shift-tab-"+id);b.setAttribute("aria-pressed",String(view===id||view==="invite"&&id==="help"));tabs.append(b);
+   if(!quiz)for(const [id,name] of [...(j?[]:[["help",g.kidsMode?"Przygody":"Zlecenia"]]),["city",j?"Trasa":g.kidsMode?"Wycieczki":"Miasto"],["explore","Skrytki"],["gear","Sklep"],g.kidsMode?["junior","Quiz"]:["training","Trening"]]){
+    const b=btn(name,()=>{
+     if(id==="junior"){close();$("kids-round").click();return;}
+     show(id);
+    },"shift-tab-"+id);b.setAttribute("aria-pressed",String(view===id||view==="invite"&&id==="help"));tabs.append(b);
    }
    const inviteTraining=$("neighbour-training");
    if(inviteTraining)inviteTraining.remove();
    if(view==="training"){
     if(!quiz&&!j){
-     const b=btn("Spokojne misje bez limitu czasu · Sąsiedzi",()=>show("help"),"neighbour-training");
+     const b=btn("Historie z okolicy · Zlecenia 16+",()=>show("help"),"neighbour-training");
      $("training-body").prepend(b);
     }
     $("mission-start").disabled=!!j||!!g.pursuit;
@@ -307,7 +326,7 @@ var drivingShiftUI=(function(){
     label("mission-count","Trening · kat. "+E.vehicle(g.index).cat+" · "+(g.missionCompleted?.[E.vehicle(g.index).cat]||[]).length+" / "+E.missions.length);
     return;
    }
-   label("mission-count","Misje   /   "+g.career.balance+" TR");
+   label("mission-count",(g.kidsMode?"Przygody dzieci":"Misje 16+")+"   /   "+g.career.balance+" TR");
    const feedback=el("div");feedback.id="shift-feedback";feedback.setAttribute("role","status");body.append(feedback);
    if(view==="invite"&&!j)invite(g,c,receipt);
    else if(receipt?.theme)afterHelp(c,receipt);
@@ -318,6 +337,7 @@ var drivingShiftUI=(function(){
    else if(view==="gear")shop(g,c);
    else if(M.live(g))dashboard(g);
    else if(j)body.append(el("h2",j.title),el("p","Dokończ lub anuluj bieżące zlecenie."),btn("Pokaż zlecenie",()=>{close();o.work();},"shift-work","go"));
+   else if(g.kidsMode)juniorTrips(g);
    else story(g,c);
   }
   function summary(j){
@@ -330,6 +350,8 @@ var drivingShiftUI=(function(){
   function hint(x){
    const {j,s,t,stationary,p,mark,at,d,walk}=x;
    if(!x.eligible)return "Otwórz Misje i wróć do pojazdu zlecenia.";
+   if(x.obstructed)return "Obejdź przeszkodę i podejdź od strony chodnika.";
+   if(at&&s.action==="walk"&&!mark)return "Miejsce zajęte. Zostaw wolne przejście przy chodniku.";
    if(j.open)return (s.action==="doors"?"Wymiana pasażerów":"Transmisja")+" · "+Math.ceil((s.duration||5)-j.dwell)+" s";
    if(j.kind==="help"){
     if(!x.progress&&at)return "Dokończ dojazd pojazdem.";

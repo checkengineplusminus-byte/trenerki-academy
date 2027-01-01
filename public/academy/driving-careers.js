@@ -22,6 +22,7 @@ var drivingCareers=(function(){
  function vehicleIdForSave(g){return "player:"+g.index;}
  function canWork(E,g){return g.freeDrive===true||typeof E.hasDrivingLicence==="function"&&E.hasDrivingLicence(g,E.vehicle(g.index).cat)===true;}
  function available(E,g){
+  if(g.kidsMode)return "Wybierz przygodę lub wycieczkę dla dzieci.";
   if(g.pursuit)return "Zakończ pościg przed pracą.";
   if(g.streetCar)return "Do pracy wróć do pojazdu z garażu.";
   if(!canWork(E,g))return "Najpierw zdaj egzamin gry w kategorii "+E.vehicle(g.index).cat+".";
@@ -236,15 +237,21 @@ var drivingCareers=(function(){
   const j=raw.active;
   if(raw.city||j?.role==="shift")drivingCareers.shifts?.restore(g,s,raw);
   if(j?.role==="shift")return s;
-  if(j&&Number.isInteger(j.index)&&E.R.vehicles[j.index]&&['pickup','delivery','ready'].includes(j.phase)&&j.vehicleId===vehicleId(E,{index:j.index})&&j.instance==="work:"+s.sequence&&!ids.has(j.instance)&&finite(j.acceptedAt)&&finite(j.distance,0,1e7)){
-   const pickup=targetFor(E,j.index,j.pickup?.site),delivery=targetFor(E,j.index,j.delivery?.site);
-   if(pickup&&delivery&&pickup.site!==delivery.site&&j.id===jobId(pickup.site,delivery.site,j.index)&&Number.isInteger(j.pay)&&j.pay>=30&&j.pay<=1000&&finite(j.meters,150,j.role==="builder"?60000:30000)&&(j.phase!=="ready"||j.distance>=requiredDistance(j))){
-    if(j.role==="builder"&&!validLoad(E,g,j))return s;
-    s.active={...(j.role==="builder"?{project:j.project,lot:j.lot}:{}),id:j.id,index:j.index,category:E.vehicle(j.index).cat,vehicleId:j.vehicleId,instance:j.instance,title:label(j.title),role:label(j.role),pickup,delivery,meters:j.meters,pay:j.pay,phase:j.phase,acceptedAt:j.acceptedAt,loadedAt:finite(j.loadedAt)?j.loadedAt:null,distance:j.distance,dwell:0,last:{x:g.x,y:g.y,dist:finite(g.dist)?g.dist:0,time:now(g)}};
-   }
-  }
+  const contract=restoreContract(E,g,s,j);
+  if(contract)s.active=contract;
+  if(j&&g.kidsMode)drivingCareers.shifts?.syncAge(g);
   return s;
  }
- return {VERSION,HISTORY,initial,state,welcome,vehicleId,projects,dispatchConstruction,available,role,offers,accept,target,tick,settle,cancel,captureVehicle,restoreVehicle,quoteRepair,repair,restore};
+ function restoreContract(E,g,s,j,held=false){
+  if(j&&j.role!=="shift"&&Number.isInteger(j.index)&&E.R.vehicles[j.index]&&['pickup','delivery','ready'].includes(j.phase)&&j.vehicleId===vehicleId(E,{index:j.index})&&(held?/^work:[1-9][0-9]{0,8}$/.test(j.instance)&&Number(j.instance.slice(5))<=s.sequence:j.instance==="work:"+s.sequence)&&!s.history.some(h=>h.id===j.instance)&&finite(j.acceptedAt)&&finite(j.distance,0,1e7)){
+   const pickup=targetFor(E,j.index,j.pickup?.site),delivery=targetFor(E,j.index,j.delivery?.site);
+   if(pickup&&delivery&&pickup.site!==delivery.site&&j.id===jobId(pickup.site,delivery.site,j.index)&&Number.isInteger(j.pay)&&j.pay>=30&&j.pay<=1000&&finite(j.meters,150,j.role==="builder"?60000:30000)&&(j.phase!=="ready"||j.distance>=requiredDistance(j))){
+    if(j.role==="builder"&&!validLoad(E,g,j))return null;
+    return {...(j.role==="builder"?{project:j.project,lot:j.lot}:{}),id:j.id,index:j.index,category:E.vehicle(j.index).cat,vehicleId:j.vehicleId,instance:j.instance,title:label(j.title),role:label(j.role),pickup,delivery,meters:j.meters,pay:j.pay,phase:j.phase,acceptedAt:j.acceptedAt,loadedAt:finite(j.loadedAt)?j.loadedAt:null,distance:j.distance,dwell:0,last:{x:g.x,y:g.y,dist:finite(g.dist)?g.dist:0,time:now(g)}};
+   }
+  }
+  return null;
+ }
+ return {VERSION,HISTORY,initial,state,welcome,restoreContract,vehicleId,projects,dispatchConstruction,available,role,offers,accept,target,tick,settle,cancel,captureVehicle,restoreVehicle,quoteRepair,repair,restore};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=drivingCareers;

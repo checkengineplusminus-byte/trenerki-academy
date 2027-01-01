@@ -370,14 +370,14 @@
    const target=foot()&&Player.seatTarget(getGame());
    walk.textContent=foot()?(target?(target.theft?'Ukradnij · ':'Wsiądź · ')+E.vehicle(target.index).label:'Wsiądź do swojego pojazdu'):'Wysiądź z pojazdu';walk.disabled=!Player;
    const licensed=E.hasDrivingLicence?.(g,cat)===true;
-   licence.textContent=g.freeDrive?'Swobodna jazda · praca bez egzaminu gry':'Wirtualne prawo jazdy · kat. '+cat+': '+(licensed?'zdane':'nauka / wymagany egzamin w grze');
+   licence.textContent=g.kidsMode?'Mały odkrywca · wybierz przygodę lub wycieczkę':g.freeDrive?'Swobodna jazda · praca bez egzaminu gry':'Wirtualne prawo jazdy · kat. '+cat+': '+(licensed?'zdane':'nauka / wymagany egzamin w grze');
    balance.textContent='Tryby · '+Math.round(g.career?.balance||0)+' TR · osobno od punktów treningowych i nagród za kursy.';
    jobs.replaceChildren();
    if(o.shifts){
-    const menu=el('button',g.career?.active?.role==='shift'?'Wróć do zlecenia · '+g.career.active.title:'Fabuła · Autobus · Pizza · Skrytki');
+    const menu=el('button',g.career?.active?.role==='shift'?'Wróć do zlecenia · '+g.career.active.title:g.kidsMode?'Przygody · Wycieczki · Skrytki':'Fabuła · Autobus · Pizza · Skrytki');
     menu.id='drive-city-open';menu.onclick=()=>{closePanel();o.shifts();};jobs.append(menu);
    }
-   if(Careers&&g.career?.active?.role!=='shift'){
+   if(!g.kidsMode&&Careers&&g.career?.active?.role!=='shift'){
     if(g.career?.active){
      const active=g.career.active,summary=el('p',active.title||active.label||'Aktywne zlecenie');jobs.append(summary);
      const target=Careers.target(E,g);if(target)jobs.append(el('p','Cel: '+(target.label||'punkt na mapie')));
@@ -406,7 +406,7 @@
      }
     }
    }
-   o.businesses?.(jobs,g,refresh);
+   if(!g.kidsMode)o.businesses?.(jobs,g,refresh);
    renderCall();renderChat();renderPeers();renderRegistry();loadRegistry();
   }
   function renderPeers(){
