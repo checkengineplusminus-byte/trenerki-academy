@@ -12313,9 +12313,16 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
    gasReleased=!cancel&&Math.abs(g.v)<=.5&&!g.gasManual&&!g.gasTapOverride&&![...held.values()].some(k=>k==="brake"||k==="handbrake"||k==="reverse")?{at:nowMs(),limit}:null;
    if(cancel){g.gasTapOverride=false;g.gasRepress=false;}
   }
-  // Releasing the two fingers in a different order must not erase an
-  // unconsumed turn while coasting between two simulation frames.
-  if(wasGas&&(cancel||Math.abs(g.v)<.04||!steerTap?.first)&&!driveTap&&steerTap?.native&&!held.has(steerTap.id)&&![...held.values()].includes("gas"))steerTap=null;
+  // When both fingers lift, finish at least 50 ms of a moving turn.
+  // Releasing the pedal second used to truncate it to one 25 ms step.
+  // A held pedal still allows the full five-step native steering tap.
+  if(steerTap?.native&&!driveTap){
+   if(wasGas&&![...held.values()].includes("gas"))steerTap.pedalReleased=true;
+   if(steerTap.pedalReleased&&!held.has(steerTap.id)){
+    if(cancel||Math.abs(g.v)<.04||steerTap.remaining<=3)steerTap=null;
+    else steerTap.coasting=true;
+   }
+  }
   if(wasGas&&g.gasManual&&![...held.values()].includes("gas")){
    g.gasManual=false;g.gasReady=false;g.gasRepress=false;
   }
@@ -12985,7 +12992,7 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
     // Complete a brief native tap over 125 ms, including the case when
     // one physics step sampled the finger before it was released.
     // A new/opposite held direction always takes over immediately.
-    if((tap.native?opposite:axisHeld)||--tap.remaining<=0)steerTap=null;
+    if((tap.native?opposite:axisHeld)||--tap.remaining<=(tap.coasting?3:0))steerTap=null;
    }
    if(wheelMode&&mode==="touch"&&!life?.foot()){
     const value=wheel.step(.025);
