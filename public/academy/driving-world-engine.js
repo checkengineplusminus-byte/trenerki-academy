@@ -2024,7 +2024,17 @@ function worldEngine(options={}){
   // The physics connection retains its centreline; the visible apron ends at
   // the near carriageway edge, never on the opposite lane.
   if(!first)return polygon;
-  const road=roads[access.road],side=Math.sign(projection(road,seg.B.x,seg.B.y).side)||1;
+  // A named Podjazd is itself a short road. Its last metres up to the
+  // front door run along the centreline, not off one side of it.
+  const road=roads[access.road];
+  if(road.feature.homeDrive&&seg.dx*road.dx+seg.dy*road.dy>.9999){
+   const join=road.len-access.entryU;
+   if(join>=seg.len)return [];
+   return [-1,1].flatMap(side=>(side<0?[join,seg.len]:[seg.len,join]).map(u=>{
+    const q=lane(seg,1,u,side*(homeAccessWidth(access,seg,u)*.5+pad));return [q.x,q.y];
+   }));
+  }
+  const side=Math.sign(projection(road,seg.B.x,seg.B.y).side)||1;
   const distance=p=>side*projection(road,p[0],p[1]).side-road.width/2;
   const clipped=[];
   for(let i=0;i<polygon.length;i++){const a=polygon[i],b=polygon[(i+1)%polygon.length],da=distance(a),db=distance(b);if(da>=0)clipped.push(a);if((da>=0)!==(db>=0)){const t=da/(da-db);clipped.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}}
