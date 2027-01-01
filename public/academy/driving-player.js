@@ -59,7 +59,7 @@
       // Never move the avatar through a vehicle or building to find an exit.
       const at=candidates.find(p=>clear(p,bodies)&&!soonOccupied(p,bodies)&&E.propertySegmentClear?.(p,p,null,RADIUS,false)!==false);
       if(!at)return fail("blocked","Brak wolnego miejsca przy drzwiach. Zaparkuj w bezpiecznym miejscu.");
-      g.playerAvatar={version:VERSION,outside:true,id:playerId,x:at.x,y:at.y,a:g.a,walkDistance:0,walking:false,v:0,parked:{index:g.index,x:g.x,y:g.y,a:g.a}};
+      g.playerAvatar={version:VERSION,outside:true,id:playerId,x:at.x,y:at.y,a:g.a,walkDistance:0,stepPhase:.53,walking:false,v:0,parked:{index:g.index,x:g.x,y:g.y,a:g.a}};
       g.v=0;g.handbrake=true;g.braking=true;
       return {ok:true,code:"outside",reason:"Jesteś na zewnątrz. Podejdź do pojazdu, żeby ponownie wsiąść."};
     }
@@ -184,12 +184,18 @@
       }
       const distance=Math.hypot(q.x-p.x,q.y-p.y);
       p.x=q.x;p.y=q.y;p.walkDistance+=distance;p.walking=distance>.00001;p.v=distance/seconds;
+      // One distance clock for the soles and sound. No step on blocked
+      // input. Do not recompute older strides when the player starts to run.
+      const u=clamp((p.v-1.65)/1.14,0,1),run=u*u*(3-2*u);
+      const goal=.49+.235*clamp(p.v/1.5,0,1)+.295*run;
+      p.stepLength=Number.isFinite(p.stepLength)?p.stepLength+(goal-p.stepLength)*(1-Math.exp(-seconds*11)):goal;
+      p.stepPhase=(p.stepPhase??.53)+distance/p.stepLength;
       return p.walking;
     }
     function pose(g) {
       if(!active(g))return g;
       const p=g.playerAvatar;
-      return {id:playerId,x:p.x,y:p.y,a:p.a,z:Math.max(0,E.practiceElevation?.(p.x,p.y)||0),v:p.v||0,walking:p.walking===true,walkDistance:p.walkDistance,gaitDistance:p.walkDistance,height:1.76,length:.5,width:.5,player:true};
+      return {id:playerId,x:p.x,y:p.y,a:p.a,z:Math.max(0,E.practiceElevation?.(p.x,p.y)||0),v:p.v||0,walking:p.walking===true,walkDistance:p.walkDistance,gaitDistance:p.walkDistance,stepPhase:p.stepPhase,stepLength:p.stepLength,height:1.76,length:.5,width:.5,player:true};
     }
     function serialize(g) {
       if(!active(g))return null;
@@ -208,7 +214,7 @@
       // clear ground; reject rather than relocating to another street or roof.
       if(!at||!clear(at,bodies)||!withinWalkRadius(at,g)||Math.hypot(at.x-raw.x,at.y-raw.y)>3.15||
          E.propertySegmentClear?.(raw,at,null,RADIUS,false)===false)return fail("occupied-save","Miejsce zapisanej postaci jest zajęte. Pozostajesz w swoim pojeździe.");
-      g.playerAvatar={version:VERSION,outside:true,id:playerId,x:at.x,y:at.y,a:angle(at.a),walkDistance:saved.walkDistance,walking:false,v:0,parked:{index:g.index,x:g.x,y:g.y,a:g.a}};
+      g.playerAvatar={version:VERSION,outside:true,id:playerId,x:at.x,y:at.y,a:angle(at.a),walkDistance:saved.walkDistance,stepPhase:.53,walking:false,v:0,parked:{index:g.index,x:g.x,y:g.y,a:g.a}};
       g.v=0;g.handbrake=true;g.braking=true;
       return {ok:true,code:"outside"};
     }
