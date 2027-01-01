@@ -3350,6 +3350,25 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
 }
 
 
+// Mirror lighting is continuous. The main camera keeps the existing 1/64
+// steps. Repeated colours must stay identical across cache evictions.
+{
+ const a=html.indexOf(" function facetShader("),b=html.indexOf(" const vegetationCache=",a);
+ assert.ok(a>0&&b>a);
+ const shader=new Function(html.slice(a,b)+";return facetShader;")();
+ for(const quantize of [true,false]){
+  const shade=shader(quantize);
+  for(let i=0;i<10000;i++){
+   const n=((i%128)*6450917)%16777216,color="#"+n.toString(16).padStart(6,"0");
+   const k=Math.sin(i)*2,factor=quantize?Math.round(k*64)/64:k;
+   const expected="#"+[16,8,0].map(s=>Math.max(0,Math.min(255,Math.round(((n>>s)&255)*factor))).toString(16).padStart(2,"0")).join("");
+   assert.equal(shade(color,k),expected);assert.equal(shade(color,k),expected);
+  }
+  assert.equal(shade("rgba(0,0,0,.1)",.3),"rgba(0,0,0,.1)");
+ }
+ console.log("PASS: 20000 main and mirror lighting samples with cache eviction.");
+}
+
  // Persistent world registry: exact requested landmarks, stable IDs, complete
  // numbered building addresses, and real scheduled vehicle identities.
  {
