@@ -4336,7 +4336,11 @@ function dailyStreet(s){
 // Place a lane outside roads, static parking, building volumes and bus bays.
 // Cache the local catchment, never a global scan of the address registry.
 function placesNear(E,x,y,r=90){
- const result=[],venues=E.urbanSitesNear(x,y,r+28),roads=E.roadsNear(x,y,r+30),stops=E.busStopsNear(x,y,r+14),
+ // The grid returns shared streets in a different order at a cell edge.
+ // The first accepted address reserves space for its whole activity, so
+ // resolve competing plots by the world's stable IDs on every cache fill.
+ const byId=(a,b)=>a.id-b.id;
+ const result=[],venues=E.urbanSitesNear(x,y,r+28).sort(byId),roads=E.roadsNear(x,y,r+30).sort(byId),stops=E.busStopsNear(x,y,r+14).sort(byId),
  boxes=venues.flatMap(s=>s.buildings||[]).concat(E.settlementDetailsNear(x,y,r+14)),parked=E.parkedNear(x,y,r+12);
  const near=(X,Y)=>Math.abs(X-x)<r&&Math.abs(Y-y)<r;
  function add(key,kind,X,Y,a,extra={}){
@@ -6991,21 +6995,25 @@ function create(E){
   const parts=[],decor=[],guests=[],v=E.vehicle(g.index);
   const car=E.playerBodies(g),dx=cos(g.a),dy=sin(g.a);
   for(const o of records){
-   const d=Math.hypot(o.x-x,o.y-y);
-   if(d>88)continue;
-   const dist=Math.hypot(o.x-g.x,o.y-g.y),f=(o.x-g.x)*dx+(o.y-g.y)*dy,l=(o.y-g.y)*dx-(o.x-g.x)*dy;
+   const anchorDistance=Math.hypot(o.x-x,o.y-y);
    const saved=!o.plant&&g.habitatHits?.[o.id];
+   if(anchorDistance>88&&!(saved&&o.movable&&anchorDistance<=104))continue;
    let state=saved&&saved.type===o.type?saved:changes.get(o.id);
+   // A trolley or cone can slide up to 16 m from its plot. Visibility,
+   // lighting and collision must follow the same current transform.
+   const motion=state&&state.type===o.type?habitatMotion(state,t):null;
+   const pos=motion&&o.movable?{...o,x:o.x+motion.dx,y:o.y+motion.dy,a:o.a+motion.yaw}:o;
+   const d=pos===o?anchorDistance:Math.hypot(pos.x-x,pos.y-y);
+   if(d>88)continue;
+   const dist=Math.hypot(pos.x-g.x,pos.y-g.y),f=(pos.x-g.x)*dx+(pos.y-g.y)*dy,l=(pos.y-g.y)*dx-(pos.x-g.x)*dy;
    if(o.plant&&dist<22&&Math.abs(g.v)>.06&&car.some(b=>E.npcContact(b,o))){
     if(changes.size>256)changes.delete(changes.keys().next().value);
     state={t,crush:o.type>50?.92:.58};changes.set(o.id,state);
    }
    const age=state?Math.max(0,t-state.t):9999;
-   const motion=state&&state.type===o.type?habitatMotion(state,t):null;
    const hit=motion&&(!o.anchored||state.cut||age<1.5)?motion.hit:0;
    const crush=state?.crush?state.crush*clamp(1-age/(o.type>50?76:5)):0;
    const broken=state?.cut||0;
-   const pos=motion&&o.movable?{...o,x:o.x+motion.dx,y:o.y+motion.dy,a:o.a+motion.yaw}:o;
    if(o.solid){
     const part=(key,u,v,length,width,height,turn=0)=>{
      const body={...o,id:o.id+'-'+key,...loc(o,u,v),length,width,height,a:o.a+turn};
@@ -7036,7 +7044,10 @@ function create(E){
       parts.push({...body,id:o.id+'-displaced',seat:false});
     }
    }
-   if(d>(o.signal?86:72)||(o.plant&&d>(o.height<.6?37:61)))continue;
+   // Apply the same fade radius at every quality setting. Work lamps and
+   // cones take over an already visible distant marker without fading out.
+   const reach=o.work!=null?0:o.plant?(o.height<.68?36:Math.max(o.width,o.height,o.length)<.94?52:59):71;
+   if(d>(reach||(o.signal?86:72)))continue;
    const near=clamp((7.4-dist)/4)*clamp(env.speed/26);
    const reflect=env.night||env.wet>.04;
    const light=reflect&&f>1&&f<20&&Math.abs(l)<1.76+f*.37?clamp((20-f)/15)*(.23+.77*env.wet):0;
@@ -7049,7 +7060,7 @@ function create(E){
    }
    if(o.signal)stateEnv.signal=E.workPhase(E.workZones[o.work],t)===o.signal?'green':'red';
    const guest=visit(pos,stateEnv);
-   const entry={place:pos,env:stateEnv,distance:d,people:[],decor:true,job:{id:0}};
+   const entry={place:pos,env:stateEnv,distance:d,reach,people:[],decor:true,job:{id:0}};
    if(guest){
     entry.people.push(guest);
     guests.push(entry);
