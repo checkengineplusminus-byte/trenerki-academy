@@ -548,9 +548,8 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
 #drive-pad[data-walk="true"] [data-key="gas"]{top:calc(22px - var(--stick)/2)}
 #drive-pad[data-walk="true"] [data-key="right"]{left:calc(var(--stick)/2 - 22px);--angle:90deg}
 #drive-pad[data-walk="true"] [data-key="reverse"]{top:calc(var(--stick)/2 - 22px);--angle:180deg}
-#drive-pad[data-walk="true"] #sl{grid-area:1/2;background:#226556;border-color:#518e82;color:#fff}
-#drive-pad[data-walk="true"] #handbrake{grid-area:1/3;background:#233d50;border-color:#4e6b7d}
-#drive-pad[data-walk="true"] :is(#sr,.brake){display:none}
+#drive-pad[data-walk="true"] #sl{grid-area:1/2/2/4;background:#226556;border-color:#518e82;color:#fff}
+#drive-pad[data-walk="true"] :is(#sr,#handbrake,.brake){display:none}
 #drive-pad #seat-tools:not([hidden]){display:contents}
 #drive-pad #world-actions{grid-area:2/2}
 #drive-pad #seat-toggle{grid-area:2/3}
@@ -4730,12 +4729,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
    writeLabel($("sl"),onFoot?"Biegnij":"◀ Z");
    $("sl").setAttribute("aria-label",onFoot?"Biegnij":"Lewy kierunkowskaz");
    $("sl").title=onFoot?"Przytrzymaj, aby biec":"Lewy kierunkowskaz";
-   const hand=$("handbrake");
-   if(life){
-    hand.title=onFoot?"Obróć się w stronę pojazdu":"Przytrzymaj spację: hamulec ręczny";
-    hand.setAttribute("aria-label",onFoot?hand.title:"Hamulec ręczny — przytrzymaj");
-    hand.textContent=onFoot?"Do auta":"RĘCZNY";
-   }
+   $("handbrake").hidden=onFoot;
    if(!onFoot)writeLabel($("sr"),"X ▶");
   }
 
@@ -5178,7 +5172,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // Integrate the travelled distance with the current stride. Dividing the
   // entire trip by a varying stride makes the legs snap when accelerating.
   const stride=walkingStride(citizenProfile(p),runningBlend(p,speed));
-  const phase=reset?distance/stride:old.phase+(distance-old.distance)/stride;
+  // Player contacts are simulated even when a frame is skipped.
+  const phase=p.player&&Number.isFinite(p.stepPhase)?p.stepPhase*.5-(citizenProfile(p).n%1000)/1000:
+   reset?distance/stride:old.phase+(distance-old.distance)/stride;
   const gesture=reset?Number(p.gesture==="protest"):old.gesture+(Number(p.gesture==="protest")-old.gesture)*(1-Math.exp(-dt*7));
   if(citizenMotionCache.size>=700&&!old)citizenMotionCache.delete(citizenMotionCache.keys().next().value);
   citizenMotionCache.set(id,{t,x:p.x,y:p.y,a:turn,speed,distance,phase,gesture,actor:p});
@@ -5806,7 +5802,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const bags=Array.isArray(p.bags)&&p.bags.length?p.bags:null;
   const carrier=p.medic?Math.min(1,Math.max(0,p.hold??1)):0;
   const speed=seated?0:(Number.isFinite(p.gaitSpeed)?p.gaitSpeed:p.walking?Math.max(0,Math.min(3.5,p.v||(p.jogging?2.1:1.15))):0)*(1-releaseStep);
-  const moving=speed>.025,run=runningBlend(p,speed)*(1-carrier),stepStrength=Math.min(1,speed/.85),strideLength=walkingStride(m,run);
+  const moving=speed>.025,run=runningBlend(p,speed)*(1-carrier),stepStrength=Math.min(1,speed/.85),strideLength=p.player&&p.stepLength?2*p.stepLength:walkingStride(m,run);
   const gait=p.gaitPhase??((p.gaitDistance??p.walkDistance??clock*speed)/strideLength);
   const phase=((gait+(m.n%1000)/1000)%1+1)%1,wave=phase*Math.PI*2,duty=.62-.195*run;
   const relaxed=seated||p.work||p.directing?0:1-releaseStep,idle=relaxed*(1-stepStrength),bias=m.n%2?1:-1;
