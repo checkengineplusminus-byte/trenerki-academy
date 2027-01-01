@@ -6349,14 +6349,32 @@ function worldEngine(options={}){
  const bikeAxleRatios={wsk:.72,junak:.73,komar:.76,ogar:.75,osa:.69,shl:.71,
   "komis-a1":.73,"komis-a2":.74,"komis-a3":.73,"komis-a4":.72,"komis-a5":.73};
  function bikeWheelbase(model,length){return length*(bikeAxleRatios[model]??.72);}
+ // Calibration of the equivalent bicycle-model steering angle at full lock.
+ // Measured kerb-to-kerb circles still take precedence for authored vehicles.
+ const rackLimits={moped:.60,motorcycle:.565,quad:.64,motorcar:.70,
+  hgv:.71,bus:.735,agricultural:.72};
+ function trailerTurnRadius(v,c,rear){
+  // At steady forward lock, the axle follows the hitch around a smaller
+  // circle. Find the tightest drawbar angle with real body clearance once
+  // per model. The reverse jackknife and collision checks remain independent.
+  const origin={x:0,y:0,a:0};
+  let low=0,high=c.maxAngle;
+  for(let i=0;i<14;i++){
+   const angle=(low+high)/2;
+   if(combinationSelfContact(origin,v,{key:c.key,angle}))high=angle;else low=angle;
+  }
+  const safe=Math.max(.1,low-.045),setback=rear-c.hitchOffset;
+  return (c.axleDistance+setback*Math.cos(safe))/Math.sin(safe);
+ }
  const axleCache=new WeakMap();
  function rollingAxles(v){
   const known=axleCache.get(v);if(known)return known;
   const two=v.type==="motorcycle"||v.type==="moped",c=trailerGeometry(v),p=v.physical;
   const base=p?.wheelbase??(two?bikeWheelbase(v.model,v.length):(c?.towLength??v.length)*.60);
   const front=p?v.length*.5-p.frontOverhang:(c?.towOffset??0)+base*.5,rear=front-base;
-  const lock=v.trailer?.58:two?.47:v.type==="quad"?.62:.68;
-  const axles={base,rear,front,curvature:1/Math.hypot(base/Math.tan(lock),rear)};
+  const lock=c?.63:(rackLimits[v.type]??.68);
+  const radius=Math.max(base/Math.tan(lock),c?trailerTurnRadius(v,c,rear):0);
+  const axles={base,rear,front,curvature:1/Math.hypot(radius,rear)};
   axleCache.set(v,axles);return axles;
  }
  function authoredYaw(v,speed){
@@ -6443,19 +6461,30 @@ function worldEngine(options={}){
   if(Math.abs(g.v)<1e-8)g.v=0;
   // Digital controls move the steering rack over time. Never jump from
   // one lock to the other when a second finger takes over the controls.
-  const turn=Number(!!k.right)-Number(!!k.left),prev=clamp(Number.isFinite(g.steering)?g.steering:0,-1,1);
+  const wheel=Number.isFinite(k.wheelSteer);
+  const turn=wheel?clamp(k.wheelSteer,-1,1):Number(!!k.right)-Number(!!k.left);
+  const prev=clamp(Number.isFinite(g.steering)?g.steering:0,-1,1);
   const speed=Math.abs(g.v),slow=clamp((12-speed)/5,0,1);
   const compact=!v.trailer&&(v.type==="motorcar"||v.type==="quad"||bike),boost=compact?slow:slow*.40;
-  if(speed<=.04){g.steering=0;g.touchTurn=0;stopSlide(g);return 0;}
-  if(k.touchSteerStart||turn!==g.touchTurn)g.touchTurn=k.touchSteerStart?turn:0;
+  // Blend continuously between parking manoeuvres and ordinary driving.
+  // Above 32.4 km/h retain the existing keyboard and touch response.
+  const u=clamp((9-speed)/5,0,1),parking=u*u*(3-2*u);
+  if(wheel)g.touchTurn=0;
+  else if(k.touchSteerStart||turn!==g.touchTurn)g.touchTurn=k.touchSteerStart?turn:0;
   if(!turn){
-   const rate=Math.max(1.6,Math.min(7,Math.abs(prev)*12));
+   const rate=Math.max(1.6+2.3*parking,Math.min(7+2*parking,Math.abs(prev)*(12+5*parking)));
    g.steering=prev-clamp(prev,-rate*dt,rate*dt);
+  }else if(wheel){
+   // The wheel already represents a position, not a held button. Follow
+   // small changes directly and bound the rate of a large reversal.
+   const slew=dt*(5.4+3.4*parking);
+   g.steering=prev+clamp(turn-prev,-slew,slew);
   }else{
    // A 125 ms touch remains perceptible at road speed. At parking speed
    // there is no longer an initial 38% lock followed by a rapid ramp.
    const roadSpeed=clamp((speed-6)/7,0,1)*clamp((27-speed)/11,0,1);
-   const gain=3+boost*(bike?1.6:1.85)+(g.touchTurn?7.2:compact?.95:0)*roadSpeed;
+   const gain=3+boost*(bike?1.6:1.85)+(g.touchTurn?7.2:compact?.95:0)*roadSpeed+
+    parking*((compact?2.95:2.60)+(g.touchTurn?1.7:0));
    // At 20 Hz the rack can reach centre partway through a tick. Apply
    // only the unused time to the new lock, with the same slew limit.
    const reverseLock=prev*turn<0,remain=reverseLock?dt-Math.abs(prev)/8:dt;
@@ -6467,12 +6496,13 @@ function worldEngine(options={}){
    }
    if(Math.abs(g.steering-turn)<.002)g.steering=turn;
   }
+  if(speed<=.04){stopSlide(g);return 0;}
   // Keep the vehicle-specific turning circle, with less lateral acceleration
   // available for a full-lock turn in the urban speed range.
-  const lockCurvature=car?(v.physical?Infinity:Math.tan(.65)/(v.length*.59)):rollingAxles(v).curvature;
+  const lockCurvature=v.physical?Infinity:rollingAxles(v).curvature;
   const force=bike?(v.type==="moped"?5.55:6.95):car&&!g.handbrake&&!g.driftSlip?5.55:4.8;
-  const lateral=force+((compact?6.35:7.8)-force)*boost;
-  const yaw=Math.min(1.05+.50*boost,speed*lockCurvature,lateral/Math.max(5,speed),authoredYaw(v,speed));
+  const lateral=force+((compact?6.35:7.8)-force)*boost+(car?.75:0)*parking;
+  const yaw=Math.min(1.05+.50*boost,speed*lockCurvature,lateral/Math.max(2,speed),authoredYaw(v,speed));
   let rackYaw=g.steering*Math.sign(g.v)*yaw*(g.handbrake?.55+.45*lock:1);
   if(bike&&g.v>0){
    // At road speed an upright machine has to roll in before reaching
@@ -11735,6 +11765,9 @@ function worldEngine(options={}){
   if(loc?.propertyAccess||loc?.detour||g.turnHelp===false||g.v<=0||k.reverse||k.brake||k.handbrake||g.pass){
    g.turnAssist=null;return false;
   }
+  // A small wheel correction at a junction is not a request to turn.
+  // Once committed, retain the normal release and takeover behaviour.
+  if(!g.turnAssist&&Number.isFinite(k.wheelSteer)&&Math.abs(k.wheelSteer)<.62)return false;
   // A single lane correction in front of a distant junction is not
   // consent to take that exit. Signalling removes this short delay.
   if(!g.turnAssist&&!g.signal&&sign&&loc&&(loc.dir===1?loc.r.len-loc.u:loc.u)>14&&
@@ -11848,7 +11881,7 @@ function worldEngine(options={}){
  // At a change of street name the only legal exit can still be a bend.
  // Manual input always takes over, including at a junction.
  function assistRoadBend(g,k,loc,dt,before){
-  if(g.turnHelp===false||g.turnManualNode!=null||k.left||k.right||k.reverse||k.brake||k.handbrake||g.pass||!loc||loc.propertyAccess||loc.detour||g.v<.8){g.bendAssist=null;g.bendManualUntil=g.t+.38;return;}
+  if(g.turnHelp===false||g.turnManualNode!=null||Number.isFinite(k.wheelSteer)||k.left||k.right||k.reverse||k.brake||k.handbrake||g.pass||!loc||loc.propertyAccess||loc.detour||g.v<.8){g.bendAssist=null;g.bendManualUntil=g.t+.38;return;}
   if(g.t<(g.bendManualUntil||0)||Math.abs(g.steering||0)>.06){g.bendAssist=null;return;}
   const q=direct(loc.r,loc.dir);
   if(loc.r.ring){
@@ -11899,7 +11932,7 @@ function worldEngine(options={}){
  function assistStraightLane(g,k,loc,dt){
   g.laneAssist=false;
   if(loc?.propertyAccess)return;
-  if(g.turnHelp===false||g.turnManualNode!=null||k.left||k.right||k.reverse||k.brake||k.handbrake||g.signal||g.turnAssist||g.pass){
+  if(g.turnHelp===false||g.turnManualNode!=null||Number.isFinite(k.wheelSteer)||k.left||k.right||k.reverse||k.brake||k.handbrake||g.signal||g.turnAssist||g.pass){
    g.laneManualUntil=g.t+.24;return;
   }
   if(loc?.detour){
@@ -11987,12 +12020,15 @@ function worldEngine(options={}){
  function step(g,k,dt,withTraffic=true,constrained=false){
   const eventsBefore=g.events.length;
   if(g.done)return;if(g.wordQuiz){g.v=0;return;}if(g.fuelQuiz||accidentActive(g)||policeHold(g)||g.practiceExam||g.roadQuiz?.kind==="start"||g.mission?.phase==="quiz"){advanceWorld(g,dt);return;}dt=clamp(dt,0,.05);const old=turnLocation(g,drivableLocation(g)),ox=g.x,oy=g.y,oa=g.a,oldTrailer=g.trailerState?{...g.trailerState}:null,v=vehicle(g.index);if(withTraffic&&!pedestrianTrafficState.has(g))pedestrianTrafficTick(g,dt);g.t+=dt;g.worldT=(Number.isFinite(g.worldT)?g.worldT:0)+dt;tickSignal(g,dt);
+  // A finite wheel position owns the rack, even when centred. Do not
+  // mutate the UI's key state: held buttons resume after the wheel lets go.
+  if(Number.isFinite(k.wheelSteer))k={...k,left:k.wheelSteer<0,right:k.wheelSteer>0};
   // A held button finishes one turn. Its release or an opposite press restores free steering.
   if(g.turnHeld){
    const same=g.turnHeld===1?"right":"left",other=g.turnHeld===1?"left":"right";
    const next=old&&!old.propertyAccess?direct(old.r,old.dir):null,nearNext=next&&next.to.id!==g.turnHeldNode&&next.to.edges.length>2&&Math.hypot(g.x-next.to.x,g.y-next.to.y)<Math.max(14,Math.min(26,g.v*1.25+10));
    if(!k[same]||k[other]||g.turnHelp===false||k.reverse||k.brake||k.handbrake||nearNext)g.turnHeld=0;
-   else k={...k,[same]:false};
+   else k={...k,[same]:false,wheelSteer:Number.isFinite(k.wheelSteer)?0:undefined};
   }
   if(old?.r.feature.raceWet&&Number.isFinite(g.raceMotion)&&!g.driftSlip&&k.handbrake&&g.v>4.2&&v.type==="motorcar"&&!v.trailer)
    g.driftSlip=clamp(ang(g.a-g.raceMotion),-.95,.95);
@@ -12025,7 +12061,7 @@ function worldEngine(options={}){
   const rolling=clamp(Math.atan2(axles.base*curvature,along)/(singleTrack?.33:.62),-1,1);
   const demand=rolling+(g.steering-rolling)*slideWeight;
   const rack=g.visualSteering||0;
-  g.visualSteering=Math.abs(g.v)<.04?0:rack+clamp(demand-rack,-8*dt,8*dt);
+  g.visualSteering=Math.abs(g.v)<=.04?g.steering:rack+clamp(demand-rack,-8*dt,8*dt);
   // Lateral acceleration sets equilibrium lean, but roll has inertia.
   // A short opposite steering input initiates a change of bank at speed.
   if(singleTrack){
