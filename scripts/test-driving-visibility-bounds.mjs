@@ -205,9 +205,12 @@ console.log('PASS seven fallback cabin visibility cases');
   const profile=html.slice(html.indexOf('function citizenHash(id)'),html.indexOf(' // Rendering-only blend: stable appearance'));
   const bicycle=html.slice(html.indexOf('function bicyclePedal('),html.indexOf('  // Every renderer uses the same left/right state',html.indexOf('function bicyclePedal(')));
   const source=html.slice(html.indexOf(' function citizenMesh('),html.indexOf(' function citizenProjectedFaces('));
-  const from=source.indexOf('  // The rings share vertex arrays'),to=source.indexOf('  const facets=',from);
+  // Both variants use the same leg/hem intersections. Replace only
+  // the transform and depth cache, leaving local geometry intact.
+  const from=source.indexOf('const points=new Array(q.length);let total=0;',source.indexOf('const emit=(q,color,k=1)=>'));
+  const to=source.indexOf('  const facets=',from);
   assert.ok(from>=0&&to>from);
-  const oldEmit=`  const emit=(q,color,k=1)=>{const points=q.map(world);if(points.some(v=>!v.every(Number.isFinite)))return;
+  const oldEmit=`const points=q.map(world);if(points.some(v=>!v.every(Number.isFinite)))return;
    const ds=points.map(v=>depth(...v)),d=ds.reduce((s,v)=>s+(Number.isFinite(v)?v:0),0)/points.length;faces.push({points,color:shade(color,ambient*k),d});};\n`;
   let legacy=source.slice(0,from)+oldEmit+source.slice(to);
   for(const [next,old] of [
