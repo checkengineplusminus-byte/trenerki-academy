@@ -211,7 +211,7 @@ console.log('PASS blocked workshop retry, idempotent handover, full wheel repair
       constrained=true,pressure=2,quality=0,heavyFrames=0,overviewOpen=false,garageMode=false,
       ready=true,renderBlend=0,steerTap=null,frameMs=16,workMs=0,slowFrames=0,
       fastFrames=0,lockedMotion=true,mobileDisplay=false,cameraState=null,
-      life=null,practicalExamSession=null,practicalExamMenu=false;
+      life=null,atlas=null,shifts=null,practicalExamSession=null,practicalExamMenu=false;
   const held=new Map(),brakeTaps=new Map(),document={hidden:false},nowMs=()=>0,
       clearInterpolation=()=>{},dealerEntry=()=>{},parkedMissionTick=()=>{},
       sampleBeforeStep=()=>{},status=()=>{},save=()=>{},clearHeld=()=>{},hud=()=>{},
