@@ -371,20 +371,24 @@
    walk.textContent=foot()?(target?(target.theft?'Ukradnij · ':'Wsiądź · ')+E.vehicle(target.index).label:'Wsiądź do swojego pojazdu'):'Wysiądź z pojazdu';walk.disabled=!Player;
    const licensed=E.hasDrivingLicence?.(g,cat)===true;
    licence.textContent=g.freeDrive?'Swobodna jazda · praca bez egzaminu gry':'Wirtualne prawo jazdy · kat. '+cat+': '+(licensed?'zdane':'nauka / wymagany egzamin w grze');
-   balance.textContent='Pieniądze w grze: '+Math.round(g.career?.balance||0)+' zł · osobno od punktów treningowych i nagród za kursy.';
+   balance.textContent='Tryby · '+Math.round(g.career?.balance||0)+' TR · osobno od punktów treningowych i nagród za kursy.';
    jobs.replaceChildren();
-   if(Careers){
+   if(o.shifts){
+    const menu=el('button',g.career?.active?.role==='shift'?'Wróć do zlecenia · '+g.career.active.title:'Fabuła · Autobus · Pizza · Skrytki');
+    menu.id='drive-city-open';menu.onclick=()=>{closePanel();o.shifts();};jobs.append(menu);
+   }
+   if(Careers&&g.career?.active?.role!=='shift'){
     if(g.career?.active){
      const active=g.career.active,summary=el('p',active.title||active.label||'Aktywne zlecenie');jobs.append(summary);
      const target=Careers.target(E,g);if(target)jobs.append(el('p','Cel: '+(target.label||'punkt na mapie')));
      const gps=el('button','Prowadź do celu');gps.id='drive-life-job-gps';gps.onclick=()=>{const t=Careers.target(E,g);if(t){if(E.pauseMission?.(g))save();navigate(t);closePanel();}};jobs.append(gps);
      const phase=active.phase==='pickup'?'Odbiór':active.phase==='delivery'?'Dostawa':'Dostawa gotowa do rozliczenia';
-     jobs.append(el('p',phase+' · '+active.pay+' zł. U celu zatrzymaj pojazd i zaciągnij hamulec postojowy na 2 sekundy.'));
+     jobs.append(el('p',phase+' · '+active.pay+' TR. U celu zatrzymaj pojazd i zaciągnij hamulec postojowy na 2 sekundy.'));
      function finishJob(cancel){
       if(getGame()!==g||g.career?.active?.instance!==active.instance)return;
       const r=cancel?Careers.cancel(E,g):Careers.settle(E,g);
       if(r.ok){lastJobTarget='';o.clearRoute?.(target);}
-      tell(!r.ok?r:cancel?'Anulowano zlecenie. Saldo bez zmian.':'Rozliczono zlecenie. Zarobek: '+r.receipt.amount+' zł.');
+      tell(!r.ok?r:cancel?'Anulowano zlecenie. Saldo bez zmian.':'Rozliczono zlecenie. Zarobek: '+r.receipt.amount+' TR.');
       save();refresh();
      }
      const settle=el('button','Rozlicz wykonane zlecenie');settle.id='drive-life-job-settle';settle.onclick=()=>finishJob(false);jobs.append(settle);
@@ -397,7 +401,7 @@
      const offers=Careers.offers(E,g)||[];
      if(!offers.length)jobs.append(el('p',foot()?'Wsiądź do pojazdu, aby wybrać zlecenie.':licensed||g.freeDrive?'W tym miejscu nie ma dostępnych zleceń.':'Zdaj egzamin w grze dla wybranej kategorii, aby przyjmować zlecenia.'));
      for(const offer of offers.slice(0,6)){
-      const b=el('button',(offer.title||offer.label||'Zlecenie')+(offer.pickup?.label?' · Odbiór: '+offer.pickup.label:'')+' · '+(offer.pay??offer.reward??offer.wage??0)+' zł');b.dataset.offer=String(offer.id);
+      const b=el('button',(offer.title||offer.label||'Zlecenie')+(offer.pickup?.label?' · Odbiór: '+offer.pickup.label:'')+' · '+(offer.pay??offer.reward??offer.wage??0)+' TR');b.dataset.offer=String(offer.id);
       b.onclick=()=>{const r=Careers.accept(E,g,offer.id);tell(r);if(r?.ok){const t=Careers.target(E,g);if(t)navigate(t);}save();refresh();};jobs.append(b);
      }
     }
@@ -435,7 +439,7 @@
    return r;
   }
   walk.onclick=changeSeat;
-  repair.onclick=()=>{if(!Careers)return;const g=getGame(),quote=Careers.quoteRepair(E,g);if(!quote?.ok){repairQuote=null;repair.textContent='Warsztat · sprawdź naprawę';tell(quote);return;}if(!repairQuote||quote.id!==repairQuote.id){repairQuote=quote;repair.textContent='Napraw ten pojazd · '+quote.amount+' zł';tell('Wycena naprawy: '+quote.amount+' zł z pieniędzy w grze.');return;}tell(Careers.repair(E,g,quote.id));repairQuote=null;repair.textContent='Warsztat · sprawdź naprawę';save();refresh();};
+  repair.onclick=()=>{if(!Careers)return;const g=getGame(),quote=Careers.quoteRepair(E,g);if(!quote?.ok){repairQuote=null;repair.textContent='Warsztat · sprawdź naprawę';tell(quote);return;}if(!repairQuote||quote.id!==repairQuote.id){repairQuote=quote;repair.textContent='Napraw ten pojazd · '+quote.amount+' TR';tell('Wycena naprawy: '+quote.amount+' TR z pieniędzy w grze.');return;}tell(Careers.repair(E,g,quote.id));repairQuote=null;repair.textContent='Warsztat · sprawdź naprawę';save();refresh();};
   function restore(data){
    const g=getGame();assistance.restore(g,data);seenCall=null;Player?.restore(g,data?.playerAvatar);Careers?.restore(E,g,data?.career);lastJobTarget='';
    neighbors?.reset();conversation=null;
@@ -454,7 +458,8 @@
     if(key!==seenCall){seenCall=key;status(event.check?'Nocna kontrola świateł. '+(event.check.near?'Wybierz ŚWIATŁA.':'Podejdź do wskazanej części auta.'):event.near?'Kierowca prosi o pomoc. Wybierz POMÓŻ.':'Auto na światłach awaryjnych. Podejdź, żeby pomóc.');}
    }else seenCall=null;
    if(foot()){Player.step(g,keys,dt);const note=Player.notice?.(g)||'';if(note&&note!==lastWalkNotice)status(note);lastWalkNotice=note;}
-   if(Careers){const r=Careers.tick(E,g,dt);if(r?.changed){status(r.ready?'Dostawa gotowa. Rozlicz zlecenie w menu Postać, świat i praca.':'Odbiór potwierdzony. Jedź do odbiorcy.');save();if(open)refresh();}const t=Careers.target(E,g),id=t?JSON.stringify([t.road,t.u,t.label]):'';if(id!==lastJobTarget){lastJobTarget=id;if(id&&(!g.mission||g.mission.paused||g.mission.phase!=='drive'))navigate(t);}}
+   o.onShiftTick?.(dt);
+   if(Careers&&g.career?.active?.role!=="shift"){const r=Careers.tick(E,g,dt);if(r?.changed){status(r.ready?'Dostawa gotowa. Rozlicz zlecenie w menu Postać, świat i praca.':'Odbiór potwierdzony. Jedź do odbiorcy.');save();if(open)refresh();}const t=Careers.target(E,g),id=t?JSON.stringify([t.road,t.u,t.label]):'';if(id!==lastJobTarget){lastJobTarget=id;if(id&&(!g.mission||g.mission.paused||g.mission.phase!=='drive'))navigate(t);}}
   }
   // Nearby sessions report positions only every two seconds. Interpolate
   // successive observations locally, never feed delayed network poses into

@@ -425,7 +425,7 @@ const polandRows=[
 ["Targ kwiatowy","sprzedawca podlewa sadzonki.","pour","flower",816,94,-10.6],
 ["Stoisko z choinkami","pracownik pakuje drzewko w siatkę.","load","tree",147,168,10.6],
 ["Targ staroci","dwóch klientów negocjuje cenę zabytkowej lampy.","talk","light",494,94,-10.6],
-["Żabka","klient wychodzi z hot dogiem.","walk","food",234,50,-13.8],
+["Pod Żabką","klient wychodzi z hot dogiem.","walk","food",234,50,-13.8],
 ["Biedronka","pracownik zbiera pozostawione wózki.","push","cart",21961,20,-10.6],
 ["Lidl","klienci czekają przed otwarciem sklepu.","queue","cart",818,100,-13.8],
 ["Dino","samochód dostawczy blokuje część parkingu.","park","van",1301,100,-13.8],
@@ -500,11 +500,11 @@ const polandRows=[
 ["Myjnia bezdotykowa","kierowca pokrywa samochód aktywną pianą.","spray","car",19439,15,8],
 ["Myjnia automatyczna","obracające się szczotki myją nadwozie.","spin","brush",19622,15,-8],
 ["Stacja kontroli pojazdów","diagnosta sprawdza światła.","look","light",19751,15,8],
-["Komis samochodowy","klient ogląda nadwozie miernikiem lakieru.","look","car",19324,15,-8],
+["Oględziny auta","klient ogląda nadwozie miernikiem lakieru.","look","car",19324,15,-8],
 ["Salon samochodowy","pracownik wydaje nowy samochód.","talk","car",19446,15,8],
 ["Sklep motoryzacyjny","klient montuje nowe wycieraczki.","reach","car",19629,15,-8],
 ["Warsztat blacharski","pracownik prostuje uszkodzone drzwi.","hammer","car",19752,32,8],
-["Lakiernia","samochód wyjeżdża z częściowo zamaskowanym nadwoziem.","drive","car",19302,60,-8],
+["Lakiernia","lakiernik poleruje świeżo pomalowany błotnik.","polish","car",19302,60,-8],
 ["MOP","rodzina zatrzymuje się na odpoczynek.","park","car",3368,15,10],
 ["Parking dla ciężarówek","kierowca gotuje posiłek obok kabiny.","bend","food",3359,15,-10],
 ["Stacja Orlen","kierowca czyści przednią szybę.","sweep","car",495,15,10.6],
@@ -649,13 +649,16 @@ const polandRows=[
 const polandCache=new WeakMap();
 function polandSites(E){
  if(polandCache.has(E))return polandCache.get(E);
- const models=Object.fromEntries(['lublin','ursus','syrena','125p','polonez'].map(id=>{
+ const models=Object.fromEntries(['lublin','ursus','syrena','125p','polonez','126p','warszawa','star','zuk','nysa','autosan','jelcz043','konstal105na'].map(id=>{
   const {length,width,height}=E.classicProfile(id);return [id,{length,width,height}];
  }));
  const places=polandRows.map(([label,event,motion,prop,road,d,lateral],i)=>{
   const r=E.roads[road],n=i+1,key='pl-'+n,point=E.lane(r,1,d,lateral);
+  // Keep the customer at the storefront. GPS ends at the same lay-by
+  // whether the player selected the shop or its street scene.
+  const shop=n===81&&E.frogShops?.[0],destination=shop&&E.gpsSiteTarget(shop.id);
   return {...point,a:r.a+(lateral<0?PI:0),key,models,kind:'poland',edge:Math.abs(lateral)-r.width/2,lane:Math.abs(lateral)-r.width/4,seed:hash(key),n,label,event,motion,prop,road,d,lateral,
-    target:{...E.lane(r,1,d,0),road,u:d,label,poland:n}};
+    target:destination?{...destination,poland:n}:{...E.lane(r,1,d,0),road,u:d,label,poland:n}};
  });
  const grid=new Map();
  for(const o of places){
@@ -762,10 +765,47 @@ function shunter(s,x,y,length,travel,forward){
 const fleetProps=new Set(['car','van','tractor','bus','tram','truck','police','fire','loader','taxi','plow','train']);
 const servicePlots=new Set([11,16,19,104,107,115,143,154,155,158,162,164,167,168,174,190,192,193,196,199,200,257,289,295]);
 function hasFleet(p){return fleetProps.has(p.prop)||servicePlots.has(p.n);}
+// Special equipment keeps its original loading bed, working arms or
+// patient access. A ring loft gives each cab a curved nose, inset glass,
+// swept A-pillars and a convex roof without changing the working points.
+function utilityCab(s,x,y,a,L,W,z,H,body){
+ if(!s.draw)return;
+ const c=Math.cos(a),d=Math.sin(a),hw=W*.5;
+ const at=(f,l,h)=>[x+f*c-l*d,y+f*d+l*c,z+h*H];
+ function section(t,nose,rear,k){
+  const f=L*nose,r=L*rear,b=k*hw,cut=Math.min(L*.092,b*.18);
+  return [[f,-b+cut],[f,b-cut],[f-cut*.34,b-.34*cut],[f-cut,b],[r+cut,b],[r,b-cut],
+   [r,-b+cut],[r+cut,-b],[f-cut,-b],[f-cut*.34,-b+.34*cut]].map(([u,v])=>at(u,v,t));
+ }
+ const dark='#23303a',glass='#476579';
+ let prev=section(0,.407,-.46,.90);
+ for(const [t,front,rear,width,color] of [[.08,.465,-.48,.98,dark],[.37,.5,-.50,1,body],
+  [.46,.488,-.495,.995,body],[.49,.469,-.485,.973,dark],[.79,.365,-.465,.942,glass],
+  [.89,.332,-.46,.924,'#88a5b1'],[.93,.323,-.455,.922,dark],[.971,.336,-.481,.95,body],[1,.27,-.406,.881,body]]){
+  const ring=section(t,front,rear,width);
+  for(let i=0;i<ring.length;i++){
+   const j=(i+1)%ring.length;
+   const frame=t>=.49&&t<=.89&&i!==0&&i!==3&&i!==5&&i!==7;
+   s.quad(prev[i],prev[j],ring[j],ring[i],frame?body:color);
+  }
+  prev=ring;
+ }
+ for(let i=1;i<9;i+=2)s.quad(prev[0],prev[i],prev[i+1],prev[i+2],body);
+ for(const j of [-1,1]){
+  const l=hw*j;
+  s.rod(at(-L*.33,l*.968,.428),at(-L*.17,l*.968,.428),.018,dark);
+  if(s.detail){
+   s.rod(at(L*.31,l*.934,.82),at(L*.29,l*1.12,.798),.019,dark);
+   s.rod(at(L*.29,l*1.12,.798),at(L*.29,l*1.12,.672),.039,dark);
+   s.rod(at(L*.467,j*hw*.65,.505),at(L*.427,j*hw*.12,.579),.012,dark);
+  }
+ }
+}
 function polandEvent(s){
  const {place:p,job,t,person,box,rod,ball,quad,solid,detail,draw}=s;
  const {n,motion:m,prop:k}=p;
- polandVenue(s,n,job.active);
+ // The full-size paint booth and service apron are drawn once by drivingPaint.
+ if(n!==160)polandVenue(s,n,job.active);
  const fleet=hasFleet(p);
  if(!job.active&&!fleet)return;
  const {sin,cos,abs}=Math;
@@ -787,71 +827,54 @@ function polandEvent(s){
  };
  const hands=(x,y,a,extra={})=>person(x,y,a,{role:'adult',color:paint,look:.34*sin(clock*1.2),...extra});
  function vehicle(type,x,y,a=0,code='motor'){
-  const plow=type==='plow',rail=type==='train'||type==='tram',bus=rail||type==='bus',tractor=type==='tractor'||type==='loader',truck=plow||['truck','fire','van'].includes(type);
-  const L=bus?6.3:tractor?3.05:truck?4.9:3.92,W=bus||truck?2.07:1.77,H=bus?2.92:truck?2.55:tractor?2.49:1.49;
-  const c=cos(a),d=sin(a),col=rail?blue:type==='fire'?red:type==='police'?light:plow?orange:bus?yellow:tractor?'#c0522c':paint;
-  const part=(u,v,z,l,b,h,color)=>box(x+u*c-v*d,y+d*u+v*c,z,l,b,h,color,a);
-  // Reuse the authored road meshes. The physical footprint, rear-view
-  // mirrors and paint pass all read the very same position and heading.
-  const model=type==='van'?'lublin':type==='tractor'?'ursus':
-   type==='car'||type==='taxi'?(n===144?'polonez':['125p','syrena','polonez'][(p.seed+(code==='motor'?0:1))%3]):null;
-  if(model){
-   const profile=p.models[model],color=type==='taxi'?yellow:code==='motor'?col:palette[(p.seed+3)%palette.length];
-   const b=solid(code,x,y,profile.length,profile.width,profile.height,a);
-   Object.assign(b,{motorType:type,model,kind:'car',color});
-   if(draw){
-    // Tight ground contact below each axle, before the body shadow pass.
-    for(const sign of [-1,1]){
-     const u=sign*profile.length*.3;
-     const at=(f,l)=>[x+c*(u+f)-d*l,y+d*(u+f)+c*l,.024];
-     const v=profile.width*.46;
-     quad(at(-.12,-v),at(.12,-v),at(.12,v),at(-.12,v),'#454b44');
-    }
-    if(type==='taxi')part(0,0,profile.height+.08,.31,.52,.15,yellow);
-   }
-   return;
-  }
-  const body=solid(code,x,y,L,W,H,a);body.motorType=type;
   if(type==='train'){
-   body.length=n===144?7.2:6.3;body.width=2.2;body.height=3.13;
-   if(draw)shunter(s,x,y,body.length,x,job.railDir||1);
+   const length=n===144?7.2:6.3,body=solid(code,x,y,length,2.2,3.13,a);
+   body.motorType=type;body.period=n===144?26:13;body.phase=mod(job.railTime??clock,body.period);
+   if(draw)shunter(s,x,y,length,x,job.railDir||1);
    return;
   }
-  if(plow)solid('blade',x+2.7,y,.3,2.84,.71,.28);
+  // A display car, bus or emergency vehicle now uses the same shell, tyre
+  // geometry, paint and metric footprint as its moving counterpart. Keep
+  // identity independent of the viewer, weather and current animation.
+  const motor=code==='motor',index=p.seed+(motor?0:1),regular=['125p','syrena','polonez','126p','warszawa'];
+  const model=type==='bus'?(n===142||n===207||n===256?'jelcz043':'autosan'):
+   type==='tram'?'konstal105na':type==='truck'?(n===162?'zuk':'star'):
+   type==='fire'||type==='plow'?'star':type==='loader'||type==='tractor'?'ursus':
+   type==='police'||n===144||n===160?'polonez':type==='van'?(n===180?'nysa':'lublin'):
+   type==='taxi'?'125p':regular[index%regular.length];
+  const col=type==='taxi'?yellow:type==='tram'?'#a63835':type==='fire'?red:type==='police'?'#3266a4':
+   type==='plow'?orange:type==='bus'?(n===119?light:yellow):type==='loader'?'#df9d32':type==='tractor'?'#c0522c':
+   motor?paint:palette[(p.seed+3)%palette.length];
+  const {length:L,width:W,height:H}=p.models[model];
+  const body=solid(code,x,y,L,W,H,a);
+  Object.assign(body,{motorType:type,model,kind:type==='tram'||type==='bus'?type:'car',color:col});
+  if(type==='police'||type==='fire'){
+   body.serviceMark=type==='police'?0:2;
+   body.sceneBeacon=job.active!==false;
+  }
+  const c=cos(a),d=sin(a),part=(u,v,z,l,b,h,color)=>box(x+u*c-v*d,y+d*u+v*c,z,l,b,h,color,a);
+  const blade=L*.5+.59;
+  if(type==='plow')solid('blade',x+c*blade,y+d*blade,.32,2.84,.72,a+.28);
   if(!draw)return;
-  part(0,0,.66,L,W,.68,col);
-  const cab=tractor?-.47:truck?L*.3:-.1,span=bus?L*.97:truck?1.5:tractor?1.47:L*.56;
-  part(cab,0,(H+1)/2,span,W*.93,H-.98,'#405565');
-  part(cab,0,H,span+.08,W*.98,.09,col);
-  for(let i=0;i<=(bus?6:2);i++)part(cab-span*.5+i*span/(bus?6:2),0,(H+1)/2,.07,W*.945,H-1,col);
-  // Leave glass between the corner posts on both faces of the cabin.
-  for(const side of [-1,1]){
-   const u=cab+side*(span*.5+.043);
-   part(u,0,1+(H-1)*.58,.028,W*.82,(H-1)*.71,'#375164');
-   part(u+side*.017,0,1+(H-1)*.86,.013,W*.79,(H-1)*.073,'#83a3b3');
-   if(bus||truck)part(u+side*.022,0,1+(H-1)*.58,.021,.042,(H-1)*.71,dark);
+  for(const sign of [-1,1]){
+   const u=sign*L*.3,v=W*.46;
+   const at=(f,l)=>[x+c*(u+f)-d*l,y+d*(u+f)+c*l,.024];
+   quad(at(-.12,-v),at(.12,-v),at(.12,v),at(-.12,v),'#454b44');
   }
-  if(truck)part(-L*.18,0,1.36,L*.59,W,1.38,plow?yellow:type==='fire'?red:light);
-  if(tractor){part(.75,0,1.15,1.48,1.36,.64,col);part(.85,.5,1.84,.11,.11,1.23,dark);}
-  if(rail){part(0,0,.9,L+.06,W+.04,.19,red);part(0,0,H+.19,2.3,1.32,.35,steel);}
-  for(const side of [-1,1]){
-   part(L/2,side*.58,.73,.05,.32,.19,'#fff4b8');part(-L/2,side*.58,.73,.05,.28,.19,red);
-   for(const axle of [-1,1]){
-    const r=tractor&&axle<0?.60:bus||truck?.41:.33;
-    const u=axle*L*.31,v=W*.49*side;
-    if(abs(a)<.05)wheel(x+u,y+v,r,r,clock*3);else ball(x+u*c-v*d,y+d*u+v*c,r,r,.19,r,dark);
-   }
+  if(type==='taxi')part(0,0,H+.08,.31,.52,.15,yellow);
+  if(type==='plow'){
+   box(x+blade,y,.34,.25,2.8,.62,orange,.28);box(x+blade,y,.08,.3,2.83,.1,dark,.28);
+   for(const j of [-1,1])rod([x+L*.5-.08,y+j*.67,.53],[x+blade-j*.19,y+j*.67,.27],.061,steel);
+   polandBeacon(s,x+L*.34,y,H+.02,true,clock*10);mist(x+blade,y+.93,.09);
   }
-  if(plow){box(x+2.7,y,.34,.25,2.8,.62,orange,.28);box(x+2.69,y,.08,.3,2.83,.1,dark,.28);mist(x+2.5,y+.93,.09);}
-  if(type==='fire'||type==='police'||plow){
-   part(cab,0,H+.062,.25,1.31,.045,dark);
-   for(const j of [-1,1])polandBeacon(s,x+c*cab-d*j*.55,y+d*cab+c*j*.55,H+.078,plow,clock*10+j*1.54);
-  }
-  if(type==='taxi')part(0,0,H+.15,.32,.62,.16,yellow);
   if(type==='loader'){
-   const h=.6+1.64*w;
-   for(const side of [-.58,.58])rod([x,y+side,1.09],[x+2.35,y+side,h],.095,yellow);
-   part(2.35,0,h,.71,1.64,.27,steel);
+   const h=.51+1.64*w;
+   for(const side of [-.76,.76]){
+    rod([x,y+side,1.09],[x+2.35,y+side,h],.095,yellow);
+    rod([x+.12,y+side,.74],[x+1.53,y+side,1.09+(h-1.09)*.63],.064,steel);
+   }
+   part(2.35,0,h,.71,1.64,.14,steel);
+   part(2.04,0,h+.14,.09,1.64,.34,steel);
   }
  }
  function animal(type,x,y,z=0,i=0){
@@ -968,11 +991,12 @@ function polandEvent(s){
      const q=mod(clock*.99+j/(detail?12:6),1);
      box(2.23+q*.24*sin(j),.23+q*.27*cos(j),3.01-(1.61-.41*job.u)*q*q,.095,.12,.13,n===11?straw:leaf);
     }
-    rod([-.55,-1.09,.44],[-.55,1.23,.44],.29,dark);
-    solid('reel',-.55,.07,.6,2.32,.77);
+    rod([-.04,-1.09,.44],[-.04,1.23,.44],.29,dark);
+    for(const j of [-1,1])rod([-.61,j*.64,.66],[-.04,j*.64,.44],.05,steel);
+    solid('reel',-.04,.07,.6,2.32,.77);
     if(detail)for(let i=0;i<5;i++){
      const a=clock*2+TAU*i/5;
-     rod([-.55+.32*cos(a),-1.12,.44+.32*sin(a)],[-.55+.32*cos(a),1.26,.44+.32*sin(a)],.035,amber);
+     rod([-.04+.32*cos(a),-1.12,.44+.32*sin(a)],[-.04+.32*cos(a),1.26,.44+.32*sin(a)],.035,amber);
     }
    }
    return;
@@ -1213,7 +1237,6 @@ function polandEvent(s){
   };
   const patrol=(x,y)=>{
    vehicle('police',x,y,0,'patrol');
-   box(x,y-.895,.72,3.75,.04,.23,blue);box(x,y-.916,.86,3.75,.02,.047,hiVis);
   };
   const cable=(a,b,h,r,c)=>{
    const middle=[(a[0]+b[0])*.5,(a[1]+b[1])*.5,h];
@@ -1289,7 +1312,7 @@ function polandEvent(s){
   }
   if(n===119){
    const x=1.55*traverse;vehicle('bus',x,.23);
-   box(x,-.82,1.4,5.66,.032,1.36,light);box(x,-.85,1.4,1,.034,.29,red);box(x,-.85,1.4,.28,.034,1,red);return;
+   box(x,-1.03,1.13,3.6,.032,.91,light);box(x,-1.06,1.13,.79,.034,.23,red);box(x,-1.06,1.13,.23,.034,.79,red);return;
   }
   if(n===123){
    const x=.57*rise;
@@ -1297,21 +1320,21 @@ function polandEvent(s){
    box(x+1.95,-.64,.76,.09,.23,.16,sin(clock*6)>0?yellow:dark);
    vehicle('car',-2.76*traverse,2.94,PI,'opposing');return;
   }
-  if(n===134){
-   const z=3.52+.58*w;
+  if(n===132||n===134){
+   // The tram already has its own pantograph. Run the overhead line and
+   // both steel rails along its actual wheel centres.
    for(const j of [-1,1]){
-    rod([0,0,3.23],[.68*j,0,(3.23+z)/2],.047,steel);
-    rod([.68*j,0,(3.23+z)/2],[0,0,z],.047,steel);
+    box(0,.05+j*.718,.016,16.2,.086,.032,steel);
+    if(detail)for(let i=-10;i<=10;i++)box(i*.74,.05+j*.59,.006,.21,1.17,.012,'#675b4c');
    }
-   rod([0,-.84,z],[0,.84,z],.045,dark);
-   rod([-4.7,0,4.12],[4.7,0,4.12],.022,wood);
+   rod([-8.1,.05,4.8],[8.1,.05,4.8],.014,wood);
   }
   if(n===142){
    for(const j of [-1,1]){
-    box(j*.8,-1,.67,1.33,.08,.62,dark);
+    box(j*.8,-1.208,.67,1.33,.08,.62,dark);
     const a=rise*1.49;
-    quad([j*.8-.66,-1.05,.98],[j*.8+.66,-1.05,.98],[j*.8+.66,-1.05-.61*sin(a),.98-.61*cos(a)],[j*.8-.66,-1.05-.61*sin(a),.98-.61*cos(a)],yellow);
-    box(j*.8,-1.04,.53,.69,.09,.31,j<0?red:blue);
+    quad([j*.8-.66,-1.244,.98],[j*.8+.66,-1.244,.98],[j*.8+.66,-1.244-.61*sin(a),.98-.61*cos(a)],[j*.8-.66,-1.244-.61*sin(a),.98-.61*cos(a)],yellow);
+    box(j*.8,-1.241,.53,.69,.09,.31,j<0?red:blue);
    }
   }
   if(n===150||n===154){
@@ -1360,10 +1383,17 @@ function polandEvent(s){
    rod([1.067,v-.21,1.46],[1.067,v+.21,1.46],.034,n===163?water:steel);
   }
   if(n===160){
-   const x=2.5*traverse;
-   box(x-.1,-.79,1.23,1.99,.08,.45,'#dbbf87');
-   box(x-.1,-.84,1.22,.12,.04,.48,yellow);
-   box(x+.31,-.89,.72,1.24,.04,.54,steel);
+   // North-facing display bay to the right of the two working doors.
+   // Both the bay and the service lane are independent of the animation.
+   vehicle('car',8.5,2.8,-PI/2);
+   {
+    const v=1.53+.20*sin(clock*2.78),z=.92+.09*cos(clock*2.78);
+    const hand=hands(7.12,1.52,0,{role:'service',color:'#366580',bend:.32,
+     right:[.48,v-1.52,z],left:[.43,v-1.65,z+.1]});
+    rod([7.61,v,z],[7.696,v,z],.088,'#f1d599');
+    rod(hand(.38,-.04,z),[7.622,v,z],.051,'#284253');
+   }
+   return;
   }
   if(n===162){
    vehicle('truck',-.62,.49);
@@ -1461,15 +1491,18 @@ function polandEvent(s){
     rod([x+j*.99,-.91,.53],[x+j*.99,.91,.53],.29,yellow);
     rod([x+j*.99,-.94,.53],[x+j*.99+.22*cos(2*x),-.94,.53+.22*sin(2*x)],.046,dark);
    }
-   box(x,0,1.09,2.59,1.65,.44,yellow);box(x-.17,0,1.94,1.29,1.41,1.28,blue);
-   box(x-.17,0,2.62,1.49,1.62,.13,yellow);solid('roller',x,0,3.03,1.79,2.67);return;
+   box(x,0,1.09,2.59,1.65,.44,yellow);
+   utilityCab(s,x-.17,0,0,1.47,1.48,1.15,1.49,yellow);
+   for(const j of [-1,1])rod([x+j*.97,-.935,.53],[x+j*.83,-.85,1.17],.092,yellow);
+   polandBeacon(s,x-.48,0,2.663,true,clock*8);
+   solid('roller',x,0,3.05,1.88,2.87);return;
   }
   if(n===188)for(let j=0;j<8;j++){
    rod([-3,.69+j*.15,.48],[3,.69+j*.15,.48],.028,steel);
    rod([-2.8+j*.8,.64,.52],[-2.8+j*.8,1.8,.52],.029,dark);
   }
   if(n===190){
-   vehicle('truck',-1.68,.63);rod([-1.86,.6,1.94],[-.7,.6,4.13],.124,red);
+   vehicle('truck',-2.14,.63);rod([-1.86,.6,1.94],[-.7,.6,4.13],.124,red);
    rod([-.7,.6,4.13],[2.63,.6,3.32],.12,red);
    rod([2.63,.6,3.32],[2.63,go*.55,.51],.084,dark);
    box(2.62,0,.14,2.8,2.34,.28,steel);solid('slab',2.62,0,2.8,2.34,.28);
@@ -1481,7 +1514,7 @@ function polandEvent(s){
    return;
   }
   if(n===192||n===193){
-   patrol(-2.17,.03);vehicle('car',2.19,.17,n===193?.22:0);
+   patrol(-2.46,.03);vehicle('car',2.48,.17,n===193?.22:0);
    const z=n===193?1.47+.07*pulse:1.04+.09*pulse;
    hands(1.08,-1.37,PI/2,{color:uniform,bend:.16,right:[.43,.18,z],left:[.47,-.12,z]});
    box(1.07,-.94,z,.32,.14,n===193?.18:.26,n===193?dark:light);
@@ -1693,6 +1726,9 @@ function polandEvent(s){
   if(n===300)x=.52+.44*traverse;
   if([121,122,124,126,130].includes(n)){y=-1.27;vehicle('car',-x*.91,1.28,PI,'other');}
   if(n===121){a=.15*go;x=-2.26*go;}
+  // A full-length coach sweeps a much wider arc than a small car.
+  // Turn on a gentler tangent past the mountain marker posts.
+  if(n===256){a=.109*go;y=-.10+.12*go;}
   vehicle(k,x,y,a);
   if(n===281)mist(x+1.24,y-.94,.15);
   if(n===20)for(let i=0;i<5;i++)box(-3+i*.47,-.69,.041,.38,.245,.06,'#775439');
@@ -2236,6 +2272,9 @@ function polandVenue(s,n,active){
   else for(let i=-1;i<=1;i++)windowPane(i*3.16,2.56,5.27,1.21,1.61);
   break;
  case 'market':case 'shop':case 'terrace':{
+  // The enterable Owidz shop now owns this facade and its physical walls.
+  // Leave a flush strip at the kerb for the existing customer's walk.
+  if(n===81){floor(.5,1.12,.05,4.4,1.35,"#c7c1b0");break;}
   const c=({23:'#bd4f34',86:'#48464d',87:'#90563d',89:'#ae8035',157:'#536679',81:'#108b4e',82:red,83:blue,84:red,85:fir,91:blue,96:blue,227:fir,279:brick})[n]||accent;
   if(type==='shop'){
    block(0,3.98,8.22,2.51,3.68,n===84?brick:ivory);
@@ -2420,6 +2459,10 @@ function polandVenue(s,n,active){
  case 'ambulance':{
   // Rear access faces the stretcher and remains free of door colliders.
   solid('venue'+count++,0,3.76,2.24,2.98,2.91);
+  // Cab and forward axle behind the medical compartment.
+  solid('venue'+count++,0,6.41,2.16,2.32,2.48);
+  utilityCab(s,0,6.41,PI/2,2.32,2.14,.46,1.99,'#efc648');
+  box(0,5.48,.52,2.06,3.95,.31,dark);
   box(0,3.76,1.65,2.24,2.98,2.51,'#efc648');
   box(0,3.76,1.17,2.27,2.99,.24,red);
   box(0,3.76,2.925,1.62,.23,.053,dark);
@@ -2428,7 +2471,14 @@ function polandVenue(s,n,active){
   face(0,2.214,1.77,1.78,1.75,'#6f8a8e');
   box(0,2.19,.61,1.96,.40,.08,metal);
   for(const i of [-1,1]){
-   rod([i*.97,3.31,.39],[i*1.15,3.31,.39],.39,dark);
+   for(const axle of [3.31,6.65]){
+    rod([i*.93,axle,.39],[i*1.15,axle,.39],.39,dark);
+    rod([i*1.13,axle,.39],[i*1.159,axle,.39],.214,metal);
+    rod([i*1.157,axle,.39],[i*1.175,axle,.39],.093,ink);
+   }
+   box(i*1.128,3.76,1.16,.032,2.97,.26,red);
+   box(i*1.128,3.64,2.05,.029,.78,.19,blue);
+   box(i*1.128,3.64,2.05,.031,.19,.78,blue);
    solid('venue'+count++,i*1.59,2.24,.94,.11,2.76);
    box(i*1.59,2.24,1.63,.94,.11,2.26,'#e8eaec');
    face(i*1.59,2.162,2.07,.73,.79,glass);
@@ -2810,7 +2860,10 @@ function scene(place,job,detail=true,draw=true,profile=null,poses=null){
   const [dx,dy,dz]=B.map((v,i)=>v-A[i]),L=Math.hypot(dx,dy,dz);if(L<.0001)return;
   const horizontal=Math.hypot(dx,dy),x=horizontal>.000001?-dy/horizontal:1,y=horizontal>.000001?dx/horizontal:0;
   const U=[x*r,y*r,0],V=[-dz*y*r/L,dz*x*r/L,(dx*y-dy*x)*r/L];
-  const count=detail&&r>.035?7:4;
+  // Round tyre and drum sections even on constrained phone displays.
+  // Small rails and vertical poles retain the economical tessellation.
+  const circular=r>=.11&&Math.abs(dz)<.001&&L<Math.max(.65,r*4.2);
+  const count=circular?(detail?18:12):detail&&r>.035?7:4;
   const ring=p=>Array.from({length:count},(_,i)=>p.map((v,j)=>v+U[j]*Math.cos(TAU*i/count)+V[j]*Math.sin(TAU*i/count)));
   hull(ring(A),ring(B),color);
  }
@@ -3967,9 +4020,7 @@ function dailyStreet(s){
    s.solid('lorry',-1.59,.86,4.48,1.83,2.16);
    if(!draw)return;
    box(-1.59,.86,.59,4.48,1.75,.24,iron);
-   box(-3.05,.86,1.01,1.46,1.81,.67,waste?orange:blue);
-   box(-2.98,.86,1.69,1.21,1.74,.72,'#43606b');
-   box(-2.98,.86,2.08,1.30,1.79,.088,waste?orange:blue);
+   utilityCab(s,-3.05,.86,P,1.46,1.81,.64,1.46,waste?orange:blue);
    box(-3.77,.86,.68,.17,1.86,.14,steel);
    for(const x of [-3.04,-.35])for(const y of [.05,1.67])wheel(x,y,.36,.36,.24);
    const col=waste?'#4e8564':'#78858c';
@@ -3990,8 +4041,8 @@ function dailyStreet(s){
     box(-3.794,.86,1.05,.044,1.48,.27,black);
     for(const j of [-1,1]){
      box(-3.8,.86+.623*j,1.015,.028,.201,.15,white);
-     rod([-3.49,.86+.82*j,1.71],[-3.5,.86+1.021*j,1.69],.021,black);
-     box(-3.5,.86+1.02*j,1.69,.068,.119,.202,black);
+     box(-3.81,.86+.78*j,1.018,.028,.086,.15,yellow);
+     box(-3.28,.86+.87*j,.823,.52,.036,.051,white);
      box(-1.17,.86+.92*j,.96,1.83,.026,.051,yellow);
     }
    }
@@ -4466,11 +4517,16 @@ function placesNear(E,x,y,r=90){
  const byId=(a,b)=>a.id-b.id;
  const result=[],venues=E.urbanSitesNear(x,y,r+28).sort(byId),roads=E.roadsNear(x,y,r+30).sort(byId),stops=E.busStopsNear(x,y,r+14).sort(byId),
  boxes=venues.flatMap(s=>s.buildings||[]).concat(E.settlementDetailsNear(x,y,r+14)),parked=E.parkedNear(x,y,r+12);
+ // Reserve the complete forecourts at plot selection time, including
+ // a garage activity's parked car and the mechanic operating beside it.
+ const shops=(globalThis.drivingPaint?.shops(E)||[]).map(s=>s.clearance)
+  .filter(b=>b&&Math.abs(b.x-x)<r+30&&Math.abs(b.y-y)<r+30);
  const near=(X,Y)=>Math.abs(X-x)<r&&Math.abs(Y-y)<r;
  function add(key,kind,X,Y,a,extra={}){
   if(kind==='garage'&&E.homeAccessLocation(X,Y,a,4.2))return false;
   if(!near(X,Y)||result.some(q=>Math.hypot(q.x-X,q.y-Y)<(q.kind==='walk'&&kind==='walk'?12:10)))return false;
   const ca=Math.cos(a),sa=Math.sin(a),narrow=kind==='walk',station=kind==='stop',wide=narrow?5:4.1,deep=narrow?1.16:2.56;
+  if(shops.some(b=>E.npcContact({x:X,y:Y,a,length:wide*2,width:deep*2},b)))return false;
   if(!station){
    const bw=wide*Math.abs(ca)+deep*Math.abs(sa),bh=wide*Math.abs(sa)+deep*Math.abs(ca);
    if(boxes.some(b=>X+bw>b.x&&Y+bh>b.y&&X-bw<b.x+b.w&&Y-bh<b.y+b.h))return false;
@@ -4818,13 +4874,14 @@ function create(E,profile,withHabitat=false){
     const time=now+place.seed%71+place.seed%123*.01;
     const dt=Math.max(0,Math.min(.25,elapsed));
     job.motionTime=prior?prior.job.motionTime+dt:time;
-    job.railTime=prior?prior.job.railTime+dt:time;
+    const held=g.railStops?.['daily-'+place.key+'-fixture-rail'];
+    job.railTime=held?.phase??(prior?prior.job.railTime+dt:time);
     job.railDir=(mod(job.railTime,place.n===144?26:13)<(place.n===144?13:6.5)?1:-1)*(place.n===145?-1:1);
    }
    let item=scene(place,job,false,false,profile);
    // A passing vehicle has priority over entering scenery. A blocked
    // animated object waits for the vehicle to leave its swept path.
-   const intersects=solids=>solids.some(s=>world.some(b=>b.occluderKind!=='fixture'&&b.occluderKind!=='building'&&
+   const intersects=(solids,skipCar=false)=>solids.some(s=>world.some((b,index)=>(!skipCar||index>=ownCount)&&b.occluderKind!=='fixture'&&b.occluderKind!=='building'&&
     Math.abs(s.x-b.x)<15&&Math.abs(s.y-b.y)<15&&E.npcContact(s,b)));
    if(fleet){
     // Never erase a vehicle just because its bumper is touching another
@@ -4832,18 +4889,30 @@ function create(E,profile,withHabitat=false){
     if(prior){
      let held=false;
      for(const s of item.solids){
-      if(!s.motorType)continue;
+      if(!s.motorType||s.motorType==='train'&&g.railStops?.[s.id])continue;
       const old=prior.solids.find(b=>b.id===s.id);
       if(!old)continue;
       const pad=.18+Math.hypot(s.x-old.x,s.y-old.y);
-      if(!intersects([{...s,length:s.length+pad,width:s.width+pad}])&&!intersects([old]))continue;
+      // The engine sweeps the locomotive against the player even when
+      // the car is stopped. Keep the local yield rule for other actors.
+      const skipCar=s.motorType==='train'&&!g.accident&&!g.playerAvatar?.outside&&!g.done;
+      if(!intersects([{...s,length:s.length+pad,width:s.width+pad}],skipCar)&&!intersects([old],skipCar))continue;
       if(s.motorType==='train'){job.railTime=prior.job.railTime;job.railDir=prior.job.railDir;}
       else {job.motionTime=prior.job.motionTime;job.hornAge=prior.job.hornAge;}
       held=true;
      }
      if(held)item=scene(place,job,false,false,profile);
     }
-    for(const b of item.solids)if(b.motorType&&b.model){
+    for(const b of item.solids)if(b.motorType==='train'){
+     const old=continuous&&prior?.solids.find(o=>o.id===b.id);
+     if(old&&elapsed>0){
+      const dx=b.x-old.x,dy=b.y-old.y;
+      if(Math.hypot(dx,dy)<.01+2.2*elapsed){
+       b.v=(dx*Math.cos(b.a)+dy*Math.sin(b.a))/elapsed;
+       b.railFrom={x:old.x,y:old.y,a:old.a,length:old.length,width:old.width,phase:old.phase};
+      }
+     }
+    }else if(b.motorType&&b.model){
      const old=prior?.solids.find(o=>o.id===b.id);
      const speed=old&&elapsed>0?((b.x-old.x)*Math.cos(b.a)+(b.y-old.y)*Math.sin(b.a))/elapsed:0;
      motors.push({...b,v:speed,braking:Math.abs(speed)<.02&&place.motion==='stop'});
@@ -6825,10 +6894,34 @@ function placeSet(E,x,y,radius){
  const out=[],sites=E.urbanSitesNear(x,y,radius+42),roads=E.roadsNear(x,y,radius+36).filter(r=>E.projection(r,x,y).dist<radius+33).sort((a,b)=>a.id-b.id);
  const stops=E.busStopsNear(x,y,radius+24),tracks=E.cycleSegmentsNear(x,y,radius+22);
  const barriers=[...E.fixedStreetBodies(x,y,radius+18),...E.parkedNear(x,y,radius+20).map(n=>({...n,width:E.actorWidth(n),length:E.actorLength(n)}))];
+ // Nothing should grow through a newly paved paint shop. Previously
+ // garden furniture could be selected on the customer's access lane.
+ if(globalThis.drivingPaint)for(const s of drivingPaint.shops(E)){
+  const b=s.clearance;
+  if(b&&Math.abs(x-b.x)<radius+b.length+b.width&&Math.abs(y-b.y)<radius+b.length+b.width)barriers.push(b);
+ }
+ // Reserve the swept forecourt and the view of each advance board. The
+ // board is on the main road, often well outside the parcel search radius.
+ for(const s of E.frogShops||[])if(Math.hypot(x-s.bay.x,y-s.bay.y)<radius+38){
+  barriers.push({...s.bay,length:s.bay.length+3,width:s.bay.width+1},{...s.door,length:6,width:6});
+  for(let j=1;j<s.walk.length;j++){
+   const a=s.walk[j-1],b=s.walk[j],dx=b.x-a.x,dy=b.y-a.y;
+   barriers.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,a:Math.atan2(dy,dx),length:Math.hypot(dx,dy)+1.6,width:2.4});
+  }
+ }
+ for(const s of E.roadsideSites||[]){
+  if(Math.abs(s.lot.x-x)>radius+250||Math.abs(s.lot.y-y)>radius+250)continue;
+  if(Math.abs(s.lot.x-x)<radius+50&&Math.abs(s.lot.y-y)<radius+50)
+   barriers.push({...s.lot,length:s.lot.length+2,width:s.lot.width+12});
+  for(const p of [...s.signs,s.pylon])if(Math.abs(p.x-x)<radius+36&&Math.abs(p.y-y)<radius+36){
+   const q=E.orientedPoint(p.x,p.y,p.a,-8);
+   barriers.push({...q,a:p.a,length:24,width:9});
+  }
+ }
  // Keep wheel paths and rail clearances free of random bins and plants.
  for(const p of globalThis.DrivingDaily.polandSites(E).near(x,y,radius+21)){
   if(!globalThis.DrivingDaily.hasFleet(p))continue;
-  barriers.push({x:p.x-1.65*sin(p.a),y:p.y+1.65*cos(p.a),a:p.a,length:p.n===144?22.2:10.6,width:7.7});
+  barriers.push({x:p.x-1.65*sin(p.a),y:p.y+1.65*cos(p.a),a:p.a,length:p.n===144?22.2:p.prop==='tram'||p.prop==='bus'?15.5:10.6,width:p.n===197?12.4:7.7});
  }
  for(const b of [...sites.flatMap(s=>s.buildings),...E.settlementDetailsNear(x,y,radius+32)]){
   if(Math.abs(b.x-x)<radius+25+b.w&&Math.abs(b.y-y)<radius+25+b.h)barriers.push({x:b.x+b.w/2,y:b.y+b.h/2,a:0,length:b.w,width:b.h});

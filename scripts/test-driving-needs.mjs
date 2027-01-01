@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import engine from '../public/academy/driving-world-engine.js';
+import Player from '../public/academy/driving-player.js';
+import C from '../public/academy/driving-careers.js';
+import N from '../public/academy/driving-needs.js';
+import Atlas from '../public/academy/driving-atlas.js';
+import Paint from '../public/academy/driving-paint.js';
+globalThis.drivingNeeds=N;
+globalThis.drivingPaint=Paint;
+const E=engine({population:false}),g=E.fresh();
+C.state(g);assert.ok(C.welcome(g));assert.equal(g.career.balance,1000);assert.equal(C.welcome(g),false);C.restore(E,g,JSON.parse(JSON.stringify(g.career)));assert.equal(C.welcome(g),false);assert.equal(g.career.balance,1000);
+const counts=Object.create(null),index=Atlas.index(E);
+for(const x of index)counts[x.type]=(counts[x.type]||0)+1;
+for(const [type,want] of Object.entries({restaurant:130,kiosk:20,shop:20,icecream:40,fuel:122,paint:20,bus:E.busStops.length}))assert.equal(counts[type],want,type);
+const n=N.state(g);
+for(let i=0;i<500;i++)N.tick(g,.25,false);
+assert.equal(n.hunger,0);
+for(let i=0;i<8000;i++)N.tick(g,.25,true);
+assert.equal(n.hunger,100);assert.ok(n.health<100);assert.ok(N.pace(g)<.6);
+const hp=n.health;g.accident={impact:{speedKmh:40}};
+for(let i=0;i<100;i++)N.tick(g,.025,true);
+assert.ok(hp-n.health>=18&&hp-n.health<=20);
+g.accident=null;
+N.tick(g,.1,false);
+for(const item of index.filter(t=>t.site?.roadside)){
+ const site=item.site,goal=item.route(g);assert.ok(goal,site.label);
+ Object.assign(g,{x:goal.x,y:goal.y,a:E.roads[goal.road].a,v:0});
+ assert.equal(N.nearby(E,g)?.id,site.id,site.label);
+ Object.assign(n,{hunger:98,health:52});g.career.balance=50;
+ const [name,cost]=N.menu(site)[0];
+ assert.ok(N.eat(E,C,g,site,0).includes(name));
+ assert.equal(g.career.balance,50-cost);assert.equal(n.hunger,98-N.menu(site)[0][2]);assert.ok(n.health>52);assert.ok(N.pace(g)>.89);
+ g.career.balance=0;n.hunger=100;
+ N.eat(E,C,g,site,0);assert.equal(n.hunger,100);
+ N.eat(E,C,g,site,3);assert.ok(n.hunger<75);
+}
+const saved=JSON.parse(JSON.stringify(g.career));
+C.restore(E,g,saved);assert.deepEqual(g.career.needs,saved.needs);assert.deepEqual(g.career.history,saved.history);
+const P=Player.create(E);
+function walk(hunger){
+ const a=E.fresh();C.state(a);N.state(a).hunger=hunger;
+ assert.ok(P.exit(a).ok);const s=a.playerAvatar,before={x:s.x,y:s.y};P.step(a,{forward:true},.1);
+ return Math.hypot(s.x-before.x,s.y-before.y);
+}
+const slow=walk(100),fast=walk(0);
+assert.ok(slow>0&&slow<.6*fast);
+const r=E.roads[219];
+function drive(hunger,seconds){
+ const a=E.fresh();
+ Object.assign(a,E.lane(r,1,120),{worldT:1800000000,a:r.a,freeDrive:true,v:0,traffic:[]});
+ C.state(a);N.state(a).hunger=hunger;
+ for(let i=0;i<seconds*40;i++)E.step(a,{gas:true},.025,false);
+ return a;
+}
+const slowCar=drive(100,5),fastCar=drive(0,5);assert.ok(slowCar.v>0&&slowCar.v<.7*fastCar.v);
+console.log("PASS",index.length,"map entries,",saved.needs.meals,"meal checks, health and hunger restored. Walking m/step",slow,fast,"driving m/s",slowCar.v,fastCar.v);
+assert.equal(index.filter(p=>p.type==="frog").length,1);
+const buyer=E.fresh();C.welcome(buyer);
+const cart=N.goods.map(()=>0);cart[1]=cart[4]=1;
+assert.ok(N.checkout(buyer,C,cart));assert.equal(buyer.career.balance,1000);
+buyer.playerAvatar={outside:true,...E.frogShops[0].door};
+const itemCount=cart.slice();assert.equal(N.checkout(buyer,C,cart),"");
+assert.equal(buyer.career.balance,990);assert.ok(N.checkout(buyer,C,cart));
+assert.deepEqual(buyer.career.needs.bag,itemCount);
+C.restore(E,buyer,JSON.parse(JSON.stringify(buyer.career)));
+assert.equal(C.welcome(buyer),false);assert.equal(buyer.career.balance,990);
+N.state(buyer).hunger=90;N.use(buyer,1);
+assert.equal(N.state(buyer).bag[1],0);assert.equal(N.state(buyer).bag[4],1);
+assert.equal(N.state(buyer).hunger,65);
+assert.equal(N.pace(buyer),1);
+console.log('PASS one-time 1000 TR credit, shopping, receipt, retained cola, consumed sausage and normal pace.');

@@ -565,16 +565,21 @@ function platePart(S,id){
 // Exact projective mapping sampled from the simulator camera in world units.
 // Orthographic garage and reflected mirror use the same model, with depth testing.
 // Compose roll and pitch in vehicle coordinates about the axle plane.
- // Keep the unsprung wheel meshes on their original projection.
+// Wheels follow individual road contacts. Cabin motion is damped separately.
+function wheelProjection(q,part){
+ if(!part.wheel)return q.sprung||q.matrix;
+ return q.tyres?.[(part.wheel.front?2:0)+(part.wheel.side>0?1:0)]||q.matrix;
+}
 function chassisMatrix(M,body){
  if(!body)return M;
- const r=clamp(body.cornerRoll||0,-.09,.09),p=clamp(body.loadPitch||0,-.04,.04);
- if(!r&&!p)return M;
+ const r=clamp(body.cornerRoll||0,-.09,.09)+(body.roadRoll||0);
+ const p=clamp(body.loadPitch||0,-.04,.04)+(body.roadPitch||0),lift=body.roadLift||0;
+ if(!r&&!p&&!lift)return M;
  const cr=Math.cos(r),sr=Math.sin(r),cp=Math.cos(p),sp=Math.sin(p),out=new Float32Array(16);
  for(let i=0;i<4;i++){
   const x=M[i],y=M[4+i],z=M[8+i],up=z*cp-x*sp;
   out[i]=x*cp+z*sp;out[i+4]=y*cr+up*sr;out[i+8]=up*cr-y*sr;
-  out[i+12]=M[i+12]+.38*(z-out[i+8]);
+  out[i+12]=M[i+12]+.38*(z-out[i+8])+lift*z;
  }
  return out;
 }
@@ -582,6 +587,12 @@ function chassisMatrix(M,body){
 // compression peaks during the impulse. Suspension then unloads and settles
 // while the permanent dent remains. Both render paths share this clock.
 function contactFrame(q,damage,body,now){
+ if(body?.roadWheels)q.tyres=body.roadWheels.slice(0,4).map(h=>{
+  if(!h)return q.matrix;
+  const matrix=new Float32Array(q.matrix);
+  for(let i=0;i<4;i++)matrix[12+i]+=h*matrix[8+i];
+  return matrix;
+ });
  if(!damage||!Number.isFinite(damage.at)||!Number.isFinite(now)){
   if(body)q.sprung=chassisMatrix(q.matrix,body);
   return;
@@ -595,7 +606,7 @@ function contactFrame(q,damage,body,now){
  const decay=Math.exp(-6*t);
  const cornerRoll=(body?.cornerRoll||0)*decay-.153*wave*Math.sin(14*t)*(Math.sin(hit)+corner*Math.cos(hit));
  const loadPitch=(body?.loadPitch||0)*decay-.076*wave*Math.sin(17*t)*Math.cos(hit);
- q.sprung=chassisMatrix(q.matrix,{cornerRoll,loadPitch});
+ q.sprung=chassisMatrix(q.matrix,{...body,cornerRoll,loadPitch});
  // Short restrained torso excursion. The lap stays on the seat and the
  // head settles inside the same cabin, with no per-frame GPU mesh copies.
  const sway=force*Math.exp(-4.6*t)*Math.sin(12*t)*(1-(t/1.2)**2);
@@ -613,7 +624,8 @@ function projection(env,x,y,a,L,W,H,actor){
  const viewWidth=env.camera.width||env.ctx.canvas.width,viewHeight=env.camera.height||env.ctx.canvas.height;
  if(![viewWidth,viewHeight].every(v=>Number.isFinite(v)&&v>0))return null;
  // Include tyres, mirror housings, lamps and roof accessories in one bound.
- const corners=[];for(const u of [-L/2-.15,L/2+.15])for(const v of [-W/2-.15,W/2+.15])for(const z of [-.06,H+.18])corners.push([u,v,z]);
+ const travel=env.g?.suspension?.ride&&!actor&&!env.preview ? .28 : 0;
+ const corners=[];for(const u of [-L/2-.15,L/2+.15])for(const v of [-W/2-.15,W/2+.15])for(const z of [-.06-travel*.4,H+.18+travel])corners.push([u,v,z]);
  const ds=corners.map(depth),near=ortho?0:env.camera.viewDepth?(env.camera.near||.35):.0001;
  if(ds.some(d=>!Number.isFinite(d))||!ortho&&Math.max(...ds)<=near+.00001)return null;
  // Clip the complete bounding box at the physical near plane, rather than
@@ -902,7 +914,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
   const scale=[L/S.length,W/S.width,H/S.height],M=q.matrix,near=1e-5,steering=clamp(player?(env.g?.visualSteering??env.g?.steering??0):actor?.steering||0,-1,1),lim=Mesh.steeringFor(S),roll=wheelRoll(env,S,player,actor);
   const damage=q.compression||actor?.damage||(player?env.g?.damage:null),glass=[],occupied=!env.preview&&!(player&&env.g?.playerAvatar?.outside)&&(player||actor?.site===undefined&&!actor?.parked&&!actor?.onRecoveryBed&&(!actor?.recoveryBody||actor?.occupied)&&!actor?.loaded);
   const id=actor?.id??(player?"player":m.id),parts=[...model.parts];if(occupied&&model.transparentGlass)parts.push(occupantGeometry(S,person%3!==0,(person>>>12)%4,(!env.mirror&&!env.pressure&&(player||backing>115))?"high":"low"));if(Math.max(q.w,q.h)>45)parts.push(plateGeometry(S,S.trackOnly?"line:"+(actor?.name||"1"):id));
-  const sprung=q.sprung||M,belt=q.belt;
+  const belt=q.belt;
   const lap=((S.seat?.[2]??(S.id==="zuk"?1.146:S.id==="126p"?.563:.599))+.027)*H/S.height;
   const scuffs=damage?.scuffs?.length?scuffData(damage):null;
   function clipCoord(x,y,z,M){return [M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14],M[3]*x+M[7]*y+M[11]*z+M[15]];}
@@ -1086,7 +1098,8 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
    const wheelShift=displaced.map((v,i)=>v-wheelCenter[i]);
    const table=vertexTable(V),projected=new Array(table.used);
    const indices=table.positions;
-   const points=damage?.severity||part.occupant&&q.belt?null:projectBody(V,table,part.center,scale,part.wheel?M:sprung,C,D,cr,sr,w,h,near);
+   const partMatrix=wheelProjection(q,part);
+   const points=damage?.severity||part.occupant&&q.belt?null:projectBody(V,table,part.center,scale,partMatrix,C,D,cr,sr,w,h,near);
    for(let i=0,tri=0;i<V.length;i+=21,tri+=3){
     if(points&&!triangleMayCover(points,indices[tri]*9,indices[tri+1]*9,indices[tri+2]*9,w,h))continue;
     // Share each smooth colour only between vertices of the same material.
@@ -1164,7 +1177,7 @@ function softwareDraw(env,q,x,y,a,m,L,W,H,color,player,actor){
        const weight=smooth(lap,lap+.57*scale[2],p[2]);
        for(let k=0;k<3;k++)p[k]+=belt[k]*weight;
       }
-      q=clipCoord(...p,part.wheel?M:sprung);
+      q=clipCoord(...p,partMatrix);
      }
      if(smoothColor){
       const dish=part.wheel&&part.center[2]>.1&&(mat===2||mat===3)&&Math.abs(V[k+4])>.8?.64/part.center[2]:0;
@@ -1338,7 +1351,7 @@ function draw(env,x,y,a,m,L,W,H,color,player,actor){
   for(const part of drawParts){
    if(part.occupant&&q.belt){gl.uniform4f(uniform.uBelt,...q.belt,lap);beltSet=true;}
    else if(beltSet){gl.uniform4f(uniform.uBelt,0,0,0,0);beltSet=false;}
-   const matrix=part.wheel?q.matrix:q.sprung||q.matrix;
+   const matrix=wheelProjection(q,part);
    if(matrix!==currentProjection){gl.uniformMatrix4fv(uniform.uClip,false,matrix);currentProjection=matrix;}
    if(part.glass){gl.enable(gl.BLEND);gl.blendColor(0,0,0,.54);gl.blendFuncSeparate(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ONE,gl.ZERO);gl.depthMask(false);}
    let delta=part.wheel?.front?steering*(part.wheel.side*Math.sign(steering)>0?limits.innerAngle:limits.outerAngle):0;

@@ -192,10 +192,10 @@
    vertices[used++]=x-eye.x;vertices[used++]=y-eye.y;vertices[used++]=-eye.z;
    vertices[used++]=c[0];vertices[used++]=c[1];vertices[used++]=c[2];
   }
-  function strip(x,y,u,v,nx,ny,color){
+  function strip(x,y,u,v,nx,ny,color,mx=nx,my=ny){
    const c=reserve(6,color);
-   vertex(x+nx,y+ny,c);vertex(u+nx,v+ny,c);vertex(u-nx,v-ny,c);
-   vertex(x+nx,y+ny,c);vertex(u-nx,v-ny,c);vertex(x-nx,y-ny,c);
+   vertex(x+nx,y+ny,c);vertex(u+mx,v+my,c);vertex(u-mx,v-my,c);
+   vertex(x+nx,y+ny,c);vertex(u-mx,v-my,c);vertex(x-nx,y-ny,c);
   }
   function disc(x,y,r,color,n){
    const c=reserve(3*n,color);

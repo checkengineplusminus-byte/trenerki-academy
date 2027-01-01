@@ -23,7 +23,8 @@ assert.equal(E.SIZE,100000);
 assert.equal(E.SIZE*E.SIZE/1e6,10000);
 assert.ok(E.roads.length>=2600);
 assert.ok(E.nodes.length>=1600);
-assert.equal(E.stations.length,22);
+assert.equal(E.stations.filter(s=>!s.roadside).length,22);
+assert.equal(E.stations.length,122);
 assert.equal(E.towns.length,12);
 assert.equal(E.roundabouts.length,74);
 assert.equal(E.parkingAreas.length,12);
@@ -1980,9 +1981,9 @@ console.log("PASS: first simultaneous touch, independent targets, pointer fallba
    assert.equal(n.served,delta>0,"scheduled bus service phase "+route.name);
    const p=E.npcPoint(n);
    if(delta>=pose.span){
-    const lane=E.lane(r,n.dir,n.d,r.width*.25);
+    const lane=E.roadPose(r,n.dir===1?n.d:r.len-n.d,n.dir*r.width*.25);
     assert.ok(Math.hypot(p.x-lane.x,p.y-lane.y)<1e-6,"bus must stay on lane beyond bay");
-    assert.ok(Math.abs(E.ang(E.npcHeading(n)-E.direct(r,n.dir).a))<1e-6);
+    assert.ok(Math.abs(E.ang(E.npcHeading(n)-lane.a-(n.dir===1?0:Math.PI)))<1e-6);
     assert.equal(n.signal,0);
     departed++;
    }else if(delta>0){
@@ -3157,6 +3158,15 @@ console.log("PASS: successful 3/3 waits or finds another nearby legal lane, reta
 // The two optical fields are independent; clipped near geometry must stay inside the glass.
 {
  const p={x:0,y:0,a:0},l=E.sideMirror(p,-1,1.8,160,90),r=E.sideMirror(p,1,1.8,160,90);
+ assert.ok(html.includes('id="mirror-center"'));
+ for(const a of [0,Math.PI/2,Math.PI,-Math.PI/2,.4]){
+  const center=E.sideMirror({...p,a},0,1.8,160,44);
+  const at=(u,d)=>E.orientedPoint(p.x,p.y,a,u,d),pixel=(u,d)=>{const v=at(u,d);return center.project(v.x,v.y,1);};
+  assert.ok(center.sees(at(-20,0))&&!center.sees(at(20,0)));
+  assert.ok(Math.abs(pixel(-20,0)[0]-80)<1e-6);
+  assert.ok(pixel(-20,-3)[0]<80&&pixel(-20,3)[0]>80);
+  assert.ok(center.scaleAt(at(-8,0).x,at(-8,0).y)>center.scaleAt(at(-25,0).x,at(-25,0).y));
+ }
  assert.ok(l.origin.y<0&&r.origin.y>0);
  assert.ok(l.sees({x:-1,y:-4.5},4.5,1.8)&&!l.sees({x:-1,y:4.5},4.5,1.8));
  assert.ok(r.sees({x:-1,y:4.5},4.5,1.8)&&!r.sees({x:-1,y:-4.5},4.5,1.8));

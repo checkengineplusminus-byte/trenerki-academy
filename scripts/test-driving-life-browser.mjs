@@ -171,7 +171,7 @@ try{
   assert.equal(accepted.job.phase,'pickup');
   await tap('#drive-life-job-settle');
   assert.match(await page.locator('#drive-life-result').innerText(),/Najpierw odbierz/);
-  assert.equal((await state()).balance,0);
+  assert.equal((await state()).balance,1000,"one starting credit survives reload");
   await tap('#drive-life-job-gps');
   assert.equal((await state()).destination,accepted.job.pickup.site);
   assert.equal((await state()).route,true);
@@ -184,14 +184,14 @@ try{
   await tap('#drive-life-job-cancel');
   assert.match(await page.locator('#drive-life-result').innerText(),/Anulowano/);
   assert.equal((await state()).job,null);
-  assert.equal((await state()).balance,0,'no pay for cancelling a job');
+  assert.equal((await state()).balance,1000,'no pay for cancelling a job');
   await tap('#drive-life-close');
   await page.evaluate(()=>window.__lifeTest.workshop());
   await panel();
   await tap('#drive-life-brake');
   await tap('#drive-life-repair');
   const quote=await page.locator('#drive-life-repair').innerText();
-  const amount=Number(quote.match(/(\d+) zł/)?.[1]);
+  const amount=Number(quote.match(/(\d+) TR/)?.[1]);
   assert.ok(amount>0&&amount<300,quote+' / '+await page.locator('#drive-life-result').innerText());
   await tap('#drive-life-close');
   await panel();

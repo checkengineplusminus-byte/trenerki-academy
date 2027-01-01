@@ -30,7 +30,7 @@ try{
  assert.equal((await saved()).career.active.instance,first.career.active.instance);
  await tap('drive-life-job-cancel');await tap('drive-life-job-cancel');
  const last=await saved();assert.equal(last.career.active,null);
- assert.equal(last.career.balance,0);assert.equal(last.career.works[0].stage,0);
+ assert.equal(first.career.balance,1000);assert.equal(last.career.balance,first.career.balance);assert.equal(last.career.works[0].stage,0);
  assert.ok(last.mission.paused);assert.deepEqual(errors,[]);
  console.log('PASS touch 390x844, 5 contractors, GPS, suspended campaign, saved contract and cancellation');
 }finally{await browser.close();}

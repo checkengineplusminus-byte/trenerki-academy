@@ -171,7 +171,7 @@
       const magnitude=Math.hypot(dx,dy);
       if(!magnitude||input.brake||input.handbrake)return false;
       dx/=Math.max(1,magnitude);dy/=Math.max(1,magnitude);
-      const speed=input.run?SPEED*2:SPEED;
+      const speed=(input.run?SPEED*2:SPEED)*(globalThis.drivingNeeds?.pace(g)??1);
       const target={x:p.x+dx*speed*seconds,y:p.y+dy*speed*seconds};
       if(!withinWalkRadius(target,p.parked)){p.notice="Pieszo możesz oddalić się do "+WALK_RADIUS+" m od zaparkowanego pojazdu. Dalej pojedź samochodem.";return false;}
       const bodies=bodiesAt(g,p,12);
