@@ -2,10 +2,8 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import worldEngine from '../public/academy/driving-world-engine.js';
 const base=process.argv[2]||'http://127.0.0.1:8787';
-// Run both steering layouts in the controls job, on disposable profiles.
+// This suite runs against both the source tree and the minified Expo export.
 await import('./test-driving-wheel.mjs');
-await import('./test-driving-wheel-browser.mjs');
-await import('./test-driving-steering.mjs');
 // A driver must yield to a cyclist crossing the intended turn. Keep the
 // live-world collision regression independent of the native-control fixture.
 const turnFixtureTime='2026-12-08T19:01:04Z';
@@ -82,6 +80,28 @@ try{
   });
   assert.ok(toolbar.aligned&&toolbar.adjacent&&toolbar.height<=40,JSON.stringify(toolbar));
   await f.locator('#settings-toggle').click();assert.ok(await f.locator('#vehicle').isVisible());
+  if(width<900){
+   // Exercise the shipped page without relying on private function names.
+   await f.locator('#steer-wheel').tap();
+   await f.locator('#settings-close').tap();
+   const wheel=f.locator('#touch-wheel');
+   await wheel.waitFor({state:'visible'});
+   assert.ok(await f.locator('[data-key="left"]').isHidden());
+   assert.ok(await f.locator('[data-key="right"]').isHidden());
+   const b=await wheel.boundingBox(),x=b.x+b.width*.5,y=b.y+b.height*.5;
+   const cdp=await context.newCDPSession(page);
+   const slide=(type,dx)=>cdp.send('Input.dispatchTouchEvent',{type,
+    touchPoints:type==='touchEnd'?[]:[{id:9,x:x+dx,y}]});
+   await slide('touchStart',0);
+   await slide('touchMove',b.width*.26);
+   assert.ok(Number(await wheel.getAttribute('aria-valuenow'))>0,'rightward hub slide');
+   await slide('touchEnd',0);
+   await cdp.detach();
+   await f.locator('#settings-toggle').tap();
+   await f.locator('#steer-buttons').tap();
+   assert.equal(await f.locator('#steer-buttons').getAttribute('aria-pressed'),'true');
+   console.log('PASS wheel and button switching in iframe',width,height);
+  }
   await f.locator('#settings-close').click();
   const orientation=await f.locator('#map').evaluate(()=>{const E=worldEngine(),s=E.signs.find(s=>s.code==="B-20"),a=s.heading;return [0,Math.PI/2,Math.PI,-Math.PI/2].map(delta=>{const yaw=a+delta,c=E.cameraView(s.x-20*Math.cos(yaw),s.y-20*Math.sin(yaw),yaw,390,510,4.5);return E.signBoardView(s,c,yaw).face;});});
   assert.deepEqual(orientation,["front","edge","back","edge"]);

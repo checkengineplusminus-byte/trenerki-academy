@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {chromium} from 'playwright';
+// These probes inspect unminified physics. Run them on the source host,
+// alongside the keyboard bridge. The exported iframe has its own UI checks.
+await import('./test-driving-wheel-browser.mjs');
+await import('./test-driving-steering.mjs');
 const base=process.argv[2]||'http://127.0.0.1:8787',bridge=fs.readFileSync(new URL('../src/drivingKeyboardBridge.mjs',import.meta.url),'utf8');
 const browser=await chromium.launch({headless:true});
 try{
