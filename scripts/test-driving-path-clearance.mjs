@@ -47,6 +47,22 @@ for(let band=0;band<9;band++)for(const winter of [false,true])for(const rain of 
  assert.ok(A.choices('station',c).includes(30)&&A.choices('station',c).includes(31));
 }
 console.log('PASS planting, residential plots and service stations',{plants,tiles:tiles.size,metres:trace.at(-1).dist});
+const home=E.homeAccesses.find(h=>h.address==='256');
+assert.equal(E.urbanSites.find(s=>s.id===home.site).label,'Dom 4 · Owidz');
+const places=A.placesNear(E,home.target.x,home.target.y,100);
+const garage=places.find(o=>o.key==='b135-12600-23527');
+assert.equal(garage?.kind,'garage');
+assert.ok(!E.homeAccessLocation(garage.x,garage.y,garage.a,4.2));
+for(let i=0;i<3600;i++){
+ const job=A.schedule(garage,Date.parse('2026-12-31T19:00:00Z')/1000+i,{});
+ if(!job)continue;
+ assert.ok(job.id!==30&&job.id!==31);
+ if(i%17===0){
+  const scene=A.scene(garage,job,false,false);
+  for(const b of [...scene.solids,...scene.cars])assert.ok(!E.homeAccessLocation(b.x,b.y,b.a||0,Math.hypot(b.length||4.35,b.width||1.8)*.5));
+ }
+}
+console.log('PASS driveway remains open at Dom 4, Owidz',garage.x,garage.y);
 const order=new Function(html.slice(html.indexOf(' function supportDepth('),html.indexOf(' function signFixture('))+';return supportDepth')();
 const o={x:0,y:0};
 for(const a of [0,.4,Math.PI/2,Math.PI,5.3]){

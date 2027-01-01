@@ -4346,6 +4346,7 @@ function placesNear(E,x,y,r=90){
  boxes=venues.flatMap(s=>s.buildings||[]).concat(E.settlementDetailsNear(x,y,r+14)),parked=E.parkedNear(x,y,r+12);
  const near=(X,Y)=>Math.abs(X-x)<r&&Math.abs(Y-y)<r;
  function add(key,kind,X,Y,a,extra={}){
+  if(kind==='garage'&&E.homeAccessLocation(X,Y,a,4.2))return false;
   if(!near(X,Y)||result.some(q=>Math.hypot(q.x-X,q.y-Y)<(q.kind==='walk'&&kind==='walk'?12:10)))return false;
   const ca=Math.cos(a),sa=Math.sin(a),narrow=kind==='walk',station=kind==='stop',wide=narrow?5:4.1,deep=narrow?1.16:2.56;
   if(!station){
@@ -4412,7 +4413,19 @@ function placesNear(E,x,y,r=90){
       a=Math.atan2(-nx,ny),d=(nx?b.w:b.h)/2+3.14;
     const key='b'+site.id+'-'+Math.round(X)+'-'+Math.round(Y);
     const kind=tag==='warehouse'?'work':['retail','mall','market','centre'].includes(tag)?'shop':['school','playground'].includes(tag)?'play':['home','home','garage','play','work'][hash(key)%5];
-    add(key,kind,X-nx*d,Y-ny*d,a);
+    const px=X-nx*d,py=Y-ny*d;
+    // A garage car belongs alongside the entrance, including a trailer
+    // swinging out behind it. Keep its activity ID at the same address.
+    if(kind==='garage'&&E.homeAccessLocation(px,py,a,4.2)){
+     const span=(nx?b.h:b.w)*.5-4.15;
+     if(span<6.4)continue;
+     const shift=Math.min(span,9.5);
+     for(const side of [-1,1]){
+      const gx=px+ny*shift*side,gy=py-nx*shift*side;
+      if(E.homeAccessLocation(gx,gy,a,4.2)||E.footpathAt(gx,gy,2.6))continue;
+      if(add(key,kind,gx,gy,a))break;
+     }
+    }else add(key,kind,px,py,a);
    }
   }
  }
