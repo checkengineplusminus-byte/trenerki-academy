@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const read=name=>fs.readFileSync(new URL('../public/academy/'+name,import.meta.url),'utf8');
 const E=new Function(read('driving-world-engine.js')+'\nreturn worldEngine({population:false});')(),html=read('driving-world.html'),renderer=read('driving-authored-renderer.js');
-assert.equal(E.buildingLayoutRepairs.length,32);assert.equal(E.roads.length,23634);assert.equal(E.homeAccesses.filter(h=>h.building.sourceModel!=='panel-house').length,5116);
+assert.equal(E.buildingLayoutRepairs.length,32);
+assert.equal(E.roads.filter(r=>!r.feature.roadside).length,23634);
+assert.equal(E.roads.filter(r=>r.feature.roadside).length,3100);
+assert.equal(E.roads.length,26734);
+assert.equal(E.homeAccesses.filter(h=>h.building.sourceModel!=='panel-house').length,5116);
 assert.equal(E.homeAccesses.filter(h=>h.building.sourceModel==='panel-house').length,150);
 assert.equal(E.homeAccesses.length,5266);
 // A wider safe driveway can exclude an adjacent decorative fixture. Do not

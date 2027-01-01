@@ -425,7 +425,7 @@ const polandRows=[
 ["Targ kwiatowy","sprzedawca podlewa sadzonki.","pour","flower",816,94,-10.6],
 ["Stoisko z choinkami","pracownik pakuje drzewko w siatkę.","load","tree",147,168,10.6],
 ["Targ staroci","dwóch klientów negocjuje cenę zabytkowej lampy.","talk","light",494,94,-10.6],
-["Żabka","klient wychodzi z hot dogiem.","walk","food",234,50,-13.8],
+["Pod Żabką","klient wychodzi z hot dogiem.","walk","food",234,50,-13.8],
 ["Biedronka","pracownik zbiera pozostawione wózki.","push","cart",21961,20,-10.6],
 ["Lidl","klienci czekają przed otwarciem sklepu.","queue","cart",818,100,-13.8],
 ["Dino","samochód dostawczy blokuje część parkingu.","park","van",1301,100,-13.8],
@@ -654,8 +654,11 @@ function polandSites(E){
  }));
  const places=polandRows.map(([label,event,motion,prop,road,d,lateral],i)=>{
   const r=E.roads[road],n=i+1,key='pl-'+n,point=E.lane(r,1,d,lateral);
+  // Keep the customer at the storefront. GPS ends at the same lay-by
+  // whether the player selected the shop or its street scene.
+  const shop=n===81&&E.frogShops?.[0],destination=shop&&E.gpsSiteTarget(shop.id);
   return {...point,a:r.a+(lateral<0?PI:0),key,models,kind:'poland',edge:Math.abs(lateral)-r.width/2,lane:Math.abs(lateral)-r.width/4,seed:hash(key),n,label,event,motion,prop,road,d,lateral,
-    target:{...E.lane(r,1,d,0),road,u:d,label,poland:n}};
+    target:destination?{...destination,poland:n}:{...E.lane(r,1,d,0),road,u:d,label,poland:n}};
  });
  const grid=new Map();
  for(const o of places){
@@ -2237,6 +2240,9 @@ function polandVenue(s,n,active){
   else for(let i=-1;i<=1;i++)windowPane(i*3.16,2.56,5.27,1.21,1.61);
   break;
  case 'market':case 'shop':case 'terrace':{
+  // The enterable Owidz shop now owns this facade and its physical walls.
+  // Leave a flush strip at the kerb for the existing customer's walk.
+  if(n===81){floor(.5,1.12,.05,4.4,1.35,"#c7c1b0");break;}
   const c=({23:'#bd4f34',86:'#48464d',87:'#90563d',89:'#ae8035',157:'#536679',81:'#108b4e',82:red,83:blue,84:red,85:fir,91:blue,96:blue,227:fir,279:brick})[n]||accent;
   if(type==='shop'){
    block(0,3.98,8.22,2.51,3.68,n===84?brick:ivory);
@@ -6839,6 +6845,24 @@ function placeSet(E,x,y,radius){
  const out=[],sites=E.urbanSitesNear(x,y,radius+42),roads=E.roadsNear(x,y,radius+36).filter(r=>E.projection(r,x,y).dist<radius+33).sort((a,b)=>a.id-b.id);
  const stops=E.busStopsNear(x,y,radius+24),tracks=E.cycleSegmentsNear(x,y,radius+22);
  const barriers=[...E.fixedStreetBodies(x,y,radius+18),...E.parkedNear(x,y,radius+20).map(n=>({...n,width:E.actorWidth(n),length:E.actorLength(n)}))];
+ // Reserve the swept forecourt and the view of each advance board. The
+ // board is on the main road, often well outside the parcel search radius.
+ for(const s of E.frogShops||[])if(Math.hypot(x-s.bay.x,y-s.bay.y)<radius+38){
+  barriers.push({...s.bay,length:s.bay.length+3,width:s.bay.width+1},{...s.door,length:6,width:6});
+  for(let j=1;j<s.walk.length;j++){
+   const a=s.walk[j-1],b=s.walk[j],dx=b.x-a.x,dy=b.y-a.y;
+   barriers.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,a:Math.atan2(dy,dx),length:Math.hypot(dx,dy)+1.6,width:2.4});
+  }
+ }
+ for(const s of E.roadsideSites||[]){
+  if(Math.abs(s.lot.x-x)>radius+250||Math.abs(s.lot.y-y)>radius+250)continue;
+  if(Math.abs(s.lot.x-x)<radius+50&&Math.abs(s.lot.y-y)<radius+50)
+   barriers.push({...s.lot,length:s.lot.length+2,width:s.lot.width+12});
+  for(const p of [...s.signs,s.pylon])if(Math.abs(p.x-x)<radius+36&&Math.abs(p.y-y)<radius+36){
+   const q=E.orientedPoint(p.x,p.y,p.a,-8);
+   barriers.push({...q,a:p.a,length:24,width:9});
+  }
+ }
  // Keep wheel paths and rail clearances free of random bins and plants.
  for(const p of globalThis.DrivingDaily.polandSites(E).near(x,y,radius+21)){
   if(!globalThis.DrivingDaily.hasFleet(p))continue;

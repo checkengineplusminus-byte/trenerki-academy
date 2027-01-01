@@ -6,7 +6,7 @@ const url=process.argv[2]||'http://127.0.0.1:8787/academy/driving-world.html';
 const E=worldEngine({population:false});
 const road=E.roads.find(r=>r.name==='ul. Kolejowa Górna · Kalinów'&&r.len>1300);
 assert.ok(road);
-const browser=await chromium.launch();
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE_PATH||undefined});
 function checkpoint(offRoad){
  const game=E.fresh(),lateral=offRoad?road.width/2+5:undefined;
  Object.assign(game,E.lane(road,1,road.len*.35,lateral),{a:road.a,roadQuiz:{kind:'start',id:E.preparationPool(game)[0],order:[0,1,2]}});
@@ -95,7 +95,7 @@ async function scenario(mobile){
   const history=page.locator('#fault-history li').first();
   assert.match(await history.innerText(),mobile?/Zjazd z jezdni · −10 pkt gry\s+Zwolnij/:/km\/h przy limicie 30 km\/h · −\d+ pkt gry\s+Zwolnij/);
   await page.locator('#settings-close').click();
-  await page.locator('#missions-toggle').click();await page.locator('#mission-start').click();
+  await page.locator('#missions-toggle').click();await page.locator('#shift-tab-training').click();await page.locator('#mission-start').click();
   await page.keyboard.down('ArrowUp');
   await page.waitForFunction(()=>window.spoken.length===1);
   await page.keyboard.up('ArrowUp');
