@@ -814,6 +814,7 @@ function polandEvent(s){
   const body=solid(code,x,y,L,W,H,a);body.motorType=type;
   if(type==='train'){
    body.length=n===144?7.2:6.3;body.width=2.2;body.height=3.13;
+   body.period=n===144?26:13;body.phase=mod(job.railTime??clock,body.period);
    if(draw)shunter(s,x,y,body.length,x,job.railDir||1);
    return;
   }
@@ -4818,13 +4819,14 @@ function create(E,profile,withHabitat=false){
     const time=now+place.seed%71+place.seed%123*.01;
     const dt=Math.max(0,Math.min(.25,elapsed));
     job.motionTime=prior?prior.job.motionTime+dt:time;
-    job.railTime=prior?prior.job.railTime+dt:time;
+    const held=g.railStops?.['daily-'+place.key+'-fixture-rail'];
+    job.railTime=held?.phase??(prior?prior.job.railTime+dt:time);
     job.railDir=(mod(job.railTime,place.n===144?26:13)<(place.n===144?13:6.5)?1:-1)*(place.n===145?-1:1);
    }
    let item=scene(place,job,false,false,profile);
    // A passing vehicle has priority over entering scenery. A blocked
    // animated object waits for the vehicle to leave its swept path.
-   const intersects=solids=>solids.some(s=>world.some(b=>b.occluderKind!=='fixture'&&b.occluderKind!=='building'&&
+   const intersects=(solids,skipCar=false)=>solids.some(s=>world.some((b,index)=>(!skipCar||index>=ownCount)&&b.occluderKind!=='fixture'&&b.occluderKind!=='building'&&
     Math.abs(s.x-b.x)<15&&Math.abs(s.y-b.y)<15&&E.npcContact(s,b)));
    if(fleet){
     // Never erase a vehicle just because its bumper is touching another
@@ -4832,18 +4834,30 @@ function create(E,profile,withHabitat=false){
     if(prior){
      let held=false;
      for(const s of item.solids){
-      if(!s.motorType)continue;
+      if(!s.motorType||s.motorType==='train'&&g.railStops?.[s.id])continue;
       const old=prior.solids.find(b=>b.id===s.id);
       if(!old)continue;
       const pad=.18+Math.hypot(s.x-old.x,s.y-old.y);
-      if(!intersects([{...s,length:s.length+pad,width:s.width+pad}])&&!intersects([old]))continue;
+      // The engine sweeps the locomotive against the player even when
+      // the car is stopped. Keep the local yield rule for other actors.
+      const skipCar=s.motorType==='train'&&!g.accident&&!g.playerAvatar?.outside&&!g.done;
+      if(!intersects([{...s,length:s.length+pad,width:s.width+pad}],skipCar)&&!intersects([old],skipCar))continue;
       if(s.motorType==='train'){job.railTime=prior.job.railTime;job.railDir=prior.job.railDir;}
       else {job.motionTime=prior.job.motionTime;job.hornAge=prior.job.hornAge;}
       held=true;
      }
      if(held)item=scene(place,job,false,false,profile);
     }
-    for(const b of item.solids)if(b.motorType&&b.model){
+    for(const b of item.solids)if(b.motorType==='train'){
+     const old=continuous&&prior?.solids.find(o=>o.id===b.id);
+     if(old&&elapsed>0){
+      const dx=b.x-old.x,dy=b.y-old.y;
+      if(Math.hypot(dx,dy)<.01+2.2*elapsed){
+       b.v=(dx*Math.cos(b.a)+dy*Math.sin(b.a))/elapsed;
+       b.railFrom={x:old.x,y:old.y,a:old.a,length:old.length,width:old.width,phase:old.phase};
+      }
+     }
+    }else if(b.motorType&&b.model){
      const old=prior?.solids.find(o=>o.id===b.id);
      const speed=old&&elapsed>0?((b.x-old.x)*Math.cos(b.a)+(b.y-old.y)*Math.sin(b.a))/elapsed:0;
      motors.push({...b,v:speed,braking:Math.abs(speed)<.02&&place.motion==='stop'});

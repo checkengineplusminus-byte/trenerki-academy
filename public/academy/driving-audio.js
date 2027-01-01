@@ -206,7 +206,7 @@ var TrenerkiDrivingAudio=(function(){
   const oneShots=new Set(),sampleBank=new Map();
   const timings={mower:.55,bark:.48,latch:.175,close:.34,clink:.26,roll:.45,slide:.49,lift:.32,
    graze:.245,knock:.155,panel:.66,shards:.76,hollow:.245,splinter:.24,winch:.48,pump:.43,
-   ratchet:.21,horn:.35,truck:.41,bike:.27,beep:.11};
+   ratchet:.21,horn:.35,truck:.41,bike:.27,beep:.11,hump:.25,rail:.17};
   function contactSample(key){
    if(sampleBank.has(key))return sampleBank.get(key);
    const hz=24000,duration=timings[key];
@@ -262,6 +262,10 @@ var TrenerkiDrivingAudio=(function(){
       }
       break;
      case "knock":v=knock(t,121,31,1.5)+.43*knock(t-.013,277,45,1.8);break;
+     // Tyre compression and the quieter return load on the damper.
+     case "hump":v=knock(t,79,21,.32)+.34*knock(t-.047,105,24,.51)+body*.9*Math.exp(-t*23);break;
+     // A short rubber thump with the higher steel contact at the flange.
+     case "rail":v=knock(t,108,38,.66)+.46*knock(t-.003,844,50,1.7)+.28*knock(t-.012,336,45,1.5);break;
      case "winch":{
       const cycle=2*Math.PI*(t*107+.025*sine(6,t));
       v=env*(body*.65+band*.16+.32*Math.sin(cycle)+.17*Math.sin(cycle*5)+.12*Math.sin(cycle*7)+.54*knock(t%.069,476,96,1.4));
@@ -478,8 +482,17 @@ var TrenerkiDrivingAudio=(function(){
     fx(motor,t,.167*gain,f,pan);towTrack.next=t+timings[motor]*.61/f;
    }
   }
+  const playedAxles=new WeakSet();
   function effects(g,enabled){
    if(retired||ctx.state==="closed")return;
+   if(g.suspension?.roadHits)for(const hit of g.suspension.roadHits){
+    if(!hit||typeof hit!=="object"||playedAxles.has(hit))continue;
+    playedAxles.add(hit);
+    const age=(g.worldT??g.t??0)-hit.at;
+    if(!enabled||ctx.state!=="running"||g.playerAvatar?.outside||g.accident||!(age>=0&&age<.24))continue;
+    const weight=clamp(hit.strength,0,1.4);
+    fx(hit.rail?"rail":"hump",ctx.currentTime,(hit.rail ? .105 : .2)*weight**.72,.83+.17*weight);
+   }
    if(!enabled){if(walker||rescueTrack||towTrack||brush||oneShots.size)clearEffects();return;}
    if(g.scrape||brush)passingContact(g,ctx.currentTime);
    if(g.accident?.recovery||g.npcRecovery?.length||towTrack)towingSounds(g,ctx.currentTime);
@@ -540,7 +553,7 @@ var TrenerkiDrivingAudio=(function(){
     roadCheck=t+.13;
    }
    const loose=gravel||g.off,wet=wetTrack?1:clamp(g.weather?.wet||0,0,1);
-   const roll=clamp((speed-.28)/22,0,1),rough=clamp(Math.abs(g.suspension?.heave||0)*14+(g.suspension?.railKick||0)*20,0,1);
+   const roll=clamp((speed-.28)/22,0,1),rough=clamp(Math.abs(g.suspension?.heave||0)*14+Math.abs(g.suspension?.roadPitch||0)*10,0,1);
    // Tread noise, a brighter spray on wet asphalt and a short low
    // resonance from the actual suspension stroke on bumps or tram rails.
    if(!road)road=voice("road",t,false);

@@ -191,7 +191,7 @@ try{
   await tap('#drive-life-brake');
   await tap('#drive-life-repair');
   const quote=await page.locator('#drive-life-repair').innerText();
-  const amount=Number(quote.match(/(\d+) zł/)?.[1]);
+  const amount=Number(quote.match(/(\d+) TR/)?.[1]);
   assert.ok(amount>0&&amount<300,quote+' / '+await page.locator('#drive-life-result').innerText());
   await tap('#drive-life-close');
   await panel();
