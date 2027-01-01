@@ -96,10 +96,16 @@ try{
   const jogged=await state();
   assert.ok(jogged.avatar.walkDistance>0,'short run tap preserved');
   assert.deepEqual(jogged.parked,before.parked);
-  if(mobile)await tap('#handbrake');else await page.keyboard.press('Space');
+  assert.ok(await page.locator('#handbrake').isHidden(),'handbrake belongs in the car only');
+  if(mobile){
+   const run=await page.locator('#sl').boundingBox(),seat=await page.locator('#seat-toggle').boundingBox();
+   assert.ok(run.width>=seat.width*1.85,'use the free space for running');
+   assert.equal(await page.getByRole('button',{name:'Do auta',exact:true}).count(),0);
+  }else await page.keyboard.press('Space');
   await step();
   await tap('#seat-toggle');
   assert.equal((await state()).avatar,null,'direct reentry');
+  if(mobile)assert.ok(await page.locator('#handbrake').isVisible(),'handbrake restored on reentry');
   await page.keyboard.press('e');
   assert.ok((await state()).avatar,'keyboard exit');
   await page.keyboard.press('e');
