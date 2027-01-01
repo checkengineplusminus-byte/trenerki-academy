@@ -8,6 +8,7 @@ var drivingDispatch = (function () {
   const near = (a,b) => Math.abs(a-b)<.01;
   const pickups = ["centre","retail","market","mall","village"];
   const publicSites = [...pickups,"estate","school","clinic","warehouse","church","community","playground","dealer","salvage","beach","airport"];
+  const neighbourhoodSites = [...publicSites,"fuel","restaurant","kiosk","shop","icecream","frog"];
   function stop(E,r,u,dir,kind,site,label,details={}) {
     return {road:r.id,u,dir,...E.lane(r,dir,axis(r,dir,u)),kind,site,label,side:dir,...details};
   }
@@ -48,7 +49,9 @@ var drivingDispatch = (function () {
        ![1,-1].includes(t.dir)||!Number.isInteger(t.meters)||t.meters<0||t.meters>90000||
        ![t.x,t.y,t.u].every(Number.isFinite)||!E.gpsAllowed(E.roads[t.road],t.dir,index))return false;
     let ref=null;
-    if(t.kind==="bus") {
+    if(t.kind==="street") {
+      ref=street(E,E.roads[t.road],t.u,t.dir);
+    } else if(t.kind==="bus") {
       const s=Number.isInteger(t.busId)&&E.busStops[t.busId];
       if(!s||!s.routes.some(i=>E.busRoutes[i].name===t.line))return false;
       ref=bus(E,s,t.line);
@@ -58,7 +61,7 @@ var drivingDispatch = (function () {
     } else {
       const s=Number.isInteger(t.site)&&E.urbanSites[t.site];
       if(t.depot&&(!s||!["retail","mall","market"].includes(s.kind)))return false;
-      if(s&&(t.food?pickups:publicSites).includes(s.kind))ref=business(E,s,index,t.dir,!!t.food,!!t.depot);
+      if(s&&(t.food?pickups:neighbourhoodSites).includes(s.kind))ref=business(E,s,index,t.dir,!!t.food,!!t.depot);
     }
     return !!ref&&near(ref.x,t.x)&&near(ref.y,t.y)&&near(ref.u,t.u)&&
       ["kind","site","label","road","dir","side","food","depot","busId","homeId","line"].every(k=>ref[k]===t[k]);
@@ -201,6 +204,140 @@ var drivingDispatch = (function () {
     }
     return stops;
   }
+  // These are preferences, not invented venues. A mobile library, for
+  // example, can visit a school or a village where no library exists.
+  const themes = {
+    meet:[], home:["home","estate"], park:["playground","community","beach","estate"],
+    market:["market","shop","frog","retail","mall","village","kiosk"],
+    school:["school","community","playground"], clinic:["clinic","retail"],
+    cafe:["restaurant","mall","retail","icecream","centre"],
+    lake:["beach","playground","community"], library:["community","school","centre"],
+    garden:["playground","estate","village","home"], station:["fuel","kiosk","centre","retail"],
+    workshop:["salvage","dealer","warehouse","fuel","retail","mall"],
+    stage:["community","centre","school","playground","village","mall"],
+    shelter:["community","estate","village","home"], sports:["school","playground","community"],
+    picnic:["beach","playground","community","village","icecream"]
+  };
+  const hazards=new WeakMap();
+  function clearCurb(E,r,u) {
+    if(!hazards.has(E)){
+      const map=new Map();
+      function mark(id,d){
+        if(!map.has(id))map.set(id,[]);
+        map.get(id).push(d);
+      }
+      for(const c of E.crossings)mark(c.r.id,c.d);
+      for(const s of E.busStops)mark(s.road,axis(E.roads[s.road],s.dir,s.d));
+      hazards.set(E,map);
+    }
+    return !(hazards.get(E).get(r.id)||[]).some(d=>Math.abs(d-u)<18);
+  }
+  function street(E,r,u,dir) {
+    const f=r.feature;
+    if(Math.min(u,r.len-u)<16||r.motorway||r.expressway||r.ramp||f.homeDrive||f.roundabout||
+       f.raceTrack||f.pedestrian||f.works||f.closed||f.airport||Number.isInteger(f.practicePad)||
+       r.waterCrossings?.length||!clearCurb(E,r,u))return null;
+    const ch=!r.urban&&!f.parking&&E.roadChainage(r,u);
+    const label=ch?.ref?r.name+" · km "+ch.km+","+ch.hm:r.name;
+    const t=stop(E,r,u,dir,"street",f.siteId??null,label);
+    return E.railCorridor(t.x,t.y)?null:t;
+  }
+  function walkable(E,t,index) {
+    const r=E.roads[t.road],a=E.direct(r,t.dir).a,loc=E.locate(t.x,t.y,a);
+    if(loc?.r!==r||loc.dir!==t.dir||Math.abs(loc.u-t.u)>.01||!clearCurb(E,r,t.u)||
+       E.parkedCollision({...t,a,index}))return false;
+    const p=globalThis.DrivingStreetVisuals?.point(E,t)??E.lane(r,1,t.u,t.side*(r.width/2+1.25));
+    return !E.railCorridor(p.x,p.y)&&!["water","boundary","airport"].includes(E.landAt(p.x,p.y))&&
+      E.propertySegmentClear(t,p,null,.4,false)&&
+      E.fixedStreetBodies(p.x,p.y,16).every(b=>E.pedestrianClearance(p,b)>.4);
+  }
+  function neighbourhood(E,g,prefs,seed=0) {
+    if(!Array.isArray(prefs)||!prefs.length||prefs.length>12||
+       prefs.some(k=>typeof k!=="string"||!Object.hasOwn(themes,k))||!Number.isInteger(g.index)||
+       !E.R.vehicles[g.index]||![g.x,g.y,g.a].every(Number.isFinite))return null;
+    const index=g.index,stops=[];
+    let loc=E.locate(g.x,g.y,g.a);
+    if(!loc||!E.gpsAllowed(loc.r,loc.dir,index))return null;
+    seed=Number.isSafeInteger(seed)?Math.abs(seed):0;
+    for(const pref of prefs) {
+      const origin=stops.at(-1)||g,first=!stops.length&&pref==="meet";
+      const distinct=t=>t&&(first||distance(origin,t)>=75)&&stops.every(q=>distance(t,q)>=75&&q.label!==t.label);
+      function tryStop(t,free=false,bound=2001){
+        if(!distinct(t))return null;
+        const q=connect(E,index,loc,t,bound,free);
+        if(!q||q.meters>2000||!first&&q.meters<85||!walkable(E,q,index))return null;
+        return q;
+      }
+      let next=null;
+      // At spawn the driver is beside a bus stop and a zebra crossing.
+      // Move just past them. A driver already in a safe place stays put.
+      if(first)for(let d=0;d<=90&&!next;d+=3)
+        next=tryStop(street(E,loc.r,loc.u+loc.dir*d,loc.dir),false,95);
+      if(!next){
+        const choices=[],preferred=themes[pref],spread=first?0:500,other=first?0:1050;
+        const penalty=t=>{
+          const rank=preferred.indexOf(t.kind);
+          if(first)return 0;
+          if(rank<0)return other;
+          // A pharmacy in the retail arcade is a secondary rendezvous
+          // for medical staff. Give the actual clinic first refusal.
+          return pref==="clinic"&&rank===1?850:Math.min(rank,3)*115;
+        };
+        const score=t=>t.meters+penalty(t);
+        const candidates=[];
+        for(const s of E.urbanSites){
+          if(!neighbourhoodSites.includes(s.kind)||s.kind==="airport"||
+             Math.hypot(s.targetX-origin.x,s.targetY-origin.y)>2040)continue;
+          const t=business(E,s,index,s.kind==="frog"?-1:1,false);
+          if(distinct(t))candidates.push(t);
+        }
+        const homes=[];
+        for(const h of E.homeAccesses){
+          const p=h.points[0];
+          if(Math.abs(origin.x-p.x)>1250||Math.abs(origin.y-p.y)>1250)continue;
+          const t=address(E,h);
+          if(distinct(t))homes.push(t);
+        }
+        candidates.push(...homes.sort(byDistance(origin)).slice(0,10));
+        // Road length is bounded below by straight-line distance, with
+        // a small allowance for lane offsets. Prune expensive GPS searches
+        // for places that cannot make the shortlist, especially on phones.
+        const estimate=t=>distance(origin,t)+penalty(t);
+        let cutoff=Infinity;
+        for(const t of candidates.sort((a,b)=>estimate(a)-estimate(b))){
+          if(estimate(t)>cutoff+25)break;
+          const q=tryStop(t,t.kind!=="home"&&t.kind!=="frog",Math.min(2001,cutoff+1-penalty(t)));
+          if(q){choices.push(q);cutoff=Math.min(cutoff,score(q)+spread);}
+        }
+        // A short meeting on a named road keeps outlying settlements
+        // playable without sending the driver to the next town.
+        if(first||!choices.some(t=>t.meters<1150)){
+          const roads=E.roadsNear(origin.x,origin.y,950).map(r=>({r,d:E.projection(r,origin.x,origin.y).dist}));
+          let found=0;
+          for(const {r,d} of roads.sort((a,b)=>a.d-b.d)){
+            if(d>cutoff+25-other)break;
+            if(r.feature.parking||r.motorway||r.expressway||r.ramp||r.feature.homeDrive||r.len<36)continue;
+            const u=r===loc.r?loc.u+loc.dir*(first?24:160):r.len/2;
+            const t=street(E,r,u,r===loc.r?loc.dir:1);
+            const q=tryStop(t,true,Math.min(1201,cutoff+1-other));
+            if(q){choices.push(q);cutoff=Math.min(cutoff,score(q)+spread);if(++found===5)break;}
+          }
+        }
+        if(!choices.length)return null;
+        choices.sort((a,b)=>score(a)-score(b));
+        const local=choices.filter(t=>score(t)<=score(choices[0])+spread);
+        const themed=local.filter(t=>preferred.includes(t.kind));
+        const pool=(themed.length?themed:local).slice(0,3);
+        next=first?choices[0]:pool[seed%pool.length];
+      }
+      if(!first)seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      stops.push(next);
+      // Use the same projected pose as navigation after parking. Curved
+      // roads may project a few millimetres away from their design axis.
+      loc=E.locate(next.x,next.y,E.direct(E.roads[next.road],next.dir).a);
+    }
+    return stops;
+  }
   // Surveyed on foot. Each point lies outside traffic and can be reached
   // from the indicated street. Array indices are persistent discovery IDs.
   // Append new stashes rather than reordering previously discovered ones.
@@ -254,6 +391,6 @@ var drivingDispatch = (function () {
     })));
     return byWorld.get(E);
   }
-  return {plan,valid,caches};
+  return {plan,valid,caches,neighbourhood};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=drivingDispatch;

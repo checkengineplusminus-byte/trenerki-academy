@@ -56,7 +56,8 @@
   if(!person||person.flashlight||person.falling||!n)return;
   person.left=[.335,-.164,1.045];person.right=[.335,.164,1.045];person.streetBoxes=n;
  }
- function tray(person,emit){
+ function tray(person,emit,scale=60){
+  if(person.neighbourGift)return keepsake(person.neighbourGift,emit,scale);
   const n=Math.min(3,count(person.streetBoxes));
   for(let i=0;i<n;i++){
    const z=1.06+i*.063,s=.186,x=.351;
@@ -73,6 +74,178 @@
     emit([at(.09,-.09),at(.09,.09),at(-.09,.09),at(-.09,-.09)],"#b52921");
     emit([at(.064,-.055),at(.064,.055),at(.034,.055),at(.034,-.055)],"#fff1c8");
     emit([at(.035,.055),at(.035,.018),at(-.067,-.034),at(-.067,.003)],"#fff1c8");
+   }
+  }
+ }
+
+ // All coordinates are metres relative to the point between the palms.
+ // Keep props on the citizen mesh so fingers, coats and vehicle windows
+ // occlude them in the same depth pass. No separate sidewalk obstacles.
+ function keepsake({theme,x,z,time,seed,kids},emit,scale){
+  if(scale<4)return;
+  const fine=scale>=24,N=fine?10:6;
+  const pt=(u,v,h)=>[x+u,v,z+h];
+  const ring=(u,v,h,w,d,n=N,front=false)=>Array.from({length:n},(_,i)=>{
+   const a=i*2*Math.PI/n,b=w*Math.cos(a),c=d*Math.sin(a);
+   return front?pt(u,v+b,h+c):pt(u+b,v+c,h);
+  });
+  function join(lo,hi,color){
+   for(let i=0;i<lo.length;i++){
+    const j=(i+1)%lo.length;
+    emit([lo[i],lo[j],hi[j],hi[i]],color,.84+.19*Math.cos(2*Math.PI*i/lo.length+.45));
+   }
+  }
+  function solid(lo,hi,color){
+   emit(lo,color,.68);join(lo,hi,color);emit(hi,color,1.09);
+  }
+  function box(u,v,h,l,w,d,color){
+   const layer=a=>[pt(u-l/2,v-w/2,a),pt(u+l/2,v-w/2,a),pt(u+l/2,v+w/2,a),pt(u-l/2,v+w/2,a)];
+   solid(layer(h),layer(h+d),color);
+  }
+  function bead(u,v,h,l,w,d,color,n=6){
+   const layer=(a,k)=>ring(u,v,h+a*d,k*l,k*w,n);
+   const mid=layer(0,1),lo=layer(-.84,.56),hi=layer(.84,.56);
+   emit(lo,color,.66);join(lo,mid,color);join(mid,hi,color);emit(hi,color,1.1);
+  }
+  const spot=(u,v,h,w,d,color)=>emit(ring(u,v,h,w,d,8,true),color);
+  const dark="#242c35",milk="#fff1cf",red="#d13546",gold="#ffc145";
+  const sway=Math.sin(time*2.8);
+  if(theme==="dog"||theme==="kitten"){
+   const cat=theme==="kitten",fur=cat?"#e68837":"#ad6434",patch=cat?"#ad5120":"#633720";
+   // A little animal peeking out of a padded carrier. The head follows
+   // the same beat as its ears and nose, independently of the basket.
+   solid(ring(0,0,.004,.13,.163),ring(0,0,.144,.147,.197),"#348986");
+   solid(ring(0,0,.14,.151,.203),ring(0,0,.16,.151,.203),gold);
+   const y=.026*sway,h=.238+.008*Math.sin(time*4.1);
+   bead(.021,y,h,.105,.118,.109,fur,N);
+   for(const s of [-1,1]){
+    const v=y+s*.084;
+    if(cat){
+     const tip=pt(.044,v+s*.029,h+.136);
+     emit([pt(.069,v-s*.055,h+.065),pt(.058,v+s*.03,h+.018),tip],fur);
+     emit([pt(-.064,v,h+.026),pt(.058,v+s*.03,h+.018),tip],patch);
+     emit([pt(.073,v-s*.029,h+.065),pt(.067,v+s*.018,h+.044),pt(.058,v+s*.021,h+.109)],"#faab86");
+    }else bead(.026,v+s*.029,h+.008,.06,.046,.105,s<0?dark:fur);
+    bead(.139,s*.074,.159,.033,.039,.04,milk);
+    if(fine){
+     spot(.126,y+s*.049,h+.013,.014,.019,dark);
+     spot(.127,y+s*.048,h+.02,.005,.005,milk);
+    }
+   }
+   bead(.123,y,h-.028,.047,.059,.04,milk);
+   spot(.172,y,h-.015,.018,.013,cat?"#af4f4c":dark);
+   if(!cat){
+    // Biszkopt's left ear and silver sail are the two clues on the call.
+    emit([pt(.159,-.04,.07),pt(.159,.04,.07),pt(.159,0,.133)],"#d1e9f4");
+    box(.158,0,.049,.01,.085,.015,"#d1e9f4");
+   }
+  }else if(theme==="sail"){
+   // The dog stays with Iga. Its owner has the matching sail key ring.
+   const ringAt=r=>ring(.006,0,.199,r,r,12,true);
+   join(ringAt(.043),ringAt(.052),"#b7cbd7");
+   box(.004,0,.04,.021,.012,.119,"#cadbe2");
+   emit([pt(.01,-.008,.062),pt(.01,-.084,.062),pt(.01,-.008,.145)],milk);
+   emit([pt(.01,.008,.062),pt(.01,.084,.062),pt(.01,.008,.13)],"#73a4c7");
+   box(0,0,.025,.035,.181,.024,"#99b5ca");
+  }else if(theme==="cake"){
+   // The customer can recognise the flavour and fruit from the bakery.
+   const icing=[milk,"#f998b0","#86503c"][seed%3],topping=["#85a851","#4a458d",red][(seed+Math.floor(seed/3)+1)%3];
+   const layer=(radius,h,d,c)=>solid(ring(0,0,h,radius,radius),ring(0,0,h+d,radius,radius),c);
+   layer(.193,0,.014,"#7bced4");layer(.159,.014,.121,"#efb962");
+   layer(.16,.058,.018,red);layer(.163,.115,.036,icing);
+   if(fine)for(let i=0;i<7;i++)bead(.117*Math.cos(i*.898),.117*Math.sin(i*.898),.158,.023,.023,.026,topping,5);
+   for(const i of [-1,0,1])box(0,i*.05,.15,.015,.015,.073,i?gold:"#47a9bb");
+  }else if(theme==="bike"){
+   // Detached wheel, including hollow rim, crossed spokes and a reflector.
+   const n=fine?20:12,rim=(u,r)=>ring(u,0,.058,r,r,n,true);
+   const a=rim(-.022,.258),b=rim(.022,.258),c=rim(-.022,.222),d=rim(.022,.222);
+   join(a,b,dark);join(a,c,dark);join(b,d,dark);join(c,d,"#8f9898");
+   join(d,rim(.023,.21),"#dbd6b9");join(c,rim(-.023,.21),"#dbd6b9");
+   for(let i=0;i<n;i+=2){
+    const j=(i+1)%n,k=(i+2)%n;
+    emit([c[i],d[i],pt(.009,.02,.058),pt(-.009,.02,.058)],"#8a9096");
+    emit([c[j],d[j],pt(.009,-.02,.058),pt(-.009,-.02,.058)],"#a5b1b6");
+    if(i===0)emit([c[i],c[j],c[k]],gold);
+   }
+   solid(rim(-.046,.03),rim(.046,.03),"#929f9e");
+   spot(.047,0,.058,.015,.015,dark);
+  }else if(theme==="picnic"){
+   box(0,0,0,.255,.373,.163,"#b06e38");
+   for(let i=0;i<4;i++)box(0,0,.015+i*.043,.26,.381,.013,"#e2a258");
+   box(0,0,.147,.273,.395,.047,milk);
+   for(let i=-3;i<=3;i+=2)box(0,i*.05,.146,.275,.049,.049,red);
+   const outer=ring(0,0,.173,.182,.176,16,true),inner=ring(0,0,.173,.165,.158,16,true);
+   for(let i=0;i<8;i++)emit([outer[i],outer[i+1],inner[i+1],inner[i]],"#b37a40");
+   for(const sign of [-1,1]){
+    const jar=(h,r)=>ring(0,sign*.086,h,r,r);
+    solid(jar(.194,.059),jar(.275,.059),"#9d3650");
+    solid(jar(.275,.059),jar(.291,.05),"#cdf1d6");
+    solid(jar(.291,.053),jar(.305,.053),gold);
+    box(.056,sign*.086,.215,.009,.06,.032,milk);
+   }
+  }else if(theme==="music"){
+   // Small accordion with concertina folds, pearl bass buttons and ivory keys.
+   const spread=.018*sway;
+   box(0,0,0,.171,.264+2*spread,.237,dark);
+   for(const s of [-1,1])box(0,s*(.168+spread),0,.196,.1,.239,red);
+   for(let i=-3;i<=3;i++)box(0,i*(.032+spread*.25),.005,.181,.01,.237,"#c7a163");
+   for(let i=0;i<10;i++){
+    const h=.013+i*.021;
+    box(.1,.17+spread,h,.011,.071,.018,milk);
+    if(i%3)box(.111,.15+spread,h+.013,.012,.039,.011,dark);
+    if(fine)spot(.1,-.18-spread+i%2*.021,h,.009,.009,milk);
+   }
+  }else if(theme==="flowers"){
+   solid(ring(0,0,-.048,.048,.055),ring(0,0,.226,.121,.17),"#f0ca92");
+   solid(ring(0,0,.059,.081,.102),ring(0,0,.085,.09,.11),red);
+   const first=seed%3,second=(first+1+Math.floor(seed/3)%2)%3;
+   const n=(kids?2:4)+seed%2;
+   for(let i=0;i<n;i++){
+    const a=i*2*Math.PI/n+Math.PI/2,u=.078*Math.cos(a),v=.104*Math.sin(a),h=.247+.028*(i%2);
+    const species=i%2?second:first;
+    const tip=pt(1.8*u,1.7*v,h+.058);
+    emit([pt(.8*u,v-.046,h-.08),pt(.8*u,v+.046,h-.08),tip],"#4e9864");
+    bead(u,v,h,.06,.062,.071,["#f17e9a",milk,"#ff6748"][species]);
+    if(fine&&species)emit(ring(u,v,h+.061,.026,.026,6),species===1?gold:dark);
+   }
+  }else if(theme==="library"){
+   for(let i=0;i<3;i++){
+    const color=["#246668","#b33747","#30669f"][i],h=i*.068,v=.026*(i%2);
+    box(0,v,h,.238,.343,.067,color);
+    box(.007,v,h+.009,.232,.327,.047,milk);
+    if(fine){
+     box(0,v-.173,h+.017,.15,.004,.024,gold);
+     box(.13,v-.066,h+.025,.046,.024,.005,red);
+    }
+   }
+   box(0,.01,.205,.146,.226,.004,gold);
+   box(0,.01,.21,.127,.207,.004,"#30669f");
+  }else if(theme==="star"){
+   // Refractor with a brass drawtube, objective lens and night-sky motif.
+   const section=(v,r)=>Array.from({length:N},(_,i)=>{
+    const a=i*2*Math.PI/N;
+    return pt(r*Math.cos(a),v,.089+v*.135+r*Math.sin(a));
+   });
+   const tube=(a,b,r,c)=>solid(section(a,r),section(b,r),c);
+   tube(-.256,-.174,.034,gold);tube(-.286,-.235,.047,dark);tube(-.18,.238,.087,"#244780");
+   for(const v of [-.183,.159,.212])tube(v,v+.026,.093,gold);
+   tube(.237,.246,.076,"#4fa1c5");
+   const star=Array.from({length:10},(_,i)=>{
+    const a=i*Math.PI/5,r=i%2?.021:.049;
+    return pt(.09,r*Math.sin(a),.09+r*Math.cos(a));
+   });
+   for(let i=0;i<10;i++)emit([pt(.093,0,.09),star[i],star[(i+1)%10]],milk);
+  }else if(theme==="festival"){
+   // Decorated lanterns on a short stand with a string of pennants.
+   box(0,0,0,.164,.43,.05,"#286761");
+   for(const s of [-1,1])box(0,s*.192,.05,.024,.017,.302,"#aa713a");
+   box(0,0,.334,.032,.433,.019,gold);
+   for(let i=-1;i<=1;i++){
+    const v=i*.126,c=[red,gold,"#3bc3ae"][i+1],u=(i+1)*.006;
+    box(0,v,.233,.007,.009,.11,dark);
+    bead(u,v,.191,.057,.061,.095,c);
+    for(const h of [.099,.265])box(u,v,h,.064,.062,.016,gold);
+    emit([pt(.017,v-.055,.341),pt(.017,v+.055,.341),pt(.021+.01*sway,v,.277)],c);
    }
   }
  }
@@ -269,9 +442,14 @@
   plane([vertex(-.24,-w,h),vertex(.26,-w,h),vertex(.26,w,h),vertex(-.24,w,h)],"#91a4a5");
   if(!locker)plane([vertex(0,-.29,h),vertex(0,-.27,h),vertex(0,-.18,1.96),vertex(0,-.19,1.96)],"#434f52");
  }
+ function heart(ctx){
+  ctx.fillStyle="#ff8e91";ctx.beginPath();ctx.moveTo(0,.6);
+  ctx.quadraticCurveTo(-.63,.132,-.63,-.202);ctx.quadraticCurveTo(-.58,-.74,0,-.332);
+  ctx.quadraticCurveTo(.58,-.74,.63,-.202);ctx.quadraticCurveTo(.63,.132,0,.6);ctx.fill();
+ }
  function marker(env,p,record){
-  const {ctx,camera,polygon}=env,bus=record.kind==="bus",pizza=record.kind==="pizza";
-  const color=bus?"#76e0ce":pizza?"#ffb05b":"#ffdc75";
+  const {ctx,camera,polygon}=env,bus=record.kind==="bus",pizza=record.kind==="pizza",help=record.kind==="help";
+  const color=bus?"#76e0ce":pizza?"#ffb05b":help?"#a1f7d5":"#ffdc75";
   if(bus){
    // The two-sided route box sits on the leading fascia of the glazed shelter.
    const a=p.a;
@@ -290,7 +468,9 @@
   ctx.beginPath();ctx.moveTo(-.45,.76);ctx.lineTo(0,1.42);ctx.lineTo(.45,.76);ctx.fill();
   ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);ctx.fill();ctx.stroke();
   ctx.fillStyle=color;ctx.lineWidth=.105;ctx.lineJoin="round";
-  if(bus){
+  if(help){
+   heart(ctx);
+  }else if(bus){
    ctx.fillRect(-.53,-.58,1.06,1.03);ctx.fillRect(-.42,.39,.2,.22);ctx.fillRect(.22,.39,.2,.22);
    ctx.fillStyle="#10252a";ctx.fillRect(-.42,-.39,.84,.41);
    ctx.fillRect(-.42,.16,.19,.13);ctx.fillRect(.23,.16,.19,.13);
@@ -314,25 +494,95 @@
    ctx.beginPath();ctx.arc(0,0,1.205,-Math.PI/2,Math.PI*(2*record.progress-.5));ctx.stroke();
   }
   ctx.restore();
+  if(help&&record.job.person&&dist(p,env.pose)<29){
+   const name=String(record.job.person).slice(0,22);
+   const h=Math.max(env.g.kidsMode?16:13,Math.min(20,(camera.width||960)/61));
+   const w=Math.min(name.length*.66+1.1,10)*h;
+   ctx.save();ctx.translate(x,y-r*1.36-h*.84);
+   ctx.fillStyle="#10252a";ctx.beginPath();
+   ctx.arc(w/2-.77*h,0,.77*h,-Math.PI/2,Math.PI/2);
+   ctx.arc(.77*h-w/2,0,.77*h,Math.PI/2,Math.PI*1.5);ctx.fill();
+   ctx.fillStyle=color;ctx.font="750 "+h+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";
+   ctx.fillText(name,0,0,w-.5*h);ctx.restore();
+  }
+ }
+ function holdGift(person,job,time,reach,kids){
+  if(!person||person.flashlight||person.falling||person.streetBoxes)return;
+  const theme=job.theme==="dog"&&job.final?"sail":
+   job.theme==="festival"&&job.person==="Tomek"?"music":job.theme==="festival"&&job.person==="Ewa"?"library":job.theme;
+  const wheel=theme==="bike",flowers=theme==="flowers";
+  const width=wheel?.243:flowers?.058:theme==="sail"?.064:theme==="music"?.17+.018*Math.sin(time*2.8):.134;
+  const x=.311+.068*reach,z=1.074+.058*reach+.009*Math.sin(time*2);
+  const h=z+(wheel?.006:flowers?.058:theme==="music"?.09:-.014);
+  person.left=[x,-width,h];person.right=[x,width,h];
+  person.neighbourGift={theme,x,z,time,kids,seed:Math.abs(Math.trunc(job.seed||0))};
+ }
+ function neighbour(env,rec,retired=false){
+  const {E,pose,walker,visualT=0,reduce}=env,{job,base}=rec;
+  const p=point(E,job.target),distance=dist(p,pose);
+  const name=String(job.person||job.theme||"Sąsiad"),seed=name.charCodeAt(0)+name.length;
+  const time=reduce?0:visualT+seed;
+  const elapsed=retired?Math.max(0,visualT-rec.departedAt):0;
+  const facing=distance<12?Math.atan2(pose.y-p.y,pose.x-p.x):p.a;
+  const role=name==="Stefan"?"elder":name==="Pola"||name==="Leon"?"teen":"adult";
+  const person={...p,id:"neighbour-"+base,outfitId:"neighbour-"+name,anonymous:true,role,sex:job.sex,
+   a:facing,walking:false,v:0,color:["#298e83","#b64443","#cd8041","#545b97","#a94465"][seed%5]};
+  const completed=retired||rec.progress>=.8;
+  const approach=walker?ease((3.8-distance)/2.3):0;
+  const thank=retired?Math.sin(Math.PI*clamp(elapsed/1.75)):0;
+  const reach=reduce?0:retired?thank:approach;
+  const pickup=job.gift==="pickup",deliver=job.gift==="deliver";
+  const holding=job.gift==="show"||pickup&&!completed||deliver&&completed;
+  if(holding)holdGift(person,job,time,reach,env.g.kidsMode);
+  else{
+   // Greet the driver, offer both hands at the kerb, then wave goodbye.
+   const beat=retired?Math.max(0,1-elapsed/2):(.5+.5*Math.sin(time*1.34));
+   const wave=reduce?.45:ease(beat*1.5);
+   const take=retired?0:approach;
+   person.right=[.12+.22*take,.28+wave*(.112+.087*Math.sin(time*8))*(1-take),
+    1.01+.68*wave*(1-take)+.072*take];
+   if(take>0)person.left=[.12+.22*take,-.25+.11*take,.95+.129*take];
+  }
+  if(!retired&&distance<31&&!holding&&(pickup||deliver))holdGift(walker,job,time,reach,env.g.kidsMode);
+  // Walking back to the car after a pickup is part of the handoff too.
+  if(retired&&pickup&&walker&&distance<31&&env.g.career?.active?.instance===rec.instance)
+   holdGift(walker,job,time,0,env.g.kidsMode);
+  if(retired&&elapsed<1.75&&distance<22&&env.visibleVolume(p.x,p.y,.6,.6,0,3)){
+   const {camera,ctx}=env;
+   env.queueObject(p.x,p.y,()=>{
+    const h=2.18+(reduce?0:.55*elapsed/1.75);
+    if(camera.viewDepth(p.x,p.y,h)<camera.near)return;
+    const [x,y]=camera.project(p.x,p.y,h),r=reduce?15:10+9*thank;
+    ctx.save();ctx.translate(x,y);ctx.scale(r,r);ctx.globalAlpha*=1-ease((elapsed-1.2)/.55);heart(ctx);ctx.restore();
+   },24);
+  }
+  rec.people=[person];
  }
  function draw(env,job,caches){
   const {E,g,pose,queueObject,visibleVolume,pedestrian}=env;
   if(!E||!g||!valid(pose))return;
+  if(env.walker?.neighbourGift){
+   delete env.walker.neighbourGift;delete env.walker.left;delete env.walker.right;
+  }
   if(Array.isArray(caches))for(const c of caches){
    if(!valid(c)||dist(c,pose)>36||!visibleVolume(c.x,c.y,.45,.45,0,.65))continue;
    queueObject(c.x,c.y,()=>cacheBox(env,c),36);
   }
-  const t=job?.target,active=valid(t)&&["bus","pizza","story"].includes(job.kind);
+  const t=job?.target,active=valid(t)&&(["bus","pizza","story"].includes(job.kind)||job.kind==="help"&&job.action!=="phone");
   let frame=frames.get(g);
   if(!frame&&!active)return;
   if(!frame){frame={current:null,retired:[],contacts:[],aboard:[],fixtures:[]};frames.set(g,frame);}
-  const base=active?[job.kind,job.id,t.road,t.u,t.x,t.y].join("/"):"";
+  const base=active?[job.kind,job.id,t.road,t.u,t.x,t.y].join("/")+(job.kind==="help"?"/"+job.step:""):"";
   const prev=frame.current;
   if(prev&&prev.base!==base){
    // Continue to show customers and disembarked passengers after the GPS
    // advances. Never teleport them away while the old stop is still in shot.
-   const done=active&&job.kind===prev.kind||g.career?.history?.some(row=>row.type==="job"&&row.id===prev.instance);
-   if(prev.kind==="bus"&&done){
+   const continued=active&&job.kind===prev.kind&&(job.kind!=="help"||prev.instance===g.career?.active?.instance);
+   const done=continued||g.career?.history?.some(row=>row.type==="job"&&row.id===prev.instance);
+   if(prev.kind==="help"){
+    if(done)prev.departedAt=env.visualT||0;
+    else prev.people=[];
+   }else if(prev.kind==="bus"&&done){
     frame.aboard.splice(0,count(prev.job.alighting));
     for(let i=0;i<count(prev.job.boarding);i++)frame.aboard.push("stop-"+prev.base+"-in-"+i);
     prev.people=passengers(env,prev.job,prev,1);
@@ -345,6 +595,11 @@
    frame.current=null;
   }
   frame.retired=frame.retired.filter(rec=>dist(rec.job.target,pose)<174&&rec.base!==base).slice(-4);
+  if(active&&job.kind==="help"){
+   // Back-to-back actions can share a corner. Keep only one physical actor.
+   frame.retired=frame.retired.filter(rec=>rec.kind!=="help"||dist(point(E,t),point(E,rec.job.target))>1);
+  }
+  for(const rec of frame.retired)if(rec.kind==="help")neighbour(env,rec,true);
   frame.contacts=frame.retired.flatMap(rec=>rec.people);
   frame.fixtures.length=0;
   function showFixture(rec){
@@ -357,7 +612,7 @@
    if(!frame.current)frame.current={base,kind:job.kind,line:lineOf(job),departures:frame.aboard.slice(),people:[],instance:g.career?.active?.instance};
    const rec=frame.current,progress=Number.isFinite(job.progress)?clamp(job.progress):0;
    rec.progress=progress;rec.job=job;rec.pickup=!!(job.pickup||t.food);
-   if((job.kind==="pizza"&&!rec.pickup||job.chapter===0&&job.action==="walk")&&progress<.78&&dist(pose,t)<30)carry(env.walker,1);
+   if((job.kind==="pizza"&&!rec.pickup||job.kind==="story"&&job.chapter===0&&job.action==="walk")&&progress<.78&&dist(pose,t)<30)carry(env.walker,1);
    if(dist(pose,t)<174){
     const p=point(E,t),bus=job.kind==="bus";
     let pin=p;
@@ -366,6 +621,8 @@
      const geo=stop&&E.busStopGeometry(stop);
      if(geo)pin={...geo.local(-3.19,.31),a:geo.heading};
      rec.people=passengers(env,job,rec,progress);
+    }else if(job.kind==="help"){
+     neighbour(env,rec);
     }else if(job.action==="code"||job.chapter===2&&job.step===0||job.action==="listen"){
      rec.locker=job.action!=="listen";rec.radio=!rec.locker;rec.people=[];
      rec.fixture??={...p,id:"evidence-"+base,object:rec.locker?"szafka":"nadajnik",length:.5,width:.81,height:rec.locker?1.64:1.09,v:0,occluderKind:"fixture"};
@@ -374,6 +631,11 @@
      const person={...p,id:"client-"+base,role:"adult",walking:false,v:0};
      if(env.walker&&dist(p,pose)<7)person.a=Math.atan2(pose.y-p.y,pose.x-p.x);
      if(job.kind==="pizza"||job.chapter===0&&rec.pickup){
+      if(job.person&&!rec.pickup){
+       person.outfitId="neighbour-"+job.person;person.anonymous=true;
+       person.sex=["Julian","Leon","Tomek","Olek","Adam","Kuba"].includes(job.person)?"male":"female";
+       if(job.person==="Pola"||job.person==="Leon")person.role="teen";
+      }
       if(rec.pickup){person.role="service";person.color="#bd3924";person.outfitId="Piec-7-Lena";person.sex="female";}
       if(rec.pickup?progress<.78:progress>=.78)carry(person,rec.pickup&&job.kind==="pizza"?3:1);
       if(rec.pickup&&progress>=.78)carry(env.walker,3);

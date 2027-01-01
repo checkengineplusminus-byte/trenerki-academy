@@ -843,7 +843,7 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
 <div class="garage-tools"><button id="garage-tab">Mój garaż</button><button id="dealer-tab">Oferta komisu</button><button id="paint-tab" hidden>Lakiernie · 0 TR</button><label id="garage-filter">Kategoria <select id="garage-category"></select></label><b id="garage-balance"></b></div>
 <div id="garage-list"></div><p id="garage-feedback" role="status"></p></div></section>
 <script src="./driving-authored-mesh.js?v=20270101-dolina2"></script><script src="./driving-authored-renderer.js?v=20270101-linia7"></script><script src="./driving-theory-content.js?v=20261204-challenge"></script><script src="./driving-paint.js"></script><script src="./driving-junior.js"></script><script src="./driving-needs.js"></script><script src="./driving-roadside-visuals.js"></script><script src="./driving-atlas.js"></script><script src="./driving-world-engine.js?v=20270101-linia7"></script><script src="./driving-world-gpu.js?v=20261213-roads-v2"></script><script src="./driving-player.js?v=20270101-linia7"></script><script src="./driving-careers.js?v=20270101-linia7"></script>
-<script src="./driving-dispatch.js"></script><script src="./driving-street-visuals.js"></script><script src="./driving-shifts.js"></script><script src="./driving-shift-ui.js"></script><script src="./driving-residents.js?v=20270101-linia7"></script><script src="./driving-life-ui.js?v=20270101-linia7"></script><script src="./driving-audio.js?v=20270101-linia7"></script>
+<script src="./driving-dispatch.js"></script><script src="./driving-street-visuals.js"></script><script src="./driving-activities.js"></script><script src="./driving-shifts.js"></script><script src="./driving-shift-ui.js"></script><script src="./driving-residents.js?v=20270101-linia7"></script><script src="./driving-life-ui.js?v=20270101-linia7"></script><script src="./driving-audio.js?v=20270101-linia7"></script>
 <script src="./driving-practical-exam.js?v=20261231-yard"></script><script src="./driving-practical-routes.js?v=20261214"></script><script src="./driving-practical-visuals.js?v=20261231-yard"></script>
 <script>
 (function browser(){
@@ -4960,7 +4960,7 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
   writeLabel($("station"),String(closest?"⛽ "+(closest.d<1000?Math.round(closest.d)+" m":(closest.d/1000).toFixed(1)+" km")+" · stacja "+closest.s.n:""));$("tank").disabled=!ready||fuelOpen||!E.fuelQuizAvailable(g);fuelHud();
   const onFoot=!!life?.foot();
   if(life)seatHud(onFoot);
-  walkingMissionHud(onFoot);
+  if(!shifts||!drivingShifts.live(g))walkingMissionHud(onFoot);
   if(!practicalExamSession)shiftMenu?.hud();
   const pad=$("drive-pad"),touchPad=!matchMedia("(pointer:fine) and (hover:hover)").matches;
   if(canvas.dataset.walkControls!==String(onFoot)||pad.dataset.touch!==String(touchPad)){
@@ -5925,15 +5925,15 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
     [x-.011*h,y,z+.067*h,.021*h,.021*h]];
    contour(headSections,(k,th)=>k>=5||Math.cos(th)<-.22&&k>=1||Math.cos(th)<.52&&k>=4?hair:f);
    if(p.riding)return;
-   // Ears and bridge help to read where the person is looking.
-   if(tailored){
+   // Keep the new mission characters anonymous, including their reflections.
+   if(tailored&&!p.anonymous){
     for(const side of [-1,1])volume(x-.009*h,y+side*.045*h*span,z-.008*h,.008*h,.006*h,.015*h,f);
     const a=[x+.052*h,y,z+.011*h],b=[x+.049*h,y-.007*h,z-.02*h],d=[x+.049*h,y+.007*h,z-.02*h],tip=[x+.062*h,y,z-.014*h];
     emit([a,b,tip],f,1.02);emit([a,tip,d],f,.88);emit([b,d,tip],f,.71);
    }
    // Surface details follow the head pivot. Narrow eyelids close briefly
    // on a per-person clock shared by the two mirrors and forward view.
-   if(pixels>=65){
+   if(pixels>=65&&!p.anonymous){
     const blink=((clock+(m.n%419)*.01)%4.19)<.105;
     const xy=(u,v,w)=>[x+h*u,y+h*v,z+h*w];
     for(const sign of [-1,1]){
@@ -6253,7 +6253,7 @@ body[data-kids=true] #road-quiz-result[hidden]{display:none!important}
    });
    return;
   }
-  if(p.streetBoxes&&!p.falling)DrivingStreetVisuals.tray(p,emit);
+  if((p.streetBoxes||p.neighbourGift)&&!p.falling)DrivingStreetVisuals.tray(p,emit,scale);
   const drift=H*.018*stepStrength*Math.sin(wave-.9),flutter=H*.007*Math.sin(clock*2.7+m.n%19),clothWeight=coat?1.18:jacket?1.1:1;
   function finish(){faces.sort((a,b)=>b.d-a.d);for(const f of faces)paint(f.points,f.color);}
   // Below 24 projected pixels use a closed articulated mesh with the same
