@@ -5490,7 +5490,25 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // The rings share vertex arrays between adjacent faces. Transform and
   // sample each distinct vertex once per pose, never across actors or frames.
   const vertexCache=new WeakMap();
-  const emit=(q,color,k=1)=>{const points=new Array(q.length);let total=0;
+  // Trim only the inner layer at the closed hem. A tilted trouser ring can
+  // otherwise cross the coat at full stride, especially in the rear view.
+  let legHem=null;
+  const emit=(q,color,k=1)=>{
+   if(legHem!==null){
+    let count=0;
+    for(const v of q)if(v[2]<=legHem)count++;
+    if(!count)return;
+    if(count<q.length){
+     let a=q[q.length-1];const edge=[];
+     for(const b of q){
+      if((a[2]<=legHem)!==(b[2]<=legHem))edge.push(lerp(a,b,(legHem-a[2])/(b[2]-a[2])));
+      if(b[2]<=legHem)edge.push(b);
+      a=b;
+     }
+     q=edge;
+    }
+   }
+   const points=new Array(q.length);let total=0;
    for(let i=0;i<q.length;i++){let entry=vertexCache.get(q[i]);if(!entry){const v=world(q[i]);if(!Number.isFinite(v[0])||!Number.isFinite(v[1])||!Number.isFinite(v[2]))return;const d=depth(v[0],v[1],v[2]);entry={v,d:Number.isFinite(d)?d:0};vertexCache.set(q[i],entry);}points[i]=entry.v;total+=entry.d;}
    faces.push({points,color:shade(color,ambient*k),d:total/points.length});};
   const facets=pixels<24?4:pixels<42?6:pixels<110?8:12,add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1));
@@ -6026,7 +6044,9 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   // not the silhouette, at lower rendering detail.
   const trunk=shoulder-hip;
   const lower=hip+(coat?-H*.16:jacket?-H*.055:-H*.025),chest=hip+trunk*.716,waist=hip+trunk*.188;
-  contour([[0,sway,hip-H*.047,H*.052*B,width*.39],[0,sway,hip+.04*H,H*.057*B,width*.405],[lean*.10,sway,waist+H*.03,H*.054*B,width*.39]],skirt?(dress?m.cloth:m.skirtColor):m.pants,.96,.035);
+  const closedHem=!seated&&!p.falling&&!crouch&&!trunkBend&&(coat||skirt);
+  const hemHeight=hip-H*(coat?.16:mini?.13:dress?.32:.235);
+  if(!closedHem)contour([[0,sway,hip-H*.047,H*.052*B,width*.39],[0,sway,hip+.04*H,H*.057*B,width*.405],[lean*.10,sway,waist+H*.03,H*.054*B,width*.39]],skirt?(dress?m.cloth:m.skirtColor):m.pants,.96,.035);
   const room=loose*clothWeight;
   function patterned(base,pattern){
    if(pattern==="plain"||scale<18)return base;
@@ -6075,7 +6095,7 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const jacketShell=contour(drape(sections),topMaterial,1.02,clothDetail?.054:.018);
   tube([lean,upperSway,shoulder+H*.021],[headX-H*.034*Math.sin(nod),headY,head-H*.033*Math.cos(nod)],H*.032,H*.029,m.skin);
   if(skirt){
-   const hem=hip-H*(mini?.13:dress?.32:.235),flare=mini?1.02:dress?1.19:1.09,skirtMaterial=patterned(dress?m.cloth:m.skirtColor,m.pattern);
+   const hem=hemHeight,flare=mini?1.02:dress?1.19:1.09,skirtMaterial=patterned(dress?m.cloth:m.skirtColor,m.pattern);
    if(!seated)contour(drape([[-drift,sway+flutter,hem,H*.148*flare,width*.65*flare],[-drift*.65,sway+flutter*.5,hem+H*.025,H*.143*flare,width*.63*flare],[-drift*.25,sway,hip-H*.065,H*.121,width*.54],[0,sway,waist+H*.02,H*.092,width*.43]]),skirtMaterial,.98,clothDetail?.12:.04);
    if(seated){
     // Follow both thighs across the lap and drape down the outside
@@ -6197,8 +6217,10 @@ body:has(:is(#sign-passed,#last-fault):not([hidden])) #road-quiz-result{top:auto
   const hands=[];
   for(const side of [-1,1]){
    const {q,root,knee,ankle,sh,hand,elbow,palm,grasp,tip,pitch}=legs[side<0?0:1];
+   if(closedHem)legHem=hemHeight+.003;
    if(skirt){const legColor=m.tights?"#45403e":m.skin;bareLimb(root,knee,ankle,H*.052*B,H*.036,H*.023,legColor);}
    else clothedLimb(root,knee,ankle,H*.041*B,m.pants,"trouser",q*Math.PI*2-.6);
+   legHem=null;
    tiltShoe(ankle,pitch);
    shoeMesh(ankle,H);shoePivot=null;
    const lamp=!p.falling&&side>0&&p.flashlight;
