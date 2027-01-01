@@ -72,7 +72,7 @@
     // Resolve the actual driver's door in the current simulation, not the
     // last painted frame. Never transfer control of an online peer or a wreck.
     function seatTarget(g) {
-      if(!active(g)||!carUnchanged(g)||!E.streetIndex||!E.parkedNear||blocked(g))return null;
+      if(g.kidsMode||!active(g)||!carUnchanged(g)||!E.streetIndex||!E.parkedNear||blocked(g))return null;
       const p=g.playerAvatar,candidates=[];
       const consider=(n,at,source)=>{
         if(!n||!finitePose(at)||n.crashed||n.riderDetached||n.load||n.kind==="cycle"||n.kind==="tram"||n.kind==="trailer"||
