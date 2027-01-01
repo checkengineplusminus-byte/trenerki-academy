@@ -9495,6 +9495,22 @@ function worldEngine(options={}){
   n.lateral=from+clamp(shift,Math.min(0,error),Math.max(0,error));
   n.laneYaw=Math.abs(next)<1e-7?0:Math.atan(next);
  }
+ // A clear footprint is not enough when joining a fast lane. Reserve a
+ // reaction interval and enough distance to match the entering car's speed.
+ function fastLaneSpawnBlocked(g,r,n,grip){
+  const side=defaultOffset(r,n),width=actorWidth(n),length=actorLength(n);
+  function tooClose(d,lateral,v,w,l){
+   const closing=v-n.v;
+   if(d>=n.d||closing<=0||Math.abs(lateral-side)>(w+width)/2+.5)return false;
+   const gap=n.d-d-(l+length)/2;
+   return gap<2.2+closing*.35+closing*closing/(2*4.8*grip);
+  }
+  const player=projection(r,g.x,g.y),car=vehicle(g.index);
+  if(tooClose(n.dir===1?player.t:r.len-player.t,player.side*n.dir,
+     g.v*Math.cos(g.a-r.a)*n.dir,car.width,car.length))return true;
+  return g.traffic.some(a=>a.road===r.id&&a.dir===n.dir&&a.v>n.v&&
+   tooClose(a.d,a.lateral??defaultOffset(r,a),a.v,actorWidth(a),actorLength(a)));
+ }
  function traffic(g,dt,idle=false){
   const now=g.worldT??g.t,weatherTraction=weatherGrip(g),radius=Math.max(245,Math.min(1200,Number(g.trafficRadius)||245));
   yardTick(g,dt);syncRuralWorld(g,dt);
@@ -9530,6 +9546,7 @@ function worldEngine(options={}){
      if(model){n.model=model.id;if(!npcModelAllowed(n,r,dir))delete n.model;}
      const pos=npcPoint(n),distance=Math.hypot(pos.x-g.x,pos.y-g.y);
      if(distance<band.min||distance>band.max)continue;
+     if((r.motorway||r.expressway)&&fastLaneSpawnBlocked(g,r,n,weatherTraction))continue;
      const spawnBody=trafficBody(n,pos,npcHeading(n));
      if(scenery(pos).some(o=>npcContact(spawnBody,o)))continue;
      if(!avatarOccupies(g,pos,npcHeading(n),actorLength(n),actorWidth(n))&&!recoveryActors(g).some(a=>Math.hypot(a.x-pos.x,a.y-pos.y)<Math.max(13,(actorLength(n)+a.length)/2+6))&&!g.traffic.some(a=>Math.hypot(npcPoint(a).x-pos.x,npcPoint(a).y-pos.y)<Math.max(13,(actorLength(n)+actorLength(a))/2+6))){g.actorSeq=serial;g.traffic.push(n);count++;added++;break;}
